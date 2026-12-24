@@ -5,6 +5,8 @@ import { Anexos, Avatar, FileiraSecretarios, Titulo, useAcao } from '../ui'
 import { Icone } from '../icones'
 import { INST, ORG } from '../lib/firebase'
 import { BotoesLigar } from '../chamada/Chamada'
+import { PessoasEmOrbita } from './fone/Telas'
+import { useOrbita } from './fone/Orbita'
 
 /** Respostas rápidas (regra fixa, sem IA). */
 const RAPIDAS = ['Ciente.', 'Ok, vou verificar.', 'Resolvido.', 'Estou a caminho.', 'Pode me ligar?', 'Obrigado!']
@@ -14,7 +16,7 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
   /** Prefeito/Governador, Vices e Gabinete deles: falam com as pessoas de todas as secretarias (B2-11, B2-14). */
   gabinete?: boolean; secretarias?: { org: string; nome: string }[] }) {
   const [conversas, setConversas] = useState<ConversaT[]>([])
-  const [busca, setBusca] = useState('')
+  const [busca, setBusca] = useState(''), orbita = useOrbita()
   const [pessoas, setPessoas] = useState<SecretarioInst[]>([])
   const [onFora, setOnFora] = useState<Set<string>>(new Set())
   useEffect(() => escutarConversas(eu.id, setConversas), [eu.id])
@@ -46,11 +48,15 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
   const achados = b.length < 2 ? [] : candidatos.filter((m) => m.id !== eu.id && podeIniciarChat(eu, m)
     && [m.nome, m.usuario ?? '', m.setor_nome ?? '', m.org_nome ?? ''].some((t) => semAcento(t).includes(b)))
     .sort((x, y) => Number(on(y.id)) - Number(on(x.id)) || (x.nome ?? '').localeCompare(y.nome ?? '', 'pt-BR')).slice(0, 12)
+  const secretarios = candidatos.filter((m) => m.tipo === 'secretario' && m.id !== eu.id && podeIniciarChat(eu, m)), onlineTodos = new Set(candidatos.filter((m) => on(m.id)).map((m) => m.id))
+  // quem não é do gabinete não vê a lista de pessoas (B2-11): em volta, só com quem já conversou
+  const emVolta = gabinete ? secretarios : [...new Map(todas.map((c) => [c.outro, candidatos.find((m) => m.id === c.outro)])).values()].filter((m): m is Membro => Boolean(m))
   return (
     <div className="chat-lista">
       <Titulo sobre={gabinete ? 'PRIVADO 1 A 1 · TODA A ESTRUTURA' : 'PRIVADO 1 A 1'} titulo="Chat" />{/* dono 15/12: o Chat não gera relatório (nem botão, nem PDF, nem planilha) */}
       <section className="bloco"><h2>Nova conversa</h2>
-        {gabinete && <FileiraSecretarios pessoas={candidatos.filter((m) => m.tipo === 'secretario' && m.id !== eu.id && podeIniciarChat(eu, m))} tocar={(m) => ir('#chat/' + m.id)} online={new Set(candidatos.filter((m) => on(m.id)).map((m) => m.id))} />}
+        {orbita ? <PessoasEmOrbita pessoas={emVolta} online={onlineTodos} tocar={(m) => ir('#chat/' + m.id)} />
+          : gabinete && <FileiraSecretarios pessoas={secretarios} tocar={(m) => ir('#chat/' + m.id)} online={onlineTodos} />}
         <label className="chat-busca"><Icone n="busca" t={18} /><input className="busca" type="search" aria-label="Buscar pessoa para conversar" placeholder="Digite nome, sobrenome ou @usuário" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
         {achados.length > 0 && <div className="pessoas-busca"><div className="pb-res">{achados.map((m) => (
           <button key={(m.org ?? '') + m.id} className="pb-li" onClick={() => ir('#chat/' + m.id)}>

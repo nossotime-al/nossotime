@@ -1506,7 +1506,7 @@ await import('../src/chamada/trava.mjs')
 {
   const ni = ler('src/telas/NovoItem.tsx'), cv = ler('functions/comandoVoz.js')
   trava('Criar com IA: Servidor(a) não vê o Por voz (vai direto ao manual) e a função recusa quem não é gabinete ou chefe',
-    /const comIa = nucleo/.test(ni) && /\(\) => \(comIa && dispositivoAgora\(\) === 'celular'/.test(ni) && /modo === 'voz' && comIa/.test(ni)
+    /const comIa = nucleo/.test(ni) && /\(\) => \(comIa && dispositivoAgora\(\) === 'celular'/.test(ni) && /modo !== 'manual' && comIa/.test(ni) && /modo === 'escolha' && !orbita/.test(ni)
     && /NUCLEO\.has\(m\.tipo\)/.test(cv) && !/NUCLEO = new Set\(\[[^\]]*'setor'/.test(cv))
 }
 
@@ -2667,7 +2667,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Reuniões da meta: várias, até o prazo e nunca depois dele', Boolean(mc) && mc.datasAte(t0, 14, t0 + 60 * D).length === 5 && mc.datasAte(t0, 0, t0 + 60 * D).length === 1 && mc.datasAte(0, 7, t0).length === 0 && mc.datasAte(t0, 7, t0 + 900 * D).length === 24)
   const lv = ler('src/telas/LevarParaCentral.tsx'), ld = ler('src/telas/LeituraDado.tsx'), dt = ler('src/telas/DadosTela.tsx'), me = ler('src/telas/MesaEditavel.tsx'), ge = ler('src/telas/Gestao.tsx'), pj = ler('src/telas/CentralProjeto.tsx'), rl = ler('src/telas/CentralRelatorios.tsx'), pt = ler('src/telas/Plano.tsx')
   trava('Dado público: "Colocar na central e criar uma meta" em todo dado e em cada linha de "Precisa de você hoje"', /'Colocar na central e criar uma meta'/.test(lv) && /<LevarParaCentral meta=/.test(dt) && (ld.match(/<LevarParaCentral /g) ?? []).length === 2
-    && (ld.match(/<MetaDaLinha /g) ?? []).length === 2 && /<PrecisaDeVoce [^\n]* ir=\{temCentral\(/.test(dt) && /<HojeNaLista area=\{area\} ir=\{central/.test(me) && !/Levar para a Central/.test(lv.replace(/\/\*[\s\S]*?\*\//g, '') + ld + dt))
+    && (ld.match(/<MetaDaLinha /g) ?? []).length === 3 && /<PrecisaDeVoce [^\n]* ir=\{temCentral\(/.test(dt) && /<HojeNaLista area=\{area\} ir=\{central/.test(me) && !/Levar para a Central/.test(lv.replace(/\/\*[\s\S]*?\*\//g, '') + ld + dt))
   trava('Meta de dado público: o número lido na tela do dado se atualiza sozinho', /numeroDoPre\(pre\)/.test(pt) && /id === lido\?\.id \? doDado\?\.id : id/.test(pt) && /location\.hash !== '#painel\/central\/nova'\) try \{ sessionStorage\.removeItem\('pre_meta'\)/.test(pt) && /startsWith\('lido:'\)/.test(ge) && /useLeituras\(/.test(ge))
   trava('Central: toda tela de dentro tem Voltar, uma etapa por vez', /voltarUm\(/.test(ge) && /export function lerEndereco\(/.test(ge) && />Voltar</.test(ge) && /onClick=\{voltar\}/.test(pt))
   trava('Projeto da Central: a equipe põe foto e relatório, e só o chefe encerra', /<PorProva|function PorProva/.test(pj) && /Só o chefe/.test(pj) && /newData\.val\(\) !== 'rejeitado' && newData\.val\(\) !== 'cancelado'/.test(ler('scripts/regras.mjs')))
@@ -2853,6 +2853,19 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && !/data-cara=cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(corpo) && corpo.split('\n').every((l) => !/\{/.test(l) || /^(?:@media|html\[data-(?:estilo=novo|cara=))/.test(l.trim())) && /import '\.\/cartoes-no-estilo\.css'/.test(ler('src/main.tsx'))
     && ['src/telas/banco/Banco.tsx', 'src/telas/TimeEmCampo.tsx', 'src/telas/InspecaoResumo.tsx', 'src/telas/MesaEditavel.tsx'].every((f) => ler(f).includes('no-estilo'))
     && /'bloco bk no-estilo'/.test(ler('src/telas/banco/Banco.tsx')) && /"bloco bk bk-b no-estilo"/.test(ler('src/telas/banco/Banco.tsx')) && /"bloco fx-bloco no-estilo"/.test(ler('src/telas/MesaEditavel.tsx')))
+}
+
+// 24/12 11h40 (dono): "Escolho órbita". O celular tem um estilo só, com todas as funções de sempre; a tela grande não muda.
+{
+  const css = ler('src/telas/fone/orbita.css').replace(/\/\*[\s\S]*?\*\//g, ''), est = ler('src/lib/estilo.ts'), orb = ler('src/telas/fone/Orbita.tsx'), telas = ler('src/telas/fone/Telas.tsx')
+  const usa = (f, re) => re.test(ler('src/' + f))
+  trava('Celular em Órbita: só no celular; a tela grande continua com os oito estilos', /if \(dispositivoAgora\(\) === 'celular'\) document\.documentElement\.dataset\.fone = 'orbita'; else delete/.test(est) && /useOrbita = \(\) => useDispositivo\(\) === 'celular'/.test(orb)
+    && css.split('\n').every((l) => !/^[^\s@}]/.test(l) || /^(\.orb-|html:root\[data-fone=orbita\])/.test(l)))
+  trava('Celular em Órbita: todas as telas do dia a dia têm o desenho, do Painel às Reuniões', usa('telas/Celular.tsx', /<PainelOrbita /) && usa('ui.tsx', /<LinhaDoItem /) && usa('telas/ItemTela.tsx', /<TopoDoItem /) && usa('telas/Reunioes.tsx', /<ReuniaoEmOrbita /)
+    && usa('telas/Chat.tsx', /<PessoasEmOrbita /) && usa('telas/LeituraDado.tsx', /<NumerosEmOrbita /) && usa('telas/ComandoVoz.tsx', /cv-orbita/)
+    && ['.dock', '.menu-painel', '.nt-gaveta', '.fo'].every((x) => css.includes(x)))
+  trava('Celular em Órbita: nenhuma função some (cobrar, prazo, alertas, mensagens, escrever à mão, criar meta)', usa('telas/Celular.tsx', /<PainelOrbita [\s\S]{0,900}podeCobrar=[\s\S]{0,300}mensagens=[\s\S]{0,300}alertas=\{alertas\}/)
+    && usa('telas/ComandoVoz.tsx', /escrever/) && usa('telas/LeituraDado.tsx', /meta: ir && <MetaDaLinha /) && /pedirCobranca/.test(telas))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

@@ -5,6 +5,8 @@ import { SeloCobrado } from './SeloCobrado'
 import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
 import { useEffect, useState } from 'react'
+import { TopoDoItem } from './fone/Telas'
+import { useOrbita, veioCobrar, Sinal } from './fone/Orbita'
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, pedirIA, encerrarDiligencia, escutarDiligencia, enviarVarios, excluirItem, fecharItem, reabrirItem, rejeitarItem, validarProgresso, registrarEntrega,
 } from '../lib/dados'
@@ -40,7 +42,10 @@ const ROTULO: Record<Registro['tipo'], string> = {
 type Painel = '' | 'entrega' | 'recusar' | 'fechar' | 'encerrar' | 'gente' | 'apoio' | 'parte' | 'cobrar' | 'editar' | 'repassar'
 
 export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
-  const [painel, setPainel] = useState<Painel>('')
+  const [painel, setPainel] = useState<Painel>(''), orbita = useOrbita(), idCarregado = item?.id
+  // celular: "Cobrar" no Painel já chega na cobrança escrita, e o que se abre numa tela comprida vem para a vista
+  useEffect(() => { if (idCarregado && veioCobrar(idCarregado)) setPainel('cobrar') }, [idCarregado])
+  useEffect(() => { if (painel && orbita) document.querySelector('.detalhe .painel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [painel, orbita])
   const ferias = useFeriasOrgao()
   const todosAssuntos = useAssuntos()
   // sugestão 10: cartão fechado há mais de 90 dias, enquanto o histórico guardado não chega
@@ -111,9 +116,10 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {i.status === 'cancelado' && <span className="tag">Cancelado</span>}
         {Object.keys(i.monitores ?? {}).length > 0 && <span className="tag">👁️ Monitorado</span>}
       </div>
+      {orbita ? <TopoDoItem i={i} cobrar={aberto && pode && veTudo && (atrasado(i) || eu.visita) ? () => abrir('cobrar') : undefined} prazo={aberto && podeGerir ? () => abrir('editar') : undefined} /> : <>
       <h1 className={i.nivel === 'urgente' && aberto ? 'pisca-texto' : ''}>{i.titulo}</h1>
       <SeloCobrado i={i} />
-      <p className="assinatura">{i.criador_assinatura} · {quando(i.criado_em)}</p>
+      <p className="assinatura">{i.criador_assinatura} · {quando(i.criado_em)}</p></>}
       {/* sugestão 9 (14/12, desenho A): assuntos do cartão; um toque abre as Demandas daquele assunto */}
       <AssuntosNoItem lista={assuntosDoItem(i, todosAssuntos)} todos={todosAssuntos} pode={pode && !eu.visita} texto={`${i.titulo} ${i.descricao ?? ''}`}
         salvar={(ids) => mudarAssuntosItem(i, eu, ids, todosAssuntos)} criar={(nome, cor) => criarAssunto(eu, nome, cor, todosAssuntos)}
@@ -194,7 +200,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           </div>
         )}
         {aberto && souPart && !i.iniciado_em && i.status === 'aberto' && (
-          <button className="primario largo" disabled={ocupado} onClick={() => void executar(() => iniciarItem(i, eu))}>▶️ Iniciar atendimento</button>
+          <button className="primario largo" disabled={ocupado} onClick={() => void executar(() => iniciarItem(i, eu))}><Sinal icone="play" sempre="▶️" /> Iniciar atendimento</button>
         )}
       </section>
 
@@ -399,5 +405,5 @@ function Cronometro({ desde, ate, quem }: { desde: number; ate: number; quem?: s
   const ms = Math.max(0, (ate || agora) - desde)
   const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60
   const t = d ? `${d}d ${h}h` : h ? `${h}h ${m}min` : `${m}min`
-  return <span className="cronometro">⏱️ {ate ? 'Atendido em' : 'Em atendimento há'} <b>{t}</b>{quem ? ` · ${quem}` : ''}</span>
+  return <span className="cronometro"><Sinal icone="relogio" sempre="⏱️" /> {ate ? 'Atendido em' : 'Em atendimento há'} <b>{t}</b>{quem ? ` · ${quem}` : ''}</span>
 }

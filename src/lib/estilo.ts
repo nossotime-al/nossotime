@@ -62,6 +62,8 @@ export const escolherEstiloCentral = (e: Estilo) => L.escolherLayoutCentral(LAYO
 export function aplicarEstilo(e: Estilo = estiloDaqui()) {
   if (typeof document === 'undefined') return
   document.documentElement.dataset.estilo = e === 'cockpit' ? 'cockpit' : 'novo'; document.documentElement.dataset.cara = e
+  // o celular tem o estilo dele, um só: Órbita (dono 24/12 11h40), src/telas/fone. Deitado, segue como sempre foi
+  if (dispositivoAgora() === 'celular') document.documentElement.dataset.fone = 'orbita'; else delete document.documentElement.dataset.fone
 }
 /** Ao abrir o app: tela que ficou guardada com o layout de outro estilo volta para o da pessoa. O celular tem a escolha dele. */
 export function abrirNoEstilo() {

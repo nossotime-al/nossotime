@@ -1,0 +1,135 @@
+/* As telas do celular em Órbita. Cada uma recebe pronto o que a tela de sempre já calculava; aqui só muda o desenho. */
+import { useState, type ReactNode } from 'react'
+import { atrasado, fechado, nomesResponsaveis, quando, rotuloItem, type Item, type Membro, type Reuniao } from '../../lib/modelo'
+import { Avatar } from '../../ui'
+import { SeloCobrado } from '../SeloCobrado'
+import { AnelPequeno, Circulo, Giro, Grande, pedirCobranca, primeiroNome, tempoDoItem, type CorOrbita } from './Orbita'
+
+const FUSO = 'America/Maceio'
+const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }).replace(/^0/, '')
+const diaLongo = (t: number) => new Date(t).toLocaleDateString('pt-BR', { timeZone: FUSO, day: 'numeric', month: 'long' })
+const ha = (ms: number) => { const m = Math.max(1, Math.round((Date.now() - ms) / 6e4)); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : Math.round(m / 1440) === 1 ? 'há 1 dia' : `há ${Math.round(m / 1440)} dias` }
+
+// ---------- Painel ----------
+export type AcaoOrbita = { k: string; cor: 'verm' | 'ouro' | 'azul'; titulo: string; sub: string; botao: string; agir: () => void | Promise<void>; abrir: () => void; item?: Item; reuniao?: Reuniao; tipo: string }
+export function PainelOrbita({ data, nome, acoes, outros, abrirItem, ocupado, fazer, podeCobrar, ir, mensagens, resumo, numeros, alertas, ajuda, verTxt }: {
+  data: string; nome: string; acoes: AcaoOrbita[]; /** os que estão em dia, para completar a volta */ outros: Item[]; abrirItem: (i: Item) => void; ocupado: boolean; fazer: (f: () => void | Promise<void>) => void
+  podeCobrar: boolean; ir: (h: string) => void; mensagens: ReactNode; resumo: string; numeros: { nome: string; valor: number; de?: number; cor: CorOrbita; ir: () => void }[]; alertas: ReactNode; ajuda: ReactNode; verTxt: string
+}) {
+  const voltas = [...acoes.map((a) => ({ id: a.k, a, i: a.item })), ...outros.map((i) => ({ id: i.id, a: undefined, i }))]
+  const lista = voltas.slice(0, MAX_VOLTA), n = lista.length
+  const [k, setK] = useState(0), atual = Math.min(k, Math.max(0, n - 1)), x = lista[atual]
+  const doTempo = (y: (typeof lista)[number]) => {
+    if (y.i) return tempoDoItem(y.i)
+    if (y.a?.reuniao) return { grande: hora(y.a.reuniao.quando), sub: y.a.tipo, cor: (y.a.cor === 'verm' ? 'ruim' : 'azul') as CorOrbita, v: 1 }
+    return { grande: y.a!.tipo, sub: '', cor: (y.a!.cor === 'verm' ? 'ruim' : y.a!.cor === 'ouro' ? 'atencao' : 'azul') as CorOrbita, v: 1 }
+  }
+  const t = x && doTempo(x), resp = primeiroNome(x?.i?.responsavel_nome), titulo = x ? x.a && !x.a.item ? x.a.titulo : x.i!.titulo : ''
+  const cobrar = podeCobrar && x?.i && x.a?.k.startsWith('at') && atrasado(x.i)
+  const abrirX = () => (x.a ? x.a.abrir() : abrirItem(x.i!))
+  const proximos = Array.from({ length: Math.min(3, n - 1) }, (_, j) => lista[(atual + 1 + j) % n])
+  return (
+    <div className="orb-painel">
+      <header className="orb-oi"><small>{data}</small><h1>{nome}{ajuda}</h1></header>
+      {mensagens}
+      {!x ? <Circulo trilho={14} partes={[{ de: 0, ate: 1, cor: 'bom', esp: 14 }]}><Grande t="Em dia" cor="bom" /><p>{resumo}</p></Circulo> : <>
+        <Giro cores={lista.map((y) => doTempo(y).cor)} atual={atual} mudar={setK} nome="O que pede você">
+          <button type="button" className="orb-abre" onClick={abrirX}><Grande t={t!.grande} cor={t!.cor} />{t!.sub && <small>{t!.sub}</small>}<b className="orb-tit">{titulo}</b><small>{x.i ? (x.i.responsavel_nome ? `${x.i.responsavel_nome} responde` : rotuloItem(x.i)) : x.a!.sub}</small></button>
+        </Giro>
+        {x.i && <SeloCobrado i={x.i} />}
+        <div className="orb-botoes">
+          {cobrar ? <button type="button" className="orb-bt cheio" onClick={() => { pedirCobranca(x.i!.id); ir('#item/' + x.i!.id) }}>Cobrar {resp}</button>
+            : x.a && !['Ver', 'Abrir'].includes(x.a.botao) && <button type="button" className="orb-bt cheio" disabled={ocupado} onClick={() => fazer(x.a!.agir)}>{x.a.botao}</button>}
+          <button type="button" className={'orb-bt' + (cobrar || (x.a && !['Ver', 'Abrir'].includes(x.a.botao)) ? '' : ' cheio')} onClick={abrirX}>Abrir</button>
+        </div>
+        {n > 1 && <p className="orb-conta">{atual + 1} de {n}. Deslize para girar</p>}
+        {proximos.length > 0 && <div className="orb-linhas">{proximos.map((y) => { const s = doTempo(y); return (
+          <button key={y.id} type="button" onClick={() => (y.a ? y.a.abrir() : abrirItem(y.i!))}><span>{y.a && !y.a.item ? y.a.titulo : y.i!.titulo}</span><strong className={'orb-t-' + s.cor}>{s.grande}</strong></button>) })}</div>}
+        <button type="button" className="orb-mais" onClick={() => ir('#caixa/abertos')}>{voltas.length > n ? `Ver todos (${voltas.length}) em Demandas` : verTxt}</button>
+      </>}
+      <div className="orb-numeros">{numeros.map((x) => (
+        <button key={x.nome} type="button" onClick={x.ir}><AnelPequeno t={92} esp={10} v={x.de ? x.valor / x.de : x.valor ? 1 : 0} cor={x.cor}><b className={x.valor ? 'orb-t-' + x.cor : ''}>{x.valor}</b></AnelPequeno><span>{x.nome}</span></button>))}</div>
+      {alertas && <section className="orb-alertas"><h2>Alertas</h2>{alertas}</section>}
+    </div>
+  )
+}
+const MAX_VOLTA = 12
+
+// ---------- Demandas: uma linha, com o tempo no anel ----------
+export function LinhaDoItem({ i, abrir, marcas, novidade, pe }: { i: Item; abrir: () => void; marcas: ReactNode; novidade?: string; pe: ReactNode }) {
+  const t = tempoDoItem(i), urg = i.nivel === 'urgente' && !fechado(i)
+  return (
+    <button className={'orb-item' + (novidade ? ' com-novidade' : '')} onClick={abrir}>
+      <AnelPequeno v={t.v} cor={t.cor} />
+      <span className="orb-item-t"><strong>{i.titulo}</strong><small>{nomesResponsaveis(i) || i.criador_assinatura}</small>
+        <span className="orb-marcas">{urg && <em className="orb-t-ruim">Urgente</em>}{marcas}<SeloCobrado i={i} /></span>{pe}</span>
+      <b className={'orb-item-d orb-t-' + t.cor}>{t.grande}</b>
+    </button>
+  )
+}
+
+// ---------- Abrir um comando ----------
+export function TopoDoItem({ i, cobrar, prazo }: { i: Item; cobrar?: () => void; prazo?: () => void }) {
+  const t = tempoDoItem(i), agora = Date.now(), regs = Object.values(i.registros ?? {}), ultima = regs.length ? Math.max(...regs.map((r) => r.em)) : 0
+  const no = atrasado(i, agora) && i.criado_em ? Math.max(0.2, Math.min(0.85, (i.prazo - i.criado_em) / Math.max(1, agora - i.criado_em))) : 0
+  // atrasado: o azul foi o prazo, o vermelho é o que passou dele. Em dia: quanto do prazo já andou
+  const partes = no ? [{ de: 0.02, ate: no - 0.02, cor: 'azul' as const, esp: 18 }, { de: no + 0.02, ate: 0.98, cor: 'ruim' as const, esp: 26 }] : [{ de: 0, ate: t.v, cor: t.cor, esp: 20 }]
+  return (
+    <section className="orb-topo-item">
+      <Circulo r={136} partes={partes} trilho={no ? undefined : 20}><Grande t={t.grande} cor={t.cor} />{t.sub && <p>{t.sub}</p>}</Circulo>
+      <h1>{i.titulo}</h1>
+      <p className="orb-quem">{nomesResponsaveis(i) ? `${nomesResponsaveis(i)} ${Object.keys(i.responsaveis ?? {}).length > 1 ? 'respondem' : 'responde'}` : i.criador_assinatura}</p>
+      <SeloCobrado i={i} />
+      {(cobrar || prazo) && <div className="orb-botoes">{cobrar && <button type="button" className="orb-bt cheio" onClick={cobrar}>Cobrar {primeiroNome(i.responsavel_nome)}</button>}{prazo && <button type="button" className="orb-bt" onClick={prazo}>Dar prazo</button>}</div>}
+      <dl className="orb-fatos">
+        <div><dt>Enviado<small>{i.criador_assinatura}</small></dt><dd>{diaLongo(i.criado_em)}</dd></div>
+        {Boolean(i.prazo) && <div><dt>{atrasado(i, agora) ? 'Era para' : 'Prazo'}</dt><dd>{diaLongo(i.prazo)}, {hora(i.prazo)}</dd></div>}
+        <div><dt>Última notícia</dt><dd>{ultima ? ha(ultima) : 'nenhuma ainda'}</dd></div>
+      </dl>
+    </section>
+  )
+}
+
+// ---------- Reuniões ----------
+export function ReuniaoEmOrbita({ lista, status, ir }: { lista: Reuniao[]; status: (r: Reuniao) => string; ir: (h: string) => void }) {
+  const [k, setK] = useState(0), voltas = lista.slice(0, MAX_VOLTA), atual = Math.min(k, voltas.length - 1), r = voltas[atual]
+  if (!r) return null
+  const min = Math.round((r.quando - Date.now()) / 6e4), mesmoDia = new Date(r.quando).toDateString() === new Date().toDateString()
+  const falta = r.status === 'ativa' ? 'acontecendo agora' : min > 0 && min < 60 ? `daqui a ${min} min` : min >= 60 && mesmoDia ? `hoje, daqui a ${Math.round(min / 60)} h` : mesmoDia ? 'hoje' : diaLongo(r.quando)
+  const linha = (x: Reuniao) => <button key={x.id} type="button" onClick={() => ir('#reuniao/' + x.id)}><span>{x.assunto}<small>{quando(x.quando)} · {status(x)}</small></span><strong>{hora(x.quando)}</strong></button>
+  return <>
+    <Giro cores={voltas.map((x) => (x.status === 'ativa' ? 'bom' : 'azul'))} atual={atual} mudar={setK} nome="Reuniões marcadas">
+      <button type="button" className="orb-abre" onClick={() => ir('#reuniao/' + r.id)}><small>{falta}</small><Grande t={hora(r.quando)} /><b className="orb-tit">{r.assunto}</b><small>{r.local || status(r)}</small></button>
+    </Giro>
+    <div className="orb-botoes"><button type="button" className="orb-bt cheio" onClick={() => ir('#reuniao/' + r.id)}>Abrir a pauta</button></div>
+    {voltas.length > 1 && <p className="orb-conta">{atual + 1} de {voltas.length}. Deslize para girar</p>}
+    {lista.length > 1 && <div className="orb-linhas">{lista.filter((x) => x.id !== r.id).map(linha)}</div>}
+  </>
+}
+
+// ---------- Chat ----------
+export function PessoasEmOrbita({ pessoas, online, tocar }: { pessoas: Membro[]; online: Set<string>; tocar: (m: Membro) => void }) {
+  if (!pessoas.length) return null
+  const emVolta = [...pessoas].sort((a, b) => Number(online.has(b.id)) - Number(online.has(a.id))), volta = emVolta.slice(0, 6), resto = emVolta.slice(6), on = pessoas.filter((m) => online.has(m.id)).length
+  const pessoa = (m: Membro, estilo?: React.CSSProperties) => <button key={m.id} type="button" className={'orb-pessoa' + (online.has(m.id) ? ' on' : '')} style={estilo} title={m.nome} onClick={() => tocar(m)}><Avatar nome={m.nome} uid={m.id} on={online.has(m.id)} /><span>{primeiroNome(m.nome)}</span></button>
+  return <>
+    <div className="orb-gente" role="group" aria-label="Pessoas">
+      <p><b>{on ? `${on} online` : 'Ninguém online'}</b></p>
+      {volta.map((m, k) => { const a = (k / volta.length) * 2 * Math.PI; return pessoa(m, { left: `${50 + 38 * Math.sin(a)}%`, top: `${50 - 38 * Math.cos(a)}%` }) })}
+    </div>
+    {resto.length > 0 && <div className="orb-gente-resto">{resto.map((m) => pessoa(m))}</div>}
+  </>
+}
+
+// ---------- Números ----------
+export type NumeroOrbita = { id: string; nome: string; mostra: string; sub: string; cor: CorOrbita; v: number; abrir: () => void; meta?: ReactNode }
+export function NumerosEmOrbita({ lista }: { lista: NumeroOrbita[] }) {
+  const [id, setId] = useState(''), n = lista.find((x) => x.id === id) ?? lista[0]
+  return <>
+    <Circulo r={132} trilho={22} partes={n.v > 0 ? [{ de: 0, ate: Math.min(1, n.v), cor: n.cor, esp: 22, luz: false }] : []}><Grande t={n.mostra} cor={n.cor} /><p>{n.sub}</p></Circulo>
+    <h3 className="orb-num-nome">{n.nome}</h3>
+    <div className="orb-botoes"><button type="button" className="orb-bt cheio" onClick={n.abrir}>Ver o número</button>{n.meta}</div>
+    <div className="orb-num-outros">{lista.filter((x) => x.id !== n.id).map((x) => (
+      <button key={x.id} type="button" onClick={() => { setId(x.id); scrollTo({ top: 0, behavior: 'smooth' }) }}><AnelPequeno t={104} esp={10} v={x.v} cor={x.cor}><b className={'orb-t-' + x.cor} data-tam={x.mostra.length > 6 ? 'p' : undefined}>{x.mostra}</b></AnelPequeno><span>{x.nome}</span></button>))}</div>
+  </>
+}

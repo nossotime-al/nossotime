@@ -17,7 +17,7 @@ import { pegarFluxo, soltarDepois } from '../lib/microfone'
 import { NIVEIS, doCampo, nomeTipo as nomeDoTipo, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { Icone } from '../icones'
 import type { Ferias } from '../lib/ferias'
-import { EscolherPessoas, useAcao } from '../ui'
+import { Avatar, EscolherPessoas, useAcao } from '../ui'
 import './comando-voz.css'
 
 type Pessoa = Membro & { org?: string; org_nome?: string }
@@ -119,7 +119,8 @@ export function EscolhaComando({ nomeTipo, voz, manual }: { nomeTipo: string; vo
   )
 }
 
-export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, voltar, enviar, ferias, reuniao, lembrete }: {
+export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, online, voltar, enviar, ferias, reuniao, lembrete }: {
+  /** celular em Órbita: o formulário de sempre fica a um toque, na mesma tela */ escrever?: () => void
   ferias?: Record<string, Ferias>; nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
   reuniao: (r: PreReuniao) => void; lembrete: (l: PreLembrete) => void
 }) {
@@ -287,8 +288,9 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
   )
 
   if (passo === 'falar') return (
-    <div className="cv">
-      <div className="cv-topo"><button type="button" className="cv-volta" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button><b>Por voz</b></div>
+    <div className={'cv' + (escrever ? ' cv-orbita' : '')}>
+      <div className="cv-topo"><button type="button" className="cv-volta" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button><b>{escrever ? 'Novo comando' : 'Por voz'}</b></div>
+      {escrever && <h1 className="cv-fale">{gravando ? 'Estou ouvindo' : 'Toque e fale'}</h1>}
       <Mensagens />
       {pergunta && (
         <div className="cv-duvida cv-pergunta">
@@ -298,9 +300,11 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
         </div>
       )}
       <textarea className="cv-texto" value={texto} onChange={(e) => setTexto(e.target.value)} rows={4} maxLength={3000}
-        placeholder={pergunta ? 'Sua resposta…' : `Fale no microfone ou escreva aqui. Ex.: “Crie um ${nucleo ? 'comando' : 'tarefa'} para o chefe do almoxarifado da Saúde, levantar o estoque de insulina, até sexta, urgente.” ou “Marque uma reunião com o secretário de Educação na quinta às 10h sobre a merenda.” Também dá para anexar o ofício em PDF e tocar em Pronto.`} />
+        placeholder={pergunta ? 'Sua resposta…' : escrever ? 'Ou escreva aqui: “Marcos, resolver o mutirão até sexta”. Vale para reunião e lembrete.' : `Fale no microfone ou escreva aqui. Ex.: “Crie um ${nucleo ? 'comando' : 'tarefa'} para o chefe do almoxarifado da Saúde, levantar o estoque de insulina, até sexta, urgente.” ou “Marque uma reunião com o secretário de Educação na quinta às 10h sobre a merenda.” Também dá para anexar o ofício em PDF e tocar em Pronto.`} />
       <div className={'cv-onda' + (gravando ? ' on' : '')} aria-hidden="true">{Array.from({ length: 36 }, (_, k) => <i key={k} style={{ animationDelay: `${(k % 9) * 0.09}s` }} />)}</div>
       {audio && !gravando && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado ({segundos}s). Fale de novo para trocar.<button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}
+      {escrever && possiveis.length > 0 && <div className="cv-gente" role="group" aria-label="Para quem">{[...possiveis].sort((a, b) => Number(online.has(b.id)) - Number(online.has(a.id))).slice(0, 4).map((m) => { const on = texto.includes(m.nome); return (
+        <button key={m.id} type="button" className={'orb-pessoa' + (on ? ' on' : '')} aria-pressed={on} title={m.nome} onClick={() => setTexto((t) => (on ? t.replace(`Para ${m.nome}: `, '').replace(m.nome, '') : `Para ${m.nome}: ${t}`))}><Avatar nome={m.nome} uid={m.id} on={online.has(m.id)} /><span>{m.nome.split(' ')[0]}</span></button>) })}</div>}
       {miniaturas}
       <div className="cv-baixo">
         <button ref={micRef} type="button" className={'cv-mic' + (gravando ? ' on' : '')} disabled={ocupado} aria-label={gravando ? 'Parar de gravar' : 'Segure para falar'}
@@ -308,8 +312,9 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
           onClick={(e) => { if (e.detail === 0) { if (gravando) parar(); else void comecar() } }}>
           <Icone n="mic" t={44} />
         </button>
-        <p className="cv-dica">{gravando ? `Gravando ${segundos}s · solte ou toque para parar` : 'Segure enquanto fala'}</p>
+        <p className="cv-dica">{gravando ? `Gravando ${segundos}s · solte ou toque para parar` : escrever ? 'Toque para começar, ou segure enquanto fala' : 'Segure enquanto fala'}</p>
         <div className="cv-acoes">
+          {escrever && <button type="button" className="cv-acao" onClick={escrever}><Icone n="lapis" />Escrever</button>}
           <label className="cv-acao"><Icone n="clipe" />Anexar<input type="file" hidden multiple accept="image/*,application/pdf" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
           <label className="cv-acao"><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
           <button type="button" className="cv-acao pronto" disabled={ocupado || gravando} onClick={pronto}><Icone n="ia" />{ocupado ? (pdfsLidos(arquivos).length ? 'O Nosso Time está lendo o ofício…' : 'O Nosso Time está montando…') : 'Pronto'}</button>

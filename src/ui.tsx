@@ -1,3 +1,5 @@
+import { useOrbita, Sinal } from './telas/fone/Orbita'
+import { LinhaDoItem } from './telas/fone/Telas'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SeloCobrado } from './telas/SeloCobrado'
 import { SeloA } from './telas/Assuntos'
@@ -42,6 +44,9 @@ export function CartaoItem({ i, abrir, novidade, tags }: { i: Item; abrir: () =>
   const urg = i.nivel === 'urgente' && i.status !== 'resolvido' && i.status !== 'rejeitado' && i.status !== 'cancelado'
   // sugestão 9 (14/12, desenho A): etiquetas coloridas dos assuntos na linha das marcas
   const assuntos = assuntosDoItem(i, useAssuntos())
+  // no celular (Órbita), o tempo do comando vai no anel; as marcas, a novidade e o andamento continuam
+  if (useOrbita()) return <LinhaDoItem i={i} abrir={abrir} novidade={novidade} marcas={<>{i.nivel === 'media' && <em>Média</em>}<em>{rotuloItem(i)}</em>{tags}<SeloA lista={assuntos} /></>}
+    pe={<>{i.formato !== 'simples' && contaEtapas(i.etapas).total > 0 && <Barra pct={pct} />}{noRadar(i) && <span className="radar-faixa"><Icone n="olho" t={14} />No radar do(a) {Object.values(i.radar ?? {}).join(', ')}</span>}{novidade && <span className="nt-faixa"><i className="nt-pt" />{novidade}</span>}</>} />
   return (
     <button className={'item' + (urg ? ' urg' : '') + (atr ? ' atr' : '') + (i.formato === 'obra' ? ' obra' : '') + (novidade ? ' com-novidade' : '')} onClick={abrir}>
       <span className="l1">
@@ -80,7 +85,7 @@ export function Anexos({ lista }: { lista?: Anexo[] }) {
 export function EscolherArquivos({ arquivos, mudar, rotulo = 'Anexar foto ou PDF', camera }: { arquivos: File[]; mudar: (f: File[]) => void; rotulo?: string; camera?: boolean }) {
   return (
     <div className="arquivos">
-      <label className="btn">📎 {rotulo}
+      <label className="btn"><Sinal icone="clipe" sempre="📎" /> {rotulo}
         <input type="file" hidden multiple accept={camera ? 'image/*' : 'image/*,application/pdf'} capture={camera ? 'environment' : undefined}
           onChange={(e) => { mudar([...arquivos, ...Array.from(e.target.files ?? [])]); e.target.value = '' }} />
       </label>
