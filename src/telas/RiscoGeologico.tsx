@@ -9,7 +9,7 @@ import { Referente } from './Referente'
  * (functions/risco-geologico.js). Prefeitura: setor por setor. Governo: as cidades do estado.
  * Lê instituicoes_extensoes/{inst}/indicadores/risco_geologico.
  */
-type Setor = { id: string; local: string; tipos: string[]; grau: string; peso: number; casas: number; moradias: number; pessoas: number; data: string | null }
+type Setor = { id: string; local: string; tipos?: string[]; grau: string; peso: number; casas: number; moradias: number; pessoas: number; data: string | null }
 type CidadeR = { nome: string; setores: number; muito_alto: number; pessoas: number; moradias: number }
 export type RiscoDados = {
   setores: number; muito_alto: number; pessoas: number; moradias: number; por_tipo?: { tipo: string; setores: number }[]
@@ -67,7 +67,7 @@ export function PainelRisco({ d }: { d: RiscoDados | null | undefined }) {
           <div key={s.id} className={'dp-linha' + (s.peso >= 2 ? ' ruim' : '')}>
             <div className="dp-t"><span>{s.local}</span><b>{s.grau}</b></div>
             <div className="dp-trilho"><i style={{ width: `${Math.max(2, (s.pessoas / maior) * 100)}%` }} /></div>
-            <small className="dp-doenca-r">{s.tipos.join(', ') || 'tipo não informado'} · {n(s.pessoas)} pessoas · {n(s.moradias)} moradias{s.data ? ` · mapeado em ${ano(s.data)}` : ''}</small>
+            <small className="dp-doenca-r">{(s.tipos ?? []).join(', ') || 'tipo não informado'} · {n(s.pessoas)} pessoas · {n(s.moradias)} moradias{s.data ? ` · mapeado em ${ano(s.data)}` : ''}</small>
           </div>
         ))}
         {itens.length > 10 && <button className="dp-mais" onClick={() => setTudo(!tudo)}>{tudo ? 'Mostrar menos' : `Ver todos (${n(itens.length)})`}</button>}

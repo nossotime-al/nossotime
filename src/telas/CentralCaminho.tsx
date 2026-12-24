@@ -28,7 +28,7 @@ const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
 
 /* ------------------------------------------------------------------ unidades com número próprio (escolas do INEP e hospitais do DATASUS) */
 type Inep = { cidade?: { ideb?: { iniciais?: number; finais?: number; medio?: number } }; escolas?: Record<string, { nome: string; ideb?: { iniciais?: number; finais?: number; medio?: number } }> }
-type Hosp = { internacoes?: { unidades: { nome: string; internacoes: number; obitos: number; mortalidade: number | null }[] } }
+type Hosp = { internacoes?: { unidades?: { nome: string; internacoes: number; obitos: number; mortalidade: number | null }[] } }
 const n1 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 /** Os nomes das fontes oficiais vêm em maiúsculas: "ESCOLA MUNICIPAL PONTAL DA BARRA" vira "Escola Municipal Pontal da Barra". */
 const nomeProprio = (t: string) => (t === t.toUpperCase() ? t.toLowerCase().replace(/\p{L}+/gu, (p) => (/^(de|da|do|das|dos|e|em)$/.test(p) ? p : p.charAt(0).toUpperCase() + p.slice(1))) : t)

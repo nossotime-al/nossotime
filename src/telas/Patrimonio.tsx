@@ -10,8 +10,8 @@ import { Referente } from './Referente'
 type Bem = { nome: string; cidade: string; classe: string; ano: number | null; estagio: string }
 export type PatrimonioDados = {
   brasil_tombados?: number
-  estado?: { tombados: number; em_andamento: number; posicao: number | null; estados: number; cidades: { nome: string; tombados: number }[]; classes: { nome: string; n: number }[]; bens: Bem[]; processos: Bem[] } | null
-  cidade?: { nome: string; tombados: number; em_andamento: number; bens: Bem[]; processos: Bem[]; outros: Bem[] } | null
+  estado?: { tombados: number; em_andamento: number; posicao: number | null; estados: number; cidades?: { nome: string; tombados: number }[]; classes?: { nome: string; n: number }[]; bens?: Bem[]; processos?: Bem[] } | null
+  cidade?: { nome: string; tombados: number; em_andamento: number; bens?: Bem[]; processos?: Bem[]; outros?: Bem[] } | null
   aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
 const int = (v: unknown) => (typeof v === 'number' ? numBR(v, { maximumFractionDigits: 0 }) : '-')
@@ -59,20 +59,20 @@ export function PainelPatrimonio({ d }: { d: PatrimonioDados | null | undefined 
         <div><b>{int(d.brasil_tombados)}</b><small>bens tombados no Brasil</small></div>
       </div>
       {c && <>
-        <Lista titulo="BENS TOMBADOS NA CIDADE" bens={c.bens} comCidade={false} />
-        <Lista titulo="PEDIDOS EM ANDAMENTO NA CIDADE" bens={c.processos} comCidade={false} />
-        <Lista titulo="PEDIDOS JÁ ANALISADOS NA CIDADE (NÃO TOMBADOS)" bens={c.outros} comCidade={false} />
+        <Lista titulo="BENS TOMBADOS NA CIDADE" bens={c.bens ?? []} comCidade={false} />
+        <Lista titulo="PEDIDOS EM ANDAMENTO NA CIDADE" bens={c.processos ?? []} comCidade={false} />
+        <Lista titulo="PEDIDOS JÁ ANALISADOS NA CIDADE (NÃO TOMBADOS)" bens={c.outros ?? []} comCidade={false} />
       </>}
-      {e.cidades.length > 0 && <>
+      {(e.cidades ?? []).length > 0 && <>
         <p className="dp-sec">CIDADES DO ESTADO COM BENS TOMBADOS</p>
         <table className="tabela">
           <tbody>
-            {e.cidades.map((x) => <tr key={x.nome}><td>{x.nome}</td><td>{int(x.tombados)}</td></tr>)}
+            {(e.cidades ?? []).map((x) => <tr key={x.nome}><td>{x.nome}</td><td>{int(x.tombados)}</td></tr>)}
           </tbody>
         </table>
       </>}
-      <Lista titulo="TODOS OS BENS TOMBADOS NO ESTADO" bens={e.bens} comCidade />
-      <Lista titulo="PEDIDOS EM ANDAMENTO NO ESTADO" bens={e.processos} comCidade />
+      <Lista titulo="TODOS OS BENS TOMBADOS NO ESTADO" bens={e.bens ?? []} comCidade />
+      <Lista titulo="PEDIDOS EM ANDAMENTO NO ESTADO" bens={e.processos ?? []} comCidade />
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'IPHAN'} · quando o IPHAN atualiza a lista</span></p>

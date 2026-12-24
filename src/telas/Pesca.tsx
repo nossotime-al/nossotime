@@ -11,7 +11,7 @@ type Numeros = Record<string, number>
 type Cidade = Numeros & { nome: string; posicao?: number; de?: number }
 export type PescaDados = {
   ano?: number; brasil?: number
-  estado?: (Numeros & { cidades: number; posicao: number; estados: number; maiores: { nome: string; registros: number; mulheres: number; artesanal: number; bolsa_familia: number }[] }) | null
+  estado?: (Numeros & { cidades: number; posicao: number; estados: number; maiores?: { nome: string; registros: number; mulheres: number; artesanal: number; bolsa_familia: number }[] }) | null
   cidade?: Cidade | null
   aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
@@ -59,11 +59,11 @@ export function PainelPesca({ d }: { d: PescaDados | null | undefined }) {
           {LINHAS.map(([k, nome]) => <tr key={k}><td>{nome}</td>{c && <td>{int(c[k])} ({pct(c[k], c.registros)})</td>}<td>{int(e[k])} ({pct(e[k], e.registros)})</td></tr>)}
         </tbody>
       </table>
-      {e.maiores.length > 0 && <>
+      {(e.maiores ?? []).length > 0 && <>
         <p className="dp-sec">CIDADES DO ESTADO COM MAIS PESCADORES</p>
         <table className="tabela">
           <thead><tr><th>Cidade</th><th>Registros</th><th>Mulheres</th><th>Bolsa Família</th></tr></thead>
-          <tbody>{e.maiores.map((x) => <tr key={x.nome}><td>{x.nome}</td><td>{int(x.registros)}</td><td>{int(x.mulheres)}</td><td>{int(x.bolsa_familia)}</td></tr>)}</tbody>
+          <tbody>{(e.maiores ?? []).map((x) => <tr key={x.nome}><td>{x.nome}</td><td>{int(x.registros)}</td><td>{int(x.mulheres)}</td><td>{int(x.bolsa_familia)}</td></tr>)}</tbody>
         </table>
       </>}
       {d.aviso && <p className="dica">{d.aviso}</p>}

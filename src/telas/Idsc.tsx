@@ -14,9 +14,9 @@ type Ind = { ods: number; nome: string; valor: number; unidade: string; ano: num
 export type IdscDados = {
   edicao?: number; escala?: string; link?: string
   cidade?: (Cid & { de: number; posicao_uf: number; cidades_uf: number; posicao_capitais: number | null; capitais: number; sem_dado: number
-    ods: Ods[]; contagem: Record<string, number>; grandes_desafios: Ind[]; metas_atingidas: Ind[]; historico: { edicao: number; idsc: number; posicao: number }[] }) | null
+    ods?: Ods[]; contagem: Record<string, number>; grandes_desafios?: Ind[]; metas_atingidas?: Ind[]; historico?: { edicao: number; idsc: number; posicao: number }[] }) | null
   estado?: { uf: string; cidades: number; media: number; media_brasil: number; posicao_uf: number; ufs: number; niveis: Record<string, number>
-    melhores: Cid[]; piores: Cid[]; capital: Cid | null; ods: Ods[]; ods_mais_fracos: Ods[] } | null
+    melhores?: Cid[]; piores?: Cid[]; capital: Cid | null; ods?: Ods[]; ods_mais_fracos?: Ods[] } | null
   erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
 const n2 = (v?: number | null) => (v == null ? '-' : numBR(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
@@ -80,23 +80,23 @@ export function PainelIdsc({ d }: { d: IdscDados | null | undefined }) {
             <tr><td>Grandes desafios</td><td><b className="dp-var ruim">{c.contagem.r ?? 0}</b></td></tr>
           </tbody>
         </table>
-        <p className="dp-sec">NOTA DE CADA OBJETIVO (ODS){c.ods[0]?.edicao_anterior ? `, COMPARADA COM ${c.ods[0].edicao_anterior}` : ''}</p>
-        {c.ods.map((o) => <Barra key={o.n} nome={`${o.n}. ${o.nome}`} v={o.nota} extra={<Variacao agora={o.nota} antes={o.anterior} />} />)}
-        {c.grandes_desafios.length > 0 && <>
-          <p className="dp-sec">GRANDES DESAFIOS ({c.grandes_desafios.length})</p>
+        <p className="dp-sec">NOTA DE CADA OBJETIVO (ODS){(c.ods ?? [])[0]?.edicao_anterior ? `, COMPARADA COM ${(c.ods ?? [])[0].edicao_anterior}` : ''}</p>
+        {(c.ods ?? []).map((o) => <Barra key={o.n} nome={`${o.n}. ${o.nome}`} v={o.nota} extra={<Variacao agora={o.nota} antes={o.anterior} />} />)}
+        {(c.grandes_desafios ?? []).length > 0 && <>
+          <p className="dp-sec">GRANDES DESAFIOS ({(c.grandes_desafios ?? []).length})</p>
           <table className="tabela">
             <tbody>
-              {c.grandes_desafios.map((x, k) => (
+              {(c.grandes_desafios ?? []).map((x, k) => (
                 <tr key={k}><td>ODS {x.ods}</td><td>{x.nome}</td><td><b className="dp-var ruim">{valor(x.valor)}{x.unidade === '%' ? '%' : ''}</b></td><td>{x.meta != null ? `meta ${valor(x.meta)}` : ''}{x.ano ? ` · ${x.ano}` : ''}</td></tr>
               ))}
             </tbody>
           </table>
         </>}
-        {c.historico.length > 1 && <>
+        {(c.historico ?? []).length > 1 && <>
           <p className="dp-sec">EDIÇÕES</p>
           <table className="tabela">
             <tbody>
-              {c.historico.map((h) => <tr key={h.edicao}><td>{h.edicao}</td><td>{n2(h.idsc)}</td><td>{numBR(h.posicao)}ª no Brasil</td></tr>)}
+              {(c.historico ?? []).map((h) => <tr key={h.edicao}><td>{h.edicao}</td><td>{n2(h.idsc)}</td><td>{numBR(h.posicao)}ª no Brasil</td></tr>)}
             </tbody>
           </table>
         </>}
@@ -116,11 +116,11 @@ export function PainelIdsc({ d }: { d: IdscDados | null | undefined }) {
           </tbody>
         </table>
         <p className="dp-sec">MELHORES CIDADES</p>
-        {e.melhores.map((x) => <Barra key={x.codigo} nome={`${x.nome} (${numBR(x.posicao)}ª no Brasil)`} v={x.idsc} />)}
+        {(e.melhores ?? []).map((x) => <Barra key={x.codigo} nome={`${x.nome} (${numBR(x.posicao)}ª no Brasil)`} v={x.idsc} />)}
         <p className="dp-sec">PIORES CIDADES</p>
-        {e.piores.map((x) => <Barra key={x.codigo} nome={`${x.nome} (${numBR(x.posicao)}ª no Brasil)`} v={x.idsc} />)}
+        {(e.piores ?? []).map((x) => <Barra key={x.codigo} nome={`${x.nome} (${numBR(x.posicao)}ª no Brasil)`} v={x.idsc} />)}
         <p className="dp-sec">OBJETIVOS MAIS FRACOS NO ESTADO</p>
-        {e.ods_mais_fracos.map((o) => <Barra key={o.n} nome={`${o.n}. ${o.nome}`} v={o.media} />)}
+        {(e.ods_mais_fracos ?? []).map((o) => <Barra key={o.n} nome={`${o.n}. ${o.nome}`} v={o.media} />)}
       </>}
       {d.link && <p className="dica"><a href={d.link} target="_blank" rel="noreferrer">Abrir o painel oficial do IDSC-BR</a></p>}
       <Referente d={d as unknown as Record<string, unknown>} />

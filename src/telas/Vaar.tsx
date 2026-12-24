@@ -8,7 +8,7 @@ import { Referente } from './Referente'
  * Lê instituicoes_extensoes/{inst}/indicadores/vaar.
  */
 type Condicao = { n: string; nome: string; ok: boolean }
-type Cidade = { nome: string; codigo: string; beneficiario: boolean; valor: number; falhou: string[]; sem_evolucao: string[] }
+type Cidade = { nome: string; codigo: string; beneficiario: boolean; valor: number; falhou?: string[]; sem_evolucao?: string[] }
 export type VaarDados = {
   ano: number; rede: string; habilitado: boolean; beneficiario: boolean; condicoes?: Condicao[]
   evoluiu_atendimento: boolean; evoluiu_aprendizagem: boolean; indicador_atendimento: number | null; indicador_aprendizagem: number | null
@@ -82,7 +82,7 @@ export function PainelVaar({ d }: { d: VaarDados | null | undefined }) {
         <table className="tabela">
           <tbody>
             {naoRecebem.map((c) => (
-              <tr key={c.codigo}><td>{c.nome}</td><td>{[c.falhou.length ? `não cumpre a condição ${c.falhou.join(', ')}` : '', c.sem_evolucao.length ? `não evoluiu em ${c.sem_evolucao.join(' e ')}` : ''].filter(Boolean).join('; ')}</td></tr>
+              <tr key={c.codigo}><td>{c.nome}</td><td>{[(c.falhou ?? []).length ? `não cumpre a condição ${(c.falhou ?? []).join(', ')}` : '', (c.sem_evolucao ?? []).length ? `não evoluiu em ${(c.sem_evolucao ?? []).join(' e ')}` : ''].filter(Boolean).join('; ')}</td></tr>
             ))}
           </tbody>
         </table>

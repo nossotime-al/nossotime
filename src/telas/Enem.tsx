@@ -19,7 +19,7 @@ export type EnemDados = {
   estados_ranking?: { uf: string; media: number; participantes: number }[]
   cidades_uf?: { codigo: string; nome: string; media: number; participantes: number }[]
   escolas?: Escola[]; total_escolas?: number
-  rede_cliente?: { rede: string; escolas: number; melhores: Escola[]; piores: Escola[] }
+  rede_cliente?: { rede: string; escolas: number; melhores?: Escola[]; piores?: Escola[] }
   serie?: { ano: number; cidade?: number | null; estado?: number | null; brasil?: number | null }[]
   erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
@@ -99,10 +99,10 @@ export function PainelEnem({ d }: { d: EnemDados | null | undefined }) {
       </>}
       {rc && rc.escolas > 0 && <>
         <p className="dp-sec">REDE {rc.rede.toUpperCase()}: MELHORES ESCOLAS ({rc.escolas} COM 10 OU MAIS ALUNOS)</p>
-        <ListaEscolas escolas={rc.melhores} inicio={10} />
+        <ListaEscolas escolas={rc.melhores ?? []} inicio={10} />
         {rc.escolas > 10 && <>
           <p className="dp-sec">REDE {rc.rede.toUpperCase()}: ESCOLAS COM AS MENORES MÉDIAS</p>
-          <ListaEscolas escolas={rc.piores} inicio={10} />
+          <ListaEscolas escolas={rc.piores ?? []} inicio={10} />
         </>}
       </>}
       {(d.escolas ?? []).length > 0 && <>

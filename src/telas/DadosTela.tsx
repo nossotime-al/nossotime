@@ -116,7 +116,7 @@ type Siconfi = {
   areas?: Record<string, AreaConta>; minimos?: { saude?: Minimo; educacao?: Minimo; fundeb?: Minimo }
   pessoal?: { ano: number; quadrimestre: number; valor?: number; pct?: number; limite_maximo?: number; limite_prudencial?: number; limite_alerta?: number } | null
 }
-type ImpostosAno = { total: number; base: number; fundeb: number; tipos: { tipo: string; valor: number }[]; saude_minimo: number; educacao_minimo: number }
+type ImpostosAno = { total: number; base: number; fundeb: number; tipos?: { tipo: string; valor: number }[]; saude_minimo: number; educacao_minimo: number }
 type ConvenioAL = { convenio: string; descricao: string; concedente: string; recebedor: string; area: string; total: number }
 type ConveniosAL = { periodo?: string; total?: number; por_area?: Record<string, { nome: string; total: number; quantos: number }>; itens?: ConvenioAL[]; erro?: string }
 type Repasses = { convenios?: ConveniosAL; anos?: number[]; fonte?: string; coletado_em?: number; aviso_area?: string; por_ano?: Record<string, ImpostosAno>; municipios?: { municipio: string; total: number; saude_minimo: number; educacao_minimo: number }[] }
@@ -1000,7 +1000,7 @@ function PainelRepasses({ rp, area, local }: { rp: Repasses | null | undefined; 
       </>}
       {anosBotoes}
       {a && !area && <>
-        <Barras u="" max={a.tipos[0]?.valor || 1} linhas={[{ nome: 'Total repassado', valor: a.total, aqui: true, texto: reais(a.total) }, ...a.tipos.map((t) => ({ nome: t.tipo, valor: t.valor, texto: reais(t.valor) }))]} />
+        <Barras u="" max={(a.tipos ?? [])[0]?.valor || 1} linhas={[{ nome: 'Total repassado', valor: a.total, aqui: true, texto: reais(a.total) }, ...(a.tipos ?? []).map((t) => ({ nome: t.tipo, valor: t.valor, texto: reais(t.valor) }))]} />
         <p className="dp-sec">PARTE MÍNIMA POR ÁREA (PELA LEI)</p>
         <Barras u="" max={a.educacao_minimo + a.fundeb || 1} linhas={[
           { nome: 'Saúde (15%)', valor: a.saude_minimo, aqui: true, texto: reais(a.saude_minimo) },
@@ -1461,7 +1461,7 @@ function Internacoes({ sh, estado }: { sh: SihDados | null; estado?: boolean }) 
 }
 
 /* ------------------------------------------------------------------ B1-14 Produção ambulatorial (SIA, robô do TABNET) */
-type GrupoSia = { codigo: string; id: string | null; nome: string; ultimo: number; ano_passado: number | null; media: number | null; fora: 'acima' | 'abaixo' | null; valor: number | null; serie: { mes: string; n: number }[] }
+type GrupoSia = { codigo: string; id: string | null; nome: string; ultimo: number; ano_passado: number | null; media: number | null; fora: 'acima' | 'abaixo' | null; valor: number | null; serie?: { mes: string; n: number }[] }
 type SiaDados = { mes?: string; mes_rotulo?: string; ano_passado_rotulo?: string; principais?: GrupoSia[]; grupos?: GrupoSia[]; total_valor?: number | null; fora_da_media?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
 function Ambulatorial({ sa, estado }: { sa: SiaDados | null; estado?: boolean }) {
   const [ver, setVer] = useState(false)
@@ -1476,7 +1476,7 @@ function Ambulatorial({ sa, estado }: { sa: SiaDados | null; estado?: boolean })
       {sa?.principais && <>
         {sa.principais.map((g) => {
           const d = comp(g)
-          const max = Math.max(1, ...g.serie.map((x) => x.n))
+          const max = Math.max(1, ...(g.serie ?? []).map((x) => x.n))
           return (
             <div key={g.codigo} className={'dp-doenca' + (g.fora ? ' acima' : '')}>
               <div className="dp-doenca-t"><b>{g.nome}</b>{g.fora ? <em>{g.fora} da média</em> : <span>dentro da média</span>}</div>
@@ -1486,7 +1486,7 @@ function Ambulatorial({ sa, estado }: { sa: SiaDados | null; estado?: boolean })
                 <div><b>{g.valor != null ? reais(g.valor) : '-'}</b><small>valor aprovado</small></div>
               </div>
               <div className="dp-semanas dp-meses" aria-label={`${g.nome} mês a mês`}>
-                {g.serie.map((x, i) => <i key={x.mes} title={`${x.mes.slice(5)}/${x.mes.slice(0, 4)}: ${n(x.n)}`} className={i === g.serie.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (x.n / max) * 100)}%` }} />)}
+                {(g.serie ?? []).map((x, i) => <i key={x.mes} title={`${x.mes.slice(5)}/${x.mes.slice(0, 4)}: ${n(x.n)}`} className={i === (g.serie ?? []).length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (x.n / max) * 100)}%` }} />)}
                 {g.media != null && <b className="dp-media" style={{ bottom: `${Math.min(100, (g.media / max) * 100)}%` }} />}
               </div>
               <small className="dp-doenca-r">13 meses · linha = média de {n(g.media)} por mês nos 12 meses anteriores</small>
@@ -1641,7 +1641,7 @@ function Rastreamento({ sc, estado }: { sc: SiscanDados | null; estado?: boolean
 
 /* ------------------------------------------------------------------ B1-18 Estado nutricional (SISVAN, arquivo anual do OpenDataSUS) */
 type FaixaSisvan = { id: string; nome: string; total: number; desnutricao: number; adequado: number; sobrepeso: number; obesidade: number; desnutricao_pct: number | null; adequado_pct: number | null; sobrepeso_pct: number | null; obesidade_pct: number | null }
-type AnoSisvan = { ano: number; atendimentos: number; faixas: FaixaSisvan[]; meses?: { mes: string; n: number }[] }
+type AnoSisvan = { ano: number; atendimentos: number; faixas?: FaixaSisvan[]; meses?: { mes: string; n: number }[] }
 type SisvanDados = { ano?: number; ultimo?: AnoSisvan; anterior?: AnoSisvan | null; desnutricao_infantil_subiu?: boolean; obesidade_infantil_subiu?: boolean; aviso?: string; coletado_em?: number; fonte?: string }
 const SITUACOES_SV = [
   { id: 'desnutricao', nome: 'Desnutrição ou baixo peso' },
@@ -1652,8 +1652,8 @@ const SITUACOES_SV = [
 function Nutricional({ sv, estado }: { sv: SisvanDados | null; estado?: boolean }) {
   const n = (v?: number | null) => numBR(v ?? 0, undefined, '0')
   const u = sv?.ultimo
-  const cri = u?.faixas.find((f) => f.id === 'criancas')
-  const cri0 = sv?.anterior?.faixas.find((f) => f.id === 'criancas')
+  const cri = (u?.faixas ?? []).find((f) => f.id === 'criancas')
+  const cri0 = (sv?.anterior?.faixas ?? []).find((f) => f.id === 'criancas')
   const dif = (k: 'desnutricao' | 'obesidade') => {
     const a = cri?.[`${k}_pct`], b = cri0?.[`${k}_pct`]
     return a == null || b == null ? null : a - b
@@ -1677,7 +1677,7 @@ function Nutricional({ sv, estado }: { sv: SisvanDados | null; estado?: boolean 
         </div>
         <p className="dp-sec">SITUAÇÃO POR FAIXA DE IDADE</p>
         <div className="dp-sv-leg">{SITUACOES_SV.map((s) => <span key={s.id}><i className={`sv-${s.id}`} />{s.nome}</span>)}</div>
-        {u.faixas.filter((f) => f.total > 0).map((f) => (
+        {(u.faixas ?? []).filter((f) => f.total > 0).map((f) => (
           <div key={f.id} className={'dp-sv' + (f.id === 'criancas' ? ' destaque' : '')}>
             <div className="dp-t"><span>{f.nome}</span><small>{n(f.total)} atendimentos</small></div>
             <div className="dp-sv-barra" role="img" aria-label={`${f.nome}: ${SITUACOES_SV.map((s) => `${s.nome} ${pct(f[`${s.id}_pct`] ?? 0)}%`).join(', ')}`}>

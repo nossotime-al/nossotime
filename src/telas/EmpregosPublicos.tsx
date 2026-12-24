@@ -14,11 +14,11 @@ export type EmpregosPublicosDados = {
   estado?: {
     ano: number; total: number; nivel: Nivel; poder: { executivo: number; legislativo: number; judiciario: number }
     ano_comparar: number | null; total_antes: number | null; nivel_antes: Nivel | null; municipal_pct: number | null; brasil_municipal_pct: number | null
-    posicao: number | null; estados: number; serie: ({ ano: number; total: number } & Nivel)[]
+    posicao: number | null; estados: number; serie?: ({ ano: number; total: number } & Nivel)[]
   } | null
   remuneracao?: Record<string, number> | null
   cidades?: {
-    ano: number; cidades_estado: number; maiores: Cidade[]; mais_por_mil: Cidade[]
+    ano: number; cidades_estado: number; maiores?: Cidade[]; mais_por_mil?: Cidade[]
     cidade: (Cidade & { federal: number; estadual: number; legislativo: number; executivo: number; judiciario: number; por_mil: number | null; posicao_total: number; posicao_municipal_por_mil: number | null }) | null
   } | null
   alerta_rais?: string | null; aviso?: string
@@ -49,7 +49,7 @@ export function PainelEmpregosPublicos({ d }: { d: EmpregosPublicosDados | null 
   }
   const e = d.estado, c = d.cidades?.cidade, r = d.remuneracao
   const varia = e.total_antes ? Math.round(((e.total - e.total_antes) / e.total_antes) * 1000) / 10 : null
-  const maxSerie = Math.max(...e.serie.map((s) => s.total), 1)
+  const maxSerie = Math.max(...(e.serie ?? []).map((s) => s.total), 1)
   return (
     <section className="bloco dp-card dp-pagina">
       <div className="dp-tit"><b>Empregos públicos</b><small>vínculos de trabalho no setor público (RAIS), por esfera e Poder</small></div>
@@ -78,9 +78,9 @@ export function PainelEmpregosPublicos({ d }: { d: EmpregosPublicosDados | null 
           </tbody>
         </table>
       </>}
-      {e.serie.length > 1 && <>
+      {(e.serie ?? []).length > 1 && <>
         <p className="dp-sec">ANO A ANO NO ESTADO</p>
-        {e.serie.map((s) => (
+        {(e.serie ?? []).map((s) => (
           <div key={s.ano} className="dp-linha">
             <div className="dp-t"><span>{s.ano}</span><b>{int(s.total)} · prefeituras {int(s.municipal)} · estado {int(s.estadual)} · federal {int(s.federal)}</b></div>
             <div className="dp-trilho"><i style={{ width: `${Math.max(1, (s.total * 100) / maxSerie)}%` }} /></div>
