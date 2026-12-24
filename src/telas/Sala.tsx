@@ -14,6 +14,8 @@ import { AdicionarAoPainel, useVista } from './Fixados'
 import { JanelaSenha } from './PedirSenha'
 import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
+import { abrirFilme, filmeDaVistoria, type VisitaCompleta } from '../lib/filmeVistoria'
+import { toque as tocar } from '../lib/toque'
 import { intercalar, separarReunioes, type EstadoSala } from '../lib/sala'
 import { useEspelho } from '../lib/espelho'
 import { rotaItem } from '../lib/foraDoPlano'
@@ -42,10 +44,10 @@ type Ch = {
   resolvido_por_nome?: string; responsavel_nome?: string
   foto_antes?: { url?: string }; foto_depois?: { url?: string }
 }
-type Vis = { org: string; unit_id: number; status: string; inspected_on: string; rooms?: { situacao?: string }[]; summary?: { pontos?: number } }
+type Vis = VisitaCompleta & { org: string; id: string }
 type Ev = { em: number; cor: string; t: string; s: string; lin: Lin }
 /** Uma linha do painel de detalhe: toque abre o item (ir), o Time em Campo (fora) ou a conversa (quem). */
-type Lin = { t: string; s?: string; cor?: string; ir?: string; fora?: string; fotos?: string[]; quem?: string; urg?: boolean }
+type Lin = { t: string; s?: string; cor?: string; ir?: string; fora?: string; fotos?: string[]; quem?: string; urg?: boolean; /** abre as fotos da vistoria, sem sair do Nosso Time */ ver?: () => void }
 type Det = { titulo: string; sub?: string; linhas: Lin[]; vazio?: string; atalhos?: { t: string; ir: string }[] }
 const OP = SITE_CAMPO
 
@@ -170,7 +172,7 @@ export function Sala({ eu, itens, membros, reunioes, nomeOrg, gabinete, area, ch
   useEffect(() => {
     const fins = orgs.flatMap((org) => [
       onValue(ref(db, `orgaos/${org}/chamados`), (x) => setChs((d) => ({ ...d, [org]: Object.entries((x.val() ?? {}) as Record<string, Omit<Ch, 'id' | 'org'>>).map(([id, c]) => ({ ...c, id, org })) })), () => undefined),
-      onValue(ref(db, `orgaos/${org}/inspecoes`), (x) => setVis((d) => ({ ...d, [org]: Object.values((x.val() ?? {}) as Record<string, Omit<Vis, 'org'>>).map((v) => ({ ...v, org })) })), () => undefined),
+      onValue(ref(db, `orgaos/${org}/inspecoes`), (x) => setVis((d) => ({ ...d, [org]: Object.entries((x.val() ?? {}) as Record<string, Omit<Vis, 'id' | 'org'>>).map(([id, v]) => ({ ...v, id, org })) })), () => undefined),
       onValue(ref(db, `orgaos/${org}/unidades`), (x) => {
         const m: Record<string, string> = {}
         for (const [k, u] of Object.entries((x.val() ?? {}) as Record<string, { name?: string }>)) m[k] = u?.name ?? ''
@@ -224,11 +226,12 @@ export function Sala({ eu, itens, membros, reunioes, nomeOrg, gabinete, area, ch
     const urgLin = abertosLin.filter((l) => l.urg)
     const chResLin = todosCh.filter((c) => c.status === 'resolvido').sort((a, b) => (b.resolvido_em ?? 0) - (a.resolvido_em ?? 0)).map((c) => linCh(c, agora, secDe(c.org)))
     const nomeUnid = (v: Vis) => unid[v.org]?.[String(v.unit_id)] || 'Unidade ' + v.unit_id
+    const verFotos = (v: Vis) => () => abrirFilme({ titulo: 'Inspeção', filmes: [filmeDaVistoria(v, { org: v.org, id: v.id, nome: nomeUnid(v), sub: secDe(v.org) })] })
     const linVis = (v: Vis): Lin => {
       const r = (v.rooms ?? []).filter((a) => a.situacao)
       const pe = r.filter((a) => a.situacao === 'Péssimo').length, rg = r.filter((a) => a.situacao === 'Regular').length
       return { t: nomeUnid(v), s: [dataC(Date.parse(v.inspected_on + 'T12:00:00Z')), `${r.length} ambientes`, pe ? `${pe} péssimo${pe > 1 ? 's' : ''}` : '', rg ? `${rg} regular${rg > 1 ? 'es' : ''}` : '', secDe(v.org)].filter(Boolean).join(' · '),
-        cor: pe ? 'var(--alerta)' : rg ? 'var(--ouro)' : 'var(--ok)', fora: OP + '#painel' }
+        cor: pe ? 'var(--alerta)' : rg ? 'var(--ouro)' : 'var(--ok)', ver: verFotos(v) }
     }
     const pct = pctG(geral)
     const totalUnid = orgs.reduce((n, o) => n + Object.keys(unid[o] ?? {}).length, 0)
@@ -251,7 +254,7 @@ export function Sala({ eu, itens, membros, reunioes, nomeOrg, gabinete, area, ch
     const unidLin: Lin[] = []
     for (const o of orgs) for (const [k, nome] of Object.entries(unid[o] ?? {})) {
       const v = todasVis.filter((x) => x.org === o && String(x.unit_id) === k && x.status === 'completed').sort((a, b) => b.inspected_on.localeCompare(a.inspected_on))[0]
-      unidLin.push(v && v.inspected_on.startsWith(mes) ? linVis(v) : { t: nome, s: [v ? 'última inspeção ' + dataC(Date.parse(v.inspected_on + 'T12:00:00Z')) : 'nunca inspecionada', 'falta inspecionar este mês', secDe(o)].filter(Boolean).join(' · '), cor: 'var(--suave)', fora: OP + '#inicio' })
+      unidLin.push(v && v.inspected_on.startsWith(mes) ? linVis(v) : { t: nome, s: [v ? 'última inspeção ' + dataC(Date.parse(v.inspected_on + 'T12:00:00Z')) : 'nunca inspecionada', 'falta inspecionar este mês', secDe(o)].filter(Boolean).join(' · '), cor: 'var(--suave)', ...(v ? { ver: verFotos(v) } : { fora: OP + '#inicio' }) })
     }
     unidLin.sort((a, b) => (a.cor === 'var(--suave)' ? 1 : 0) - (b.cor === 'var(--suave)' ? 1 : 0))
 
@@ -571,6 +574,7 @@ function Detalhe({ det, fechar }: { det: Det; fechar: () => void }) {
             return (
               <div className="sl-det-r" key={k}>
                 {l.ir ? <a className="sl-det-a" href={l.ir}>{corpo}<i aria-hidden="true">›</i></a>
+                  : l.ver ? <a className="sl-det-a" {...tocar(l.ver)} title="Ver as fotos">{corpo}<i aria-hidden="true">›</i></a>
                   : l.fora ? <a className="sl-det-a" href={l.fora} {...fora(l.fora)} title="Abrir no Time em Campo">{corpo}<i aria-hidden="true">↗</i></a>
                   : <div className="sl-det-a">{corpo}</div>}
                 {l.quem && <a className="sl-det-chat" href={'#chat/' + l.quem} title="Conversar com o responsável" aria-label="Conversar com o responsável"><Icone n="chat" t={20} /></a>}
@@ -620,7 +624,7 @@ function Espaco({ slot, ic, t, n, viva, abrir, children }: { slot: string; ic: s
   )
 }
 
-const linSala = (l: { t: string; s?: string; cor?: string; item?: Item; fora?: string }): Lin => ({ t: l.t, s: l.s, cor: l.cor, ir: l.item ? '#item/' + l.item.id : undefined, fora: l.item ? undefined : l.fora })
+const linSala = (l: { t: string; s?: string; cor?: string; item?: Item; fora?: string; ver?: () => void }): Lin => ({ t: l.t, s: l.s, cor: l.cor, ir: l.item ? '#item/' + l.item.id : undefined, fora: l.item ? undefined : l.fora, ver: l.ver })
 const ESTADO_COR: Record<string, string> = { 'var(--alerta)': 'pes', 'var(--ouro)': 'reg', 'var(--ok)': 'bom' }
 
 /** O que foi colocado num espaço da Sala: título, números tocáveis e a lista ao vivo. */

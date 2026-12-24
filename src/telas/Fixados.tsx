@@ -8,6 +8,7 @@ import { abrirFolha, linhaDoItem, type LinhaF } from './Folha'
 import { pedirSenha } from './PedirSenha'
 import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
+import { abrirFilme, filmeDaVistoria, type VisitaCompleta } from '../lib/filmeVistoria'
 
 /*
  * "Adicionar ao painel" (pedido do dono, 30/11): o Prefeito, o Governador e o Secretário colocam no painel
@@ -17,7 +18,7 @@ import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
  */
 const OP = SITE_CAMPO
 type Ch = { id: string; unidade_id?: number | string; unidade_nome?: string; ambiente?: string; categoria_problema?: string; prioridade?: string; status?: string; prazo?: number; aberto_em?: number; resolvido_em?: number; responsavel_nome?: string }
-type Vis = { id: string; unit_id: number | string; status: string; inspected_on: string; inspector?: string; rooms?: { name?: string; situacao?: string; categoria_problema?: string }[] }
+type Vis = VisitaCompleta & { id: string }
 export type DadosOrg = { itens: Item[] | null; chs: Ch[] | null; vis: Vis[] | null; unid: Record<string, string> }
 const lista = <T,>(v: unknown) => Object.entries((v ?? {}) as Record<string, Omit<T, 'id'>>).map(([id, x]) => ({ ...x, id }) as T)
 
@@ -53,10 +54,10 @@ const linCh = (c: Ch, agora: number): LinhaF => ({
   fora: LINK_CHAMADOS,
 })
 const dataBR = (d: string) => (d || '').split('-').reverse().join('/')
-const linVis = (v: Vis, nome: string): LinhaF => {
+const linVis = (v: Vis, nome: string, ver: () => void): LinhaF => {
   const r = (v.rooms ?? []).filter((a) => a.situacao)
   const pe = r.filter((a) => a.situacao === 'Péssimo').length, rg = r.filter((a) => a.situacao === 'Regular').length
-  return { t: nome, s: [dataBR(v.inspected_on), v.status === 'draft' ? 'em andamento' : `${r.length} ambientes`, pe ? `${pe} péssimo${pe > 1 ? 's' : ''}` : '', rg ? `${rg} regular${rg > 1 ? 'es' : ''}` : '', v.inspector].filter(Boolean).join(' · '), cor: pe ? 'var(--alerta)' : rg ? 'var(--ouro)' : 'var(--ok)', fora: OP + '#painel' }
+  return { t: nome, s: [dataBR(v.inspected_on), v.status === 'draft' ? 'em andamento' : `${r.length} ambientes`, pe ? `${pe} péssimo${pe > 1 ? 's' : ''}` : '', rg ? `${rg} regular${rg > 1 ? 'es' : ''}` : '', v.inspector].filter(Boolean).join(' · '), cor: pe ? 'var(--alerta)' : rg ? 'var(--ouro)' : 'var(--ok)', ver }
 }
 
 export type NumeroV = { rotulo: string; valor: string | number; cor?: 'verm' | 'azul' | 'verde' | 'ouro'; linhas: LinhaF[]; vazio: string }
@@ -90,7 +91,8 @@ export function vistaDe(f: Fixado, d: DadosOrg, agora = Date.now()): Vista {
   const chs = doU(d.chs).sort((a, b) => Number(chAberto(b)) - Number(chAberto(a)) || (a.prazo ?? 0) - (b.prazo ?? 0))
   const vis = doU(d.vis).sort((a, b) => (b.inspected_on || '').localeCompare(a.inspected_on || ''))
   const ab = chs.filter(chAberto), atr = ab.filter((c) => (c.prazo ?? Infinity) < agora), res = chs.filter((c) => c.status === 'resolvido')
-  const lc = (l: Ch[]) => l.map((c) => linCh(c, agora)), lv = (l: Vis[]) => l.map((v) => linVis(v, nomeU(v.unit_id)))
+  const lc = (l: Ch[]) => l.map((c) => linCh(c, agora)), ver = (l: Vis[], v: Vis, amb?: string) => () => abrirFilme({ titulo: f.titulo, filmes: l.map((x) => filmeDaVistoria(x, { org: f.org, id: x.id, nome: nomeU(x.unit_id) })), chave: `${f.org}|${v.id}`, cena: amb ? (c) => c.ambiente === amb : undefined })
+  const lv = (l: Vis[]) => l.map((v) => linVis(v, nomeU(v.unit_id), ver(l, v)))
   if (f.tipo === 'chamados') return { ...base, vazio: 'Nenhum chamado em aberto.', linhas: lc(ab), atalho: { t: 'Abrir Chamados no Time Resolve', ir: LINK_CHAMADOS },
     numeros: [
       { rotulo: 'Abertos', valor: ab.length, cor: 'azul', linhas: lc(ab), vazio: 'Nenhum chamado aberto.' },
@@ -98,7 +100,8 @@ export function vistaDe(f: Fixado, d: DadosOrg, agora = Date.now()): Vista {
       { rotulo: 'Resolvidos', valor: res.length, cor: 'verde', linhas: lc(res), vazio: 'Nenhum chamado resolvido ainda.' },
     ] }
   const feitas = vis.filter((v) => v.status === 'completed')
-  const pess = feitas.flatMap((v) => (v.rooms ?? []).filter((a) => a.situacao === 'Péssimo').map((a) => ({ t: `${nomeU(v.unit_id)} · ${a.name ?? 'Ambiente'}`, s: [a.categoria_problema, dataBR(v.inspected_on)].filter(Boolean).join(' · '), cor: 'var(--alerta)', fora: OP + '#painel' })))
+  const comPessimo = feitas.filter((v) => (v.rooms ?? []).some((a) => a.situacao === 'Péssimo'))
+  const pess = feitas.flatMap((v) => (v.rooms ?? []).filter((a) => a.situacao === 'Péssimo').map((a) => ({ t: `${nomeU(v.unit_id)} · ${a.name ?? 'Ambiente'}`, s: [a.categoria_problema, dataBR(v.inspected_on)].filter(Boolean).join(' · '), cor: 'var(--alerta)', ver: ver(comPessimo, v, a.name) })))
   if (f.tipo === 'inspecoes') return { ...base, vazio: 'Nenhuma inspeção ainda.', linhas: lv(vis), atalho: { t: 'Abrir a Inspeção no Time em Campo', ir: OP + '#painel' },
     numeros: [
       { rotulo: 'Visitas', valor: feitas.length, cor: 'azul', linhas: lv(feitas), vazio: 'Nenhuma visita concluída.' },
@@ -143,7 +146,7 @@ export function CartaoFixado({ f }: { f: Fixado }) {
       ))}</div>}
       <div className="fx-lin">
         {v.linhas.slice(0, 5).map((l, k) => (
-          <button key={k} className="fx-l" onClick={(e) => { e.stopPropagation(); if (l.item) abrirFolha({ tipo: 'item', item: l.item }); else if (l.fora) window.open(l.fora, '_blank', 'noopener'); else tudo() }}>
+          <button key={k} className="fx-l" onClick={(e) => { e.stopPropagation(); if (l.item) abrirFolha({ tipo: 'item', item: l.item }); else if (l.ver) l.ver(); else if (l.fora) window.open(l.fora, '_blank', 'noopener'); else tudo() }}>
             <em style={{ background: l.cor ?? 'var(--acento)' }} /><span><b>{l.t}</b>{l.s && <small>{l.s}</small>}</span>
           </button>
         ))}

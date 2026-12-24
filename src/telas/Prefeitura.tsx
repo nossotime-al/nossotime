@@ -9,6 +9,8 @@ import { andamento, atrasado, cargoChefe, fechado, nomeFormato, nomeGoverno, num
 import { BotaoRelatorio, relatorioItens, type DadosRelatorio } from './Relatorio'
 import { Titulo } from '../ui'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
+import { toque } from '../lib/toque'
+import { abrirFilme, filmeDaVistoria, type VisitaCompleta } from '../lib/filmeVistoria'
 
 /*
  * Secretarias do Prefeito / Governador (pedido do dono, 30/11/2026: "ele clica nela e vê todas as informações dela
@@ -17,7 +19,7 @@ import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
  * inspeções e unidades, com relatório completo.
  */
 type Ch = { id: string; unidade_id: number; unidade_nome: string; ambiente?: string; categoria_problema?: string; descricao?: string; prioridade: string; status: string; prazo: number; aberto_em?: number; resolvido_em?: number; responsavel_nome?: string; foto_antes?: { url: string }; foto_depois?: { url: string } }
-type Vis = { id: string; unit_id: number; status: string; inspected_on: string; inspector?: string; rooms?: { name: string; situacao?: string; categoria_problema?: string }[] }
+type Vis = VisitaCompleta & { id: string }
 type Sec = { org: string; nome: string }
 const OP = SITE_CAMPO
 const lista = <T,>(v: unknown) => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
@@ -188,7 +190,7 @@ export function Secretaria({ s, itens, voltar, unidades: rotU = 'Unidades' }: { 
       {aba === 'inspecoes' && <section className="bloco">
         <h2>Inspeções concluídas <small>{feitas.length}</small></h2>
         {feitas.slice(0, 150).map((v) => (
-          <a key={v.id} className="sc-linha" href={OP + '#painel'} target="_blank" rel="noopener noreferrer">
+          <a key={v.id} className="sc-linha" title="Ver as fotos" {...toque(() => abrirFilme({ titulo: `Inspeções · ${s.nome}`, filmes: feitas.slice(0, 150).map((x) => filmeDaVistoria(x, { org: s.org, id: x.id, nome: nomeU(x.unit_id) })), chave: `${s.org}|${v.id}` }))}>
             <em className={pessimos(v).length ? 'verm' : 'verde'} />
             <span><b>{nomeU(v.unit_id)} · {dataBR(v.inspected_on)}</b><small>{pessimos(v).length ? 'Péssimo: ' + pessimos(v).map((r) => r.name).join(', ') : 'Sem ambiente péssimo'}{v.inspector ? ' · ' + v.inspector : ''}</small></span>
           </a>
