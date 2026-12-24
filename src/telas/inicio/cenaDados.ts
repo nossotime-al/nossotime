@@ -10,7 +10,7 @@ import { lim, mix, N, type Ponto } from './cenaPalco'
 export type VistaDados = Exclude<LayoutDados, 'pagina'> | 'pente'
 export type AreaDados = { W: number; H: number; u: number; topo: number; piso: number }
 /** canto, largura e altura do lugar; f = letra do número, fn = letra do nome, g = vão do número até o nome (é onde a fita passa) */
-export type LugarDado = { i: number; x: number; y: number; w: number; h: number; f: number; fn: number; g: number; papel: 'foco' | 'lado' | 'celula'; /** o texto encosta na direita (lado esquerdo da Órbita) */ dir?: boolean; /** quantas linhas o nome e a frase podem ter */ nl?: number; pl?: number }
+export type LugarDado = { i: number; x: number; y: number; w: number; h: number; f: number; fn: number; g: number; papel: 'foco' | 'lado' | 'celula'; /** o texto encosta na direita (lado esquerdo da Órbita) */ dir?: boolean; /** quantas linhas o nome e a frase podem ter */ nl?: number; pl?: number; /** Cidade: o prédio dele, com o lado de cada janela e quantas fileiras */ predio?: { w: number; h: number; cel: number; fil: number } }
 export type CenaDado = { lugares: LugarDado[]; fitas: Fita[]; /** pontos da história */ pontos: { x: number; y: number; k: number; escrito: boolean; previsto?: boolean; /** de que lado escrever o valor e o mês, para a fita não passar por cima */ jeito?: 'pico' | 'vale' | 'sobe' | 'desce'; /** quanto o último valor, que é maior, sobe para não encostar no vizinho */ sobe?: number }[]; metaY?: number; /** onde o nome da linha fica longe da fita */ metaX?: number; /** os dentes do pente: onde ficam e de que altura a que altura */ dentes?: { x: number; w: number; y1: number; y2: number } }
 
 /** Largura do número escrito, em letras de tamanho 1 (negrito, algarismos de largura fixa; ↑ é o lugar da seta). */
@@ -188,4 +188,36 @@ export function posesDegraus(valores: string[], foco: number, a: AreaDados): Cen
     fitas.push({ id: String(i), cor: String(i), pts: porOnde([[x, y, 13 * u, 1], [x + cw / 2, y, 13 * u, 1], [x + cw, y, 13 * u, 1]]) })
   }
   return { lugares, fitas, pontos: [] }
+}
+
+/** Cidade: cada número é um prédio na mesma rua. O principal na frente, com o número por cima, e os outros ao lado, um mais alto que o outro. */
+export function posesCidade(valores: string[], foco: number, a: AreaDados): CenaDado {
+  const { W, u } = a, n = valores.length, alto = a.piso - a.topo, m = 40 * u, wp = W * 0.27, xl = m + wp + 34 * u, k = Math.min(n - 1, 5, Math.max(0, Math.floor((W - m - xl) / (150 * u))))
+  const f = lim(Math.min(cabeEm(valores[foco], W * 0.44), alto * 0.24), 30 * u, 150 * u), h0 = f + 88 * u
+  const predio = (w: number, h: number, ideal: number) => { const cel = w / Math.max(3, Math.round(w / ideal)); return { w, h, cel, fil: Math.max(1, Math.floor((h - 26 * u) / (cel * 1.2))) } }
+  const lugares: LugarDado[] = [{ i: foco, x: m, y: a.topo, w: W - 2 * m, h: h0, f, fn: 25 * u, g: 10 * u, papel: 'foco', predio: predio(wp, alto - h0 - 8 * u, 25 * u) }], cw = k ? (W - m - xl) / k : 0, w = cw - 24 * u
+  for (let j = 0; j < k; j++) {
+    const i = (foco + 1 + j) % n, fl = lim(Math.min(cabeEm(valores[i] || '0', w), 48 * u), 14 * u), nome = fl + 62 * u, h = (alto - h0 - 14 * u - nome) * [1, 0.72, 0.88, 0.58, 0.76][j]
+    lugares.push({ i, x: xl + cw * j, y: a.piso - h - nome, w, h: h + nome, f: fl, fn: 16.5 * u, g: 5 * u, papel: 'lado', predio: predio(w, h, 20 * u) })
+  }
+  const rua = (id: string, y: number, e: number, o: number, volta?: boolean): Fita => ({ id, cor: String(foco), pts: porOnde(volta ? [[W + 30, y, e, o], [-30, y, e, o]] : [[-30, y, e, o], [W + 30, y, e, o]]) })
+  return { lugares, fitas: [rua('rua', a.piso + 2 * u, 5 * u, 0.96), rua('volta', a.piso + 11 * u, 2.5 * u, 0.5, true)], pontos: [] }
+}
+
+/** Capa: a manchete é o número principal com o nome dele, enorme; as chamadas ficam em colunas embaixo. Com título na tela, a manchete é o título e todos vão para as colunas. */
+export function posesCapa(valores: string[], foco: number, a: AreaDados, nomes: string[] = [], comTitulo = false): CenaDado {
+  const { W, u } = a, n = valores.length, alto = a.piso - a.topo, m = 40 * u, L = W - 2 * m, vao = 40 * u, lugares: LugarDado[] = []
+  const coluna = (i: number, x: number, w: number, y: number, papel: LugarDado['papel']) => lugares.push({ i, x, y, w, h: a.piso - y, f: lim(Math.min(cabeEm(valores[i] || '0', w), 64 * u), 14 * u), fn: 21 * u, g: 9 * u, papel })
+  if (comTitulo) {
+    const k = Math.min(n - 1, 4, Math.max(0, Math.floor((L - 330 * u) / (210 * u)))), w0 = k ? Math.max(330 * u, L * 0.3) : L, cw = k ? (L - w0) / k : 0, y = Math.max(a.topo, a.piso - 330 * u)
+    coluna(foco, m, k ? w0 - vao : L, y, 'foco')
+    for (let j = 0; j < k; j++) coluna((foco + 1 + j) % n, m + w0 + cw * j, cw - (j < k - 1 ? vao : 0), y, 'lado')
+    return { lugares, fitas: [{ id: 'regua', cor: String(foco), pts: porOnde([[m, 80 * u, 9 * u, 0.96], [W - m, 80 * u, 9 * u, 0.96]]) }], pontos: [] }
+  }
+  const k = Math.min(n - 1, 5, Math.max(0, Math.floor(L / (225 * u)))), hc = k ? Math.min(204 * u, alto * 0.38) : 0, w = Math.min(L, W * 0.78), y = a.topo + 24 * u, livre = alto - 24 * u - hc - 150 * u, tudo = larguraDe(valores[foco] + ' ' + (nomes[foco] ?? ''))
+  let f = Math.min(132 * u, cabeEm(valores[foco], w)); while (f > 30 * u && Math.ceil((tudo * f * 1.06) / w) * f > livre) f -= 2 * u
+  lugares.push({ i: foco, x: m, y, w, h: alto - 24 * u - hc - (k ? 14 * u : 0), f, fn: f, g: 0, papel: 'foco' })
+  const cw = k ? L / k : 0
+  for (let j = 0; j < k; j++) coluna((foco + 1 + j) % n, m + cw * j, cw - vao, a.piso - hc, 'lado')
+  return { lugares, fitas: [{ id: 'regua', cor: String(foco), pts: porOnde([[m, a.topo + 5 * u, 9 * u, 0.96], [W - m, a.topo + 5 * u, 9 * u, 0.96]]) }], pontos: [] }
 }

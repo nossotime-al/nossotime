@@ -3,9 +3,10 @@ import { Icone } from '../../icones'
 import { extenso, maiuscula } from '../../lib/inicio'
 import { escolherLayoutPaginas, LAYOUTS_PAGINAS, type LayoutPaginas } from '../../lib/layoutInicio'
 import { AjusteDeEspaco } from '../CartaoPainel'
-import { criarCenaPalco, LARGURA, posesDegrausB, posesIndice, posesMural, posesOrbitaB, posesOrigemB, posesPalco, type CenaPalco, type VistaPalco } from './cenaPalco'
+import { criarCenaPalco, LARGURA, posesCapaB, posesCidadeB, posesDegrausB, posesIndice, posesMural, posesOrbitaB, posesOrigemB, posesPalco, type CenaPalco, type VistaPalco } from './cenaPalco'
 import { BarraDaCena, BotoesDoPainel } from './Barra'
 import { useFerramentas } from './ferramentas'
+import { EdicaoDeHoje } from './CenaDados'
 import { EscolherLayout, MINI } from './Inicio'
 import './inicio.css'
 import './palco.css'
@@ -19,7 +20,7 @@ export type QuadroPalco = { layout: LayoutPaginas; menu: () => void; sino: React
 type Bloco = { id: string; titulo: string; no: ReactNode; estilo?: CSSProperties; /** cor da fita, quando a pessoa escolheu a cor do bloco */ cor?: string }
 
 const MINI_PAGINAS: Record<LayoutPaginas, ReactNode> = {
-  palco: MINI.palco, mural: MINI.mural, indice: MINI.indice, cartoes: MINI.cartoes, origem: MINI.origem, orbita: MINI.orbita, degraus: MINI.degraus,
+  palco: MINI.palco, mural: MINI.mural, indice: MINI.indice, cartoes: MINI.cartoes, origem: MINI.origem, orbita: MINI.orbita, degraus: MINI.degraus, cidade: MINI.cidade, capa: MINI.capa,
 }
 export function BotaoLayoutPaginas({ layout }: { layout: LayoutPaginas }) {
   return <EscolherLayout tela="paginas" atual={layout} opcoes={LAYOUTS_PAGINAS} mini={MINI_PAGINAS} escolher={escolherLayoutPaginas} />
@@ -95,7 +96,7 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, ir }: {
   }, [tam, u, vista, vivos.length])
   const poses = useMemo(() => {
     const l = vivos.map((b) => ({ id: b.id, h: alturas[b.id] })), a = { W: tam.w, H: tam.alto, u, ...area }
-    return vista === 'mural' ? posesMural(l, a) : { palco: posesPalco, indice: posesIndice, origem: posesOrigemB, orbita: posesOrbitaB, degraus: posesDegrausB }[vista](l, foco, a)
+    return vista === 'mural' ? posesMural(l, a) : { palco: posesPalco, indice: posesIndice, origem: posesOrigemB, orbita: posesOrbitaB, degraus: posesDegrausB, cidade: posesCidadeB, capa: posesCapaB }[vista](l, foco, a)
   }, [vivos, alturas, foco, vista, tam, u, area])
   // só o bloco da frente responde ao toque; os outros vêm para o centro
   useLayoutEffect(() => { for (const c of raiz.current!.querySelectorAll<HTMLElement>('.pal-peca > .peca-corpo')) c.inert = Boolean(c.closest('.longe')) }, [foco, vista, vivos, poses])
@@ -123,7 +124,8 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, ir }: {
         <canvas className="ini-brilho" aria-hidden="true" /><canvas className="ini-fitas" aria-hidden="true" /><canvas className="ini-luz" aria-hidden="true" />
         <i className="ini-cor ini-cor-a" aria-hidden="true" />
         {vivos.map((b, i) => <i key={b.id} data-corfita={b.id} className={'ini-cor pal-c' + (i % 4)} style={b.cor ? { color: b.cor } : undefined} aria-hidden="true" />)}
-        <header className="ini-cab"><h1>Página {pagina}</h1>{frase && <p>{frase}</p>}{f?.sairDoFoco && <button type="button" className="ini-pede" onClick={f.sairDoFoco}>Foco ligado: só o que pede ação. Sair do foco</button>}</header>
+        <header className="ini-cab"><h1>{vista === 'capa' && atual ? atual.titulo : `Página ${pagina}`}</h1>{frase && <p>{vista === 'capa' && `Página ${pagina}. `}{frase}</p>}{f?.sairDoFoco && <button type="button" className="ini-pede" onClick={f.sairDoFoco}>Foco ligado: só o que pede ação. Sair do foco</button>}</header>
+        {vista === 'capa' && <EdicaoDeHoje />}
         <BarraDaCena pagina={pagina} sino={quadro.sino} menu={quadro.menu} ir={ir}>
           {quadro.voltar && <button type="button" className="ini-bt cheio" onClick={quadro.voltar}><Icone n="voltar" t={19} /><span>Voltar</span></button>}
           {vista === 'mural' && so && n === 1 && <button type="button" className="ini-bt cheio" onClick={() => setSo('')}><Icone n="voltar" t={19} /><span>Ver todos</span></button>}

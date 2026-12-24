@@ -42,7 +42,7 @@ export const MINI: Record<LayoutInicio, ReactNode> = {
   estrada: <><path d="M50 8L16 60M58 8L92 60" className="l" /><path d="M54 14L30 52" className="r g" /><path d="M54 14L54 30" className="a m" /><path d="M54 12L74 36" className="v m" /><path d="M8 40H100" className="t" /></>,
   origem: <><path d="M10 14C40 14 36 32 64 32" className="r g" /><path d="M10 32H64M10 50C40 50 40 34 64 34" className="a m" /><rect x="66" y="20" width="32" height="24" rx="5" className="tc" /></>,
   um: <><rect x="10" y="11" width="72" height="8" rx="3" className="tc" /><rect x="10" y="23" width="50" height="6" rx="3" className="rc" /><path d="M12 47H68" className="z m" /><path d="M68 47H96" className="r g" /></>,
-  orbita: MINIS.orbita, degraus: MINIS.degraus,
+  orbita: MINIS.orbita, degraus: MINIS.degraus, cidade: MINIS.cidade, capa: MINIS.capa,
   palco: <><path d="M53 8L22 62M55 8L86 62" className="l" /><path d="M54 8V62" className="z g" /><path d="M6 22L26 26V44L6 50ZM102 22L82 26V44L102 50Z" className="tc" /><rect x="32" y="13" width="44" height="38" rx="5" className="cc" /></>,
   mural: <><path d="M0 18H108M0 34H108M0 50H108" className="z m" />{[[7, 9, 28, 20], [7, 34, 28, 22], [40, 9, 28, 30], [40, 44, 28, 12], [73, 9, 28, 14], [73, 28, 28, 28]].map(([x, y, w, h]) => <rect key={x + '-' + y} x={x} y={y} width={w} height={h} rx="4" className="cc" />)}</>,
   indice: <><path d="M36 31H62" className="z g" /><path d="M32 16C50 16 48 28 62 28M34 47C50 47 48 36 62 36" className="z" /><rect x="8" y="12" width="22" height="6" rx="3" className="tc" /><rect x="8" y="27" width="30" height="8" rx="3" className="rc" /><rect x="8" y="44" width="24" height="6" rx="3" className="tc" /><rect x="60" y="9" width="40" height="46" rx="5" className="cc" /></>,
@@ -53,7 +53,7 @@ export function BotaoLayout({ layout, icone }: { layout: LayoutInicio; icone?: b
 }
 /**
  * O botão Layout de todas as telas. Na Central ele troca só a Central. Nas outras, no computador, troca o estilo do aplicativo, com o desenho de como esta tela fica em cada um
- * (dono 24/12 9h39: "quando você estiver num estilo escolhido, você só vê aquele estilo"). São oito, e cada um vale em todas as páginas (10h52: "para não deixar a página incompleta").
+ * (dono 24/12 9h39: "quando você estiver num estilo escolhido, você só vê aquele estilo"). São dez, e cada um vale em todas as páginas (10h52: "para não deixar a página incompleta").
  * No celular não aparece: lá o app é o de sempre (dono 24/12 10h43).
  */
 export function EscolherLayout<K extends keyof Layouts>({ tela, atual, opcoes, mini, escolher, icone, antes }: { tela: K; atual: Layouts[K]; opcoes: { id: Layouts[K]; nome: string; dica: string }[]; mini: Record<Layouts[K], ReactNode>; escolher: (l: Layouts[K]) => void; icone?: boolean; /** o que fechar antes de trocar */ antes?: () => void }) {
@@ -93,7 +93,7 @@ export function EscolherLayout<K extends keyof Layouts>({ tela, atual, opcoes, m
     </div>, icone)}
   </>
 }
-/** Os oito estilos: cada um vale para o aplicativo inteiro e fica até a pessoa trocar. Também no menu e em Configurações. */
+/** Os dez estilos: cada um vale para o aplicativo inteiro e fica até a pessoa trocar. Também no menu e em Configurações. */
 export function EscolherEstilo({ depois }: { depois?: () => void }) {
   const estilo = useEstilo()
   if (telaDeCelular()) return null

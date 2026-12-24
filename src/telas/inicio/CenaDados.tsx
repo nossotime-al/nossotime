@@ -4,7 +4,7 @@ import { escolherLayoutDados, LAYOUTS_DADOS, type LayoutDados } from '../../lib/
 import { acharNumero, lerLinha, type Leitura, type NumeroLido } from '../../lib/leituraDado'
 import { numerosDaPagina, type NumeroDaPagina } from '../../lib/numerosDaPagina'
 import { mostrar, rotulo } from '../LeituraDado'
-import { casosNoPente, porTela, posesDegraus, posesHistoria, posesMuralDados, posesNascente, posesNumeros, posesOrbita, posesOrigem, posesPente, type CenaDado, type VistaDados } from './cenaDados'
+import { casosNoPente, porTela, posesCapa, posesCidade, posesDegraus, posesHistoria, posesMuralDados, posesNascente, posesNumeros, posesOrbita, posesOrigem, posesPente, type CenaDado, type VistaDados } from './cenaDados'
 import { criarFitas, type Fitas } from './fitas'
 import { EscolherLayout, porCima } from './Inicio'
 import { MINIS } from './minis'
@@ -26,6 +26,8 @@ export const MINI: Record<LayoutDados, ReactNode> = {
   mural: MINIS.mural,
   orbita: MINIS.orbita,
   degraus: MINIS.degraus,
+  cidade: MINIS.cidade,
+  capa: MINIS.capa,
   pagina: <><rect x="8" y="8" width="92" height="12" rx="3.5" className="cc" /><path d="M8 30H100M8 40H100M8 50H76" className="l" /></>,
 }
 export function BotaoLayoutDados({ layout }: { layout: LayoutDados }) {
@@ -79,6 +81,14 @@ export function AlertasDaCena({ children }: { children: ReactNode }) {
   </>
 }
 
+/** Capa: a data e a hora da edição, como num jornal. */
+export function EdicaoDeHoje({ classe = 'cd-data' }: { classe?: string }) {
+  const [t, setT] = useState(Date.now)
+  useEffect(() => { const i = setInterval(() => setT(Date.now()), 3e4); return () => clearInterval(i) }, [])
+  const f = (o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', ...o })
+  return <p className={classe}><span>{f({ weekday: 'long' })}</span><span>{f({ day: 'numeric', month: 'long' })}</span><b>Edição das {f({ hour: 'numeric', minute: '2-digit' }).replace(':', 'h')}</b></p>
+}
+
 export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, coberta, regua = 'meta', focarEm, aoFocar, alto: noAlto }: {
   /** página 1: a linha do alto, com as páginas e os botões */ alto?: ReactNode; vista: VistaDados; itens: ItemCena[]; /** a página: trocou, volta ao primeiro número */ chave: string; /** frase do alto */ titulo?: string
   agir: (i: ItemCena) => void; /** botões ao lado do principal */ extra?: (i: ItemCena) => ReactNode; /** embaixo da cena */ pe?: ReactNode; /** a página está aberta por cima */ coberta?: boolean; /** nome da linha tracejada da História */ regua?: string; /** caso aberto ao lado: a cena acompanha */ focarEm?: string; /** o número que está em destaque agora */ aoFocar?: (k: string) => void
@@ -111,7 +121,8 @@ export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, cobert
   const cena = useMemo((): CenaDado => {
     if (!n) return { lugares: [], fitas: [], pontos: [] }
     if (vista === 'pente') return posesPente(valores, itens.map((i) => i.peso ?? 0), tela * cabem, a)
-    const P = { nascente: posesNascente, origem: posesOrigem, mural: posesMuralDados, orbita: posesOrbita, degraus: posesDegraus }
+    const P = { nascente: posesNascente, origem: posesOrigem, mural: posesMuralDados, orbita: posesOrbita, degraus: posesDegraus, cidade: posesCidade }
+    if (vista === 'capa') return posesCapa(valores, foco, a, itens.map((i) => i.nome), Boolean(titulo))
     return vista in P ? P[vista as keyof typeof P](valores, foco, a) : vista === 'numeros' ? posesNumeros(valores, tela * cabem, a) : posesHistoria(valores, foco, a, serie?.map((s) => s.v), lido?.prev?.v, lido?.meta)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vista, valores, foco, tela, cabem, tam, area, u, lido])
@@ -119,13 +130,15 @@ export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, cobert
   // a fita de cada número tem o nome dele: ao trocar de layout ou de número, é a mesma fita que anda
   useEffect(() => { fitas.current?.ir(cena.fitas.map((f) => ({ ...f, id: itens[Number(f.id)]?.k ?? f.id })), tam.w, tam.alto) }, [cena])
   // quem sai some onde estava, e quem entra aparece já no lugar (ninguém atravessa a tela)
-  const cheias = vista === 'origem' || vista === 'mural' || vista === 'degraus' // o lugar inteiro é uma caixa
+  const cheias = vista === 'origem' || vista === 'mural' || vista === 'degraus' || vista === 'cidade' || vista === 'capa' // o lugar inteiro é uma caixa
   const antes = useRef(new Map<string, CSSProperties>()), visiveis = useRef(new Set<string>())
   useEffect(() => { visiveis.current = new Set(cena.lugares.map((l) => itens[l.i]?.k)) }, [cena])
   const estiloDe = (k: string, l?: (typeof cena.lugares)[number]) => {
     if (l) antes.current.set(k, { transform: `translate(${Math.round(l.x)}px, ${Math.round(l.y)}px)`, width: l.w, '--f': `${l.f}px`, '--fn': `${l.fn}px`, '--g': `${l.g}px`, ...(cheias ? { height: Math.round(l.h) } : {}), ...(l.nl ? { '--nl': l.nl } : {}), ...(l.pl ? { '--pl': l.pl } : {}) } as CSSProperties)
     return antes.current.get(k)
   }
+  // Cidade: a parte acesa do prédio é a porcentagem do número; no Pente-fino, o dinheiro do caso perto do maior; sem uma nem outro, todas acesas
+  const maior = Math.max(...itens.map((i) => i.peso ?? 0), 0), luzDe = (i: ItemCena) => (i.peso != null && maior ? i.peso / maior : /%$/.test(i.valor) ? Math.max(0, Math.min(1, parseFloat(i.valor.replace(/[^\d,-]/g, '').replace(',', '.')) / 100)) || 0 : 1)
   const andar = (d: number) => { if (!n) return; const p = vista === 'numeros' || fixo ? fixo + ((tela + d + telas) % telas) * cabem : (foco + d + n) % n; setFoco({ chave, k: itens[p].k }) }
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -137,16 +150,18 @@ export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, cobert
   const onde = new Map(cena.lugares.map((l) => [l.i, l])), atual = itens[foco], passa = vista === 'numeros' || fixo ? telas > 1 : n > 1
   const frase = (i: ItemCena) => i.lido?.frase || i.detalhe
   return (
-    <div ref={raiz} className={'ini cd cd-' + vista + (noAlto ? ' cd-com-alto' : '')} style={{ height: tam.alto, '--u': u } as CSSProperties} inert={coberta}>
+    <div ref={raiz} className={'ini cd cd-' + vista + (noAlto ? ' cd-com-alto' : '')} style={{ height: tam.alto, '--u': u, ...(vista === 'cidade' || vista === 'capa' ? { '--cena-topo': `${area.topo}px`, '--cena-piso': `${area.piso}px` } : {}) } as CSSProperties} inert={coberta}>
       <canvas className="ini-brilho" aria-hidden="true" /><canvas className="ini-fitas" aria-hidden="true" /><canvas className="ini-luz" aria-hidden="true" />
       {itens.map((x, i) => <i key={x.k} data-corfita={i} className={`ini-cor cd-c${i % 4} cd-${x.tom || 'neutro'}`} aria-hidden="true" />)}
       {cena.dentes && <i className="cd-dentes" aria-hidden="true" style={{ left: cena.dentes.x, width: cena.dentes.w, top: cena.dentes.y1, height: cena.dentes.y2 - cena.dentes.y1 }} />}
       {noAlto}
+      {vista === 'capa' && <EdicaoDeHoje />}
       {titulo && <h1 className="cd-titulo">{titulo}</h1>}
       {itens.map((x, i) => {
-        const l = onde.get(i), noFoco = l?.papel === 'foco', curta = l?.papel === 'celula' ? x.detalhe : ''
+        const l = onde.get(i), noFoco = l?.papel === 'foco', curta = l?.papel === 'celula' || (vista === 'capa' && l?.papel === 'lado') ? x.detalhe : ''
         return (
           <div key={x.k} className={`cd-n cd-${x.tom || 'neutro'} ${l ? 'cd-p-' + l.papel + (l.dir ? ' cd-dir' : '') + (visiveis.current.has(x.k) ? '' : ' cd-novo') : 'cd-some'}`} inert={!l} style={estiloDe(x.k, l)}>
+            {l?.predio && <i className="cd-predio" aria-hidden="true" style={{ width: l.predio.w, height: l.predio.h, '--cel': `${l.predio.cel}px`, '--jan': `${l.predio.fil * l.predio.cel * 1.2}px`, '--luz': `${Math.round(l.predio.fil * luzDe(x)) * l.predio.cel * 1.2}px` } as CSSProperties}><i /></i>}
             <button type="button" className="cd-b" title={x.nome} onClick={() => (noFoco || vista === 'numeros' || fixo ? agir(x) : setFoco({ chave, k: x.k }))}>
               <strong data-seta={x.seta || undefined}>{x.valor || '·'}</strong><b>{x.nome}</b>{curta && <small>{curta}</small>}
             </button>

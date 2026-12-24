@@ -16,7 +16,7 @@ import { EscolherLayout } from './Inicio'
 export type VistaCentral = Exclude<LayoutCentral, 'regua'>
 const MINIS: Record<LayoutCentral, ReactNode> = {
   regua: <>{[14, 32, 50].map((y, i) => <g key={y}><rect x="8" y={y - 4} width="22" height="8" rx="3" className="tc" /><path d={`M36 ${y}H64`} className="z m" /><path d={`M64 ${y}H${84 + i * 5}`} className="l" /></g>)}<path d="M64 6V58" className="l" /></>,
-  nascente: MINI.nascente, historia: MINI.historia, numeros: MINI.numeros, origem: MINI.origem, mural: MINI.mural, orbita: MINI.orbita, degraus: MINI.degraus,
+  nascente: MINI.nascente, historia: MINI.historia, numeros: MINI.numeros, origem: MINI.origem, mural: MINI.mural, orbita: MINI.orbita, degraus: MINI.degraus, cidade: MINI.cidade, capa: MINI.capa,
 }
 export function BotaoLayoutCentral() {
   const l = useLayoutCentral()
