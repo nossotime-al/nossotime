@@ -61,7 +61,8 @@
 [data-seta=cai] { --seta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v16M5 13l7 7 7-7'/%3E%3C/svg%3E") }
 [data-seta=igual] { --seta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M4 12h16'/%3E%3C/svg%3E") }
 /* a cor do número: a mesma regra em toda tela (src/lib/tomDoNumero.ts) */
-html:root [data-cor=ruim] { color: var(--alerta) } html:root [data-cor=atencao] { color: var(--ouro) } html:root [data-cor=bom] { color: var(--ok) } html:root [data-cor=fora] { color: inherit }
+/* dono 24/12 11h34: o quadro dos números grandes e as cores escolhidas pintavam de branco por cima; a força do seletor é para nenhum vencer */
+html:root:root:root:root [data-cor=ruim] { color: var(--alerta) } html:root:root:root:root [data-cor=atencao] { color: var(--ouro) } html:root:root:root:root [data-cor=bom] { color: var(--ok) } html:root [data-cor=fora] { color: inherit }
 html:root :is(.ld-hoje, .ld-hoje-c) strong[data-tom=ruim] { color: var(--alerta) } html:root :is(.ld-hoje, .ld-hoje-c) strong[data-tom=atencao] { color: var(--ouro) }
 [data-tom=ruim]::before, .ld-x .ruim, .ld-hoje .ruim { color: var(--alerta) }
 [data-tom=bom]::before, .ld-x .bom, .ld-hoje .bom { color: var(--ok) }

@@ -14,6 +14,7 @@ import { acharNumero, diaCurto, hojeAqui, lerLinha, lerNumero, linhaDe, NUMEROS,
 import { ORG } from '../lib/firebase'
 import { foraDaGestao, type Gestao } from '../lib/daGestao'
 import { tomDoNumero } from '../lib/tomDoNumero'
+import { numerosSemToque, selo } from '../lib/numerosDaPagina'
 import { doCampo, ehNucleo, euTopo, paraCampo, podeMarcar, type Membro } from '../lib/modelo'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
 import { numBR } from '../lib/numero'
@@ -400,9 +401,15 @@ export function LinhasQueAbrem({ raiz, quadro, nomeQuadro, areaQuadro, area, que
         // dono 24/12: número ruim aparece com a cor de ruim, também quando não tem seta
         // e só o que é da gestão de quem vê (9h48): o de outro lugar fica para comparar, sem acender
         const fora = foraDaGestao({ nome: linha.nome, secao: linha.secao, coluna: e.closest('table')?.querySelector('thead th')?.textContent ?? '' }, daTela(r))
-        const cor = fora ? 'fora' : tomDoNumero({ nome: linha.nome, valor: linha.valor, lido })
+        const cor = fora ? 'fora' : tomDoNumero({ nome: linha.nome, valor: linha.valor, lido, escrito: selo(e), texto: e.textContent ?? '', assunto: `${linha.secao}|${nomeQuadro}` })
         if (cor) v.dataset.cor = cor; else delete v.dataset.cor
         if (c?.seta) { v.dataset.seta = c.seta; v.dataset.tom = c.tom } else { delete v.dataset.seta; delete v.dataset.tom }
+      })
+      // dono 24/12 11h34: o número principal e as linhas que são botão também ficam verdes ou vermelhos
+      numerosSemToque(r).forEach((x) => {
+        const linha = { nome: x.nome, valor: x.valor, detalhe: '', secao: x.secao }
+        const c = foraDaGestao({ nome: x.nome }, daTela(r)) ? 'fora' : tomDoNumero({ ...linha, escrito: x.selo, lido: acharNumero(lida.current, linha), texto: x.texto, assunto: `|${nomeQuadro}` })
+        if (c) x.v.dataset.cor = c; else delete x.v.dataset.cor
       })
     }
     marcarJa.current = marcar
@@ -414,7 +421,7 @@ export function LinhasQueAbrem({ raiz, quadro, nomeQuadro, areaQuadro, area, que
     o.observe(r, { childList: true, subtree: true, characterData: true })
     r.addEventListener('click', clique); r.addEventListener('keydown', tecla)
     return () => { cancelAnimationFrame(espera); o.disconnect(); r.removeEventListener('click', clique); r.removeEventListener('keydown', tecla); fechar() }
-  }, [raiz, quadro])
+  }, [raiz, quadro, nomeQuadro])
   useEffect(() => { marcarJa.current() }, [l])
   // veio da lista "Precisa de você hoje": abre o número assim que a linha dele aparecer
   useEffect(() => {
