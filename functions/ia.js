@@ -11,6 +11,7 @@
  *
  * Tipos de pedido:
  *  - auditoria (B2-27): avaliação inicial da diligência, só auxílio ao chefe, nunca a palavra final.
+ *  - editar (dono 24/12): o chefe muda, acrescenta ou apaga a análise, o resumo da reunião e as respostas do painel.
  *  - analise / reuniao (B3-20): dossiê de um quadro de Dados públicos e resumo para a reunião com os técnicos.
  */
 const functions = require('@google-cloud/functions-framework')
@@ -624,8 +625,9 @@ async function analiseDados(u, inst, org, quadro, pedido) {
   }
   const hist = base.child(`analises_ia/${escopo}/${quadro}`)
   // pela chave (push = ordem de criação): orderByChild('em') pede índice nas regras e o servidor dava erro 500
-  const ult = (await hist.orderByKey().limitToLast(1).get()).val()
-  const anterior = ult ? Object.values(ult)[0] : null
+  // dono 24/12: análise que o chefe apagou não entra na comparação; a que ele editou entra como ele deixou
+  const ult = (await hist.orderByKey().limitToLast(10).get()).val()
+  const anterior = Object.values(ult || {}).filter((x) => x && !x.apagada).pop() || null
   const prompt = [
     REGRAS_TEXTO,
     `Lugar: ${lugar.nome || nome} (${lugar.tipo === 'estado' ? 'estado inteiro' : 'município'}).${area ? ` Quem pede é a secretaria da área "${area}": olhe só para essa área.` : ''}`,
@@ -666,7 +668,7 @@ async function reuniaoTecnicos(u, inst, org, quadro, id, pedido) {
   if (!vista) throw Object.assign(new Error('Abra primeiro "Veja a análise do time" deste quadro.'), { codigo: 409 })
   const ref = db.ref(`instituicoes_extensoes/${inst}/analises_ia/${escopo}/${quadro}/${id}`)
   const a = (await ref.get()).val()
-  if (!a) throw Object.assign(new Error('Análise não encontrada.'), { codigo: 404 })
+  if (!a || a.apagada) throw Object.assign(new Error('Análise não encontrada.'), { codigo: 404 })
   const prompt = [
     REGRAS_TEXTO,
     `Prepare o chefe para uma reunião com a equipe técnica do assunto "${NOMES_QUADRO[quadro]}", com base nesta análise de ${new Date(a.em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })}:`,
@@ -720,12 +722,34 @@ const PEDIDOS_BANCO = ['previsao', 'numero', 'pauta', 'explicar', 'perguntar']
 /* Corte de gasto 2 (dono 22/12): a resposta do banco do painel feita hoje serve para quem apertar de novo no mesmo órgão;
    "Perguntar de novo" (nova = true) faz outra. Guardada em instituicoes_extensoes/{inst}/banco_ia/{org}_{pedido}_{fonte}. */
 const hojeMaceio = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' })
+const chaveDaPergunta = (q) => require('crypto').createHash('sha256').update(q.toLowerCase()).digest('hex').slice(0, 24)
+const perguntaLimpa = (q) => String(q || '').replace(/\s+/g, ' ').trim().slice(0, 300)
+const refDoBanco = (inst, org, pedido, qual, area) => admin.database().ref(`instituicoes_extensoes/${inst}/banco_ia/${org}_${pedido}_${pedido === 'perguntar' ? chaveDaPergunta(perguntaLimpa(qual)) : idOk(qual) ? qual : 'todas'}_${idOk(area) ? area : 'tudo'}`)
+const respostaGuardada = (ja) => ({ texto: ja.texto, ...(ja.editado ? { editado: ja.editado } : {}) })
+/** Dono 24/12: o chefe muda, acrescenta ou apaga o que o Nosso Time escreveu (functions/editar.js). Não gasta nada. */
+async function editarTexto(u, inst, org, c) {
+  const { ACOES, editarAnalise, editarResposta } = require('./editar')
+  const invalido = () => Object.assign(new Error('Pedido inválido.'), { codigo: 400 })
+  if (!ACOES.includes(c.acao)) throw invalido()
+  const nome = (await admin.database().ref(`instituicoes/${inst}/orgaos/${org}/membros/${u.uid}/nome`).get()).val() || u.name || 'Chefe'
+  const quem = { por: u.uid, nome: String(nome).slice(0, 120), em: Date.now() }
+  if (c.parte === 'analise' || c.parte === 'reuniao') {
+    if (!Object.prototype.hasOwnProperty.call(QUADROS, c.quadro) || !idOk(c.id)) throw invalido()
+    const { area, escopo } = await escopoMaisAreas(u, inst, org, typeof c.escopo === 'string' ? c.escopo : null, c.quadro)
+    if (area && AREA_QUADRO[c.quadro] && AREA_QUADRO[c.quadro] !== area) throw Object.assign(new Error('Este quadro não é da sua área.'), { codigo: 403 })
+    const ref = admin.database().ref(`instituicoes_extensoes/${inst}/analises_ia/${escopo}/${c.quadro}/${c.id}`)
+    return editarAnalise({ ref, parte: c.parte, acao: c.acao, dados: c.dados, quem })
+  }
+  if (c.parte !== 'resposta' || !PEDIDOS_BANCO.includes(c.pedido)) throw invalido()
+  const { area } = await escopoDe(u, inst, org)
+  return editarResposta({ ref: refDoBanco(inst, org, c.pedido, c.pedido === 'perguntar' ? c.pergunta : c.fonte, area), dia: hojeMaceio(), acao: c.acao, texto: c.texto, quem })
+}
 async function iaBanco(u, inst, org, pedido, fonte, nova = false, pergunta = '') {
   if (pedido === 'perguntar') return perguntarCentral(u, inst, org, pergunta)
   const { area } = await escopoDe(u, inst, org)
-  const ref = admin.database().ref(`instituicoes_extensoes/${inst}/banco_ia/${org}_${pedido}_${idOk(fonte) ? fonte : 'todas'}_${idOk(area) ? area : 'tudo'}`)
+  const ref = refDoBanco(inst, org, pedido, fonte, area)
   const ja = nova ? null : (await ref.get().catch(() => null))?.val()
-  if (ja && ja.dia === hojeMaceio() && typeof ja.texto === 'string') return { texto: ja.texto }
+  if (ja && ja.dia === hojeMaceio() && typeof ja.texto === 'string') return respostaGuardada(ja)
   const r = await iaBancoGerar(u, inst, org, pedido, fonte)
   await ref.set({ dia: hojeMaceio(), texto: r.texto, em: Date.now() }).catch(() => undefined)
   return r
@@ -753,14 +777,13 @@ function resumoDoPlano(planos, itens, agora) {
   return out.slice(0, 120)
 }
 async function perguntarCentral(u, inst, org, pergunta) {
-  const q = String(pergunta || '').replace(/\s+/g, ' ').trim().slice(0, 300)
+  const q = perguntaLimpa(pergunta)
   if (q.length < 8) throw Object.assign(new Error('Escreva a pergunta com mais detalhes.'), { codigo: 400 })
   const { area, nome } = await escopoDe(u, inst, org)
   const db = admin.database(), base = db.ref(`instituicoes_extensoes/${inst}`)
-  const chave = require('crypto').createHash('sha256').update(q.toLowerCase()).digest('hex').slice(0, 24)
-  const ref = base.child(`banco_ia/${org}_perguntar_${chave}_${idOk(area) ? area : 'tudo'}`)
+  const ref = refDoBanco(inst, org, 'perguntar', q, area)
   const ja = (await ref.get().catch(() => null))?.val()
-  if (ja && ja.dia === hojeMaceio() && typeof ja.texto === 'string') return { texto: ja.texto }
+  if (ja && ja.dia === hojeMaceio() && typeof ja.texto === 'string') return respostaGuardada(ja)
   const doOrgao = db.ref(`instituicoes/${inst}/orgaos/${org}`)
   const [planos, recentes] = await Promise.all([doOrgao.child('planos').get(), doOrgao.child('itens').orderByChild('criado_em').limitToLast(300).get()])
   const itens = recentes.val() || {}, agora = Date.now()
@@ -831,7 +854,7 @@ functions.http('ia', async (req, res) => {
   if (req.method !== 'POST') return res.status(405).send('')
   // Trava 16/12 ("pedido inválido" na análise): o vigia (.github/workflows/ia-em-dia.yml) pergunta quais quadros a função
   // NO AR conhece. Se faltar algum do código (função não republicada depois de um quadro novo), ele republica sozinho.
-  if ((req.body || {}).tipo === 'quadros') return res.json({ quadros: Object.keys(QUADROS).sort(), pedidos: ['pergunta'] })
+  if ((req.body || {}).tipo === 'quadros') return res.json({ quadros: Object.keys(QUADROS).sort(), pedidos: ['pergunta', 'editar'] })
   try {
     const u = await admin.auth().verifyIdToken((req.get('Authorization') || '').replace(/^Bearer /, ''), true).catch(() => null)
     if (!u) return res.status(401).json({ erro: 'Entre de novo no app.' })
@@ -839,6 +862,10 @@ functions.http('ia', async (req, res) => {
     if (tipo === 'banco' && idOk(inst) && idOk(org) && PEDIDOS_BANCO.includes(pedido) && (pedido !== 'numero' || Object.prototype.hasOwnProperty.call(FONTES_BANCO, fonte))) {
       if (!(await podeDados(u, inst, org))) return res.status(403).json({ erro: 'Só os chefes usam a análise do banco do painel.' })
       return res.json(await iaBanco(u, inst, org, pedido, fonte, (req.body || {}).nova === true, (req.body || {}).pergunta))
+    }
+    if (tipo === 'editar' && idOk(inst) && idOk(org)) {
+      if (!(await podeDados(u, inst, org))) return res.status(403).json({ erro: 'Só os chefes mudam este texto.' })
+      return res.json(await editarTexto(u, inst, org, req.body))
     }
     if (tipo === 'transcrever' && idOk(org)) {
       const { transcrever } = require('./iaVistoria')
@@ -887,4 +914,4 @@ functions.http('ia', async (req, res) => {
   }
 })
 
-module.exports = { admNoCliente, gemini, comLimite, ehClienteTeste, enxuto, QUADROS, BLOCOS_QUADRO, FONTES_BANCO, lerJson, dadosDoQuadro, analiseDados, iaBanco }
+module.exports = { admNoCliente, gemini, comLimite, ehClienteTeste, enxuto, QUADROS, BLOCOS_QUADRO, FONTES_BANCO, lerJson, dadosDoQuadro, analiseDados, iaBanco, editarTexto }

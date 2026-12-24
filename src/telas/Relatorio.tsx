@@ -91,7 +91,7 @@ export function relatorioAuditoria(i: Item, d: Diligencia): DadosRelatorio {
         linhas: regs.map((r) => [quando(r.em), r.nome, r.tipo === 'parte_pct' ? 'Parte informada' : r.tipo === 'fechamento' ? 'Fechamento' : 'Projeto (responsável)', r.pct != null ? `${r.pct}%` : '-', r.texto ?? '-', r.anexos?.length ?? 0]), vazio: 'Sem registros.' },
     ],
     texto: d.ia?.texto
-      ? [`Avaliação inicial do time (${quando(d.ia.em)}), só um auxílio para a decisão do chefe, não a palavra final:`, ...d.ia.texto.split('\n').filter((t) => t.trim())]
+      ? [`Avaliação inicial do time (${quando(d.ia.em)}${d.ia.editado ? `, texto revisado por ${d.ia.editado.nome} em ${quando(d.ia.editado.em)}` : ''}), só um auxílio para a decisão do chefe, não a palavra final:`, ...d.ia.texto.split('\n').filter((t) => t.trim())]
       : ['Avaliação inicial do time: ainda não pedida. Toque em "Avaliação do time" no comando para gerar. Ela é só um auxílio para a decisão do chefe, não a palavra final.'],
   }
 }

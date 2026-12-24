@@ -9,7 +9,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { get, ref, update } from 'firebase/database'
 import { Icone } from '../icones'
 import { db, INST, ORG } from '../lib/firebase'
-import { cancelarItem, cobrar, escutarSecretarias, excluirItem, perguntarCentral, registrar } from '../lib/dados'
+import { cancelarItem, cobrar, escutarSecretarias, editarResposta, excluirItem, perguntarCentral, registrar, type RespostaPainel } from '../lib/dados'
+import { TextoEditavel } from './EditarIA'
 import { rotaItem } from '../lib/foraDoPlano'
 import { resumoPergunta } from '../lib/pergunta'
 import { fechado as encerrado, type Item, type Membro, type Reuniao } from '../lib/modelo'
@@ -456,7 +457,7 @@ export function PainelObjetivo({ o, eu, extras, ir, escolher, entrar }: { o: Obj
 export function Pergunte({ projs, reunioes, ind, ir, escolher, escolherObj }: { projs: ProjetoG[]; reunioes: Reuniao[]; ind: Indicador[]; ir: (h: string) => void; escolher: (id: string) => void; escolherObj: (id: string) => void }) {
   const [q, setQ] = useState('')
   const [ocupado, setOcupado] = useState(false)
-  const [r, setR] = useState<{ p: string; t: string } | null>(null)
+  const [r, setR] = useState<({ p: string } & RespostaPainel) | null>(null)
   const [erro, setErro] = useState('')
   const t = chaveAcao(q), pergunta = ehPergunta(q)
   const bate = (s?: string) => t.length >= 2 && chaveAcao(s ?? '').includes(t)
@@ -470,7 +471,7 @@ export function Pergunte({ projs, reunioes, ind, ir, escolher, escolherObj }: { 
   const perguntar = async () => {
     const p = q.trim(); if (p.length < 8 || ocupado) return
     setOcupado(true); setErro(''); setR(null)
-    try { setR({ p, t: await perguntarCentral(p) }); setQ('') } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
+    try { setR({ p, ...(await perguntarCentral(p)) }); setQ('') } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
   }
   const enviar = () => { if (!pergunta && res[0]) { res[0].f(); setQ('') } else void perguntar() }
   return (
@@ -485,7 +486,9 @@ export function Pergunte({ projs, reunioes, ind, ir, escolher, escolherObj }: { 
       </div>}
       {ocupado && <p className="gs-mut" role="status">O Nosso Time está lendo os seus dados…</p>}
       {erro && <p className="erro" role="alert">{erro}</p>}
-      {r && <div className="ca-resp" role="status"><small>{r.p}</small><Texto>{r.t}</Texto><button type="button" className="gs-link" onClick={() => setR(null)}>Fechar</button></div>}
+      {r && <div className="ca-resp" role="status"><small>{r.p}</small>
+        <TextoEditavel texto={r.texto} editado={r.editado} temOriginal={Boolean(r.editado)} salvar={async (t) => { const n = await editarResposta('salvar', { pedido: 'perguntar', pergunta: r.p }, t); setR({ p: r.p, texto: n.texto ?? t, editado: n.editado }) }}
+          original={async () => { const n = await editarResposta('original', { pedido: 'perguntar', pergunta: r.p }); setR({ p: r.p, texto: n.texto ?? r.texto }) }} apagar={async () => { await editarResposta('apagar', { pedido: 'perguntar', pergunta: r.p }); setR(null) }}><div><Texto>{r.texto}</Texto></div></TextoEditavel><button type="button" className="gs-link" onClick={() => setR(null)}>Fechar</button></div>}
     </section>
   )
 }

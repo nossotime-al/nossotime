@@ -66,7 +66,7 @@ export function ApresViva({ vista, tipo, titulo, quadros, k: k0, ir, fechar, vis
   const andar = (d: number) => { const p = Math.max(0, Math.min(n - 1, k + d)); if (p !== k) ir(p) }
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if (document.querySelector('.ini-veu')) return
+      if (document.querySelector('.ini-veu, .senha-fundo')) return
       if (e.key === 'Escape') fechar()
       else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key) || (e.key === ' ' && !(e.target as Element).closest?.('button'))) { e.preventDefault(); andar(1) }
       else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); andar(-1) }
