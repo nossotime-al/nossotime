@@ -1,10 +1,10 @@
 /*
  * Estilo do aplicativo inteiro (dono 24/12 9h20 a 9h26). São quatro: o Cockpit, que é o de sempre, com as barras, os cartões e as páginas
  * como eram ("eu não pedi para tirar o que tinha"), e três novos, na pegada da Central, com todas as funções do Cockpit.
- *  - Quem não escolheu vê o Cockpit, a Central inclusive (dono 24/12 10h13: "o que era antes, continua como era antes; os layouts que a gente
- *    escolher, aí vai mudando").
+ *  - A Central tem o layout dela, à parte: abre como sempre foi (dono 24/12 10h13: "o que era antes, continua como era antes") e trocar lá dentro
+ *    não mexe no resto; ao voltar, a página está no estilo dela (dono 24/12 10h27: "não volta para o que era o aplicativo antigo, não").
  *  - Um estilo por vez (dono 24/12 9h39: "você só vê aquele estilo escolhido; hoje tá uma mistura"): o botão Layout de qualquer tela troca o
- *    aplicativo inteiro. Só a página 1 tem duas arrumações, e as duas são do mesmo estilo.
+ *    aplicativo inteiro, fora a Central. Só a página 1 tem duas arrumações, e as duas são do mesmo estilo.
  *  - O escolhido "fica até o resto da vida; só sai quando a pessoa tira", mesmo ligando o computador de novo ou entrando em outro:
  *    fica no aparelho e na conta da pessoa (paineis/{uid}/estilo).
  */
@@ -20,8 +20,9 @@ export const ESTILOS: { id: Estilo; nome: string; dica: string }[] = [
   { id: 'historia', nome: 'História', dica: 'Um assunto por vez, com o caminho dele' },
   { id: 'numeros', nome: 'Números', dica: 'Tudo grande, lado a lado' },
 ]
-export const ESTILO_PADRAO: Estilo = 'cockpit'
+export const ESTILO_PADRAO: Estilo = 'nascente'
 export type Layouts = { inicio: L.LayoutInicio; paginas: L.LayoutPaginas; dados: L.LayoutDados; pente: L.LayoutPente; apres: L.LayoutApres; central: L.LayoutCentral }
+type DoApp = Omit<Layouts, 'central'>
 /** O que cada tela abre em cada estilo. No Cockpit, cada uma como era antes, com a régua da Central e a apresentação de sempre. */
 export const LAYOUTS_DO_ESTILO: Record<Estilo, Layouts> = {
   cockpit: { inicio: 'cartoes', paginas: 'cartoes', dados: 'pagina', pente: 'pagina', apres: 'padrao', central: 'regua' },
@@ -32,33 +33,43 @@ export const LAYOUTS_DO_ESTILO: Record<Estilo, Layouts> = {
 /** As arrumações da página 1 que são de cada estilo. */
 export const INICIO_DO_ESTILO: Record<Estilo, L.LayoutInicio[]> = { cockpit: ['cartoes'], nascente: ['estrada', 'palco'], historia: ['um', 'indice'], numeros: ['origem', 'mural'] }
 /** As telas do estilo; do que estava guardado, só vale a arrumação da página 1 que é dele. */
-export const telasDo = (e: Estilo, g?: Partial<Layouts>): Layouts => ({ ...LAYOUTS_DO_ESTILO[e], ...(g?.inicio && INICIO_DO_ESTILO[e].includes(g.inicio) ? { inicio: g.inicio } : {}) })
-const CHAVE = 'nt-estilo', GUARDA = 'nt-estilo-layouts'
+export const telasDo = (e: Estilo, g?: Partial<DoApp>): DoApp => { const { central: _, ...l } = LAYOUTS_DO_ESTILO[e]; return { ...l, ...(g?.inicio && INICIO_DO_ESTILO[e].includes(g.inicio) ? { inicio: g.inicio } : {}) } }
+const CHAVE = 'nt-estilo', GUARDA = 'nt-estilo-layouts', CENTRAL = 'nt-layout-central', VERSAO = 2
 const EVENTOS = ['inicio', 'paginas', 'dados', 'pente', 'apres', 'central'].map((t) => 'nt-layout-' + t)
 const ehEstilo = (v: unknown): v is Estilo => ESTILOS.some((e) => e.id === v)
-const agora = (): Layouts => ({ inicio: L.lerLayoutInicio(), paginas: L.lerLayoutPaginas(), dados: L.lerLayoutDados(), pente: L.lerLayoutPente(), apres: L.lerLayoutApres(), central: L.lerLayoutCentral() })
-const usar = (l: Layouts) => { L.escolherLayoutInicio(l.inicio); L.escolherLayoutPaginas(l.paginas); L.escolherLayoutDados(l.dados); L.escolherLayoutPente(l.pente); L.escolherLayoutApres(l.apres); L.escolherLayoutCentral(l.central) }
-const guardados = (): Partial<Record<Estilo, Layouts>> => { try { return JSON.parse(localStorage.getItem(GUARDA) || '{}') as Partial<Record<Estilo, Layouts>> } catch { return {} } }
+const agora = (): DoApp => ({ inicio: L.lerLayoutInicio(), paginas: L.lerLayoutPaginas(), dados: L.lerLayoutDados(), pente: L.lerLayoutPente(), apres: L.lerLayoutApres() })
+const usar = (l: DoApp) => { L.escolherLayoutInicio(l.inicio); L.escolherLayoutPaginas(l.paginas); L.escolherLayoutDados(l.dados); L.escolherLayoutPente(l.pente); L.escolherLayoutApres(l.apres) }
+const guardados = (): Partial<Record<Estilo, DoApp>> => { try { return JSON.parse(localStorage.getItem(GUARDA) || '{}') as Partial<Record<Estilo, DoApp>> } catch { return {} } }
 
 export function lerEstilo(): Estilo {
   try { const v = localStorage.getItem(CHAVE); return ehEstilo(v) ? v : ESTILO_PADRAO } catch { return ESTILO_PADRAO }
 }
+/** A Central e o que abre dentro dela seguem o layout da Central; o resto, o estilo do aplicativo. */
+export const naCentral = () => typeof location !== 'undefined' && location.hash.startsWith('#painel/central')
+const doLayoutCentral = (l: L.LayoutCentral) => ESTILOS.find((e) => LAYOUTS_DO_ESTILO[e.id].central === l)?.id ?? 'cockpit'
+export const estiloDaqui = (): Estilo => (naCentral() ? doLayoutCentral(L.lerLayoutCentral()) : lerEstilo())
+export const escolherEstiloCentral = (e: Estilo) => L.escolherLayoutCentral(LAYOUTS_DO_ESTILO[e].central)
 /** As barras, os menus e as outras telas seguem estes atributos (src/estilo-novo.css): "novo" nos três, "cockpit" no de sempre. */
-export function aplicarEstilo(e: Estilo = lerEstilo()) {
+export function aplicarEstilo(e: Estilo = estiloDaqui()) {
   if (typeof document === 'undefined') return
   document.documentElement.dataset.estilo = e === 'cockpit' ? 'cockpit' : 'novo'; document.documentElement.dataset.cara = e
 }
 /** Ao abrir o app: tela que ficou guardada com o layout de outro estilo volta para o da pessoa. O celular tem a escolha dele. */
-export function abrirNoEstilo() { aplicarEstilo(); if (dispositivoAgora() !== 'celular') usar(telasDo(lerEstilo(), agora())) }
+export function abrirNoEstilo() {
+  // na primeira versão, escolher o Cockpit dentro da Central levava o aplicativo inteiro para ele: essa escolha era só da Central
+  try { if (localStorage.getItem(CHAVE + '-v') !== String(VERSAO)) { if (localStorage.getItem(CHAVE) === 'cockpit') localStorage.removeItem(CHAVE); localStorage.setItem(CHAVE + '-v', String(VERSAO)) } } catch { /* sem armazenamento */ }
+  aplicarEstilo(); addEventListener('hashchange', () => aplicarEstilo()); addEventListener(CENTRAL, () => aplicarEstilo())
+  if (dispositivoAgora() !== 'celular') usar(telasDo(lerEstilo(), agora()))
+}
 // enquanto o estilo troca as telas todas, cada troca não é uma escolha da pessoa naquela página
 let trocando = false
-function trocarPara(e: Estilo, l: Layouts) {
+function trocarPara(e: Estilo, l: DoApp) {
   trocando = true
   try { localStorage.setItem(CHAVE, e) } catch { /* sem armazenamento: vale só nesta visita */ }
-  aplicarEstilo(e); usar(l); dispatchEvent(new CustomEvent(CHAVE, { detail: e }))
+  aplicarEstilo(); usar(l); dispatchEvent(new CustomEvent(CHAVE, { detail: e }))
   trocando = false
 }
-const naConta = () => mudarPainel((c) => ({ ...c, estilo: { id: lerEstilo(), telas: agora() } }))
+const naConta = () => mudarPainel((c) => ({ ...c, estilo: { id: lerEstilo(), telas: agora(), central: L.lerLayoutCentral(), v: VERSAO } }))
 export function escolherEstilo(e: Estilo) {
   const antes = lerEstilo(), g = guardados()
   if (e !== antes) {
@@ -72,12 +83,21 @@ export function useEstilo(): Estilo {
   useEffect(() => { const f = (x: Event) => setE((x as CustomEvent<Estilo>).detail); addEventListener(CHAVE, f); return () => removeEventListener(CHAVE, f) }, [])
   return e
 }
+/** O estilo da tela aberta: o da Central dentro dela, o do aplicativo no resto. */
+export function useEstiloDaqui(): Estilo {
+  const [e, setE] = useState(estiloDaqui)
+  useEffect(() => { const f = () => setE(estiloDaqui()), l = [CHAVE, CENTRAL, 'hashchange']; f(); for (const k of l) addEventListener(k, f); return () => { for (const k of l) removeEventListener(k, f) } }, [])
+  return e
+}
 /** Liga a escolha à conta (uma vez, no app logado): o que está na conta vale neste aparelho, e o que a pessoa muda aqui vai para a conta. */
 export function useEstiloDaConta() {
   const conta = useMeuPainel().estilo
   useEffect(() => {
     if (!conta || !ehEstilo(conta.id) || dispositivoAgora() === 'celular') return
-    const l = telasDo(conta.id, conta.telas as Partial<Layouts> | undefined)
+    const c = conta.central ?? conta.telas?.central
+    if (c && c !== L.lerLayoutCentral() && L.LAYOUTS_CENTRAL.some((x) => x.id === c)) { trocando = true; L.escolherLayoutCentral(c as L.LayoutCentral); trocando = false }
+    if (conta.v !== VERSAO && conta.id === 'cockpit') return // era a escolha feita dentro da Central
+    const l = telasDo(conta.id, conta.telas as Partial<DoApp> | undefined)
     if (conta.id !== lerEstilo() || JSON.stringify(l) !== JSON.stringify({ ...l, ...agora() })) trocarPara(conta.id, l)
   }, [conta])
   useEffect(() => {

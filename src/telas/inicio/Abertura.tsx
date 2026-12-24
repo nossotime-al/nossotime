@@ -8,7 +8,7 @@ import type { ReactNode } from 'react'
 import * as I from '../../lib/inicio'
 import { atrasado, fechado, monitorado, type Item, type Membro, type Reuniao } from '../../lib/modelo'
 import { temCentral } from '../../lib/central'
-import { useEstilo } from '../../lib/estilo'
+import { useEstiloDaqui } from '../../lib/estilo'
 
 const DIA = 864e5
 type Tom = 'ruim' | 'atencao' | 'bom' | 'neutro'
@@ -47,7 +47,7 @@ export function quadroDaTela({ rota, arg, eu, itens, reunioes, online, naoLidas,
 }
 
 export function Abertura({ ir, ...d }: Dados & { ir: (h: string) => void }) {
-  const cara = useEstilo(), q = quadroDaTela(d, Date.now())
+  const cara = useEstiloDaqui(), q = quadroDaTela(d, Date.now())
   if (!q) return null
   const fita = (d: string, k: string | number, c: string, atraso = 0) => <g key={k} className={c}><path className="abt-luz" d={d} /><path className="abt-fita" d={d} /><path className="abt-risca" d={d} pathLength={100} style={{ animationDelay: `${-atraso * 1.7}s` }} /></g>
   const n = q.nums.length, alvo = (k: number) => (n === 1 ? 50 : 17 + (k * 66) / (n - 1)), sai = (k: number) => 80 + (k - (n - 1) / 2) * 7
