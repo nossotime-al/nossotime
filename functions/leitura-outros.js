@@ -460,6 +460,9 @@ const LEITURAS_OUTROS = {
   ouvidoria: oficial('ouvidoria_falabr', 'Fala.BR, CGU', 'números', [
     [/^manifestações no ano/, { a: 'O número de manifestações na ouvidoria', nome: 'Manifestações na ouvidoria' }], [/^reclamações e denúncias/, { a: 'O número de reclamações e denúncias', nome: 'Reclamações e denúncias', bom: CAI, setor: 'ouvid|control' }],
     [/^dias para responder/, { a: 'O tempo de resposta, em dias,', nome: 'Dias para responder', bom: CAI, setor: 'ouvid|control' }]]),
+  conselhotutelar: oficial('sipia_conselho_tutelar', 'SIPIA, Ministério dos Direitos Humanos', 'números', [
+    [/^violações registradas no ano/, { a: 'O número de violações registradas pelos Conselhos Tutelares', nome: 'Violações registradas no ano', bom: CAI, setor: 'crianc|assist|social' }],
+    [/^violações em /, { a: 'O número de violações no último mês', nome: 'Violações no último mês', bom: CAI, setor: 'crianc|assist|social' }], [/^no Brasil inteiro/, { a: 'O número de violações no Brasil', nome: 'Violações no Brasil', bom: CAI }]], { acumula: false }),
   ips: { fontes: ['ips_brasil'], fonte: 'IPS Brasil', plural: 'notas', ler: ({ ips_brasil: d }) => { const c = d && d.cidade, e = d && d.estado, o = { casas: 2, bom: SOBE, ref: String((d && d.ano) || ''), ...media(d && d.brasil, 'a média do Brasil'), setor: 'planej|gestao|social' }; return [
     N('cidade', 'A nota de progresso social da cidade', 'Progresso social da cidade', String((c && c.nome) || 'x'), c && c.ips, { ...o, ...lugar(c && c.posicao_capitais, c && c.capitais, 'entre as capitais') }), N('estado', 'A nota de progresso social do estado', 'Progresso social do estado', String((e && e.nome) || 'x'), e && e.ips, { ...o, ...lugar(e && e.posicao, e && e.de, 'entre os estados') })] } },
   idsc: { fontes: ['idsc'], fonte: 'IDSC-BR', plural: 'notas', ler: ({ idsc: d }) => { const c = d && d.cidade, e = d && d.estado; return [
