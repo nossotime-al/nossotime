@@ -11,7 +11,7 @@ import { EscolherPessoas } from '../ui'
 import { faixaPadrao, lerDado, lerLido, refLido, refLinha, registrarLeituras, temCentral, type CartaoCentral } from '../lib/central'
 import { useMeuPainel } from '../lib/meuPainel'
 import { idSeguro, type Indicador } from './Metas'
-import { nomeQuem, type BaseCentral } from './NaCentral'
+import { nomeQuem, type BaseCentral, type Vigia } from './NaCentral'
 import { LevarParaCentral, type PreMeta } from './LevarParaCentral'
 import { acharNumero, diaCurto, hojeAqui, lerLinha, lerNumero, linhaDe, NUMEROS, porBaixo, useLeitura, useResumo, valorDe, type ItemResumo, type Leitura, type Linha, type NumeroLido } from '../lib/leituraDado'
 import { ORG } from '../lib/firebase'
@@ -170,18 +170,22 @@ function indicadorDe(d: Destinos, linha: Linha, n?: NumeroLido | null): Indicado
   const l = d.indicadores().filter((i) => i.painel === d.pagina && i.atual != null && Math.abs(i.atual - v) <= Math.max(0.051, Math.abs(v) * 0.0005) && palavras(`${i.nome} ${i.curto}`).some((p) => minhas.has(p)))
   return l.length === 1 ? l[0] : null
 }
+/** O cartão que entra em "O que eu acompanho": o número das Metas, o que o app relê sozinho ou a linha escrita na página. */
+export function vigiaDoDado(n: NumeroLido | null | undefined, linha: Linha, c: { quadro: string; nomeQuadro: string; quem?: string }, d: Destinos): Vigia & { i: Indicador | null } {
+  const i = indicadorDe(d, linha, n), comum = { tipo: 'dado' as const, painel: d.pagina }
+  const base: BaseCentral = i ? { ...comum, ref: i.id, nome: i.nome, origem: `${i.grupo} · ${i.fonte}`, u: i.u === '%' ? '%' : '', casas: i.casas, sentido: i.sentido, faixa: faixaPadrao(i) }
+    : { ...comum, ref: n ? refLido(c.quadro, n.id) : refLinha(d.pagina, chaveDe(linha)), nome: (n?.nome ?? linha.nome).slice(0, 120), origem: c.nomeQuadro, u: (n ? n.u === '%' : linha.valor.includes('%')) ? '%' : '', casas: n ? casasDe(n) : /,\d/.test(linha.valor) ? 1 : 0, sentido: n?.bom === 'cai' ? 'descer' : 'subir' }
+  return { i, base, quem: nomeQuem(c.quem), ler: () => (i ? lerDado(base as CartaoCentral, i) : n ? lerLido(n) : lerDaLinha(linha)) }
+}
 /** Dono 23/12: cada dado tocado vai para a Central, por um botão só (15h17 e 19h42). */
 function ParaCentral({ n, linha, ctx, d }: { n?: NumeroLido | null; linha: Linha; ctx: Ctx; d: Destinos }) {
-  const nome = n?.nome ?? linha.nome, i = indicadorDe(d, linha, n)
-  const comum = { tipo: 'dado' as const, painel: d.pagina }
-  const base: BaseCentral = i ? { ...comum, ref: i.id, nome: i.nome, origem: `${i.grupo} · ${i.fonte}`, u: i.u === '%' ? '%' : '', casas: i.casas, sentido: i.sentido, faixa: faixaPadrao(i) }
-    : { ...comum, ref: n ? refLido(ctx.quadro, n.id) : refLinha(d.pagina, chaveDe(linha)), nome: nome.slice(0, 120), origem: ctx.nomeQuadro, u: (n ? n.u === '%' : linha.valor.includes('%')) ? '%' : '', casas: n ? casasDe(n) : /,\d/.test(linha.valor) ? 1 : 0, sentido: n?.bom === 'cai' ? 'descer' : 'subir' }
+  const nome = n?.nome ?? linha.nome, { i, ...vigia } = vigiaDoDado(n, linha, { ...ctx, quem: ctx.eu.nome }, d), base = vigia.base
   const fonte = { id: `${d.pagina}__${idSeguro(n ? `${ctx.quadro.replace(/^datasus_/, '')} ${n.id}` : linha.nome)}`.slice(0, 60), nome, ...(n ? { quadro: ctx.quadro, num: n.id } : {}) }
   const resumo = [n?.mostra ?? linha.valor, n?.compara?.forte ?? n?.curta?.forte.replace(/:$/, '')].filter(Boolean).join(' · ')
   const meta: PreMeta = i ? { k: i.id, nome: i.nome } : { k: n ? base.ref : undefined, nome: base.nome, grupo: ctx.nomeQuadro.replace(/:.*$/, ''), fonte: n?.fonte ?? ctx.fonte, u: base.u as '' | '%', casas: base.casas, sentido: base.sentido, valor: n?.valor ?? lerNumero(linha.valor) ?? undefined }
   if (i) meta.valor = i.atual ?? undefined, meta.u = i.u === '%' ? '%' : '', meta.casas = i.casas
   return <LevarParaCentral classe="ld-bt sec" meta={meta} fonte={fonte} resumo={resumo} bom={n?.situacao === 'bom'} origem={n?.fonte ?? ctx.fonte} ir={ctx.ir}
-    acompanhar={{ base, quem: nomeQuem(ctx.eu.nome), ler: () => (i ? lerDado(base as CartaoCentral, i) : n ? lerLido(n) : lerDaLinha(linha)) }} />
+    acompanhar={vigia} />
 }
 
 function Explica({ n, linha, l, ctx, cobrando, inicio }: { n?: NumeroLido | null; linha?: Linha; l?: Leitura | null; ctx: Ctx; /** já abre com a cobrança pronta */ cobrando?: boolean; inicio?: Volta['cobranca'] }) {

@@ -12,7 +12,8 @@ import { dispositivoAgora, useDispositivo } from '../lib/bloqueio'
 import { useLayoutDados } from '../lib/layoutInicio'
 import { AlertasDaCena, BotaoLayoutDados, CenaDados, lidoDe, useNumerosDaPagina, type ItemCena } from './inicio/CenaDados'
 import { CabecaCtx, type ItemAberto } from './CabecaDado'
-import { BotaoPerguntar, LinhasQueAbrem, MetaDaLinha, PrecisaDeVoce, type QuemUsa } from './LeituraDado'
+import { BotaoPerguntar, LinhasQueAbrem, MetaDaLinha, PrecisaDeVoce, vigiaDoDado, type QuemUsa } from './LeituraDado'
+import { BotaoVigiar, type Vigia } from './NaCentral'
 import { entrarCheia } from '../lib/telaCheia'
 import { ordenarDados } from '../lib/ordemDados'
 import { saudeParaReabrir } from '../lib/voltaAnalise'
@@ -677,6 +678,11 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     const x = lidoDe(leitura, n), casas = /,(\d+)/.exec(n.valor)?.[1].length ?? 0
     return { k: x ? refLido(quadroLido, x.id) : undefined, nome: x?.nome ?? n.nome, mostra: n.valor, tom: tomDaTela(n, x), resumo: x?.frase || n.detalhe, grupo: nomeSaude || nomeFonte, fonte: x?.fonte ?? 'Dado público', u: x ? (x.u === '%' ? '%' : n.valor.includes('R$') ? 'R$' : '') : n.valor.includes('%') ? '%' : n.valor.includes('R$') ? 'R$' : '', casas: x?.casas ?? casas, sentido: x?.bom === 'cai' ? 'descer' : 'subir', valor: x?.valor ?? valor }
   }
+  /** O botão Vigiar do número em destaque na cena */
+  const vigiaDe = (k: string): Vigia | null => {
+    const n = escritos?.find((x) => x.k === k && !x.leva)
+    return n && lerNumero(n.valor) != null ? vigiaDoDado(lidoDe(leitura, n), { secao: n.secao, nome: n.nome, valor: n.valor, detalhe: n.detalhe }, { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, quem: quem.eu?.nome }, doTopo.destinos) : null
+  }
   const agir = (i: ItemCena) => {
     if (lista) { const p = precisa.find((x) => 'p:' + x.quadro === i.k); if (p) abrirDaLista(p); else ir('#dados/' + i.k.slice(2)); return }
     const n = escritos?.find((x) => x.k === i.k)
@@ -745,7 +751,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       {!aberto && !emCena && avisos}
       {emCena && vista && <CenaDados vista={vista} itens={itensCena} chave={chaveCena} coberta={Boolean(folha)} agir={agir} aoFocar={(k) => { emDestaque.current = k }}
         titulo={lista && resumo ? (todosEmCena ? 'Todos os dados, por assunto' : 'Precisa de você hoje') : undefined}
-        extra={(i) => { const p = lista && temCentral(quem.eu) ? precisa.find((x) => 'p:' + x.quadro === i.k) : null; return lista ? p && <MetaDaLinha i={p} classe="ini-bt" ir={ir} /> : <>{temCentral(quem.eu) && atual !== 'metas' && lerNumero(i.valor) != null && <LevarParaCentral classe="ini-bt" meta={() => metaDe(i.k)} fonte={{ id: atual, nome: i.nome }} resumo={i.valor} origem={nomeFonte} ir={ir} />}<button type="button" className="ini-bt" onClick={() => setFolha('1')}>Página inteira</button></> }}
+        extra={(i) => { const p = lista && temCentral(quem.eu) ? precisa.find((x) => 'p:' + x.quadro === i.k) : null; return lista ? p && <MetaDaLinha i={p} classe="ini-bt" ir={ir} /> : <>{temCentral(quem.eu) && atual !== 'metas' && lerNumero(i.valor) != null && <LevarParaCentral classe="ini-bt" meta={() => metaDe(i.k)} fonte={{ id: atual, nome: i.nome }} resumo={i.valor} origem={nomeFonte} ir={ir} />}{temCentral(quem.eu) && ((v) => v && <BotaoVigiar classe="ini-bt" v={v} />)(vigiaDe(i.k))}<button type="button" className="ini-bt" onClick={() => setFolha('1')}>Página inteira</button></> }}
         pe={lista ? <nav className="cd-assuntos" aria-label="Dados por assunto">{assuntos.map((x) => <button key={x} type="button" onClick={() => setFolha(x)}>{x}<i>{quantos(x)}</i></button>)}<button type="button" onClick={() => setFolha('todos')}>Todos<i>{fontesDaLista.length}</i></button></nav> : !aberto && avisos ? <AlertasDaCena>{avisos}</AlertasDaCena> : undefined} />}
       {emCena && folha && <button type="button" className="dp-folha-veu" aria-label="Fechar a página" onClick={fecharFolha} />}
       {lista && emCena && <div ref={folhaRef} tabIndex={-1} className={'dp-folha guarda escolhe' + (folha ? ' on' : '')} inert={!folha}>{cabFolha}

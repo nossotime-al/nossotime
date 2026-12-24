@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Icone } from '../../icones'
+import { temCentral } from '../../lib/central'
+import { BotaoVigiar, vigiaDoItem } from '../NaCentral'
 import * as I from '../../lib/inicio'
 import type { Item, Membro, Reuniao } from '../../lib/modelo'
 import { abrirFolha } from '../Folha'
@@ -41,6 +43,7 @@ export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, po
     return <>
       {i.pedido_prazo && gere(i) ? <button type="button" className="ini-bt" onClick={() => ir('#item/' + i.id)}>Responder o pedido de prazo</button> : gere(i) && <button type="button" className="ini-bt" onClick={() => setAgir({ tipo: 'prazo', itens: [i] })}>Dar mais prazo</button>}
       {cobravel(i) && <button type="button" className="ini-bt" onClick={() => ir('#item/' + i.id)}>Abrir</button>}
+      {temCentral(eu) && i.formato === 'simples' && <BotaoVigiar classe="ini-bt" v={vigiaDoItem(i, eu)} />}
     </>
   }
   const frase = I.fraseEstrada(itens, agora, 0, palavra)

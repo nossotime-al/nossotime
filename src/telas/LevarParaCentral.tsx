@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Icone } from '../icones'
-import { colocarNaCentral, jaNaCentral, tirarDaCentral, type Leitura } from '../lib/central'
+import { colocarNaCentral, jaNaCentral, tirarDaCentral } from '../lib/central'
 import { useDispositivo } from '../lib/bloqueio'
 import { useMeuPainel } from '../lib/meuPainel'
 import { fraseDaMeta, mostrar, type MetaDoPlano, type Numero } from '../lib/metaCentral'
 import { guardarMetaNova, type FonteDado } from '../lib/plano'
 import type { Tom } from '../lib/tomDoNumero'
 import { JanelaCentral } from './CentralCaminho'
-import type { BaseCentral } from './NaCentral'
+import { BotaoVigiar, type Vigia } from './NaCentral'
 
 /** O número do dado público que vai virar meta. Sem "k" é o quadro inteiro ou uma linha que o app não acompanha sozinho. */
 export type PreMeta = { k?: string; nome: string; resumo?: string; /** como o número aparece na tela dele, e a cor */ mostra?: string; tom?: Tom; grupo?: string; fonte?: string; u?: '' | '%' | 'R$'; casas?: number; sentido?: 'subir' | 'descer'; valor?: number; /** quadro inteiro: a tela da meta já abre procurando por ele */ procurar?: string }
@@ -21,7 +21,7 @@ const ROTULO = 'Colocar na central e criar uma meta'
  */
 export function LevarParaCentral({ fonte, resumo, bom, origem, meta: aMeta, ir, acompanhar, classe = 'dp-bt dp-plano' }: {
   fonte: FonteDado; resumo?: string | null; /** número bom: o projeto é para manter */ bom?: boolean; origem?: string; /** função: o número em destaque na hora do toque */ meta: PreMeta | (() => PreMeta); ir: (h: string) => void; classe?: string
-  /** só um número se acompanha; o quadro inteiro, não */ acompanhar?: { base: BaseCentral; ler: () => Leitura; quem: string }
+  /** só um número se acompanha; o quadro inteiro, não */ acompanhar?: Vigia
 }) {
   const [aberto, setAberto] = useState(false), [criando, setCriando] = useState(false), celular = useDispositivo() === 'celular'
   const central = useMeuPainel().central
@@ -37,6 +37,7 @@ export function LevarParaCentral({ fonte, resumo, bom, origem, meta: aMeta, ir, 
   }
   return <>
     <button type="button" className={classe} aria-haspopup={acompanhar || celular ? 'dialog' : undefined} aria-label={`${ROTULO}: ${fonte.nome}`} title={ROTULO} onClick={() => { if (!acompanhar && !celular) return naCentral(); setPedida(agora()); setAberto(true) }}><Icone n="alvo" t={18} /><span>{ROTULO}</span></button>
+    {acompanhar && !celular && <BotaoVigiar classe={classe} v={acompanhar} />}
     {aberto && <JanelaCentral titulo={fonte.nome} fechar={fechar}>
       {criando ? <MetaNoCelular meta={meta} fechar={fechar} /> : <div className="cc-novo">
         {(!celular || meta.valor != null) && <button type="button" onClick={() => (celular ? setCriando(true) : naCentral())}><Icone n="alvo" t={22} /><span><b>Criar uma meta</b><small>{celular ? 'Você diz aonde quer chegar e até quando.' : 'Aonde quer chegar, os projetos, quem cuida e as reuniões.'}</small></span></button>}
