@@ -162,6 +162,9 @@ button.ca-cron-l { cursor: pointer } button.ca-cron-l:hover { background: var(--
 .ca-pino { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--suave); display: grid; place-items: center; cursor: pointer; padding: 0 } .ca-pino:hover { background: var(--chip) } .ca-pino.on { color: var(--ouro) } .ca-tirar { right: 42px }
 .ca-cart-m { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--linha); padding: 9px 12px 9px 17px; font-size: 13px; color: var(--suave) }
 .ca-cart-m .gs-mini { min-height: 34px; padding: 6px 14px; font-size: 13px; border-color: var(--cor) }
+.ca-cart-alvo { color: var(--suave); font-size: 13.5px } .ca-cart-m.subiu > span { color: var(--ok); font-weight: 600 } .ca-cart-m.caiu > span { color: var(--alerta); font-weight: 600 }
+.ca .ca-acomp .ca-cart.e-pes .ca-cart-v strong { color: var(--alerta) }
+.ca .ca-cart > .ca-virar { flex: none; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; margin: 0; padding: 0 14px; border: 0; border-top: 1px solid var(--linha); border-radius: 0 0 16px 16px; background: transparent; color: var(--acento); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer } .ca .ca-cart > .ca-virar:hover { background: var(--chip) }
 .ca-cart.pisca { border-color: var(--cor); animation: ca-pisca 1.2s ease-in-out infinite }
 @keyframes ca-pisca { 0%, 100% { box-shadow: 0 0 0 2px var(--cor), 0 0 22px color-mix(in srgb, var(--cor) 45%, transparent) } 50% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--cor) 35%, transparent) } }
 

@@ -43,6 +43,7 @@ import { CentralCaminho, JanelaCentral } from './CentralCaminho'
 import { CentralProjeto } from './CentralProjeto'
 import { CentralRelatorios } from './CentralRelatorios'
 import { CentralReuniao } from './CentralReuniao'
+import { mudouMeta } from '../lib/metaVista'
 import { useIndicadoresCentral } from './Central'
 import { fmt, contaMeta, useMetas, type Indicador } from './Metas'
 import { useIndicador } from './banco/dados'
@@ -192,7 +193,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   }, [historico, indice, exemplo])
 
   const aba = end.aba
-  const mudaram = Object.values(useMeuPainel().central ?? {}).filter((c) => mudouDesdeVisto(c) && !projetoNaCentral(c, itensUsados)).length
+  const meu = useMeuPainel()
   const planosTela = ex ? ex.planos : planosVivosCom
   const arv = useMemo(() => montarArvore(planosTela, projs), [planosTela, projs])
   const frase = useMemo(() => fraseTopo(arv, projs), [arv, projs])
@@ -211,6 +212,8 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
     const publicas = exemplo ? [] : ind.filter((i) => metas?.[i.id] && !usados.has(i.id)).map((i) => ({ p: { id: '_ind_' + i.id, objetivo: i.nome, prazo: new Date(metas![i.id].ate, 11, 31, 18).getTime(), por: '', em: metas![i.id].desde, estado: 'valendo', indicador: i.id } as TPlano, ps: [], programas: [] }))
     return [...com, ...publicas].map((o) => ({ o, m: lerMeta(o.p, o.ps, numeros, metas) }))
   }, [arv, ind, metas, exemplo, numeros])
+  // o aviso da aba conta também as metas que mudaram desde o último Ciente
+  const mudaram = Object.values(meu.central ?? {}).filter((c) => mudouDesdeVisto(c) && !projetoNaCentral(c, itensUsados)).length + (exemplo ? 0 : lista.filter(({ m }) => mudouMeta(m, meu.metasVistas?.[m.id])).length)
   const projeto = end.projeto ? projs.find((x) => x.i.id === end.projeto) : undefined
   const solta = arv.find((o) => o.p.id === SEM_OBJETIVO)
   const aberta = end.aba === 'metas' && end.meta ? lista.find((x) => x.o.p.id === end.meta) ?? (end.meta === SEM_OBJETIVO && solta ? { o: solta, m: lerMeta(solta.p, solta.ps, numeros, metas) } : undefined) : undefined
@@ -244,7 +247,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const fora = projeto ? projs.filter((y) => y.plano.id === projeto.plano.id && situacaoProjeto(y).e !== 'bom').sort((a, b) => (b.l.atraso ?? 0) - (a.l.atraso ?? 0))[0] : undefined
   const [titulo, apoio] = lendo ? ['Lendo a gestão…', ''] : projeto ? [projeto.i.titulo, projeto.plano.id === SEM_OBJETIVO ? 'Ainda não ajuda nenhuma meta.' : `Meta: ${projeto.plano.objetivo}`]
     : aberta ? (aberta.o.p.id === SEM_OBJETIVO ? [fraseCaminho(aberta.o).titulo, fraseCaminho(aberta.o).apoio] : [simulando ?? fraseChegada(aberta.m), `${aberta.m.titulo.replace(/\.$/, '')}.${aberta.o.ps.length ? ` ${fraseCaminho(aberta.o).titulo}` : ''}`])
-    : aba === 'acompanho' ? ['O que eu acompanho', 'O que mudou aparece primeiro e pisca até você dar ciente.'] : aba === 'reuniao' ? ['Reuniões', 'Os dias são seus. A pauta já vem pronta e você muda o que quiser.'] : aba === 'relatorios' ? ['Relatórios', 'Veja na tela, baixe ou envie para quem acompanha.']
+    : aba === 'acompanho' ? ['O que eu acompanho', 'Suas metas entram sozinhas. O que mudou pisca até você dar ciente.'] : aba === 'reuniao' ? ['Reuniões', 'Os dias são seus. A pauta já vem pronta e você muda o que quiser.'] : aba === 'relatorios' ? ['Relatórios', 'Veja na tela, baixe ou envie para quem acompanha.']
     : aba === 'metas' ? [fraseMetas(lista.map((x) => x.m)), lista.length ? (vistaMetas ? 'Escolha uma meta e entre nela.' : 'Toque numa meta para entrar nela. O pontilhado é a conta do ritmo de hoje.') : 'Primeiro a meta. Depois, o que fazer para chegar lá.'] : [frase.titulo, null]
   const pergunte = <Pergunte projs={exemplo ? [] : projs} reunioes={reunioes} ind={ind} ir={ir} escolher={irProjeto} escolherObj={irMeta} exemplo={exemplo} />
   const sumiu = !lendo && ((end.aba === 'metas' && end.meta && !aberta) || (end.projeto && !projeto))
@@ -271,7 +274,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
       {esperando.length > 0 && !exemplo && aba === 'metas' && !end.meta && !end.projeto && <div className="gs-exemplo-aviso" role="note"><span>{esperando.length === 1 ? `Os projetos de “${esperando[0].objetivo}” esperam a sua aprovação.` : `${esperando.length} metas têm projetos esperando a sua aprovação.`}</span><button type="button" className="gs-prim" onClick={() => irNova(esperando[0].para ?? esperando[0].id)}>Ver as sugestões</button></div>}
       {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="ca-corpo">
-      {aba === 'acompanho' ? <CentralAcompanho eu={eu} aberto={end.cartao} itens={itensUsados} reunioes={reunioes} ind={ind} ir={ir} podeMetas={podeMetas} quem={quem(eu)} escolhendo={escolhendo} setEscolhendo={setEscolhendo} />
+      {aba === 'acompanho' ? <CentralAcompanho metas={exemplo || lendo ? [] : lista} abrirMeta={irMeta} eu={eu} aberto={end.cartao} itens={itensUsados} reunioes={reunioes} ind={ind} ir={ir} podeMetas={podeMetas} quem={quem(eu)} escolhendo={escolhendo} setEscolhendo={setEscolhendo} />
         : lendo ? <p className="gs-mut gs-vazio">Carregando…</p>
         : aba === 'nova' ? <PlanoTela key={end.meta ?? 'nova'} area={area} eu={eu} membros={membros ?? []} topo={topo} planos={planos ?? []} numeros={ind} paginas={paginasDaArea} doApp={doApp} pid={end.meta} porMetaPublica={porMetaPublica} abrir={(id) => location.replace(`#painel/central/meta/${encodeURIComponent(id)}`)} sair={() => voltarUm('#painel/central')} />
         : aba === 'gestao' ? <CentralArvore eu={eu} planos={planosTela} projs={projs} reunioes={reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} extras={extras} respostas={exemplo ? {} : respostas} vista={end.vista} exemplo={exemplo} topo={topo} alvo={frase.alvo?.i.id} pedido={pedido} atendido={() => setPedido(null)} arv={arv} abrirMeta={irMeta} abrirProjeto={irProjeto} />

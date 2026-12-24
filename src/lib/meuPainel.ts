@@ -46,6 +46,8 @@ export type ConfigPainel = {
   monitorados?: Record<string, { nome: string; valor: number; em: number; texto: string }>
   /** Central de monitoramento (dono 21/12): cartões que a pessoa acompanha, com todo o histórico (src/lib/central.ts) */
   central?: Record<string, import('./central').CartaoCentral>
+  /** Acompanho: como cada meta estava no último Ciente (src/lib/metaVista.ts) */
+  metasVistas?: import('./metaVista').VistasMetas
   foco?: boolean
   /** estilo do aplicativo e o layout de cada tela (src/lib/estilo.ts) */
   estilo?: { id: string; telas: Record<string, string>; /** layout da Central, à parte */ central?: string; v?: number }
