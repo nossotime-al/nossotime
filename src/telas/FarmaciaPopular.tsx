@@ -8,8 +8,8 @@ import { Referente } from './Referente'
  * (functions/farmacia-popular.js). Lê instituicoes_extensoes/{inst}/indicadores/farmacia_popular.
  */
 type Local = {
-  ano: number; pessoas: number | null; serie: { ano: number; pessoas: number | null }[]; por_mil: number | null; posicao: number | null; de: number
-  regiao: { uf: string; v: number }[]
+  ano: number; pessoas: number | null; serie?: { ano: number; pessoas: number | null }[]; por_mil: number | null; posicao: number | null; de: number
+  regiao?: { uf: string; v: number }[]
   dignidade: { ano: number; pessoas: number | null; absorventes: number | null; repasse: number | null; antes: number | null } | null
 }
 export type FarmaciaPopularDados = {
@@ -47,10 +47,10 @@ export function PainelFarmaciaPopular({ d }: { d: FarmaciaPopularDados | null | 
         {g && <div><b>{reais(g.repasse)}</b><small>{int(g.absorventes)} absorventes entregues</small></div>}
       </div>
       <p className="dp-sec">PESSOAS ATENDIDAS POR ANO</p>
-      <table className="tabela"><tbody>{l.serie.map((s) => <tr key={s.ano}><td>{s.ano}</td><td>{int(s.pessoas)}</td></tr>)}</tbody></table>
-      {l.regiao.length > 0 && <>
+      <table className="tabela"><tbody>{(l.serie ?? []).map((s) => <tr key={s.ano}><td>{s.ano}</td><td>{int(s.pessoas)}</td></tr>)}</tbody></table>
+      {(l.regiao ?? []).length > 0 && <>
         <p className="dp-sec">POR MIL HABITANTES NA REGIÃO</p>
-        <table className="tabela"><tbody>{l.regiao.map((r) => <tr key={r.uf}><td>{r.uf}</td><td>{numBR(r.v, { maximumFractionDigits: 1 })}</td></tr>)}</tbody></table>
+        <table className="tabela"><tbody>{(l.regiao ?? []).map((r) => <tr key={r.uf}><td>{r.uf}</td><td>{numBR(r.v, { maximumFractionDigits: 1 })}</td></tr>)}</tbody></table>
       </>}
       {d.brasil && d.brasil.farmacias != null && <p className="dica">No Brasil: {int(d.brasil.farmacias)} farmácias credenciadas em {int(d.brasil.municipios)} cidades; {int(d.brasil.pessoas_mes)} pessoas atendidas no mês do boletim.</p>}
       {d.aviso && <p className="dica">{d.aviso}</p>}

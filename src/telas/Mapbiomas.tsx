@@ -10,11 +10,11 @@ import { Referente } from './Referente'
  */
 type Cobertura = {
   ano: number; primeiro_ano: number; area_ha: number; natural_ha: number; natural_pct: number | null; natural_inicio_ha: number
-  urbano_ha: number; urbano_inicio_ha: number; agro_ha: number; classes: { nome: string; ha: number; pct: number }[]
-  serie: { ano: number; natural: number; urbano: number; agro: number }[]
+  urbano_ha: number; urbano_inicio_ha: number; agro_ha: number; classes?: { nome: string; ha: number; pct: number }[]
+  serie?: { ano: number; natural: number; urbano: number; agro: number }[]
 }
 type AnoDesm = { ano: number; total: number; primaria: number; secundaria: number }
-type Desmatamento = AnoDesm & { anterior: AnoDesm; serie: AnoDesm[]; soma_10_anos: number; classes: { nome: string; ha: number }[]; posicao?: number | null }
+type Desmatamento = AnoDesm & { anterior: AnoDesm; serie?: AnoDesm[]; soma_10_anos: number; classes?: { nome: string; ha: number }[]; posicao?: number | null }
 type Lugar = { cobertura: Cobertura | null; desmatamento: Desmatamento | null }
 export type MapbiomasDados = {
   estado?: Lugar | null; cidade?: Lugar | null; cidades_desmatamento?: { codigo: string; nome: string; total: number }[]; cidades_estado?: number; aviso?: string
@@ -26,7 +26,7 @@ const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZ
 
 function Desm({ d, onde, total }: { d: Desmatamento; onde: string; total?: number }) {
   const caiu = d.total < d.anterior.total
-  const max = Math.max(...d.serie.map((s) => s.total), 1)
+  const max = Math.max(...(d.serie ?? []).map((s) => s.total), 1)
   return (
     <>
       <div className="dp-kpis">
@@ -35,7 +35,7 @@ function Desm({ d, onde, total }: { d: Desmatamento; onde: string; total?: numbe
         <div><b>{int(d.soma_10_anos)} ha</b><small>perdidos nos últimos 10 anos</small></div>
         {d.posicao && total ? <div><b>{d.posicao}ª</b><small>de {total} cidades do estado que mais desmataram em {d.ano}</small></div> : null}
       </div>
-      {d.serie.map((s) => (
+      {(d.serie ?? []).map((s) => (
         <div key={s.ano} className="dp-linha">
           <div className="dp-t"><span>{s.ano}</span><b>{um(s.total)} ha · primária {um(s.primaria)} · secundária {um(s.secundaria)}</b></div>
           <div className="dp-trilho"><i style={{ width: `${Math.max(1, (s.total * 100) / max)}%` }} /></div>
@@ -56,13 +56,13 @@ function Cob({ c, onde }: { c: Cobertura; onde: string }) {
       </div>
       <table className="tabela">
         <tbody>
-          {c.classes.map((x) => <tr key={x.nome}><td>{x.nome}</td><td>{int(x.ha)} ha</td><td>{um(x.pct)}%</td></tr>)}
+          {(c.classes ?? []).map((x) => <tr key={x.nome}><td>{x.nome}</td><td>{int(x.ha)} ha</td><td>{um(x.pct)}%</td></tr>)}
         </tbody>
       </table>
       <p className="dp-sec">COMO MUDOU (HECTARES)</p>
       <table className="tabela">
         <tbody>
-          {c.serie.map((s) => <tr key={s.ano}><td>{s.ano}</td><td>nativa {int(s.natural)}</td><td>urbana {int(s.urbano)}</td><td>agropecuária {int(s.agro)}</td></tr>)}
+          {(c.serie ?? []).map((s) => <tr key={s.ano}><td>{s.ano}</td><td>nativa {int(s.natural)}</td><td>urbana {int(s.urbano)}</td><td>agropecuária {int(s.agro)}</td></tr>)}
         </tbody>
       </table>
     </>

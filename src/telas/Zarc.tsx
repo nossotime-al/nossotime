@@ -7,12 +7,12 @@ import { Referente } from './Referente'
  * Calendário de plantio com risco climático, ZARC (mapa da gestão, Agricultura, 20/12): Tábua de risco do Ministério
  * da Agricultura (functions/zarc.js). Lê instituicoes_extensoes/{inst}/indicadores/zarc.
  */
-type CulturaCidade = { cultura: string; manejo: string; portaria?: string; decs: string; janelas20: string[]; janelas40: string[] }
+type CulturaCidade = { cultura: string; manejo: string; portaria?: string; decs: string; janelas20?: string[]; janelas40?: string[] }
 type CulturaEstado = { cultura: string; manejo: string; cidades: number; cidades20: number; melhor: string | null }
 export type ZarcDados = {
   safra?: string
-  estado?: { culturas: number; cidades: number; portarias: number; lista: CulturaEstado[] } | null
-  cidade?: { culturas: number; lista: CulturaCidade[] } | null
+  estado?: { culturas: number; cidades: number; portarias: number; lista?: CulturaEstado[] } | null
+  cidade?: { culturas: number; lista?: CulturaCidade[] } | null
   aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
 const int = (v: unknown) => (typeof v === 'number' ? numBR(v, { maximumFractionDigits: 0 }) : '-')
@@ -45,22 +45,22 @@ export function PainelZarc({ d }: { d: ZarcDados | null | undefined }) {
         <div><b>{int(e.cidades)}</b><small>cidades do estado com algum calendário</small></div>
         <div><b>{int(e.portarias)}</b><small>portarias do ZARC em vigor no estado</small></div>
       </div>
-      {c && c.lista.length > 0 && <>
+      {c && (c.lista ?? []).length > 0 && <>
         <p className="dp-sec">QUANDO PLANTAR NA CIDADE</p>
         <table className="tabela">
           <thead><tr><th>Cultura</th><th>Manejo</th><th>Risco de 20% (o melhor)</th><th>Risco de até 40%</th></tr></thead>
           <tbody>
-            {c.lista.map((x) => <tr key={`${x.cultura}-${x.manejo}`}><td>{x.cultura}</td><td>{x.manejo}</td><td>{texto(x.janelas20)}</td><td>{texto(x.janelas40)}</td></tr>)}
+            {(c.lista ?? []).map((x) => <tr key={`${x.cultura}-${x.manejo}`}><td>{x.cultura}</td><td>{x.manejo}</td><td>{texto(x.janelas20 ?? [])}</td><td>{texto(x.janelas40 ?? [])}</td></tr>)}
           </tbody>
         </table>
       </>}
-      {c && !c.lista.length && <p className="dica">A cidade não tem cultura com calendário nesta safra.</p>}
-      {e.lista.length > 0 && <>
+      {c && !(c.lista ?? []).length && <p className="dica">A cidade não tem cultura com calendário nesta safra.</p>}
+      {(e.lista ?? []).length > 0 && <>
         <p className="dp-sec">CULTURAS NO ESTADO</p>
         <table className="tabela">
           <thead><tr><th>Cultura</th><th>Manejo</th><th>Cidades com calendário</th><th>Com risco de 20%</th><th>Decêndio com mais cidades</th></tr></thead>
           <tbody>
-            {e.lista.map((x) => <tr key={`${x.cultura}-${x.manejo}`}><td>{x.cultura}</td><td>{x.manejo}</td><td>{int(x.cidades)}</td><td>{int(x.cidades20)}</td><td>{x.melhor ?? '-'}</td></tr>)}
+            {(e.lista ?? []).map((x) => <tr key={`${x.cultura}-${x.manejo}`}><td>{x.cultura}</td><td>{x.manejo}</td><td>{int(x.cidades)}</td><td>{int(x.cidades20)}</td><td>{x.melhor ?? '-'}</td></tr>)}
           </tbody>
         </table>
       </>}

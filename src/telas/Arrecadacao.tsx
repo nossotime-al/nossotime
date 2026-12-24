@@ -8,7 +8,7 @@ import { Referente } from './Referente'
  * (functions/arrecadacao.js). Prefeitura: IPTU, ISS, ITBI. Governo: ICMS, IPVA, ITCD.
  * Lê instituicoes_extensoes/{inst}/indicadores/arrecadacao_propria.
  */
-type Imposto = { id: string; nome: string; total12: number | null; previsao: number | null; meses: { mes: string; valor: number | null }[]; ano_anterior: number | null; variacao: number | null; por_habitante: number | null }
+type Imposto = { id: string; nome: string; total12: number | null; previsao: number | null; meses?: { mes: string; valor: number | null }[]; ano_anterior: number | null; variacao: number | null; por_habitante: number | null }
 export type ArrecadacaoDados = {
   total12: number; total_ano_anterior: number | null; variacao: number | null; por_habitante: number | null; ate_mes: string; impostos?: Imposto[]
   aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
@@ -45,13 +45,13 @@ export function PainelArrecadacao({ d }: { d: ArrecadacaoDados | null | undefine
         {d.por_habitante != null && <div><b>R$ {numBR(d.por_habitante, { maximumFractionDigits: 0 })}</b><small>por habitante</small></div>}
       </div>
       {imp.map((i) => {
-        const maior = Math.max(1, ...i.meses.map((m) => m.valor ?? 0))
+        const maior = Math.max(1, ...(i.meses ?? []).map((m) => m.valor ?? 0))
         return (
           <div key={i.id}>
             <p className="dp-sec">{i.nome.toUpperCase()} · {reais(i.total12)} EM 12 MESES · {um(i.variacao)}{i.por_habitante != null ? ` · R$ ${numBR(i.por_habitante, { maximumFractionDigits: 0 })} POR HABITANTE` : ''}</p>
             {i.previsao ? <p className="dica">Previsão para o ano: {reais(i.previsao)}.</p> : null}
             <div className="ar-meses" style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: 4, alignItems: 'end', height: 90 }}>
-              {i.meses.map((m) => (
+              {(i.meses ?? []).map((m) => (
                 <div key={m.mes} title={`${rotMes(m.mes)}: ${reais(m.valor)}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
                   <i style={{ display: 'block', width: '100%', height: `${Math.max(2, ((m.valor ?? 0) / maior) * 70)}px`, background: 'var(--acento, #2563eb)', borderRadius: 3 }} />
                   <small style={{ fontSize: 10 }}>{rotMes(m.mes)}</small>

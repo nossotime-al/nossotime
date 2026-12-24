@@ -12,7 +12,7 @@ export type TransparenciaDados = {
   ciclo?: number
   governo?: (Orgao & { anterior: number | null; posicao: number | null; de: number }) | null
   prefeitura?: (Orgao & { anterior: number | null; posicao_estado: number | null; de_estado: number; posicao_capitais: number | null; de_capitais: number }) | null
-  prefeituras_estado?: { avaliadas: number; media: number | null; niveis: { nome: string; n: number }[]; melhores: Orgao[]; piores: Orgao[] }
+  prefeituras_estado?: { avaliadas: number; media: number | null; niveis?: { nome: string; n: number }[]; melhores?: Orgao[]; piores?: Orgao[] }
   capitais?: Orgao[] | null; governos?: Orgao[] | null; outros?: Orgao[]
   aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
@@ -64,9 +64,9 @@ export function PainelTransparencia({ d }: { d: TransparenciaDados | null | unde
       {d.governos && <Lista titulo="GOVERNOS ESTADUAIS" itens={d.governos} destaque={g?.nome} />}
       {d.outros && <Lista titulo={p ? 'OUTROS ÓRGÃOS DA CIDADE' : 'OUTROS ÓRGÃOS DO ESTADO'} itens={d.outros} />}
       <p className="dp-sec">PREFEITURAS DO ESTADO POR NÍVEL</p>
-      <table className="tabela"><tbody>{e.niveis.map((x) => <tr key={x.nome}><td>{x.nome}</td><td>{x.n}</td></tr>)}</tbody></table>
-      <Lista titulo="AS 5 MELHORES DO ESTADO" itens={e.melhores} destaque={p?.nome} />
-      <Lista titulo="AS 5 PIORES DO ESTADO" itens={e.piores} destaque={p?.nome} />
+      <table className="tabela"><tbody>{(e.niveis ?? []).map((x) => <tr key={x.nome}><td>{x.nome}</td><td>{x.n}</td></tr>)}</tbody></table>
+      <Lista titulo="AS 5 MELHORES DO ESTADO" itens={e.melhores ?? []} destaque={p?.nome} />
+      <Lista titulo="AS 5 PIORES DO ESTADO" itens={e.piores ?? []} destaque={p?.nome} />
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'PNTP'} · uma vez por ciclo</span></p>

@@ -19,7 +19,7 @@ import { enviarArquivo } from '../lib/dados'
 
 type Conta = { mes: number; ano: number; mes_ano_passado?: number | null; ano_ano_passado?: number | null }
 type Bairro = Conta & { nome: string; chave: string; aisp?: string | null; media?: number }
-type CidadeBairros = { chave: string; nome: string; total: Conta; bairros: Bairro[]; aisps?: (Conta & { aisp: string; bairros: number })[] }
+type CidadeBairros = { chave: string; nome: string; total: Conta; bairros?: Bairro[]; aisps?: (Conta & { aisp: string; bairros: number })[] }
 /** População de cada bairro (functions/bairros-populacao.js), para a taxa por 100 mil moradores. */
 export type PopulacaoBairros = { bairros?: { chave: string; total: number }[] } | null | undefined
 export type CvliBairros = {
@@ -182,7 +182,7 @@ export function PainelCvli({ d, estado, populacao }: { d: CvliBairros | null | u
     )
   }
   const c = listaCid.find((x) => x.chave === cidadeSel) ?? listaCid[0]
-  const todos = c.bairros
+  const todos = c.bairros ?? []
   const vis = aisp ? todos.filter((b) => b.aisp === aisp) : todos
   const comMorte = vis.filter((b) => b.ano > 0), semMorte = vis.filter((b) => b.ano === 0)
   const max = Math.max(1, ...vis.map((b) => b.ano))

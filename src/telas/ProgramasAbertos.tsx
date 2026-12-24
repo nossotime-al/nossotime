@@ -10,7 +10,7 @@ import { Referente } from './Referente'
  * Lê instituicoes_extensoes/{inst}/indicadores/programas_abertos.
  */
 type Janela = { tipo: 'voluntaria' | 'emenda' | 'especifico'; nome: string; ate: string }
-type Programa = { id: number; codigo: string; nome: string; orgao: string; executor?: string; modalidade?: string; descricao?: string; janelas: Janela[] }
+type Programa = { id: number; codigo: string; nome: string; orgao: string; executor?: string; modalidade?: string; descricao?: string; janelas?: Janela[] }
 export type ProgramasAbertosDados = {
   total: number; voluntaria: number; emenda: number; especifico: number; por_orgao?: { orgao: string; n: number }[]; programas?: Programa[]
   aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
@@ -38,7 +38,7 @@ export function PainelProgramasAbertos({ d }: { d: ProgramasAbertosDados | null 
       </section>
     )
   }
-  const lista = (d.programas ?? []).filter((p) => filtro === 'todos' || p.janelas.some((j) => j.tipo === filtro))
+  const lista = (d.programas ?? []).filter((p) => filtro === 'todos' || (p.janelas ?? []).some((j) => j.tipo === filtro))
   const vis = todos ? lista : lista.slice(0, 15)
   return (
     <section className="bloco dp-card dp-pagina">
@@ -54,8 +54,8 @@ export function PainelProgramasAbertos({ d }: { d: ProgramasAbertosDados | null 
       </div>
       {vis.map((p) => (
         <div key={p.id} className="dp-linha">
-          <div className="dp-t"><span>{p.nome}</span><b>até {data(p.janelas.map((j) => j.ate).sort()[0])}</b></div>
-          <small className="dp-doenca-r">{p.orgao}{p.modalidade ? ` · ${p.modalidade.toLowerCase()}` : ''} · {p.janelas.map((j) => j.nome).join(', ')}</small>
+          <div className="dp-t"><span>{p.nome}</span><b>{p.janelas?.length ? `até ${data(p.janelas.map((j) => j.ate).sort()[0])}` : ''}</b></div>
+          <small className="dp-doenca-r">{p.orgao}{p.modalidade ? ` · ${p.modalidade.toLowerCase()}` : ''} · {(p.janelas ?? []).map((j) => j.nome).join(', ')}</small>
         </div>
       ))}
       {lista.length > 15 && <button className="dp-mais" onClick={() => setTodos(!todos)}>{todos ? 'Mostrar menos' : `Ver os ${n(lista.length)} programas`}</button>}

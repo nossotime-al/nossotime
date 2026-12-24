@@ -17,36 +17,36 @@ import { Mapa } from './TimeEmCampo'
 type Periodo = { de?: string | number; ate?: string | number }
 type Hosp = { cnes: string | null; nome: string; internacoes: number; valor: number; dias: number; obitos: number; media_dias: number | null; mortalidade: number | null }
 type Cir = { cnes: string | null; nome: string; eletivas: number; urgencia: number; total: number }
-export type RxHospitais = { internacoes?: { periodo?: Periodo; unidades: Hosp[]; total_unidades: number }; cirurgias?: { periodo?: Periodo; eletivas: number; urgencia: number; total: number; unidades: Cir[] }; faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
+export type RxHospitais = { internacoes?: { periodo?: Periodo; unidades?: Hosp[]; total_unidades: number }; cirurgias?: { periodo?: Periodo; eletivas: number; urgencia: number; total: number; unidades?: Cir[] }; faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
 type Qtd = { nome: string; existentes: number; sus: number; nao_sus?: number; em_uso?: number }
 type Cat = { id: string; nome: string; total?: number; sus?: number; quantidade?: number }
 export type RxEstrutura = {
-  leitos?: { periodo?: Periodo; existentes: number; sus: number; nao_sus: number; tipos: Qtd[] }; uti?: { periodo?: Periodo; existentes: number; sus: number; nao_sus: number; tipos: Qtd[] }
-  aparelhos?: { periodo?: Periodo; principais: Qtd[]; todos: Qtd[] }; unidades?: { periodo?: Periodo; total: number; destaque: { nome: string; quantidade: number }[]; tipos: { nome: string; quantidade: number }[] }
-  profissionais?: { periodo?: Periodo; total: number; sus: number; categorias: Cat[] }; medicos?: { periodo?: Periodo; total: number; sus: number; especialidades: { nome: string; total: number; sus: number }[] }
+  leitos?: { periodo?: Periodo; existentes: number; sus: number; nao_sus: number; tipos?: Qtd[] }; uti?: { periodo?: Periodo; existentes: number; sus: number; nao_sus: number; tipos?: Qtd[] }
+  aparelhos?: { periodo?: Periodo; principais?: Qtd[]; todos?: Qtd[] }; unidades?: { periodo?: Periodo; total: number; destaque?: { nome: string; quantidade: number }[]; tipos?: { nome: string; quantidade: number }[] }
+  profissionais?: { periodo?: Periodo; total: number; sus: number; categorias?: Cat[] }; medicos?: { periodo?: Periodo; total: number; sus: number; especialidades?: { nome: string; total: number; sus: number }[] }
   faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string
 }
 type Item = { codigo?: string | null; nome: string; quantidade: number; valor: number }
 type Soma = { quantidade: number; valor: number; itens?: string[] }
 export type RxProducao = {
-  por_profissional?: { periodo?: Periodo; total: number; categorias: Cat[]; ocupacoes: { codigo: string | null; nome: string; quantidade: number }[] }
-  alta_complexidade?: { periodo?: Periodo; quantidade: number; valor: number; itens: Item[] }; media_complexidade?: { periodo?: Periodo; quantidade: number; valor: number; itens: Item[] }
-  medicamentos?: { periodo?: Periodo; quantidade: number; valor: number; itens: Item[]; total_itens: number }
+  por_profissional?: { periodo?: Periodo; total: number; categorias?: Cat[]; ocupacoes?: { codigo: string | null; nome: string; quantidade: number }[] }
+  alta_complexidade?: { periodo?: Periodo; quantidade: number; valor: number; itens?: Item[] }; media_complexidade?: { periodo?: Periodo; quantidade: number; valor: number; itens?: Item[] }
+  medicamentos?: { periodo?: Periodo; quantidade: number; valor: number; itens?: Item[]; total_itens: number }
   formas?: { periodo?: Periodo } & Record<'caps' | 'bucal' | 'hemodialise' | 'quimioterapia' | 'radioterapia' | 'transplante' | 'sangue' | 'tomografia' | 'ressonancia' | 'mamografia' | 'preventivo', Soma>
   faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string
 }
-export type RxEvitaveis = { valor: number; periodo?: Periodo; total_internacoes: number; percentual: number | null; valor_gasto: number; causas: { nome: string; internacoes: number; valor: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
+export type RxEvitaveis = { valor: number; periodo?: Periodo; total_internacoes: number; percentual: number | null; valor_gasto: number; causas?: { nome: string; internacoes: number; valor: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
 type Ano = { ano: number; n: number }
 export type RxVida = {
-  infantil?: { taxa?: { ano: number; obitos: number; nascidos: number; por_mil: number }[] }; evitaveis?: { periodo?: Periodo; evitaveis: number | null; demais: number | null; causas: { nome: string; n: number }[] }
-  maternas?: { serie: Ano[]; razao?: { ano: number; obitos: number; por_100mil: number }[] }; nascidos?: { serie: Ano[] }
-  adolescentes?: { periodo?: Periodo; serie: { ano: number; nascidos: number; ate14: number; de15a19: number; adolescentes: number; pct: number | null }[] }
-  prenatal?: { serie: { ano: number; nascidos: number; sete_ou_mais: number; nenhuma: number; pct_sete: number | null }[] }; inicio_prenatal?: { pct_ate_3_meses: number | null }
+  infantil?: { taxa?: { ano: number; obitos: number; nascidos: number; por_mil: number }[] }; evitaveis?: { periodo?: Periodo; evitaveis: number | null; demais: number | null; causas?: { nome: string; n: number }[] }
+  maternas?: { serie?: Ano[]; razao?: { ano: number; obitos: number; por_100mil: number }[] }; nascidos?: { serie?: Ano[] }
+  adolescentes?: { periodo?: Periodo; serie?: { ano: number; nascidos: number; ate14: number; de15a19: number; adolescentes: number; pct: number | null }[] }
+  prenatal?: { serie?: { ano: number; nascidos: number; sete_ou_mais: number; nenhuma: number; pct_sete: number | null }[] }; inicio_prenatal?: { pct_ate_3_meses: number | null }
   faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string
 }
-export type RxDoencas = { doencas: { id: string; nome: string; medida?: string; serie: Ano[]; ultimo: Ano }[]; faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
-export type RxCancer = { valor: number | null; periodo?: Periodo; casos: number; no_prazo: number; atrasado: number; sem_informacao: number; faixas: { nome: string; casos: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
-export type RxPlanos = { valor: number; competencia?: string; serie: { competencia: string; beneficiarios: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
+export type RxDoencas = { doencas?: { id: string; nome: string; medida?: string; serie?: Ano[]; ultimo: Ano }[]; faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
+export type RxCancer = { valor: number | null; periodo?: Periodo; casos: number; no_prazo: number; atrasado: number; sem_informacao: number; faixas?: { nome: string; casos: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
+export type RxPlanos = { valor: number; competencia?: string; serie?: { competencia: string; beneficiarios: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
 export type RxAps = { valor: number | null; competencia?: string; populacao: number; pessoas_cobertas: number; equipes: { esf: number; eap: number; ecr: number; prisional: number }; acs?: { ativos: number; pessoas_cobertas: number; cobertura: number | null } | null; nota?: NotaAps | null; aviso?: string; coletado_em?: number; fonte?: string }
 /** Nota das equipes no pagamento do Ministério (relatório de pagamento da APS, parcela mais recente). */
 export type NotaAps = {
@@ -54,7 +54,7 @@ export type NotaAps = {
   notas_qualidade: Record<string, number>; notas_vinculo: Record<string, number>
   esf: { pagas: number; a100: number; a75: number; a50: number; a25: number; fixo: number; vinculo: number; qualidade: number; total: number }
   eap: { pagas: number; qualidade: number; total: number }; emulti: { pagas: number; nota: string | null; qualidade: number; total: number }
-  bucal: { nota: string | null; qualidade: number }; repasse: number; descontos: number; planos: { nome: string; valor: number }[]
+  bucal: { nota: string | null; qualidade: number }; repasse: number; descontos: number; planos?: { nome: string; valor: number }[]
   abaixo_de_bom?: { nome: string; qualidade: string | null; vinculo: string | null }[]
 }
 /** Contas oficiais (Siconfi, RREO Anexo 02 e 14): só a parte da saúde. */
@@ -68,7 +68,7 @@ type DoencaBol = { id: string; nome: string; casos: number; variacao: number | n
 type PctVirus = { nome: string; pct: number }
 export type BoletimSesau = {
   orgao?: string; pagina?: string
-  arboviroses?: { numero: number | null; se_de: number | null; se_ate: number | null; ano: number | null; tabulado_em?: string | null; url?: string; doencas: DoencaBol[]; mapas?: Record<string, { faixas: string[]; cidades: Record<string, number> }>; aviso_mapas?: string } | null
+  arboviroses?: { numero: number | null; se_de: number | null; se_ate: number | null; ano: number | null; tabulado_em?: string | null; url?: string; doencas?: DoencaBol[]; mapas?: Record<string, { faixas?: string[]; cidades: Record<string, number> }>; aviso_mapas?: string } | null
   respiratorios?: { numero: number | null; se_ate: number | null; ano: number | null; url?: string
     covid: { casos: number; incidencia: number | null; obitos: number | null; letalidade: number | null; variacao: number | null; periodos?: { rotulo: string; casos: number; obitos: number }[] }
     laboratorio?: { mes: string | null; exames: number | null; positivos?: PctVirus[] }
@@ -120,7 +120,7 @@ export function statusRaiox(k: string, d: Raiox): string {
   const ag = 'aguardando coleta'
   const { hosp, est, prod, evit, vida, doen, cancer, planos, aps, contas, bol } = d
   switch (k) {
-    case 'rx_boletim': { const g = bol?.arboviroses?.doencas.find((x) => x.id === 'dengue'); return !bol ? ag : g ? `${n(g.casos)} casos de dengue no estado${g.estagio ? ` · ${g.estagio.toLowerCase()}` : ''}` : bol.respiratorios ? `${n(bol.respiratorios.covid.casos)} casos de covid no estado` : ag }
+    case 'rx_boletim': { const g = (bol?.arboviroses?.doencas ?? []).find((x) => x.id === 'dengue'); return !bol ? ag : g ? `${n(g.casos)} casos de dengue no estado${g.estagio ? ` · ${g.estagio.toLowerCase()}` : ''}` : bol.respiratorios ? `${n(bol.respiratorios.covid.casos)} casos de covid no estado` : ag }
     case 'rx_gasto': { const s = contas?.areas?.saude; const b = s?.subfuncoes?.find((x) => /aten[cç][aã]o b[aá]sica/i.test(x.nome)); return !s ? ag : b && s.liquidado ? `${um(((b.liquidado ?? 0) / s.liquidado) * 100)}% na atenção básica` : `${reais(s.liquidado ?? s.empenhado ?? 0)} gastos` }
     case 'rx_aps': return !aps ? ag : aps.valor == null ? `${n(aps.equipes.esf)} equipes de saúde da família` : `${um(aps.valor)}% da população coberta`
     case 'rx_nota': { const t = aps?.nota; return !t ? ag : t.qualidade ? `nota ${t.qualidade.toLowerCase()} · ${reais(t.repasse)} no mês` : `${n(t.notas_qualidade.BOM ?? 0)} de ${n(t.cidades)} cidades com nota boa` }
@@ -130,16 +130,16 @@ export function statusRaiox(k: string, d: Raiox): string {
     case 'rx_cir': return !hosp?.cirurgias ? ag : `${n(hosp.cirurgias.eletivas)} marcadas · ${n(hosp.cirurgias.urgencia)} de urgência`
     case 'rx_evit': return !evit ? ag : `${um(evit.percentual)}% das internações`
     case 'rx_leitos': return !est?.uti ? (est?.leitos ? `${n(est.leitos.existentes)} leitos` : ag) : `${n(est.uti.existentes)} leitos de UTI`
-    case 'rx_unid': { const c = est?.unidades?.destaque.find((x) => /psicossocial|caps/.test(semAc(x.nome))); return !est?.unidades ? ag : c ? `${n(c.quantidade)} CAPS` : `${n(est.unidades.total)} unidades` }
-    case 'rx_apar': { const t = est?.aparelhos?.principais.find((x) => /tomograf/.test(semAc(x.nome))); return !est?.aparelhos ? ag : t ? `${n(t.existentes)} tomógrafos (${n(t.sus)} no SUS)` : 'aparelhos do CNES' }
-    case 'rx_prof': { const m = est?.profissionais?.categorias.find((x) => x.id === 'medicos'); return !est?.profissionais ? ag : m ? `${n(m.total)} médicos` : `${n(est.profissionais.total)} profissionais` }
+    case 'rx_unid': { const c = (est?.unidades?.destaque ?? []).find((x) => /psicossocial|caps/.test(semAc(x.nome))); return !est?.unidades ? ag : c ? `${n(c.quantidade)} CAPS` : `${n(est.unidades.total)} unidades` }
+    case 'rx_apar': { const t = (est?.aparelhos?.principais ?? []).find((x) => /tomograf/.test(semAc(x.nome))); return !est?.aparelhos ? ag : t ? `${n(t.existentes)} tomógrafos (${n(t.sus)} no SUS)` : 'aparelhos do CNES' }
+    case 'rx_prof': { const m = (est?.profissionais?.categorias ?? []).find((x) => x.id === 'medicos'); return !est?.profissionais ? ag : m ? `${n(m.total)} médicos` : `${n(est.profissionais.total)} profissionais` }
     case 'rx_prodprof': return !prod?.por_profissional ? ag : `${n(prod.por_profissional.total)} procedimentos em 12 meses`
     case 'rx_alto': return !prod?.alta_complexidade ? ag : `${reais(prod.alta_complexidade.valor)} em 12 meses`
     case 'rx_remed': return !prod?.medicamentos ? ag : `${reais(prod.medicamentos.valor)} em 12 meses`
-    case 'rx_prenatal': { const p = ult(vida?.prenatal?.serie); return !p ? ag : `${um(p.pct_sete)}% com 7 consultas ou mais` }
+    case 'rx_prenatal': { const p = ult(vida?.prenatal?.serie ?? []); return !p ? ag : `${um(p.pct_sete)}% com 7 consultas ou mais` }
     case 'rx_bebes': { const t = ult(vida?.infantil?.taxa); return !t ? ag : `${um(t.por_mil)} mortes por mil nascidos` }
-    case 'rx_doen': return !doen ? ag : `${doen.doencas.length} doenças acompanhadas`
-    case 'rx_adolesc': { const a = ult(vida?.adolescentes?.serie); return !a ? ag : `${um(a.pct)}% dos bebês de mães até 19 anos` }
+    case 'rx_doen': return !doen ? ag : `${(doen.doencas ?? []).length} doenças acompanhadas`
+    case 'rx_adolesc': { const a = ult(vida?.adolescentes?.serie ?? []); return !a ? ag : `${um(a.pct)}% dos bebês de mães até 19 anos` }
     case 'rx_mental': { const c = capsDe(est); return !est?.unidades ? ag : `${n(c)} CAPS` }
     case 'rx_bucal': { const b = prod?.formas?.bucal; return !b ? ag : `${n(b.quantidade)} atendimentos em 12 meses` }
     default: return ag
@@ -187,15 +187,15 @@ function Hospitais({ h, apoio, estado }: { h: RxHospitais | null; apoio: Apoio; 
   const leitos = new Map((apoio.leitosHosp ?? []).map((l) => [l.cnes, l]))
   const rede = apoio.rede ?? {}
   const meses = 12
-  const lista = h.internacoes.unidades.map((u) => {
+  const lista = (h.internacoes.unidades ?? []).map((u) => {
     const l = u.cnes ? leitos.get(u.cnes) : undefined
     const base = l?.sus || l?.existentes || 0
     const ocupacao = base ? Math.min(100, Math.round((u.dias / (base * 30.4 * meses)) * 100)) : null
     return { ...u, ocupacao, leitos: base, propria: Boolean(u.cnes && rede[u.cnes]) }
   }).filter((u) => (so === 'todos' || u.propria) && (!busca || semAc(`${u.nome} ${u.cnes ?? ''}`).includes(semAc(busca))))
     .sort((a, b) => (ordem === 'ocupacao' ? (b.ocupacao ?? -1) - (a.ocupacao ?? -1) : ordem === 'mortalidade' ? (b.mortalidade ?? 0) - (a.mortalidade ?? 0) : b[ordem] - a[ordem]))
-  const tot = h.internacoes.unidades.reduce((s, u) => ({ i: s.i + u.internacoes, v: s.v + u.valor, o: s.o + u.obitos }), { i: 0, v: 0, o: 0 })
-  const temRede = h.internacoes.unidades.some((u) => u.cnes && rede[u.cnes])
+  const tot = (h.internacoes.unidades ?? []).reduce((s, u) => ({ i: s.i + u.internacoes, v: s.v + u.valor, o: s.o + u.obitos }), { i: 0, v: 0, o: 0 })
+  const temRede = (h.internacoes.unidades ?? []).some((u) => u.cnes && rede[u.cnes])
   return (
     <section className="bloco dp-card dp-pagina">
       <Cab sec="SAÚDE · SIH · POR UNIDADE" p={h.internacoes.periodo} tit={estado ? 'Hospitais e UPAs do estado' : 'Hospitais e UPAs da cidade'} sub="internações, dias, mortes e valor pago pelo SUS, nos últimos 12 meses" />
@@ -226,7 +226,7 @@ function Cirurgias({ h, estado }: { h: RxHospitais | null; estado?: boolean }) {
   const c = h?.cirurgias
   if (!c) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · SIH · CIRURGIAS" tit="Cirurgias" sub="marcadas e de urgência" /><Espera o="As cirurgias" /></section>
   const pctEl = c.total ? Math.round((c.eletivas / c.total) * 100) : 0
-  const max = Math.max(1, ...c.unidades.map((u) => u.total))
+  const max = Math.max(1, ...(c.unidades ?? []).map((u) => u.total))
   return (
     <section className="bloco dp-card dp-pagina">
       <Cab sec="SAÚDE · SIH · CIRURGIAS" p={c.periodo} tit={estado ? 'Cirurgias no estado' : 'Cirurgias na cidade'} sub="internações para cirurgia pagas pelo SUS, nos últimos 12 meses" />
@@ -236,7 +236,7 @@ function Cirurgias({ h, estado }: { h: RxHospitais | null; estado?: boolean }) {
         <div><b>{n(c.urgencia)}</b><small>de urgência</small></div>
       </div>
       <p className="dp-sec">POR HOSPITAL</p>
-      <Lista itens={c.unidades} chave={(u, i) => `${u.cnes ?? u.nome}${i}`} linha={(u) => (
+      <Lista itens={c.unidades ?? []} chave={(u, i) => `${u.cnes ?? u.nome}${i}`} linha={(u) => (
         <Barra nome={u.nome} valor={u.total} max={max} texto={n(u.total)} sub={`${n(u.eletivas)} marcadas · ${n(u.urgencia)} de urgência`} />
       )} />
       <Rodape d={h} />
@@ -246,7 +246,7 @@ function Cirurgias({ h, estado }: { h: RxHospitais | null; estado?: boolean }) {
 
 function Evitaveis({ e, estado }: { e: RxEvitaveis | null; estado?: boolean }) {
   if (!e) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · SIH" tit="Internações que dava para evitar" sub="com um posto de saúde funcionando bem" /><Espera o="Este dado" /></section>
-  const max = Math.max(1, ...e.causas.map((c) => c.internacoes))
+  const max = Math.max(1, ...(e.causas ?? []).map((c) => c.internacoes))
   return (
     <section className="bloco dp-card dp-pagina">
       <Cab sec="SAÚDE · SIH · ATENÇÃO PRIMÁRIA" p={e.periodo} tit="Internações que dava para evitar" sub={`${estado ? 'no estado' : 'na cidade'}, com o cuidado certo no posto de saúde`} />
@@ -256,7 +256,7 @@ function Evitaveis({ e, estado }: { e: RxEvitaveis | null; estado?: boolean }) {
         <div><b>{reais(e.valor_gasto)}</b><small>gastos com elas</small></div>
       </div>
       <p className="dp-sec">AS QUE MAIS PESAM</p>
-      <Lista itens={e.causas} chave={(c) => c.nome} linha={(c) => <Barra nome={c.nome} valor={c.internacoes} max={max} texto={n(c.internacoes)} sub={reais(c.valor)} />} />
+      <Lista itens={e.causas ?? []} chave={(c) => c.nome} linha={(c) => <Barra nome={c.nome} valor={c.internacoes} max={max} texto={n(c.internacoes)} sub={reais(c.valor)} />} />
       <Rodape d={e} />
     </section>
   )
@@ -274,10 +274,10 @@ function LeitosTipo({ s, estado }: { s: RxEstrutura | null; estado?: boolean }) 
         {l && <div><b>{n(l.existentes)}</b><small>leitos de internação ({n(l.sus)} SUS)</small></div>}
         {u && <div><b>{n(u.existentes)}</b><small>leitos de UTI e complementares ({n(u.sus)} SUS)</small></div>}
       </div>
-      {u && u.tipos.length > 0 && <><p className="dp-sec">UTI E COMPLEMENTARES</p>
-        <Lista itens={u.tipos} chave={(x) => x.nome} linha={(x) => <Barra nome={x.nome} valor={x.existentes} max={maxU} texto={n(x.existentes)} sub={`${n(x.sus)} SUS · ${n(x.nao_sus)} particulares`} />} /></>}
-      {l && l.tipos.length > 0 && <><p className="dp-sec">INTERNAÇÃO POR ESPECIALIDADE</p>
-        <Lista itens={l.tipos} chave={(x) => x.nome} linha={(x) => <Barra nome={x.nome} valor={x.existentes} max={maxL} texto={n(x.existentes)} sub={`${n(x.sus)} SUS · ${n(x.nao_sus)} particulares`} />} /></>}
+      {u && (u.tipos ?? []).length > 0 && <><p className="dp-sec">UTI E COMPLEMENTARES</p>
+        <Lista itens={u.tipos ?? []} chave={(x) => x.nome} linha={(x) => <Barra nome={x.nome} valor={x.existentes} max={maxU} texto={n(x.existentes)} sub={`${n(x.sus)} SUS · ${n(x.nao_sus)} particulares`} />} /></>}
+      {l && (l.tipos ?? []).length > 0 && <><p className="dp-sec">INTERNAÇÃO POR ESPECIALIDADE</p>
+        <Lista itens={l.tipos ?? []} chave={(x) => x.nome} linha={(x) => <Barra nome={x.nome} valor={x.existentes} max={maxL} texto={n(x.existentes)} sub={`${n(x.sus)} SUS · ${n(x.nao_sus)} particulares`} />} /></>}
       <Rodape d={s} />
     </section>
   )
@@ -311,17 +311,17 @@ function MapaRede({ rede, nomeRede, estado }: { rede?: Record<string, unknown>; 
 function Unidades({ s, prod, estado, apoio }: { s: RxEstrutura | null; prod: RxProducao | null; estado?: boolean; apoio?: Apoio }) {
   const u = s?.unidades
   if (!u) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · CNES" tit="CAPS, SAMU, UPAs e outras unidades" sub="quantas existem" /><Espera o="As unidades por tipo" /></section>
-  const max = Math.max(1, ...u.tipos.map((x) => x.quantidade))
+  const max = Math.max(1, ...(u.tipos ?? []).map((x) => x.quantidade))
   const caps = prod?.formas?.caps
   return (
     <section className="bloco dp-card dp-pagina">
       <Cab sec="SAÚDE · CNES · UNIDADES" p={u.periodo} tit={estado ? 'Unidades de saúde do estado por tipo' : 'Unidades de saúde da cidade por tipo'} sub="públicas e particulares, pelo cadastro do Ministério" />
       <div className="dp-kpis">
-        {u.destaque.slice(0, 4).map((x) => <div key={x.nome}><b>{n(x.quantidade)}</b><small>{x.nome}</small></div>)}
+        {(u.destaque ?? []).slice(0, 4).map((x) => <div key={x.nome}><b>{n(x.quantidade)}</b><small>{x.nome}</small></div>)}
       </div>
       {caps && caps.quantidade > 0 && <p className="dp-var">Os CAPS fizeram {n(caps.quantidade)} atendimentos psicossociais em 12 meses ({reais(caps.valor)}).</p>}
       <p className="dp-sec">TODOS OS TIPOS</p>
-      <Lista itens={u.tipos} chave={(x) => x.nome} linha={(x) => <Barra nome={x.nome} valor={x.quantidade} max={max} texto={n(x.quantidade)} />} />
+      <Lista itens={u.tipos ?? []} chave={(x) => x.nome} linha={(x) => <Barra nome={x.nome} valor={x.quantidade} max={max} texto={n(x.quantidade)} />} />
       <MapaRede rede={apoio?.rede} nomeRede={apoio?.redeNome} estado={estado} />
       <Rodape d={s} />
     </section>
@@ -332,12 +332,12 @@ function Aparelhos({ s, estado }: { s: RxEstrutura | null; estado?: boolean }) {
   const a = s?.aparelhos
   const [todos, setTodos] = useState(false)
   if (!a) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · CNES · APARELHOS" tit="Aparelhos" sub="tomógrafos, mamógrafos, raio-x e outros" /><Espera o="Os aparelhos" /></section>
-  const l = todos ? a.todos : a.principais
+  const l = (todos ? a.todos : a.principais) ?? []
   const max = Math.max(1, ...l.map((x) => x.existentes))
   return (
     <section className="bloco dp-card dp-pagina">
       <Cab sec="SAÚDE · CNES · APARELHOS" p={a.periodo} tit={estado ? 'Aparelhos no estado' : 'Aparelhos na cidade'} sub="quantos existem, quantos funcionam e quantos atendem o SUS" />
-      <div className="dp-chips"><button className={!todos ? 'on' : ''} onClick={() => setTodos(false)}>Principais</button><button className={todos ? 'on' : ''} onClick={() => setTodos(true)}>Todos ({a.todos.length})</button></div>
+      <div className="dp-chips"><button className={!todos ? 'on' : ''} onClick={() => setTodos(false)}>Principais</button><button className={todos ? 'on' : ''} onClick={() => setTodos(true)}>Todos ({(a.todos ?? []).length})</button></div>
       {l.map((x) => <Barra key={x.nome} nome={x.nome} valor={x.existentes} max={max} texto={n(x.existentes)} ruim={(x.em_uso ?? 0) < x.existentes} sub={`${n(x.em_uso)} funcionando · ${n(x.sus)} no SUS${(x.em_uso ?? 0) < x.existentes ? ` · ${n(x.existentes - (x.em_uso ?? 0))} parados` : ''}`} />)}
       <Rodape d={s} />
     </section>
@@ -358,9 +358,9 @@ function Profissionais({ s, pop, estado }: { s: RxEstrutura | null; pop?: number
         {m && <div><b>{n(m.total)}</b><small>vínculos de médicos{porMil(m.total) ? ` · ${porMil(m.total)} por mil moradores` : ''}</small></div>}
       </div>
       {p && <><p className="dp-sec">POR CATEGORIA</p>
-        {p.categorias.map((c) => <Barra key={c.id} nome={c.nome} valor={c.total ?? 0} max={maxC} texto={n(c.total)} sub={`${n(c.sus)} no SUS${porMil(c.total) ? ` · ${porMil(c.total)} por mil moradores` : ''}`} />)}</>}
-      {m && m.especialidades.length > 0 && <><p className="dp-sec">MÉDICOS POR ESPECIALIDADE</p>
-        <Lista itens={m.especialidades} chave={(x) => x.nome} linha={(x) => <Barra nome={x.nome} valor={x.total} max={maxE} texto={n(x.total)} sub={`${n(x.sus)} no SUS`} />} /></>}
+        {(p.categorias ?? []).map((c) => <Barra key={c.id} nome={c.nome} valor={c.total ?? 0} max={maxC} texto={n(c.total)} sub={`${n(c.sus)} no SUS${porMil(c.total) ? ` · ${porMil(c.total)} por mil moradores` : ''}`} />)}</>}
+      {m && (m.especialidades ?? []).length > 0 && <><p className="dp-sec">MÉDICOS POR ESPECIALIDADE</p>
+        <Lista itens={m.especialidades ?? []} chave={(x) => x.nome} linha={(x) => <Barra nome={x.nome} valor={x.total} max={maxE} texto={n(x.total)} sub={`${n(x.sus)} no SUS`} />} /></>}
       <Rodape d={s} />
     </section>
   )
@@ -370,7 +370,7 @@ function ProducaoProf({ p, estado }: { p: RxProducao | null; estado?: boolean })
   const x = p?.por_profissional
   const [ver, setVer] = useState<'cat' | 'ocup'>('cat')
   if (!x) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · SIA" tit="Produção por profissional" sub="o que cada categoria fez no SUS" /><Espera o="A produção por profissional" /></section>
-  const l = ver === 'cat' ? x.categorias.map((c) => ({ nome: c.nome, q: c.quantidade ?? 0 })) : x.ocupacoes.map((o) => ({ nome: o.nome, q: o.quantidade }))
+  const l = ver === 'cat' ? (x.categorias ?? []).map((c) => ({ nome: c.nome, q: c.quantidade ?? 0 })) : (x.ocupacoes ?? []).map((o) => ({ nome: o.nome, q: o.quantidade }))
   const max = Math.max(1, ...l.map((y) => y.q))
   return (
     <section className="bloco dp-card dp-pagina">
@@ -411,8 +411,8 @@ function Remedios({ p, estado }: { p: RxProducao | null; estado?: boolean }) {
   const r = p?.medicamentos
   const [busca, setBusca] = useState('')
   if (!r) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · SIA" tit="Remédios de alto custo" sub="um por um" /><Espera o="Os remédios de alto custo" /></section>
-  const l = r.itens.filter((x) => !busca || semAc(x.nome).includes(semAc(busca)))
-  const max = Math.max(1, ...r.itens.map((x) => x.valor))
+  const l = (r.itens ?? []).filter((x) => !busca || semAc(x.nome).includes(semAc(busca)))
+  const max = Math.max(1, ...(r.itens ?? []).map((x) => x.valor))
   return (
     <section className="bloco dp-card dp-pagina">
       <Cab sec="SAÚDE · SIA · MEDICAMENTOS" p={r.periodo} tit={estado ? 'Remédios de alto custo no estado' : 'Remédios de alto custo na cidade'} sub="componente especializado, um por um, nos últimos 12 meses" />
@@ -528,8 +528,8 @@ function Bebes({ v, estado }: { v: RxVida | null; estado?: boolean }) {
       </div>
       {t.length > 0 && <><p className="dp-sec">BEBÊS ATÉ 1 ANO, POR MIL NASCIDOS</p>
         {t.map((x) => <Barra key={x.ano} nome={String(x.ano)} valor={x.por_mil} max={maxT} texto={um(x.por_mil)} sub={`${n(x.obitos)} mortes · ${n(x.nascidos)} nascidos`} />)}</>}
-      {ev && ev.causas.length > 0 && <><p className="dp-sec">O QUE EVITARIA AS MORTES DE CRIANÇAS</p>
-        <Lista itens={ev.causas} chave={(x) => x.nome} linha={(x) => <Barra nome={x.nome} valor={x.n} max={maxE} texto={n(x.n)} />} /></>}
+      {ev && (ev.causas ?? []).length > 0 && <><p className="dp-sec">O QUE EVITARIA AS MORTES DE CRIANÇAS</p>
+        <Lista itens={ev.causas ?? []} chave={(x) => x.nome} linha={(x) => <Barra nome={x.nome} valor={x.n} max={maxE} texto={n(x.n)} />} /></>}
       <Rodape d={v} />
     </section>
   )
@@ -540,15 +540,15 @@ function Doencas2({ d, estado }: { d: RxDoencas | null; estado?: boolean }) {
   return (
     <section className="bloco dp-card dp-pagina">
       <Cab sec="SAÚDE · SINAN · NOTIFICAÇÕES" tit={estado ? 'Outras doenças no estado' : 'Outras doenças na cidade'} sub="casos notificados por ano (aids: mortes por ano)" />
-      {d.doencas.map((x) => {
-        const ant = x.serie.find((y) => y.ano === x.ultimo.ano - 1)
-        const max = Math.max(1, ...x.serie.map((y) => y.n))
+      {(d.doencas ?? []).map((x) => {
+        const ant = (x.serie ?? []).find((y) => y.ano === x.ultimo.ano - 1)
+        const max = Math.max(1, ...(x.serie ?? []).map((y) => y.n))
         const sobe = ant && x.ultimo.n > ant.n * 1.15 && x.ultimo.n >= 20
         return (
           <div key={x.id} className="dp-item"><span style={{ flex: 1 }}>
             <b>{x.nome}</b>
             <small>{n(x.ultimo.n)} {x.medida ?? 'casos'} em {x.ultimo.ano}{ant ? ` · ${n(ant.n)} em ${ant.ano}` : ''}{sobe ? ' · subiu' : ''}</small>
-            <div className="dp-semanas dp-meses" aria-label={`${x.nome} por ano`}>{x.serie.map((y, i) => <i key={y.ano} title={`${y.ano}: ${n(y.n)}`} className={i === x.serie.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (y.n / max) * 100)}%` }} />)}</div>
+            <div className="dp-semanas dp-meses" aria-label={`${x.nome} por ano`}>{(x.serie ?? []).map((y, i) => <i key={y.ano} title={`${y.ano}: ${n(y.n)}`} className={i === (x.serie ?? []).length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (y.n / max) * 100)}%` }} />)}</div>
           </span></div>
         )
       })}
@@ -584,7 +584,7 @@ function NotaEquipes({ a, estado }: { a: RxAps | null; estado?: boolean }) {
   const t = a?.nota
   if (!a || !t) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · ATENÇÃO PRIMÁRIA" tit="Nota das equipes" sub="como o Ministério avalia e paga as equipes" /><Espera o="A nota das equipes" /></section>
   const maxEq = Math.max(1, t.esf.pagas)
-  const maxPl = Math.max(1, ...t.planos.map((x) => x.valor))
+  const maxPl = Math.max(1, ...(t.planos ?? []).map((x) => x.valor))
   const notas = (c: Record<string, number>) => Object.entries(c).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${n(v)} ${cap(k).toLowerCase()}`).join(' · ')
   return (
     <section className="bloco dp-card dp-pagina">
@@ -613,7 +613,7 @@ function NotaEquipes({ a, estado }: { a: RxAps | null; estado?: boolean }) {
       {(t.abaixo_de_bom?.length ?? 0) > 0 && <><p className="dp-sec">CIDADES ABAIXO DE BOM</p>
         {t.abaixo_de_bom!.map((x) => <div key={x.nome} className="dp-linha ruim"><div className="dp-t"><span>{cap(x.nome)}</span><b>qualidade {cap(x.qualidade).toLowerCase()} · vínculo {cap(x.vinculo).toLowerCase()}</b></div></div>)}</>}
       <p className="dp-sec">PARA QUE VEIO O DINHEIRO</p>
-      {t.planos.map((x) => <Barra key={x.nome} nome={x.nome} valor={x.valor} max={maxPl} texto={reais(x.valor)} />)}
+      {(t.planos ?? []).map((x) => <Barra key={x.nome} nome={x.nome} valor={x.valor} max={maxPl} texto={reais(x.valor)} />)}
       <Rodape d={{ ...a, competencia: t.parcela, periodo_rotulo: `parcela de ${mesAno(t.parcela)}`, aviso: `Nota e pagamento da parcela ${mesAno(t.parcela)} do Ministério da Saúde${estado ? `, soma das ${t.cidades} cidades` : ''}. Notas: ótimo, bom, suficiente e regular; abaixo de bom, a equipe recebe menos.` }} />
     </section>
   )
@@ -646,7 +646,7 @@ function GastoSaude({ c, pop, estado }: { c: ContasSaude | null; pop?: number | 
 
 function Cancer({ c, estado }: { c: RxCancer | null; estado?: boolean }) {
   if (!c) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · PAINEL DE ONCOLOGIA" tit="Câncer: espera pelo tratamento" sub="do diagnóstico ao começo do tratamento" /><Espera o="A espera pelo tratamento do câncer" /></section>
-  const max = Math.max(1, ...c.faixas.map((x) => x.casos))
+  const max = Math.max(1, ...(c.faixas ?? []).map((x) => x.casos))
   const atraso = c.no_prazo + c.atrasado ? (c.atrasado / (c.no_prazo + c.atrasado)) * 100 : 0
   return (
     <section className="bloco dp-card dp-pagina">
@@ -658,7 +658,7 @@ function Cancer({ c, estado }: { c: RxCancer | null; estado?: boolean }) {
       </div>
       {c.sem_informacao > 0 && <p className="dica">{n(c.sem_informacao)} casos ainda sem data de começo do tratamento no sistema.</p>}
       <p className="dp-sec">TEMPO ATÉ COMEÇAR O TRATAMENTO</p>
-      {c.faixas.map((x) => <Barra key={x.nome} nome={x.nome} valor={x.casos} max={max} texto={n(x.casos)} ruim={/mais de|acima/.test(semAc(x.nome))} />)}
+      {(c.faixas ?? []).map((x) => <Barra key={x.nome} nome={x.nome} valor={x.casos} max={max} texto={n(x.casos)} ruim={/mais de|acima/.test(semAc(x.nome))} />)}
       <Rodape d={c} />
     </section>
   )
@@ -667,7 +667,7 @@ function Cancer({ c, estado }: { c: RxCancer | null; estado?: boolean }) {
 function Planos({ p, pop, estado }: { p: RxPlanos | null; pop?: number | null; estado?: boolean }) {
   if (!p) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · ANS" tit="Quem depende só do SUS" sub="pessoas com e sem plano de saúde" /><Espera o="Quem depende só do SUS" /></section>
   const cobre = pop ? Math.min(100, (p.valor / pop) * 100) : null
-  const max = Math.max(1, ...p.serie.map((x) => x.beneficiarios))
+  const max = Math.max(1, ...(p.serie ?? []).map((x) => x.beneficiarios))
   return (
     <section className="bloco dp-card dp-pagina">
       <Cab sec={`SAÚDE · ANS${p.competencia ? ` · ${p.competencia.toUpperCase()}` : ''}`} tit={estado ? 'Quem depende só do SUS no estado' : 'Quem depende só do SUS na cidade'} sub="plano de saúde médico, pela cidade de quem tem o plano" />
@@ -675,8 +675,8 @@ function Planos({ p, pop, estado }: { p: RxPlanos | null; pop?: number | null; e
         {cobre != null && pop && <div><b>{um(100 - cobre)}%</b><small>dependem só do SUS (cerca de {n(Math.max(0, pop - p.valor))} pessoas)</small></div>}
         <div><b>{n(p.valor)}</b><small>têm plano de saúde médico{cobre != null ? ` (${um(cobre)}%)` : ''}</small></div>
       </div>
-      {p.serie.length > 1 && <><p className="dp-sec">PESSOAS COM PLANO, POR TRIMESTRE</p>
-        {p.serie.map((x) => <Barra key={x.competencia} nome={x.competencia} valor={x.beneficiarios} max={max} texto={n(x.beneficiarios)} />)}</>}
+      {(p.serie ?? []).length > 1 && <><p className="dp-sec">PESSOAS COM PLANO, POR TRIMESTRE</p>
+        {(p.serie ?? []).map((x) => <Barra key={x.competencia} nome={x.competencia} valor={x.beneficiarios} max={max} texto={n(x.beneficiarios)} />)}</>}
       <Rodape d={p} />
     </section>
   )
@@ -691,21 +691,21 @@ const ESTAGIO_RUIM = /alerta|emerg|crise/i
 function MapasPorCidade({ a, b, estado }: { a: NonNullable<BoletimSesau['arboviroses']>; b: BoletimSesau; estado?: boolean }) {
   const ms = Object.entries(a.mapas ?? {})
   if (!ms.length) return a.aviso_mapas ? <p className="dica">{a.aviso_mapas}</p> : null
-  const nomeDoenca = (id: string) => a.doencas.find((d) => d.id === id)?.nome ?? id
+  const nomeDoenca = (id: string) => (a.doencas ?? []).find((d) => d.id === id)?.nome ?? id
   return <>
     <p className="dp-sec">POR CIDADE · CASOS POR 100 MIL HABITANTES NAS ÚLTIMAS 4 SEMANAS</p>
     <p className="dica">Lido do mapa do boletim, cidade por cidade. O mapa mostra a faixa, não o número exato.</p>
     {!estado && b.local_codigo && ms.map(([id, m]) => {
       const f = m.cidades[b.local_codigo!]
-      return f == null ? null : <div key={id} className={'dp-linha' + (f >= 2 ? ' ruim' : '')}><div className="dp-t"><span>{nomeDoenca(id)}</span><b>{m.faixas[f]}</b></div></div>
+      return f == null ? null : <div key={id} className={'dp-linha' + (f >= 2 ? ' ruim' : '')}><div className="dp-t"><span>{nomeDoenca(id)}</span><b>{(m.faixas ?? [])[f]}</b></div></div>
     })}
     {estado && ms.map(([id, m]) => {
       const altas = Object.entries(m.cidades).filter(([, f]) => f >= 2).sort((x, y) => y[1] - x[1])
-      const conta = m.faixas.map((_, i) => Object.values(m.cidades).filter((f) => f === i).length)
+      const conta = (m.faixas ?? []).map((_, i) => Object.values(m.cidades).filter((f) => f === i).length)
       return (
         <div key={id}>
-          <p className="dica"><b>{nomeDoenca(id)}</b>: {m.faixas.map((r, i) => `${n(conta[i])} cidades com ${r}`).join(' · ')}</p>
-          {altas.map(([c, f]) => <div key={c} className="dp-linha ruim"><div className="dp-t"><span>{b.nomes_cidades?.[c] ?? c}</span><b>{m.faixas[f]}</b></div></div>)}
+          <p className="dica"><b>{nomeDoenca(id)}</b>: {(m.faixas ?? []).map((r, i) => `${n(conta[i])} cidades com ${r}`).join(' · ')}</p>
+          {altas.map(([c, f]) => <div key={c} className="dp-linha ruim"><div className="dp-t"><span>{b.nomes_cidades?.[c] ?? c}</span><b>{(m.faixas ?? [])[f]}</b></div></div>)}
         </div>
       )
     })}
@@ -723,7 +723,7 @@ function BoletimEstado({ b, estado }: { b: BoletimSesau | null; estado?: boolean
       <Cab sec={`SAÚDE · ${orgao.toUpperCase()}`} tit={`Boletim da ${orgao}: números do estado inteiro`} sub="lidos dos boletins em PDF que a secretaria publica, com a faixa de cada cidade tirada do mapa; o arquivo é apagado depois de lido" />
       {a && <>
         <p className="dp-sec">DENGUE, CHIKUNGUNYA E ZIKA · {semanas(a)}</p>
-        {a.doencas.map((d) => (
+        {(a.doencas ?? []).map((d) => (
           <div key={d.id}>
             <p className="dica"><b>{d.nome}</b>{d.estagio ? ` · estágio do plano estadual: ${d.estagio}` : ''}</p>
             <div className="dp-kpis">

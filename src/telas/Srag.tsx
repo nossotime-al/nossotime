@@ -8,7 +8,7 @@ import { Referente } from './Referente'
  * (functions/srag.js). Lê instituicoes_extensoes/{inst}/indicadores/srag.
  */
 type Semana = { semana: number; casos: number; obitos: number }
-type Resumo = { casos: number; obitos: number; letalidade: number | null; classes: { classe: string; casos: number; obitos: number }[]; idades: { ate4: number; de5a59: number; mais60: number }; semanas: Semana[] }
+type Resumo = { casos: number; obitos: number; letalidade: number | null; classes?: { classe: string; casos: number; obitos: number }[]; idades: { ate4: number; de5a59: number; mais60: number }; semanas?: Semana[] }
 export type SragDados = {
   ano?: number; ultima_semana?: number; local?: Resumo; estado?: { casos: number; obitos: number } | null
   cidades_top?: { cod: string; nome: string; casos: number; obitos: number }[]; antes?: { ano: number; ate: number; casos: number; obitos: number } | null
@@ -40,7 +40,7 @@ export function PainelSrag({ d }: { d: SragDados | null | undefined }) {
     )
   }
   const l = d.local
-  const ultimas = l.semanas.slice(-12)
+  const ultimas = (l.semanas ?? []).slice(-12)
   return (
     <section className="bloco dp-card dp-pagina">
       <div className="dp-tit"><b>Síndrome respiratória aguda grave (SRAG)</b><small>pacientes internados e mortes, por onde a pessoa mora (SIVEP-Gripe)</small></div>
@@ -53,7 +53,7 @@ export function PainelSrag({ d }: { d: SragDados | null | undefined }) {
       </div>
       <p className="dp-sec">POR VÍRUS</p>
       <table className="tabela"><thead><tr><th>Causa</th><th>Internações</th><th>Mortes</th></tr></thead>
-        <tbody>{l.classes.map((c) => <tr key={c.classe}><td>{c.classe}</td><td>{int(c.casos)}</td><td>{int(c.obitos)}</td></tr>)}</tbody></table>
+        <tbody>{(l.classes ?? []).map((c) => <tr key={c.classe}><td>{c.classe}</td><td>{int(c.casos)}</td><td>{int(c.obitos)}</td></tr>)}</tbody></table>
       <p className="dp-sec">POR IDADE</p>
       <table className="tabela"><tbody>
         <tr><td>Crianças até 4 anos</td><td>{int(l.idades.ate4)}</td></tr>

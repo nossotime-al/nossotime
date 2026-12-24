@@ -2593,5 +2593,13 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && /fazerDiferente\('painel'\)/.test(me) && /'diferente'/.test(ler('src/telas/banco/botoes.tsx')) && df.atributos(null)['data-df'] === undefined && ['reuniao', 'pente'].every((t) => /useState<Visual \| null>\(null\)/.test(ler(t === 'pente' ? 'src/telas/PenteFino.tsx' : 'src/telas/CentralReuniao.tsx'))))
 }
 
+// dono 24/12 (foto): "VAAR do FUNDEB: Este bloco não abriu agora", "Corrija e crie trava". O banco não guarda lista vazia; o teste
+// scripts/testar-telas-vazias.mjs abre todas as páginas de dados sem cada lista e roda em toda mudança (central-robos.yml).
+{
+  const va = ler('src/telas/Vaar.tsx')
+  trava('VAAR do FUNDEB: a lista de cidades abre mesmo quando falta um dos motivos', /falhou\?: string\[\]; sem_evolucao\?: string\[\]/.test(va) && !/c\.(falhou|sem_evolucao)\.(length|join)/.test(va))
+  trava('Dados públicos: o teste das listas vazias roda em toda mudança', /node scripts\/testar-telas-vazias\.mjs/.test(ler('.github/workflows/central-robos.yml')) && existsSync(raiz + 'scripts/testar-telas-vazias.mjs'))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

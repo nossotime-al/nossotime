@@ -8,7 +8,7 @@ import { Referente } from './Referente'
  * do assunto da página (Habitação na página de favelas, Transporte na de frota...). Cada bloco diz o ano da edição.
  */
 type Item = { q: string; a: string }
-type Bloco = { edicao: number; titulo: string; grupos: { titulo: string; itens: Item[] }[] }
+type Bloco = { edicao: number; titulo: string; grupos?: { titulo: string; itens?: Item[] }[] }
 export type EstruturaDados = {
   blocos?: Record<string, Bloco>; aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
@@ -45,10 +45,10 @@ export function EstruturaMunic({ d, blocos, titulo }: { d: EstruturaDados | null
         return (
           <section key={k} className="bloco dp-card dp-pagina">
             <div className="dp-tit"><b>{NOME_BLOCO[k] ?? b.titulo}: como está organizado ({b.edicao})</b><small>respostas que o próprio governo deu ao IBGE</small></div>
-            {b.grupos.map((g, i) => (
+            {(b.grupos ?? []).map((g, i) => (
               <details key={i} className="dp-grupo" open={i < 2}>
                 <summary className="dp-sec">{g.titulo.toUpperCase()}</summary>
-                {g.itens.map((it, j) => (
+                {(g.itens ?? []).map((it, j) => (
                   <div key={j} className="dp-t"><span>{it.q}</span><b className={cor(it.a)}>{it.a}</b></div>
                 ))}
               </details>

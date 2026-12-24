@@ -10,8 +10,8 @@ import { Referente } from './Referente'
 type Ponto = { ano: number; valor: number | null }
 type Nome = { nome: string; valor: number | null }
 export type InternetAnatelDados = {
-  densidade?: { periodo: number; cidade: number | null; posicao: number | null; cidades: number; estado: number | null; brasil: number | null; maiores: Nome[]; menores: Nome[]; serie: Ponto[] }
-  acessos?: { mes: string; total: number; fibra_pct: number | null; acima_34_pct: number | null; empresas: number; maiores: { nome: string; acessos: number; pct: number | null }[]; inicio_ano: { mes: string; total: number } | null }
+  densidade?: { periodo: number; cidade: number | null; posicao: number | null; cidades: number; estado: number | null; brasil: number | null; maiores?: Nome[]; menores?: Nome[]; serie?: Ponto[] }
+  acessos?: { mes: string; total: number; fibra_pct: number | null; acima_34_pct: number | null; empresas: number; maiores?: { nome: string; acessos: number; pct: number | null }[]; inicio_ano: { mes: string; total: number } | null }
   aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string; rotulo?: string
 }
 const int = (v: unknown) => (typeof v === 'number' ? numBR(v, { maximumFractionDigits: 0 }) : '-')
@@ -48,12 +48,12 @@ export function PainelInternetAnatel({ d }: { d: InternetAnatelDados | null | un
         <div><b>{int(a.empresas)}</b><small>empresas com clientes</small></div>
       </div>
       <p className="dp-sec">MAIORES EMPRESAS</p>
-      <table className="tabela"><tbody>{a.maiores.map((m) => <tr key={m.nome}><td>{m.nome}</td><td>{int(m.acessos)}</td><td>{um(m.pct)}%</td></tr>)}</tbody></table>
+      <table className="tabela"><tbody>{(a.maiores ?? []).map((m) => <tr key={m.nome}><td>{m.nome}</td><td>{int(m.acessos)}</td><td>{um(m.pct)}%</td></tr>)}</tbody></table>
       <p className="dp-sec">ACESSOS POR 100 DOMICÍLIOS AO LONGO DOS ANOS</p>
-      <table className="tabela"><tbody>{x.serie.map((p) => <tr key={p.ano}><td>{p.ano}</td><td>{um(p.valor)}</td></tr>)}</tbody></table>
+      <table className="tabela"><tbody>{(x.serie ?? []).map((p) => <tr key={p.ano}><td>{p.ano}</td><td>{um(p.valor)}</td></tr>)}</tbody></table>
       <p className="dp-sec">CIDADES DO ESTADO</p>
       <table className="tabela"><thead><tr><th>Mais acesso</th><th></th><th>Menos acesso</th><th></th></tr></thead>
-        <tbody>{x.maiores.map((m, i) => <tr key={m.nome}><td>{m.nome}</td><td>{um(m.valor)}</td><td>{x.menores[i]?.nome ?? ''}</td><td>{x.menores[i] ? um(x.menores[i].valor) : ''}</td></tr>)}</tbody></table>
+        <tbody>{(x.maiores ?? []).map((m, i) => <tr key={m.nome}><td>{m.nome}</td><td>{um(m.valor)}</td><td>{(x.menores ?? [])[i]?.nome ?? ''}</td><td>{(x.menores ?? [])[i] ? um((x.menores ?? [])[i].valor) : ''}</td></tr>)}</tbody></table>
       <p className="dica">A série tem buracos onde a Anatel não publicou o número da cidade.</p>
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />

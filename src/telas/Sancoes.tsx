@@ -11,8 +11,8 @@ import { Referente } from './Referente'
 type Conta = { nome: string; n: number }
 export type SancoesDados = {
   brasil?: { ativas: number; ceis: number; cnep: number }
-  estado?: { ativas: number; ceis: number; cnep: number; empresas: number; por_esfera: Conta[]; categorias: Conta[]; executivo_estadual: number; prefeituras: number; cidades_que_registram: number; orgaos: Conta[]; por_ano: { ano: number; n: number }[]; local: number; posicao: number | null; estados: number; maior: { uf: string; n: number } | null } | null
-  cidade?: { nome: string; prefeitura: number; orgaos_da_cidade: number; orgaos: Conta[] } | null
+  estado?: { ativas: number; ceis: number; cnep: number; empresas: number; por_esfera?: Conta[]; categorias?: Conta[]; executivo_estadual: number; prefeituras: number; cidades_que_registram: number; orgaos?: Conta[]; por_ano?: { ano: number; n: number }[]; local: number; posicao: number | null; estados: number; maior: { uf: string; n: number } | null } | null
+  cidade?: { nome: string; prefeitura: number; orgaos_da_cidade: number; orgaos?: Conta[] } | null
   aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
 const int = (v: unknown) => (typeof v === 'number' ? numBR(v, { maximumFractionDigits: 0 }) : '-')
@@ -56,11 +56,11 @@ export function PainelSancoes({ d }: { d: SancoesDados | null | undefined }) {
         <div><b>{int(e.prefeituras)}</b><small>registradas por prefeituras ({int(e.cidades_que_registram)} órgãos municipais)</small></div>
         <div><b>{e.posicao ? `${e.posicao}º` : '-'}</b><small>de {e.estados} estados em sanções registradas por órgãos estaduais e municipais ({int(e.local)})</small></div>
       </div>
-      {c && <Tabela titulo="QUEM REGISTROU SANÇÕES NA CIDADE" linhas={c.orgaos} />}
-      <Tabela titulo="QUEM REGISTROU NO ESTADO" linhas={e.por_esfera} />
-      <Tabela titulo="TIPO DE SANÇÃO" linhas={e.categorias} />
-      {e.por_ano.length > 0 && <Tabela titulo="SANÇÕES NOVAS POR ANO NO ESTADO" linhas={e.por_ano.map((x) => ({ nome: String(x.ano), n: x.n }))} />}
-      <Tabela titulo="ÓRGÃOS QUE MAIS REGISTRAM NO ESTADO" linhas={e.orgaos} />
+      {c && <Tabela titulo="QUEM REGISTROU SANÇÕES NA CIDADE" linhas={c.orgaos ?? []} />}
+      <Tabela titulo="QUEM REGISTROU NO ESTADO" linhas={e.por_esfera ?? []} />
+      <Tabela titulo="TIPO DE SANÇÃO" linhas={e.categorias ?? []} />
+      {(e.por_ano ?? []).length > 0 && <Tabela titulo="SANÇÕES NOVAS POR ANO NO ESTADO" linhas={(e.por_ano ?? []).map((x) => ({ nome: String(x.ano), n: x.n }))} />}
+      <Tabela titulo="ÓRGÃOS QUE MAIS REGISTRAM NO ESTADO" linhas={e.orgaos ?? []} />
       {d.brasil && <p className="dica">No Brasil: {int(d.brasil.ativas)} sanções em vigor ({int(d.brasil.ceis)} no CEIS, {int(d.brasil.cnep)} no CNEP, da Lei Anticorrupção). {e.maior ? `${e.maior.uf} é o estado que mais registra (${int(e.maior.n)}).` : ''}</p>}
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />

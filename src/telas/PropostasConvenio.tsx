@@ -13,7 +13,7 @@ type Pac = { numero: string; ano: number; valor: number; situacao: string; objet
 export type PropostasDados = {
   total: number; valor: number; grupos?: Grupo[]; ministerios?: { nome: string; repasse: number }[]
   complementar?: Proposta[]; analise?: Proposta[]; rejeitadas?: Proposta[]
-  pac?: { total: number; situacoes: { situacao: string; n: number; valor: number }[]; selecionadas: Pac[]; nao_habilitadas: Pac[] } | null
+  pac?: { total: number; situacoes?: { situacao: string; n: number; valor: number }[]; selecionadas?: Pac[]; nao_habilitadas?: Pac[] } | null
   aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
 const um = (v?: number | null) => (v == null ? '-' : numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
@@ -83,8 +83,8 @@ export function PainelPropostas({ d }: { d: PropostasDados | null | undefined })
       <Lista titulo="REJEITADAS (MAIORES)" itens={d.rejeitadas} />
       {d.pac && <>
         <p className="dp-sec">NOVO PAC: PROPOSTAS NAS SELEÇÕES ({d.pac.total})</p>
-        {d.pac.situacoes.map((s) => <div key={s.situacao} className="dp-t"><span>{s.situacao} ({s.n})</span><b>{reais(s.valor)}</b></div>)}
-        {[['SELECIONADAS PELO PAC', d.pac.selecionadas], ['NÃO HABILITADAS (MAIORES)', d.pac.nao_habilitadas]].map(([t, l]) => !!(l as Pac[]).length && <div key={t as string}>
+        {(d.pac.situacoes ?? []).map((s) => <div key={s.situacao} className="dp-t"><span>{s.situacao} ({s.n})</span><b>{reais(s.valor)}</b></div>)}
+        {[['SELECIONADAS PELO PAC', d.pac.selecionadas ?? []], ['NÃO HABILITADAS (MAIORES)', d.pac.nao_habilitadas ?? []]].map(([t, l]) => !!(l as Pac[]).length && <div key={t as string}>
           <p className="dp-sec">{t as string}</p>
           {(l as Pac[]).map((p) => <div key={p.numero} className="dp-linha"><div className="dp-t"><span>{p.objeto}</span><b>{reais(p.valor)}</b></div><small className="dp-doenca-r">Proposta {p.numero} · {p.ano}</small></div>)}
         </div>)}

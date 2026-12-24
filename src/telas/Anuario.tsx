@@ -8,7 +8,7 @@ import { Referente } from './Referente'
  * (functions/fbsp.js), só por estado. Lê instituicoes_extensoes/{inst}/indicadores/anuario_fbsp.
  */
 type Coluna = { rotulo: string; uf: number | null; brasil: number | null }
-type Tabela = { id: string; titulo: string; colunas: Coluna[]; principal: (Coluna & { posicao: number | null; estados: number }) | null }
+type Tabela = { id: string; titulo: string; colunas?: Coluna[]; principal: (Coluna & { posicao: number | null; estados: number }) | null }
 export type AnuarioDados = {
   estado?: string; ano_dados?: number | null; edicao?: number; tabelas?: Tabela[]
   aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
@@ -55,7 +55,7 @@ export function PainelAnuario({ d }: { d: AnuarioDados | null | undefined }) {
           <p className="dp-sec">{t.titulo.toUpperCase()}</p>
           <table className="tabela">
             <thead><tr><th /><th>{d.estado}</th><th>Brasil</th></tr></thead>
-            <tbody>{t.colunas.map((c, i) => <tr key={i}><td>{c.rotulo}</td><td>{num(c.uf, c.rotulo)}</td><td>{num(c.brasil, c.rotulo)}</td></tr>)}</tbody>
+            <tbody>{(t.colunas ?? []).map((c, i) => <tr key={i}><td>{c.rotulo}</td><td>{num(c.uf, c.rotulo)}</td><td>{num(c.brasil, c.rotulo)}</td></tr>)}</tbody>
           </table>
         </div>
       ))}

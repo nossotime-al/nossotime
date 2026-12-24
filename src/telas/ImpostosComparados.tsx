@@ -9,8 +9,8 @@ import { Referente } from './Referente'
  */
 type Linha = { codigo: number; nome: string; eu: boolean; populacao: number | null; enviou: boolean; total: number | null; total_hab: number | null; [k: string]: unknown }
 export type ImpostosComparadosDados = {
-  ano: number; tipo: 'municipio' | 'estado'; regiao: string; impostos: { id: string; nome: string }[]; meu: Linha; posicao: number | null; de: number
-  media_regiao: number | null; lista: Linha[]; aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
+  ano: number; tipo: 'municipio' | 'estado'; regiao: string; impostos?: { id: string; nome: string }[]; meu: Linha; posicao: number | null; de: number
+  media_regiao: number | null; lista?: Linha[]; aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
 const hab = (v?: unknown) => (typeof v === 'number' ? `R$ ${numBR(v, { maximumFractionDigits: 0 })}` : '-')
 const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '')
@@ -42,14 +42,14 @@ export function PainelImpostosComparados({ d }: { d: ImpostosComparadosDados | n
         <div><b>{hab(d.media_regiao)}</b><small>média das {quem} do {d.regiao}</small></div>
       </div>
       <table className="tabela">
-        <thead><tr><th>#</th><th>{d.tipo === 'estado' ? 'Estado' : 'Capital'}</th><th>Total</th>{d.impostos.map((i) => <th key={i.id}>{i.nome}</th>)}</tr></thead>
+        <thead><tr><th>#</th><th>{d.tipo === 'estado' ? 'Estado' : 'Capital'}</th><th>Total</th>{(d.impostos ?? []).map((i) => <th key={i.id}>{i.nome}</th>)}</tr></thead>
         <tbody>
-          {d.lista.map((l, n) => (
+          {(d.lista ?? []).map((l, n) => (
             <tr key={l.codigo}>
               <td>{l.total_hab != null ? n + 1 : '-'}</td>
               <td>{l.eu ? <b>{l.nome}</b> : l.nome}</td>
               <td>{l.enviou ? hab(l.total_hab) : 'não enviou'}</td>
-              {d.impostos.map((i) => <td key={i.id}>{hab(l[`${i.id}_hab`])}</td>)}
+              {(d.impostos ?? []).map((i) => <td key={i.id}>{hab(l[`${i.id}_hab`])}</td>)}
             </tr>
           ))}
         </tbody>
