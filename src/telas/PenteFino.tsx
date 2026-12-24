@@ -1096,7 +1096,8 @@ function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: F
             <Nota v={i.risco} nivel={i.nivel} />
             <span className="pf-of-t"><b title={i.objeto}>{frase(i.objeto)}</b><small>{nomeOrgao(i.sec_nome)}</small></span>
             <span className="pf-of-a"><span className={'pf-chip ' + i.nivel}>{i.flags[0]?.nome}</span>{i.flags.length > 1 && <small>+{i.flags.length - 1}</small>}</span>
-            <span className="pf-it-v">{reais(i.valor)}</span>
+            {/* dono 23/12 ("Irregular com zero?"): sem valor na fonte não vira R$ 0 */}
+            <span className="pf-it-v">{i.valor > 0 ? reais(i.valor) : <small>valor não informado</small>}</span>
           </button>)}
           {lista.length > quantos && <button type="button" className="pf-tri-tudo" onClick={() => setQuantos(quantos + 300)}>Mostrar mais {num(Math.min(300, lista.length - quantos))} de {num(lista.length - quantos)}</button>}
           {!lista.length && <p className="pf-sub pf-tri-nada">Nenhum caso com alerta nesta fonte.</p>}

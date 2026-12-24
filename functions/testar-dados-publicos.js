@@ -3873,10 +3873,24 @@ ASSUNTO: Aposentadoria. Registro do ato.`
   const e2 = t.lerEdicaoTce(texto, mcz)
   ok(e2.length === 1 && e2[0].nome === 'TCE julgou irregular', 'Maceió: contas irregulares da Prefeitura entram; Penedo e aposentadoria ficam de fora')
   ok(!t.doCliente('PREFEITURA MUNICIPAL DE PENEDO', est) && t.doCliente('SECRETARIA DE ESTADO DA SAÚDE', est) && !t.doCliente('SECRETARIA DE ESTADO DA SAÚDE', mcz), 'cada cliente só vê o que é dele')
+  // dono 23/12 ("Irregular com zero?"): aposentadoria e reserva com a palavra "irregular" no texto não é "julgou irregular"
+  const caso = (assunto, corpo) => t.lerEdicaoTce(`PROCESSO: N.º TC-4000/2026\nUNIDADE: POLÍCIA MILITAR DO ESTADO DE ALAGOAS / ALAGOAS PREVIDÊNCIA\nASSUNTO: ${assunto}\n${corpo}`, est).map((d) => d.nome)
+  const RES = 'APOSENTADORIA/RESERVAS/PENSÕES - TRANSFERÊNCIA PARA RESERVA'
+  ok(!caso(RES, 'Ordenar o registro do ato. A constatação posterior de irregularidade permite rever a decisão. Contas julgadas irregulares sujeitam o gestor a multa.').length, 'reserva registrada não entra')
+  assert.deepStrictEqual(caso(RES, 'Decide NEGAR o registro do ato de transferência.'), ['TCE negou o registro'])
+  for (const x of ['Não foram encontradas irregularidades na prestação.', 'O Tribunal não julgou irregulares as contas.', 'Eventual ato irregular será apurado.',
+    // frases de verdade da edição 10290 (acórdão da AMGESP e representações)
+    'A inabilitação da licitante em razão do descumprimento das cláusulas editalícias não pode ser considerada irregular', 'até que sejam corrigidas as irregularidades apontadas', 'supostas irregularidades/ilegalidades no edital do Pregão Eletrônico nº 12/2025']) ok(!caso('Prestação de contas', x).length, x)
+  for (const x of ['ACORDAM em julgar IRREGULARES as contas.', 'Contas julgadas irregulares, com débito.', 'Decide considerar irregulares as contas do exercício.']) assert.deepStrictEqual(caso('Prestação de contas', x), ['TCE julgou irregular'], x)
   const resp = (ok2, corpo) => ({ ok: ok2, status: ok2 ? 200 : 404, headers: { get: () => 'application/pdf' }, body: { cancel: async () => {} }, arrayBuffer: async () => new ArrayBuffer(1) })
   const buscar = async (url) => { const id = Number(url.split('/').pop()); return resp(id >= 10290 && id <= 10295) }
   const r = await t.coletarTce(est, { buscar, baixar: async (id) => ({ id }), _texto: (b) => b.id === 10290 ? 'Maceió, 06 de novembro de 2025' : texto, pausa: 0 })
   ok(r.ok && r.decisoes.length === 5 && r.decisoes.every((d) => d.link.endsWith(`/viewPdf/${d.edicao}`)), 'lê da edição mais nova até dez/2025 e cada decisão abre a edição na fonte')
+  const velho = { mais_nova: 10295, mais_velha: 10291, edicoes: Object.fromEntries([1, 2, 3, 4, 5].map((k) => [10290 + k, { dia: '2026-12-10', decisoes: [{ processo: 'TC-1', nome: 'TCE julgou irregular', nivel: 'grave', valor: 0 }] }])) }
+  const semTempo = await t.coletarTce(est, { buscar, cache: velho, ate: 0, pausa: 0 })
+  ok(semTempo.ok && semTempo.decisoes.length === 0, 'o "irregular" da regra antiga some antes mesmo de a edição ser relida')
+  const relido = await t.coletarTce(est, { buscar, cache: velho, baixar: async (id) => ({ id }), _texto: () => texto, pausa: 0 })
+  ok(relido.lidas_agora === 5 && relido.decisoes.length === 5 && relido.decisoes.every((d) => d.nome === 'TCE suspendeu ou mandou parar'), 'edição da regra antiga é lida de novo')
   const fora = await t.coletarTce(est, { buscar: async () => { throw new Error('ECONNRESET') }, pausa: 0 })
   ok(!fora.ok && /não abriu/.test(fora.erro), 'se o site do TCE recusar a coleta, vira aviso no vigia e nada é contornado')
   const { secretariaDe } = require('./pncp')
