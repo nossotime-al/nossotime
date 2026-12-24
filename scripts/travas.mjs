@@ -2911,6 +2911,15 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && css.split('\n').filter((l) => /^\s+html/.test(l)).every((l) => /data-estilo=novo|data-cara=/.test(l) && l.includes(':not([data-fone])')))
   trava('Barra do pente-fino: nenhum botão some (voltar, seções, layout, apresentar)', /<nav className="pf-trilho"[\s\S]{0,200}<Volta [\s\S]{0,200}ABAS\.map[\s\S]{0,200}<EscolherLayout tela="pente"[\s\S]{0,300}apresentar\('pf-tr-b pf-tr-apres'\)/.test(pf))
 }
+// 24/12 14h52 (dono): "essa tela, o que você acompanha, tem que ser uma tela bonita de apresentação... o gestor tá com essa tela ligada no telão dele"
+{
+  const ac = ler('src/telas/CentralAcompanho.tsx'), te = ler('src/telas/AcompanhoTelao.tsx'), css = ler('src/telas/acompanho-telao.css')
+  trava('Acompanho: no computador, no jeito de sempre, a aba é a tela do telão; os cartões ficam a um toque e o celular não muda', /if \(!vista && grande && !cartoes && /.test(ac) && /<AcompanhoTelao /.test(ac) && /grande = useTelaFixa\(\)/.test(ac) && /Ver todos os cartões/.test(te) && /Voltar ao telão/.test(ac))
+  trava('Acompanho no telão: não manda escolher nada, o que mudou vem primeiro e tem Ciente', !/Escolher o primeiro|Escolha o que/.test(ac + te) && /itens=\{\[\.\.\.mudadas\.map/.test(ac) && /className="ac-ciente"/.test(ac))
+  trava('Acompanho no telão: cobre a janela inteira, não rola e troca sozinho, com como parar', /\.ac-telao\.cheio \{ position:fixed; inset:0/.test(css) && /overflow:hidden/.test(css) && !/overflow(-y)?:\s*(auto|scroll)/.test(css) && /setVez\(prox\)/.test(te) && /Parar neste/.test(te) && /prefers-reduced-motion/.test(css))
+  const { tracoDoTelao } = await import(raiz + 'src/lib/telao.ts'), t = tracoDoTelao({ linha: [{ t: 0, v: 10 }, { t: 50, v: 20 }], alvo: { v: 40, t: 100, txt: '', ate: '' } }, 1000, 500)
+  trava('Acompanho no telão: o traço só mostra o que foi lido, com hoje no tempo que já passou', t.agora[0] === 500 && t.alvo[1] < t.agora[1] && t.pontos[0][1] > t.agora[1] && tracoDoTelao({ linha: [{ t: 0, v: 1 }] }, 1000, 500) === null && tracoDoTelao({ linha: [] }, 1000, 500) === null)
+}
 // 24/12 14h52 (dono): "o que ele quer vigiar tem que ter um botão nos cartões, lá anterior a essa tela. O que entra como meta já vai direto."
 {
   const nc = ler('src/telas/NaCentral.tsx')
