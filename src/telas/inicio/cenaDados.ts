@@ -197,7 +197,7 @@ export function posesCidade(valores: string[], foco: number, a: AreaDados): Cena
   const predio = (w: number, h: number, ideal: number) => { const cel = w / Math.max(3, Math.round(w / ideal)); return { w, h, cel, fil: Math.max(1, Math.floor((h - 26 * u) / (cel * 1.2))) } }
   const lugares: LugarDado[] = [{ i: foco, x: m, y: a.topo, w: W - 2 * m, h: h0, f, fn: 25 * u, g: 10 * u, papel: 'foco', predio: predio(wp, alto - h0 - 8 * u, 25 * u) }], cw = k ? (W - m - xl) / k : 0, w = cw - 24 * u
   for (let j = 0; j < k; j++) {
-    const i = (foco + 1 + j) % n, fl = lim(Math.min(cabeEm(valores[i] || '0', w), 48 * u), 14 * u), nome = fl + 62 * u, h = (alto - h0 - 14 * u - nome) * [1, 0.72, 0.88, 0.58, 0.76][j]
+    const i = (foco + 1 + j) % n, fl = Math.max(14 * u, Math.min(cabeEm(valores[i] || '0', w), 48 * u)), nome = fl + 62 * u, h = (alto - h0 - 14 * u - nome) * [1, 0.72, 0.88, 0.58, 0.76][j]
     lugares.push({ i, x: xl + cw * j, y: a.piso - h - nome, w, h: h + nome, f: fl, fn: 16.5 * u, g: 5 * u, papel: 'lado', predio: predio(w, h, 20 * u) })
   }
   const rua = (id: string, y: number, e: number, o: number, volta?: boolean): Fita => ({ id, cor: String(foco), pts: porOnde(volta ? [[W + 30, y, e, o], [-30, y, e, o]] : [[-30, y, e, o], [W + 30, y, e, o]]) })
@@ -207,7 +207,7 @@ export function posesCidade(valores: string[], foco: number, a: AreaDados): Cena
 /** Capa: a manchete é o número principal com o nome dele, enorme; as chamadas ficam em colunas embaixo. Com título na tela, a manchete é o título e todos vão para as colunas. */
 export function posesCapa(valores: string[], foco: number, a: AreaDados, nomes: string[] = [], comTitulo = false): CenaDado {
   const { W, u } = a, n = valores.length, alto = a.piso - a.topo, m = 40 * u, L = W - 2 * m, vao = 40 * u, lugares: LugarDado[] = []
-  const coluna = (i: number, x: number, w: number, y: number, papel: LugarDado['papel']) => lugares.push({ i, x, y, w, h: a.piso - y, f: lim(Math.min(cabeEm(valores[i] || '0', w), 64 * u), 14 * u), fn: 21 * u, g: 9 * u, papel })
+  const coluna = (i: number, x: number, w: number, y: number, papel: LugarDado['papel']) => lugares.push({ i, x, y, w, h: a.piso - y, f: Math.max(14 * u, Math.min(cabeEm(valores[i] || '0', w), 64 * u)), fn: 21 * u, g: 9 * u, papel })
   if (comTitulo) {
     const k = Math.min(n - 1, 4, Math.max(0, Math.floor((L - 330 * u) / (210 * u)))), w0 = k ? Math.max(330 * u, L * 0.3) : L, cw = k ? (L - w0) / k : 0, y = Math.max(a.topo, a.piso - 330 * u)
     coluna(foco, m, k ? w0 - vao : L, y, 'foco')

@@ -7,6 +7,7 @@ import { mostrar, rotulo } from '../LeituraDado'
 import { casosNoPente, porTela, posesCapa, posesCidade, posesDegraus, posesHistoria, posesMuralDados, posesNascente, posesNumeros, posesOrbita, posesOrigem, posesPente, type CenaDado, type VistaDados } from './cenaDados'
 import { criarFitas, type Fitas } from './fitas'
 import { EscolherLayout, porCima } from './Inicio'
+import { EdicaoDeHoje } from './EdicaoDeHoje'
 import { MINIS } from './minis'
 import './inicio.css'
 import './cena-dados.css'
@@ -81,14 +82,6 @@ export function AlertasDaCena({ children }: { children: ReactNode }) {
   </>
 }
 
-/** Capa: a data e a hora da edição, como num jornal. */
-export function EdicaoDeHoje({ classe = 'cd-data' }: { classe?: string }) {
-  const [t, setT] = useState(Date.now)
-  useEffect(() => { const i = setInterval(() => setT(Date.now()), 3e4); return () => clearInterval(i) }, [])
-  const f = (o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', ...o })
-  return <p className={classe}><span>{f({ weekday: 'long' })}</span><span>{f({ day: 'numeric', month: 'long' })}</span><b>Edição das {f({ hour: 'numeric', minute: '2-digit' }).replace(':', 'h')}</b></p>
-}
-
 export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, coberta, regua = 'meta', focarEm, aoFocar, alto: noAlto }: {
   /** página 1: a linha do alto, com as páginas e os botões */ alto?: ReactNode; vista: VistaDados; itens: ItemCena[]; /** a página: trocou, volta ao primeiro número */ chave: string; /** frase do alto */ titulo?: string
   agir: (i: ItemCena) => void; /** botões ao lado do principal */ extra?: (i: ItemCena) => ReactNode; /** embaixo da cena */ pe?: ReactNode; /** a página está aberta por cima */ coberta?: boolean; /** nome da linha tracejada da História */ regua?: string; /** caso aberto ao lado: a cena acompanha */ focarEm?: string; /** o número que está em destaque agora */ aoFocar?: (k: string) => void
@@ -122,7 +115,7 @@ export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, cobert
     if (!n) return { lugares: [], fitas: [], pontos: [] }
     if (vista === 'pente') return posesPente(valores, itens.map((i) => i.peso ?? 0), tela * cabem, a)
     const P = { nascente: posesNascente, origem: posesOrigem, mural: posesMuralDados, orbita: posesOrbita, degraus: posesDegraus, cidade: posesCidade }
-    if (vista === 'capa') return posesCapa(valores, foco, a, itens.map((i) => i.nome), Boolean(titulo))
+    if (vista === 'capa') return posesCapa(valores, foco, a, itens.map((i) => i.nome), Boolean(titulo && noAlto))
     return vista in P ? P[vista as keyof typeof P](valores, foco, a) : vista === 'numeros' ? posesNumeros(valores, tela * cabem, a) : posesHistoria(valores, foco, a, serie?.map((s) => s.v), lido?.prev?.v, lido?.meta)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vista, valores, foco, tela, cabem, tam, area, u, lido])
