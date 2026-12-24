@@ -57,9 +57,9 @@ function LeituraEmPartes({ l }: { l: Leitura }) {
   )
 }
 /** Fora da curva pelo portal (functions/pente-fino-curva.js, dono 23/12): um cartão por empresa, com todos os sinais dela; folha e órgãos à parte. */
-type Curva = { id: string; regra: 'mes' | 'empresa' | 'nova' | 'repetido' | 'domina' | 'tipo' | 'fim_de_ano' | 'eleicao'; grupo?: 'empresa' | 'orgao'; n_sinais?: number; criterio?: string; nome: string; orgao: string; credor?: string; mes: string; valor: number; media: number; vezes: number; a_mais: number; nivel: 'grave' | 'atencao'; sinais: string[]; explica: string; meses?: Record<string, number>; absurdo?: Gritante }
+type Curva = { id: string; regra: 'mes' | 'empresa' | 'nova' | 'repetido' | 'domina' | 'tipo' | 'fim_de_ano' | 'eleicao'; grupo?: 'empresa' | 'orgao'; n_sinais?: number; criterio?: string; nome: string; orgao: string; credor?: string; mes: string; valor: number; media: number; vezes: number; a_mais: number; nivel: 'grave' | 'atencao'; sinais: string[]; explica: string; meses?: Record<string, number>; absurdo?: Gritante; previsto?: 'decimo' | 'precatorio'; tambem?: 'mesa' | 'absurdos' }
 /** Tipo de gasto que disparou (filtro do portal, por órgão). */
-type CurvaTipo = { id?: string; regra: 'tipo_disparou'; orgao: string; titulo: string; valor: number; media: number; vezes: number; mes: string; detalhe: string }
+type CurvaTipo = { id?: string; regra: 'tipo_disparou'; orgao: string; titulo: string; valor: number; media: number; vezes: number; mes: string; detalhe: string; previsto?: Curva['previsto'] }
 /** Gasto que não devia ter sido feito (filtro do portal e do Diário). */
 type Absurdo = { id?: string; regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' | 'fornecedor' | 'escala' | 'peso' | Gritante; nivel?: 'grave' | 'atencao'; fonte: string; orgao: string; titulo: string; valor?: number; detalhe: string; palavra?: string; processo?: string
   // compra fora da escala (dono 22/12): em que pé está o dinheiro e o histórico de pagamentos
@@ -862,14 +862,14 @@ const contar = (l: { regra: string }[]) => l.reduce<Record<string, number>>((m, 
 
 /* ---------- Fora da curva (modelo C "Cartões") ---------- */
 const REGRA_CURVA = { mes: 'Mês fora do ritmo', empresa: 'Pagamento fora do ritmo', repetido: 'Mesmo valor repetido no dia', domina: 'Empresa domina o órgão', nova: 'Empresa nova grande', tipo: 'Tipo de gasto que disparou', fim_de_ano: 'Corrida de fim de ano', eleicao: 'Perto da eleição' } as const
-/** Junta o fora da curva do portal e o "tipo de gasto que disparou" do filtro numa lista só, do grave para o menor. */
+/** Junta o fora da curva do portal e o "tipo de gasto que disparou" do filtro numa lista só, do maior para o menor. */
 function casosCurva(d: PenteFinoDados): Curva[] {
   const a = (d.curva?.itens ?? []).filter((c) => !c.absurdo).map((c) => ({ ...c, regra: (c.regra in REGRA_CURVA ? c.regra : 'mes') as Curva['regra'], valor: n0(c.valor), media: n0(c.media), vezes: n0(c.vezes), a_mais: n0(c.a_mais), nivel: c.nivel === 'grave' ? 'grave' as const : 'atencao' as const }))
   const b = (d.filtro?.curva ?? []).map((f): Curva => {
     const valor = n0(f.valor), media = n0(f.media), vezes = n0(f.vezes)
-    return { id: f.id ?? `t-${f.orgao}-${f.mes}-${f.titulo}`, regra: 'tipo', nome: String(f.titulo ?? ''), orgao: String(f.orgao ?? ''), mes: String(f.mes ?? ''), valor, media, vezes, a_mais: Math.max(0, valor - media), grupo: 'orgao', nivel: vezes >= 10 && valor - media >= 5e6 ? 'grave' : 'atencao', sinais: [], explica: String(f.detalhe ?? '') }
+    return { id: f.id ?? `t-${f.orgao}-${f.mes}-${f.titulo}`, regra: 'tipo', nome: String(f.titulo ?? ''), orgao: String(f.orgao ?? ''), mes: String(f.mes ?? ''), valor, media, vezes, a_mais: Math.max(0, valor - media), grupo: 'orgao', nivel: !f.previsto && vezes >= 10 && valor - media >= 5e6 ? 'grave' : 'atencao', sinais: [], explica: String(f.detalhe ?? ''), previsto: f.previsto }
   })
-  return [...a, ...b].sort((x, y) => Number(y.nivel === 'grave') - Number(x.nivel === 'grave') || n0(y.n_sinais) - n0(x.n_sinais) || y.a_mais - x.a_mais)
+  return [...a, ...b].sort((x, y) => y.a_mais - x.a_mais || y.valor - x.valor) // dono 23/12: o maior dinheiro primeiro
 }
 /** Título do cartão para ler: sem repetir o órgão quando o nome já é o do órgão ("Secretaria X em set/2026"). */
 const tituloCurvaTela = (c: Curva) => (c.credor ? `${frase(c.credor)} · ${nomeOrgao(c.orgao)}` : c.regra === 'tipo' ? `${frase(c.nome)} · ${nomeOrgao(c.orgao)}` : frase(c.nome))
@@ -908,17 +908,24 @@ function LinhaMeses({ c }: { c: Curva }) {
     </div>
   )
 }
+/** Acima do normal em R$ 1 milhão ou mais: é o que abre a aba. */
+const PISO_CURVA = 1e6
+const NOME_GRUPO = { maiores: 'Voltar aos maiores', menores: 'Abaixo de R$ 1 milhão', previstos: '13º e precatórios' } as const
 function ForaDaCurva({ d }: { d: PenteFinoDados }) {
   const todos = useMemo(() => casosCurva(d), [d])
   const [regra, setRegra] = useState<keyof typeof REGRA_CURVA | ''>('')
   const [sel, setSel] = useState<string | null>(null)
-  // dono 23/12: primeiro só o que parece errado (2 sinais ou 1 gritante); "Ver todos" mostra o resto. Folha e órgãos num bloco à parte
-  const [tudo, setTudo] = useState(false)
-  const temGrave = todos.some((c) => c.nivel === 'grave')
-  const visiveis = tudo || !temGrave ? todos : todos.filter((c) => c.nivel === 'grave')
+  // dono 23/12 ("só tá com 3 e para bilhões do estado isso aí tá errado"): abre com tudo que passou muito do normal, do maior para o
+  // menor, e não só com os graves. Valor menor e o que já se espera (13º, precatório) ficam cada um no seu botão, sem sumir
+  const [grupo, setGrupo] = useState<'maiores' | 'menores' | 'previstos'>('maiores')
+  const [quantos, setQuantos] = useState(60)
+  const grupoDe = (c: Curva) => (c.previsto ? 'previstos' : c.nivel === 'grave' || Math.max(c.a_mais, c.media > 0 ? 0 : c.valor) >= PISO_CURVA ? 'maiores' : 'menores')
+  const nGrupo = (g: typeof grupo) => todos.filter((c) => grupoDe(c) === g).length
+  const visiveis = todos.filter((c) => grupoDe(c) === grupo)
+  const mudarGrupo = (g: typeof grupo) => { setGrupo(g); setRegra(''); setSel(null); setQuantos(60) }
   const daRegra = regra ? visiveis.filter((c) => c.regra === regra) : visiveis
   const empresas = daRegra.filter((c) => c.grupo !== 'orgao'), orgaos = daRegra.filter((c) => c.grupo === 'orgao')
-  const lista = [...empresas, ...orgaos]
+  const lista = [...empresas.slice(0, quantos), ...orgaos.slice(0, quantos)]
   const pos = lista.findIndex((c) => c.id === sel)
   const atual = pos >= 0 ? lista[pos] : null
   const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) setSel(n.id) }
@@ -926,7 +933,7 @@ function ForaDaCurva({ d }: { d: PenteFinoDados }) {
   const cartoes = (l: Curva[]) => (
     <div className="pf-cc-grade">
       {l.map((c) => <article key={c.id} className={'pf-cc-c ' + c.nivel + (atual?.id === c.id ? ' on' : '')}>
-        <span className="pf-cc-regra">{REGRA_CURVA[c.regra]}{n0(c.n_sinais) > 1 ? ` +${n0(c.n_sinais) - 1}` : ''}</span>
+        <span className="pf-cc-regra">{REGRA_CURVA[c.regra]}{n0(c.n_sinais) > 1 ? ` +${n0(c.n_sinais) - 1}` : ''}{c.tambem ? (c.tambem === 'mesa' ? ' · também na Mesa' : ' · também em Gastos absurdos') : ''}</span>
         <h3 title={tituloCurva(c)}>{tituloCurvaTela(c)}</h3>
         <div className="pf-cc-num"><b>{numeroCurva(c)}</b><span>{reais(c.valor)}</span></div>
         <LinhaMeses c={c} />
@@ -937,11 +944,14 @@ function ForaDaCurva({ d }: { d: PenteFinoDados }) {
   return (
     <section className="pf-cc">
       <Cabecalho titulo="Fora da curva" linha={`${num(visiveis.length)} ${visiveis.length === 1 ? 'caso' : 'casos'} para conferir no portal da transparência`}>
-        {temGrave && todos.some((c) => c.nivel !== 'grave') && <button type="button" className="pf-tri-tudo" onClick={() => { setTudo(!tudo); setRegra(''); setSel(null) }}>{tudo ? 'Só o que parece errado' : `Ver todos (${num(todos.length)})`}</button>}
+        {(Object.keys(NOME_GRUPO) as (typeof grupo)[]).filter((g) => g !== grupo && (g === 'maiores' || nGrupo(g) > 0)).map((g) => <button key={g} type="button" className="pf-tri-tudo" onClick={() => mudarGrupo(g)}>{NOME_GRUPO[g]}{g === 'maiores' ? '' : ` (${num(nGrupo(g))})`}</button>)}
       </Cabecalho>
       <Filtros nomes={REGRA_CURVA} conta={contar(visiveis)} total={visiveis.length} sel={regra} mudar={(k) => { setRegra(k); setSel(null) }} />
-      {empresas.length > 0 && cartoes(empresas)}
-      {orgaos.length > 0 && <><div className="pf-tri-cab"><h2>Folha, previdência e órgãos</h2><span className="pf-sub">repasses, folha e o ritmo de cada órgão, separados das empresas</span></div>{cartoes(orgaos)}</>}
+      {grupo === 'previstos' && <p className="pf-sub">Folha em mês de 13º, abono e precatórios: o aumento tem motivo conhecido. Conferir só a lista de quem recebeu.</p>}
+      {!visiveis.length && <p className="pf-sub">Nada aqui nesta rodada.</p>}
+      {empresas.length > 0 && cartoes(empresas.slice(0, quantos))}
+      {orgaos.length > 0 && <><div className="pf-tri-cab"><h2>Folha, previdência e órgãos</h2><span className="pf-sub">repasses, folha e o ritmo de cada órgão, separados das empresas</span></div>{cartoes(orgaos.slice(0, quantos))}</>}
+      {Math.max(empresas.length, orgaos.length) > quantos && <button type="button" className="pf-tri-tudo" onClick={() => setQuantos(quantos + 60)}>Mostrar mais</button>}
       {atual && <Gaveta pos={pos} total={lista.length} ir={ir} fechar={() => setSel(null)}><CasoCurva c={atual} d={d} /></Gaveta>}
     </section>
   )

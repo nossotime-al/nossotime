@@ -1930,7 +1930,7 @@ await import('../src/chamada/trava.mjs')
 }
 
 // Dono 23/12 (filtro que importa, aprovado sinal por sinal): 13 sinais de coisa errada; o "fora do ritmo" desconta o pagamento
-// atrasado; folha, INSS e órgãos não saem, ficam num bloco separado; Mesa e Fora da curva abrem só com o que parece errado
+// atrasado; folha, INSS e órgãos não saem, ficam num bloco separado; a Mesa abre só com o que parece errado
 // (2 sinais ou 1 gritante) e "Ver todos" mostra o resto.
 {
   const { createRequire } = await import('node:module')
@@ -1943,7 +1943,9 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino: pagamento atrasado que saiu junto não vira "fora do ritmo"', Boolean(sn) && sn.foraDoRitmo([1e6, 1e6, 1e6, 0, 0, 3e6, 1e6]).length === 0 && sn.foraDoRitmo([1e6, 1e6, 1e6, 1e6, 1e6, 4e6, 1e6]).length === 1)
   trava('Pente-fino: 2 sinais de tipos diferentes viram grave, 1 comum não', Boolean(sn) && sn.marcarGrave([{ tipo: 'a', nivel: 'atencao' }, { tipo: 'b', nivel: 'atencao' }])[0].nivel === 'grave' && sn.marcarGrave([{ tipo: 'a', nivel: 'atencao' }, { tipo: 'a', nivel: 'atencao' }])[0].nivel === 'atencao')
   trava('Pente-fino: folha, INSS e órgãos não saem do Fora da curva, ficam no bloco separado', Boolean(sn) && ['Folha de Pagamento', 'INSS', 'TRIBUNAL DE JUSTICA'].every((t) => sn.ORGAO_OU_FOLHA.test(sn.sem(t))) && !sn.ORGAO_OU_FOLHA.test(sn.sem('RELUZIR SERVIÇOS LTDA')) && /Folha, previdência e órgãos/.test(pf) && /c\.grupo === 'orgao'/.test(pf))
-  trava('Pente-fino: Mesa e Fora da curva abrem só com o que parece errado, com "Ver todos"', /foco\.filtro \?\? filtroInicial\(d\.itens, foco\)/.test(pf) && /Ver todos os alertas/.test(pf) && /`Ver todos \(\$\{num\(todos\.length\)\}\)`/.test(pf))
+  trava('Pente-fino: Mesa abre só com o que parece errado, com "Ver todos"', /foco\.filtro \?\? filtroInicial\(d\.itens, foco\)/.test(pf) && /Ver todos os alertas/.test(pf))
+  // dono 23/12: "o fora da curva do estado só tem 3 [...] para bilhões do estado isso aí tá errado"; "pode ser 13º, a gente tá em dezembro"
+  trava('Pente-fino: Fora da curva abre com tudo que passou R$ 1 mi do normal, não só com os graves; 13º e precatório à parte', /const visiveis = todos\.filter\(\(c\) => grupoDe\(c\) === grupo\)/.test(pf) && /const PISO_CURVA = 1e6/.test(pf) && /'13º e precatórios'/.test(pf) && !/temGrave \? todos : todos\.filter/.test(pf))
   // dono 23/12: "quando o cara vê um processo que está lá grave, ele é realmente grave. Com base nos 13 sinais". Nenhuma regra de
   // fora dos 13 pode nascer grave; as únicas exceções são decisão de fora: empresa proibida de contratar e Tribunal de Contas (arquivo do TCE)
   const nascemGraves = [pp, fn, ler('functions/pente-fino-empresas.js'), ler('functions/pente-fino-sinais.js')].join('\n').split('\n').filter((x) => /(nivel: |add\('\w+', |\? )'grave'/.test(x) && !/^\s*it\.nivel = /.test(x))

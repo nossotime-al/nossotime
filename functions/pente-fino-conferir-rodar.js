@@ -41,6 +41,16 @@ admin.initializeApp({ credential: conta ? admin.credential.cert(JSON.parse(conta
     console.log(`${inst}: casos por sinal: ${conta(doSinal, nomesDe)}`)
     console.log(`${inst}: casos graves por sinal: ${conta(doSinal.filter((x) => x.nivel === 'grave'), nomesDe)}`)
     console.log(`${inst}: Fora da curva por regra: ${conta(daCurva.filter((c) => c && !c.absurdo), (c) => `${c.regra} ${c.grupo || ''} ${c.nivel}`)}`)
+    console.log(`${inst}: Fora da curva previsto (13º, precatório): ${conta([...daCurva, ...Object.values((filtro && filtro.curva) || {})].filter((c) => c && c.previsto), (c) => c.previsto)}`)
+    // "só conferir": quantos casos o Fora da curva teria com o código desta versão, sem gravar nada (só contagens)
+    if (process.env.SO_CONFERIR === 'true') {
+      const cv = require('./pente-fino-curva'), cache = (k) => admin.database().ref(`pentefino_cache/${inst}/${k}`).get().then((s) => s.val() || {})
+      const [pagos, antes] = await Promise.all(['portal_pagos', 'portal_pagos_antes'].map(cache))
+      const nova = [...cv.marcarCalendario(cv.foraDaCurva(pagos, lista.filter((i) => i && i.origem === 'pagamentos'), vigias[inst].lugar, { antes }).itens), ...cv.marcarCalendario(Object.values((filtro && filtro.curva) || {}).map((c) => ({ ...c, regra: c.criterio || c.regra })))]
+      const mais = (c) => Number(c.a_mais) || Number(c.valor) - Number(c.media) || 0, grande = nova.filter((c) => !c.absurdo && !c.previsto && mais(c) >= 1e6)
+      console.log(`${inst}: prévia do Fora da curva: ${nova.length} casos, ${grande.length} com R$ 1 mi ou mais acima do normal (${Math.round(grande.reduce((t, c) => t + mais(c), 0) / 1e6)} mi): ${conta(grande, (c) => `${c.regra} ${c.grupo || 'tipo'}`)}; previstos: ${conta(nova.filter((c) => c.previsto), (c) => `${c.previsto} ${c.nivel}`)}; também na Mesa: ${nova.filter((c) => c.tambem).length}`)
+      console.log(`${inst}: prévia, os que hoje abrem a tela: ${conta([...daCurva.filter((c) => c && !c.absurdo && c.nivel === 'grave'), ...Object.values((filtro && filtro.curva) || {}).filter((c) => c.vezes >= 10 && c.valor - c.media >= 5e6)], (c) => { const p = cv.gastoPrevisto(c); return `${c.criterio || c.regra} ${p ? p.tipo : 'sem motivo conhecido'}` })}`)
+    }
     console.log(`${inst}: tipos de gasto que dispararam: ${conta(Object.values((filtro && filtro.curva) || {}), (c) => `${c.vezes >= 10 ? '10x+' : c.vezes >= 5 ? '5 a 10x' : 'até 5x'} com ${faixa(c.valor - c.media)} a mais`)}`)
     console.log(`${inst}: absurdos por regra: ${conta(Object.values((filtro && filtro.absurdos) || {}), (a) => `${a.regra} ${a.nivel || ''} ${faixa(Number(a.valor) || 0)}`)}`)
   }
