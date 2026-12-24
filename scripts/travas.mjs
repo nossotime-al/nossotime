@@ -2042,7 +2042,7 @@ await import('../src/chamada/trava.mjs')
   ok = true
   for (const [W, H] of [[1366, 768], [1024, 768], [820, 1180], [1440, 810], [1920, 1080], [2560, 1440]]) for (const n of [1, 2, 3, 5, 14, 40]) {
     const alto = H - 60, u = Math.max(0.8, Math.min(W / 1440, alto / 750, 2.4)), a = { W, H: alto, u, topo: 72 * u, piso: alto - 110 * u }, l = Array.from({ length: n }, (_, i) => V[i % V.length])
-    for (const [nome, f] of Object.entries({ origem: m.posesOrigem, mural: m.posesMuralDados, orbita: m.posesOrbita, degraus: m.posesDegraus })) for (const foco of [0, n - 1]) {
+    for (const [nome, f] of Object.entries({ origem: m.posesOrigem, mural: m.posesMuralDados, orbita: m.posesOrbita, degraus: m.posesDegraus, cidade: m.posesCidade, capa: (l, k, a) => m.posesCapa(l, k, a, l.map(() => 'Pessoas na fila de exames')) })) for (const foco of [0, n - 1]) {
       const c = f(l, foco, a), q = c.lugares.map((p) => [p.x, p.y, p.x + p.w, p.y + p.h])
       const ruim = !q.length || c.lugares.filter((p) => p.papel === 'foco' && p.i === foco).length !== 1 || q.some((p) => p[0] < -1 || p[2] > W + 1 || p[1] < a.topo - 6 * u || p[3] > a.piso + 6 * u)
         || c.lugares.some((p) => m.larguraDe(l[p.i]) * p.f > p.w + 1) || q.some((p, i) => q.some((r, j) => j > i && Math.min(p[2], r[2]) - Math.max(p[0], r[0]) > 1 && Math.min(p[3], r[3]) - Math.max(p[1], r[1]) > 1))
@@ -2050,7 +2050,7 @@ await import('../src/chamada/trava.mjs')
       if (ruim) { ok = false; if (process.env.VER) console.log(nome, W, H, n, foco, JSON.stringify(q.map((x) => x.map(Math.round))), a.topo, a.piso) }
     }
   }
-  trava('Origem, Mural, Órbita e Degraus: nenhum número sai da tela nem passa por cima de outro', ok)
+  trava('Origem, Mural, Órbita, Degraus, Cidade e Capa: nenhum número sai da tela nem passa por cima de outro', ok)
   const p = m.peloCaminho([[0, 10], [50, 80], [100, 20]], 4)
   trava('Dados públicos: a fita da História passa pelos valores certos e não inventa pico', [10, 80, 20].every((y) => p.some((q) => Math.abs(q[1] - y) < 0.01)) && p.every((q) => q[1] >= 9.99 && q[1] <= 80.01))
 }
@@ -2080,7 +2080,7 @@ await import('../src/chamada/trava.mjs')
   }
   trava('Páginas 2 e 3: nenhum bloco sai da tela nem passa por cima de outro (de 1 a 11 blocos, 4 telas)', ok)
   ok = true
-  for (const [W, H] of [[1366, 768], [1024, 768], [820, 1180], [1920, 1080]]) for (const n of [1, 2, 3, 5, 11]) for (const f of [m.posesOrigemB, m.posesOrbitaB, m.posesDegrausB]) for (const foco of [0, n - 1]) {
+  for (const [W, H] of [[1366, 768], [1024, 768], [820, 1180], [1920, 1080]]) for (const n of [1, 2, 3, 5, 11]) for (const f of [m.posesOrigemB, m.posesOrbitaB, m.posesDegrausB, m.posesCidadeB, m.posesCapaB]) for (const foco of [0, n - 1]) {
     const u = Math.max(0.85, Math.min(W / 1440, H / 810, 2.2)), a = { W, H, u, topo: 100 * u, piso: H - 90 * u }, l = Array.from({ length: n }, (_, i) => ({ id: 'b' + i, h: [92, 612, 255, 1078, 345][i % 5] })), ps = f(l, foco, a)
     const cx = (p, i) => { const h = (p.alt || l[i].h) * p.s, w = m.LARGURA * p.s; return [p.x - w / 2, p.y - h / 2, p.x + w / 2, p.y + h / 2] }, v = ps.map((p, i) => (p.o > 0.05 ? cx(p, i) : null)).filter(Boolean)
     if (ps.length !== n || !(ps[foco].o === 1) || v.some((c) => c[0] < -1 || c[2] > W + 1 || c[1] < a.topo - 2 || c[3] > a.piso + 2) || v.some((p, i) => v.some((q, j) => j > i && Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 2 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 2))) { ok = false; if (process.env.VER) console.log(f.name, W, H, n, foco, JSON.stringify(v.map((x) => x.map(Math.round)))) }
@@ -2750,9 +2750,9 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const es = ler('src/lib/estilo.ts'), ini = ler('src/telas/inicio/Inicio.tsx'), mesa = ler('src/telas/MesaEditavel.tsx')
   const bloco = (nome) => { const i = es.indexOf('export const ' + nome); return es.slice(es.indexOf('{', es.indexOf('=', i)), es.indexOf('\n}', i) + 2) }
   const ld = tentar(() => new Function('return (' + bloco('LAYOUTS_DO_ESTILO') + ')')()) ?? {}
-  trava('Estilos: são oito, cada um cobre as seis telas, e o Cockpit usa só as telas de sempre', Object.keys(ld).join() === 'cockpit,nascente,historia,numeros,origem,mural,orbita,degraus' && Object.values(ld).every((l) => ['inicio', 'paginas', 'dados', 'pente', 'apres', 'central'].every((k) => l[k]))
+  trava('Estilos: são dez, cada um cobre as seis telas, e o Cockpit usa só as telas de sempre', Object.keys(ld).join() === 'cockpit,nascente,historia,numeros,origem,mural,orbita,degraus,cidade,capa' && Object.values(ld).every((l) => ['inicio', 'paginas', 'dados', 'pente', 'apres', 'central'].every((k) => l[k]))
     && JSON.stringify(ld.cockpit) === JSON.stringify({ inicio: 'cartoes', paginas: 'cartoes', dados: 'pagina', pente: 'pagina', apres: 'padrao', central: 'regua' }))
-  trava('Estilos: sem mistura, nenhum estilo novo cai numa tela do Cockpit', ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus'].every((e) => ld[e] && Object.keys(ld.cockpit).every((k) => ld[e][k] !== ld.cockpit[k])))
+  trava('Estilos: sem mistura, nenhum estilo novo cai numa tela do Cockpit', ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus', 'cidade', 'capa'].every((e) => ld[e] && Object.keys(ld.cockpit).every((k) => ld[e][k] !== ld.cockpit[k])))
   trava('Estilos: o escolhido fica guardado no aparelho e na conta, e volta sozinho ao abrir', /localStorage\.setItem\(CHAVE, e\)/.test(es) && /mudarPainel\(\(c\) => \(\{ \.\.\.c, estilo:/.test(es) && /abrirNoEstilo\(\)/.test(ler('src/main.tsx')) && /dispositivoAgora\(\) !== 'celular'\) usar\(/.test(es))
   trava('Estilos: no computador o botão Layout troca o app inteiro, igual em toda tela', /escolherEstilo\(/.test(ini) && ['src/telas/PenteFino.tsx', 'src/telas/inicio/CenaDados.tsx', 'src/telas/inicio/CenaMetas.tsx', 'src/telas/inicio/ApresViva.tsx', 'src/telas/inicio/Palco.tsx'].every((f) => /<EscolherLayout tela="/.test(ler(f))))
   trava('Estilos: as funções do painel (criar, banco, adicionar, lixeira, alertas, páginas) existem também nos estilos novos', /<BarraDaCena pagina=\{1\}/.test(ini) && /<BarraDaCena pagina=\{pagina\}/.test(ler('src/telas/inicio/Palco.tsx')) && /LAYOUTS_DO_ESTILO\[estilo\]\.paginas/.test(mesa))
@@ -2775,6 +2775,10 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const oito = ler('src/estilos-oito.css')
   trava('Estilos: Origem, Mural, Órbita e Degraus têm a cara deles em tudo, só na tela grande, sem pintar o fundo', ['origem', 'mural', 'orbita', 'degraus'].every((c) => ['.ed-dados', '.item', '.abt', '.toast', '.nt-gaveta', '.gs-card', '.cfg-', '.sl ', '.nv', '.fatos', '.pf-portao', '.cm-it', '.ini-janela', '.apx-mini'].every((k) => oito.split('\n').some((x) => x.includes('data-cara=' + c) && x.includes(k)))
     && ['.cd-' + c, '.av-' + c].every((k) => oito.includes(k))) && /import '\.\/estilos-oito\.css'/.test(ler('src/main.tsx')) && /^@media \(min-width:700px\) \{/m.test(oito) && !/--desenho:|\.cenario|\.ini\.ini \{/.test(oito))
+  // dono 24/12 15h01: "crie mais 2 estilos de layouts, eu quero 10 agora"
+  const dez = ler('src/estilos-dez.css'), dezSemNota = dez.replace(/\/\*[\s\S]*?\*\//g, '')
+  trava('Estilos: Cidade e Capa têm a cara deles em tudo, só na tela grande, sem mexer nos outros oito nem pintar o fundo', ['cidade', 'capa'].every((c) => ['.ed-dados', '.item', '.abt', '.toast', '.nt-gaveta', '.gs-card', '.cfg-', '.sl ', '.nv', '.fatos', '.pf-portao', '.cm-it', '.ini-janela', '.apx-mini'].every((k) => dez.split('\n').some((x) => x.includes('data-cara=' + c) && x.includes(k)))
+    && ['.cd-' + c, '.av-' + c].every((k) => dez.includes(k))) && /import '\.\/estilos-dez\.css'/.test(ler('src/main.tsx')) && /^@media \(min-width:700px\) \{/m.test(dez) && !/data-cara=(?:cockpit|nascente|historia|numeros|origem|mural|orbita|degraus)|--desenho:|\.cenario|\.ini\.ini \{|rgba?\(/.test(dezSemNota) && !/#[0-9a-f]{3,8}\b/i.test(dezSemNota.replace(/url\("[^"]*"\)/g, '')))
   trava('Estilos: os que já existiam não mudam de tela quando entra um novo', JSON.stringify([ld.nascente, ld.historia, ld.numeros]) === JSON.stringify([{ inicio: 'estrada', paginas: 'palco', dados: 'nascente', pente: 'pente', apres: 'caminho', central: 'nascente' }, { inicio: 'um', paginas: 'indice', dados: 'historia', pente: 'historia', apres: 'manchete', central: 'historia' }, { inicio: 'origem', paginas: 'mural', dados: 'numeros', pente: 'numeros', apres: 'parede', central: 'numeros' }]))
   trava('Dados públicos: a escolha do dado tem a cara de cada estilo', ['nascente', 'historia', 'numeros'].every((c) => nit.includes(`html[data-cara=${c}] .ed-dados`)) && /ed-d/.test(ler('src/telas/DadosTela.tsx')))
   trava('Estilos: o fundo das telas cheias é o do estilo, sem a grade do Cockpit', /html\[data-estilo=novo\]:root body \{ background:radial-gradient/.test(fn))
@@ -2855,7 +2859,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
 // 24/12 11h56 e 13h53 (dono): todo cartão do banco acompanha o layout escolhido, por dentro também; no Cockpit e no celular é o de sempre.
 {
   const css = ler('src/cartoes-no-estilo.css'), corpo = css.replace(/\/\*[\s\S]*?\*\//g, '')
-  trava('Todos os cartões do banco: cada layout com a cara dele, só cores do app, Cockpit de sempre', ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus'].every((c) => ['.bk-num', '.bk-li', '.bk-semaf', '.bk-barras', '.bk-anel', '.bk-meta', '.bk-ce-p', '.bk-calor', '.bk-semana', '.bk-relogio', '.bk-destaque', '.bk-fotos', '.bk-botao'].every((x) => corpo.split('\n').some((l) => l.includes(`data-cara=${c}]`) && l.includes(x))))
+  trava('Todos os cartões do banco: cada layout com a cara dele, só cores do app, Cockpit de sempre', ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus', 'cidade', 'capa'].every((c) => ['.bk-num', '.bk-li', '.bk-semaf', '.bk-barras', '.bk-anel', '.bk-meta', '.bk-ce-p', '.bk-calor', '.bk-semana', '.bk-relogio', '.bk-destaque', '.bk-fotos', '.bk-botao'].every((x) => corpo.split('\n').some((l) => l.includes(`data-cara=${c}]`) && l.includes(x))))
     && !/data-cara=cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(corpo) && corpo.split('\n').every((l) => !/\{/.test(l) || /^(?:@media|html\[data-(?:estilo=novo|cara=))/.test(l.trim())) && /import '\.\/cartoes-no-estilo\.css'/.test(ler('src/main.tsx'))
     && ['src/telas/banco/Banco.tsx', 'src/telas/TimeEmCampo.tsx', 'src/telas/InspecaoResumo.tsx', 'src/telas/MesaEditavel.tsx'].every((f) => ler(f).includes('no-estilo'))
     && /'bloco bk no-estilo'/.test(ler('src/telas/banco/Banco.tsx')) && /"bloco bk bk-b no-estilo"/.test(ler('src/telas/banco/Banco.tsx')) && /"bloco fx-bloco no-estilo"/.test(ler('src/telas/MesaEditavel.tsx')))
@@ -2894,7 +2898,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
 {
   const css = ler('src/telas/barra-dos-dados.css').replace(/\/\*[\s\S]*?\*\//g, ''), dt = ler('src/telas/DadosTela.tsx')
   trava('Barra dos dados públicos: cada layout com a cara dele; Cockpit e celular como sempre', /import '\.\/telas\/barra-dos-dados\.css'/.test(ler('src/main.tsx'))
-    && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus'].every((c) => css.includes(`html[data-cara=${c}]:not([data-fone]) .dp-tela.dp-toda .dp-cab {`)) && !/cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(css)
+    && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus', 'cidade', 'capa'].every((c) => css.includes(`html[data-cara=${c}]:not([data-fone]) .dp-tela.dp-toda .dp-cab {`)) && !/cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(css)
     && css.split('\n').filter((l) => /^  html/.test(l)).every((l) => /data-estilo=novo|data-cara=/.test(l) && l.includes(':not([data-fone])')))
   trava('Barra dos dados públicos: nenhum botão some (análise, reunião, precisa de você, perguntar, atualizar, relatório, central, layout, sair)',
     ['<BotoesAnalise ', 'ld-b-hoje', '<BotaoPerguntar ', 'Atualizar agora', '<BotaoRelatorioTela ', '<LevarParaCentral ', '<BotaoLayoutDados ', 'dp-sair'].every((x) => dt.includes(x)))
@@ -2903,7 +2907,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
 {
   const css = ler('src/telas/barra-do-pente.css').replace(/\/\*[\s\S]*?\*\//g, ''), pf = ler('src/telas/PenteFino.tsx')
   trava('Barra do pente-fino: cada layout com a cara dele; Cockpit e celular como sempre', /import '\.\/telas\/barra-do-pente\.css'/.test(ler('src/main.tsx'))
-    && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus'].every((c) => css.includes(`html[data-cara=${c}]:not([data-fone]) .pf-tela .pf-trilho {`)) && !/cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(css)
+    && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus', 'cidade', 'capa'].every((c) => css.includes(`html[data-cara=${c}]:not([data-fone]) .pf-tela .pf-trilho {`)) && !/cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(css)
     && css.split('\n').filter((l) => /^\s+html/.test(l)).every((l) => /data-estilo=novo|data-cara=/.test(l) && l.includes(':not([data-fone])')))
   trava('Barra do pente-fino: nenhum botão some (voltar, seções, layout, apresentar)', /<nav className="pf-trilho"[\s\S]{0,200}<Volta [\s\S]{0,200}ABAS\.map[\s\S]{0,200}<EscolherLayout tela="pente"[\s\S]{0,300}apresentar\('pf-tr-b pf-tr-apres'\)/.test(pf))
 }

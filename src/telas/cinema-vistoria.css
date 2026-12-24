@@ -78,6 +78,10 @@
   html[data-cara=orbita] .cin-m { width:74px; height:74px; border-radius:50% } html[data-cara=orbita] .cin-m::after { inset:0; height:auto; border-radius:50%; background:none; box-shadow:inset 0 0 0 5px var(--t) }
   /* Degraus: cada ambiente um degrau abaixo */
   html[data-cara=degraus] .cin:not(.cin-limpa) .cin-texto { bottom:calc(200 * var(--u)) } html[data-cara=degraus] .cin-tira { gap:0; padding-top:34px } html[data-cara=degraus] .cin-g { padding:9px 14px 0 0; border-top:6px solid var(--t) } html[data-cara=degraus] .cin-g:nth-child(3n+1) { transform:translateY(-28px) } html[data-cara=degraus] .cin-g:nth-child(3n+2) { transform:translateY(-14px) } html[data-cara=degraus] .cin-m { border-radius:0 } html[data-cara=degraus] .cin-m::after { display:none }
+  /* Cidade: cada foto é um prédio na rua, com o telhado na cor da situação */
+  html[data-cara=cidade] .cin-tira { align-items:flex-end; border-bottom:5px solid var(--t) } html[data-cara=cidade] .cin-g { padding:9px 14px 0 0; border-top:6px solid var(--t) } html[data-cara=cidade] .cin-m { border-radius:0 } html[data-cara=cidade] .cin-m::after { height:12px; background:var(--t); mask:var(--janelas) 0 0 / 90px auto }
+  /* Capa: a manchete enorme embaixo da régua, e as fotos com o traço em cima */
+  html[data-cara=capa] .cin::after { content:''; position:absolute; left:28px; right:28px; top:76px; height:9px; background:var(--t); z-index:4 } html[data-cara=capa] .cin h2 { font-size:calc(88 * var(--u)); font-weight:800; letter-spacing:-.055em; line-height:.96 } html[data-cara=capa] .cin-g { position:relative; padding-top:20px } html[data-cara=capa] .cin-g::before { content:''; position:absolute; left:0; top:0; width:52px; height:8px; background:var(--t) } html[data-cara=capa] .cin-m { border-radius:0 }
 }
 
 /* tocou na foto: só ela, inteira, com o carimbo */

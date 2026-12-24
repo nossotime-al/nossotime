@@ -355,7 +355,7 @@ export function PaginaPente({ d, abaInicial = 'capa', enviar }: { d: PenteFinoDa
 /* ---------- O pente em cena (dono 24/12: "o pente fino também nessa mesma pegada") ---------- */
 const MINI_PENTE: Record<LayoutPente, ReactNode> = {
   pente: <><path d="M0 28H56C70 28 66 14 78 14M0 34H56C70 34 66 32 78 32M0 41H56C70 41 66 50 78 50" className="z g" /><path d="M46 12H64M47 12V56M52 12V56M57 12V56M62 12V56" className="l" /><rect x="82" y="10" width="20" height="8" rx="3" className="tc" /><rect x="82" y="28" width="20" height="8" rx="3" className="tc" /><rect x="82" y="46" width="20" height="8" rx="3" className="tc" /></>,
-  historia: MINI.historia, numeros: MINI.numeros, origem: MINI.origem, mural: MINI.mural, orbita: MINI.orbita, degraus: MINI.degraus, pagina: MINI.pagina,
+  historia: MINI.historia, numeros: MINI.numeros, origem: MINI.origem, mural: MINI.mural, orbita: MINI.orbita, degraus: MINI.degraus, cidade: MINI.cidade, capa: MINI.capa, pagina: MINI.pagina,
 }
 type Caso = ItemCena & { abre: () => ReactNode }
 const tomDoNivel = (n: Item['nivel']): ItemCena['tom'] => (n === 'grave' ? 'ruim' : n === 'atencao' ? 'atencao' : '')

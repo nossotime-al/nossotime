@@ -61,6 +61,20 @@ export function posesApres(v: VistaApres, tons: TomApres[], k: number, a: { W: n
     const paradas = tons.map((_, i) => i).slice(de, de + cabem).map((i, j) => { const x = m + w * j, y = piso - 84 * u - sobe * j; return { i, x, y, w, h: piso - y, px: x, py: y } })
     return { caixa: { x: m, y: topo, w: W - 2 * m, h: piso - alto - topo - 14 * u }, paradas, fitas: paradas.map((p) => ({ id: 'd' + p.i, cor: String(p.i), pts: porOnde([[p.x, p.y, 13 * u, p.i <= k ? 1 : 0.45], [p.x + w / 2, p.y, 13 * u, p.i <= k ? 1 : 0.45], [p.x + w, p.y, 13 * u, p.i <= k ? 1 : 0.45]]) })) }
   }
+  if (v === 'cidade') {
+    // a rua acende: um prédio por assunto; os que já passaram ficam acesos e o de agora é o mais alto
+    const alto = (piso - topo) * 0.36, cabem = Math.min(n, Math.max(1, Math.floor((W - 2 * m) / (158 * u)))), de = Math.max(0, Math.min(n - cabem, k - Math.floor(cabem / 2))), w = (W - 2 * m) / cabem, vao = Math.min(18 * u, w * 0.1)
+    const paradas = tons.map((_, i) => i).slice(de, de + cabem).map((i, j) => { const h = Math.max(82 * u, alto * (i === k ? 1 : [0.7, 0.56, 0.78, 0.62][i % 4])), x = m + w * j + vao / 2; return { i, x, y: piso - h, w: w - vao, h, px: x, py: piso - h } }), meio = m + w * (k - de + 0.5)
+    const rua = (id: string, x0: number, x1: number, e: number, o: number): Fita => ({ id, cor, pts: porOnde([[x0, piso + 3 * u, e, o], [x1, piso + 3 * u, e, o]]) })
+    return { caixa: { x: m, y: topo, w: W - 2 * m, h: piso - Math.max(alto, 82 * u) - topo - 14 * u }, paradas, fitas: [rua('falta', meio, W + 30, 5 * u, 0.4), rua('feito', -30, meio, 7 * u, 0.96)] }
+  }
+  if (v === 'capa') {
+    // a régua do alto anda com a reunião; os outros assuntos são as chamadas de baixo
+    const cabem = Math.min(n, Math.max(1, Math.min(6, Math.floor((W - 2 * m) / (205 * u))))), de = Math.max(0, Math.min(n - cabem, k - Math.floor(cabem / 2))), w = (W - 2 * m) / cabem, hc = 116 * u, y = topo + 5 * u, ate = mix(m, W - m, (k + 1) / Math.max(1, n))
+    const regua = (id: string, x0: number, x1: number, o: number): Fita => ({ id, cor, pts: porOnde([[x0, y, 10 * u, o], [x1, y, 10 * u, o]]) })
+    return { caixa: { x: m, y: topo + 30 * u, w: W - 2 * m, h: piso - topo - 30 * u - hc - 18 * u }, fitas: [...(k < n - 1 ? [regua('falta', ate, W - m, 0.3)] : []), regua('feito', m, ate, 0.96)],
+      paradas: tons.map((_, i) => i).slice(de, de + cabem).map((i, j) => ({ i, x: m + w * j, y: piso - hc, w: w - 18 * u, h: hc, px: m + w * j, py: piso - hc })) }
+  }
   // O caminho: cada assunto é uma parada; a de agora fica sempre no mesmo lugar e a estrada é que anda
   const alto = Math.min(230 * u, (piso - topo) * 0.36), base = piso - alto, passo = Math.max(230 * u, W * 0.21), x0 = W * 0.17
   const nivel = (i: number) => base + 26 * u + ({ bom: 0, '': 0.35, atencao: 0.55, ruim: 1 } as const)[tons[Math.max(0, Math.min(n - 1, i))]] * (alto - 128 * u)

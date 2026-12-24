@@ -5,7 +5,7 @@
  * Só variáveis de cor, para as Cores do app valerem.
  */
 @media (min-width:700px) {
-  /* o que vale nos sete: letra do estilo, cor da situação em tudo, nada apagado */
+  /* o que vale nos nove: letra do estilo, cor da situação em tudo, nada apagado */
   html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div, .bk-li, .bk-ce-l, .bk-barras, .bk-semaf i, .bk-mapa i, .bk-anel, .bk-botao, .bk-calor, .bk-semana button, .bk-relogio, .bk-destaque) { --tt:var(--acento) }
   html[data-estilo=novo][data-estilo] .no-estilo :is(.verm, .vermelho):is(.verm, .vermelho) { --tt:var(--alerta) }
   html[data-estilo=novo][data-estilo] .no-estilo :is(.ouro, .laranja):is(.ouro, .laranja) { --tt:var(--ouro) }
@@ -424,4 +424,66 @@
   html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-tudo { align-self:flex-start; min-height:40px; margin:0; padding:0 2px; border:0; background:none; box-shadow:none; color:color-mix(in srgb, var(--suave) 40%, var(--texto)); font:inherit; font-size:15px; font-weight:650; cursor:pointer }
   html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-tudo:hover { color:var(--texto); text-decoration:underline; text-underline-offset:5px }
   html[data-estilo=novo][data-estilo] .no-estilo :is([role=button], button):focus-visible { outline:3px solid var(--acento); outline-offset:3px }
+
+  /* Cidade: cada número é um prédio, cada linha é uma casa da rua, com as janelas na cor da situação */
+  html[data-cara=cidade][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) { position:relative; padding:14px 12px 34px; border-top:6px solid var(--tt); background:color-mix(in srgb, var(--tt) 13%, var(--chao)) }
+  html[data-cara=cidade][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div)::after { content:''; position:absolute; left:12px; right:12px; bottom:5px; height:22px; background:var(--tt); mask:var(--janelas) 0 0 / 94px auto }
+  html[data-cara=cidade][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) { padding:9px 12px 6px 46px; border-top:4px solid var(--tt); background:color-mix(in srgb, var(--tt) 11%, var(--chao)) }
+  html[data-cara=cidade][data-estilo] .no-estilo :is(.bk-li > i, .fx-l > em) { left:10px; top:8px; bottom:4px; width:26px; mask:var(--janelas) 0 0 / 87px auto }
+  html[data-cara=cidade][data-estilo] .no-estilo :is(.tc-faixa, .bk-ce-l)::before { content:''; position:absolute; left:10px; top:8px; bottom:4px; width:26px; background:var(--tt); mask:var(--janelas) 0 0 / 87px auto }
+  html[data-cara=cidade][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok) { border-radius:4px }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-semaf i { position:relative; height:70px; align-items:flex-start; padding:6px 0 0 8px; border-top:6px solid var(--tt); background:color-mix(in srgb, var(--tt) 13%, var(--chao)) }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-semaf i::after { content:''; position:absolute; left:8px; right:8px; bottom:4px; height:11px; background:var(--tt); mask:var(--janelas) 0 0 / 94px auto }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-barras i { border-top:5px solid var(--tt); background:color-mix(in srgb, var(--tt) 13%, var(--chao)) }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-barras i::before { content:''; position:absolute; inset:5px 4px 3px; background:var(--tt); mask:var(--janelas) 0 0 / 74px auto }
+  html[data-cara=cidade][data-estilo] .no-estilo tr[data-t] td { background:color-mix(in srgb, var(--tt) 11%, var(--chao)) }
+  html[data-cara=cidade][data-estilo] .no-estilo tr[data-t] td:first-child { position:relative; padding-left:38px }
+  html[data-cara=cidade][data-estilo] .no-estilo tr[data-t] td:first-child::before { content:''; position:absolute; left:8px; top:5px; bottom:3px; width:21px; background:var(--tt); mask:var(--janelas) 0 0 / 70px auto }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-anel::before { height:24px; background:linear-gradient(90deg, var(--tt) calc(var(--p) * 1%), color-mix(in srgb, var(--texto) 22%, var(--chao)) 0); mask:var(--janelas) 0 0 / 100px auto }
+  html[data-cara=cidade][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) { height:12px; mask:var(--janelas) 0 0 / 100px auto }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-destaque > i { border-top:0; clip-path:polygon(0 0, 100% 0, 100% 100%, 0 100%) }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-relogio { padding:14px 14px 40px; border-top:6px solid var(--tt); background:color-mix(in srgb, var(--tt) 13%, var(--chao)) }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-relogio::after { content:''; position:absolute; left:14px; right:14px; bottom:5px; height:23px; background:var(--tt); mask:var(--janelas) 0 0 / 96px auto }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-semana button { border-top:4px solid var(--tt) }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-botao { padding:14px 16px 10px 58px; border-top:5px solid var(--tt); background-color:color-mix(in srgb, var(--tt) 12%, var(--chao)) }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-botao::before { content:''; position:absolute; left:14px; top:9px; bottom:4px; width:30px; background:var(--tt); mask:var(--janelas) 0 0 / 100px auto }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-botao > i { display:none }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-ce-l > .bk-ce-ok { border-radius:4px }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-calor i { border-radius:1px }
+  html[data-cara=cidade][data-estilo] .no-estilo .bk-fotos figure { border-top:5px solid var(--acento) }
+
+  /* Capa: o traço da situação em cima do nome, o número grande embaixo; as linhas são chamadas de jornal */
+  html[data-cara=capa][data-estilo] .no-estilo :is(.bk-nums, .fx-nums, .kpis, .bk-cmp) { gap:18px 26px }
+  html[data-cara=capa][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) { position:relative; padding:18px 0 4px }
+  html[data-cara=capa][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div)::before { content:''; position:absolute; left:0; top:0; width:44px; height:7px; background:var(--tt) }
+  html[data-cara=capa][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) b { order:1; font-size:50px; font-weight:780; letter-spacing:-.055em }
+  html[data-cara=capa][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) span { font-size:15.5px; font-weight:700; letter-spacing:-.018em; color:var(--texto) }
+  html[data-cara=capa][data-estilo] .no-estilo [data-n=g][data-n] b { font-size:29px }
+  html[data-cara=capa][data-estilo] .no-estilo :is(.bk-lista, .fx-lin, .bk-ce) { gap:4px }
+  html[data-cara=capa][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) { padding:14px 0 7px; border-top:1.5px solid var(--en-borda) }
+  html[data-cara=capa][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) b { font-size:18.5px; font-weight:750; letter-spacing:-.03em; line-height:1.15 }
+  html[data-cara=capa][data-estilo] .no-estilo :is(.bk-li > i, .fx-l > em) { left:0; top:-1.5px; width:38px; height:6px }
+  html[data-cara=capa][data-estilo] .no-estilo :is(.tc-faixa, .bk-ce-l)::before { content:''; position:absolute; left:0; top:-1.5px; width:38px; height:6px; background:var(--tt) }
+  html[data-cara=capa][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok) { border-radius:0; padding-inline:0; box-shadow:none; text-align:left; justify-content:flex-start; text-decoration:underline; text-decoration-thickness:3px; text-decoration-color:var(--acento); text-underline-offset:6px }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-semaf { gap:22px }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-semaf i { height:66px; align-items:flex-end; font-size:50px; letter-spacing:-.055em; background:linear-gradient(var(--tt), var(--tt)) 0 0 / 44px 7px no-repeat }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-barras i span { font-size:22px; font-weight:780; letter-spacing:-.045em }
+  html[data-cara=capa][data-estilo] .no-estilo .tabela { border-spacing:0 }
+  html[data-cara=capa][data-estilo] .no-estilo tr[data-t] td { border-top:1.5px solid var(--en-borda) }
+  html[data-cara=capa][data-estilo] .no-estilo tr[data-t] td:first-child { padding:12px 9px 5px 0; background:linear-gradient(var(--tt), var(--tt)) 0 0 / 34px 6px no-repeat }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-anel b { font-size:84px; font-weight:800; letter-spacing:-.065em }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-destaque > i { width:58px; height:9px; align-self:flex-start; font-size:0 }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-destaque { flex-direction:column; align-items:flex-start; gap:12px }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-destaque p > b { font-size:32px; font-weight:800; letter-spacing:-.05em; line-height:1 }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-relogio { padding-top:22px }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-relogio::before { content:''; position:absolute; left:0; top:0; width:62px; height:9px; background:var(--tt) }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-relogio b { font-size:78px; font-weight:800; letter-spacing:-.065em }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-semana button { padding:12px 4px 4px 0; background:linear-gradient(var(--tt), var(--tt)) 0 0 / 26px 5px no-repeat; box-shadow:inset 0 1.5px 0 var(--en-borda) }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-frase { font-size:23px; font-weight:750; letter-spacing:-.035em; line-height:1.2 }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-botao { padding:18px 0 8px; font-size:22px; font-weight:780; letter-spacing:-.04em; box-shadow:inset 0 1.5px 0 var(--en-borda) }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-botao::before { content:''; position:absolute; left:0; top:0; width:44px; height:7px; background:var(--tt) }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-botao > i { display:none }
+  html[data-cara=capa][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) { height:7px }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-calor i { height:14px }
+  html[data-cara=capa][data-estilo] .no-estilo .bk-fotos figcaption { font-size:15px; font-weight:700; letter-spacing:-.02em; box-shadow:inset 0 5px 0 var(--acento); padding-top:10px }
 }

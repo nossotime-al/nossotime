@@ -27,6 +27,8 @@ const MINI: Record<LayoutApres, ReactNode> = {
   parede: <><rect x="8" y="12" width="46" height="40" rx="5" className="tc" /><path d="M56 32C66 32 64 16 74 16M56 32H74M56 32C66 32 64 48 74 48" className="z m" />{[11, 27, 43].map((y) => <rect key={y} x="78" y={y} width="23" height="10" rx="3" className="cc" />)}</>,
   manchete: <><rect x="12" y="12" width="84" height="24" rx="5" className="tc" /><path d="M0 52C20 46 34 58 54 52S90 46 108 52" className="z g" /></>,
   origem: MINIS.origem, mural: MINIS.mural, degraus: <>{[[6, 45], [30, 33], [54, 21], [78, 9]].map(([x, y], i) => <rect key={x} x={x} y={y} width="24" height={58 - y} className={i === 2 ? 'tc' : 'cc'} />)}<path d="M6 45H30M30 33H54M54 21H78M78 9H102" className="z g" /></>,
+  cidade: <><rect x="8" y="8" width="66" height="13" rx="3" className="tc" />{[[8, 36, 16], [28, 28, 20], [52, 40, 16], [72, 34, 16]].map(([x, y, w], k) => <rect key={x} x={x} y={y} width={w} height={56 - y} className={k === 1 ? 'tc' : 'cc'} />)}<path d="M0 58H108" className="z g" /></>,
+  capa: MINIS.capa,
   orbita: <><path d="M8 2C30 16 30 48 8 62" className="z g" /><circle cx="25" cy="32" r="6" className="tc" /><rect x="42" y="16" width="58" height="13" rx="3" className="tc" /><path d="M42 38H96M42 47H80" className="l" /></>,
 }
 /** Aberta de dentro da Central, a apresentação segue o layout da Central. */
