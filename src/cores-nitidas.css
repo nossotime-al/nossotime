@@ -17,6 +17,9 @@
   /* ---------- Dados públicos: os assuntos, embaixo da cena ---------- */
   .cd-assuntos i { font-style:normal; font-weight:700; color:var(--a); margin-left:.5em }
   html[data-estilo=novo] .ini .cd-assuntos button { background:var(--en-vidro); position:relative }
+  /* a opção marcada: cheia e com o texto à vista, em todos os estilos */
+  html[data-estilo=novo] .ini.ini .cd-assuntos button.on { background:var(--texto); color:var(--fundo) }
+  html:is([data-cara=historia], [data-cara=numeros])[data-estilo=novo] .ini.ini .cd-assuntos button.on { background:none; color:var(--texto); text-decoration:underline; text-decoration-thickness:3px; text-underline-offset:.4em }
   html[data-cara=nascente] .ini .cd-assuntos button { padding-left:calc(var(--u) * 20px); overflow:hidden } html[data-cara=nascente] .ini .cd-assuntos button::before { content:''; position:absolute; left:0; top:0; bottom:0; width:calc(var(--u) * 7px); background:var(--a) }
   html[data-cara=historia] .ini .cd-assuntos { gap:calc(var(--u) * 4px) 0 } html[data-cara=historia] .ini .cd-assuntos button { background:none; box-shadow:none; border-radius:0; padding:calc(var(--u) * 15px) calc(var(--u) * 20px) 0 0 }
   html[data-cara=historia] .ini .cd-assuntos button::before { content:''; position:absolute; left:0; right:0; top:calc(var(--u) * 5px); height:calc(var(--u) * 3px); background:var(--en-borda) } html[data-cara=historia] .ini .cd-assuntos button::after { content:''; position:absolute; left:0; top:0; width:calc(var(--u) * 13px); height:calc(var(--u) * 13px); border-radius:50%; background:var(--a) }
