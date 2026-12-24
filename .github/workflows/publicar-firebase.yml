@@ -11,7 +11,7 @@ on:
       o_que:
         description: 'O que publicar'
         type: choice
-        options: [regras, funcoes, ia, dominio, sentinela, apagar, senha, espelho, demo, pentefino, whatsapp, codigo-whatsapp, coleta-sp, tudo]
+        options: [regras, funcoes, ia, dominio, sentinela, apagar, senha, espelho, demo, pentefino, whatsapp, codigo-whatsapp, coleta-sp, pente-fino-job, tudo]
         default: regras
       whatsapp_ligado:
         description: 'WhatsApp: mandar para as pessoas (desmarcado = publica desligado)'
@@ -61,7 +61,7 @@ jobs:
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
   funcoes:
-    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras' && inputs.o_que != 'whatsapp' && inputs.o_que != 'coleta-sp' && inputs.o_que != 'codigo-whatsapp'
+    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras' && inputs.o_que != 'whatsapp' && inputs.o_que != 'coleta-sp' && inputs.o_que != 'pente-fino-job' && inputs.o_que != 'codigo-whatsapp'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -179,7 +179,7 @@ jobs:
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
   coleta-sp:
-    if: github.event_name == 'workflow_dispatch' && inputs.o_que == 'coleta-sp'
+    if: github.event_name == 'workflow_dispatch' && (inputs.o_que == 'coleta-sp' || inputs.o_que == 'pente-fino-job')
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
@@ -197,7 +197,7 @@ jobs:
       - name: Conta-robô
         env: { FC: '${{ secrets.FIREBASE_CONTA }}' }
         run: echo "CONTA=$(jq -r .client_email <<<"$FC")" >> "$GITHUB_ENV"
-      - run: bash functions/publicar-coleta-sp.sh
+      - run: bash functions/publicar-${{ inputs.o_que == 'pente-fino-job' && 'pente-fino' || 'coleta' }}-sp.sh
         env:
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
           WHATSAPP_LIGADO: ${{ secrets.WHATSAPP_LIGADO }}
