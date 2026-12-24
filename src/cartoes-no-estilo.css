@@ -412,4 +412,16 @@
   html[data-cara=degraus][data-estilo] .no-estilo .bk-barras:has(> :nth-child(9)) i { border-top-width:4px }
   html[data-cara=degraus][data-estilo] .no-estilo .bk-barras:has(> :nth-child(9)) i span { top:-22px }
   html[data-cara=degraus][data-estilo] .no-estilo [data-n=g][data-n] b { font-size:25px }
+
+  /* cartão limpo (dono 24/12 15h05: "poluição zero"): só o principal; o que sai daqui aparece no cartão aberto */
+  html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) :is(.bk-dica, .dica), html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-metasel, html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-ia-tag, html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-cmp small, html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-destaque small + small, html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-num:nth-child(n+4), html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-frase:has(~ .bk-nums), html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-ce ~ .bk-frase, html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-nums ~ .bk-link, html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-frase + .bk-link { display:none }
+  html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) h2 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) :is(.bk-li, .fx-l, .bk-ce-t) b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-ce-t b { min-width:0 }
+  html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-ce-t em { flex:none }
+  html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-ce-t { flex-wrap:nowrap }
+  html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-corpo { gap:10px }
+  html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-tudo { align-self:flex-start; min-height:40px; margin:0; padding:0 2px; border:0; background:none; box-shadow:none; color:color-mix(in srgb, var(--suave) 40%, var(--texto)); font:inherit; font-size:15px; font-weight:650; cursor:pointer }
+  html[data-estilo=novo][data-estilo] .no-estilo:not(.aberto) .bk-tudo:hover { color:var(--texto); text-decoration:underline; text-underline-offset:5px }
+  html[data-estilo=novo][data-estilo] .no-estilo :is([role=button], button):focus-visible { outline:3px solid var(--acento); outline-offset:3px }
 }

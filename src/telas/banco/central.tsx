@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { db, INST, ORG } from '../../lib/firebase'
 import { contar, diasSemNovidade, ehMonitoramento, montarPauta, porQue, SEM_OBJETIVO, situacaoGrupo, situacaoProjeto, ultimaNovidade, type Objetivo } from '../../lib/arvore'
@@ -16,6 +16,8 @@ import { contaMeta, fmt, fraseMeta, ORDEM, SIT, type Situacao } from '../Metas'
 import { nomeQuem } from '../NaCentral'
 import { Aguarda, Nums, type Saida } from './cartoes'
 import { useBanco } from './dados'
+import { Inteiro, useAbre, type LinhaAberta } from './Abrir'
+import { LINHAS_NO_CARTAO, useCartaoLimpo } from '../../lib/cartaoLimpo'
 
 /*
  * Cartões da Central da gestão no banco do painel (dono 23/12 19h46: "crie cartões que tem dentro da central para deixar no banco...
@@ -37,20 +39,25 @@ function useNo<T>(sub: string): T | null | undefined {
   return v
 }
 
-type L = { k: string; t: string; s?: ReactNode; d?: ReactNode; e: Estado; /** feito e onde devia estar, de 0 a 100 */ p?: [number, number]; tocar?: () => void; botao?: ReactNode }
+type L = { k: string; t: string; s?: ReactNode; d?: ReactNode; e: Estado; /** feito e onde devia estar, de 0 a 100 */ p?: [number, number]; tocar?: () => void; /** sem outra tela para abrir: o que ela é e o que está por trás */ q?: string; l?: LinhaAberta[]; botao?: ReactNode }
 /** Lista dos cartões da Central: o nome aparece inteiro e o risco na barra é onde devia estar hoje. */
 function Linhas({ l, vazio, max = 5 }: { l: L[]; vazio: string; max?: number }) {
-  const [mais, setMais] = useState(false)
+  const [mais, setMais] = useState(false), limpo = useCartaoLimpo(), inteiro = useContext(Inteiro), abre = useAbre()
   if (!l.length) return <p className="bk-vazio">{vazio}</p>
+  const curta = limpo && !inteiro, v = l.slice(0, inteiro ? 200 : curta ? LINHAS_NO_CARTAO : mais ? 20 : max)
   return <>
-    <div className="bk-ce">{l.slice(0, mais ? 20 : max).map((x) => {
-      const dentro = <><span className="bk-ce-t"><b>{x.t}</b>{x.d && <em>{x.d}</em>}</span>{x.p && <span className="bk-ce-p" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.min(100, x.p[0]))}%` }} /><u style={{ left: `${Math.min(99, Math.max(0, x.p[1]))}%` }} /></span>}{x.s && <small>{x.s}</small>}</>
-      return <div key={x.k} className={'bk-ce-l ' + COR[x.e]}>{x.tocar ? <button type="button" onClick={x.tocar}>{dentro}</button> : <div>{dentro}</div>}{x.botao}</div>
+    <div className="bk-ce">{v.map((x) => {
+      const dentro = <><span className="bk-ce-t"><b>{x.t}</b>{x.d && <em>{x.d}</em>}</span>{x.p && <span className="bk-ce-p" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.min(100, x.p[0]))}%` }} /><u style={{ left: `${Math.min(99, Math.max(0, x.p[1]))}%` }} /></span>}{x.s && !curta && <small>{x.s}</small>}</>
+      const tocar = x.tocar ?? (abre && (() => abre({ v: x.d, t: x.t, s: typeof x.s === 'string' ? x.s : undefined, c: COR[x.e], q: x.q, l: x.l })))
+      return <div key={x.k} className={'bk-ce-l ' + COR[x.e]}>{tocar ? <button type="button" onClick={tocar}>{dentro}</button> : <div>{dentro}</div>}{x.botao}</div>
     })}</div>
-    {l.length > max && <button type="button" className="bk-mais" onClick={() => setMais(!mais)}>{mais ? 'Mostrar menos' : `Ver mais (${Math.min(l.length, 20) - max})`}</button>}
-    {mais && l.length > 20 && <p className="bk-dica">E mais {l.length - 20}.</p>}
+    {curta && l.length > v.length && <button type="button" className="bk-tudo" onClick={() => abre?.({ v: l.length, t: 'Ver tudo', l: l.map(emLinha) })}>Ver tudo ({l.length})</button>}
+    {!inteiro && !curta && l.length > max && <button type="button" className="bk-mais" onClick={() => setMais(!mais)}>{mais ? 'Mostrar menos' : `Ver mais (${Math.min(l.length, 20) - max})`}</button>}
+    {!inteiro && !curta && mais && l.length > 20 && <p className="bk-dica">E mais {l.length - 20}.</p>}
   </>
 }
+const texto = (x: ReactNode) => (typeof x === 'string' || typeof x === 'number' ? String(x) : undefined)
+const emLinha = (x: L): LinhaAberta => ({ t: x.t, s: texto(x.s), d: texto(x.d), c: COR[x.e], f: x.tocar, q: x.q, l: x.l })
 const doProjeto = (x: ProjetoG, ir: (h: string) => void, s?: ReactNode): L => { const z = situacaoProjeto(x); return { k: x.i.id, t: x.i.titulo, d: z.t, e: z.e, p: [x.l.feito, x.l.previsto], s: s ?? (x.i.responsavel_nome || 'sem responsável'), tocar: () => ir(rotaItem(x.i)) } }
 const piorPrimeiro = (a: ProjetoG, b: ProjetoG) => (b.l.atraso ?? 0) - (a.l.atraso ?? 0) || (b.l.previsto - b.l.feito) - (a.l.previsto - a.l.feito)
 const aberto = (x: ProjetoG) => situacaoProjeto(x).t !== 'Entregue'
@@ -58,11 +65,11 @@ const Lendo = () => <Aguarda t="Lendo a Central…" />
 
 /* ---------------- fixos ---------------- */
 function Situacao_(): Saida {
-  const g = useG(), n = contar(g.projs)
+  const g = useG(), n = contar(g.projs), dos = (e: Estado) => g.projs.filter((x) => situacaoProjeto(x).e === e).sort(piorPrimeiro).map((x) => emLinha(doProjeto(x, g.ir)))
   if (g.lendo) return { corpo: <Lendo /> }
   if (!g.projs.length) return { corpo: <Aguarda t={SEM} /> }
   return { valor: n.ritmo, alerta: n.atrasado > 0, corpo: <><p className="bk-frase">{g.frase.titulo} {n.todos === 1 ? 'É 1 projeto.' : `São ${n.todos} projetos.`}</p>
-    <Nums l={[{ v: n.ritmo, r: 'no ritmo', c: 'verde' }, { v: n.atrasando, r: 'atrasando', c: 'ouro' }, { v: n.atrasado, r: n.atrasado === 1 ? 'atrasado' : 'atrasados', c: 'verm' }]} />
+    <Nums l={[{ v: n.ritmo, r: 'no ritmo', c: 'verde', q: 'Projetos que estão onde deviam estar hoje.', l: dos('bom') }, { v: n.atrasando, r: 'atrasando', c: 'ouro', q: 'Projetos que começaram a ficar para trás do que foi planejado.', l: dos('reg') }, { v: n.atrasado, r: n.atrasado === 1 ? 'atrasado' : 'atrasados', c: 'verm', q: 'Projetos longe do que deviam ter feito até hoje, ou com o prazo vencido.', l: dos('pes') }]} />
     {g.frase.alvo && <button type="button" className="bk-link" onClick={() => g.ir(rotaItem(g.frase.alvo!.i))}>Comece por {g.frase.alvo.i.titulo}</button>}</> }
 }
 const linhaObjetivo = (o: Objetivo, ir: (h: string) => void): L => { const l = lerObjetivo(o.ps), s = situacaoGrupo(o.ps), falta = Math.ceil((o.p.prazo - Date.now()) / 864e5); return { k: o.p.id, t: o.p.objetivo, d: s.t, e: s.e, p: [l.feito, l.previsto], s: `${o.ps.length} ${o.ps.length === 1 ? 'projeto' : 'projetos'}${falta > 0 ? `, faltam ${dias(falta)}` : ', prazo passou'}`, tocar: o.ps.length ? () => ir(rotaItem([...o.ps].sort(piorPrimeiro)[0].i)) : undefined } }
@@ -112,13 +119,13 @@ function Dinheiro(): Saida {
   const l = g.arvore.map((o) => ({ o, v: soma(o.ps) })).filter((x) => x.v).sort((a, b) => b.v - a.v)
   if (g.lendo) return { corpo: <Lendo /> }
   if (!tot && !conv.length) return { corpo: <Aguarda t={g.projs.length ? 'Nenhum projeto tem valor informado ainda.' : SEM} /> }
-  return { valor: tot, corpo: <><Nums l={[{ v: tot ? reais(tot) : '—', r: 'previsto nos projetos', c: 'azul' }, { v: conv.length ? reais(falta) : '—', r: 'de convênio a liberar', c: 'ouro' }]} />
-    <Linhas vazio="" l={l.map(({ o, v }) => { const r = lerObjetivo(o.ps); return { k: o.p.id, t: o.p.objetivo, d: reais(v), s: `${r.feito}% feito`, e: situacaoGrupo(o.ps).e } })} /></> }
+  return { valor: tot, corpo: <><Nums l={[{ v: tot ? reais(tot) : '—', r: 'previsto nos projetos', c: 'azul', q: 'Soma do valor informado em cada projeto.', l: g.projs.filter((x) => x.orc).sort((a, b) => (b.orc ?? 0) - (a.orc ?? 0)).map((x) => ({ ...emLinha(doProjeto(x, g.ir)), d: reais(x.orc!) })) }, { v: conv.length ? reais(falta) : '—', r: 'de convênio a liberar', c: 'ouro', q: 'O que ainda falta entrar dos convênios ligados aos projetos.', l: conv.map((x) => ({ ...emLinha(doProjeto(x, g.ir)), d: reais(Math.max(0, (x.conv!.valor ?? 0) - (x.conv!.liberado ?? 0))) })), vazio: 'Nenhum projeto com convênio.' }]} />
+    <Linhas vazio="" l={l.map(({ o, v }) => { const r = lerObjetivo(o.ps); return { k: o.p.id, t: o.p.objetivo, d: reais(v), s: `${r.feito}% feito`, e: situacaoGrupo(o.ps).e, q: 'Soma do valor dos projetos desta meta.', l: o.ps.map((x) => ({ ...emLinha(doProjeto(x, g.ir)), d: x.orc ? reais(x.orc) : 'sem valor' })) } })} /></> }
 }
 function Promessas(): Saida {
   const g = useG(), no = useNo<Record<string, Omit<Promessa, 'id'>>>('promessas')
   const l = Object.entries(no ?? {}).filter(([, p]) => p && !p.tirada_em).map(([id, p]) => { const x = { ...p, id }; return { x, r: lerPromessa(x, g.projs) } }).sort((a, b) => (a.r.pct ?? -1) - (b.r.pct ?? -1))
-  return { corpo: g.lendo || no === undefined ? <Lendo /> : <Linhas vazio="Nenhuma promessa cadastrada. Elas são cadastradas na Central, em Relatórios." l={l.map(({ x, r }) => ({ k: x.id, t: x.texto, d: r.pct != null ? `${r.pct}% entregue` : 'sem projeto', s: x.fonte, e: r.pct == null || r.pct < 35 ? 'pes' : r.pct < 70 ? 'reg' : 'bom', p: r.pct != null ? [r.pct, 100] : undefined }))} /> }
+  return { corpo: g.lendo || no === undefined ? <Lendo /> : <Linhas vazio="Nenhuma promessa cadastrada. Elas são cadastradas na Central, em Relatórios." l={l.map(({ x, r }) => ({ k: x.id, t: x.texto, d: r.pct != null ? `${r.pct}% entregue` : 'sem projeto', s: x.fonte, e: r.pct == null || r.pct < 35 ? 'pes' : r.pct < 70 ? 'reg' : 'bom', p: r.pct != null ? [r.pct, 100] : undefined, q: r.pct != null ? 'Quanto já foi entregue pelos projetos ligados a esta promessa.' : 'Nenhum projeto está ligado a esta promessa.' }))} /> }
 }
 function Pauta(): Saida {
   const g = useG(), d0 = new Date().setHours(0, 0, 0, 0), rs = g.reunioes.filter(ehMonitoramento)
@@ -141,7 +148,7 @@ function UmObjetivo(id: string): Saida {
   if (g.lendo) return { corpo: <Lendo /> }
   if (!o) return { corpo: <Sumiu t="Esta meta não está mais na Central." /> }
   const l = lerObjetivo(o.ps), s = situacaoGrupo(o.ps), falta = Math.ceil((o.p.prazo - Date.now()) / 864e5)
-  return { valor: l.feito, alerta: s.e === 'pes', corpo: <><Nums l={[{ v: `${l.feito}%`, r: 'feito', c: COR[s.e] }, { v: `${l.previsto}%`, r: 'devia estar' }, { v: Math.max(0, falta), r: falta === 1 ? 'dia para o prazo' : 'dias para o prazo' }]} />
+  return { valor: l.feito, alerta: s.e === 'pes', corpo: <><Nums l={[{ v: `${l.feito}%`, r: 'feito', c: COR[s.e], q: 'Quanto os projetos desta meta já andaram.' }, { v: `${l.previsto}%`, r: 'devia estar', q: 'Onde a meta devia estar hoje, pelo prazo combinado.' }, { v: Math.max(0, falta), r: falta === 1 ? 'dia para o prazo' : 'dias para o prazo', q: `O prazo é ${dia(o.p.prazo)}.` }]} />
     <Linhas vazio="Ainda não há projetos nesta meta." l={[...o.ps].sort(piorPrimeiro).map((x) => doProjeto(x, g.ir))} /></> }
 }
 function UmProjeto(id: string): Saida {
@@ -157,14 +164,14 @@ function UmaMeta(id: string): Saida {
   if (g.metas === undefined || !i) return { corpo: <Lendo /> }
   if (!m) return { corpo: <Sumiu t="Esta meta foi tirada." /> }
   const c = contaMeta(m, i.atual, i.sentido), e = DO_SIT[c.sit]
-  return { valor: i.atual ?? undefined, alerta: c.sit === 'atras', corpo: <><Nums l={[{ v: i.atual != null ? fmt(i, i.atual) : '—', r: 'hoje', c: COR[e] }, { v: fmt(i, m.meta), r: `meta até ${m.ate}` }]} />
+  return { valor: i.atual ?? undefined, alerta: c.sit === 'atras', corpo: <><Nums l={[{ v: i.atual != null ? fmt(i, i.atual) : '—', r: 'hoje', c: COR[e], q: fraseMeta(i, m) }, { v: fmt(i, m.meta), r: `meta até ${m.ate}`, q: fraseMeta(i, m) }]} />
     <Linhas vazio="" l={[{ k: id, t: SIT[c.sit], s: fraseMeta(i, m), e, p: [c.p * 100, c.tempo * 100], tocar: () => g.ir('#dados/' + i.painel) }]} /></> }
 }
 function UmAcompanhado(id: string): Saida {
   const { central } = useMeuPainel(), { ir } = useBanco(), c = central?.[id]
   if (!c) return { corpo: <Sumiu t="Você não acompanha mais este número." /> }
   const e = c.ultimo?.e ?? 'reg', mudou = mudouDesdeVisto(c), ps = (c.pontos ?? []).map((p) => p.v), ant = ps.length > 1 ? ps[ps.length - 2] : undefined
-  return { valor: c.ultimo?.v ?? undefined, anterior: ant, serie: ps.slice(-24), alerta: e === 'pes', corpo: <><Nums l={[{ v: c.ultimo?.txt ?? '—', r: NOME_ESTADO[e], c: COR[e] }]} />
+  return { valor: c.ultimo?.v ?? undefined, anterior: ant, serie: ps.slice(-24), alerta: e === 'pes', corpo: <><Nums l={[{ v: c.ultimo?.txt ?? '—', r: NOME_ESTADO[e], c: COR[e], q: `${c.nome}. ${c.origem}${c.ultimo ? `, lido em ${dia(c.ultimo.em)}` : ''}.` }]} />
     <Linhas vazio="" l={[{ k: c.id, t: mudou ? `Mudou: era ${c.visto?.txt}` : 'Sem mudança desde a última vez que você viu', s: `${c.origem}${c.ultimo ? ` · ${dia(c.ultimo.em)}` : ''}`, e, tocar: () => ir(origem(c)), botao: mudou ? <Ciente c={c} /> : undefined }]} /></> }
 }
 
