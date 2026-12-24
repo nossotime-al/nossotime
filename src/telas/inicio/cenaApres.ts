@@ -6,7 +6,7 @@ import type { LayoutApres } from '../../lib/layoutInicio'
 import type { Fita } from './fitas'
 import { porOnde } from './fitas'
 import { peloCaminho } from './cenaDados'
-import { mix } from './cenaPalco'
+import { mix, N } from './cenaPalco'
 
 export type VistaApres = Exclude<LayoutApres, 'padrao'>
 export type TomApres = '' | 'ruim' | 'atencao' | 'bom'
@@ -33,6 +33,33 @@ export function posesApres(v: VistaApres, tons: TomApres[], k: number, a: { W: n
     const passa = (x0: number, x1: number, l: number, o: number) => peloCaminho(Array.from({ length: 12 }, (_, i) => { const x = mix(x0, x1, i / 11); return [x, onda(x)] as [number, number] }), l, o)
     const paradas = tons.map((_, i) => { const x = n > 1 ? mix(W * 0.06, W * 0.94, i / (n - 1)) : ate, l = Math.min(44 * u, (W * 0.88) / Math.max(1, n)); return { i, x: x - l / 2, y: onda(x) - 22 * u, w: l, h: 44 * u, px: x, py: onda(x) } })
     return { caixa: { x: W * 0.07, y: topo, w: W * 0.86, h: piso - topo - 84 * u }, paradas, fitas: [...(k < n - 1 ? [{ id: 'falta', cor, pts: passa(ate, W + 40, 10 * u, 0.3) }] : []), { id: 'feito', cor, pts: passa(-40, ate, 26 * u, 1) }] }
+  }
+  if (v === 'origem') {
+    // os assuntos à esquerda, cada um numa caixa; as fitas saem deles e chegam no de agora
+    const cabem = Math.min(n - 1, Math.max(1, Math.floor((piso - topo) / (76 * u)))), outros = tons.map((_, i) => i).filter((i) => i !== k), de = Math.max(0, Math.min(outros.length - cabem, k - Math.floor(cabem / 2))), lado = n > 1 ? outros.slice(de, de + cabem) : []
+    const x = lado.length ? W * 0.41 : m, passo = Math.min(104 * u, (piso - topo) / Math.max(1, lado.length)), y0 = topo + (piso - topo - passo * lado.length) / 2, meio = (topo + piso) / 2
+    const paradas = lado.map((i, j) => ({ i, x: m, y: y0 + passo * j + 5 * u, w: W * 0.24, h: passo - 10 * u, px: m + W * 0.24, py: y0 + passo * (j + 0.5) }))
+    return { caixa: { x, y: topo, w: W - x - m, h: piso - topo }, paradas, fitas: paradas.map((p, j) => { const yc = meio + (j - (paradas.length - 1) / 2) * 15 * u; return { id: 'l' + p.i, cor: String(p.i), pts: porOnde([[p.px, p.py, 12 * u, 1], [p.px + 22 * u, p.py, 12 * u, 1], [x - 44 * u, yc, 12 * u, 1], [x - 26 * u, yc, 12 * u, 1]]) } }) }
+  }
+  if (v === 'mural') {
+    // o assunto de agora num painel cheio; todos os outros encaixados ao lado, sem sobrar buraco
+    const alto = piso - topo, vao = 12 * u, r = Math.max(1, Math.floor(alto / (104 * u))), c = n > r ? 2 : 1, cabem = r * c, de = Math.floor(k / cabem) * cabem, lado = n > 1 ? tons.map((_, i) => i).slice(de, de + cabem) : []
+    const w = lado.length ? W * (c > 1 ? 0.56 : 0.66) : W - 2 * m, x0 = m + w + vao, lr = W - m - x0, lin = Math.ceil(lado.length / c), h = (alto - vao * (lin - 1)) / Math.max(1, lin)
+    return { caixa: { x: m, y: topo, w, h: alto }, fitas: [], paradas: lado.map((i, j) => { const l = Math.floor(j / c), q = l === lin - 1 ? lado.length - c * (lin - 1) : c, cw = (lr - vao * (q - 1)) / q, x = x0 + (j % c) * (cw + vao), y = topo + l * (h + vao); return { i, x, y, w: cw, h, px: x, py: y } }) }
+  }
+  if (v === 'orbita') {
+    // um grande anel na beira da tela: os assuntos giram por ele, e o de agora fica sempre no meio
+    const alto = piso - topo, meio = (topo + piso) / 2, R = alto * 0.62, cx = -R * 0.42, passo = 0.31, xx = (t: number) => cx + Math.cos(t) * R, yy = (t: number) => meio + Math.sin(t) * R, l = 210 * u
+    const quais = tons.map((_, i) => i).filter((i) => Math.abs(i - k) * passo < 0.85), ang = (i: number) => (i - k) * passo, x = xx(0) + l + 74 * u
+    const arco = (id: string, c: string, t0: number, t1: number, e: number, o: number): Fita => ({ id, cor: c, pts: Array.from({ length: N }, (_, j) => { const t = mix(t0, t1, j / (N - 1)); return [xx(t), yy(t), e, o] }) })
+    return { caixa: { x, y: topo, w: W - x - m, h: alto }, paradas: quais.map((i) => { const t = ang(i), h = Math.min(76 * u, R * passo * 0.92); return { i, x: xx(t) + 24 * u, y: yy(t) - h / 2, w: l, h, px: xx(t), py: yy(t) } }),
+      fitas: [...(k < n - 1 ? [arco('falta', cor, 0, Math.min(1.5, (n - 1 - k) * passo), 12 * u, 0.4)] : []), ...(k > 0 ? [arco('foi', cor, -Math.min(1.5, k * passo), 0, 26 * u, 1)] : [arco('foi', cor, -0.02, 0, 26 * u, 1)])] }
+  }
+  if (v === 'degraus') {
+    // a reunião sobe: um degrau por assunto, até o último, no alto
+    const alto = (piso - topo) * 0.34, cabem = Math.min(n, Math.max(1, Math.floor((W - 2 * m) / (170 * u)))), de = Math.max(0, Math.min(n - cabem, k - Math.floor(cabem / 2))), w = (W - 2 * m) / cabem, sobe = cabem > 1 ? (alto - 84 * u) / (cabem - 1) : 0
+    const paradas = tons.map((_, i) => i).slice(de, de + cabem).map((i, j) => { const x = m + w * j, y = piso - 84 * u - sobe * j; return { i, x, y, w, h: piso - y, px: x, py: y } })
+    return { caixa: { x: m, y: topo, w: W - 2 * m, h: piso - alto - topo - 14 * u }, paradas, fitas: paradas.map((p) => ({ id: 'd' + p.i, cor: String(p.i), pts: porOnde([[p.x, p.y, 13 * u, p.i <= k ? 1 : 0.45], [p.x + w / 2, p.y, 13 * u, p.i <= k ? 1 : 0.45], [p.x + w, p.y, 13 * u, p.i <= k ? 1 : 0.45]]) })) }
   }
   // O caminho: cada assunto é uma parada; a de agora fica sempre no mesmo lugar e a estrada é que anda
   const alto = Math.min(230 * u, (piso - topo) * 0.36), base = piso - alto, passo = Math.max(230 * u, W * 0.21), x0 = W * 0.17

@@ -4,9 +4,10 @@ import { escolherLayoutDados, LAYOUTS_DADOS, type LayoutDados } from '../../lib/
 import { acharNumero, lerLinha, type Leitura, type NumeroLido } from '../../lib/leituraDado'
 import { numerosDaPagina, type NumeroDaPagina } from '../../lib/numerosDaPagina'
 import { mostrar, rotulo } from '../LeituraDado'
-import { casosNoPente, porTela, posesHistoria, posesNascente, posesNumeros, posesPente, type CenaDado, type VistaDados } from './cenaDados'
+import { casosNoPente, porTela, posesDegraus, posesHistoria, posesMuralDados, posesNascente, posesNumeros, posesOrbita, posesOrigem, posesPente, type CenaDado, type VistaDados } from './cenaDados'
 import { criarFitas, type Fitas } from './fitas'
 import { EscolherLayout, porCima } from './Inicio'
+import { MINIS } from './minis'
 import './inicio.css'
 import './cena-dados.css'
 
@@ -20,7 +21,11 @@ export type ItemCena = Pick<NumeroDaPagina, 'k' | 'nome' | 'valor' | 'detalhe' |
 export const MINI: Record<LayoutDados, ReactNode> = {
   nascente: <><path d="M0 38H42C60 38 56 14 74 14M0 42H42C60 42 58 32 74 32M0 46H42C60 46 56 50 74 50" className="z g" /><rect x="8" y="14" width="32" height="17" rx="4" className="cc" /><rect x="79" y="10" width="21" height="8" rx="3" className="tc" /><rect x="79" y="28" width="21" height="8" rx="3" className="tc" /><rect x="79" y="46" width="21" height="8" rx="3" className="tc" /></>,
   historia: <><path d="M10 52C28 50 30 38 46 40S70 30 98 22" className="z g" /><rect x="8" y="8" width="38" height="16" rx="4" className="cc" /><rect x="54" y="11" width="28" height="5" rx="2.5" className="tc" /></>,
-  numeros: <><path d="M0 28H98M0 56H98" className="z g" />{[8, 41, 74].flatMap((x) => [10, 38].map((y) => <rect key={x + '-' + y} x={x} y={y} width="26" height="13" rx="3.5" className="cc" />))}</>,
+  numeros: MINIS.numeros,
+  origem: MINIS.origem,
+  mural: MINIS.mural,
+  orbita: MINIS.orbita,
+  degraus: MINIS.degraus,
   pagina: <><rect x="8" y="8" width="92" height="12" rx="3.5" className="cc" /><path d="M8 30H100M8 40H100M8 50H76" className="l" /></>,
 }
 export function BotaoLayoutDados({ layout }: { layout: LayoutDados }) {
@@ -74,8 +79,8 @@ export function AlertasDaCena({ children }: { children: ReactNode }) {
   </>
 }
 
-export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, coberta, regua = 'meta', focarEm, aoFocar }: {
-  vista: VistaDados; itens: ItemCena[]; /** a página: trocou, volta ao primeiro número */ chave: string; /** frase do alto */ titulo?: string
+export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, coberta, regua = 'meta', focarEm, aoFocar, alto: noAlto }: {
+  /** página 1: a linha do alto, com as páginas e os botões */ alto?: ReactNode; vista: VistaDados; itens: ItemCena[]; /** a página: trocou, volta ao primeiro número */ chave: string; /** frase do alto */ titulo?: string
   agir: (i: ItemCena) => void; /** botões ao lado do principal */ extra?: (i: ItemCena) => ReactNode; /** embaixo da cena */ pe?: ReactNode; /** a página está aberta por cima */ coberta?: boolean; /** nome da linha tracejada da História */ regua?: string; /** caso aberto ao lado: a cena acompanha */ focarEm?: string; /** o número que está em destaque agora */ aoFocar?: (k: string) => void
 }) {
   const raiz = useRef<HTMLDivElement>(null), fitas = useRef<Fitas | null>(null)
@@ -106,17 +111,19 @@ export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, cobert
   const cena = useMemo((): CenaDado => {
     if (!n) return { lugares: [], fitas: [], pontos: [] }
     if (vista === 'pente') return posesPente(valores, itens.map((i) => i.peso ?? 0), tela * cabem, a)
-    return vista === 'nascente' ? posesNascente(valores, foco, a) : vista === 'numeros' ? posesNumeros(valores, tela * cabem, a) : posesHistoria(valores, foco, a, serie?.map((s) => s.v), lido?.prev?.v, lido?.meta)
+    const P = { nascente: posesNascente, origem: posesOrigem, mural: posesMuralDados, orbita: posesOrbita, degraus: posesDegraus }
+    return vista in P ? P[vista as keyof typeof P](valores, foco, a) : vista === 'numeros' ? posesNumeros(valores, tela * cabem, a) : posesHistoria(valores, foco, a, serie?.map((s) => s.v), lido?.prev?.v, lido?.meta)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vista, valores, foco, tela, cabem, tam, area, u, lido])
   useEffect(() => { const c = criarFitas(raiz.current!); fitas.current = c; return () => { c.fim(); fitas.current = null } }, [])
   // a fita de cada número tem o nome dele: ao trocar de layout ou de número, é a mesma fita que anda
   useEffect(() => { fitas.current?.ir(cena.fitas.map((f) => ({ ...f, id: itens[Number(f.id)]?.k ?? f.id })), tam.w, tam.alto) }, [cena])
   // quem sai some onde estava, e quem entra aparece já no lugar (ninguém atravessa a tela)
+  const cheias = vista === 'origem' || vista === 'mural' || vista === 'degraus' // o lugar inteiro é uma caixa
   const antes = useRef(new Map<string, CSSProperties>()), visiveis = useRef(new Set<string>())
   useEffect(() => { visiveis.current = new Set(cena.lugares.map((l) => itens[l.i]?.k)) }, [cena])
   const estiloDe = (k: string, l?: (typeof cena.lugares)[number]) => {
-    if (l) antes.current.set(k, { transform: `translate(${Math.round(l.x)}px, ${Math.round(l.y)}px)`, width: l.w, '--f': `${l.f}px`, '--fn': `${l.fn}px`, '--g': `${l.g}px` } as CSSProperties)
+    if (l) antes.current.set(k, { transform: `translate(${Math.round(l.x)}px, ${Math.round(l.y)}px)`, width: l.w, '--f': `${l.f}px`, '--fn': `${l.fn}px`, '--g': `${l.g}px`, ...(cheias ? { height: Math.round(l.h) } : {}), ...(l.nl ? { '--nl': l.nl } : {}), ...(l.pl ? { '--pl': l.pl } : {}) } as CSSProperties)
     return antes.current.get(k)
   }
   const andar = (d: number) => { if (!n) return; const p = vista === 'numeros' || fixo ? fixo + ((tela + d + telas) % telas) * cabem : (foco + d + n) % n; setFoco({ chave, k: itens[p].k }) }
@@ -130,15 +137,16 @@ export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, cobert
   const onde = new Map(cena.lugares.map((l) => [l.i, l])), atual = itens[foco], passa = vista === 'numeros' || fixo ? telas > 1 : n > 1
   const frase = (i: ItemCena) => i.lido?.frase || i.detalhe
   return (
-    <div ref={raiz} className={'ini cd cd-' + vista} style={{ height: tam.alto, '--u': u } as CSSProperties} inert={coberta}>
+    <div ref={raiz} className={'ini cd cd-' + vista + (noAlto ? ' cd-com-alto' : '')} style={{ height: tam.alto, '--u': u } as CSSProperties} inert={coberta}>
       <canvas className="ini-brilho" aria-hidden="true" /><canvas className="ini-fitas" aria-hidden="true" /><canvas className="ini-luz" aria-hidden="true" />
       {itens.map((x, i) => <i key={x.k} data-corfita={i} className={`ini-cor cd-c${i % 4} cd-${x.tom || 'neutro'}`} aria-hidden="true" />)}
       {cena.dentes && <i className="cd-dentes" aria-hidden="true" style={{ left: cena.dentes.x, width: cena.dentes.w, top: cena.dentes.y1, height: cena.dentes.y2 - cena.dentes.y1 }} />}
+      {noAlto}
       {titulo && <h1 className="cd-titulo">{titulo}</h1>}
       {itens.map((x, i) => {
         const l = onde.get(i), noFoco = l?.papel === 'foco', curta = l?.papel === 'celula' ? x.detalhe : ''
         return (
-          <div key={x.k} className={`cd-n cd-${x.tom || 'neutro'} ${l ? 'cd-p-' + l.papel + (visiveis.current.has(x.k) ? '' : ' cd-novo') : 'cd-some'}`} inert={!l} style={estiloDe(x.k, l)}>
+          <div key={x.k} className={`cd-n cd-${x.tom || 'neutro'} ${l ? 'cd-p-' + l.papel + (l.dir ? ' cd-dir' : '') + (visiveis.current.has(x.k) ? '' : ' cd-novo') : 'cd-some'}`} inert={!l} style={estiloDe(x.k, l)}>
             <button type="button" className="cd-b" title={x.nome} onClick={() => (noFoco || vista === 'numeros' || fixo ? agir(x) : setFoco({ chave, k: x.k }))}>
               <strong data-seta={x.seta || undefined}>{x.valor || '·'}</strong><b>{x.nome}</b>{curta && <small>{curta}</small>}
             </button>

@@ -6,7 +6,7 @@ import type { LayoutPaginas } from '../../lib/layoutInicio'
 
 export type VistaPalco = Exclude<LayoutPaginas, 'cartoes'>
 /** centro (x, y), tamanho, giro para o lado, opacidade, altura do cartão (0 = a natural) */
-export type Pose = { x: number; y: number; s: number; giro: number; o: number; alt: number; z: number }
+export type Pose = { x: number; y: number; s: number; giro: number; o: number; alt: number; z: number; /** responde ao toque mesmo sem ser o da vez */ perto?: boolean }
 export type BlocoMedido = { id: string; /** altura natural do cartão, na largura LARGURA */ h: number }
 export type Area = { W: number; H: number; u: number; /** onde os blocos podem ficar */ topo: number; piso: number }
 export const LARGURA = 460
@@ -67,6 +67,40 @@ export function posesIndice(l: BlocoMedido[], foco: number, a: Area): Pose[] {
   })
 }
 
+const some = (x: number, y: number, s: number): Pose => ({ x, y, s, giro: 0, o: 0, alt: 0, z: 1 })
+/** Origem: os outros, pequenos, de um lado; todos ligados ao bloco grande do outro. */
+export function posesOrigemB(l: BlocoMedido[], foco: number, a: Area): Pose[] {
+  const alto = a.piso - a.topo, y = (a.topo + a.piso) / 2, n = l.length, estreito = a.W < 1150 * a.u, k = Math.min(estreito ? 5 : 8, n - 1), c = k > 3 && !estreito ? 2 : 1, r = Math.ceil(k / c), sp = 0.5 * a.u, wp = LARGURA * sp, vao = 14 * a.u, hp = Math.min(230 * a.u, (alto - vao * (r - 1)) / Math.max(1, r))
+  const esq = k ? 40 * a.u + c * (wp + vao) + 110 * a.u : 40 * a.u, larg = a.W - esq - 40 * a.u
+  return l.map((b, i) => {
+    if (i === foco) { const s = lim(Math.min(alto / b.h, larg / LARGURA), 0.98 * a.u, 1.75 * a.u); return { x: esq + larg / 2, y, s, giro: 0, o: 1, alt: cabe(b.h, s, alto), z: 50 } }
+    const j = (i - foco - 1 + n) % n; if (j >= k) return some(40 * a.u + wp / 2, y, sp)
+    const q = j % c, lin = Math.floor(j / c), naCol = Math.ceil((k - q) / c), y0 = y - (naCol * hp + (naCol - 1) * vao) / 2
+    return { x: 40 * a.u + wp / 2 + q * (wp + vao), y: y0 + lin * (hp + vao) + hp / 2, s: sp, giro: 0, o: 1, alt: Math.floor(hp / sp), z: 10 }
+  })
+}
+/** Órbita: um no centro e os outros em volta, presos ao mesmo anel. */
+export function posesOrbitaB(l: BlocoMedido[], foco: number, a: Area): Pose[] {
+  const alto = a.piso - a.topo, y = (a.topo + a.piso) / 2, n = l.length, k = Math.min(6, n - 1), dir = Math.ceil(k / 2), sp = (a.W < 1150 * a.u ? 0.4 : 0.52) * a.u, wp = LARGURA * sp, vao = 26 * a.u
+  return l.map((b, i) => {
+    if (i === foco) { const s = lim(Math.min(alto / b.h, (a.W - 2 * wp - 200 * a.u) / LARGURA), 0.8 * a.u, 1.5 * a.u); return { x: a.W / 2, y, s, giro: 0, o: 1, alt: cabe(b.h, s, alto), z: 50 } }
+    const j = (i - foco - 1 + n) % n; if (j >= k) return some(a.W / 2, y, sp)
+    const naDir = j < dir, q = naDir ? dir : k - dir, p = naDir ? j : q - 1 - (j - dir), hp = Math.min(200 * a.u, (alto - vao * (q - 1)) / q), t = (p - (q - 1) / 2) * (hp + vao)
+    // o do meio fica mais para fora: a volta do anel
+    const fora = (1 - Math.abs(t) / (alto * 0.9)) * 26 * a.u, x = a.W / 2 + (naDir ? 1 : -1) * (a.W / 2 - 66 * a.u - wp / 2 + fora)
+    return { x, y: y + t, s: sp, giro: 0, o: 1, alt: Math.floor(hp / sp), z: 10 }
+  })
+}
+/** Degraus: um no alto, inteiro, e os outros descendo até o chão. */
+export function posesDegrausB(l: BlocoMedido[], foco: number, a: Area): Pose[] {
+  const alto = a.piso - a.topo, n = l.length, sp = 0.6 * a.u, wp = LARGURA * sp, L = a.W - 80 * a.u, k = Math.min(n - 1, Math.max(0, Math.floor((L - 470 * a.u) / wp)), 5), wf = Math.min(L - k * wp, LARGURA * 1.75 * a.u), cai = k ? Math.min((alto * 0.5) / k, 96 * a.u) : 0, x0 = (a.W - wf - k * wp) / 2
+  return l.map((b, i) => {
+    if (i === foco) { const s = wf / LARGURA; return { x: x0 + wf / 2, y: (a.topo + a.piso) / 2, s, giro: 0, o: 1, alt: Math.floor(alto / s), z: 50 } }
+    const j = (i - foco - 1 + n) % n, h = alto - cai * (j + 1); if (j >= k) return some(a.W + wp, a.piso - 60, sp)
+    return { x: x0 + wf + wp * (j + 0.5), y: a.piso - h / 2, s: sp, giro: 0, o: 1, alt: Math.floor(h / sp), z: 10 }
+  })
+}
+
 export type Ponto = [x: number, y: number, larg: number, o: number]
 export const N = 44
 /** Uma fita: k é o tamanho do desenho (o brilho é feito pequeno e borrado) */
@@ -124,6 +158,21 @@ export function criarCenaPalco(raiz: HTMLElement): CenaPalco {
       // corre por trás dos blocos, de um lado ao outro, e entra no seu
       const y0 = mix(a.topo, a.piso, (i + 0.5) / ids.length), g = 13 * a.u
       return Array.from({ length: N }, (_, j) => { const t = j / (N - 1), x = mix(-20, a.W + 20, t), d = lim(1 - Math.abs(x - p.x) / (a.W * 0.3)); return [x, mix(y0, p.y, d * d * (3 - 2 * d)), g, 0.95] as Ponto })
+    }
+    if (vista === 'degraus') {
+      // a borda de cima de cada bloco: a escada
+      const w = (LARGURA * p.s) / 2, t = p.y - ((p.alt || hs[i]) * p.s) / 2
+      return Array.from({ length: N }, (_, j) => [mix(p.x - w, p.x + w, j / (N - 1)), t, 13 * a.u, p.o] as Ponto)
+    }
+    if (vista === 'origem') {
+      const f = alvo!.poses[foco], w = (LARGURA * p.s) / 2, hf = f ? ((f.alt || hs[foco]) * f.s) / 2 : 0, fx = f ? f.x - (LARGURA * f.s) / 2 + 10 : a.W / 2, y1 = f ? f.y + lim((p.y - f.y) * 0.5, -hf * 0.8, hf * 0.8) : p.y
+      if (no) return Array.from({ length: N }, (_, j) => [mix(fx - 4, fx, j / (N - 1)), mix(p.y - hf + 18 * a.u, p.y + hf - 18 * a.u, j / (N - 1)), 14 * a.u, 1] as Ponto)
+      return Array.from({ length: N }, (_, j) => { const t = j / (N - 1), k = t * t * (3 - 2 * t); return [mix(p.x + w - 8, fx, t), mix(p.y, y1, k), 13 * a.u, p.o] as Ponto })
+    }
+    if (vista === 'orbita') {
+      // um anel só, por trás de todos, com um pedaço para cada bloco
+      const ao = ids.length < 2 ? 0 : (i - foco + ids.length) % ids.length, q = Math.max(1, ids.length), rx = a.W / 2 - 150 * a.u, ry = (a.piso - a.topo) * 0.47, t0 = -Math.PI / 2 + (2 * Math.PI * (ao - 0.5)) / q
+      return Array.from({ length: N }, (_, j) => { const t = t0 + ((2 * Math.PI) / q) * mix(0.02, 0.98, j / (N - 1)); return [a.W / 2 + Math.cos(t) * rx, (a.topo + a.piso) / 2 + Math.sin(t) * ry, 14 * a.u, 1] as Ponto })
     }
     const n = nomes[i] ?? { x: a.W * 0.3, y: a.H / 2 }, foc = alvo!.poses[foco], bx = foc ? foc.x - (LARGURA * foc.s) / 2 + 12 : a.W * 0.45
     // anda reto até passar do nome mais comprido e só então faz a curva: a fita nunca risca um nome

@@ -7,11 +7,13 @@ import { useEffect, useState } from 'react'
 /** Os layouts são da tela grande. No celular, também deitado, cada página é a de sempre (dono 24/12 10h43: "não muda nada, não se altera nada"). */
 export const telaDeCelular = () => typeof window !== 'undefined' && (window.innerWidth < 700 || (Boolean(window.matchMedia?.('(pointer: coarse)').matches) && Math.min(window.innerWidth, window.innerHeight) < 500))
 
-export type LayoutInicio = 'estrada' | 'origem' | 'um' | 'palco' | 'mural' | 'indice' | 'cartoes'
+export type LayoutInicio = 'estrada' | 'origem' | 'um' | 'orbita' | 'degraus' | 'palco' | 'mural' | 'indice' | 'cartoes'
 export const LAYOUTS_INICIO: { id: LayoutInicio; nome: string; dica: string }[] = [
   { id: 'estrada', nome: 'Estrada', dica: 'O tempo vem na sua direção' },
   { id: 'origem', nome: 'Origem', dica: 'De onde vem cada atraso' },
   { id: 'um', nome: 'Um por vez', dica: 'Só o que decidir agora' },
+  { id: 'orbita', nome: 'Órbita', dica: 'O comando de agora no centro, os outros em volta' },
+  { id: 'degraus', nome: 'Degraus', dica: 'O que venceu primeiro no degrau mais alto' },
   { id: 'palco', nome: 'Palco', dica: 'Um bloco seu no centro, os outros em volta' },
   { id: 'mural', nome: 'Mural', dica: 'Todos os seus blocos de uma vez' },
   { id: 'indice', nome: 'Índice', dica: 'Os nomes de um lado, o bloco grande do outro' },
@@ -19,6 +21,8 @@ export const LAYOUTS_INICIO: { id: LayoutInicio; nome: string; dica: string }[] 
 ]
 /** Layouts da página 1 que mostram os blocos da pessoa (os mesmos dos Cartões), só no computador. */
 export const comBlocos = (l: LayoutInicio): l is 'palco' | 'mural' | 'indice' => l === 'palco' || l === 'mural' || l === 'indice'
+/** Layouts da página 1 em que cada comando é um número da cena, como nos dados públicos. */
+export const comNumeros = (l: LayoutInicio): l is 'orbita' | 'degraus' => l === 'orbita' || l === 'degraus'
 export const LAYOUT_PADRAO: LayoutInicio = 'estrada'
 const CHAVE = 'nt-layout-inicio'
 
@@ -36,11 +40,14 @@ export function useLayoutInicio(): LayoutInicio {
 }
 
 /* Páginas 2 e 3: os blocos que a própria pessoa escolheu, na mesma pegada. Cartões também é o painel de antes. */
-export type LayoutPaginas = 'palco' | 'mural' | 'indice' | 'cartoes'
+export type LayoutPaginas = 'palco' | 'mural' | 'indice' | 'origem' | 'orbita' | 'degraus' | 'cartoes'
 export const LAYOUTS_PAGINAS: { id: LayoutPaginas; nome: string; dica: string }[] = [
   { id: 'palco', nome: 'Palco', dica: 'Um bloco no centro, os outros em volta' },
   { id: 'mural', nome: 'Mural', dica: 'Todos de uma vez, sem rolar' },
   { id: 'indice', nome: 'Índice', dica: 'Os nomes de um lado, o bloco grande do outro' },
+  { id: 'origem', nome: 'Origem', dica: 'Todos de um lado, ligados ao bloco grande' },
+  { id: 'orbita', nome: 'Órbita', dica: 'Um no centro, os outros girando em volta' },
+  { id: 'degraus', nome: 'Degraus', dica: 'Um no alto, os outros descendo' },
   { id: 'cartoes', nome: 'Cartões', dica: 'As três colunas, para arrumar os blocos' },
 ]
 export const LAYOUT_PAGINAS_PADRAO: LayoutPaginas = 'palco'
@@ -60,11 +67,15 @@ export function useLayoutPaginas(): LayoutPaginas {
 }
 
 /* Dados públicos: o número em cena. Página é a tela de antes, inteira; ela também abre ao lado, por cima da cena. */
-export type LayoutDados = 'nascente' | 'historia' | 'numeros' | 'pagina'
+export type LayoutDados = 'nascente' | 'historia' | 'numeros' | 'origem' | 'mural' | 'orbita' | 'degraus' | 'pagina'
 export const LAYOUTS_DADOS: { id: LayoutDados; nome: string; dica: string }[] = [
   { id: 'nascente', nome: 'Nascente', dica: 'O número principal e o que sai dele' },
   { id: 'historia', nome: 'História', dica: 'Um número por vez, com o caminho dele' },
   { id: 'numeros', nome: 'Números', dica: 'Todos os números grandes, lado a lado' },
+  { id: 'origem', nome: 'Origem', dica: 'Todos ligados ao principal' },
+  { id: 'mural', nome: 'Mural', dica: 'A parede inteira em painéis' },
+  { id: 'orbita', nome: 'Órbita', dica: 'O principal no centro, os outros em volta' },
+  { id: 'degraus', nome: 'Degraus', dica: 'O principal no alto, os outros descendo' },
   { id: 'pagina', nome: 'Página', dica: 'Tudo escrito, com tabelas e gráficos' },
 ]
 export const LAYOUT_DADOS_PADRAO: LayoutDados = 'nascente'
@@ -84,11 +95,15 @@ export function useLayoutDados(): LayoutDados {
 }
 
 /* Pente-fino: o dinheiro passa pelo pente e o que ele segura aparece. Painel é a tela de antes, inteira. */
-export type LayoutPente = 'pente' | 'historia' | 'numeros' | 'pagina'
+export type LayoutPente = 'pente' | 'historia' | 'numeros' | 'origem' | 'mural' | 'orbita' | 'degraus' | 'pagina'
 export const LAYOUTS_PENTE: { id: LayoutPente; nome: string; dica: string }[] = [
   { id: 'pente', nome: 'O pente', dica: 'O dinheiro passa e os casos aparecem' },
   { id: 'historia', nome: 'Caso a caso', dica: 'Um por vez, com o mês a mês dele' },
   { id: 'numeros', nome: 'Valores', dica: 'Todos os valores grandes, lado a lado' },
+  { id: 'origem', nome: 'Origem', dica: 'Cada caso ligado ao total' },
+  { id: 'mural', nome: 'Mural', dica: 'A parede inteira em painéis' },
+  { id: 'orbita', nome: 'Órbita', dica: 'O maior no centro, os outros em volta' },
+  { id: 'degraus', nome: 'Degraus', dica: 'O maior no alto, os outros descendo' },
   { id: 'pagina', nome: 'Painel', dica: 'Listas, busca, período e filtros' },
 ]
 export const LAYOUT_PENTE_PADRAO: LayoutPente = 'pente'
@@ -108,12 +123,16 @@ export function useLayoutPente(): LayoutPente {
 }
 
 /* Apresentações de reunião: o padrão de sempre continua sendo o padrão (dono 23/12 23h41); os outros são escolha. */
-export type LayoutApres = 'padrao' | 'caminho' | 'parede' | 'manchete'
+export type LayoutApres = 'padrao' | 'caminho' | 'parede' | 'manchete' | 'origem' | 'mural' | 'orbita' | 'degraus'
 export const LAYOUTS_APRES: { id: LayoutApres; nome: string; dica: string }[] = [
   { id: 'padrao', nome: 'De sempre', dica: 'A apresentação que você já conhece' },
   { id: 'caminho', nome: 'O caminho', dica: 'A reunião anda por uma fita, parada por parada' },
   { id: 'parede', nome: 'A parede', dica: 'Um assunto grande e os outros ao lado' },
   { id: 'manchete', nome: 'Manchete', dica: 'Uma frase ou um número na tela toda' },
+  { id: 'origem', nome: 'Origem', dica: 'Os assuntos levam ao de agora' },
+  { id: 'mural', nome: 'Mural', dica: 'O assunto de agora num painel cheio' },
+  { id: 'orbita', nome: 'Órbita', dica: 'Os assuntos giram, o de agora ao lado' },
+  { id: 'degraus', nome: 'Degraus', dica: 'A reunião sobe um degrau por assunto' },
 ]
 export const LAYOUT_APRES_PADRAO: LayoutApres = 'padrao'
 const CHAVE_APRES = 'nt-layout-apres'
@@ -132,12 +151,16 @@ export function useLayoutApres(): LayoutApres {
 }
 
 /* Metas da Central: a régua de sempre é o padrão oficial e não muda (dono 24/12 1h21); os outros só como opção. */
-export type LayoutCentral = 'regua' | 'nascente' | 'historia' | 'numeros'
+export type LayoutCentral = 'regua' | 'nascente' | 'historia' | 'numeros' | 'origem' | 'mural' | 'orbita' | 'degraus'
 export const LAYOUTS_CENTRAL: { id: LayoutCentral; nome: string; dica: string }[] = [
   { id: 'regua', nome: 'A régua', dica: 'Todas as metas no tempo, até o prazo' },
   { id: 'nascente', nome: 'Nascente', dica: 'Uma meta grande, as outras saem dela' },
   { id: 'historia', nome: 'Uma por vez', dica: 'O caminho do número até a meta' },
   { id: 'numeros', nome: 'Números', dica: 'Todas as metas grandes, lado a lado' },
+  { id: 'origem', nome: 'Origem', dica: 'Todas ligadas à meta principal' },
+  { id: 'mural', nome: 'Mural', dica: 'A parede inteira de metas' },
+  { id: 'orbita', nome: 'Órbita', dica: 'Uma meta no centro, as outras em volta' },
+  { id: 'degraus', nome: 'Degraus', dica: 'A principal no alto, as outras descendo' },
 ]
 export const LAYOUT_CENTRAL_PADRAO: LayoutCentral = 'regua'
 const CHAVE_CENTRAL = 'nt-layout-central'

@@ -13,12 +13,16 @@ import * as L from './layoutInicio'
 import { dispositivoAgora } from './bloqueio'
 import { mudarPainel, useMeuPainel } from './meuPainel'
 
-export type Estilo = 'cockpit' | 'nascente' | 'historia' | 'numeros'
+export type Estilo = 'cockpit' | 'nascente' | 'historia' | 'numeros' | 'origem' | 'mural' | 'orbita' | 'degraus'
 export const ESTILOS: { id: Estilo; nome: string; dica: string }[] = [
   { id: 'cockpit', nome: 'Cockpit', dica: 'As barras, os cartões e as páginas de sempre' },
   { id: 'nascente', nome: 'Nascente', dica: 'O principal no centro e o que sai dele' },
   { id: 'historia', nome: 'História', dica: 'Um assunto por vez, com o caminho dele' },
   { id: 'numeros', nome: 'Números', dica: 'Tudo grande, lado a lado' },
+  { id: 'origem', nome: 'Origem', dica: 'De onde vem cada coisa, tudo ligado' },
+  { id: 'mural', nome: 'Mural', dica: 'A parede inteira em painéis cheios' },
+  { id: 'orbita', nome: 'Órbita', dica: 'Um no centro, os outros em volta' },
+  { id: 'degraus', nome: 'Degraus', dica: 'O principal no alto, os outros descendo' },
 ]
 export const ESTILO_PADRAO: Estilo = 'nascente'
 export type Layouts = { inicio: L.LayoutInicio; paginas: L.LayoutPaginas; dados: L.LayoutDados; pente: L.LayoutPente; apres: L.LayoutApres; central: L.LayoutCentral }
@@ -29,9 +33,13 @@ export const LAYOUTS_DO_ESTILO: Record<Estilo, Layouts> = {
   nascente: { inicio: 'estrada', paginas: 'palco', dados: 'nascente', pente: 'pente', apres: 'caminho', central: 'nascente' },
   historia: { inicio: 'um', paginas: 'indice', dados: 'historia', pente: 'historia', apres: 'manchete', central: 'historia' },
   numeros: { inicio: 'origem', paginas: 'mural', dados: 'numeros', pente: 'numeros', apres: 'parede', central: 'numeros' },
+  origem: { inicio: 'origem', paginas: 'origem', dados: 'origem', pente: 'origem', apres: 'origem', central: 'origem' },
+  mural: { inicio: 'mural', paginas: 'mural', dados: 'mural', pente: 'mural', apres: 'mural', central: 'mural' },
+  orbita: { inicio: 'orbita', paginas: 'orbita', dados: 'orbita', pente: 'orbita', apres: 'orbita', central: 'orbita' },
+  degraus: { inicio: 'degraus', paginas: 'degraus', dados: 'degraus', pente: 'degraus', apres: 'degraus', central: 'degraus' },
 }
 /** As arrumações da página 1 que são de cada estilo. */
-export const INICIO_DO_ESTILO: Record<Estilo, L.LayoutInicio[]> = { cockpit: ['cartoes'], nascente: ['estrada', 'palco'], historia: ['um', 'indice'], numeros: ['origem', 'mural'] }
+export const INICIO_DO_ESTILO: Record<Estilo, L.LayoutInicio[]> = { cockpit: ['cartoes'], nascente: ['estrada', 'palco'], historia: ['um', 'indice'], numeros: ['origem', 'mural'], origem: ['origem'], mural: ['mural'], orbita: ['orbita'], degraus: ['degraus'] }
 /** As telas do estilo; do que estava guardado, só vale a arrumação da página 1 que é dele. */
 export const telasDo = (e: Estilo, g?: Partial<DoApp>): DoApp => { const { central: _, ...l } = LAYOUTS_DO_ESTILO[e]; return { ...l, ...(g?.inicio && INICIO_DO_ESTILO[e].includes(g.inicio) ? { inicio: g.inicio } : {}) } }
 const CHAVE = 'nt-estilo', GUARDA = 'nt-estilo-layouts', CENTRAL = 'nt-layout-central', VERSAO = 2
@@ -50,7 +58,7 @@ const doLayoutCentral = (l: L.LayoutCentral) => ESTILOS.find((e) => LAYOUTS_DO_E
 /** No celular os estilos não entram, nem com o aparelho deitado: é o de sempre (dono 24/12 10h43). */
 export const estiloDaqui = (): Estilo => (L.telaDeCelular() ? 'cockpit' : naCentral() ? doLayoutCentral(L.lerLayoutCentral()) : lerEstilo())
 export const escolherEstiloCentral = (e: Estilo) => L.escolherLayoutCentral(LAYOUTS_DO_ESTILO[e].central)
-/** As barras, os menus e as outras telas seguem estes atributos (src/estilo-novo.css): "novo" nos três, "cockpit" no de sempre. */
+/** As barras, os menus e as outras telas seguem estes atributos (src/estilo-novo.css): "novo" nos sete, "cockpit" no de sempre. */
 export function aplicarEstilo(e: Estilo = estiloDaqui()) {
   if (typeof document === 'undefined') return
   document.documentElement.dataset.estilo = e === 'cockpit' ? 'cockpit' : 'novo'; document.documentElement.dataset.cara = e
