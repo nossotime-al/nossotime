@@ -10,6 +10,7 @@ import type { Item, Membro, Reuniao } from '../../lib/modelo'
 import { abrirFolha } from '../Folha'
 import { criarCena, type Cena, type Vista } from './cena'
 import './inicio.css'
+import './palco.css'
 
 /*
  * Página principal em tela cheia (dono 24/12: "tela cheia, igual a central... me surpreenda"; 0h50 "faça esse").
@@ -33,13 +34,16 @@ export type QuadroInicio = {
 const porCima = (no: ReactNode, celular = false) => createPortal(<div className={'ini-solta ini' + (celular ? ' ini-cel' : '')}>{no}</div>, document.body)
 
 /* ---------- botão e janela do Layout: sempre à vista, em todos os layouts ---------- */
-const MINI: Record<LayoutInicio, ReactNode> = {
+export const MINI: Record<LayoutInicio, ReactNode> = {
   estrada: <><path d="M50 8L16 60M58 8L92 60" className="l" /><path d="M54 14L30 52" className="r g" /><path d="M54 14L54 30" className="a m" /><path d="M54 12L74 36" className="v m" /><path d="M8 40H100" className="t" /></>,
   origem: <><path d="M10 14C40 14 36 32 64 32" className="r g" /><path d="M10 32H64M10 50C40 50 40 34 64 34" className="a m" /><rect x="66" y="20" width="32" height="24" rx="5" className="tc" /></>,
   um: <><rect x="10" y="11" width="72" height="8" rx="3" className="tc" /><rect x="10" y="23" width="50" height="6" rx="3" className="rc" /><path d="M12 47H68" className="z m" /><path d="M68 47H96" className="r g" /></>,
   cartoes: <>{[[8, 9, 20], [40, 9, 28], [72, 9, 16], [8, 33, 22], [40, 41, 14], [72, 29, 26]].map(([x, y, h]) => <rect key={x + '-' + y} x={x} y={y} width="27" height={h} rx="4" className="cc" />)}</>,
 }
 export function BotaoLayout({ layout, icone }: { layout: LayoutInicio; icone?: boolean }) {
+  return <EscolherLayout atual={layout} padrao={LAYOUT_PADRAO} opcoes={LAYOUTS_INICIO} mini={MINI} escolher={escolherLayoutInicio} icone={icone} />
+}
+export function EscolherLayout<T extends string>({ atual, padrao, opcoes, mini, escolher, icone }: { atual: T; padrao: T; opcoes: { id: T; nome: string; dica: string }[]; mini: Record<T, ReactNode>; escolher: (l: T) => void; icone?: boolean }) {
   const [aberto, setAberto] = useState(false)
   useEffect(() => {
     if (!aberto) return
@@ -52,16 +56,21 @@ export function BotaoLayout({ layout, icone }: { layout: LayoutInicio; icone?: b
       <div className="ini-janela ini-escolha" role="dialog" aria-label="Layout desta página" onClick={(e) => e.stopPropagation()}>
         <header><b>Layout desta página</b><button type="button" className="ini-x" aria-label="Fechar" onClick={() => setAberto(false)}><Icone n="fechar" t={20} /></button></header>
         <div className="ini-ops" role="radiogroup" aria-label="Layout desta página">
-          {LAYOUTS_INICIO.map((l) => (
-            <button key={l.id} type="button" role="radio" aria-checked={layout === l.id} className={'ini-op' + (layout === l.id ? ' on' : '')} onClick={() => { setAberto(false); escolherLayoutInicio(l.id) }}>
-              <svg viewBox="0 0 108 64" aria-hidden="true">{MINI[l.id]}</svg>
-              <b>{l.nome}{l.id === LAYOUT_PADRAO ? ' (padrão)' : ''}</b><small>{l.dica}</small>
+          {opcoes.map((l) => (
+            <button key={l.id} type="button" role="radio" aria-checked={atual === l.id} className={'ini-op' + (atual === l.id ? ' on' : '')} onClick={() => { setAberto(false); escolher(l.id) }}>
+              <svg viewBox="0 0 108 64" aria-hidden="true">{mini[l.id]}</svg>
+              <b>{l.nome}{l.id === padrao ? ' (padrão)' : ''}</b><small>{l.dica}</small>
             </button>
           ))}
         </div>
       </div>
     </div>, icone)}
   </>
+}
+
+/** 1, 2 e 3 à mão, também com as barras do app escondidas. */
+export function NavPaginas({ pagina, ir }: { pagina: number; ir: (h: string) => void }) {
+  return <nav className="ini-paginas" aria-label="Páginas">{[1, 2, 3].map((n) => <button key={n} type="button" className={n === pagina ? 'on' : ''} aria-label={`Página ${n}`} title={`Página ${n}`} aria-current={n === pagina ? 'page' : undefined} onClick={() => ir(n === 1 ? '#painel' : '#painel/' + n)}>{n}</button>)}</nav>
 }
 
 /* ---------- cobrar e dar mais prazo sem sair da tela ---------- */
@@ -227,6 +236,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
       {['r', 'y', 'g', 'a', 't'].map((c) => <i key={c} className={'ini-cor ini-cor-' + c} aria-hidden="true" />)}
 
       <div className="ini-botoes">
+        {!celular && !quadro.comBarras && <NavPaginas pagina={1} ir={ir} />}
         {!celular && <button type="button" className="ini-bt cheio" onClick={() => ir('#novo')}><Icone n="mais" t={19} />Criar</button>}
         <BotaoLayout layout={quadro.layout} icone={celular} />
         {!quadro.comBarras && quadro.sino}

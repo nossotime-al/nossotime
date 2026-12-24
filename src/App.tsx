@@ -59,7 +59,7 @@ import { Icone, unidadesDe } from './icones'
 import { emModoCheio, marcarModoCheio, entrarCheia, sairCheia, useTelaCheia } from './lib/telaCheia'
 import { vaiSair, vaiVoltar } from './lib/paginaDado'
 import { useDispositivo } from './lib/bloqueio'
-import { useLayoutInicio } from './lib/layoutInicio'
+import { useLayoutInicio, useLayoutPaginas } from './lib/layoutInicio'
 import { Sala } from './telas/Sala'
 import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
@@ -313,10 +313,13 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // As barras voltam no botão de menu dela; saindo da página 1, ela volta a abrir cheia. No celular a barra de baixo continua.
   const layoutInicio = useLayoutInicio()
   const naPagina1 = (!rota || rota === 'painel') && (!arg || arg === '1')
+  // dono 24/12: páginas 2 e 3 na mesma pegada (Palco, Mural, Índice). No celular não há páginas 2 e 3.
+  const layoutPaginas = useLayoutPaginas()
+  const naPagina23 = !noCelularAgora && (rota === 'painel2' || (rota === 'painel' && (arg === '2' || arg === '3')))
   const [barrasNoInicio, setBarrasNoInicio] = useState(false)
-  useEffect(() => { if (!naPagina1) setBarrasNoInicio(false) }, [naPagina1])
+  useEffect(() => { if (!naPagina1 && !naPagina23) setBarrasNoInicio(false) }, [naPagina1, naPagina23])
   const inicioCheio = naPagina1 && layoutInicio !== 'cartoes'
-  const inicioNaTelaToda = inicioCheio && !barrasNoInicio && !noCelularAgora
+  const inicioNaTelaToda = inicioCheio && !barrasNoInicio && !noCelularAgora || (naPagina23 && layoutPaginas !== 'cartoes' && !barrasNoInicio)
   const dadoNaTelaToda = centralNaTelaToda || (fontesDaqui.length > 0 && (rota === 'dados' || (rota === 'painel' && Number(arg) > 3 && !noCelularAgora))) || cobrancasNaTelaToda || inicioNaTelaToda
   const veioDe = useRef('#painel')
   // #dados é a lista de todos os dados; #dados/{fonte} abre só o dado. Quem escolheu na lista volta para ela
@@ -338,6 +341,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const sairDoDado = () => { vaiSair(); ir('#painel') }
   const quemUsa = { eu, membros: membrosAtivos, secretarias: secs }
   const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDaqui, pagina: (f, avisos) => <DadosTela quem={quemUsa} avisos={avisos} voltar={voltarDoDado} sair={sairDoDado} fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} /> } : undefined
+  const barrasDaCena = { comBarras: barrasNoInicio, sino: <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />, menu: () => { if (noCelularAgora) return setMenuAberto(true); if (!barrasNoInicio) marcarModoCheio(false); setBarrasNoInicio(!barrasNoInicio) } }
   let tela
   if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
   else if (rota === 'criar-tela') tela = <CriarTela eu={eu} />
@@ -375,8 +379,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'premium' && (veTudo || gabinete)) tela = <Painel area={areaDados} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
   // Central de monitoramento (dono 21/12): #painel/central, entre a página 3 e os dados
   else if (rota === 'painel' && arg === 'central') tela = <Painel key="pg-central" area={areaDados} pagina={PAGINA_CENTRAL} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
-  else if (rota === 'painel2' || (rota === 'painel' && Number(arg) > 1)) tela = <Painel area={areaDados} key={'pg' + (rota === 'painel2' ? 2 : Number(arg))} pagina={rota === 'painel2' ? 2 : Math.min(3 + (paginasDados?.fontes.length ?? 0), Number(arg))} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
-  else tela = <Painel area={areaDados} quadro={{ layout: layoutInicio, comBarras: barrasNoInicio, sino: <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />, menu: () => { if (noCelularAgora) return setMenuAberto(true); if (!barrasNoInicio) marcarModoCheio(false); setBarrasNoInicio(!barrasNoInicio) } }} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
+  else if (rota === 'painel2' || (rota === 'painel' && Number(arg) > 1)) tela = <Painel area={areaDados} palco={naPagina23 ? { layout: layoutPaginas, ...barrasDaCena } : undefined} key={'pg' + (rota === 'painel2' ? 2 : Number(arg))} pagina={rota === 'painel2' ? 2 : Math.min(3 + (paginasDados?.fontes.length ?? 0), Number(arg))} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
+  else tela = <Painel area={areaDados} quadro={{ layout: layoutInicio, ...barrasDaCena }} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
   if (['caixa', 'reunioes', 'reuniao', 'item', 'chat', 'ajustes', 'adm', 'avisos', 'prefeitura', 'complementos', 'ranking', 'historico'].includes(rota)) tela = <Arrastavel key={rota} chave={'tela:' + rota}>{tela}</Arrastavel>
   // Telas que já têm o próprio botão de tela cheia: painel (páginas), Dados públicos e Todas as secretarias
   const qtdLixeira = useQtdLixeira()

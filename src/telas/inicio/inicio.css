@@ -24,7 +24,7 @@ html[data-ap="cockpit"]:not([data-tema-banco]) .ini small:not([class]) { color:c
 
 /* as três vistas ocupam o mesmo lugar; só uma aparece */
 .ini-vista { position:absolute; inset:0; opacity:0; visibility:hidden; transition:opacity .3s ease, visibility 0s .3s } .ini-vista.on { opacity:1; visibility:visible; transition:opacity .55s ease .75s, visibility 0s .4s }
-.ini-cab { position:absolute; z-index:2; left:calc(var(--u) * 40px); top:calc(var(--u) * 28px); max-width:calc(100% - var(--u) * 480px) }
+.ini-cab { position:absolute; z-index:2; left:calc(var(--u) * 40px); top:calc(var(--u) * 28px); max-width:calc(100% - var(--u) * 640px) }
 .ini h1 { font-size:calc(var(--u) * 44px); line-height:1.08; letter-spacing:-.032em; font-weight:700; text-wrap:balance; color:inherit }
 .ini-cab p { font-size:calc(var(--u) * 17px); margin-top:calc(var(--u) * 8px); color:color-mix(in srgb, var(--suave) 60%, var(--texto)) }
 .ini-pedem { display:flex; flex-wrap:wrap; gap:8px; margin-top:calc(var(--u) * 12px) } .ini button.ini-pede { font-size:calc(var(--u) * 14.5px); font-weight:650; color:var(--a); padding:5px 12px; box-shadow:inset 0 0 0 1.5px var(--ini-borda); background:color-mix(in srgb, var(--fundo) 60%, transparent) }

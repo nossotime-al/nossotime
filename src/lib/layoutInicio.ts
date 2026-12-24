@@ -26,3 +26,27 @@ export function useLayoutInicio(): LayoutInicio {
   useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutInicio>).detail); addEventListener(CHAVE, f); return () => removeEventListener(CHAVE, f) }, [])
   return l
 }
+
+/* Páginas 2 e 3: os blocos que a própria pessoa escolheu, na mesma pegada. Cartões também é o painel de antes. */
+export type LayoutPaginas = 'palco' | 'mural' | 'indice' | 'cartoes'
+export const LAYOUTS_PAGINAS: { id: LayoutPaginas; nome: string; dica: string }[] = [
+  { id: 'palco', nome: 'Palco', dica: 'Um bloco no centro, os outros em volta' },
+  { id: 'mural', nome: 'Mural', dica: 'Todos de uma vez, sem rolar' },
+  { id: 'indice', nome: 'Índice', dica: 'Os nomes de um lado, o bloco grande do outro' },
+  { id: 'cartoes', nome: 'Cartões', dica: 'As três colunas, para arrumar os blocos' },
+]
+export const LAYOUT_PAGINAS_PADRAO: LayoutPaginas = 'palco'
+const CHAVE_PAGINAS = 'nt-layout-paginas'
+
+export function lerLayoutPaginas(): LayoutPaginas {
+  try { const v = localStorage.getItem(CHAVE_PAGINAS); return LAYOUTS_PAGINAS.some((l) => l.id === v) ? (v as LayoutPaginas) : LAYOUT_PAGINAS_PADRAO } catch { return LAYOUT_PAGINAS_PADRAO }
+}
+export function escolherLayoutPaginas(l: LayoutPaginas) {
+  try { localStorage.setItem(CHAVE_PAGINAS, l) } catch { /* sem armazenamento: vale só nesta visita */ }
+  dispatchEvent(new CustomEvent(CHAVE_PAGINAS, { detail: l }))
+}
+export function useLayoutPaginas(): LayoutPaginas {
+  const [l, setL] = useState(lerLayoutPaginas)
+  useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutPaginas>).detail); addEventListener(CHAVE_PAGINAS, f); return () => removeEventListener(CHAVE_PAGINAS, f) }, [])
+  return l
+}

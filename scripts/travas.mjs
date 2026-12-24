@@ -2015,6 +2015,26 @@ await import('../src/chamada/trava.mjs')
     && /export function lerAparencia\(\): Aparencia \{ return PADRAO \}/.test(ap) && !/\{ id: '(?:aurora|marca)'/.test(ap) && /export function modeloAtual\(\): string \{ return '4' \}/.test(ler('src/telas/Ajustes.tsx')))
 }
 
+// Dono 24/12 1h15: páginas 2 e 3 na mesma pegada da Central, com Palco, Mural e Índice, e os Cartões de antes guardados.
+{
+  const app = ler('src/App.tsx'), me = ler('src/telas/MesaEditavel.tsx'), pa = ler('src/telas/inicio/Palco.tsx'), lay = ler('src/lib/layoutInicio.ts'), ini = ler('src/telas/inicio/Inicio.tsx')
+  trava('Páginas 2 e 3: quatro layouts, Palco é o padrão e Cartões continua', ['palco', 'mural', 'indice', 'cartoes'].every((l) => lay.includes(`{ id: '${l}', nome:`)) && /LAYOUT_PAGINAS_PADRAO: LayoutPaginas = 'palco'/.test(lay))
+  trava('Páginas 2 e 3: abrem na tela toda, e o menu traz as barras', /naPagina23 && layoutPaginas !== 'cartoes' && !barrasNoInicio/.test(app) && /onClick=\{quadro\.menu\}/.test(pa) && /!quadro\.comBarras && quadro\.sino/.test(pa))
+  trava('Páginas 1 a 3: dá para trocar de página com as barras escondidas', /<NavPaginas pagina=\{1\}/.test(ini) && /<NavPaginas pagina=\{pagina\}/.test(pa))
+  trava('Páginas 2 e 3: botão Layout à vista na cena e nos Cartões', /<BotaoLayoutPaginas layout=\{quadro\.layout\}/.test(pa) && /palco \? <BotaoLayoutPaginas/.test(ler('src/telas/Painel.tsx')))
+  trava('Páginas 2 e 3: a cena usa os blocos da pessoa, na ordem e com a cor dela', /blocos=\{COLS\.flatMap\(\(c\) => colunas\[c\]\.filter\(mostra\)\)/.test(me) && /estilo: cor \? corEstilo\(id\)/.test(me))
+  const m = await import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(ler('src/telas/inicio/cenaPalco.ts'))))
+  let ok = true
+  for (const [W, H] of [[1366, 768], [1024, 768], [820, 1180], [1920, 1080]]) for (const n of [1, 3, 5, 11]) {
+    const u = Math.max(0.85, Math.min(W / 1440, H / 810, 2.2)), a = { W, H, u, topo: 100 * u, piso: H - 90 * u }, l = Array.from({ length: n }, (_, i) => ({ id: 'b' + i, h: [92, 612, 255, 1078, 345][i % 5] }))
+    const cx = (p, i) => { const h = (p.alt || l[i].h) * p.s, w = m.LARGURA * p.s; return [p.x - w / 2, p.y - h / 2, p.x + w / 2, p.y + h / 2] }
+    const dentro = (c) => c[0] >= -1 && c[2] <= W + 1 && c[1] >= a.topo - 2 && c[3] <= a.piso + 2
+    const mu = m.posesMural(l, a).map(cx)
+    if (mu.length !== n || !mu.every(dentro) || mu.some((p, i) => mu.some((q, j) => j > i && Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 1 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 1))) ok = false
+    for (let f = 0; f < n; f++) if (!dentro(cx(m.posesPalco(l, f, a)[f], f)) || !dentro(cx(m.posesIndice(l, f, a)[f], f))) ok = false
+  }
+  trava('Páginas 2 e 3: nenhum bloco sai da tela nem passa por cima de outro (de 1 a 11 blocos, 4 telas)', ok)
+}
 // Dono 24/12 0h42 ("tela cheia viu, igual a central") e 0h50 ("faça esse"): a página principal em tela cheia, com 4 layouts.
 {
   const app = ler('src/App.tsx'), ini = ler('src/telas/inicio/Inicio.tsx'), cena = ler('src/telas/inicio/cena.ts'), css = ler('src/telas/inicio/inicio.css'), lay = ler('src/lib/layoutInicio.ts')
