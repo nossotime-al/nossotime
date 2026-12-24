@@ -114,13 +114,14 @@ async function mesCorrente(aaaamm, lugar, buscar) {
 
 /** Até o dia MMDD (inclusive) de um contador. */
 const ateODia = (c, mmdd) => Object.entries(c.dias || {}).reduce((n, [d, v]) => n + (d <= mmdd ? v : 0), 0)
+// o banco não guarda lista vazia: mês guardado sem foco, ou de cidade (sem a lista "cidades"), volta sem esses campos
 function juntar(lista) {
   const c = novo()
   for (const x of lista) {
     c.n += x.n; c.todos += x.todos || 0
-    x.meses.forEach((v, i) => { c.meses[i] += v })
-    for (const [d, v] of Object.entries(x.dias)) c.dias[d] = (c.dias[d] || 0) + v
-    for (const [k, v] of Object.entries(x.cidades)) c.cidades[k] = (c.cidades[k] || 0) + v
+    for (const [i, v] of (x.meses || []).entries()) c.meses[i] += v
+    for (const [d, v] of Object.entries(x.dias || {})) c.dias[d] = (c.dias[d] || 0) + v
+    for (const [k, v] of Object.entries(x.cidades || {})) c.cidades[k] = (c.cidades[k] || 0) + v
   }
   return c
 }

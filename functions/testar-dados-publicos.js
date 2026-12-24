@@ -3177,6 +3177,16 @@ teste('queimadas (INPE, 20/12): só o satélite de referência, cidade pelo cód
   assert.strictEqual(m.ateODia(c, '0228'), 1); assert.strictEqual(m.juntar([c, c]).meses[2], 2)
 })
 
+teste('queimadas (24/12): mês guardado volta do banco sem as listas vazias e a coleta da cidade não quebra', () => {
+  const m = require('./queimadas')
+  const c = m.novo(); m.contar(c, '2026-01-05', null)
+  // o Firebase apaga lista vazia ao gravar
+  const doBanco = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => !(v && typeof v === 'object' && !Object.keys(v).length)))
+  assert.ok(!('cidades' in doBanco(c)))
+  const j = m.juntar([doBanco(c), doBanco(m.novo())])
+  assert.strictEqual(j.n, 1); assert.strictEqual(j.meses[0], 1); assert.strictEqual(m.ateODia(j, '0105'), 1)
+})
+
 teste('crédito rural (SICOR, 20/12): soma finalidades até o mês, Pronaf = programa 0001, cidade pelo nome sem acento', () => {
   const m = require('./credito-rural')
   const e = m.lerEstado([{ MesEmissao: '01', cdPrograma: '0001', nomePrograma: 'PRONAF - PROGRAMA NA...', VlCusteio: 10, QtdCusteio: 2, VlInvestimento: 5, QtdInvestimento: 1 },
