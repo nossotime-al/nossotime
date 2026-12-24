@@ -7,6 +7,10 @@ import { cienciaDoItem } from '../../lib/ciencia'
 import { faixa } from '../../lib/indice'
 import { mesBanco } from '../../lib/banco'
 import { mudarPainel, useMeuPainel } from '../../lib/meuPainel'
+import { toque } from '../../lib/toque'
+import { corNota, indice, notaDe } from '../../lib/notaVistoria'
+import { abrirFilme, filmeDaVistoria, filmeDoFormulario, type Cena, type VisitaCompleta } from '../../lib/filmeVistoria'
+import { modeloDe, type ModeloFormulario, type Resposta } from '../../lib/formulariosCatalogo'
 import { useAgora, useBanco, useDosOrgaos, useIndicador, useMesAtras, type ItemOrg } from './dados'
 import { PerguntarIA } from './ia'
 
@@ -35,25 +39,26 @@ export function falta(ms: number) {
 const LIM = 5
 
 /* ---------------- peças visuais ---------------- */
-export function Nums({ l }: { l: { v: ReactNode; r: string; c?: string }[] }) {
-  return <div className="bk-nums">{l.map((x, k) => <div key={k} className={'bk-num ' + (x.c ?? '')}><b>{x.v}</b><span>{x.r}</span></div>)}</div>
+/** f = o que abre ao tocar no número (as fotos das vistorias). Sem f, é só o número, como sempre foi. */
+export function Nums({ l }: { l: { v: ReactNode; r: string; c?: string; f?: () => void }[] }) {
+  return <div className="bk-nums">{l.map((x, k) => <div key={k} className={'bk-num ' + (x.c ?? '')} title={x.f && 'Ver as fotos'} {...toque(x.f)}><b>{x.v}</b><span>{x.r}</span></div>)}</div>
 }
-export function Lista({ l, vazio, abrir }: { l: { t: string; s?: string; d?: string; c?: string; id?: string; org?: string }[]; vazio: string; abrir?: (x: { id?: string; org?: string }) => void }) {
+export function Lista({ l, vazio, abrir, acesa }: { l: { t: string; s?: string; d?: string; c?: string; id?: string; org?: string; /** o que esta linha abre (as fotos da vistoria) */ f?: () => void }[]; vazio: string; abrir?: (x: { id?: string; org?: string }) => void; /** linhas que sempre foram botão ficam acesas; as que só ganharam as fotos guardam a cara de antes */ acesa?: boolean }) {
   const [mais, setMais] = useState(false)
   if (!l.length) return <p className="bk-vazio">{vazio}</p>
   const v = l.slice(0, mais ? 10 : LIM)
   return <>
     <div className="bk-lista">{v.map((x, k) => (
-      <button key={k} type="button" className={'bk-li ' + (x.c ?? '')} disabled={!abrir || !x.id} onClick={() => abrir?.(x)}>
+      <button key={k} type="button" className={'bk-li ' + (x.c ?? '') + (x.f && !acesa ? ' bk-calma' : '')} disabled={!x.f && (!abrir || !x.id)} onClick={() => (x.f ? x.f() : abrir?.(x))}>
         <i /><span><b>{x.t}</b>{x.s && <small>{x.s}</small>}</span>{x.d && <em>{x.d}</em>}
       </button>))}</div>
     {l.length > LIM && <button type="button" className="bk-mais" onClick={() => setMais(!mais)}>{mais ? 'Mostrar menos' : `Ver mais (${Math.min(l.length, 10) - LIM})`}</button>}
     {mais && l.length > 10 && <p className="bk-dica">E mais {l.length - 10}.</p>}
   </>
 }
-export function Barras({ l, cor = 'azul', rotulos = true }: { l: { r: string; v: number }[]; cor?: string; rotulos?: boolean }) {
+export function Barras({ l, cor = 'azul', rotulos = true }: { l: { r: string; v: number; f?: () => void }[]; cor?: string; rotulos?: boolean }) {
   const m = Math.max(1, ...l.map((x) => x.v))
-  return <div className={'bk-barras ' + cor}>{l.map((x, k) => <div key={k} title={`${x.r}: ${x.v}`}><i style={{ height: `${Math.max(3, (x.v / m) * 100)}%` }}><span>{x.v || ''}</span></i>{rotulos && <small>{x.r}</small>}</div>)}</div>
+  return <div className={'bk-barras ' + cor}>{l.map((x, k) => <div key={k} title={`${x.r}: ${x.v}`} {...toque(x.f)}><i style={{ height: `${Math.max(3, (x.v / m) * 100)}%` }}><span>{x.v || ''}</span></i>{rotulos && <small>{x.r}</small>}</div>)}</div>
 }
 export function Anel({ p, t, cor = 'azul' }: { p: number; t?: string; cor?: string }) {
   return <div className={'bk-anel ' + cor} style={{ ['--p' as string]: Math.max(0, Math.min(100, p)) }}><b>{Math.round(p)}%</b>{t && <small>{t}</small>}</div>
@@ -172,12 +177,8 @@ function Previsao(): Saida {
 }
 
 /* ---------------- Vistorias e Time em Campo ---------------- */
-export type Amb = { name: string; situacao?: string; categoria_problema?: string }
-export type Vis = { unit_id: number; status: string; inspected_on: string; inspector?: string; rooms?: Amb[]; summary?: { pontos?: number; imediatas?: number }; chegada?: { lat?: number; lng?: number; fora?: boolean; distancia_m?: number }; criado_em?: number; atualizado_em?: number }
+export type Vis = VisitaCompleta & { criado_em?: number; atualizado_em?: number }
 type Ch = { unidade_nome: string; categoria_problema?: string; status: string; prazo: number; aberto_em?: number; resolvido_em?: number; reincidencias?: Record<string, unknown>; foto_antes?: { url?: string }; foto_depois?: { url?: string }; ambiente?: string }
-export const indice = (v: Vis) => { const r = v.rooms ?? []; const aval = r.filter((a) => a.situacao).length; if (!aval) return v.summary?.pontos ?? 0; return Math.round(((r.filter((a) => a.situacao === 'Regular').length + 2 * r.filter((a) => a.situacao === 'Péssimo').length) / (2 * aval)) * 100) }
-export const notaDe = (p: number) => (p <= 20 ? 'Boa' : p <= 50 ? 'Regular' : 'Péssima')
-export const corNota = (p: number) => (p <= 20 ? 'verde' : p <= 50 ? 'ouro' : 'verm')
 export function useVistorias() {
   const vs = useDosOrgaos<Vis>('inspecoes')
   const us = useDosOrgaos<{ name?: string; district?: string; arquivada?: boolean }>('unidades')
@@ -185,54 +186,63 @@ export function useVistorias() {
   const feitas = (vs ?? []).filter((v) => v.status === 'completed').sort((a, b) => b.inspected_on.localeCompare(a.inspected_on))
   const porUnidade = new Map<string, typeof feitas>()
   for (const v of feitas) { const k = v.org + '|' + v.unit_id; porUnidade.set(k, [...(porUnidade.get(k) ?? []), v]) }
-  return { vs, us, nome, feitas, porUnidade, pronto: vs !== null }
+  const { orgs } = useBanco()
+  const filme = (v: VisOrg) => filmeDaVistoria(v, { org: v.org, id: v._id, nome: nome(v), sub: [us?.find((u) => u.org === v.org && u._id === String(v.unit_id))?.district, orgs.length > 1 ? v.org_nome : ''].filter(Boolean).join(' · ') })
+  /** Abre as fotos destas visitas em tela cheia: numa visita, numa nota ou direto num ambiente. */
+  const ver = (titulo: string, l: VisOrg[], em: { v?: VisOrg; nota?: string; cena?: (c: Cena) => boolean } = {}) => abrirFilme({ titulo, filmes: l.map(filme), chave: em.v ? `${em.v.org}|${em.v._id}` : undefined, nota: em.nota, cena: em.cena })
+  return { vs, us, nome, feitas, porUnidade, filme, ver, pronto: vs !== null }
 }
-const linkCampo = () => window.open('https://timeemcampo.site/#painel', '_blank', 'noopener')
+export type VisOrg = Vis & { org: string; org_nome: string; _id: string }
 function UnidadesNota(): Saida {
-  const { porUnidade, nome, pronto } = useVistorias()
+  const { porUnidade, nome, pronto, ver } = useVistorias()
   if (!pronto) return { corpo: <Aguarda t="Carregando as vistorias…" /> }
   const ult = [...porUnidade.values()].map((l) => l[0])
   const c = { b: ult.filter((v) => indice(v) <= 20).length, r: ult.filter((v) => indice(v) > 20 && indice(v) <= 50).length, p: ult.filter((v) => indice(v) > 50).length }
   const tot = Math.max(1, ult.length)
-  const piores = ult.sort((a, b) => indice(b) - indice(a)).filter((v) => indice(v) > 20)
+  ult.sort((a, b) => indice(b) - indice(a))
+  const piores = ult.filter((v) => indice(v) > 20)
+  const parte = (n: number, cor: string, nota: string) => n > 0 && <i className={cor} style={{ flex: n }} title={`Ver as fotos: ${nota}`} {...toque(() => ver('Unidades por nota', ult, { nota }))}>{n}</i>
   return {
-    corpo: <>{ult.length ? <div className="bk-semaf">{c.b > 0 && <i className="verde" style={{ flex: c.b }}>{c.b}</i>}{c.r > 0 && <i className="ouro" style={{ flex: c.r }}>{c.r}</i>}{c.p > 0 && <i className="verm" style={{ flex: c.p }}>{c.p}</i>}</div> : null}
-      <Lista vazio={ult.length ? 'Todas as unidades estão boas.' : 'Nenhuma vistoria concluída ainda.'} l={piores.map((v) => ({ t: nome(v), s: v.org_nome, d: notaDe(indice(v)), c: corNota(indice(v)) }))} /></>,
+    corpo: <>{ult.length ? <div className="bk-semaf">{parte(c.b, 'verde', 'Boa')}{parte(c.r, 'ouro', 'Regular')}{parte(c.p, 'verm', 'Péssima')}</div> : null}
+      <Lista vazio={ult.length ? 'Todas as unidades estão boas.' : 'Nenhuma vistoria concluída ainda.'} l={piores.map((v) => ({ t: nome(v), s: v.org_nome, d: notaDe(indice(v)), c: corNota(indice(v)), f: () => ver('Unidades por nota', ult, { v }) }))} /></>,
     valor: Math.round((c.b / tot) * 100), alerta: c.p > 0,
   }
 }
 function Mudou({ pior }: { pior: boolean }): Saida {
-  const { porUnidade, nome, pronto } = useVistorias()
+  const { porUnidade, nome, pronto, ver } = useVistorias()
   if (!pronto) return { corpo: <Aguarda t="Carregando as vistorias…" /> }
   const l = [...porUnidade.values()].filter((x) => x.length > 1).map((x) => ({ v: x[0], a: indice(x[1]), n: indice(x[0]) })).filter((x) => (pior ? x.n > x.a + 5 : x.n < x.a - 5)).sort((a, b) => (pior ? b.n - b.a - (a.n - a.a) : a.n - a.a - (b.n - b.a)))
-  return { corpo: <Lista vazio={pior ? 'Nenhuma unidade piorou desde a vistoria anterior.' : 'Nenhuma unidade melhorou ainda.'} l={l.map((x) => ({ t: nome(x.v), s: x.v.org_nome, d: `${notaDe(x.a)} → ${notaDe(x.n)}`, c: pior ? 'verm' : 'verde' }))} />, alerta: pior && l.length > 0 }
+  return { corpo: <Lista vazio={pior ? 'Nenhuma unidade piorou desde a vistoria anterior.' : 'Nenhuma unidade melhorou ainda.'} l={l.map((x) => ({ t: nome(x.v), s: x.v.org_nome, d: `${notaDe(x.a)} → ${notaDe(x.n)}`, c: pior ? 'verm' : 'verde', f: () => ver(pior ? 'Unidades que pioraram' : 'Unidades que melhoraram', l.map((y) => y.v), { v: x.v }) }))} />, alerta: pior && l.length > 0 }
 }
 function MapaVistorias(): Saida {
-  const { feitas, pronto, nome } = useVistorias()
+  const { feitas, pronto, nome, ver } = useVistorias()
   if (!pronto) return { corpo: <Aguarda t="Carregando as vistorias…" /> }
   const pts = feitas.filter((v) => v.chegada?.lat != null && v.chegada?.lng != null).slice(0, 200)
   if (!pts.length) return { corpo: <p className="bk-vazio">O mapa aparece com as vistorias novas (com GPS na chegada).</p> }
   const la = pts.map((p) => p.chegada!.lat!), ln = pts.map((p) => p.chegada!.lng!)
   const [a0, a1, b0, b1] = [Math.min(...la), Math.max(...la), Math.min(...ln), Math.max(...ln)]
-  return { corpo: <div className="bk-mapa" onClick={linkCampo}>{pts.map((p, k) => <i key={k} className={corNota(indice(p))} title={`${nome(p)} · ${notaDe(indice(p))}`} style={{ left: `${6 + ((p.chegada!.lng! - b0) / (b1 - b0 || 1)) * 88}%`, top: `${6 + (1 - (p.chegada!.lat! - a0) / (a1 - a0 || 1)) * 88}%` }} />)}</div> }
+  return { corpo: <div className="bk-mapa" onClick={() => ver('Mapa das vistorias', pts)}>{pts.map((p, k) => <i key={k} className={corNota(indice(p))} title={`${nome(p)} · ${notaDe(indice(p))}`} {...toque(() => ver('Mapa das vistorias', pts, { v: p }))} style={{ left: `${6 + ((p.chegada!.lng! - b0) / (b1 - b0 || 1)) * 88}%`, top: `${6 + (1 - (p.chegada!.lat! - a0) / (a1 - a0 || 1)) * 88}%` }} />)}</div> }
 }
 function Ambientes(): Saida {
-  const { porUnidade, pronto } = useVistorias()
+  const { porUnidade, pronto, ver } = useVistorias()
   if (!pronto) return { corpo: <Aguarda t="Carregando as vistorias…" /> }
   const c = new Map<string, number>()
-  for (const l of porUnidade.values()) for (const a of l[0].rooms ?? []) if (a.situacao === 'Péssimo') { const k = a.name.replace(/\s*\d+$/, ''); c.set(k, (c.get(k) ?? 0) + 1) }
+  const tipo = (n: string) => n.replace(/\s*\d+$/, '')
+  for (const l of porUnidade.values()) for (const a of l[0].rooms ?? []) if (a.situacao === 'Péssimo') { const k = tipo(a.name); c.set(k, (c.get(k) ?? 0) + 1) }
+  const abrir = (k: string) => ver(`Péssimos: ${k}`, [...porUnidade.values()].map((x) => x[0]).filter((v) => v.rooms?.some((a) => a.situacao === 'Péssimo' && tipo(a.name) === k)), { cena: (x) => x.situacao === 'Péssimo' && tipo(x.ambiente) === k })
   const l = [...c].sort((a, b) => b[1] - a[1]).slice(0, 6)
-  return { corpo: l.length ? <Barras cor="verm" l={l.map(([r, v]) => ({ r: curto(r, 12), v }))} /> : <p className="bk-vazio">Nenhum ambiente péssimo na última vistoria das unidades.</p>, alerta: l.length > 0 }
+  return { corpo: l.length ? <Barras cor="verm" l={l.map(([r, v]) => ({ r: curto(r, 12), v, f: () => abrir(r) }))} /> : <p className="bk-vazio">Nenhum ambiente péssimo na última vistoria das unidades.</p>, alerta: l.length > 0 }
 }
 function SemVistoria(): Saida {
-  const { us, porUnidade, pronto } = useVistorias()
+  const { us, porUnidade, pronto, ver } = useVistorias()
   if (!pronto || !us) return { corpo: <Aguarda t="Carregando as unidades…" /> }
-  const dias = (u: { org: string; _id: string }) => { const v = porUnidade.get(u.org + '|' + u._id)?.[0]; return v ? (Date.now() - new Date(v.inspected_on + 'T12:00:00').getTime()) / DIA : Infinity }
+  const ultima = (u: { org: string; _id: string }) => porUnidade.get(u.org + '|' + u._id)?.[0]
+  const dias = (u: { org: string; _id: string }) => { const v = ultima(u); return v ? (Date.now() - new Date(v.inspected_on + 'T12:00:00').getTime()) / DIA : Infinity }
   const d = us.map((u) => ({ u, d: dias(u) }))
   const l = d.filter((x) => x.d > 30).sort((a, b) => b.d - a.d)
   return {
     corpo: <><Nums l={[{ v: d.filter((x) => x.d > 30 && x.d <= 60).length, r: '+30 dias', c: 'ouro' }, { v: d.filter((x) => x.d > 60 && x.d <= 90).length, r: '+60 dias', c: 'laranja' }, { v: d.filter((x) => x.d > 90).length, r: '+90 dias ou nunca', c: 'verm' }]} /></>,
-    verso: <Lista vazio="Todas visitadas no último mês." l={l.map((x) => ({ t: x.u.name ?? 'Unidade', s: x.u.org_nome, d: x.d === Infinity ? 'nunca' : `${Math.round(x.d)} dias`, c: 'verm' }))} />,
+    verso: <Lista vazio="Todas visitadas no último mês." l={l.map((x) => ({ t: x.u.name ?? 'Unidade', s: x.u.org_nome, d: x.d === Infinity ? 'nunca' : `${Math.round(x.d)} dias`, c: 'verm', f: ultima(x.u) && (() => ver('Última vistoria', l.flatMap((y) => ultima(y.u) ?? []), { v: ultima(x.u) })) }))} />,
     alerta: d.some((x) => x.d > 90),
   }
 }
@@ -262,28 +272,30 @@ function Conserto(): Saida {
   return { corpo: <Lista vazio="Ainda não há chamados resolvidos." l={l.map((x) => ({ t: x.k, s: `${x.n} resolvidos`, d: `${numBR(x.m, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} dias`, c: x.m > 10 ? 'verm' : x.m > 5 ? 'ouro' : 'verde' }))} /> }
 }
 function EmCampo(): Saida {
-  const { vs, nome } = useVistorias()
+  const { vs, nome, ver } = useVistorias()
   const h = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' })
   if (!vs) return { corpo: <Aguarda t="Carregando…" /> }
   const l = vs.filter((v) => v.inspected_on === h)
   const pessoas = new Map<string, string[]>()
   for (const v of l) pessoas.set(v.inspector ?? 'Vistoriador', [...(pessoas.get(v.inspector ?? 'Vistoriador') ?? []), nome(v)])
-  return { corpo: <><Nums l={[{ v: pessoas.size, r: 'na rua hoje', c: 'azul' }, { v: l.length, r: 'vistorias hoje', c: 'verde' }]} /><Lista vazio="Nenhuma vistoria hoje ainda." l={[...pessoas].map(([p, u]) => ({ t: p, s: u.slice(0, 2).join(', '), d: `${u.length}`, c: 'azul' }))} /></> }
+  return { corpo: <><Nums l={[{ v: pessoas.size, r: 'na rua hoje', c: 'azul' }, { v: l.length, r: 'vistorias hoje', c: 'verde', f: l.length ? () => ver('Vistorias de hoje', l) : undefined }]} /><Lista vazio="Nenhuma vistoria hoje ainda." l={[...pessoas].map(([p, u]) => ({ t: p, s: u.slice(0, 2).join(', '), d: `${u.length}`, c: 'azul', f: () => ver(`${p} em campo hoje`, l.filter((v) => (v.inspector ?? 'Vistoriador') === p)) }))} /></> }
 }
 function Formularios(): Saida {
   const rs = useDosOrgaos<Record<string, { em: number; entrada?: { fora?: boolean } }>>('formularios_respostas')
+  const mods = useDosOrgaos<ModeloFormulario>('formularios_modelos')
   const m = mesBanco()
   if (!rs) return { corpo: <Aguarda t="Carregando os formulários…" /> }
   const c = new Map<string, { n: number; f: number }>()
   for (const porForm of rs) { const n = Object.values(porForm).filter((r) => r && typeof r === 'object' && (r as { em: number }).em >= m.ini && (r as { em: number }).em < m.fim) as { em: number; entrada?: { fora?: boolean } }[]; if (!n.length) continue; const x = c.get(porForm._id) ?? { n: 0, f: 0 }; x.n += n.length; x.f += n.filter((r) => r.entrada?.fora).length; c.set(porForm._id, x) }
+  const abrir = (id: string) => abrirFilme({ titulo: nomeF(id), filmes: rs.filter((p) => p._id === id).flatMap((p) => { const f = modeloDe(id, (mods ?? []).filter((x) => x.org === p.org).map((x) => ({ ...x, id: x._id }))); return f ? Object.entries(p).filter(([, r]) => r && typeof r === 'object' && (r as { em: number }).em >= m.ini && (r as { em: number }).em < m.fim).map(([k, r]) => filmeDoFormulario(f, { ...(r as unknown as Resposta), id: k }, { org: p.org, sub: p.org_nome })) : [] }) })
   const nomeF = (id: string) => id.replace(/[-_]/g, ' ').replace(/^./, (x) => x.toUpperCase())
-  return { corpo: <Lista vazio={`Nenhuma visita de formulário em ${m.nome}.`} l={[...c].sort((a, b) => b[1].n - a[1].n).map(([id, x]) => ({ t: nomeF(id), d: `${x.n} visitas`, s: x.f ? `${x.f} fora da unidade` : undefined, c: x.f ? 'ouro' : 'azul' }))} /> }
+  return { corpo: <Lista vazio={`Nenhuma visita de formulário em ${m.nome}.`} l={[...c].sort((a, b) => b[1].n - a[1].n).map(([id, x]) => ({ t: nomeF(id), d: `${x.n} visitas`, s: x.f ? `${x.f} fora da unidade` : undefined, c: x.f ? 'ouro' : 'azul', f: () => abrir(id) }))} /> }
 }
 function Fora(): Saida {
-  const { feitas, nome, pronto } = useVistorias()
+  const { feitas, nome, pronto, ver } = useVistorias()
   if (!pronto) return { corpo: <Aguarda t="Carregando…" /> }
   const l = feitas.filter((v) => v.chegada?.fora)
-  return { corpo: <Lista vazio="Todas as vistorias com foto dentro da unidade." l={l.map((v) => ({ t: nome(v), s: `${v.inspector ?? ''} · ${(v.inspected_on ?? '').split('-').reverse().join('/')}`, d: v.chegada?.distancia_m != null ? (v.chegada.distancia_m >= 1000 ? `${(v.chegada.distancia_m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(v.chegada.distancia_m)} m`) : 'fora', c: 'verm' }))} />, alerta: l.length > 0 }
+  return { corpo: <Lista vazio="Todas as vistorias com foto dentro da unidade." l={l.map((v) => ({ t: nome(v), s: `${v.inspector ?? ''} · ${(v.inspected_on ?? '').split('-').reverse().join('/')}`, d: v.chegada?.distancia_m != null ? (v.chegada.distancia_m >= 1000 ? `${(v.chegada.distancia_m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(v.chegada.distancia_m)} m`) : 'fora', c: 'verm', f: () => ver('Vistorias fora da unidade', l, { v }) }))} />, alerta: l.length > 0 }
 }
 
 /* ---------------- Dados públicos ---------------- */
@@ -457,14 +469,14 @@ function DoisMeses(): Saida {
 }
 function Risco(): Saida {
   const { its, ir } = useComandos()
-  const { porUnidade, nome } = useVistorias()
+  const { porUnidade, nome, ver } = useVistorias()
   const sn = useIndicador<Sinan>('sinan')
-  const r: { t: string; s: string; p: number; id?: string }[] = []
+  const r: { t: string; s: string; p: number; id?: string; f?: () => void }[] = []
   for (const i of its) if (atrasado(i)) r.push({ t: curto(i.titulo), s: `atrasado há ${Math.ceil((Date.now() - i.prazo) / DIA)} dias${i.nivel === 'urgente' ? ' · urgente' : ''}`, p: (Date.now() - i.prazo) / DIA + (i.nivel === 'urgente' ? 10 : 0), id: i.id })
-  for (const l of porUnidade.values()) if (indice(l[0]) > 50) r.push({ t: nome(l[0]), s: 'unidade em situação péssima', p: indice(l[0]) / 8 })
+  for (const l of porUnidade.values()) if (indice(l[0]) > 50) r.push({ t: nome(l[0]), s: 'unidade em situação péssima', p: indice(l[0]) / 8, f: () => ver('Unidades em situação péssima', [...porUnidade.values()].map((x) => x[0]).filter((v) => indice(v) > 50), { v: l[0] }) })
   for (const k of sn?.acima ?? []) r.push({ t: k, s: 'doença acima da média', p: 8 })
   const l = r.sort((a, b) => b.p - a.p).slice(0, 5)
-  return { corpo: <Lista abrir={abrirItem(ir)} vazio="Nada em risco agora." l={l.map((x, k) => ({ t: x.t, s: x.s, d: k < 2 ? 'alto' : 'médio', c: k < 2 ? 'verm' : 'ouro', id: x.id }))} />, alerta: l.length > 0 }
+  return { corpo: <Lista abrir={abrirItem(ir)} vazio="Nada em risco agora." l={l.map((x, k) => ({ t: x.t, s: x.s, d: k < 2 ? 'alto' : 'médio', c: k < 2 ? 'verm' : 'ouro', id: x.id, f: x.f }))} />, alerta: l.length > 0 }
 }
 function Impacto(): Saida {
   const { its, m } = useComandos()

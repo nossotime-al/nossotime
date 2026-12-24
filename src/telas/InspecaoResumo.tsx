@@ -2,14 +2,15 @@ import { usePalavras } from '../lib/area'
 import { useEffect, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { db, ORG } from '../lib/firebase'
+import { toque } from '../lib/toque'
+import { abrirFilme, filmeDaVistoria, type Cena, type VisitaCompleta } from '../lib/filmeVistoria'
 import { BotaoRelatorio } from './Relatorio'
 
 /*
  * Visitas de Inspeção do Time em Campo no painel do Nosso Time (Diretriz v15):
  * ranking das escolas (última inspeção de cada uma) e os ambientes péssimos. Só leitura.
  */
-type Amb = { name: string; situacao?: string; categoria_problema?: string }
-type Vis = { unit_id: number; status: string; inspected_on: string; inspector: string; rooms?: Amb[]; summary?: { pontos?: number; imediatas?: number; nivel?: string } }
+type Vis = VisitaCompleta & { _id: string }
 
 const dataBR = (d: string) => d.split('-').reverse().join('/')
 
@@ -18,7 +19,7 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
   const [vs, setVs] = useState<Vis[] | null>(null)
   const [nomes, setNomes] = useState<Record<string, string>>({})
   const [erro, setErro] = useState(false)
-  useEffect(() => onValue(ref(db, `orgaos/${ORG}/inspecoes`), (s) => setVs(Object.values((s.val() ?? {}) as Record<string, Vis>)), () => setErro(true)), [])
+  useEffect(() => onValue(ref(db, `orgaos/${ORG}/inspecoes`), (s) => setVs(Object.entries((s.val() ?? {}) as Record<string, Vis>).map(([k, v]) => ({ ...v, _id: k }))), () => setErro(true)), [])
   useEffect(() => onValue(ref(db, `orgaos/${ORG}/unidades`), (s) => {
     const m: Record<string, string> = {}
     for (const [k, u] of Object.entries((s.val() ?? {}) as Record<string, { name?: string }>)) m[k] = u?.name ?? ''
@@ -40,25 +41,29 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
   const nome = (id: number) => nomes[String(id)] || `${w.Singular} ${id}`
   const ranking = [...ultima.values()].map((v) => ({ v, ...conta(v) })).sort((a, b) => b.pontos - a.pontos || b.pess - a.pess)
   const piores = ranking.filter((x) => x.pontos > 0).slice(0, premium ? 10 : 5)
-  const pessimos = [...ultima.values()].flatMap((v) => (v.rooms ?? []).filter((a) => a.situacao === 'Péssimo').map((a) => ({ escola: nome(v.unit_id), amb: a.name, cat: a.categoria_problema ?? '', em: v.inspected_on })))
+  const pessimos = [...ultima.values()].flatMap((v) => (v.rooms ?? []).filter((a) => a.situacao === 'Péssimo').map((a) => ({ v, escola: nome(v.unit_id), amb: a.name, cat: a.categoria_problema ?? '', em: v.inspected_on })))
+  // dono 24/12: as fotos abrem aqui mesmo, em tela cheia, sem sair para o Time em Campo
+  const ver = (titulo: string, l: Vis[], v?: Vis, cena?: (c: Cena) => boolean) => abrirFilme({ titulo, filmes: l.map((x) => filmeDaVistoria(x, { org: ORG, id: x._id, nome: nome(x.unit_id) })), chave: v && `${ORG}|${v._id}`, cena })
+  const doRanking = ranking.map((x) => x.v), comPessimo = doRanking.filter((v) => v.rooms?.some((a) => a.situacao === 'Péssimo')), abertas = vs.filter((v) => v.status === 'draft')
+  const verPessimos = () => ver('Ambientes péssimos', comPessimo, undefined, (c) => c.situacao === 'Péssimo')
   const totalPess = ranking.reduce((n, x) => n + x.pess, 0)
   return (
     <section className="bloco">
       <h2>Time em Campo · Inspeção {w.das}</h2>
       <div className="kpis">
-        <a className="kpi azul" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer"><span>{w.Plural} inspecionad{w.area === 'infraestrutura' ? 'os' : 'as'}</span><b>{ultima.size}</b></a>
-        <a className="kpi verde" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer"><span>Visitas concluídas</span><b>{feitas.length}</b></a>
-        <a className="kpi vermelho" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer"><span>Ambientes péssimos</span><b>{totalPess}</b></a>
-        <a className="kpi ouro" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer"><span>Em andamento</span><b>{vs.filter((v) => v.status === 'draft').length}</b></a>
+        <a className="kpi azul" {...toque(() => ver(`Ranking: ${w.plural}`, doRanking))}><span>{w.Plural} inspecionad{w.area === 'infraestrutura' ? 'os' : 'as'}</span><b>{ultima.size}</b></a>
+        <a className="kpi verde" {...toque(() => ver('Visitas concluídas', [...feitas].sort((a, b) => b.inspected_on.localeCompare(a.inspected_on))))}><span>Visitas concluídas</span><b>{feitas.length}</b></a>
+        <a className="kpi vermelho" {...toque(() => verPessimos())}><span>Ambientes péssimos</span><b>{totalPess}</b></a>
+        <a className="kpi ouro" {...toque(() => ver('Em andamento', abertas))}><span>Em andamento</span><b>{vs.filter((v) => v.status === 'draft').length}</b></a>
       </div>
-      {!feitas.length && <a className="fx-vazio" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer">Nenhuma inspeção concluída ainda.<small>Toque para abrir</small></a>}
+      {!feitas.length && <p className="fx-vazio">Nenhuma inspeção concluída ainda.</p>}
       {piores.length > 0 && (<><h3>Ranking: {w.plural} em pior situação</h3>
         <table className="tabela"><thead><tr><th>{w.Singular}</th><th>Péssimos</th><th>Índice</th></tr></thead>
-          <tbody>{piores.map(({ v, pess, pontos }) => <tr key={v.unit_id} className="clicavel" onClick={() => window.open('https://timeemcampo.site/#painel', '_blank', 'noopener')}><td>{nome(v.unit_id)}<small className="sub"> · {dataBR(v.inspected_on)}</small></td><td className={pess ? 'alerta' : ''}>{pess}</td><td>{pontos}</td></tr>)}</tbody></table>
+          <tbody>{piores.map(({ v, pess, pontos }) => <tr key={v.unit_id} className="clicavel" onClick={() => ver(`Ranking: ${w.plural}`, doRanking, v)}><td>{nome(v.unit_id)}<small className="sub"> · {dataBR(v.inspected_on)}</small></td><td className={pess ? 'alerta' : ''}>{pess}</td><td>{pontos}</td></tr>)}</tbody></table>
         <p className="dica">Índice de 0 (tudo bom) a 100 (tudo péssimo), pela última visita de cada {w.Singular.toLowerCase()}.</p></>)}
       {pessimos.length > 0 && (<><h3>🚨 Ambientes péssimos (resolver primeiro)</h3>
         <table className="tabela"><thead><tr><th>{w.Singular}</th><th>Ambiente</th><th>Problema</th></tr></thead>
-          <tbody>{pessimos.slice(0, premium ? 30 : 8).map((p, i) => <tr key={i} className="clicavel" onClick={() => window.open('https://timeemcampo.site/#painel', '_blank', 'noopener')}><td>{p.escola}</td><td>{p.amb}</td><td>{p.cat || '—'}</td></tr>)}</tbody></table>
+          <tbody>{pessimos.slice(0, premium ? 30 : 8).map((p, i) => <tr key={i} className="clicavel" onClick={() => ver('Ambientes péssimos', comPessimo, p.v, (c) => c.situacao === 'Péssimo' && c.ambiente === p.amb)}><td>{p.escola}</td><td>{p.amb}</td><td>{p.cat || '—'}</td></tr>)}</tbody></table>
         {pessimos.length > (premium ? 30 : 8) && <p className="dica">E mais {pessimos.length - (premium ? 30 : 8)} no Time em Campo.</p>}</>)}
       <BotaoRelatorio semPeriodo gerar={() => ({
         titulo: `Inspeção ${w.das}`, sub: `Pela última visita de cada ${w.Singular.toLowerCase()}`,
@@ -68,7 +73,6 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
           { titulo: 'Ambientes péssimos', colunas: [w.Singular, 'Ambiente', 'Problema', 'Visita'], linhas: pessimos.map((p) => [p.escola, p.amb, p.cat || '-', dataBR(p.em)]) },
         ],
       })} />
-      <a className="quieto largo" href="https://timeemcampo.site/" target="_blank" rel="noopener noreferrer">Abrir o Time em Campo ↗</a>
     </section>
   )
 }
