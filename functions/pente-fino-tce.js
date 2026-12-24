@@ -57,6 +57,15 @@ function doCliente(jur, lugar) {
   return j.includes(sem(lugar.nome).toLowerCase())
 }
 
+/** Dono 23/12 ("Irregular com zero?"): a palavra "irregular" solta no texto não é julgamento. Só conta quando o Tribunal JULGA
+ *  irregular ("julgar irregulares as contas", "contas julgadas irregulares"), sem "não" antes. */
+const julgouIrregular = (s) => [...s.matchAll(/\b(?:julg\w*|consider\w*|declar\w*)\b[^.;:]{0,80}?\birregular(?:es)?\b/g)].some((m) => !/\b(?:nao|sem|nem|se|caso)\s+(?:\w+\s+)?$/.test(s.slice(Math.max(0, m.index - 20), m.index)) && !/\b(?:nao|sem|nenhum\w*)\b/.test(m[0]))
+/** Aposentadoria, reserva, reforma e pensão: aqui o Tribunal registra ou nega o registro do ato; não julga contas. */
+const atoDePessoal = (assunto) => /aposentador|reserva|reforma|pensao|pensoes|admissao/.test(sem(assunto).toLowerCase())
+const negouRegistro = (s) => /\b(?:negar|nega|negou|negado|recusar|recusa|recusou|denegar|denega|denegou)\b[^.;:]{0,40}\bregistro\b/.test(s)
+/** Versão da leitura: edição guardada com a regra antiga é lida de novo. */
+const VERSAO = 2
+
 /**
  * Decisões de uma edição que tocam o cliente: [{ processo, tipo, assunto, jurisdicionado, interessado, valor, nivel, nome, texto }].
  * Só entram decisões com sinal claro: cautelar, suspensão, irregularidade, multa, representação ou denúncia.
@@ -77,7 +86,9 @@ function lerEdicaoTce(texto, lugar) {
     const interessado = campo(bloco, ['Interessado', 'INTERESSADO', 'Representante', 'Denunciante'])
     let nivel = null, nome = '', texto2 = ''
     if (/cautelar/.test(s) && /(deferi|concedi|suspens|suspend)/.test(s) && !/indeferi/.test(s)) { nivel = 'grave'; nome = 'TCE suspendeu ou mandou parar'; texto2 = 'O Tribunal de Contas deu medida cautelar neste processo. Conferir se a licitação ou o contrato foi suspenso e o que precisa ser corrigido.' }
-    else if (/irregular/.test(s) && !/regulares? com ressalva/.test(s)) { nivel = 'grave'; nome = 'TCE julgou irregular'; texto2 = 'O Tribunal de Contas apontou irregularidade. Ler a decisão e ver quem responde e o que foi determinado.' }
+    else if (atoDePessoal(assunto)) {
+      if (negouRegistro(s)) { nivel = 'atencao'; nome = 'TCE negou o registro'; texto2 = 'O Tribunal de Contas negou o registro deste ato de pessoal (aposentadoria, reserva, pensão ou admissão). Ler a decisão e ver o que precisa ser corrigido.' }
+    } else if (julgouIrregular(s) && !/regulares? com ressalva/.test(s)) { nivel = 'grave'; nome = 'TCE julgou irregular'; texto2 = 'O Tribunal de Contas apontou irregularidade. Ler a decisão e ver quem responde e o que foi determinado.' }
     else if (/\bmulta\b/.test(s) && /(aplic|condena)/.test(s)) { nivel = 'grave'; nome = 'TCE aplicou multa'; texto2 = 'O Tribunal de Contas aplicou multa a gestor deste órgão. Ver o motivo e o prazo.' }
     else if (/representac|denuncia/.test(s) && /(licitac|pregao|contrat|concorrencia|dispensa)/.test(s)) { nivel = 'atencao'; nome = 'Representação ou denúncia no TCE'; texto2 = 'Alguém levou ao Tribunal de Contas uma queixa sobre licitação ou contrato deste órgão. Acompanhar a decisão.' }
     if (!nivel) continue
@@ -107,13 +118,13 @@ async function coletarTce(lugar, { buscar = fetch, cache = {}, ate = Infinity, b
     if (nova === SEMENTE && !(await existe(SEMENTE, buscar))) throw new Error('o Diário do TCE não abriu')
     let velha = Number(cache.mais_velha) || 0
     for (let id = nova; id >= (velha || SEMENTE); id--) {
-      if (edicoes[id]) continue
+      if (edicoes[id] && (edicoes[id].v === VERSAO || edicoes[id].vazio || edicoes[id].antiga)) continue
       if (Date.now() > ate) { parcial = true; break }
       try {
         const tx = await lerTexto(await pegar(id))
         const dia = dataDaEdicao(tx) || ''
         if (dia && dia < INICIO) { velha = id + 1; edicoes[id] = { dia, antiga: true }; break }
-        edicoes[id] = { dia, decisoes: lerEdicaoTce(tx, lugar) }
+        edicoes[id] = { v: VERSAO, dia, decisoes: lerEdicaoTce(tx, lugar) }
         lidasAgora++
         if (salvar && lidasAgora % 10 === 0) { try { await salvar({ mais_nova: nova, mais_velha: velha, edicoes }) } catch { /* no fim */ } }
       } catch (e) {
@@ -125,8 +136,9 @@ async function coletarTce(lugar, { buscar = fetch, cache = {}, ate = Infinity, b
     for (const [id, e] of Object.entries(edicoes)) if (e.antiga || (velha && Number(id) < velha)) delete edicoes[id]
     const de = velha || SEMENTE
     const total = Math.max(1, nova - de + 1)
+    // edição da regra antiga que ainda não foi relida: o "irregular" dela não aparece
     const lidas = Object.keys(edicoes).filter((id) => Number(id) >= de && Number(id) <= nova).length
-    const decisoes = Object.entries(edicoes).flatMap(([id, e]) => (e.decisoes || []).map((d) => ({ ...d, edicao: Number(id), dia: e.dia || '', link: `${BASE}/viewPdf/${id}` })))
+    const decisoes = Object.entries(edicoes).flatMap(([id, e]) => (e.decisoes || []).filter((d) => e.v === VERSAO || d.nome !== 'TCE julgou irregular').map((d) => ({ ...d, edicao: Number(id), dia: e.dia || '', link: `${BASE}/viewPdf/${id}` })))
     console.log(`[pente_fino] TCE-AL (${lugar.nome}): edições ${de} a ${nova}, ${lidas} de ${total} lidas (${lidasAgora} nesta rodada), ${decisoes.length} decisões sobre o cliente${falhas ? `, ${falhas} falhas (${[...motivos].slice(0, 2).map(([m, n]) => `${n}x ${m}`).join('; ')})` : ''}${parcial ? ', parcial' : ''}`)
     return { ...base, ok: true, mais_nova: nova, mais_velha: velha, edicoes, total, lidas, lidas_agora: lidasAgora, parcial, decisoes, extratos: decisoes, fiscais: [] }
   } catch (e) {

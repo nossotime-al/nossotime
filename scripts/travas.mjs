@@ -1550,6 +1550,14 @@ await import('../src/chamada/trava.mjs')
     && /\.topo-acoes \{ flex:none; position:relative; z-index:2 \}/.test(css) && /dataset\.aperto/.test(me))
 }
 
+// Dono 23/12 ("Irregular com zero?"): "TCE julgou irregular" só quando o Tribunal julgou, e valor que a fonte não traz não vira R$ 0
+{
+  const tc = ler('functions/pente-fino-tce.js'), pf = ler('src/telas/PenteFino.tsx')
+  trava('Pente-fino, TCE: a palavra "irregular" solta não acusa ninguém, e sem valor na fonte não aparece R$ 0',
+    !/else if \(\/irregular\/\.test\(s\)/.test(tc) && /if \(atoDePessoal\(assunto\)\)/.test(tc) && /julgouIrregular\(s\)/.test(tc) && /e\.v === VERSAO \|\| d\.nome !== 'TCE julgou irregular'/.test(tc)
+    && /i\.valor > 0 \? reais\(i\.valor\) : <small>valor não informado<\/small>/.test(pf))
+}
+
 // Dono 23/12 (foto): "97 a 98" por baixo de "Apresentações". A contagem refaz a conta quando ela ou os botões do lado mudam, e tem
 // degraus até caber em tela de 760 px; nenhum degrau pode ficar sem regra no CSS.
 {
