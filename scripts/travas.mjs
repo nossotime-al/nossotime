@@ -2436,7 +2436,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && /\.peca\[data-rola="sim"\] > \.peca-corpo \{ overflow-y:auto/.test(css) && /cartoes\.css/.test(ler('src/main.tsx')))
   trava('Monitoramento: a tela não pede nem mostra porcentagem', !/porcentagem|Informar avanço|% do projeto|Informar %|type="range"/i.test(it.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')) && !/porcentagem/i.test(novo) && !/porcentagem/i.test(ler('functions/whatsapp.js')) && !/%/.test((/export function andamento[\s\S]*?\n\}/.exec(ler('src/lib/modelo.ts')) ?? ['%'])[0]))
   trava('Monitoramento: a tela explica como alimentar e mostra a próxima etapa', /Próxima etapa/.test(et) && /Toque nela, escreva uma frase ou mande uma foto/.test(et) && /Registrar o que foi feito/.test(it) && /Como o monitoramento anda/.test(novo))
-  trava('Mais ações: ligar ao Plano e colocar na central ficam; rejeitar e cancelar viraram uma ação só', /<LigarAoPlano /.test(it) && /<BotaoCentral /.test(it) && /Encerrar sem resolver/.test(it) && /podeGerir \? cancelarItem : rejeitarItem/.test(it) && !/⛔ Rejeitar<|Cancelar item/.test(it))
+  trava('Mais ações: ligar ao Plano e colocar na central ficam; rejeitar e cancelar viraram uma ação só', /<LigarAoPlano /.test(it) && /<BotaoCentral /.test(it) && /Encerrar sem resolver/.test(it) && /podeGerir \? cancelarItem\(i, eu, texto\) : rejeitarItem\(/.test(it) && !/⛔ Rejeitar<|Cancelar item/.test(it))
 }
 
 // 23/12 (dono): testou três visuais novos para a barra do lado e o menu do topo, não gostou de nenhum e pediu o original de volta.
@@ -2484,7 +2484,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const us = [{ nome: 'ESCOLA MUNICIPAL PONTAL DA BARRA', tipo: 'escola' }, { nome: 'ESCOLA MUNICIPAL PONTAL VERDE', tipo: 'escola' }, { nome: 'HOSPITAL DA CIDADE', tipo: 'hospital' }]
   trava('Central, caminho: o número da unidade só aparece com o nome próprio inteiro (nunca troca uma escola por outra)', Boolean(f) && f.acharUnidade(esc, us) === us[0] && f.acharUnidade(px('a', 'Reforma da Escola Pontal', '', 'bom'), us) === undefined
     && f.acharUnidade(esc, [us[0], { ...us[0] }]) === undefined && f.acharUnidade(px('b', 'Praça Pontal da Barra', '', 'bom'), us) === undefined)
-  trava('Central, caminho: ligação é pista até a pessoa confirmar, nunca causa', /Pista: pode ter ligação/.test(tela) && /É só uma pista/.test(tela) && /Sim, ligar/.test(tela) && /Não tem/.test(tela) && /semLigacao\(/.test(tela) && /É pista, não é prova/.test(g + tela) && !/por causa d|causad[oa] por|a causa é/i.test((tela + cm).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')))
+  trava('Central, caminho: ligação é pista até a pessoa confirmar, nunca causa', /Pista: pode ter ligação/.test(tela) && /Sim, ligar/.test(tela) && /Não tem/.test(tela) && /semLigacao\(/.test(tela) && /É pista, não é prova/.test(g + tela) && !/por causa d|causad[oa] por|a causa é/i.test((tela + cm).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')))
   trava('Central, caminho: nomes do alto não são cortados (o que não cabe vai para "Ver todos")', /function useCabem\(/.test(tela) && /scrollWidth > c\.clientWidth/.test(tela) && /\.ca-fixa \.cc-chips button \{ white-space: nowrap; flex: none \}/.test(ler('src/telas/caminho.css')))
   const it = (id, formato, status = 'aberto', em) => ({ id, formato, status, ...(em ? { fechamento: { em } } : {}) })
   const so = f && f.semObjetivo([{ id: 'p', estado: 'valendo', programas: { g: { itens: { a: true } } } }, { id: 'q', estado: 'proposta', programas: { g: { itens: { b: true } } } }], [it('a', 'monitoramento'), it('b', 'monitoramento'), it('c', 'obra'), it('d', 'simples'), it('e', 'obra', 'resolvido', H - 90 * D), it('h', 'obra', 'cancelado', H)], H)
@@ -2520,6 +2520,19 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const h = 3600e3, r = m && m.separarReunioes([{ id: 1, status: 'ativa', quando: 0 }, { id: 2, status: 'ativa', quando: 527 * h }, { id: 3, status: 'encerrada', quando: 527 * h }], 528 * h)
   trava('Sala de Comando: reunião esquecida aberta não aparece como "agora"', Boolean(r) && r.agora.map((x) => x.id).join() === '2' && r.esquecidas.map((x) => x.id).join() === '1')
   trava('Sala de Comando: "Precisa de você" mistura os assuntos, o pior primeiro', Boolean(m) && m.intercalar([[{ e: 'reg', n: 1 }, { e: 'pes', n: 2 }], [{ e: 'pes', n: 3 }], []], 3).map((x) => x.n).join() === '3,1,2')
+}
+
+// 23/12 21h57 (dono): "não está marcando o @ nem o nome José Paulão"; "só quem pode encerrar é o chefe"; "por resultado tem que ser tirado".
+{
+  const m = tentar(() => new Function(stripTypeScriptTypes((ler('src/lib/achaPessoa.ts') + ler('src/lib/arroba.ts')).replace(/^import [^\n]*\n/gm, '').replace(/^export /gm, '')) + '\nreturn { buscaDoArroba, sugestoesDoArroba, textoDoArroba, marcadosNoTexto, partesComArroba }')()), md = ler('src/lib/modelo.ts'), dd = ler('src/lib/dados.ts'), it = ler('src/telas/ItemTela.tsx')
+  const g = [{ id: '1', nome: 'José Paulão' }, { id: '2', nome: 'José Paulão Lima', usuario: 'jose.lima' }, { id: '3', nome: 'Ana Souza', usuario: 'ana.souza' }, { id: '4', nome: 'Rui Reis' }, { id: '5', nome: 'Rui Reis' }]
+  const marca = (t) => m.marcadosNoTexto(t, g).map((x) => x.id).join(), acha = (t) => { const b = m.buscaDoArroba(t); return b == null ? null : m.sugestoesDoArroba(b, g).map((x) => x.id).join() }
+  trava('Marcar pelo @: nome com acento, sobrenome e pessoa sem @usuário funcionam', Boolean(m) && acha('fale com @José') === '1,2' && acha('@jose pau') === '1,2' && acha('@paulão') === '1,2' && acha('@ana.s') === '3' && acha('a@b.com') === null
+    && marca('oi @José Paulão, veja') === '1' && marca('@jose paulao') === '1' && marca('@José Paulão Lima veja') === '2' && marca('@jose.lima.') === '2' && marca('@ana.souza e @José Paulão') === '1,3' && marca('@Rui Reis') === '' && marca('x@ana.souza') === ''
+    && m.textoDoArroba(g[0]) === '@José Paulão' && m.partesComArroba('oi @José Paulão veja')[1] === '@José Paulão')
+  trava('Marcar pelo @: a lista não esconde quem está sem @usuário', !/m\.id !== eu\.id && (!m\.dono && )?m\.usuario &&/.test(it + ler('src/telas/ItemFora.tsx')))
+  trava('Projeto e obra: só o chefe encerra, na tela e na gravação', /export const encerraProjeto = [^\n]*i\.criador === eu\.id \|\| ehChefe\(eu\.tipo\)/.test(md) && (dd.match(/item\.formato !== 'simples' && !encerraProjeto\(item, eu, chefe\)/g) ?? []).length === 2 && /const principal = pode && !soChefe/.test(it) && /const podeEncerrar = !soChefe/.test(it))
+  trava('Central: o caminho começa pelo objetivo, sem "Por resultado"', !/>Por resultado</.test(ler('src/telas/CentralCaminho.tsx')) && /Sim, ligar/.test(ler('src/telas/CentralCaminho.tsx')))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

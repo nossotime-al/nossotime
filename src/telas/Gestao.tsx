@@ -35,7 +35,7 @@ import { useMeuPainel } from '../lib/meuPainel'
 import { CentralArvore, ehVista, type Vista } from './CentralArvore'
 import { CentralAcompanho, projetoNaCentral } from './CentralAcompanho'
 import { CentralMetas } from './CentralMetas'
-import { JanelaCentral, type Foco } from './CentralCaminho'
+import { JanelaCentral } from './CentralCaminho'
 import { CentralReuniao } from './CentralReuniao'
 import { useIndicadoresCentral } from './Central'
 import { fmt, contaMeta, useMetas, type Indicador } from './Metas'
@@ -150,21 +150,20 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const planosTela = ex ? ex.planos : planosVivosCom
   const arv = useMemo(() => montarArvore(planosTela, projs), [planosTela, projs])
   const frase = useMemo(() => fraseTopo(arv, projs), [arv, projs])
-  // o Caminho: por onde começa (um objetivo ou um número público que piorou) e a frase do alto dele
-  const [foco, setFoco] = useState<Foco>(() => { const id = lerFocoPedido(); return id ? { t: 'obj', id } : null })
+  // o Caminho: por onde começa (um objetivo) e a frase do alto dele
+  const [foco, setFoco] = useState<string | null>(lerFocoPedido)
   const resumo = useResumo()
   const rs = useMemo(() => (exemplo ? [] : resultadosDe(resumo ?? [], area)), [exemplo, resumo, area])
   const noCaminho = end.aba === 'gestao' && end.vista === 'caminho'
-  const doNumero = foco?.t === 'num' ? rs.find((r) => r.k === foco.id) : undefined
-  const doObjetivo = arv.find((o) => foco?.t === 'obj' && o.p.id === foco.id) ?? arv[0]
-  const caminho = !noCaminho ? null : doNumero ? { titulo: `${doNumero.nome}: ${doNumero.mostra}.`, apoio: 'Veja o que está acontecendo e pode pesar neste número. É pista, não é prova.' } : doObjetivo ? fraseCaminho(doObjetivo) : null
+  const doObjetivo = arv.find((o) => o.p.id === foco) ?? arv[0]
+  const caminho = !noCaminho ? null : doObjetivo ? fraseCaminho(doObjetivo) : null
   const [pedido, setPedido] = useState<string | null>(null)
   // dono 23/12: criar outro objetivo e escolher mais coisas para acompanhar ficam à vista em todas as abas, a qualquer momento
   const [escolhendo, setEscolhendo] = useState(false)
   const [criando, setCriando] = useState(false)
   const [novaMeta, setNovaMeta] = useState(false)
   const podeMeta = topo || podeMetas ? 'todas' as const : eu.tipo === 'secretario' && area ? 'pasta' as const : null
-  const abrirNoCaminho = (id: string) => { setFoco({ t: 'obj', id }); irAba('gestao') }
+  const abrirNoCaminho = (id: string) => { setFoco(id); irAba('gestao') }
   const metasAtras = ind.filter((i) => metas?.[i.id] && contaMeta(metas[i.id], i.atual, i.sentido).sit === 'atras').length
   const esperando = (planos ?? []).filter((p) => p.estado === 'proposta')
   const novoObjetivo = () => { irAba('plano'); setTimeout(() => document.querySelector<HTMLInputElement>('.pl-comp input')?.focus(), 80) }

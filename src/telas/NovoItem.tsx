@@ -7,7 +7,8 @@ import { registrarCobranca, type DadoCobrado } from '../lib/cobrancasDado'
 import { criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
 import { assinatura, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
-import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTexto, useAcao } from '../ui'
+import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, useAcao } from '../ui'
+import { marcadosNoTexto } from '../lib/arroba'
 import { NovoAberto } from './Abertos'
 import { ComandoVoz, EscolhaComando, type EnvioComando, type PreLembrete } from './ComandoVoz'
 import { temCentral } from '../lib/central'
@@ -210,7 +211,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
               <option value="">Escolha uma das pessoas marcadas…</option>
               {escolhidos.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.org_nome ? ` · ${m.org_nome}` : ''}</option>)}
             </select>
-            <small className="dica">Todos concluem etapas. O responsável responde pelo resultado e fecha o monitoramento.</small>
+            <small className="dica">Todos concluem etapas. O responsável responde pelo resultado. Quem encerra é o chefe.</small>
           </label>
         )}
         {formato !== 'simples' && !outraSec && (

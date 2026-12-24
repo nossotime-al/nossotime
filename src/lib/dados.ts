@@ -10,7 +10,7 @@ import { erroFerias, type Ferias } from './ferias'
 import { devolver, type Guardado } from './arquivo'
 import { CORES_ASSUNTO, MAX_ASSUNTOS_ITEM, erroNomeAssunto, idsDoItem, limparNome, type Assunto, type CorAssunto } from './assuntos'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
-import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par } from './modelo'
+import { assinatura, chefeDoRadar, encerraProjeto, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
 const comId = <T,>(v: unknown): T[] => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
@@ -155,7 +155,8 @@ export async function recusarApoio(item: Item, eu: Membro, texto: string) {
   for (const id of new Set([quem, item.criador].filter(Boolean) as string[])) if (id !== eu.id) void avisar(id, `Apoio recusado: ${item.titulo}`, `${eu.nome}: ${t}`, item.id)
 }
 
-export async function fecharItem(item: Item, eu: Membro, texto: string, arquivos: File[]) {
+export async function fecharItem(item: Item, eu: Membro, texto: string, arquivos: File[], chefe = false) {
+  if (item.formato !== 'simples' && !encerraProjeto(item, eu, chefe)) throw new Error('Só o chefe encerra o projeto.')
   if (!texto.trim()) throw new Error('Escreva como foi resolvido.')
   const anexos = arquivos.length ? await enviarVarios(`itens/${item.id}`, arquivos) : undefined
   await registrar(item, eu, { tipo: 'fechamento', texto: texto.trim(), anexos }, {
@@ -165,7 +166,8 @@ export async function fecharItem(item: Item, eu: Membro, texto: string, arquivos
   // quem pediu de outra secretaria (Time em Campo) vê o pedido como resolvido
   if (item.pedido_externo) await set(ref(db, caminhoPedido(item.pedido_externo)), { em: Date.now(), por: eu.nome }).catch(() => undefined)
 }
-export async function rejeitarItem(item: Item, eu: Membro, texto: string) {
+export async function rejeitarItem(item: Item, eu: Membro, texto: string, chefe = false) {
+  if (item.formato !== 'simples' && !encerraProjeto(item, eu, chefe)) throw new Error('Só o chefe encerra o projeto.')
   if (!texto.trim()) throw new Error('A justificativa é obrigatória para rejeitar.')
   await registrar(item, eu, { tipo: 'rejeicao', texto: texto.trim() }, { status: 'rejeitado', rejeicao: { uid: eu.id, nome: eu.nome, em: Date.now(), texto: texto.trim() } })
   for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `Rejeitado: ${item.titulo}`, eu.nome, item.id)

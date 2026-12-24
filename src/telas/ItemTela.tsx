@@ -8,8 +8,9 @@ import { useEffect, useState } from 'react'
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, pedirIA, encerrarDiligencia, escutarDiligencia, enviarVarios, excluirItem, fecharItem, reabrirItem, rejeitarItem, validarProgresso, registrarEntrega,
 } from '../lib/dados'
-import { assinatura, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, nomesResponsaveis, temResponsavel, falta, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
-import { Anexos, Avatar, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, marcadosNoTexto, useAcao } from '../ui'
+import { assinatura, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, nomesResponsaveis, temResponsavel, falta, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
+import { Anexos, Avatar, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, useAcao } from '../ui'
+import { marcadosNoTexto } from '../lib/arroba'
 import { BotaoRelatorio, relatorioAuditoria, relatorioItem } from './Relatorio'
 import { CarimboCiencia } from './Ciencia'
 import { StatusCobrancas } from './Cobranca'
@@ -82,12 +83,14 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   // Cancelar / Editar: quem criou, o Chefe Maior e o ADM. Repassar: também quem está executando.
   // B2-16: o chefe do topo visitando a secretaria acompanha, comenta e cobra; editar, cancelar e repassar ficam com quem criou e o Secretário
   const podeGerir = souCriador || (veTudo && !eu.visita) || adm
+  // dono 23/12: projeto e obra só o chefe encerra (quem criou, o chefe da pasta e o ADM); quem executa marca etapas e manda provas
+  const soChefe = i.formato !== 'simples' && !encerraProjeto(i, eu, veTudo || adm)
   const podeRepassar = podeGerir || souPart
   // sugestão 6: quem está no comando (e não pode mudar o prazo) pede; quem mandou, o chefe ou o ADM decide
   const podeDecidirPrazo = aberto && podeGerir
   const podePedirPrazo = aberto && souPart && !podeGerir && !i.pedido_prazo
   // B2-21: no comentário, @ marca quem você pode marcar (quem já está no comando só recebe o alerta)
-  const paraArroba = membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono && m.usuario && (meuNucleo || m.tipo === 'setor' || i.participantes?.[m.id] || m.id === i.criador) && (podeMarcar(eu, m) || i.participantes?.[m.id] || m.id === i.criador))
+  const paraArroba = membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono && (meuNucleo || m.tipo === 'setor' || i.participantes?.[m.id] || m.id === i.criador) && (podeMarcar(eu, m) || i.participantes?.[m.id] || m.id === i.criador))
   const paraRepasse = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m))
   const monitorando = Boolean(i.monitores?.[eu.id])
 
@@ -216,12 +219,12 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         // Só o essencial à vista: a ação principal grande; o resto fica em "Mais ações".
         // B2-25: comando com responsável: só o responsável e quem criou fecham; os outros concluem a parte
         const comResp = (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i)
-        const principal = pode && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
+        const principal = pode && !soChefe && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
         const parteCmd = pode && i.formato === 'simples' && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu
         // dono 23/12: monitoramento anda pelas etapas; sem etapas ainda, uma ação só: registrar o que foi feito
         const registrar = pode && i.formato !== 'simples' && !comEtapas && (souPart || souCriador || ehResponsavel(i, eu.id))
         const podeApoio = pode && (souPart || souCriador)
-        const podeEncerrar = podeGerir || podeApoio
+        const podeEncerrar = !soChefe && (podeGerir || podeApoio)
         // dono 23/12: poucas ações e com nome claro. Apoio e repasse numa só; rejeitar e cancelar viraram "Encerrar sem resolver".
         const extras = [
           pode && veTudo && (atrasado(i) || Boolean(eu.visita)) && <button key="co" onClick={() => abrir('cobrar')}><Icone n="avisos" t={18} />Cobrar</button>,
@@ -237,6 +240,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         return (
           <div className="acoes-item">
             {principal && <span className="aj-par largo"><button className="primario largo grande" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}
+            {soChefe && souPart && <small className="dica">Marque as etapas e mande fotos, relatórios e resultados até o prazo. Quem encerra é o chefe.</small>}
             {registrar && <div className="acao-unica"><button onClick={() => abrir('entrega')}>Registrar o que foi feito</button></div>}
             {parteCmd && <div className="acao-unica"><span className="aj-par"><button onClick={() => abrir('parte')}>Concluí minha parte</button><Ajuda chave="minha-parte" /></span><small className="dica">Quem fecha é {nomesResponsaveis(i)} (responsável).</small></div>}
             {extras.length > 0 && <>
@@ -290,7 +294,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <h2>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}<Ajuda chave="concluir" /></h2>
           <textarea placeholder="Como foi resolvido (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo (opcional)" />
-          <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await fecharItem(i, eu, texto, arquivos); fechar() })}>Fechar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
+          <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await fecharItem(i, eu, texto, arquivos, veTudo || adm); fechar() })}>Fechar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
         </section>
       )}
       {painel === 'encerrar' && (
@@ -298,7 +302,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <h2>Encerrar sem resolver<Ajuda chave="encerrar" /></h2>
           <p className="dica">Use quando não vai mais ser feito. Fica no histórico com seu nome, a data e o motivo, e todos são avisados.</p>
           <textarea placeholder="Por que não vai ser feito? (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
-          <div className="linha-botoes"><button className="perigo" disabled={ocupado || !texto.trim()} onClick={() => void executar(async () => { await (podeGerir ? cancelarItem : rejeitarItem)(i, eu, texto); fechar() })}>Encerrar</button><button className="quieto" onClick={fechar}>Voltar</button></div>
+          <div className="linha-botoes"><button className="perigo" disabled={ocupado || !texto.trim()} onClick={() => void executar(async () => { await (podeGerir ? cancelarItem(i, eu, texto) : rejeitarItem(i, eu, texto, veTudo || adm)); fechar() })}>Encerrar</button><button className="quieto" onClick={fechar}>Voltar</button></div>
         </section>
       )}
       {painel === 'gente' && (

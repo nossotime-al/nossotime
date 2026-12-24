@@ -1,16 +1,16 @@
 /*
  * Central, "Caminho" (dono 23/12 18h49, Modelo A na tela toda: "eu quero que essa tela exista").
  * Da esquerda para a direita: projetos, programas, objetivo e o resultado na vida das pessoas. A linha vermelha mostra por onde
- * o atraso passa. Também dá para começar pelo resultado: o número que piorou aponta as obras e os projetos do mesmo assunto que
- * estão acontecendo agora. É sempre pista: quem diz se tem ligação é a pessoa. Contas em src/lib/caminho.ts.
+ * o atraso passa. O começo é sempre o objetivo (dono 23/12: "por resultado não tem nada a ver com o objetivo, tem que ser tirado").
+ * Número do mesmo assunto que piorou entra como pista: quem diz se tem ligação é a pessoa. Contas em src/lib/caminho.ts.
  */
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icone } from '../icones'
 import { diasSemNovidade, SEM_OBJETIVO, situacaoGrupo, situacaoProjeto, type Objetivo } from '../lib/arvore'
-import { chaveLigada, oQueAcontece, resultadosDoObjetivo, type Resultado, type Unidade, acharUnidade } from '../lib/caminho'
+import { chaveLigada, resultadosDoObjetivo, type Resultado, type Unidade, acharUnidade } from '../lib/caminho'
 import { decisoesDeHoje, lerObjetivo, type Estado, type ProjetoG } from '../lib/gestao'
 import { RESULTADO_EXEMPLO } from '../lib/exemploGestao'
-import { useLeitura, useLeituras, type NumeroLido } from '../lib/leituraDado'
+import { useLeituras } from '../lib/leituraDado'
 import { chaveDoNumero, porDadoNoPlano, semLigacao, souEu, type Plano } from '../lib/plano'
 import type { Membro } from '../lib/modelo'
 import { contaMeta, fmt, fraseMeta } from './Metas'
@@ -21,8 +21,6 @@ import { EscolherResponsavel } from './Responsaveis'
 import { PorCima, useTelaFixa } from './TelaFixa'
 import './caminho.css'
 
-/** Por onde o caminho começa: um objetivo ou um resultado que piorou. */
-export type Foco = { t: 'obj' | 'num'; id: string } | null
 type No = { id: string; no: ReactNode }
 type Coluna = { nome: string; nos: No[]; /** o que fazer com os que não couberem */ resto?: () => void }
 type Linha = { de: string; para: string; e: Estado; pista?: boolean }
@@ -149,20 +147,18 @@ const linhaDoProjeto = (x: ProjetoG) => { const s = situacaoProjeto(x), d = dias
 
 export function CentralCaminho({ eu, arv, projs, rs, extras, area, foco, setFoco, membros, ir, exemplo, abrirProjeto, abrirObjetivo, irLista, vistas, pergunte }: {
   eu: Membro; arv: Objetivo[]; projs: ProjetoG[]; /** números que pioraram, da área de quem vê */ rs: Resultado[]; extras: ExtrasPlano; area: string | null
-  foco: Foco; setFoco: (f: Foco) => void; membros: Membro[]; ir: (h: string) => void; exemplo: boolean
+  /** o objetivo aberto */ foco: string | null; setFoco: (id: string) => void; membros: Membro[]; ir: (h: string) => void; exemplo: boolean
   abrirProjeto: (id: string) => void; abrirObjetivo: (id: string) => void; irLista: () => void; vistas: ReactNode; pergunte: ReactNode
 }) {
   const unidades = useUnidades(!exemplo, area)
   const [todos, setTodos] = useState(false)
   const [fazendo, setFazendo] = useState<ProjetoG[] | null>(null)
+  const [ligacao, setLigacao] = useState<{ p: Plano; r: Resultado } | null>(null)
   const [aviso, setAviso] = useState('')
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(''), 5000); return () => clearTimeout(t) }, [aviso])
-  const num = foco?.t === 'num' ? rs.find((r) => r.k === foco.id) : undefined
-  const o = num ? undefined : arv.find((a) => foco?.t === 'obj' && a.p.id === foco.id) ?? arv[0]
-  const modo = num ? 'num' : 'obj'
-  const trocarModo = (m: 'obj' | 'num') => { if (m === 'num') setFoco({ t: 'num', id: rs[0].k }); else setFoco(arv[0] ? { t: 'obj', id: arv[0].p.id } : null) }
-  const chips = modo === 'num' ? rs.map((r) => ({ id: r.k, nome: r.nome, e: (r.ruim ? 'pes' : 'reg') as Estado })) : arv.map((a) => ({ id: a.p.id, nome: a.p.id === SEM_OBJETIVO ? `Sem objetivo ${a.ps.length}` : a.p.objetivo, e: situacaoGrupo(a.ps).e }))
-  const sel = num?.k ?? o?.p.id
+  const o = arv.find((a) => a.p.id === foco) ?? arv[0]
+  const chips = arv.map((a) => ({ id: a.p.id, nome: a.p.id === SEM_OBJETIVO ? `Sem objetivo ${a.ps.length}` : a.p.objetivo, e: situacaoGrupo(a.ps).e }))
+  const sel = o?.p.id
   const { caixa: caixaChips, cabem } = useCabem(chips.map((c) => c.id + c.nome).join('|') + sel)
   const visiveis = chips.slice(0, cabem)
   if (sel && !visiveis.some((c) => c.id === sel)) { const c = chips.find((y) => y.id === sel); if (c) visiveis[cabem - 1] = c }
@@ -170,27 +166,39 @@ export function CentralCaminho({ eu, arv, projs, rs, extras, area, foco, setFoco
   return (
     <div className="cc">
       <div className="cc-escolha">
-        {rs.length > 0 && <div className="cc-modo" role="group" aria-label="Começar o caminho por">
-          <button type="button" aria-pressed={modo === 'obj'} className={modo === 'obj' ? 'on' : ''} disabled={!arv.length} onClick={() => trocarModo('obj')}>Por objetivo</button>
-          <button type="button" aria-pressed={modo === 'num'} className={modo === 'num' ? 'on' : ''} onClick={() => trocarModo('num')}>Por resultado</button>
-        </div>}
-        <div className="cc-chips" ref={caixaChips} role="group" aria-label={modo === 'num' ? 'Resultados que pedem atenção' : 'Objetivos'}>
-          {visiveis.map((c) => <button key={c.id} type="button" title={c.nome} aria-pressed={c.id === sel} className={`e-${c.e}${c.id === sel ? ' on' : ''}`} onClick={() => setFoco({ t: modo, id: c.id })}><i />{curto(c.nome)}</button>)}
+        <div className="cc-chips" ref={caixaChips} role="group" aria-label="Objetivos">
+          {visiveis.map((c) => <button key={c.id} type="button" title={c.nome} aria-pressed={c.id === sel} className={`e-${c.e}${c.id === sel ? ' on' : ''}`} onClick={() => setFoco(c.id)}><i />{curto(c.nome)}</button>)}
           {chips.length > cabem && <button type="button" onClick={() => setTodos(true)}>Ver todos ({chips.length})</button>}
         </div>
         {vistas}
       </div>
-      {num ? <PeloResultado key={num.k} r={num} projs={projs} ir={ir} abrirProjeto={abrirProjeto} abrirObjetivo={abrirObjetivo} agir={agir} avisar={setAviso} aviso={aviso} pergunte={pergunte} />
-        : o ? <PeloObjetivo key={o.p.id} o={o} rs={rs} unidades={unidades} extras={extras} exemplo={exemplo} ir={ir} setFoco={setFoco} abrirProjeto={abrirProjeto} abrirObjetivo={abrirObjetivo} irLista={irLista} agir={agir} aviso={aviso} pergunte={pergunte} />
+      {o ? <PeloObjetivo key={o.p.id} o={o} rs={rs} unidades={unidades} extras={extras} exemplo={exemplo} ir={ir} abrirLigacao={setLigacao} abrirProjeto={abrirProjeto} abrirObjetivo={abrirObjetivo} irLista={irLista} agir={agir} aviso={aviso} pergunte={pergunte} />
         : <p className="gs-mut gs-vazio">Nada para mostrar ainda.</p>}
-      {todos && <Escolher titulo={modo === 'num' ? 'Resultados que pedem atenção' : 'Todos os objetivos'} vazio="Nada por aqui." opcoes={modo === 'num' ? rs.map((r) => ({ id: r.k, t: r.nome, s: `${r.mostra} · ${r.forte}` })) : arv.map((a) => ({ id: a.p.id, t: a.p.objetivo, s: `${a.ps.length} ${a.ps.length === 1 ? 'projeto' : 'projetos'} · ${situacaoGrupo(a.ps).t}` }))} escolher={(id) => setFoco({ t: modo, id })} fechar={() => setTodos(false)} />}
+      {todos && <Escolher titulo="Todos os objetivos" vazio="Nada por aqui." opcoes={arv.map((a) => ({ id: a.p.id, t: a.p.objetivo, s: `${a.ps.length} ${a.ps.length === 1 ? 'projeto' : 'projetos'} · ${situacaoGrupo(a.ps).t}` }))} escolher={setFoco} fechar={() => setTodos(false)} />}
+      {ligacao && <TemLigacao {...ligacao} ir={ir} fechar={(t) => { setLigacao(null); if (t) setAviso(t) }} />}
       {fazendo && <Fazer ps={fazendo} projs={projs} eu={eu} membros={membros} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
     </div>
   )
 }
 
+/** Número que piorou no mesmo assunto do objetivo: é só pista, quem confirma é a pessoa. */
+function TemLigacao({ p, r, ir, fechar }: { p: Plano; r: Resultado; ir: (h: string) => void; fechar: (aviso?: string) => void }) {
+  const [ocupado, setOcupado] = useState(false)
+  const dizer = async (sim: boolean) => {
+    setOcupado(true)
+    try { await (sim ? porDadoNoPlano(p.id, { id: r.k, nome: r.nome }, `${r.mostra}, ${minuscula(r.forte)}`) : semLigacao(p.id, r.k)); fechar(sim ? 'Ligado. O número aparece no caminho deste objetivo.' : 'Anotado. Esta pista não aparece mais.') }
+    catch { fechar('Não deu para guardar agora. Tente de novo.') }
+  }
+  return (
+    <JanelaCentral titulo="Tem ligação?" fechar={() => fechar()}>
+      <p>{r.nome} está em {r.mostra} e é do mesmo assunto de “{p.objetivo}”. É pista, não é prova: você confirma se este objetivo mexe com o número.</p>
+      <div className="ca-acoes"><button type="button" className="gs-prim" disabled={ocupado} onClick={() => void dizer(true)}>Sim, ligar</button><button type="button" className="gs-sec" disabled={ocupado} onClick={() => void dizer(false)}>Não tem</button><button type="button" className="gs-link" onClick={() => ir('#dados/' + r.pagina)}>Abrir o dado</button></div>
+    </JanelaCentral>
+  )
+}
+
 /* ------------------------------------------------------------------ do projeto até o resultado */
-function PeloObjetivo({ o, rs, unidades, extras, exemplo, ir, setFoco, abrirProjeto, abrirObjetivo, irLista, agir, aviso, pergunte }: { o: Objetivo; rs: Resultado[]; unidades: Unidade[]; extras: ExtrasPlano; exemplo: boolean; ir: (h: string) => void; setFoco: (f: Foco) => void; abrirProjeto: (id: string) => void; abrirObjetivo: (id: string) => void; irLista: () => void; agir: (ps: ProjetoG[]) => void; aviso: string; pergunte: ReactNode }) {
+function PeloObjetivo({ o, rs, unidades, extras, exemplo, ir, abrirLigacao, abrirProjeto, abrirObjetivo, irLista, agir, aviso, pergunte }: { o: Objetivo; rs: Resultado[]; unidades: Unidade[]; extras: ExtrasPlano; exemplo: boolean; ir: (h: string) => void; /** pista: a pessoa diz se tem ligação */ abrirLigacao: (l: { p: Plano; r: Resultado }) => void; abrirProjeto: (id: string) => void; abrirObjetivo: (id: string) => void; irLista: () => void; agir: (ps: ProjetoG[]) => void; aviso: string; pergunte: ReactNode }) {
   const sem = o.p.id === SEM_OBJETIVO, s = situacaoGrupo(o.ps), l = lerObjetivo(o.ps)
   const grave = (x: ProjetoG) => ({ pes: 0, reg: 1, bom: 2 })[situacaoProjeto(x).e]
   const linhas: Linha[] = []
@@ -211,7 +219,7 @@ function PeloObjetivo({ o, rs, unidades, extras, exemplo, ir, setFoco, abrirProj
   for (const { x } of ps) { const u = acharUnidade(x, unidades); if (!u || vistas.has(u.nome)) continue; vistas.add(u.nome); const e: Estado = u.ruim ? 'pes' : 'bom'
     por('u' + x.i.id, e, <Caixa id={'u' + x.i.id} titulo={nomeProprio(u.nome)} e={e} etiqueta="Nesta unidade" diz={`${u.num}. ${u.compara}`} tocar={() => abrirProjeto(x.i.id)}><strong>{u.valor}</strong></Caixa>, true) }
   for (const { r, por: tipo } of exemplo ? [] : resultadosDoObjetivo(o, rs).slice(0, 3)) { const e: Estado = r.ruim ? 'pes' : 'reg'
-    por(r.k, e, <Caixa id={r.k} titulo={r.nome} e={e} etiqueta={tipo === 'confirmada' ? 'Ligado por você' : 'Pista: pode ter ligação'} diz={r.forte} tocar={() => setFoco({ t: 'num', id: r.k })}><strong>{r.mostra}</strong></Caixa>, tipo !== 'confirmada') }
+    por(r.k, e, <Caixa id={r.k} titulo={r.nome} e={e} etiqueta={tipo === 'confirmada' ? 'Ligado por você' : 'Pista: pode ter ligação'} diz={r.forte} tocar={() => (tipo === 'confirmada' ? ir('#dados/' + r.pagina) : abrirLigacao({ p: o.p, r }))}><strong>{r.mostra}</strong></Caixa>, tipo !== 'confirmada') }
   // dono 23/12 19h40 ("onde é que entra o plano na central?"): o dado posto no plano aparece aqui, com o valor de hoje
   for (const [k, d] of ligados) { if (rs.some((r) => chaveLigada({ [k]: 1 }, r.k) && res.some((x) => x.id === r.k))) continue
     const n = d.quadro && d.num ? lidas[d.quadro]?.numeros?.find((y) => y.id === d.num) : undefined, partes = (d.resumo ?? '').split(' · ')
@@ -240,57 +248,6 @@ function PeloObjetivo({ o, rs, unidades, extras, exemplo, ir, setFoco, abrirProj
         </section>
         {pergunte}
       </div>
-    </>
-  )
-}
-
-/* ------------------------------------------------------------------ do resultado até o que está acontecendo */
-function PeloResultado({ r, projs, ir, abrirProjeto, abrirObjetivo, agir, avisar, aviso, pergunte }: { r: Resultado; projs: ProjetoG[]; ir: (h: string) => void; abrirProjeto: (id: string) => void; abrirObjetivo: (id: string) => void; agir: (ps: ProjetoG[]) => void; avisar: (t: string) => void; aviso: string; pergunte: ReactNode }) {
-  const leitura = useLeitura(r.quadro ?? '')
-  const n: NumeroLido | undefined = leitura?.numeros.find((x) => x.id === r.id), pq = r.id ? leitura?.porque?.[r.id] : undefined
-  const l = oQueAcontece(r, projs), [vendo, setVendo] = useState(false), [ocupado, setOcupado] = useState(false)
-  const e: Estado = r.ruim ? 'pes' : 'reg'
-  const objs = [...new Map(l.filter((a) => a.x.plano.id !== SEM_OBJETIVO).map((a) => [a.x.plano.id, a.x.plano])).values()]
-  const confirmado = (p: Plano) => Boolean(chaveLigada(p.dados, r.k))
-  const linhas: Linha[] = l.map((a) => ({ de: a.x.i.id, para: a.x.plano.id === SEM_OBJETIVO ? 'res' : a.x.plano.id, e: situacaoProjeto(a.x).e, pista: a.por !== 'confirmada' }))
-  for (const p of objs) linhas.push({ de: p.id, para: 'res', e: situacaoGrupo(projs.filter((x) => x.plano.id === p.id)).e, pista: !confirmado(p) })
-  const pistas = (pq?.pistas ?? []).filter((p) => p.forca !== 'nao').slice(0, 2)
-  for (const p of pistas) linhas.push({ de: `q${p.quadro}${p.id}`, para: 'res', e: 'reg', pista: true })
-  const abrirDado = () => ir('#dados/' + r.pagina)
-  const pre = (rota: string, titulo: string, descricao: string) => { sessionStorage.setItem('pre_item', JSON.stringify({ titulo, descricao })); ir(rota) }
-  const colunas: Coluna[] = [
-    { nome: 'O que está acontecendo', resto: () => setVendo(true), nos: l.length ? l.map(({ x, por, diz }) => ({ id: x.i.id, no: <Caixa id={x.i.id} titulo={x.i.titulo} e={situacaoProjeto(x).e} barra={x.l} etiqueta={por === 'confirmada' ? 'Ligado por você' : x.i.formato === 'obra' ? 'Obra' : undefined} diz={`${diz} · ${linhaDoProjeto(x).split(' · ')[0].toLowerCase()}`} tocar={() => abrirProjeto(x.i.id)} /> }))
-      : [{ id: 'nada', no: <div className="cc-no vazia"><b>Nada do que você monitora mexe com este número</b><small>Pode ser uma falta de ação, ou algo que ainda não está na Central.</small></div> }] },
-    { nome: pistas.length && !objs.length ? 'Mudou no mesmo período' : 'Objetivo que ele ajuda', nos: [
-      ...objs.map((p) => ({ id: p.id, no: <Caixa id={p.id} titulo={p.objetivo} e={situacaoGrupo(projs.filter((x) => x.plano.id === p.id)).e} diz={confirmado(p) ? 'Ligado por você' : 'Pista: pode ter ligação'} tocar={() => abrirObjetivo(p.id)} /> })),
-      ...pistas.map((p) => ({ id: `q${p.quadro}${p.id}`, no: <Caixa id={`q${p.quadro}${p.id}`} titulo={p.nome} e="reg" etiqueta="Mudou no mesmo período" diz={`De ${p.de} para ${p.ate}`} /> })),
-    ] },
-    { nome: 'Resultado para as pessoas', nos: [{ id: 'res', no: <Caixa id="res" titulo={r.nome} e={e} destaque diz={[n?.frase ?? r.forte + '.', pq?.junto].filter(Boolean).join(' ')} tocar={abrirDado}><strong>{n?.mostra ?? r.mostra}</strong></Caixa> }] },
-  ].filter((c) => c.nos.length)
-  const duvida = objs.find((p) => !confirmado(p)), doObj = duvida ? l.find((a) => a.x.plano.id === duvida.id) : undefined
-  const atrasados = l.filter((a) => situacaoProjeto(a.x).e !== 'bom').slice(0, 2).map((a) => a.x)
-  const dizer = async (sim: boolean) => {
-    if (!duvida || ocupado) return
-    setOcupado(true)
-    try { await (sim ? porDadoNoPlano(duvida.id, { id: r.k, nome: r.nome }, `${r.mostra}, ${minuscula(r.forte)}`) : semLigacao(duvida.id, r.k)); avisar(sim ? 'Ligado. O resultado aparece no caminho deste objetivo.' : 'Anotado. Esta pista não aparece mais.') } catch { avisar('Não deu para guardar agora. Tente de novo.') }
-    setOcupado(false)
-  }
-  return (
-    <>
-      <Mapa colunas={colunas} linhas={linhas} chave={r.k + l.length + pistas.length} tipo="c3" />
-      <div className="cc-pe">
-        <section className="gs-card cc-sug" aria-label="O que o Nosso Time sugere">
-          {aviso ? <div><h2>O que o Nosso Time sugere</h2><p role="status">{aviso}</p></div>
-            : duvida && doObj ? <><div><h2>Tem ligação?</h2><p>“{doObj.x.i.titulo}” {doObj.x.i.formato === 'obra' ? 'está em obras' : 'está acontecendo'} e é do mesmo assunto. É só uma pista: você confirma se mexe com este número.</p></div>
-              <button type="button" className="gs-prim" disabled={ocupado} onClick={() => void dizer(true)}>Sim, ligar</button><button type="button" className="gs-sec" disabled={ocupado} onClick={() => void dizer(false)}>Não tem</button></>
-            : atrasados.length ? <><div><h2>O que o Nosso Time sugere</h2><p>Cobrar {atrasados.map((x) => x.i.titulo).join(' e ')}, que {atrasados.length === 1 ? 'está atrasado e pode' : 'estão atrasados e podem'} pesar neste número.</p></div><button type="button" className="gs-prim" onClick={() => agir(atrasados)}>{atrasados.length === 1 ? 'Fazer agora' : 'Fazer as duas'}</button></>
-            : <><div><h2>O que o Nosso Time sugere</h2><p>{l.length ? 'O que está acontecendo segue no ritmo. Peça a explicação do número a quem cuida dele.' : 'Peça a explicação a quem cuida deste número ou crie um projeto para ele melhorar.'}</p></div>
-              <button type="button" className="gs-prim" onClick={() => pre('#novo', `${r.nome}: o que aconteceu?`, `${r.nome} está em ${r.mostra} (${minuscula(r.forte)}). Explique o que aconteceu e o que será feito.`)}>Mandar comando</button>
-              <button type="button" className="gs-sec" onClick={() => pre('#novo/projeto', `Melhorar: ${minuscula(r.nome)}`, `${r.nome} está em ${r.mostra} (${minuscula(r.forte)}).`)}>Criar projeto</button></>}
-        </section>
-        {pergunte}
-      </div>
-      {vendo && <Escolher titulo="O que está acontecendo" vazio="" opcoes={l.map(({ x }) => ({ id: x.i.id, t: x.i.titulo, s: linhaDoProjeto(x) }))} escolher={abrirProjeto} fechar={() => setVendo(false)} />}
     </>
   )
 }

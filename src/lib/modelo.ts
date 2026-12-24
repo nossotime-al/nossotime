@@ -235,6 +235,8 @@ export function responsaveisDe(i: Pick<Item, 'responsavel' | 'responsavel_nome' 
   if (i.responsaveis && Object.keys(i.responsaveis).length) return i.responsaveis
   return i.responsavel ? { [i.responsavel]: i.responsavel_nome ?? '' } : {}
 }
+/** Dono 23/12: "quando ele coloca um prazo, só quem vai encerrar aquilo é o chefe". Vale para projeto e obra. */
+export const encerraProjeto = (i: Pick<Item, 'criador'>, eu: Pick<Membro, 'id' | 'tipo' | 'adm' | 'dono'>, chefe = false) => chefe || i.criador === eu.id || ehChefe(eu.tipo) || Boolean(eu.adm || eu.dono)
 export const ehResponsavel = (i: Item, uid: string) => Boolean(responsaveisDe(i)[uid])
 export const temResponsavel = (i: Item) => Object.keys(responsaveisDe(i)).length > 0
 export const nomesResponsaveis = (i: Item) => Object.values(responsaveisDe(i)).filter(Boolean).join(', ')

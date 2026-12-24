@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { cobrar, escutarItemFora, escutarPessoasDe, marcarPeloArroba, registrar, type SecretarioInst } from '../lib/dados'
 import { atrasado, etiquetaFormato, fechado, podeMarcar, quando, rotuloItem, type Item, type Membro } from '../lib/modelo'
-import { Anexos, ComArroba, TextoComArroba, Titulo, marcadosNoTexto, useAcao } from '../ui'
+import { Anexos, ComArroba, TextoComArroba, Titulo, useAcao } from '../ui'
+import { marcadosNoTexto } from '../lib/arroba'
 import { CarimboCiencia } from './Ciencia'
 import { StatusCobrancas } from './Cobranca'
 
@@ -17,7 +18,7 @@ export function ItemFora({ eu, org, id, nomeOrg, ir }: { eu: Membro; org: string
   // B2-21: @ no comentário marca gente desta secretaria
   const [pessoas, setPessoas] = useState<SecretarioInst[]>([])
   useEffect(() => escutarPessoasDe([{ org, nome: nomeOrg }], (l) => setPessoas(l)), [org, nomeOrg])
-  const paraArroba = pessoas.filter((m) => m.id !== eu.id && m.usuario && (podeMarcar(eu, m) || i?.participantes?.[m.id]))
+  const paraArroba = pessoas.filter((m) => m.id !== eu.id && (podeMarcar(eu, m) || i?.participantes?.[m.id]))
   if (i === undefined) return <p className="dica">Carregando…</p>
   if (!i) return <><Titulo titulo="Comando não encontrado" /><button onClick={() => ir('#painel')}>Voltar ao painel</button></>
   const regs = Object.values(i.registros ?? {}).sort((a, b) => b.em - a.em)

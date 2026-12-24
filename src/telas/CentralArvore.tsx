@@ -24,7 +24,7 @@ import {
 import { type Indicador } from './Metas'
 import { Dinheiro, Escolher, NumerosDoObjetivo, PainelProjeto, Riscos, Territorio, type ExtrasPlano } from './Gestao'
 import { EscolherResponsavel } from './Responsaveis'
-import { CentralCaminho, JanelaCentral, type Foco } from './CentralCaminho'
+import { CentralCaminho, JanelaCentral } from './CentralCaminho'
 import type { Resultado } from '../lib/caminho'
 import { Paginas, useTelaFixa } from './TelaFixa'
 import './central-arvore.css'
@@ -53,7 +53,7 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
   alvo?: string
   /** a pessoa tocou no projeto na frase do alto */
   pedido?: string | null; atendido?: () => void
-  arv: Objetivo[]; /** números públicos que pioraram */ numeros: Resultado[]; area: string | null; foco: Foco; setFoco: (f: Foco) => void
+  arv: Objetivo[]; /** números públicos que pioraram */ numeros: Resultado[]; area: string | null; foco: string | null; setFoco: (id: string) => void
 }) {
   const agora = Date.now()
   // no Caminho, o projeto ou o objetivo tocado abre numa janela por cima, sem sair do desenho
@@ -108,7 +108,7 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
               : vista === 'cronograma' ? <Cronograma arv={arv} vistos={vistos} sel={x?.i.id} escolher={escolher} />
               : vista === 'mapa' ? <Territorio projs={projs} ir={ir} escolher={escolher} />
               : vista === 'secretarias' ? <PorSecretaria projs={projs} topo={topo && !exemplo} escolher={escolher} ir={ir} />
-              : vista === 'dinheiro' ? <div inert={exemplo}><Dinheiro projs={projs} planos={planos} eu={eu} ir={ir} abrirObjetivo={(id) => { setFoco({ t: 'obj', id }); irVista('caminho') }} /></div>
+              : vista === 'dinheiro' ? <div inert={exemplo}><Dinheiro projs={projs} planos={planos} eu={eu} ir={ir} abrirObjetivo={(id) => { setFoco(id); irVista('caminho') }} /></div>
               : <div inert={exemplo}><Riscos projs={projs} respostas={respostas} eu={eu} membros={membros} ir={ir} /></div>}
           </Paginas></div>
         </section>
