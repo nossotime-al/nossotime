@@ -13,6 +13,7 @@
  *  - último ano que ainda recebe registro (parcial) não vira "caiu";
  *  - fonte nova entra em LEITURAS. A que não estiver aqui segue com a página de sempre.
  */
+const { numeroDeFora, paraQuem } = require('./dono-do-assunto')
 const admin = { database: () => require('firebase-admin').database() } // carrega só quando usa (as travas testam sem o banco)
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -418,6 +419,8 @@ function comHistoria(x, hist) {
   return pts.length > 1 ? { ...x, serie: pts } : x
 }
 
+/** Dono 24/12: o número de outro governo continua na página, com a história dele, mas sem cor de alarme e fora de "Precisa de você hoje". */
+const semAlarme = (x) => ({ ...x, de_fora: true, situacao: 'neutro', peso: 0, ...(x.curta ? { curta: { ...x.curta, tom: 'neutro' } } : {}), ...(x.compara ? { compara: { ...x.compara, tom: 'neutro' } } : {}) })
 /** Monta a leitura de um quadro. dados = { fonte: nó }, hist = história guardada deste quadro. */
 function montar(quadro, dados, { hist, extra, comp, lugar, agora = Date.now() } = {}) {
   const q = LEITURAS[quadro]
@@ -425,6 +428,7 @@ function montar(quadro, dados, { hist, extra, comp, lugar, agora = Date.now() } 
   const boas = Object.fromEntries(q.fontes.map((f) => [f, dados[f]]))
   const vistos = new Set()
   const numeros = lista(q.ler(boas, extra)).filter((x) => ehNum(x.valor)).map((x) => fechar(comHistoria(x, hist))).filter((x) => x && !vistos.has(x.id) && vistos.add(x.id))
+    .map((x) => (lugar && numeroDeFora(quadro, x.id, lugar.tipo) ? semAlarme(x) : x))
     .sort((a, b) => b.peso - a.peso).slice(0, 80)
   if (!numeros.length) return null
   return comComparacao({ em: agora, fonte: q.fonte, plural: q.plural, coletado_em: Math.max(0, ...q.fontes.map((f) => (dados[f] && dados[f].coletado_em) || 0)) || null, numeros }, quadro, comp, lugar)
@@ -437,15 +441,27 @@ const COMPARADOS = ['datasus_rx_aps', 'educacao']
  */
 const PAGINA = (quadro) => { const k = quadro.replace(/^datasus_/, ''); return k === quadro ? { pagina: quadro } : { pagina: JUNTAS.datasus2.includes(k) ? 'datasus2' : 'datasus', abre: k } }
 function resumoDe(leituras) {
-  return Object.entries(leituras).filter(([q, l]) => LEITURAS[q] && l && l.numeros).map(([quadro, l]) => {
-    const n = lista(l.numeros).filter((x) => (x.situacao === 'ruim' || x.situacao === 'atencao') && (x.curta || x.compara)).sort((a, b) => b.peso - a.peso)[0]
+  const pior = (quadro, numeros, para) => {
+    const n = numeros.filter((x) => !x.de_fora && (x.situacao === 'ruim' || x.situacao === 'atencao') && (x.curta || x.compara)).sort((a, b) => b.peso - a.peso)[0]
     if (!n) return null
     // o último da região diz mais que "parado"
     const c = n.compara && n.compara.tom === 'ruim' && (!n.curta || n.curta.tom !== 'ruim') ? n.compara : n.curta || n.compara
     // melhorou, mas segue longe da meta: o que pede ação é a meta
     const meta = c.tom === 'bom' && n.falta, forte = meta ? 'Abaixo da meta' : c === n.curta && n.mudou && n.dif ? `${c.forte.replace(/:$/, '')} ${n.dif}` : c.forte.replace(/:$/, '')
-    return { quadro, ...PAGINA(quadro), id: n.id, nome: n.nome, mostra: n.mostra, tom: meta ? 'ruim' : c.tom, seta: n.curta && n.curta.seta, forte, situacao: n.situacao, peso: n.peso }
-  }).filter(Boolean).sort((a, b) => Number(b.situacao === 'ruim') - Number(a.situacao === 'ruim') || b.peso - a.peso).slice(0, 20)
+    return { quadro, ...PAGINA(quadro), id: n.id, nome: n.nome, mostra: n.mostra, tom: meta ? 'ruim' : c.tom, seta: n.curta && n.curta.seta, forte, situacao: n.situacao, peso: n.peso, ...(para ? { para } : {}) }
+  }
+  const ordem = (l) => l.filter(Boolean).sort((a, b) => Number(b.situacao === 'ruim') - Number(a.situacao === 'ruim') || b.peso - a.peso)
+  const geral = [], pastas = []
+  for (const [quadro, l] of Object.entries(leituras)) {
+    if (!LEITURAS[quadro] || !l || !l.numeros) continue
+    const ns = lista(l.numeros), de = (n) => paraQuem(quadro, n.id)
+    if (!ns.length || de(ns[0]) === undefined) { geral.push(pior(quadro, ns)); continue }
+    // página que toda secretaria abre: os chefes veem o pior de tudo que é do governo; cada secretaria, só o pior da pasta dela
+    const porPasta = quadro === 'obras' || quadro === 'cauc' ? ns.filter((n) => de(n) === 'topo') : ns
+    geral.push(pior(quadro, porPasta, 'topo'))
+    for (const a of new Set(ns.map(de).filter((x) => x !== 'topo'))) pastas.push(pior(quadro, ns.filter((n) => de(n) === a), a))
+  }
+  return [...ordem(geral).slice(0, 20), ...ordem(pastas)]
 }
 /** Firebase não aceita undefined. */
 const limpo = (v) => JSON.parse(JSON.stringify(v))
@@ -467,7 +483,7 @@ async function gravarLeituras(inst, { fontes, agora = Date.now(), db = admin.dat
       for (const f of q.extra || []) extra[f] = await pegar(f)
       const refH = base.child(`indicadores_historico/${quadro}`)
       const hist = (await refH.orderByKey().limitToLast(60).get()).val() || {}
-      const [comp, lugar] = COMPARADOS.includes(quadro) ? [await pegar('comparacao'), await pegar('lugar')] : []
+      const lugar = await pegar('lugar'), comp = COMPARADOS.includes(quadro) ? await pegar('comparacao') : undefined
       const l = montar(quadro, dados, { hist, extra, comp, lugar, agora })
       if (!l) continue // sem número agora: a última leitura boa fica
       const v = Object.fromEntries(l.numeros.map((n) => [n.id, n.valor]))

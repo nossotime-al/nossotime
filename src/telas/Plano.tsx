@@ -49,13 +49,13 @@ const casasDe = (v: number) => (Number.isInteger(v) ? 0 : 1)
 /* ------------------------------------------------------------------ 1. a meta */
 type Precisa = { n: Numero; mostra: string; por: string; tom: Tom; /** número do próprio aplicativo */ app?: boolean }
 export type MetaPronta = { objetivo: string; prazo: number; meta: MetaDoPlano }
-function PassoMeta({ numeros: publicos, paginas, doApp, pre, guardar, ocupado, erro }: { numeros: Numero[]; /** páginas de dados que a pessoa vê */ paginas: string[]; doApp: Numero[]; pre: PreMeta | null; guardar: (m: MetaPronta, continuar: boolean) => void; ocupado: boolean; erro: string }) {
+function PassoMeta({ area, numeros: publicos, paginas, doApp, pre, guardar, ocupado, erro }: { /** área de quem vê; null = os chefes */ area: string | null; numeros: Numero[]; /** páginas de dados que a pessoa vê */ paginas: string[]; doApp: Numero[]; pre: PreMeta | null; guardar: (m: MetaPronta, continuar: boolean) => void; ocupado: boolean; erro: string }) {
   // número lido na tela do dado, que não está na lista das Metas: entra nela e também se atualiza sozinho
   // (se já está na lista, com o mesmo nome e valor, usa o da lista: a mesma meta não aparece duas vezes)
   const lido = numeroDoPre(pre), igual = lido && publicos.find((x) => x.id === lido.id || (semAcento(x.nome) === semAcento(lido.nome) && x.atual === lido.atual)), doDado = igual ?? lido, numeros = lido && !igual ? [lido, ...publicos] : publicos
   const doPre = pre && !pre.procurar ? numeros.find((x) => x.id === (doDado?.id ?? pre.k) || (x.nome === pre.nome && x.atual != null)) : undefined
   // dono 24/12 9h24: "tem que aparecer ali o que está precisando de mim", com os números que estão ruins. A mesma lista dos Dados públicos
-  const resumo = useResumo(), daArea = useMemo(() => new Set(paginas), [paginas])
+  const resumo = useResumo(area), daArea = useMemo(() => new Set(paginas), [paginas])
   const precisa = useMemo((): Precisa[] => {
     const l = (resumo ?? []).filter((i) => daArea.has(i.pagina)).flatMap((i): Precisa[] => { const n = numeroDoPre(preDoResumo(i)); return n ? [{ n, mostra: i.mostra, por: i.forte.replace(/:$/, ''), tom: i.tom === 'neutro' ? '' : i.tom }] : [] })
     const app = doApp.filter((x) => x.sentido === 'descer' && (x.atual ?? 0) > 0).map((x): Precisa => ({ n: x, mostra: mostrar(x, x.atual!), por: 'Do aplicativo', tom: 'ruim', app: true }))
@@ -213,7 +213,7 @@ function PassoReunioes({ prazo, l, setL }: { prazo: number; l: Encontro[]; setL:
 }
 
 /* ------------------------------------------------------------------ a tela */
-export function PlanoTela({ eu, membros, topo, planos, numeros, paginas, doApp, pid, porMetaPublica, abrir, sair }: { eu: Membro; membros: Membro[]; topo: boolean; planos: TPlano[]; numeros: Numero[]; paginas: string[]; doApp: Numero[]
+export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, doApp, pid, porMetaPublica, abrir, sair }: { area: string | null; eu: Membro; membros: Membro[]; topo: boolean; planos: TPlano[]; numeros: Numero[]; paginas: string[]; doApp: Numero[]
   /** meta que já existe: a tela começa nos projetos */ pid?: string
   /** põe a mesma meta nas Metas dos Dados públicos, para quem pode */ porMetaPublica?: (k: string, m: MetaPronta) => Promise<void>
   abrir: (pid: string) => void; sair: () => void }) {
@@ -283,7 +283,7 @@ export function PlanoTela({ eu, membros, topo, planos, numeros, paginas, doApp, 
     <section className="nmt" data-tela="plano" aria-label="Nova meta">
       <header className="nmt-cab"><div><button type="button" className="gv-voltar" onClick={voltar}><Icone n="voltar" t={18} />{passo === 0 ? 'Voltar' : passo === 1 ? (pid || feita ? (obra ? 'Voltar à obra' : 'Voltar à meta') : 'Voltar') : nomePasso(PASSOS[passo === 3 && !ordem.length ? 1 : passo - 1])}</button><h1>{tit}</h1>{p && passo > 0 && <p>{p.objetivo}, até {dataCurta(p.prazo)}</p>}</div>
         <ol className="nmt-passos">{PASSOS.map((t, k) => <li key={t} aria-current={k === passo ? 'step' : undefined} className={k < passo ? 'feito' : k === passo ? 'on' : ''}><i>{k < passo ? <Icone n="ok" t={14} /> : k + 1}</i>{nomePasso(t)}</li>)}</ol><BotaoLayoutCentral /></header>
-      {passo === 0 ? <PassoMeta numeros={numeros} paginas={paginas} doApp={doApp} pre={pre} guardar={(m, c) => void guardar(m, c)} ocupado={ocupado} erro={erro} />
+      {passo === 0 ? <PassoMeta area={area} numeros={numeros} paginas={paginas} doApp={doApp} pre={pre} guardar={(m, c) => void guardar(m, c)} ocupado={ocupado} erro={erro} />
         : !p ? <p className="gs-mut gs-vazio">Carregando a meta…</p>
         : <>
           <div className="nmt-corpo">

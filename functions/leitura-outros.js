@@ -34,6 +34,7 @@ const media = (v, nome) => (ehNum(v) ? { contra: { v, nome } } : {})
 /** Dono 23/12: obra federal com município é assunto do prefeito. No Governo do Estado o número fica na página, sem entrar em
  *  "Precisa de você hoje"; a obra em que o Estado participa avisa pelo alerta dela (functions/alertas.js). */
 const doEstado = (d) => d.local === 'estado'
+const DIZ_PARADAS = { forte: 'Paradas:', resto: 'paralisadas ou inacabadas no Obrasgov.' }
 /** Posição em que 1º é o melhor */
 const lugar = (p, de, onde) => (ehNum(p) && ehNum(de) && de > 1 ? { posicao: { p, de, onde } } : {})
 
@@ -312,6 +313,8 @@ const LEITURAS_OUTROS = {
   ]) },
   cauc: { fontes: ['cauc'], fonte: 'CAUC, Tesouro Nacional', plural: 'números', ler: ({ cauc: d }) => (!d || !ehNum(d.pendentes) ? [] : [
     N('pendentes', 'O número de pendências no CAUC', 'Pendências no CAUC', 'situacao no cauc', d.pendentes, { bom: CAI, meta: 0, ref: d.data_pesquisa ? String(d.data_pesquisa).split('-').reverse().join('/') : '', diz: { forte: d.pendentes === 1 ? '1 pendência:' : `${d.pendentes} pendências:`, resto: 'enquanto não resolver, convênio novo com a União fica travado.' }, setor: 'convenio|contab|financ|juridic|procurad' }),
+    ...[['saude', 'da Saúde'], ['educacao', 'da Educação']].map(([a, da]) => [a, da, lista(d.itens).filter((i) => i.area === a && (i.situacao === 'pendente' || i.situacao === 'vencido')).length]).filter(([, , n]) => n > 0)
+      .map(([a, da, n]) => N(`pendentes_${a}`, `O número de pendências ${da} no CAUC`, `Pendências ${da} no CAUC`, [], n, { bom: CAI, meta: 0, diz: { forte: n === 1 ? '1 pendência:' : `${n} pendências:`, resto: 'enquanto não resolver, convênio novo com a União fica travado.' }, setor: 'convenio|contab|financ' })),
   ]) },
   contasmandato: { fontes: ['contas_mandato'], fonte: 'Siconfi e Capag, Tesouro Nacional', plural: 'números', ler: ({ contas_mandato: d }) => { const v = (d && d.divida) || {}, c = (d && d.caixa) || {}, s = 'financ|contab|orcament|fazenda'; return !d ? [] : [
     N('divida', 'A dívida líquida sobre a receita', 'Dívida líquida sobre a receita', 'divida liquida sobre a receita', v.pct_dcl_rcl, { u: PCT, bom: CAI, ...(ehNum(v.limite_senado) ? { meta: v.limite_senado } : {}), fora: ehNum(v.limite_alerta) && v.pct_dcl_rcl >= v.limite_alerta, ref: v.periodo_rotulo, antes: era(v.pct_dcl_rcl_antes, 'fim do ano anterior'), setor: s }),
@@ -349,8 +352,11 @@ const LEITURAS_OUTROS = {
     N('governo', 'A nota de transparência do governo do estado', 'Transparência do governo do estado', 'governo do estado', g && g.indice, { casas: 1, bom: SOBE, ref: r, antes: era(g && g.anterior, d.ciclo - 1), ...lugar(g && g.posicao, g && g.de, 'entre os governos'), setor: 'transpar|control|ouvid|tecnolog' })] } },
 
   /* Obras, casa e cidade */
-  obras: { fontes: ['obras_federais'], fonte: 'Obrasgov', plural: 'números', ler: ({ obras_federais: d }) => { const t = d && d.total; return !t ? [] : [
-    N('paradas', 'O número de obras federais paradas', 'Obras federais paradas', 'obras federais', t.paradas, { ...(doEstado(d) ? { bom: null } : { bom: CAI, fora: t.paradas > 0 }), setor: 'obra|infra|engenh|projet' })] } },
+  obras: { fontes: ['obras_federais'], fonte: 'Obrasgov', plural: 'números', ler: ({ obras_federais: d }) => { const t = d && d.total, o = { bom: CAI, meta: 0, diz: DIZ_PARADAS, setor: 'obra|infra|engenh|projet' }; return !t ? [] : [
+    // o alarme é só das obras do próprio governo e, na secretaria, só das da pasta (functions/dono-do-assunto.js)
+    ...(t.paradas_minhas > 0 ? [N('paradas_minhas', `O número de obras federais paradas ${doEstado(d) ? 'do Governo do Estado' : 'da Prefeitura'}`, `Obras federais paradas ${doEstado(d) ? 'do Governo do Estado' : 'da Prefeitura'}`, [], t.paradas_minhas, o),
+      ...Object.entries(t.paradas_minhas_area || {}).map(([a, n]) => N(`paradas_${a}`, 'O número de obras federais paradas da pasta', 'Obras federais paradas da sua pasta', [], n, o))] : []),
+    N('paradas', 'O número de obras federais paradas', 'Obras federais paradas', 'obras federais', t.paradas, { ...(doEstado(d) ? { bom: null } : ehNum(t.paradas_minhas) ? { bom: null } : { bom: CAI, fora: t.paradas > 0 }), setor: 'obra|infra|engenh|projet' })] } },
   risco: { fontes: ['risco_geologico'], fonte: 'Serviço Geológico do Brasil', plural: 'números', ler: ({ risco_geologico: d }) => { const o = { bom: CAI, ref: d && d.mapeado_ate ? String(d.mapeado_ate) : '', setor: 'defesa civil|infra|habita' }; return !d ? [] : [
     N('muito_alto', 'O número de áreas com risco muito alto', 'Áreas com risco muito alto', 'com risco muito alto', d.muito_alto, o), N('setores', 'O número de áreas de risco', 'Áreas de risco', 'setores de risco', d.setores, o),
     N('pessoas', 'O número de pessoas em áreas de risco', 'Pessoas em áreas de risco', 'pessoas morando', d.pessoas, o), N('moradias', 'O número de moradias em áreas de risco', 'Moradias em áreas de risco', 'moradias', d.moradias, o)] } },

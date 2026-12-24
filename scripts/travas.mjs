@@ -2483,7 +2483,7 @@ await import('../src/chamada/trava.mjs')
   // dono 23/12, 14h09: "muito poluído, muita coisa pra ver". Escolheu o Modelo B: a página como sempre foi, e o resto só ao tocar
   trava('Dado simples: a página do dado não ganha quadro no alto nem do lado; o resto abre no número tocado', /<LinhasQueAbrem raiz=\{quadroRef\}/.test(dt) && /<BotaoPerguntar quadro=\{quadroLido\}/.test(dt) && !/TopoLeitura|ld-corpo|<Pergunte /.test(dt) && /createPortal\(<Explica /.test(ld))
   trava('Dado simples: nada de quadro dizendo que falta dado ou histórico', !/[Aa]inda não (tem|há)|[Aa]inda falta|sem história|histórico suficiente/.test(ld.replace(/\/\*[\s\S]*?\*\//g, '')) && /\{n\?\.curta && /.test(ld) && /\{n\?\.compara && /.test(ld))
-  trava('Dado simples: a lista mostra só o que é da área de quem vê', /<PrecisaDeVoce podeVer=\{\(p\) => FONTES\.some\(\(f\) => f\.id === p && vePara\(f, area\)\)\}/.test(dt) && /resumo\.filter\(\(i\) => podeVer\(i\.pagina\)\)/.test(ld))
+  trava('Dado simples: a lista mostra só o que é da área de quem vê', /<PrecisaDeVoce area=\{area\} podeVer=\{\(p\) => FONTES\.some\(\(f\) => f\.id === p && vePara\(f, area\)\)\}/.test(dt) && /resumo\.filter\(\(i\) => podeVer\(i\.pagina\)\)/.test(ld))
   // dono 23/12, 15h17: "tem que ter essa opção de voltar para onde você estava"; quem responde por busca; tela grande é só texto
   const va = ler('src/lib/voltaAnalise.ts'), ni = ler('src/telas/NovoItem.tsx'), an = ler('src/telas/AnaliseIA.tsx'), ct = ler('src/telas/Central.tsx')
   trava('Dado: "Mudar" e "Ver a cobrança" guardam o número, a faixa mostra "Voltar ao número" e ele reabre no mesmo ponto', (ld.match(/lembrarOnde\(ctx/g) || []).length >= 3 && /Voltar ao número/.test(an) && /numeroParaReabrir\(quadro\)/.test(ld) && /export function numeroParaReabrir/.test(va) && /lerVolta\(\) && \(pre\.dado \|\| !id\)\) \{ voltar\(ir\); return \}/.test(ni))
@@ -2618,7 +2618,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Sala de Comando: sem linha correndo, sem piscar e sem os botões e desenhos antigos', !/letreiro|marquee|nt-sala-modelo|Mapa de calor|>Clássica|>Cockpit/i.test(semNota(sala))
     && !/@keyframes|animation|letreiro|marquee/i.test(semNota(css)) && !/\.sx-|\.ck-modelos|\.ck-caixa/.test(css + todos))
   trava('Sala de Comando: traz a Central, o Acompanho, os dados públicos, as cobranças e o Time em Campo', ['dec', 'ges', 'age', 'ritmo', 'gar', 'dad', 'aco', 'cam', 'graf', 'feed'].every((s) => sala.includes(`slot="${s}"`) && css.includes(`.b-${s} { grid-area:${s} }`))
-    && /useGestaoViva\(/.test(sala) && /useVigiaCentral\(/.test(sala) && /useResumo\(\)/.test(sala) && /useMinhasCobrancas\(/.test(sala))
+    && /useGestaoViva\(/.test(sala) && /useVigiaCentral\(/.test(sala) && /useResumo\(area\)/.test(sala) && /useMinhasCobrancas\(/.test(sala))
   trava('Sala de Comando: cabe inteira na tela grande, sem rolar', /\.sl \{ position:fixed; inset:0;[^}]*overflow:hidden/.test(css) && /\.sl-l \{[^}]*flex-flow:column wrap[^}]*overflow:hidden/.test(css)
     && /html \{ zoom:1\.3 \}/.test(todos) && /@media \(min-width:2200px\) \{ \.sl \{ font-size/.test(css)) // a tela enorme já vem ampliada: a letra da Sala desconta
   trava('Sala de Comando: os três modelos aprovados existem e o botão Modelo fica sempre à vista, com a escolha guardada no aparelho', ['A', 'B', 'C'].every((x) => sala.includes(`['${x}', '`) && css.includes(`.sl-${x} .sl-grade {`))
@@ -2652,7 +2652,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Reuniões da meta: várias, até o prazo e nunca depois dele', Boolean(mc) && mc.datasAte(t0, 14, t0 + 60 * D).length === 5 && mc.datasAte(t0, 0, t0 + 60 * D).length === 1 && mc.datasAte(0, 7, t0).length === 0 && mc.datasAte(t0, 7, t0 + 900 * D).length === 24)
   const lv = ler('src/telas/LevarParaCentral.tsx'), ld = ler('src/telas/LeituraDado.tsx'), dt = ler('src/telas/DadosTela.tsx'), me = ler('src/telas/MesaEditavel.tsx'), ge = ler('src/telas/Gestao.tsx'), pj = ler('src/telas/CentralProjeto.tsx'), rl = ler('src/telas/CentralRelatorios.tsx'), pt = ler('src/telas/Plano.tsx')
   trava('Dado público: "Colocar na central e criar uma meta" em todo dado e em cada linha de "Precisa de você hoje"', /'Colocar na central e criar uma meta'/.test(lv) && /<LevarParaCentral meta=/.test(dt) && (ld.match(/<LevarParaCentral /g) ?? []).length === 2
-    && (ld.match(/<MetaDaLinha /g) ?? []).length === 2 && /<PrecisaDeVoce [^\n]* ir=\{temCentral\(/.test(dt) && /<HojeNaLista ir=\{central/.test(me) && !/Levar para a Central/.test(lv.replace(/\/\*[\s\S]*?\*\//g, '') + ld + dt))
+    && (ld.match(/<MetaDaLinha /g) ?? []).length === 2 && /<PrecisaDeVoce [^\n]* ir=\{temCentral\(/.test(dt) && /<HojeNaLista area=\{area\} ir=\{central/.test(me) && !/Levar para a Central/.test(lv.replace(/\/\*[\s\S]*?\*\//g, '') + ld + dt))
   trava('Meta de dado público: o número lido na tela do dado se atualiza sozinho', /numeroDoPre\(pre\)/.test(pt) && /id === lido\?\.id \? doDado\?\.id : id/.test(pt) && /location\.hash !== '#painel\/central\/nova'\) try \{ sessionStorage\.removeItem\('pre_meta'\)/.test(pt) && /startsWith\('lido:'\)/.test(ge) && /useLeituras\(/.test(ge))
   trava('Central: toda tela de dentro tem Voltar, uma etapa por vez', /voltarUm\(/.test(ge) && /export function lerEndereco\(/.test(ge) && />Voltar</.test(ge) && /onClick=\{voltar\}/.test(pt))
   trava('Projeto da Central: a equipe põe foto e relatório, e só o chefe encerra', /<PorProva|function PorProva/.test(pj) && /Só o chefe/.test(pj) && /newData\.val\(\) !== 'rejeitado' && newData\.val\(\) !== 'cancelado'/.test(ler('scripts/regras.mjs')))
@@ -2771,6 +2771,20 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Obra na Central: a própria obra volta como obra, com o nome que o chefe deu, e não vira outro projeto', p[0]?.titulo === m.nome && p[0]?.formato === 'obra' && p[1]?.formato === 'monitoramento')
   trava('Obra na Central: quem disse que é obra não escolhe de novo, e a sugestão entra no cartão dela', /\{!obra && <button[^\n]*Pôr uma obra/.test(pl) && /juntarSugestoes\(a, deProposta/.test(pl) && /Como vai ser a obra\?/.test(pl) && /Pedir sugestões para esta obra/.test(pl))
   trava('Meta com número: as sugestões sabem qual é o número, quanto é hoje e aonde precisa chegar', /O número da meta: Homicídios, hoje 15, precisa baixar para 13/.test(f?.montarPrompt('Baixar homicídios', prazo, 'Segurança', '', { de: 'publico', nome: 'Homicídios', u: '', base: 15, meta: 13, sentido: 'descer' }) ?? ''))
+}
+
+// dono 24/12 9h46: "cada um vê o que é seu". O dado dos outros fica na página; aviso, celular e destaque só para o dono do assunto.
+{
+  const { createRequire } = await import('node:module')
+  const fn = tentar(() => createRequire(import.meta.url)('../functions/dono-do-assunto.js')), tela = await import(raiz + 'src/lib/donoDoAssunto.ts').catch(() => null)
+  const orgaos = ['Secretaria da Fazenda', 'SEFAZ', 'Secretaria de Economia Criativa', 'Economia', 'Secretaria de Planejamento e Gestão', 'Defesa Civil', 'Secretaria de Infraestrutura', 'Secretaria de Saúde', 'SEMED', 'Secretaria de Educação', 'Cultura']
+  trava('Cada um vê o que é seu: a tela e o servidor respondem igual sobre quem recebe o aviso do governo inteiro', !!fn && !!tela
+    && ['chuva_defesa_civil', 'cauc', 'icms'].every((f) => orgaos.every((o) => fn.pastaCuida(f, o) === tela.pastaCuida(f, o))) && fn.pastaCuida('cauc', 'SEFAZ') && !fn.pastaCuida('cauc', 'Secretaria de Saúde'))
+  trava('Cada um vê o que é seu: número do governo inteiro só para os chefes, também na leitura antiga', !!fn && !!tela
+    && Object.keys(fn.DE_TODOS).every((q) => !tela.meuNumero({ quadro: q }, 'saude') && tela.meuNumero({ quadro: q }, null)) && tela.meuNumero({ quadro: 'cauc', para: 'saude' }, 'saude') && !tela.meuNumero({ quadro: 'cauc', para: 'saude' }, 'educacao'))
+  const al = ler('functions/alertas.js'), ob = ler('src/telas/ObrasFederais.tsx'), ch = ler('src/telas/ChuvaDefesaCivil.tsx')
+  trava('Cada um vê o que é seu: os avisos passam pelo filtro e a tela de obras só alarma com o que é do próprio governo; risco e emergência de qualquer cidade alarmam o Governador', /avisoDeFora\(/.test(al) && /pastaCuida\(fonte/.test(al) && /pastaCuida\(/.test(ler('src/telas/AlertasRecursos.tsx'))
+    && /l\.filter\(minha\(d\)\)\.filter\(parada\)/.test(ob) && /paradas\.length && !deOutros \? ' ruim'/.test(ob) && /const pior = Math\.max\(0, \.\.\.avisos\.map\(\(a\) => a\.peso\), \.\.\.alertas\.map/.test(ch))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

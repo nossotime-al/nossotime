@@ -17,9 +17,11 @@ export type Obra = {
   id: string; nome: string; situacao: string; especie?: string; area: string; valor: number; fontes?: string[]; repassador?: string; tomador?: string; executor?: string
   inicio?: string | null; fim_previsto?: string | null; fim_efetivo?: string | null; atrasada?: boolean; cidades?: string[]; populacao?: number | null; empregos?: number | null
   percentual?: number | null; atualizado?: string | null; motivos?: string[]
+  /** functions/obras.js: o Estado paga, recebe ou executa */ do_estado?: boolean; /** na prefeitura: quem recebe e executa é outro governo */ de_fora?: boolean
 }
 type Soma = { quantas: number; valor: number }
 export type ObrasFederais = {
+  local?: 'estado' | 'cidade'
   total?: Soma & { por_situacao?: Record<string, Soma>; por_area?: Record<string, Soma & { nome: string; paradas: number }>; paradas?: number; valor_parado?: number; atrasadas?: number; em_execucao?: number }
   obras?: Obra[]; cortadas?: number; cidades?: { nome: string; quantas: number; valor: number; paradas: number }[]; parcial?: boolean
   aviso?: string; coletado_em?: number; erro?: string; fonte?: string
@@ -47,18 +49,21 @@ const br = (iso?: string | null) => (iso ? iso.split('-').reverse().join('/') : 
 const dia = (t?: number) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
 const tom = (o: Obra) => (parada(o) ? 'ruim' : o.atrasada ? 'atencao' : o.situacao === 'Concluída' ? 'bom' : 'neutro')
 
+/** Dono 24/12 ("cada um vê o que é seu"): alarme só nas obras do próprio governo; as dos outros ficam na lista, sem alarme. */
+const minha = (d: ObrasFederais) => (o: Obra) => (d.local === 'estado' ? !!o.do_estado : !o.de_fora)
+
 export function statusObras(d: ObrasFederais | null | undefined, area: string | null) {
   if (d === undefined) return 'carregando'
   if (!d || !d.obras) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
   const l = area ? d.obras.filter((o) => o.area === area) : d.obras
-  const p = l.filter(parada).length
+  const p = l.filter(minha(d)).filter(parada).length
   return p ? `${p} ${p === 1 ? 'obra parada' : 'obras paradas'}` : `${l.length} ${l.length === 1 ? 'obra' : 'obras'}`
 }
 
-function LinhaObra({ o, abrir }: { o: Obra; abrir: (o: Obra) => void }) {
+function LinhaObra({ o, abrir, calma }: { o: Obra; abrir: (o: Obra) => void; /** obra de outro governo: sem cor de alarme */ calma?: boolean }) {
   const pct = o.percentual
   return (
-    <button type="button" className={'ob-linha ' + tom(o)} onClick={() => abrir(o)} aria-label={`${o.nome}: ${o.situacao}${pct != null ? `, ${Math.round(pct)}% feita` : ''}, ${cheio(o.valor)}`}>
+    <button type="button" className={'ob-linha ' + (calma ? 'neutro' : tom(o))} onClick={() => abrir(o)} aria-label={`${o.nome}: ${o.situacao}${pct != null ? `, ${Math.round(pct)}% feita` : ''}, ${cheio(o.valor)}`}>
       <span className="ob-l-topo"><span className="ob-sit">{o.atrasada && !parada(o) ? 'Atrasada' : o.situacao}</span><small>{NOME_AREA[o.area] ?? o.area}{o.cidades?.length ? ` · ${o.cidades.join(', ')}` : ''}</small></span>
       <b>{o.nome}</b>
       <span className="ob-l-pe">
@@ -110,6 +115,7 @@ export function PainelObras({ d, area, estado }: { d: ObrasFederais | null | und
   const [areaSel, setAreaSel] = useState<string | null>(null)
   const [aberta, setAberta] = useState<Obra | null>(null)
   const [mais, setMais] = useState(20)
+  const [outros, setOutros] = useState(false)
   if (d === undefined) return null
   if (!d || !d.obras) {
     return (
@@ -120,17 +126,24 @@ export function PainelObras({ d, area, estado }: { d: ObrasFederais | null | und
     )
   }
   const base = (area ? d.obras.filter((o) => o.area === area) : d.obras)
-  const vis = areaSel ? base.filter((o) => o.area === areaSel) : base
+  // abre nas obras do próprio governo; as das prefeituras (ou de outro governo) ficam a um toque, sem alarme
+  const eMinha = minha(d), nOutros = base.filter((o) => !eMinha(o)).length, deOutros = outros && nOutros > 0
+  const doDono = base.filter((o) => eMinha(o) !== deOutros)
+  const vis = areaSel ? doDono.filter((o) => o.area === areaSel) : doDono
   const paradas = vis.filter(parada)
   const valorParado = paradas.reduce((t, o) => t + o.valor, 0)
   const f = FILTROS.find((x) => x.id === filtro)!
   const lista = vis.filter(f.f)
-  const areas = area ? [] : [...new Set(d.obras.map((o) => o.area))].map((a) => ({ id: a, n: d.obras!.filter((o) => o.area === a).length })).sort((a, b) => b.n - a.n)
+  const areas = area ? [] : [...new Set(doDono.map((o) => o.area))].map((a) => ({ id: a, n: doDono.filter((o) => o.area === a).length })).sort((a, b) => b.n - a.n)
   const conta = (id: FiltroId) => vis.filter(FILTROS.find((x) => x.id === id)!.f).length
   return (
     <section className="bloco dp-card dp-pagina ob-a">
       <div className="dp-tit"><b>Obras federais</b><small>obras com dinheiro da União{area ? ` · ${NOME_AREA[area] ?? 'da sua área'}` : ''}, as paradas primeiro</small></div>
-      <div className={'ca-heroi' + (paradas.length ? ' ruim' : '')}>
+      {nOutros > 0 && <div className="ob-chips" role="group" aria-label="De quem é a obra">
+        <button type="button" className={deOutros ? '' : 'on'} onClick={() => { setOutros(false); setAreaSel(null); setMais(20) }}>{estado ? 'Do Governo do Estado' : 'Da Prefeitura'} · {base.length - nOutros}</button>
+        <button type="button" className={deOutros ? 'on' : ''} onClick={() => { setOutros(true); setAreaSel(null); setMais(20) }}>{estado ? 'Das prefeituras e outros' : 'De outros governos'} · {nOutros}</button>
+      </div>}
+      <div className={'ca-heroi' + (paradas.length && !deOutros ? ' ruim' : '')}>
         <small>{vis.length} {vis.length === 1 ? 'obra' : 'obras'} no Obrasgov.br{areaSel ? ` · ${NOME_AREA[areaSel]}` : ''}</small>
         <span className="ca-heroi-l"><b>{paradas.length ? `${paradas.length} ${paradas.length === 1 ? 'parada' : 'paradas'}` : 'Nenhuma parada'}</b></span>
         <span>{paradas.length ? `${reais(valorParado)} previstos em obras paralisadas ou inacabadas.` : 'Nenhuma obra paralisada ou inacabada.'}</span>
@@ -145,13 +158,13 @@ export function PainelObras({ d, area, estado }: { d: ObrasFederais | null | und
       </div>
       <div className="ob-grid">
         <div className="ob-lista">
-          {lista.length ? lista.slice(0, mais).map((o) => <LinhaObra key={o.id} o={o} abrir={setAberta} />) : <p className="dica">Nenhuma obra {f.nome.toLowerCase()}{areaSel ? ` em ${NOME_AREA[areaSel]}` : ''}.</p>}
+          {lista.length ? lista.slice(0, mais).map((o) => <LinhaObra key={o.id} o={o} abrir={setAberta} calma={deOutros} />) : <p className="dica">Nenhuma obra {f.nome.toLowerCase()}{areaSel ? ` em ${NOME_AREA[areaSel]}` : ''}.</p>}
           {lista.length > mais && <button type="button" className="em-a-ano" onClick={() => setMais(mais + 40)}><span><b>Ver mais {Math.min(40, lista.length - mais)}</b><small>{lista.length - mais} ainda não mostradas</small></span><Icone n="seta" t={16} /></button>}
         </div>
-        {estado && !area && d.cidades?.length ? <div>
+        {estado && !area && deOutros && d.cidades?.length ? <div>
           <p className="dp-sec">CIDADES COM MAIS OBRAS PARADAS</p>
           <VerTodos lista={d.cidades} primeiros={12} nome="cidades" art="a">{(vis) => <div className="em-lista">{vis.map((c) => (
-            <div key={c.nome} className="em-linha ob-cid"><span><b>{c.nome}</b><small>{c.quantas} obras · {reais(c.valor)}</small></span><strong className={c.paradas ? 'urg' : ''}>{c.paradas} {c.paradas === 1 ? 'parada' : 'paradas'}</strong></div>
+            <div key={c.nome} className="em-linha ob-cid"><span><b>{c.nome}</b><small>{c.quantas} obras · {reais(c.valor)}</small></span><strong>{c.paradas} {c.paradas === 1 ? 'parada' : 'paradas'}</strong></div>
           ))}</div>}</VerTodos>
         </div> : null}
       </div>

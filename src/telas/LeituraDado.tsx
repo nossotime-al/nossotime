@@ -257,8 +257,8 @@ export function preDoResumo(i: ItemResumo): PreMeta {
 }
 
 /** Os mesmos números, no alto da lista das páginas de dados do painel, antes dos assuntos (dono 23/12, 19h54). */
-export function HojeNaLista({ podeVer, abrir, ir }: { /** só para quem tem Central: o botão de criar a meta */ ir?: (h: string) => void; podeVer: (pagina: string) => boolean; abrir: (i: ItemResumo) => void }) {
-  const itens = (useResumo() ?? []).filter((i) => podeVer(i.pagina)).slice(0, 6)
+export function HojeNaLista({ area, podeVer, abrir, ir }: { area: string | null; /** só para quem tem Central: o botão de criar a meta */ ir?: (h: string) => void; podeVer: (pagina: string) => boolean; abrir: (i: ItemResumo) => void }) {
+  const itens = (useResumo(area) ?? []).filter((i) => podeVer(i.pagina)).slice(0, 6)
   if (!itens.length) return null
   return <><b>Precisa de você hoje</b>{itens.map((i) => (
     <div key={i.quadro} className="ld-hoje-c"><button role="menuitem" className="ld-hoje-l" onClick={() => abrir(i)}><span>{i.nome}<small className={i.tom}>{i.forte}</small></span><strong data-seta={i.seta} data-tom={i.tom}>{i.mostra}</strong></button>
@@ -266,8 +266,8 @@ export function HojeNaLista({ podeVer, abrir, ir }: { /** só para quem tem Cent
 }
 
 /** "O que preciso ver hoje?": na lista dos dados, o que pede ação vem primeiro. Tocou, abre o dado já no número. */
-export function PrecisaDeVoce({ podeVer, abrir, total, children, ir }: { /** só para quem tem Central */ ir?: (h: string) => void; podeVer: (pagina: string) => boolean; abrir: (i: ItemResumo) => void; /** quantos dados há na lista inteira */ total: number; children: React.ReactNode }) {
-  const resumo = useResumo()
+export function PrecisaDeVoce({ area, podeVer, abrir, total, children, ir }: { area: string | null; /** só para quem tem Central */ ir?: (h: string) => void; podeVer: (pagina: string) => boolean; abrir: (i: ItemResumo) => void; /** quantos dados há na lista inteira */ total: number; children: React.ReactNode }) {
+  const resumo = useResumo(area)
   const [todos, setTodos] = useState(false)
   if (!resumo) return null
   const itens = resumo.filter((i) => podeVer(i.pagina)).slice(0, 6)
