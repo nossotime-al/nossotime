@@ -2877,6 +2877,14 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Barra dos dados públicos: nenhum botão some (análise, reunião, precisa de você, perguntar, atualizar, relatório, central, layout, sair)',
     ['<BotoesAnalise ', 'ld-b-hoje', '<BotaoPerguntar ', 'Atualizar agora', '<BotaoRelatorioTela ', '<LevarParaCentral ', '<BotaoLayoutDados ', 'dp-sair'].every((x) => dt.includes(x)))
 }
+// 24/12 14h58 (dono): "seguindo aquele mesmo que eu disse da barra dos dados públicos, no pente fino se repete a mesma barra".
+{
+  const css = ler('src/telas/barra-do-pente.css').replace(/\/\*[\s\S]*?\*\//g, ''), pf = ler('src/telas/PenteFino.tsx')
+  trava('Barra do pente-fino: cada layout com a cara dele; Cockpit e celular como sempre', /import '\.\/telas\/barra-do-pente\.css'/.test(ler('src/main.tsx'))
+    && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus'].every((c) => css.includes(`html[data-cara=${c}]:not([data-fone]) .pf-tela .pf-trilho {`)) && !/cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(css)
+    && css.split('\n').filter((l) => /^\s+html/.test(l)).every((l) => /data-estilo=novo|data-cara=/.test(l) && l.includes(':not([data-fone])')))
+  trava('Barra do pente-fino: nenhum botão some (voltar, seções, layout, apresentar)', /<nav className="pf-trilho"[\s\S]{0,200}<Volta [\s\S]{0,200}ABAS\.map[\s\S]{0,200}<EscolherLayout tela="pente"[\s\S]{0,300}apresentar\('pf-tr-b pf-tr-apres'\)/.test(pf))
+}
 // 24/12 13h59 (dono): "Não é o que ele escrever é lei, eu tenho que revisar antes. Se eu quiser acrescentar ou mudar ou apagar, tem que
 // ter essa opção." Tudo que o Nosso Time escreve se edita, e o "Ajustar o conteúdo" da apresentação continua onde estava.
 {
