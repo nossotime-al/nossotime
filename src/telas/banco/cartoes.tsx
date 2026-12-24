@@ -79,9 +79,9 @@ function ListaInteira({ l, vazio, abrir }: PropsLista) {
   const v = busca.trim() ? com.filter((x) => semAcento(`${x.t} ${x.s ?? ''}`).includes(semAcento(busca.trim()))) : com
   const partes = porNota ? Object.keys(NOTAS).map((g) => ({ g, l: v.filter((x) => x.d === g) })).filter((x) => x.l.length) : [{ g: '', l: v }]
   return <>
-    {l.length > 6 && <input type="search" className="abre-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pelo nome" aria-label="Buscar pelo nome" />}
+    {l.length > 6 && <input type="search" className="ab-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pelo nome" aria-label="Buscar pelo nome" />}
     {!v.length && <p className="bk-vazio">Nada com esse nome.</p>}
-    {partes.map((p) => <div key={p.g} className="abre-parte">{p.g && <h3 className={p.l[0].c}>{NOTAS[p.g]} <span>{p.l.length}</span></h3>}{p.l.length > 0 && <Linhas acesa vazio="" abrir={abrir} l={p.l} />}</div>)}
+    {partes.map((p) => <div key={p.g} className="ab-parte">{p.g && <h3 className={p.l[0].c}>{NOTAS[p.g]} <span>{p.l.length}</span></h3>}{p.l.length > 0 && <Linhas acesa vazio="" abrir={abrir} l={p.l} />}</div>)}
   </>
 }
 export function Barras({ l, cor = 'azul', rotulos = true }: { l: { r: string; v: number; f?: () => void; /** o nome inteiro */ t?: string; q?: string; l?: LinhaAberta[] }[]; cor?: string; rotulos?: boolean }) {

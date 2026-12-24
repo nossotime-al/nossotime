@@ -57,17 +57,17 @@ function Aberto({ titulo, texto, dado, p, todo, lista, cheio, voltar, fechar }: 
   const para = (e: { stopPropagation: () => void }) => e.stopPropagation()
   const tam = typeof p.v === 'string' || typeof p.v === 'number' ? String(p.v).length : 0
   return createPortal(
-    <div ref={caixa} tabIndex={-1} className="abre no-estilo aberto" role="dialog" aria-modal="true" aria-label={p.t} onClick={para} onPointerDown={para} onPointerUp={para} onPointerMove={para} onTouchStart={para} onTouchEnd={para} onWheel={para}>
-      <header className="abre-topo"><button type="button" className="abre-volta" onClick={voltar}><Icone n="voltar" t={19} />Voltar</button>{!todo && <span>{titulo}</span>}</header>
-      <div className="abre-meio">
-        <div className={'abre-n ' + (p.c ?? '')}>
-          {p.v != null && p.v !== '' && <b className="abre-v" data-n={tam > 7 ? 'g' : tam > 4 ? 'm' : undefined}>{p.v}</b>}
+    <div ref={caixa} tabIndex={-1} className="ab no-estilo aberto" role="dialog" aria-modal="true" aria-label={p.t} onClick={para} onPointerDown={para} onPointerUp={para} onPointerMove={para} onTouchStart={para} onTouchEnd={para} onWheel={para}>
+      <header className="ab-topo"><button type="button" className="ab-volta" onClick={voltar}><Icone n="voltar" t={19} />Voltar</button>{!todo && <span>{titulo}</span>}</header>
+      <div className="ab-meio">
+        <div className={'ab-n ' + (p.c ?? '')}>
+          {p.v != null && p.v !== '' && <b className="ab-v" data-n={tam > 7 ? 'g' : tam > 4 ? 'm' : undefined}>{p.v}</b>}
           <h2>{p.t}</h2>
-          {p.s && <p className="abre-s">{p.s}</p>}
+          {p.s && <p className="ab-s">{p.s}</p>}
           {(p.q ?? texto) && <p>{p.q ?? texto}</p>}
-          {dado && <button type="button" className="abre-dado" onClick={() => { location.hash = '#dados/' + dado }}>Abrir a página deste dado</button>}
+          {dado && <button type="button" className="ab-dado" onClick={() => { location.hash = '#dados/' + dado }}>Abrir a página deste dado</button>}
         </div>
-        <div className="abre-l bk"><Inteiro.Provider value={true}>{p.l ? lista(p.l, p.vazio ?? 'Nada por aqui agora.') : cheio}</Inteiro.Provider></div>
+        <div className="ab-l bk"><Inteiro.Provider value={true}>{p.l ? lista(p.l, p.vazio ?? 'Nada por aqui agora.') : cheio}</Inteiro.Provider></div>
       </div>
     </div>, document.body)
 }
