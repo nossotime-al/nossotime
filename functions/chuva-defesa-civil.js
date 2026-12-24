@@ -170,7 +170,7 @@ async function coletarChuvaDefesaCivil(lugar) {
   const quando = agora.toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
   const avisos = Array.isArray(av) ? av : [], alertas = Array.isArray(ce) ? ce : []
   return {
-    valor: avisos.length + alertas.length, unidade: 'avisos e alertas em vigor',
+    local: lugar.tipo === 'estado' ? 'estado' : 'cidade', valor: avisos.length + alertas.length, unidade: 'avisos e alertas em vigor',
     inmet: Array.isArray(av) ? { avisos } : av, cemaden: Array.isArray(ce) ? { alertas } : ce, reconhecimentos: Array.isArray(rec) ? { itens: rec } : rec,
     ...(mar ? { mar } : {}),
     maior_inmet: avisos[0] ? avisos[0].severidade : null, maior_cemaden: alertas[0] ? alertas[0].nivel : null,

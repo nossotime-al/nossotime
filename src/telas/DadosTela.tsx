@@ -652,7 +652,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const [folha, setFolha] = useState(''), folhaRef = useRef<HTMLDivElement>(null)
   useEffect(() => setFolha(''), [chaveCena])
   const leitura = useLeitura(quadroLido), escritos = useNumerosDaPagina(quadroRef, chaveCena, Boolean(vista) && !lista, () => setFolha('1'))
-  const resumo = useResumo(), precisa = useMemo(() => (lista ? (resumo ?? []).filter((i) => FONTES.some((f) => f.id === i.pagina && vePara(f, area))).slice(0, 8) : []), [lista, resumo, area])
+  const resumo = useResumo(area), precisa = useMemo(() => (lista ? (resumo ?? []).filter((i) => FONTES.some((f) => f.id === i.pagina && vePara(f, area))).slice(0, 8) : []), [lista, resumo, area])
   const leiturasLista = useLeituras(precisa.map((i) => i.quadro))
   const itensCena: ItemCena[] = lista
     ? resumo === undefined ? [] : layout === 'numeros' || !precisa.length
@@ -719,7 +719,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
         </div>
       </header>
       {atualizando && <p className="dp-atualizando" role="status">{atualizando}</p>}
-      {lista && !emCena && <PrecisaDeVoce podeVer={(p) => FONTES.some((f) => f.id === p && vePara(f, area))} abrir={abrirDaLista} ir={temCentral(quem.eu) ? ir : undefined} total={fontesDaLista.length}>{grade}</PrecisaDeVoce>}
+      {lista && !emCena && <PrecisaDeVoce area={area} podeVer={(p) => FONTES.some((f) => f.id === p && vePara(f, area))} abrir={abrirDaLista} ir={temCentral(quem.eu) ? ir : undefined} total={fontesDaLista.length}>{grade}</PrecisaDeVoce>}
       {!aberto && avisos}
       {emCena && vista && <CenaDados vista={vista} itens={itensCena} chave={chaveCena} coberta={Boolean(folha)} agir={agir}
         titulo={lista && resumo ? (layout === 'numeros' || !precisa.length ? 'Todos os dados, por assunto' : 'Precisa de você hoje') : undefined}

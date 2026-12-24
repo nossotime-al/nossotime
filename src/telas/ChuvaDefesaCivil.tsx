@@ -14,6 +14,7 @@ type AlertaCemaden = { id: string; evento: string; nivel: string; peso: number; 
 type AvisoMar = { numero: string; tipo: string; emitido: string; texto: string; valido_ate: string; ate?: number | null }
 type Reconhecimento = { titulo: string; url: string; data: string; tipo: string; trecho: string }
 export type ChuvaDados = {
+  local?: 'estado' | 'cidade'
   inmet?: { avisos?: AvisoInmet[]; erro?: string }; cemaden?: { alertas?: AlertaCemaden[]; erro?: string }; reconhecimentos?: { itens?: Reconhecimento[]; erro?: string }
   mar?: { area?: string; avisos?: AvisoMar[]; link?: string; erro?: string }
   aviso?: string; coletado_em?: number; erro?: string; periodo_rotulo?: string
@@ -47,14 +48,16 @@ export function PainelChuva({ d }: { d: ChuvaDados | null | undefined }) {
     )
   }
   const avisos = d.inmet?.avisos ?? [], alertas = d.cemaden?.alertas ?? [], recs = d.reconhecimentos?.itens ?? []
-  const pior = Math.max(0, ...avisos.map((a) => a.peso), ...alertas.map((a) => a.peso))
-  const topo = avisos[0] && avisos[0].peso >= (alertas[0]?.peso ?? 0) ? `${avisos[0].severidade}: ${avisos[0].evento}` : alertas[0] ? `Risco ${alertas[0].nivel.toLowerCase()}: ${alertas[0].evento}` : null
+  // dono 24/12: o alerta do CEMADEN é de um município e quem age é o prefeito dele; no Governo do Estado fica na lista, sem alarme no alto
+  const doTopo = d.local === 'estado' ? [] : alertas
+  const pior = Math.max(0, ...avisos.map((a) => a.peso), ...doTopo.map((a) => a.peso))
+  const topo = avisos[0] && avisos[0].peso >= (doTopo[0]?.peso ?? 0) ? `${avisos[0].severidade}: ${avisos[0].evento}` : doTopo[0] ? `Risco ${doTopo[0].nivel.toLowerCase()}: ${doTopo[0].evento}` : null
   return (
     <section className="bloco dp-card dp-pagina ob-a">
       <div className="dp-tit"><b>Chuva e defesa civil</b><small>avisos em vigor agora e reconhecimentos de emergência</small></div>
       <div className={'ca-heroi' + (pior >= 2 ? ' ruim' : '')}>
         <small>INMET e CEMADEN · {dia(d.coletado_em)}</small>
-        <span className="ca-heroi-l"><b>{topo ?? 'Nenhum aviso em vigor'}</b></span>
+        <span className="ca-heroi-l"><b>{topo ?? (alertas.length ? 'Nenhum aviso para o Estado' : 'Nenhum aviso em vigor')}</b></span>
         <span>{avisos.length} {avisos.length === 1 ? 'aviso' : 'avisos'} do INMET · {alertas.length} {alertas.length === 1 ? 'alerta' : 'alertas'} do CEMADEN.</span>
       </div>
       {avisos.length ? <>
@@ -69,7 +72,7 @@ export function PainelChuva({ d }: { d: ChuvaDados | null | undefined }) {
       {alertas.length ? <>
         <p className="dp-sec">ALERTAS DO CEMADEN (ALAGAMENTO, ENXURRADA, DESLIZAMENTO)</p>
         <div className="em-lista">{alertas.map((a) => (
-          <div key={a.id} className={'em-linha ob-cid ' + tom(a.peso)}><span><b>{a.evento} · {a.municipio}</b><small>{a.emitido ? `emitido ${data(a.emitido)}` : ''}</small></span><strong className={a.peso >= 2 ? 'urg' : ''}>{a.nivel}</strong></div>
+          <div key={a.id} className={'em-linha ob-cid ' + (d.local === 'estado' ? 'neutro' : tom(a.peso))}><span><b>{a.evento} · {a.municipio}</b><small>{a.emitido ? `emitido ${data(a.emitido)}` : ''}</small></span><strong className={a.peso >= 2 && d.local !== 'estado' ? 'urg' : ''}>{a.nivel}</strong></div>
         ))}</div>
       </> : null}
       {d.mar && <>

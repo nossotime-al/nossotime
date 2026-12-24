@@ -2,9 +2,10 @@
  * Leitura dos dados públicos (dono 23/12). A conta é feita no servidor (functions/leitura.js); aqui a tela lê a leitura pronta e
  * acha o número da linha tocada.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { db, INST } from './firebase'
+import { meuNumero } from './donoDoAssunto'
 
 type Curta = { tom: 'ruim' | 'atencao' | 'bom' | 'neutro'; forte: string; resto: string }
 export type NumeroLido = {
@@ -19,7 +20,7 @@ export type Leitura = { em: number; fonte: string; plural: string; coletado_em?:
 export type Pista = { quadro: string; id: string; nome: string; forca: 'forte' | 'media' | 'nao'; v: (number | null)[]; u?: string; casas?: number; de: string; ate: string; diz: string; fonte?: string }
 export type PorQue = { de: string; ate: string; ps: string[]; v: (number | null)[]; frase: string; junto: string; pistas?: Pista[] }
 /** O número que pede ação num dado: a lista "Precisa de você hoje" */
-export type ItemResumo = { quadro: string; pagina: string; abre?: string; id: string; nome: string; mostra: string; tom: Curta['tom']; seta?: 'sobe' | 'cai' | 'igual'; forte: string }
+export type ItemResumo = { quadro: string; pagina: string; abre?: string; id: string; nome: string; mostra: string; tom: Curta['tom']; seta?: 'sobe' | 'cai' | 'igual'; forte: string; /** de quem é: 'topo' (os chefes) ou a área da secretaria; sem isto, vale a página */ para?: string }
 
 export function useLeitura(quadro: string): Leitura | null | undefined {
   const [g, setG] = useState<{ quadro: string; l: Leitura | null } | null>(null)
@@ -40,10 +41,11 @@ export function useLeituras(quadros: string[]): Record<string, Leitura | null> {
   return r
 }
 
-export function useResumo(): ItemResumo[] | undefined {
+/** O que pede ação, só do que é de quem vê (dono 24/12). area null = os chefes. */
+export function useResumo(area: string | null): ItemResumo[] | undefined {
   const [r, setR] = useState<ItemResumo[] | undefined>(undefined)
   useEffect(() => onValue(ref(db, `instituicoes_extensoes/${INST}/indicadores_leitura/resumo/itens`), (s) => setR(Object.values((s.val() ?? {}) as Record<string, ItemResumo>)), () => setR([])), [])
-  return r
+  return useMemo(() => r?.filter((i) => meuNumero(i, area)), [r, area])
 }
 
 // "Precisa de você hoje" na lista das páginas do painel: o número escolhido lá abre assim que a página do dado aparece

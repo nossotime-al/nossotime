@@ -403,7 +403,7 @@ export function Sala({ eu, itens, membros, reunioes, nomeOrg, gabinete, area, ch
   useVigiaCentral(temCentral(eu), area, itens, reunioes)
   const g = useGestaoViva(topo, itens, area)
   const paginas = useMemo(() => new Set(fontesDados(area).map((f) => f.id)), [area])
-  const resumo = (useResumo() ?? []).filter((i) => paginas.has(i.pagina))
+  const resumo = (useResumo(area) ?? []).filter((i) => paginas.has(i.pagina))
   const avisosR = useAlertas(topo, nomeOrg), avisosS = useAlertas(topo, nomeOrg, 'alertas_saude')
   const novosAlertas = [...avisosR, ...avisosS].filter((a) => !a.cientes?.[eu.id])
   const cobr = (useMinhasCobrancas() ?? []).filter((c) => !c.encerrada_em)

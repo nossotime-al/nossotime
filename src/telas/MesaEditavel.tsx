@@ -67,7 +67,9 @@ const DE_ACAO = new Set(['cockpit', 'reuniao-agora', 'chefe-mandou', 'gabinete-m
 
 const tirarDiferente = () => { for (const k of [...document.body.getAttributeNames()]) if (k.startsWith('data-df')) document.body.removeAttribute(k) }
 
-export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginasDados, banco, central, inicio: inicioDado, palco, comBarras, botaoLayout }: {
+export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginasDados, banco, central, inicio: inicioDado, palco, comBarras, botaoLayout }: {
+  /** área de quem vê (null = os chefes): "Precisa de você hoje" só com o que é da pasta */
+  area: string | null
   /** Páginas 2 e 3 em tela cheia (dono 24/12): Palco, Mural ou Índice no lugar das três colunas */
   palco?: QuadroPalco
   /** Página 1 em tela cheia (dono 24/12): Estrada, Origem ou Um por vez no lugar dos cartões */
@@ -316,7 +318,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         <button data-faixa={fx} className={'livro-num livro-dados-bt' + (pagina >= ini && pagina <= fim ? ' on' : '')} aria-haspopup="menu" aria-expanded={listaDados?.faixa === fx} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setListaDados((v) => (v?.faixa === fx ? null : { top: r.bottom + 8, left: r.left, faixa: fx })) }}>{rotuloFaixa([ini, fim])}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
         {listaDados?.faixa === fx && createPortal(<div className="livro-dados"><div className="livro-dados-lista" role="menu" style={{ top: listaDados.top, left: listaDados.left }}>
           {/* dono 23/12, 19h54: "tem que ficar dentro do dado público". Os números que pedem ação vêm antes dos assuntos */}
-          {fx === 0 && <HojeNaLista ir={central ? (h) => { setListaDados(null); location.hash = h } : undefined} podeVer={(p) => paginasDados!.some((d) => d.id === p)} abrir={(i) => { setListaDados(null); escolheuNaLista(fx); pedirNumero(i); location.hash = '#dados/' + i.pagina }} />}
+          {fx === 0 && <HojeNaLista area={area} ir={central ? (h) => { setListaDados(null); location.hash = h } : undefined} podeVer={(p) => paginasDados!.some((d) => d.id === p)} abrir={(i) => { setListaDados(null); escolheuNaLista(fx); pedirNumero(i); location.hash = '#dados/' + i.pagina }} />}
           <b>Escolha a página</b>
           {paginasDados!.slice(ini - PAGINAS - 1, fim - PAGINAS).map((d, k, lista) => { const n = ini + k; const novoAssunto = d.assunto && d.assunto !== lista[k - 1]?.assunto; return <Fragment key={d.id}>
             {novoAssunto && <small className="livro-assunto">{d.assunto}</small>}
