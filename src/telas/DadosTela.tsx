@@ -149,6 +149,7 @@ const OFICIAIS: Record<string, { titulo: string; sub: string; quando: string }> 
   armas: { titulo: 'Armas registradas, furtadas e apreendidas', sub: 'SINARM, da Polícia Federal', quando: 'toda semana' },
   acidentes: { titulo: 'Acidentes de trânsito por bairro', sub: 'todas as vias, base nacional da Senatran (RENAEST)', quando: 'uma vez por mês' },
   leiseca: { titulo: 'Lei Seca: testes e motoristas flagrados', sub: 'Operação Lei Seca, do Detran Alagoas', quando: 'toda semana' },
+  conselhotutelar: { titulo: 'Conselho Tutelar: direitos violados', sub: 'SIPIA, do Ministério dos Direitos Humanos', quando: 'uma vez por mês' },
   ouvidoria: { titulo: 'Ouvidoria: o que a população reclama', sub: 'Fala.BR, da Controladoria-Geral da União', quando: 'uma vez por mês' },
   saudebairro: { titulo: 'Saúde por bairro', sub: 'Análise da situação de saúde, da Secretaria Municipal de Saúde', quando: 'uma vez por ano' },
   bairros: { titulo: 'População por bairro', sub: 'Observatório da Cidade, da Prefeitura', quando: 'toda semana' },
@@ -195,6 +196,7 @@ const FONTES = [
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
   { id: 'atendsuas', nome: 'Atendimentos de CRAS, CREAS e Centro POP', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'socioeducativo', nome: 'Adolescentes em internação e semiliberdade', icone: 'equipe', areas: ['assistencia-social', 'seguranca-publica'], assunto: 'Assistência social' },
+  { id: 'conselhotutelar', nome: 'Conselho Tutelar: direitos violados', icone: 'equipe', areas: ['assistencia-social', 'seguranca-publica'], assunto: 'Assistência social' },
   // Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro. Gabinete e Segurança.
   { id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Item 4 da varredura (dono aprovou 16/12): mortes violentas por bairro de Maceió (boletim mensal da SSP-AL). Gabinete e Segurança.
@@ -411,6 +413,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     armas: useNo<DadosOficiais>(`${base}/sinarm_armas`),
     acidentes: useNo<DadosOficiais>(`${base}/renaest_acidentes`),
     leiseca: useNo<DadosOficiais>(`${base}/lei_seca`),
+    conselhotutelar: useNo<DadosOficiais>(`${base}/sipia_conselho_tutelar`),
     ouvidoria: useNo<DadosOficiais>(`${base}/ouvidoria_falabr`),
     saudebairro: useNo<DadosOficiais>(`${base}/saude_bairros`),
     pix: useNo<DadosOficiais>(`${base}/pix_cidade`),

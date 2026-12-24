@@ -4532,7 +4532,7 @@ teste('robô do computador: a cada 2 horas os meses recentes, uma vez por dia o 
 })
 
 /* ---------- 23/12 (dono: "Coloque no app os dados novos e coloque na coleta por SP"): varredura de fontes oficiais */
-const NOVAS_23 = { denguebairros: 'dengue_bairros', samu: 'sesau_samu_violencia', gastoaluno: 'siope_indicadores', atendsuas: 'suas_atendimentos', armas: 'sinarm_armas', acidentes: 'renaest_acidentes', leiseca: 'lei_seca', saudebairro: 'saude_bairros', ouvidoria: 'ouvidoria_falabr', remedios: 'remedios_estoque', cargadocente: 'trabalho_docente', socioeducativo: 'sinase_adolescentes', estruturabairro: 'bairros_estrutura', pix: 'pix_cidade', bairros: 'bairros_populacao' }
+const NOVAS_23 = { denguebairros: 'dengue_bairros', samu: 'sesau_samu_violencia', gastoaluno: 'siope_indicadores', atendsuas: 'suas_atendimentos', armas: 'sinarm_armas', acidentes: 'renaest_acidentes', leiseca: 'lei_seca', conselhotutelar: 'sipia_conselho_tutelar', saudebairro: 'saude_bairros', ouvidoria: 'ouvidoria_falabr', remedios: 'remedios_estoque', cargadocente: 'trabalho_docente', socioeducativo: 'sinase_adolescentes', estruturabairro: 'bairros_estrutura', pix: 'pix_cidade', bairros: 'bairros_populacao' }
 const MCZ = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, ALA = { tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }
 const bloco = (d, re) => d.blocos.find((b) => re.test(b.titulo || ''))
 teste('Varredura 23/12: cada fonte nova está na coleta de São Paulo, na análise, na tela e na conferência; arquivo grande não derruba o resto', async () => {
@@ -4639,6 +4639,16 @@ teste('Quarta leva 24/12: ouvidoria só com mês fechado, pelo lugar do problema
   assert.ok(e.valor === 3 && e.blocos[0].kpis[2].v === '1' && bloco(e, /CIDADES/).barras.length === 2)
   gerado = 202701; po.esquecer(); assert.strictEqual((await m.coletarOuvidoria(MCZ, { agora: new Date('2027-01-05T12:00:00Z') })).periodo_rotulo, 'janeiro a dezembro de 2026')
   anos[2026][0] = 'a;b;c'; po.esquecer(); await assert.rejects(m.coletarOuvidoria(MCZ, { agora }), /mudou \(sem data/)
+})
+teste('Quinta leva 24/12: conselho tutelar tem todo estado e todo mês, e compara só os mesmos meses', async () => {
+  const d = require('./sipia-dados'), { coletarSipia } = require('./sipia'), cru = Object.keys(d.meses.AL)
+  assert.strictEqual(Object.keys(d.meses).length, 27)
+  for (const m of Object.values(d.meses)) assert.ok(Object.keys(m).join() === cru.join() && Object.values(m).every((v) => v.length === d.categorias.length && v.every(Number.isInteger)))
+  assert.ok(cru.every((a, i) => !i || Number(a) - Number(cru[i - 1]) === 1 || (a.endsWith('01') && cru[i - 1].endsWith('12'))), 'mês faltando')
+  assert.deepStrictEqual(d.meses.AL[202611], [151, 18, 89, 41, 0, 0, 0])
+  const a = await coletarSipia(ALA), k = a.blocos[0].kpis
+  assert.ok(a.valor === 3792 && k[0].antes.v === 2879 && /32% a mais que em 2025/.test(k[0].r) && k[1].v === '299' && k[1].antes.v === 196, JSON.stringify(k))
+  assert.ok((await coletarSipia({ tipo: 'estado', codigo: '99', nome: 'X', uf: 'XX' })).so_outro)
 })
 teste('Segunda leva 23/12: Lei Seca lê a aba do ano, não deixa aba nova copiada pela metade apagar mês lido e soma recusa, multa e prisão', async () => {
   const m = require('./lei-seca'); require('./painel-oficial').esquecer()
