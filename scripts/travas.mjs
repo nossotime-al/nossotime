@@ -2835,7 +2835,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
 {
   const campo = ler('src/telas/banco/campo.tsx'), cartoes = ler('src/telas/banco/cartoes.tsx'), tela = ler('src/telas/CinemaVistoria.tsx')
   trava('Ranking das unidades: péssimas, regulares, boas e o nome abrem as fotos', ['Péssima', 'Regular', 'Boa'].every((n) => campo.includes(`f: abrir('${n}')`)) && /f: \(\) => ver\('Ranking das unidades', l, \{ v \}\)/.test(campo) && (ler('src/App.tsx').match(/<CinemaVistoria \/>/g) ?? []).length === 2)
-  trava('Cartões do Time em Campo ganham as fotos sem mudar de cara', /x\.f && !acesa \? ' bk-calma'/.test(cartoes) && /\.bk-li\.bk-calma \{ opacity:\.55 \}/.test(ler('src/telas/banco/banco.css')) && /button:disabled \{ opacity:\.55/.test(ler('src/estilo.css')))
+  trava('Cartões do Time em Campo ganham as fotos sem mudar de cara', /acesa \|\| \(!x\.f && abrir && x\.id\) \? '' : ' bk-calma'/.test(cartoes) && /\.bk-li\.bk-calma \{ opacity:\.55 \}/.test(ler('src/telas/banco/banco.css')) && /button:disabled \{ opacity:\.55/.test(ler('src/estilo.css')))
   trava('Vistorias abrem dentro do Nosso Time, não no link do Time em Campo', !/timeemcampo\.site/.test(cartoes) && !/timeemcampo\.site/.test(ler('src/telas/InspecaoResumo.tsx')) && !/abrirCampo\('\/#relatorios'\)/.test(campo)
     && ['Fixados', 'Sala', 'Folha'].every((t) => /l\.ver\b/.test(ler(`src/telas/${t}.tsx`))) && !/fora: OP \+ '#painel'/.test(ler('src/telas/Fixados.tsx') + ler('src/telas/Sala.tsx')))
   const fonte = ['src/lib/notaVistoria.ts', 'src/lib/filmeVistoria.ts'].map((f) => stripTypeScriptTypes(ler(f)).replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '')).join('\n')
@@ -2853,6 +2853,22 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && !/data-cara=cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(corpo) && corpo.split('\n').every((l) => !/\{/.test(l) || /^(?:@media|html\[data-(?:estilo=novo|cara=))/.test(l.trim())) && /import '\.\/cartoes-no-estilo\.css'/.test(ler('src/main.tsx'))
     && ['src/telas/banco/Banco.tsx', 'src/telas/TimeEmCampo.tsx', 'src/telas/InspecaoResumo.tsx', 'src/telas/MesaEditavel.tsx'].every((f) => ler(f).includes('no-estilo'))
     && /'bloco bk no-estilo'/.test(ler('src/telas/banco/Banco.tsx')) && /"bloco bk bk-b no-estilo"/.test(ler('src/telas/banco/Banco.tsx')) && /"bloco fx-bloco no-estilo"/.test(ler('src/telas/MesaEditavel.tsx')))
+}
+
+// 24/12 15h05 (dono): "todos os cartões, sem exceções, são clicáveis. Quando tiver números, você clica, saber o que é aquele número" e
+// "poluição zero". 15h12: a lista das vistorias conta de 1 a 20 as péssimas, de 1 a 47 as regulares, e tem busca pelo nome.
+{
+  const abrir = ler('src/telas/banco/Abrir.tsx'), cart = ler('src/telas/banco/cartoes.tsx'), css = ler('src/cartoes-no-estilo.css'), cin = ler('src/telas/CinemaVistoria.tsx')
+  const pecas = ['export function Nums(', 'function Linhas(', 'export function Barras(', 'export function Anel(', 'export function Barra('].map((x) => trecho('src/telas/banco/cartoes.tsx', x, '\n}\n'))
+  trava('Todo cartão abre ao tocar, e todo número, linha, barra e anel diz o que é', pecas.every((x) => /useAbre\(\)|<Toca /.test(x)) && /data-abre/.test(abrir) && /'Escape'/.test(abrir) && /hashchange/.test(abrir)
+    && ['banco/Banco', 'InspecaoResumo', 'TimeOperacao', 'RankingDiretorias'].every((f) => /<CartaoQueAbre/.test(ler(`src/telas/${f}.tsx`))))
+  trava('Cartão limpo: três linhas e "Ver tudo" nos sete estilos, sem mudar o Cockpit nem o celular', /LINHAS_NO_CARTAO = 3\b/.test(ler('src/lib/cartaoLimpo.ts')) && /dataset\.estilo === 'novo' && innerWidth >= 700/.test(ler('src/lib/cartaoLimpo.ts')) && /Ver tudo \(\{l\.length\}\)/.test(cart)
+    && css.split('\n').filter((l) => l.includes(':not(.aberto)')).every((l) => l.trim().startsWith('html[data-estilo=novo]')))
+  const limpo = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/cartaoLimpo.ts')).replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '') + '\nreturn { nomeCalmo, nomeNoCartao, semAcento }')())
+  trava('Cartão limpo: o nome da unidade cabe e continua dizendo qual é', !!limpo && limpo.nomeNoCartao('UNIDADE BÁSICA DE SAÚDE VISTA DO MAR') === 'UBS Vista do Mar' && limpo.nomeCalmo('USF SÃO JOSÉ II') === 'USF São José II' && limpo.nomeCalmo('Posto do Centro') === 'Posto do Centro' && limpo.semAcento('JATIÚCA') === 'jatiuca')
+  trava('Fotos da vistoria: a lista conta cada situação do 1 em diante e tem busca pelo nome', /lugar\.get\(f\.chave\)/.test(cin) && /className="cin-busca"/.test(cin) && /semAcento\(/.test(cin))
+  const nota = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/notaVistoria.ts')).replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '') + '\nreturn indice')())
+  trava('Índice da vistoria nunca passa de 100', !!nota && nota({ summary: { nivel: 'Péssima', pontos: 417 } }) === 100 && nota({ summary: { nivel: 'Boa', pontos: 130 } }) === 20 && nota({ summary: { pontos: 64 } }) === 64)
 }
 
 // 24/12 11h40 (dono): "Escolho órbita". O celular tem um estilo só, com todas as funções de sempre; a tela grande não muda.
