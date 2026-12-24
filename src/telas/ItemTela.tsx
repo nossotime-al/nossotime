@@ -21,7 +21,8 @@ import { EtapasCartoes } from './Etapas'
 import { PrazoA } from './MaisPrazo'
 import { diasEntre, historicoPrazo, rotuloDias } from '../lib/maisPrazo'
 import { decidirPrazo, pedirPrazo, retirarPedidoPrazo } from '../lib/dados'
-import { adicionarEtapa, concluirEtapa, desfazerEtapa, gerarEtapas, tirarEtapa } from '../lib/dados'
+import { adicionarEtapa, concluirEtapa, desfazerEtapa, editarAvaliacao, gerarEtapas, mudarNomeCartao, mudarTextoEtapa, tirarEtapa } from '../lib/dados'
+import { TextoEditavel } from './EditarIA'
 import { useFeriasOrgao } from '../lib/usarFerias'
 import { useAssuntos } from '../lib/usarAssuntos'
 import { useGuardado } from '../lib/usarArquivo'
@@ -126,7 +127,10 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             <button className="quieto" disabled={ocupado} onClick={() => void executar(() => pedirIA('auditoria', i.id).then(() => undefined))}><Icone n="ia" t={15} />{dil.ia ? 'Pedir nova avaliação' : 'Avaliação do time'}</button><Ajuda chave="ia-diligencia" />
             <button className="quieto" disabled={ocupado} onClick={() => void executar(() => encerrarDiligencia(i.id, eu))}>Encerrar diligência</button>
           </div>
-          {dil.ia && <div className="dil-ia"><p className="dil-ia-tit"><b>Avaliação inicial do time</b> · {quando(dil.ia.em)} · só um auxílio, a decisão é sua</p>{dil.ia.texto.split('\n').filter((t) => t.trim()).map((t, k) => <p key={k}>{t}</p>)}</div>}
+          {dil.ia && <div className="dil-ia"><p className="dil-ia-tit"><b>Avaliação inicial do time</b> · {quando(dil.ia.em)} · só um auxílio, a decisão é sua</p>
+            <TextoEditavel texto={dil.ia.texto} editado={dil.ia.editado} temOriginal={Boolean(dil.ia.original)} salvar={(t) => editarAvaliacao(i.id, eu, dil.ia!, 'salvar', t)} original={() => editarAvaliacao(i.id, eu, dil.ia!, 'original')} apagar={() => editarAvaliacao(i.id, eu, dil.ia!, 'apagar')}>
+              <div>{dil.ia.texto.split('\n').filter((t) => t.trim()).map((t, k) => <p key={k}>{t}</p>)}</div>
+            </TextoEditavel></div>}
         </section>
       )}
       {noRadar(i) && <p className="radar-faixa grande"><Icone n="olho" t={16} />Esta tarefa está no radar do(a) {Object.values(i.radar ?? {}).join(', ')}</p>}
@@ -160,6 +164,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           desfazer={(e) => void executar(() => desfazerEtapa(i, eu, e))}
           apagar={(e) => void executar(() => tirarEtapa(i, e))}
           adicionar={(c, t) => void executar(() => adicionarEtapa(i, c, t))}
+          mudarTexto={(e, t) => void executar(() => mudarTextoEtapa(i, e, t))}
+          mudarCartao={(c, t) => void executar(() => mudarNomeCartao(i, c, t))}
           refazerIA={() => void executar(async () => { await gerarEtapas(i.id) })} />
       )}
 
