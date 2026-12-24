@@ -1,0 +1,49 @@
+/* "Fazer diferente" das apresentações (dono 23/12 23h41). As cores ficam só em variáveis (--df-*), como pede a trava das cores fixas,
+   e entram no lugar das cores do app e das outras apresentações. Quatro escolhas: f = cores, l = letra, a = arranjo, e = entrada. */
+[data-df-f='0'] { --df-bg: #0b2b26; --df-bg2: #14493f; --df-ink: #f2fbf4; --df-mut: #a5cabb; --df-ac: #f2c94c; --df-ok: #6fe3a5; --df-rd: #ff8b73; --df-or: #ffc062 }
+[data-df-f='1'] { --df-bg: #fbf6ec; --df-bg2: #f1dfc2; --df-ink: #2b1d12; --df-mut: #735d49; --df-ac: #b3401f; --df-ok: #2c7a49; --df-rd: #b8261b; --df-or: #a4610a }
+[data-df-f='2'] { --df-bg: #14102e; --df-bg2: #3b2a78; --df-ink: #f7f3ff; --df-mut: #bcb0e3; --df-ac: #ff9ad1; --df-ok: #7ee7c4; --df-rd: #ff7d8d; --df-or: #ffc46b }
+[data-df-f='3'] { --df-bg: #ffffff; --df-bg2: #dfe9ff; --df-ink: #0c1a3e; --df-mut: #56628a; --df-ac: #1a4fd8; --df-ok: #0d7d52; --df-rd: #c81f38; --df-or: #a35c00 }
+[data-df-f='4'] { --df-bg: #111111; --df-bg2: #2c2c2c; --df-ink: #fafafa; --df-mut: #b3b3b3; --df-ac: #d7ff3e; --df-ok: #8ce99a; --df-rd: #ff6d5e; --df-or: #ffc24d }
+[data-df-f='5'] { --df-bg: #eaf4f1; --df-bg2: #c1e0d7; --df-ink: #0f2f2c; --df-mut: #4a6d68; --df-ac: #0b7a6c; --df-ok: #20764a; --df-rd: #b52f3a; --df-or: #96600c }
+[data-df-f='6'] { --df-bg: #3a0d18; --df-bg2: #73192f; --df-ink: #fff3ee; --df-mut: #e4b1b1; --df-ac: #ffb48a; --df-ok: #95e6b3; --df-rd: #ff9c8f; --df-or: #ffd06f }
+[data-df-f='7'] { --df-bg: #06263f; --df-bg2: #0c5378; --df-ink: #ecf9ff; --df-mut: #9cc6dd; --df-ac: #ffb03a; --df-ok: #70e6c6; --df-rd: #ff8576; --df-or: #ffcb6e }
+/* três atributos para valer por cima das cores próprias de cada apresentação */
+[data-df][data-df-f][data-df-a] {
+  --df-lin: color-mix(in srgb, var(--df-ink) 20%, transparent); --df-pn: color-mix(in srgb, var(--df-ink) 7%, transparent);
+  --fundo: var(--df-bg); --texto: var(--df-ink); --suave: var(--df-mut); --cartao: color-mix(in srgb, var(--df-bg2) 55%, var(--df-bg)); --linha: var(--df-lin); --chip: var(--df-pn); --acento: var(--df-ac); --alerta: var(--df-rd); --ok: var(--df-ok); --ouro: var(--df-or); --janela: var(--df-bg); --primario: var(--df-ac); --primario-t: var(--df-bg); --topo-t: var(--df-ink);
+  --apx-bg: var(--df-bg); --apx-bg2: var(--df-bg2); --apx-ink: var(--df-ink); --apx-mut: var(--df-mut); --apx-dim: var(--df-mut); --apx-bl: var(--df-ac); --apx-bl2: var(--df-ac); --apx-or: var(--df-or); --apx-or2: var(--df-or); --apx-ordk: var(--df-or); --apx-gr: var(--df-ok); --apx-rd: var(--df-rd); --apx-pn: var(--df-pn); --apx-pb: var(--df-lin); --apx-grid: transparent; --apx-glow: 0 0 0; --apx-branco: var(--df-ink); --apx-sobre-or: var(--df-bg)
+}
+[data-df] { --df-corpo: Inter, system-ui, sans-serif; --df-tit: var(--df-corpo); --df-peso: 700; --df-esp: -.03em; --df-caixa: none }
+[data-df-l='0'] { --df-tit: Georgia, 'Times New Roman', serif; --df-peso: 700; --df-esp: -.015em }
+[data-df-l='1'] { --df-tit: 'Inter Tight', Inter, sans-serif; --df-peso: 850; --df-esp: -.02em; --df-caixa: uppercase }
+[data-df-l='2'] { --df-tit: Inter, system-ui, sans-serif; --df-peso: 300; --df-esp: -.045em }
+[data-df-l='3'] { --df-tit: 'JetBrains Mono', ui-monospace, monospace; --df-peso: 700; --df-esp: -.05em }
+[data-df-l='4'] { --df-tit: 'Trebuchet MS', 'Segoe UI', Verdana, sans-serif; --df-peso: 700; --df-esp: -.02em }
+[data-df-l='5'] { --df-tit: Georgia, Cambria, serif; --df-peso: 400; --df-esp: -.02em }
+
+/* o fundo de cada arranjo: uma forma grande, atrás do conteúdo */
+html:root [data-df]:is(.rv-tela, .apx, .pf-show) { color: var(--df-ink); background: var(--df-bg); background-color: var(--df-bg) }
+[data-df]:is(.rv-tela, .pf-show)::before, [data-df].apx > .apx-fx { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: var(--df-forma) }
+[data-df].apx > .apx-varre { display: none } [data-df]:is(.rv-tela, .pf-show) > * { position: relative; z-index: 1 }
+[data-df-a='0'] { --df-forma: radial-gradient(circle at 88% 22%, var(--df-bg2) 0 26vmax, transparent 26.1vmax) }
+[data-df-a='1'] { --df-forma: linear-gradient(90deg, var(--df-ac) 0 1.1vw, var(--df-bg2) 1.1vw 5vw, transparent 5vw) }
+[data-df-a='2'] { --df-forma: linear-gradient(0deg, var(--df-bg2) 0 34%, transparent 34%) }
+[data-df-a='3'] { --df-forma: linear-gradient(118deg, transparent 0 62%, var(--df-bg2) 62%) }
+[data-df-a='4'] { --df-forma: radial-gradient(circle at 0 100%, transparent 0 30vmax, var(--df-bg2) 30vmax 36vmax, transparent 36.1vmax 46vmax, var(--df-bg2) 46vmax 48vmax, transparent 48.1vmax) }
+
+/* títulos das outras apresentações com a letra escolhida */
+[data-df].apx :is(h1, h2, h3, .big), [data-df].pf-show .pf-s-tit, [data-df] .rv-frase { font-family: var(--df-tit); font-weight: var(--df-peso); letter-spacing: var(--df-esp); text-transform: var(--df-caixa) }
+[data-df-a='2']:is(.pf-show) .pf-show-sl, [data-df-a='0'].pf-show .pf-show-sl { display: flex; flex-direction: column; justify-content: center }
+[data-df-a='4'].pf-show .pf-show-sl { text-align: center }
+[data-df-a='1'].pf-show { padding-left: 5vw }
+[data-df-a='1'].apx .apx-area, [data-df-a='1'].apx .apx-tela { padding-left: 7.5vw }
+
+/* a entrada de cada tela */
+[data-df-e='0'] { --df-anim: df-sobe } [data-df-e='1'] { --df-anim: df-lado } [data-df-e='2'] { --df-anim: df-perto } [data-df-e='3'] { --df-anim: df-corre } [data-df-e='4'] { --df-anim: df-foco }
+[data-df].apx .apx-tela.on, [data-df].pf-show .pf-show-sl, [data-df] .rv-cena { animation: var(--df-anim) .7s cubic-bezier(.2, .8, .2, 1) both }
+@keyframes df-sobe { from { opacity: 0; transform: translateY(60px) } } @keyframes df-lado { from { opacity: 0; transform: translateX(120px) } } @keyframes df-perto { from { opacity: 0; transform: scale(.86) } } @keyframes df-corre { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0) } } @keyframes df-foco { from { opacity: 0; filter: blur(16px) } }
+
+/* o painel passando as páginas sozinho */
+html:root[data-ap] body[data-df], body[data-df][data-df-f][data-df-a] { background: var(--df-forma) fixed, var(--df-bg) !important } body[data-df]::before, body[data-df] .app { background: none !important } body[data-df] .conteudo { animation: var(--df-anim) .8s cubic-bezier(.2, .8, .2, 1) both }
+@media (prefers-reduced-motion: reduce) { [data-df], [data-df] * { animation: none !important } }

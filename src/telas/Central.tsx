@@ -158,7 +158,6 @@ export function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }
   const abrirOrigem = () => ir(c.tipo === 'item' ? '#item/' + c.ref : c.tipo === 'reuniao' ? '#reuniao/' + c.ref : c.tipo === 'pente' ? '#pentefino' : c.tipo === 'tela' ? '#painel' : '#dados/' + (ind?.painel ?? 'ibge'))
   return (
     <div className="ct ct-hist">
-      <button className="link ct-voltar" onClick={voltar}><Icone n="voltar" t={16} />Voltar</button>
       <div className="ct-cab">
         <div className="ct-tit">
           {c.fixado && <span className="ct-fix"><Icone n="fixar" t={14} />Fixado na central</span>}

@@ -50,7 +50,7 @@ export function semObjetivo(planos: Plano[], itens: Item[], agora = Date.now()):
   const programas: NonNullable<Plano['programas']> = {}
   const por = (k: string, nome: string, ordem: number, ls: Item[]) => { if (ls.length) programas[k] = { nome, ordem, itens: Object.fromEntries(ls.map((i) => [i.id, true as const])) } }
   por('m', 'Monitoramentos', 1, l.filter((i) => i.formato !== 'obra')); por('o', 'Obras', 2, l.filter((i) => i.formato === 'obra'))
-  return { id: SEM_OBJETIVO, objetivo: 'Sem objetivo', prazo: Number.MAX_SAFE_INTEGER, por: '', em: 0, estado: 'valendo', programas }
+  return { id: SEM_OBJETIVO, objetivo: 'Sem meta', prazo: Number.MAX_SAFE_INTEGER, por: '', em: 0, estado: 'valendo', programas }
 }
 
 /* ------------------------------------------------------------------ por que está assim e o que acontece se nada mudar */
@@ -71,7 +71,7 @@ export function porQue(x: ProjetoG, agora = Date.now()): { causa: string; seNada
   const fim = fimPrevisto(x, agora)
   if (s.e === 'bom') return { causa, seNada: '', e: 'bom' }
   if (fim == null || !x.l.atraso) return { causa, seNada: 'Ainda não há avanço registrado para prever o fim.', e: s.e }
-  const passa = fim > x.plano.prazo ? ' e passa do prazo do objetivo' : ''
+  const passa = fim > x.plano.prazo ? ' e passa do prazo da meta' : ''
   return { causa, seNada: `Se nada mudar, termina ${dias(x.l.atraso)} depois do prazo${passa}.`, e: s.e }
 }
 
@@ -111,13 +111,13 @@ export function contar(projs: ProjetoG[], agora = Date.now()) {
 }
 /** A frase grande do alto e o que puxa o atraso (texto do Nosso Time, sem cargo fixo). */
 export function fraseTopo(arv: Objetivo[], projs: ProjetoG[]): { titulo: string; apoio: string; alvo?: ProjetoG } {
-  if (!projs.length) return { titulo: 'A gestão ainda não tem projetos valendo.', apoio: 'Escreva o primeiro objetivo e o Nosso Time propõe os projetos.' }
+  if (!projs.length) return { titulo: 'A gestão ainda não tem projetos valendo.', apoio: 'Escreva a primeira meta e o Nosso Time propõe os projetos.' }
   const o = lerObjetivo(projs), dif = o.previsto - o.feito
   const titulo = dif > 0 ? `A gestão está ${dif} ${dif === 1 ? 'ponto' : 'pontos'} atrás do previsto.` : dif < 0 ? `A gestão está ${-dif} ${dif === -1 ? 'ponto' : 'pontos'} à frente do previsto.` : 'A gestão está no previsto.'
   const atras = projs.filter((x) => x.l.e !== 'bom' && x.i.status !== 'resolvido').sort((a, b) => PESO[a.l.e] - PESO[b.l.e] || (b.l.atraso ?? 0) - (a.l.atraso ?? 0))
   if (!atras.length) return { titulo, apoio: 'Todos os projetos seguem no ritmo.' }
   const obj = arv.filter((a) => a.p.id !== SEM_OBJETIVO && a.ps.length && situacaoGrupo(a.ps).e === 'pes')
-  const apoio = obj.length === 1 ? `Um objetivo puxa o atraso: ${obj[0].p.objetivo}.` : obj.length > 1 ? `${obj.length} objetivos puxam o atraso.` : `${atras.length} ${atras.length === 1 ? 'projeto precisa' : 'projetos precisam'} de atenção.`
+  const apoio = obj.length === 1 ? `Uma meta puxa o atraso: ${obj[0].p.objetivo}.` : obj.length > 1 ? `${obj.length} metas puxam o atraso.` : `${atras.length} ${atras.length === 1 ? 'projeto precisa' : 'projetos precisam'} de atenção.`
   return { titulo, apoio, alvo: atras[0] }
 }
 

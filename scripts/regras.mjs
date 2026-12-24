@@ -299,6 +299,10 @@ const nossoTime = {
               ou(`newData.val() !== 'resolvido'`, `data.val() === 'resolvido'`, `(newData.parent().child('formato').val() !== 'simples' && newData.parent().child('pct_parte').val() !== true)`,
                 `!newData.parent().child('responsaveis').exists()`, `newData.parent().child('responsaveis').child(auth.uid).exists()`,
                 `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
+              // dono 23/12: projeto e obra (monitoramento) só quem criou ou o chefe encerra ou cancela; a equipe trabalha nas etapas
+              ou('newData.val() === data.val()', '!data.exists()', `newData.parent().child('formato').val() === 'simples'`,
+                `newData.val() !== 'resolvido' && newData.val() !== 'rejeitado' && newData.val() !== 'cancelado'`,
+                `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
               `newData.val() !== 'rejeitado' || (${naoVazio("newData.parent().child('rejeicao').child('texto')")})`,
               `newData.val() !== 'cancelado' || (${naoVazio("newData.parent().child('cancelamento').child('texto')")})`,
             ) },

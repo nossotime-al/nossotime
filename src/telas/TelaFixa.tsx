@@ -80,12 +80,10 @@ export function Paginas({ children, className = '', niveis = 2, ver, nome = 'Pá
     if (!fixa || !r) return
     const o = new ResizeObserver(medir); o.observe(r)
     r.addEventListener('load', medir, true)
-    const inicio = () => setP(0) // quem troca o conteúdo por outro passo (ex.: responsáveis do plano) volta para a primeira página
-    r.addEventListener('pg-inicio', inicio)
     void document.fonts?.ready.then(medir)
     // o que muda dentro sem passar por aqui (abrir um objetivo, abrir um formulário) também mede de novo
     const mo = new MutationObserver(medir); if (cols.current) mo.observe(cols.current, { childList: true, subtree: true, characterData: true })
-    return () => { o.disconnect(); mo.disconnect(); r.removeEventListener('load', medir, true); r.removeEventListener('pg-inicio', inicio) }
+    return () => { o.disconnect(); mo.disconnect(); r.removeEventListener('load', medir, true) }
   }, [fixa, medir])
   const paginaDe = (el: Element) => { const c = cols.current; if (!c) return 0; const a = c.getBoundingClientRect(); return a.width ? Math.max(0, Math.floor((el.getBoundingClientRect().left - a.left + 2) / a.width)) : 0 }
   const mostrar = (el: Element | null | undefined) => { if (el) { const q = paginaDe(el); setP(q) } }

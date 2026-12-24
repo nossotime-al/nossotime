@@ -9,6 +9,8 @@ import { useEquipe } from '../lib/equipeAtual'
 import { doCampo, paraCampo, podeMarcar, type Membro } from '../lib/modelo'
 import { marcarFeitas } from '../lib/voltaAnalise'
 import { estiloCabe, maximoDaTela, medirCabe } from './CabeNaTela'
+import { atributos, fazerDiferente, type Visual } from '../lib/diferente'
+import { FazerDiferente } from './FazerDiferente'
 import './apresentacao.css'
 
 /*
@@ -20,7 +22,7 @@ import './apresentacao.css'
 type Reuniao = NonNullable<Analise['reuniao']>
 export type Apresentacao = {
   id: string; em: number; quadro: string; escopo: string; nome: string
-  analise: Omit<Analise, 'id' | 'reuniao'> & { id: string }; reuniao: Reuniao; telas: string[]; estilo?: 'C' | 'B'; quem?: string
+  analise: Omit<Analise, 'id' | 'reuniao'> & { id: string }; reuniao: Reuniao; telas: string[]; estilo?: 'C' | 'B'; /** "Fazer diferente": o visual com que foi montada; sem ele, o padrão */ visual?: Visual | null; quem?: string
   /** dono 21/12: comandos que saíram junto com a aprovação do briefing (antes da reunião) */
   enviados?: { acao: string; tecnico: string; para: string; prazo: number; item?: string }[]
   /** dono 21/12: próxima reunião já marcada na aprovação */
@@ -125,6 +127,7 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
   const [tira, setTira] = useState<string[]>([])
   const [ajustar, setAjustar] = useState(false)
   const [estilo, setEstilo] = useState<'C' | 'B'>('C')
+  const [visual, setVisual] = useState<Visual | null>(null)
   const [aberta, setAberta] = useState<Apresentacao | null>(null)
   const [erro, setErro] = useState('')
   // dono 21/12: ao aprovar, os comandos das ações já saem para os técnicos e a próxima reunião já fica marcada
@@ -150,7 +153,7 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
   const soSalvar = async () => {
     setErro('')
     const { reuniao: _r, ...semReuniao } = a
-    try { await salvar({ em: Date.now(), quadro, escopo, nome, analise: semReuniao, reuniao: r, telas, estilo, quem: eu?.nome }); setSalva(true) } catch (e) { setErro('Não foi salva: ' + (e as Error).message) }
+    try { await salvar({ em: Date.now(), quadro, escopo, nome, analise: semReuniao, reuniao: r, telas, estilo, visual, quem: eu?.nome }); setSalva(true) } catch (e) { setErro('Não foi salva: ' + (e as Error).message) }
   }
   const montar = async () => {
     setErro(''); setEnviando(true)
@@ -181,7 +184,7 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
       // marca "✓ Já virou comando" nas linhas da análise que saíram (pelo texto original)
       marcarFeitas(a.id, enviados.map((x) => x.tecnico + '|' + x.acao))
     }
-    const d: Omit<Apresentacao, 'id'> = { em: Date.now(), quadro, escopo, nome, analise: semReuniao, reuniao: r, telas, estilo, quem: eu?.nome, enviados, proxima }
+    const d: Omit<Apresentacao, 'id'> = { em: Date.now(), quadro, escopo, nome, analise: semReuniao, reuniao: r, telas, estilo, visual, quem: eu?.nome, enviados, proxima }
     // abre na hora; salvar não pode travar a reunião
     setAberta({ ...d, id: 'nova' }); setEnviando(false)
     if (falhas.length) setErro(`Não deu para enviar para: ${falhas.join(', ')}. O resto saiu.`)
@@ -276,8 +279,9 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
       </div>
       <div className="apx-brief-lin">
         <div className="apx-est" role="group" aria-label="Estilo">
-          <button type="button" className={estilo === 'C' ? 'on' : ''} onClick={() => setEstilo('C')}>Sala de comando</button>
-          <button type="button" className={estilo === 'B' ? 'on' : ''} onClick={() => setEstilo('B')}>Versão clara</button>
+          <button type="button" className={estilo === 'C' && !visual ? 'on' : ''} onClick={() => { setEstilo('C'); setVisual(null) }}>Sala de comando</button>
+          <button type="button" className={estilo === 'B' && !visual ? 'on' : ''} onClick={() => { setEstilo('B'); setVisual(null) }}>Versão clara</button>
+          <button type="button" className={visual ? 'on' : ''} title="Cores, letra, arranjo e movimento que ainda não passaram" onClick={() => setVisual(fazerDiferente('tecnicos'))}>Fazer diferente</button>
         </div>
         <div className="apx-bts">
           <button type="button" className="s" onClick={() => ir('#apresentacoes')}><Icone n="documento" t={16} />Apresentações salvas</button>
@@ -385,6 +389,7 @@ export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () =>
   const [n, setN] = useState(0)
   const [auto, setAuto] = useState(false)
   const [estilo, setEstilo] = useState<'C' | 'B'>(d.estilo ?? 'C')
+  const [visual, setVisual] = useState<Visual | null>(d.visual ?? null)
   const raiz = useRef<HTMLDivElement>(null)
   const area = useRef<HTMLDivElement>(null), medidor = useRef<HTMLDivElement>(null)
   // dono 23/12: cada tela do roteiro vira 1 ou mais slides, sempre inteiros na tela de quem apresenta (sem rolar)
@@ -608,6 +613,8 @@ export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () =>
     setSlides(novos); setMedir(null)
   }, [medir])
   const remedir = useCallback(() => setMedir({}), [])
+  // outra letra muda o tamanho das coisas: mede de novo
+  const vestir = (v: Visual | null) => { setVisual(v); remedir() }
   useEffect(() => {
     const el = area.current
     if (!el) return
@@ -618,7 +625,7 @@ export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () =>
     return () => { clearTimeout(t); o.disconnect() }
   }, [remedir])
   return (
-    <div ref={raiz} className="apx" data-m={estilo} role="dialog" aria-modal="true" aria-label={'Apresentação: ' + d.nome}
+    <div ref={raiz} className="apx" data-m={estilo} {...atributos(visual)} role="dialog" aria-modal="true" aria-label={'Apresentação: ' + d.nome}
       onTouchStart={(e) => { x0.current = e.touches[0].clientX }}
       onTouchEnd={(e) => { if (x0.current == null) return; const dx = e.changedTouches[0].clientX - x0.current; if (Math.abs(dx) > 60) ir(n + (dx < 0 ? 1 : -1)); x0.current = null }}>
       <div className="apx-fx" /><div className="apx-varre" />
@@ -631,7 +638,8 @@ export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () =>
         <button onClick={() => ir(n - 1)} aria-label="Tela anterior"><Icone n="voltar" t={18} /></button>
         <button onClick={() => ir(n + 1)} aria-label="Próxima tela" className="vira"><Icone n="voltar" t={18} /></button>
         <button onClick={() => setAuto(!auto)} aria-label={auto ? 'Pausar' : 'Passar sozinha'}><Icone n={auto ? 'pausa' : 'play'} t={16} /><span className="tx">{auto ? 'Pausar' : 'Passar sozinha'}</span></button>
-        <button onClick={() => setEstilo(estilo === 'C' ? 'B' : 'C')}><span className="tx">{estilo === 'C' ? 'Versão clara' : 'Sala de comando'}</span><span className="tx-c">{estilo === 'C' ? 'Clara' : 'Escura'}</span></button>
+        <FazerDiferente tipo="tecnicos" visual={visual} mudar={vestir} />
+        {!visual && <button onClick={() => setEstilo(estilo === 'C' ? 'B' : 'C')}><span className="tx">{estilo === 'C' ? 'Versão clara' : 'Sala de comando'}</span><span className="tx-c">{estilo === 'C' ? 'Clara' : 'Escura'}</span></button>}
         <div className="pts">{slides.map((s, k) => <i key={s.id + s.de} className={k === n ? 'on' : ''} />)}</div>
         <span className="cont">{String(n + 1).padStart(2, '0')} / {String(total.current).padStart(2, '0')}</span>
         <button onClick={fechar} aria-label="Sair da apresentação"><Icone n="fechar" t={18} /><span className="tx">Sair</span></button>

@@ -68,7 +68,7 @@ function Situacao_(): Saida {
 const linhaObjetivo = (o: Objetivo, ir: (h: string) => void): L => { const l = lerObjetivo(o.ps), s = situacaoGrupo(o.ps), falta = Math.ceil((o.p.prazo - Date.now()) / 864e5); return { k: o.p.id, t: o.p.objetivo, d: s.t, e: s.e, p: [l.feito, l.previsto], s: `${o.ps.length} ${o.ps.length === 1 ? 'projeto' : 'projetos'}${falta > 0 ? `, faltam ${dias(falta)}` : ', prazo passou'}`, tocar: o.ps.length ? () => ir(rotaItem([...o.ps].sort(piorPrimeiro)[0].i)) : undefined } }
 function Objetivos(): Saida {
   const g = useG(), l = g.arvore.filter((o) => o.p.id !== SEM_OBJETIVO)
-  return { corpo: g.lendo ? <Lendo /> : <Linhas vazio="Ainda não há objetivos aprovados." l={l.map((o) => linhaObjetivo(o, g.ir))} /> }
+  return { corpo: g.lendo ? <Lendo /> : <Linhas vazio="Ainda não há metas." l={l.map((o) => linhaObjetivo(o, g.ir))} /> }
 }
 function Atrasados(): Saida {
   const g = useG(), l = g.projs.filter((x) => situacaoProjeto(x).e !== 'bom').sort(piorPrimeiro)
@@ -99,7 +99,7 @@ function Acompanho(): Saida {
   // projeto e obra já aparecem nos outros cartões; aqui fica o que a pessoa mandou acompanhar
   const l = Object.values(central ?? {}).filter((c) => !(c.tipo === 'item' && b.itensCentral.some((i) => i.id === c.ref && i.formato !== 'simples'))).sort((x, y) => Number(mudouDesdeVisto(y)) - Number(mudouDesdeVisto(x)) || ordemCentral(x, y))
   const mud = l.filter(mudouDesdeVisto).length
-  return { valor: mud, alerta: mud > 0, corpo: <Linhas vazio="Você ainda não acompanha nada. Toque num dado público e escolha Levar para a Central." l={l.map((c) => ({ k: c.id, t: c.nome, d: c.ultimo?.txt ?? 'aguardando', e: c.ultimo?.e ?? 'reg', s: mudouDesdeVisto(c) ? `Mudou: era ${c.visto?.txt}` : `${NOME_ESTADO[c.ultimo?.e ?? 'reg']} · ${c.origem}`, tocar: () => b.ir(origem(c)), botao: mudouDesdeVisto(c) ? <Ciente c={c} /> : undefined }))} /> }
+  return { valor: mud, alerta: mud > 0, corpo: <Linhas vazio="Você ainda não acompanha nada. Toque num dado público e escolha Colocar na central." l={l.map((c) => ({ k: c.id, t: c.nome, d: c.ultimo?.txt ?? 'aguardando', e: c.ultimo?.e ?? 'reg', s: mudouDesdeVisto(c) ? `Mudou: era ${c.visto?.txt}` : `${NOME_ESTADO[c.ultimo?.e ?? 'reg']} · ${c.origem}`, tocar: () => b.ir(origem(c)), botao: mudouDesdeVisto(c) ? <Ciente c={c} /> : undefined }))} /> }
 }
 const origem = (c: CartaoCentral) => (c.tipo === 'dado' && c.painel ? '#dados/' + c.painel : c.tipo === 'item' ? '#item/' + c.ref : c.tipo === 'reuniao' ? '#reuniao/' + c.ref : '#painel/central/acompanho/' + c.id)
 function Ciente({ c }: { c: CartaoCentral }) { const { eu } = useBanco(); return <button type="button" className="bk-ce-ok" onClick={() => darCiente(c.id, nomeQuem(eu.nome))} aria-label={`Dar ciente em ${c.nome}`}>Ciente</button> }
@@ -118,7 +118,7 @@ function Dinheiro(): Saida {
 function Promessas(): Saida {
   const g = useG(), no = useNo<Record<string, Omit<Promessa, 'id'>>>('promessas')
   const l = Object.entries(no ?? {}).filter(([, p]) => p && !p.tirada_em).map(([id, p]) => { const x = { ...p, id }; return { x, r: lerPromessa(x, g.projs) } }).sort((a, b) => (a.r.pct ?? -1) - (b.r.pct ?? -1))
-  return { corpo: g.lendo || no === undefined ? <Lendo /> : <Linhas vazio="Nenhuma promessa cadastrada. Elas são cadastradas na Central, em Novo, Objetivo." l={l.map(({ x, r }) => ({ k: x.id, t: x.texto, d: r.pct != null ? `${r.pct}% entregue` : 'sem projeto', s: x.fonte, e: r.pct == null || r.pct < 35 ? 'pes' : r.pct < 70 ? 'reg' : 'bom', p: r.pct != null ? [r.pct, 100] : undefined }))} /> }
+  return { corpo: g.lendo || no === undefined ? <Lendo /> : <Linhas vazio="Nenhuma promessa cadastrada. Elas são cadastradas na Central, em Relatórios." l={l.map(({ x, r }) => ({ k: x.id, t: x.texto, d: r.pct != null ? `${r.pct}% entregue` : 'sem projeto', s: x.fonte, e: r.pct == null || r.pct < 35 ? 'pes' : r.pct < 70 ? 'reg' : 'bom', p: r.pct != null ? [r.pct, 100] : undefined }))} /> }
 }
 function Pauta(): Saida {
   const g = useG(), d0 = new Date().setHours(0, 0, 0, 0), rs = g.reunioes.filter(ehMonitoramento)
@@ -139,10 +139,10 @@ const Sumiu = ({ t }: { t: string }) => <p className="bk-vazio">{t} Pode tirar e
 function UmObjetivo(id: string): Saida {
   const g = useG(), o = g.arvore.find((x) => x.p.id === id)
   if (g.lendo) return { corpo: <Lendo /> }
-  if (!o) return { corpo: <Sumiu t="Este objetivo não está mais na Central." /> }
+  if (!o) return { corpo: <Sumiu t="Esta meta não está mais na Central." /> }
   const l = lerObjetivo(o.ps), s = situacaoGrupo(o.ps), falta = Math.ceil((o.p.prazo - Date.now()) / 864e5)
   return { valor: l.feito, alerta: s.e === 'pes', corpo: <><Nums l={[{ v: `${l.feito}%`, r: 'feito', c: COR[s.e] }, { v: `${l.previsto}%`, r: 'devia estar' }, { v: Math.max(0, falta), r: falta === 1 ? 'dia para o prazo' : 'dias para o prazo' }]} />
-    <Linhas vazio="Ainda não há projetos neste objetivo." l={[...o.ps].sort(piorPrimeiro).map((x) => doProjeto(x, g.ir))} /></> }
+    <Linhas vazio="Ainda não há projetos nesta meta." l={[...o.ps].sort(piorPrimeiro).map((x) => doProjeto(x, g.ir))} /></> }
 }
 function UmProjeto(id: string): Saida {
   const g = useG(), x = g.projs.find((y) => y.i.id === id)
@@ -182,9 +182,9 @@ export function cartaoDaCentral(id: string): (() => Saida) | undefined {
 export function useUmPorUm(): { lendo: boolean; grupos: { nome: string; l: ItemBanco[]; vazio: string }[] } {
   const g = useG(), { central } = useMeuPainel()
   return { lendo: g.lendo, grupos: [
-    { nome: 'Um cartão para cada número que você acompanha', vazio: 'Toque num dado público e escolha Levar para a Central, Só acompanhar.', l: Object.values(central ?? {}).filter((c) => c.tipo !== 'tela' && !g.projs.some((x) => x.i.id === c.ref)).map((c) => itemDaCentral('cea', c.id, c.nome, `${c.origem}: ${c.ultimo?.txt ?? 'aguardando'}.`)) },
+    { nome: 'Um cartão para cada número que você acompanha', vazio: 'Toque num dado público e escolha Colocar na central, Só acompanhar.', l: Object.values(central ?? {}).filter((c) => c.tipo !== 'tela' && !g.projs.some((x) => x.i.id === c.ref)).map((c) => itemDaCentral('cea', c.id, c.nome, `${c.origem}: ${c.ultimo?.txt ?? 'aguardando'}.`)) },
     { nome: 'Um cartão para cada meta', vazio: 'Nenhuma meta criada.', l: g.ind.filter((i) => g.metas?.[i.id]).map((i) => itemDaCentral('cem', i.id, `Meta: ${i.nome}`, `Hoje ${i.atual != null ? fmt(i, i.atual) : 'sem dado'}, meta ${fmt(i, g.metas![i.id].meta)} até ${g.metas![i.id].ate}.`)) },
-    { nome: 'Um cartão para cada objetivo', vazio: 'Nenhum objetivo aprovado.', l: g.arvore.filter((o) => o.p.id !== SEM_OBJETIVO).map((o) => itemDaCentral('ceo', o.p.id, o.p.objetivo, `${o.ps.length} ${o.ps.length === 1 ? 'projeto' : 'projetos'}, com o que está feito e o que devia estar.`)) },
+    { nome: 'Um cartão para cada meta', vazio: 'Nenhuma meta ainda.', l: g.arvore.filter((o) => o.p.id !== SEM_OBJETIVO).map((o) => itemDaCentral('ceo', o.p.id, o.p.objetivo, `${o.ps.length} ${o.ps.length === 1 ? 'projeto' : 'projetos'}, com o que está feito e o que devia estar.`)) },
     { nome: 'Um cartão para cada projeto', vazio: 'Nenhum projeto na Central.', l: g.projs.filter(aberto).map((x) => itemDaCentral('cep', x.i.id, x.i.titulo, `${x.i.responsavel_nome || 'Sem responsável'}, ${x.l.feito}% feito.`)) },
   ] }
 }

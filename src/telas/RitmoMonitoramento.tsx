@@ -34,11 +34,11 @@ export function LigarAoPlano({ i }: { i: Item }) {
   const [estado, setEstado] = useState<'' | 'gravando' | 'erro'>('')
   useEffect(() => (aberto ? escutarPlanos(setPlanos) : undefined), [aberto])
   const op = destinosNoPlano(planos)
-  if (!aberto) return <button type="button" onClick={() => setAberto(true)}>Ligar a um objetivo</button>
+  if (!aberto) return <button type="button" onClick={() => setAberto(true)}>Ligar a uma meta</button>
   return (
     <span className="lp">
-      <select aria-label="Objetivo e programa" value={esc} onChange={(e) => setEsc(e.target.value)}>
-        <option value="">{op.length ? 'Escolha o objetivo e o programa' : 'Nenhum objetivo valendo'}</option>
+      <select aria-label="Meta e grupo" value={esc} onChange={(e) => setEsc(e.target.value)}>
+        <option value="">{op.length ? 'Escolha a meta e o grupo' : 'Nenhuma meta valendo'}</option>
         {op.map((o) => <option key={o.pid + o.programa} value={o.pid + '|' + o.programa}>{o.rotulo}</option>)}
       </select>
       <button type="button" className="primario" disabled={!esc || estado === 'gravando'} onClick={() => {

@@ -108,8 +108,8 @@ export function acharUnidade<U extends Pick<Unidade, 'nome' | 'tipo'>>(x: Pick<P
 const EXTENSO = ['', 'um projeto', 'dois projetos', 'três projetos', 'quatro projetos', 'cinco projetos']
 export function fraseCaminho(o: Objetivo): { titulo: string; apoio: string } {
   const fora = o.ps.filter((x) => situacaoProjeto(x).e !== 'bom').length, sem = o.p.id === SEM_OBJETIVO
-  if (!o.ps.length) return { titulo: 'Este objetivo ainda não tem projetos.', apoio: 'Crie o primeiro projeto para o caminho aparecer.' }
-  if (sem) return { titulo: `${o.ps.length === 1 ? 'Um projeto anda' : `${o.ps.length} projetos andam`} sem objetivo.`, apoio: 'Toque em um deles para dizer de que objetivo ele faz parte.' }
-  if (!fora) return { titulo: 'Este objetivo segue no ritmo.', apoio: 'Todos os projetos dele andam como o prazo pede.' }
+  if (!o.ps.length) return { titulo: 'Esta meta ainda não tem projetos.', apoio: 'Crie o primeiro projeto para o caminho aparecer.' }
+  if (sem) return { titulo: `${o.ps.length === 1 ? 'Um projeto anda' : `${o.ps.length} projetos andam`} sem meta.`, apoio: 'Toque em um deles para dizer que meta ele ajuda.' }
+  if (!fora) return { titulo: 'Todos os projetos seguem no ritmo.', apoio: 'Eles andam como o prazo pede.' }
   return { titulo: situacaoGrupo(o.ps).e === 'bom' ? `Atenção a ${EXTENSO[fora] ?? `${fora} projetos`}.` : `O atraso nasce em ${EXTENSO[fora] ?? `${fora} projetos`}.`, apoio: 'Siga a linha vermelha, do projeto até a vida das pessoas.' }
 }

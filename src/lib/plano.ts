@@ -12,9 +12,10 @@ import { onValue, push, ref, update, type Unsubscribe } from 'firebase/database'
 import { auth, db, INST, ORG, limpo } from './firebase'
 import { listaCartoes, type CartaoEtapas } from './etapas'
 import { fechado, percentual, type Item, type Membro } from './modelo'
+import { fraseDaMeta, type MetaDoPlano } from './metaCentral'
 
 const DIA = 864e5
-export type ProjetoProposto = { titulo: string; responsavel?: string; por_que?: string; inicio: number; fim: number; orcamento?: number; cartoes: Record<string, CartaoEtapas> }
+export type ProjetoProposto = { /** de onde o projeto veio: sugerido pelo Nosso Time ou montado pela equipe (dono 23/12: "não sei de onde veio") */ veio?: 'sugestao' | 'equipe'; formato?: 'monitoramento' | 'obra'; local?: string; titulo: string; responsavel?: string; por_que?: string; inicio: number; fim: number; orcamento?: number; cartoes: Record<string, CartaoEtapas> }
 export type ProgramaProposto = { nome: string; projetos: ProjetoProposto[] }
 export type Plano = {
   id: string; objetivo: string; prazo: number; por: string; em: number
@@ -29,12 +30,16 @@ export type Plano = {
   dados?: Record<string, DadoNoPlano>
   /** números que a pessoa disse que não têm ligação com este objetivo (Caminho da Central, dono 23/12): não voltam como pista */
   sem_ligacao?: Record<string, number>
+  /** meta primeiro (dono 23/12): o número e aonde ele tem que chegar (src/lib/metaCentral.ts) */
+  meta?: MetaDoPlano; /** o dado público principal */ indicador?: string
+  /** sugestões pedidas para uma meta que já vale: aprovadas, entram nela e este rascunho é arquivado */
+  para?: string
 }
 export type DadoNoPlano = { nome: string; resumo?: string; em: number; /** de que leitura pronta ele vem: o valor de hoje se atualiza sozinho no Caminho */ quadro?: string; num?: string }
 /** Um dado público que pode ser ligado a um objetivo. */
 export type FonteDado = { id: string; nome: string; quadro?: string; num?: string }
 /** O que o item guarda do plano. */
-export type NoPlano = { pid: string; programa: string; inicio: number; orcamento?: number; fim_base?: number; pauta?: { em: number; por: string }
+export type NoPlano = { pid: string; programa: string; inicio: number; orcamento?: number; fim_base?: number; veio?: 'sugestao' | 'equipe'; por_que?: string; pauta?: { em: number; por: string }
   /** Central da gestão: ligações confirmadas pelo chefe (src/lib/gestao.ts) */
   lei?: { acao: string; previsto?: number; confirmado_por?: string; em?: number }; convenio?: { numero: string; objeto?: string; valor?: number; liberado?: number; fim?: string; confirmado_por?: string; em?: number } }
 
@@ -89,31 +94,37 @@ export function lerProjeto(i: Item, agora = Date.now()): Leitura {
 
 /** Aprova a proposta: cada projeto vira um Monitoramento (com as fases e etapas propostas, sem montar de novo), o plano
  *  passa a valer e cada projeto entra na Central de quem aprovou. Devolve os ids dos itens criados. */
-export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProposto[], criar: (titulo: string, descricao: string, prazo: number, ordem: number) => Promise<{ id: string; org?: string }>): Promise<string[]> {
+export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProposto[], criar: (titulo: string, descricao: string, prazo: number, ordem: number, j: ProjetoProposto) => Promise<{ id: string; org?: string }>, /** a meta que já vale e recebe estes projetos */ alvo?: Plano): Promise<string[]> {
   const agora = Date.now()
   const progs: NonNullable<Plano['programas']> = {}
   const ids: string[] = []
   const mud: Record<string, unknown> = {}, fora: Record<string, string> = {}
-  let k = 0
+  const pid = alvo?.id ?? p.id, objetivo = alvo?.objetivo ?? p.objetivo, ja = Object.entries(alvo?.programas ?? {})
+  let k = Math.max(0, ...ja.map(([, g]) => g.ordem ?? 0))
   for (const pr of programas) {
-    k++
-    const prid = 'p' + k
-    progs[prid] = { nome: pr.nome, ordem: k, itens: {} }
+    // grupo com o mesmo nome recebe o projeto novo, sem repetir o grupo
+    const igual = ja.find(([, g]) => g.nome.trim().toLowerCase() === pr.nome.trim().toLowerCase())?.[0]
+    if (!igual) k++
+    let prid = igual ?? 'p' + k
+    while (!igual && alvo?.programas?.[prid]) prid += 'n'
+    progs[prid] = { nome: igual ? alvo!.programas![igual].nome : pr.nome, ordem: igual ? alvo!.programas![igual].ordem : k, itens: { ...(igual ? alvo!.programas![igual].itens : {}) } }
     for (const j of pr.projetos) {
-      const desc = [`Objetivo: ${p.objetivo}`, `Programa: ${pr.nome}`, j.responsavel ? `Responsável: ${j.responsavel}` : '', j.por_que ?? ''].filter(Boolean).join('\n')
-      const { id, org } = await criar(j.titulo, desc, j.fim, ids.length)
+      const desc = [`Meta: ${objetivo}`, `Programa: ${pr.nome}`, j.responsavel ? `Responsável: ${j.responsavel}` : '', j.por_que ?? ''].filter(Boolean).join('\n')
+      const { id, org } = await criar(j.titulo, desc, j.fim, ids.length, j)
       ids.push(id)
       progs[prid].itens![id] = true
       const b = `instituicoes/${INST}/orgaos/${org || ORG}/itens/${id}`
       if (org && org !== ORG) fora[id] = org
       // fim_base = linha de base do Gantt da Central (o prazo aprovado; se o prazo mudar depois, a barra clara mostra o de antes)
-      mud[`${b}/plano`] = limpo({ pid: p.id, programa: prid, inicio: Math.min(j.inicio, j.fim - DIA), orcamento: j.orcamento, fim_base: j.fim })
-      mud[`${b}/etapas`] = { cartoes: j.cartoes, ia: { estado: 'pronto', em: agora, por: eu.id } }
+      mud[`${b}/plano`] = limpo({ pid, programa: prid, inicio: Math.min(j.inicio, j.fim - DIA), orcamento: j.orcamento, fim_base: j.fim, veio: j.veio, por_que: j.por_que?.slice(0, 300) })
+      if (Object.keys(j.cartoes).length) mud[`${b}/etapas`] = { cartoes: j.cartoes, ia: { estado: 'pronto', em: agora, por: eu.id } }
     }
   }
-  const bp = `instituicoes/${INST}/orgaos/${ORG}/planos/${p.id}`
-  mud[`${bp}/programas`] = progs
-  if (Object.keys(fora).length) mud[`${bp}/fora`] = fora
+  const bp = `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}`
+  if (alvo) for (const [prid, g] of Object.entries(progs)) mud[`${bp}/programas/${prid}`] = g
+  else mud[`${bp}/programas`] = progs
+  if (Object.keys(fora).length && !alvo) mud[`${bp}/fora`] = fora
+  if (alvo) { for (const [id, org] of Object.entries(fora)) mud[`${bp}/fora/${id}`] = org; if (p.id !== pid) mud[`instituicoes/${INST}/orgaos/${ORG}/planos/${p.id}/estado`] = 'arquivado' }
   mud[`${bp}/estado`] = 'valendo'
   mud[`${bp}/aprovado_em`] = agora
   mud[`${bp}/aprovado_por`] = eu.id
@@ -124,8 +135,12 @@ export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProp
  * Dono 21/12 (item 9): um monitoramento solto (gestão do dia a dia) pode entrar num objetivo do Plano, na criação ou depois.
  * Não perde nada: o início continua sendo quando ele foi criado, então o previsto x realizado conta desde o começo.
  */
+/** Grupo da meta que ainda não tem nenhum projeto. */
+const SEM_GRUPO = 'projetos'
 export async function ligarAoPlano(item: { id: string; criado_em: number; prazo?: number }, pid: string, programa: string) {
   const b = `instituicoes/${INST}/orgaos/${ORG}`
+  // meta guardada sem projeto ainda: o grupo nasce com o primeiro
+  if (programa === SEM_GRUPO) await update(ref(db, `${b}/planos/${pid}/programas/${SEM_GRUPO}`), { nome: 'Projetos', ordem: 0 })
   await update(ref(db), {
     [`${b}/itens/${item.id}/plano`]: limpo({ pid, programa, inicio: item.criado_em, fim_base: item.prazo }),
     [`${b}/planos/${pid}/programas/${programa}/itens/${item.id}`]: true,
@@ -133,7 +148,7 @@ export async function ligarAoPlano(item: { id: string; criado_em: number; prazo?
 }
 /** Opções "Objetivo · Programa" dos planos valendo, para escolher onde o monitoramento entra. */
 export function destinosNoPlano(planos: Plano[]): { pid: string; programa: string; rotulo: string }[] {
-  return planos.filter((p) => p.estado === 'valendo').flatMap((p) => Object.entries(p.programas ?? {})
+  return planos.filter((p) => p.estado === 'valendo').flatMap((p) => !Object.keys(p.programas ?? {}).length ? [{ pid: p.id, programa: SEM_GRUPO, rotulo: p.objetivo }] : Object.entries(p.programas!)
     .sort((a, b) => a[1].ordem - b[1].ordem).map(([k, pr]) => ({ pid: p.id, programa: k, rotulo: `${p.objetivo} · ${pr.nome}` })))
 }
 export async function arquivarPlano(p: Plano) {
@@ -171,10 +186,10 @@ export function simular(lista: ProjetoSim[], prazoObjetivo: number, mudancas: Re
 const dataBr = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })
 /** Resumo para a reunião: a situação do plano em três frases (texto do Nosso Time). Sem nome de cargo: serve a qualquer cliente. */
 export function resumoPlano(objetivo: string, prazo: number, l: { titulo: string; feito: number; previsto: number; atraso: number | null; e: 'bom' | 'reg' | 'pes' }[], proxima?: { texto: string; projeto: string }, agora = Date.now()): string[] {
-  if (!l.length) return [`O objetivo "${objetivo}" ainda não tem projetos valendo.`]
+  if (!l.length) return [`A meta "${objetivo}" ainda não tem projetos valendo.`]
   const feito = Math.round(l.reduce((s, x) => s + x.feito, 0) / l.length), prev = Math.round(l.reduce((s, x) => s + x.previsto, 0) / l.length)
   const dias = Math.max(0, Math.ceil((prazo - agora) / DIA))
-  const f1 = `O objetivo "${objetivo}" está com ${feito}% feito, contra ${prev}% previsto para hoje, e faltam ${dias} ${dias === 1 ? 'dia' : 'dias'} para o prazo (${dataBr(prazo)}).`
+  const f1 = `A meta "${objetivo}" está com ${feito}% feito, contra ${prev}% previsto para hoje, e faltam ${dias} ${dias === 1 ? 'dia' : 'dias'} para o prazo (${dataBr(prazo)}).`
   const fora = l.filter((x) => x.e !== 'bom').sort((a, b) => (b.atraso ?? 0) - (a.atraso ?? 0))
   const f2 = fora.length
     ? `${l.length - fora.length} de ${l.length} projetos ${l.length - fora.length === 1 ? 'está' : 'estão'} no ritmo; o mais atrasado é ${fora[0].titulo}${fora[0].atraso ? `, que atrasa ${fora[0].atraso} ${fora[0].atraso === 1 ? 'dia' : 'dias'} no ritmo de hoje` : ''}.`
@@ -194,7 +209,21 @@ export const tirarDadoDoPlano = (pid: string, id: string) => update(ref(db, `ins
 /** Caminho da Central (dono 23/12): a pessoa confirma ou descarta a ligação de um resultado com o objetivo. */
 export const semLigacao = (pid: string, id: string) => update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}/sem_ligacao`), { [id]: Date.now() })
 
-/** Quem vem do dado público ou de um projeto novo cai direto no objetivo certo do Caminho da Central. */
-const FOCO = 'nt-caminho-foco'
-export const abrirCaminhoEm = (pid: string) => { try { sessionStorage.setItem(FOCO, pid) } catch { /* sem sessão: abre no mais grave */ } location.hash = '#painel/central' }
-export const lerFocoPedido = (): string | null => { try { const id = sessionStorage.getItem(FOCO); sessionStorage.removeItem(FOCO); return id } catch { return null } }
+/** Quem vem do dado público ou de um projeto novo cai direto na meta certa. */
+export const abrirCaminhoEm = (pid: string) => { location.hash = '#painel/central/meta/' + encodeURIComponent(pid) }
+
+/* ------------------------------------------------------------------ meta primeiro (dono 23/12 21h57) */
+/** Guarda só a meta. Ela já vale e já aparece na Central; a gestão (projetos, quem cuida, reuniões) pode vir depois. */
+export async function guardarMetaNova(objetivo: string, prazo: number, meta: MetaDoPlano): Promise<string> {
+  const pid = novoPid(), agora = Date.now(), por = souEu()
+  await update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}`), limpo({ objetivo: objetivo.slice(0, 300), prazo, por, em: agora, estado: 'valendo', aprovado_em: agora, aprovado_por: por, meta, indicador: meta.de === 'publico' && !meta.k?.includes(':') ? meta.k : undefined }))
+  return pid
+}
+export const mudarMeta = (pid: string, campos: Record<string, unknown>) => update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}`), campos)
+/** Meta escrita à mão: a pessoa informa o número novo e o histórico fica guardado. */
+export const informarNumero = (pid: string, v: number, quem: string) => { const em = Date.now(); return mudarMeta(pid, { 'meta/atual': v, 'meta/atual_em': em, 'meta/atual_por': quem, [`meta/leituras/${em}`]: { v, em, por: quem } }) }
+/** A obra criada pelo formulário (também no celular) vira uma meta: 100% das fases até o prazo. */
+export async function metaDaObra(item: { id: string; criado_em: number; prazo: number }, nome: string, local?: string, dinheiro?: number) {
+  const meta: MetaDoPlano = { de: 'obra', nome: nome.slice(0, 120), u: '%', casas: 0, sentido: 'subir', base: 0, meta: 100, desde: Date.now(), local: local || undefined, dinheiro }
+  await ligarAoPlano(item, await guardarMetaNova(fraseDaMeta(meta), item.prazo, meta), SEM_GRUPO)
+}

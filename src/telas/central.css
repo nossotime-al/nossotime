@@ -26,7 +26,6 @@
 .ct-li span { min-width:0 } .ct-li b { display:block; font-size:14px } .ct-li small { color:var(--suave); font-size:12px }
 .ct-feito { color:var(--ok); font-size:13px; margin:0 0 6px; font-weight:600 }
 /* histórico */
-.ct-voltar { display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0; border:0; background:none; color:var(--acento); font-weight:600; margin-bottom:6px }
 .ct-hcorpo { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; align-items:start }
 .ct-box { background:var(--cartao); border:1px solid var(--linha); border-radius:16px; padding:16px; margin-bottom:14px; min-width:0 }
 .ct-box > p, .ct-box-cab p { color:var(--suave); font-size:12.5px; margin:3px 0 8px }
