@@ -135,7 +135,9 @@ export function criarCenaPalco(raiz: HTMLElement): CenaPalco {
   function vestir(id: string, p: Pose, h: number) {
     const el = raiz.querySelector<HTMLElement>(`[data-bloco="${CSS.escape(id)}"]`); if (!el) return
     const alt = p.alt || h
-    el.style.transform = `translate(${(p.x - LARGURA / 2).toFixed(2)}px,${(p.y - alt / 2).toFixed(2)}px) perspective(1500px) rotateY(${p.giro.toFixed(2)}deg) scale(${p.s.toFixed(4)})`
+    // parado de frente, o bloco fica no ponto inteiro da tela e sem a volta em 3D: as duas coisas borram a letra (dono 24/12 10h38)
+    const de = Math.abs(p.giro) < 0.05, px = p.x - LARGURA / 2, py = p.y - alt / 2
+    el.style.transform = `translate(${de ? Math.round(px) : px.toFixed(2)}px,${de ? Math.round(py) : py.toFixed(2)}px)${de ? '' : ` perspective(1500px) rotateY(${p.giro.toFixed(2)}deg)`} scale(${p.s.toFixed(4)})`
     el.style.opacity = p.o.toFixed(3); el.style.zIndex = String(Math.round(p.z)); el.style.visibility = p.o < 0.02 ? 'hidden' : 'visible'
   }
 

@@ -4,6 +4,9 @@
  */
 import { useEffect, useState } from 'react'
 
+/** Os layouts são da tela grande. No celular, também deitado, cada página é a de sempre (dono 24/12 10h43: "não muda nada, não se altera nada"). */
+export const telaDeCelular = () => typeof window !== 'undefined' && (window.innerWidth < 700 || (Boolean(window.matchMedia?.('(pointer: coarse)').matches) && Math.min(window.innerWidth, window.innerHeight) < 500))
+
 export type LayoutInicio = 'estrada' | 'origem' | 'um' | 'palco' | 'mural' | 'indice' | 'cartoes'
 export const LAYOUTS_INICIO: { id: LayoutInicio; nome: string; dica: string }[] = [
   { id: 'estrada', nome: 'Estrada', dica: 'O tempo vem na sua direção' },
@@ -29,7 +32,7 @@ export function escolherLayoutInicio(l: LayoutInicio) {
 export function useLayoutInicio(): LayoutInicio {
   const [l, setL] = useState(lerLayoutInicio)
   useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutInicio>).detail); addEventListener(CHAVE, f); return () => removeEventListener(CHAVE, f) }, [])
-  return l
+  return telaDeCelular() ? 'cartoes' : l
 }
 
 /* Páginas 2 e 3: os blocos que a própria pessoa escolheu, na mesma pegada. Cartões também é o painel de antes. */
@@ -53,7 +56,7 @@ export function escolherLayoutPaginas(l: LayoutPaginas) {
 export function useLayoutPaginas(): LayoutPaginas {
   const [l, setL] = useState(lerLayoutPaginas)
   useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutPaginas>).detail); addEventListener(CHAVE_PAGINAS, f); return () => removeEventListener(CHAVE_PAGINAS, f) }, [])
-  return l
+  return telaDeCelular() ? 'cartoes' : l
 }
 
 /* Dados públicos: o número em cena. Página é a tela de antes, inteira; ela também abre ao lado, por cima da cena. */
@@ -77,7 +80,7 @@ export function escolherLayoutDados(l: LayoutDados) {
 export function useLayoutDados(): LayoutDados {
   const [l, setL] = useState(lerLayoutDados)
   useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutDados>).detail); addEventListener(CHAVE_DADOS, f); return () => removeEventListener(CHAVE_DADOS, f) }, [])
-  return l
+  return telaDeCelular() ? 'pagina' : l
 }
 
 /* Pente-fino: o dinheiro passa pelo pente e o que ele segura aparece. Painel é a tela de antes, inteira. */
@@ -101,7 +104,7 @@ export function escolherLayoutPente(l: LayoutPente) {
 export function useLayoutPente(): LayoutPente {
   const [l, setL] = useState(lerLayoutPente)
   useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutPente>).detail); addEventListener(CHAVE_PENTE, f); return () => removeEventListener(CHAVE_PENTE, f) }, [])
-  return l
+  return telaDeCelular() ? 'pagina' : l
 }
 
 /* Apresentações de reunião: o padrão de sempre continua sendo o padrão (dono 23/12 23h41); os outros são escolha. */
@@ -125,7 +128,7 @@ export function escolherLayoutApres(l: LayoutApres) {
 export function useLayoutApres(): LayoutApres {
   const [l, setL] = useState(lerLayoutApres)
   useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutApres>).detail); addEventListener(CHAVE_APRES, f); return () => removeEventListener(CHAVE_APRES, f) }, [])
-  return l
+  return telaDeCelular() ? 'padrao' : l
 }
 
 /* Metas da Central: a régua de sempre é o padrão oficial e não muda (dono 24/12 1h21); os outros só como opção. */

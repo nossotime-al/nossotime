@@ -146,7 +146,7 @@ export function Secretaria({ s, itens, voltar, unidades: rotU = 'Unidades' }: { 
       <div className="sc-topo">
         {voltar ? <button className="quieto" onClick={() => { if (cheia) alternarCheia(); voltar() }}>‹ Secretarias</button> : <span />}
         <span className="sc-topo-acoes">
-          <button className="quieto" onClick={alternarCheia}>{cheia ? 'Sair da tela cheia' : 'Tela cheia'}</button>
+          <button className="quieto so-cockpit" onClick={alternarCheia}>{cheia ? 'Sair da tela cheia' : 'Tela cheia'}</button>
           <BotaoRelatorio gerar={relatorio} rotulo="Gerar relatório" classe="primario" />
         </span>
       </div>

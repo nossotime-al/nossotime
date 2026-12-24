@@ -71,13 +71,13 @@ const DE_ACAO = new Set(['cockpit', 'reuniao-agora', 'chefe-mandou', 'gabinete-m
 
 const tirarDiferente = () => { for (const k of [...document.body.getAttributeNames()]) if (k.startsWith('data-df')) document.body.removeAttribute(k) }
 
-export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginasDados, banco, central, inicio: inicioDado, quadroInicio, palco, comBarras, botaoLayout }: {
+export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginasDados, banco, central, inicio: inicioDado, quadroInicio, palco, botaoLayout }: {
   /** área de quem vê (null = os chefes): "Precisa de você hoje" só com o que é da pasta */
   area: string | null
   /** Páginas 2 e 3 em tela cheia (dono 24/12): Palco, Mural ou Índice no lugar das três colunas */
   palco?: QuadroPalco
   /** Página 1 em tela cheia (dono 24/12): Estrada, Origem ou Um por vez no lugar dos cartões */
-  inicio?: ReactNode; comBarras?: boolean
+  inicio?: ReactNode
   /** página 1: barras, sino e menu, para mostrar os blocos por cima da cena */
   quadroInicio?: QuadroInicio
   /** troca de layout, sempre à vista também nos Cartões */
@@ -154,8 +154,6 @@ export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOr
   }
   // nos dados e na Central quem ocupa a tela toda é o app (com Voltar); o painel em tela cheia vale para as páginas 1, 2 e 3
   const cheioMesa = cheio && !naDados && !naCentral && !inicio
-  // as barras voltaram pelo botão de menu: a contagem das páginas volta junto com elas
-  useEffect(() => { if (inicio && comBarras) setCheio(false) }, [Boolean(inicio), comBarras])
   useEffect(() => { document.body.classList.toggle('painel-cheio', cheioMesa); return () => document.body.classList.remove('painel-cheio') }, [cheioMesa])
   useEffect(() => {
     const sai = () => { if (!document.fullscreenElement) setCheio(false) }
@@ -392,7 +390,7 @@ export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOr
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   // numeração das páginas na barra mais alta do app (dono 08/12)
   const [slotPaginas, setSlotPaginas] = useState<HTMLElement | null>(null)
-  useEffect(() => { setSlotPaginas(document.getElementById('paginas-slot')) }, [comBarras, inicio])
+  useEffect(() => { setSlotPaginas(document.getElementById('paginas-slot')) }, [inicio])
   // dono 22/12: voltando de um dado escolhido na lista, a lista abre de novo no mesmo lugar
   useEffect(() => {
     if (!slotPaginas || naDados) return
@@ -400,7 +398,7 @@ export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOr
     return () => clearTimeout(t)
   }, [slotPaginas, naDados])
   const [slotCheia, setSlotCheia] = useState<HTMLElement | null>(null)
-  useEffect(() => { setSlotCheia(document.getElementById('cheia-slot')) }, [comBarras, inicio])
+  useEffect(() => { setSlotCheia(document.getElementById('cheia-slot')) }, [inicio])
   // dono 21/12: a contagem nunca passa por cima do sino; se não couber, ela se aperta em degraus (1 a 5).
   // dono 23/12 (foto): "97 a 98" ficou por baixo de "Apresentações". A conta só era refeita quando a janela mudava de tamanho;
   // agora também quando a própria contagem ou os botões do lado mudam (letra que chega depois, botão que aparece, página nova).
@@ -414,7 +412,7 @@ export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOr
     for (const el of [barra, sl, sl.querySelector('.livro-nav'), barra.querySelector('.topo-acoes')]) if (el) ro.observe(el)
     return () => { ro.disconnect(); delete sl.dataset.aperto; delete barra.dataset.aperto }
   }, [slotPaginas, normal, cheio, total, pagina])
-  useEffect(() => { setSlot(document.getElementById('lateral-slot')) }, [comBarras, inicio])
+  useEffect(() => { setSlot(document.getElementById('lateral-slot')) }, [inicio])
   if (max && !inicio) return (
     <div className={classe + ' mesa-maximizada'}>
       <div className="org-barra max">

@@ -71,6 +71,8 @@ export function criarCena(raiz: HTMLElement, celular: boolean, avisar: { dia: (d
     }
   })()
 
+  // letra fora do ponto inteiro da tela sai borrada (dono 24/12 10h38)
+  const firme = (v: number) => Math.round(v * D) / D
   /** posição de um elemento dentro da tela, já descontado o zoom das telas grandes */
   const caixa = (el: Element): DOMRect => {
     const r = el.getBoundingClientRect(), o = raiz.getBoundingClientRect()
@@ -97,7 +99,7 @@ export function criarCena(raiz: HTMLElement, celular: boolean, avisar: { dia: (d
       chao = horizonte + (tp - Math.max(96, alto + 34) - horizonte) / 1.27
       const lw = q('.ini-rot')?.offsetWidth ?? 160
       passo = Math.max(lw * 0.54, Math.min(W / 1440, 1.9) * 88)
-      const h = q('.ini-hoje'); if (h) { h.style.transform = `translate(${W / 2}px,${chao}px) translate(-50%,-125%)`; const r = caixa(h); obstaculos.push([r.left, r.top, r.right, r.bottom]) }
+      const h = q('.ini-hoje'); if (h) { h.style.transform = `translate(${firme(W / 2 - h.offsetWidth / 2)}px,${firme(chao - h.offsetHeight * 1.25)}px)`; const r = caixa(h); obstaculos.push([r.left, r.top, r.right, r.bottom]) }
     }
     const velhos = rotulos
     rotulos = new Map([...raiz.querySelectorAll<HTMLElement>('[data-rot]')].map((el) => { const v = velhos.get(el.dataset.rot!); return [el.dataset.rot!, { el, w: el.offsetWidth, h: el.offsetHeight, o: v?.o ?? 0, dy: v?.dy ?? 0 }] }))
@@ -226,7 +228,7 @@ export function criarCena(raiz: HTMLElement, celular: boolean, avisar: { dia: (d
       if (!r.o) r.dy = dy
       r.o = mix(r.o, oAlvo, k); r.dy = mix(r.dy, dy, k)
       if (Math.abs(r.o - oAlvo) > 0.01 || Math.abs(r.dy - dy) > 0.5) mexe = true; else { r.o = oAlvo; r.dy = dy }
-      r.el.style.transform = `translate(${x.toFixed(1)}px,${(PY(z) + r.dy).toFixed(1)}px) translateX(-50%)`
+      r.el.style.transform = `translate(${firme(x - r.w / 2)}px,${firme(PY(z) + r.dy)}px)`
       r.el.style.opacity = r.o.toFixed(2); r.el.style.visibility = r.o < 0.02 ? 'hidden' : ''
     }
     if (!mexe && Math.abs(d) < 0.01 && fora !== escondidosDitos) { escondidosDitos = fora; avisar.escondidos(fora) }

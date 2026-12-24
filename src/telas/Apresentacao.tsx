@@ -312,7 +312,7 @@ export function ApresentacoesSalvas({ ir }: { ir: (h: string) => void }) {
     <div className="apx-salvas">
       <div className="apx-salvas-cab">
         <div><small>REUNIÃO COM O TIME DE TÉCNICOS</small><h2>Apresentações salvas</h2><p>Cada apresentação montada fica aqui, com a data em que foi criada. Abra quando quiser.</p></div>
-        <button className="btn quieto" onClick={() => history.length > 1 ? history.back() : ir('#dados/ibge')}><Icone n="voltar" t={16} />Voltar</button>
+        <button className="btn quieto so-cockpit" onClick={() => history.length > 1 ? history.back() : ir('#dados/ibge')}><Icone n="voltar" t={16} />Voltar</button>
       </div>
       {l === null ? <p className="dica">Carregando…</p> : !l.length ? (
         <div className="apx-vazio"><Icone n="documento" t={28} /><b>Nenhuma apresentação salva ainda</b><p>Abra a análise de um dado, vá em "Reunião com o time de técnicos" e toque em "Concordo, montar a apresentação".</p></div>

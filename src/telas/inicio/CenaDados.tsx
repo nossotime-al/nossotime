@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Icone } from '../../icones'
-import { escolherLayoutDados, LAYOUT_DADOS_PADRAO, LAYOUTS_DADOS, type LayoutDados } from '../../lib/layoutInicio'
+import { escolherLayoutDados, LAYOUTS_DADOS, type LayoutDados } from '../../lib/layoutInicio'
 import { acharNumero, lerLinha, type Leitura, type NumeroLido } from '../../lib/leituraDado'
 import { numerosDaPagina, type NumeroDaPagina } from '../../lib/numerosDaPagina'
 import { mostrar, rotulo } from '../LeituraDado'
@@ -24,7 +24,7 @@ export const MINI: Record<LayoutDados, ReactNode> = {
   pagina: <><rect x="8" y="8" width="92" height="12" rx="3.5" className="cc" /><path d="M8 30H100M8 40H100M8 50H76" className="l" /></>,
 }
 export function BotaoLayoutDados({ layout }: { layout: LayoutDados }) {
-  return <EscolherLayout tela="dados" atual={layout} padrao={LAYOUT_DADOS_PADRAO} opcoes={LAYOUTS_DADOS} mini={MINI} escolher={escolherLayoutDados} />
+  return <EscolherLayout tela="dados" atual={layout} opcoes={LAYOUTS_DADOS} mini={MINI} escolher={escolherLayoutDados} />
 }
 
 /** Os números que a página mostra agora. Refaz sozinho quando chega dado novo ou a página troca de assunto. */
@@ -116,7 +116,7 @@ export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, cobert
   const antes = useRef(new Map<string, CSSProperties>()), visiveis = useRef(new Set<string>())
   useEffect(() => { visiveis.current = new Set(cena.lugares.map((l) => itens[l.i]?.k)) }, [cena])
   const estiloDe = (k: string, l?: (typeof cena.lugares)[number]) => {
-    if (l) antes.current.set(k, { transform: `translate(${l.x}px, ${l.y}px)`, width: l.w, '--f': `${l.f}px`, '--fn': `${l.fn}px`, '--g': `${l.g}px` } as CSSProperties)
+    if (l) antes.current.set(k, { transform: `translate(${Math.round(l.x)}px, ${Math.round(l.y)}px)`, width: l.w, '--f': `${l.f}px`, '--fn': `${l.fn}px`, '--g': `${l.g}px` } as CSSProperties)
     return antes.current.get(k)
   }
   const andar = (d: number) => { if (!n) return; const p = vista === 'numeros' || fixo ? fixo + ((tela + d + telas) % telas) * cabem : (foco + d + n) % n; setFoco({ chave, k: itens[p].k }) }
