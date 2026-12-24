@@ -168,7 +168,7 @@ export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOr
   const fixados = semRepetidos(cfg.fixados).filter((f) => todas || !f.org || f.org === ORG).sort((a, b) => b.em - a.em)
   const todasPecas: (Peca & { fx?: Fixado })[] = [
     ...pecas,
-    ...fixados.map((f) => ({ id: f.id, titulo: f.titulo, col: 'lado' as Col, fx: f, no: <section className="bloco fx-bloco no-estilo"><h2><IconeFixado tipo={f.tipo} /> {f.titulo}{f.sub && <small>{f.sub}</small>}</h2><CartaoFixado f={f} /></section> })),
+    ...fixados.map((f) => ({ id: f.id, titulo: f.titulo, col: 'lado' as Col, fx: f, no: <section className="bloco fx-bloco no-estilo" data-abre="" onClick={(e) => { if (!(e.target as Element).closest('.fx, button, a, h2')) e.currentTarget.querySelector<HTMLElement>('.fx')?.click() }}><h2><IconeFixado tipo={f.tipo} /> {f.titulo}{f.sub && <small>{f.sub}</small>}</h2><CartaoFixado f={f} /></section> })),
   ]
   const porId = new Map(todasPecas.map((p) => [p.id, p]))
   // Painel 2: o que foi mandado para lá some do Painel e só aparece lá

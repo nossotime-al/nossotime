@@ -14,6 +14,7 @@ import { Diligencias } from './Diligencias'
 import { AddCartao, AddComplementos, AgoraEAgenda, BlocoSolto, destaquesDoTopo, estiloDoModelo, MeusBlocos, PosItem, PARTES_TOPO, TopoPainel, useBlocosVisiveis, type ParteTopo } from './PainelEstilo'
 import { onValue, set } from 'firebase/database'
 import { no, ORG } from '../lib/firebase'
+import { toque } from '../lib/toque'
 import { abrirFolha, FolhaDetalhe } from './Folha'
 import { modeloAtual } from './Ajustes'
 import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
@@ -266,14 +267,14 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
   const totalAb = atrasados.length + andamento.length
   const fatiaAtr = totalAb ? (atrasados.length / totalAb) * 100 : 0
   const anel = (
-    <section className="ck-ritmo-card" aria-label="Ritmo de hoje">
+    <section className="ck-ritmo-card" aria-label="Ritmo de hoje" data-abre="" onClick={() => ir('#caixa/abertos')}>
       <div className="ck-ritmo-anel" style={{ background: `conic-gradient(#4FB3F2 0 ${n.pct}%, #ff5a5a ${n.pct}% ${Math.min(100, n.pct + fatiaAtr)}%, rgba(127,140,160,.18) 0)` }}>
         <div><b>{n.pct}%</b><small>no prazo</small></div>
       </div>
       <ul>
-        <li><b className="verm">{atrasados.length}</b> atrasado{atrasados.length === 1 ? '' : 's'}</li>
-        <li><b className="azul">{andamento.length}</b> em andamento</li>
-        <li><b className="verde">{entregas7}</b> entregue{entregas7 === 1 ? '' : 's'} na semana</li>
+        <li {...toque(() => ir('#caixa/atrasados'))}><b className="verm">{atrasados.length}</b> atrasado{atrasados.length === 1 ? '' : 's'}</li>
+        <li {...toque(() => ir('#caixa/abertos'))}><b className="azul">{andamento.length}</b> em andamento</li>
+        <li {...toque(() => ir('#caixa/fechados'))}><b className="verde">{entregas7}</b> entregue{entregas7 === 1 ? '' : 's'} na semana</li>
       </ul>
     </section>
   )

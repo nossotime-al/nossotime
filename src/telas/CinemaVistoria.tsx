@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { getDownloadURL, ref } from 'firebase/storage'
 import { storage } from '../lib/firebase'
 import { Icone } from '../icones'
+import { nomeCalmo, semAcento } from '../lib/cartaoLimpo'
 import { aoAbrirFilme, type Cena, type Filme, type Sessao, type Tom } from '../lib/filmeVistoria'
 import './cinema-vistoria.css'
 
@@ -54,7 +55,10 @@ export function CinemaVistoria() {
   return s && createPortal(<Cinema key={s.n} {...s.sessao} fechar={() => setS(null)} />, document.body)
 }
 
-function Cinema({ titulo, filmes, chave, nota: notaInicial, cena, fechar }: Sessao & { fechar: () => void }) {
+function Cinema({ titulo, filmes: chegaram, chave, nota: notaInicial, cena, fechar }: Sessao & { fechar: () => void }) {
+  // da pior para a melhor, cada situação contada do 1 em diante: a pessoa sabe qual é a 1, a 2, a 3 (dono 24/12 15h12)
+  const filmes = useMemo(() => [...chegaram].sort((a, b) => ORDEM.indexOf(a.tom) - ORDEM.indexOf(b.tom)), [chegaram])
+  const lugar = useMemo(() => { const n = new Map<string, number>(); return new Map(filmes.map((f) => { const k = (n.get(f.nota) ?? 0) + 1; n.set(f.nota, k); return [f.chave, k] })) }, [filmes])
   const notas = useMemo(() => [...new Map(filmes.map((f) => [f.nota, f.tom])).entries()].sort((a, b) => ORDEM.indexOf(a[1]) - ORDEM.indexOf(b[1])), [filmes])
   const [nota, setNota] = useState(notaInicial && notas.some(([n]) => n === notaInicial) ? notaInicial : '')
   const vistos = nota ? filmes.filter((f) => f.nota === nota) : filmes
@@ -66,17 +70,20 @@ function Cinema({ titulo, filmes, chave, nota: notaInicial, cena, fechar }: Sess
   const [k, setK] = useState(() => comeco(filme))
   const atual = quadros[Math.min(k, quadros.length - 1)], c = atual.tipo === 'cena' ? atual.c : null
   const [parado, setParado] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [limpa, setLimpa] = useState(false), [unidades, setUnidades] = useState(false)
+  const [limpa, setLimpa] = useState(false), [unidades, setUnidades] = useState(false), [busca, setBusca] = useState('')
   const raiz = useRef<HTMLDivElement>(null), quem = useRef<HTMLElement | null>(null)
 
-  const irFilme = (f: Filme, noFim = false) => { setQual(f.chave); setK(noFim ? f.cenas.length : comeco(f)); setUnidades(false) }
+  const daNota = (n: string) => filmes.filter((f) => f.nota === n).length
+  // a busca olha todas, mesmo com uma situação escolhida
+  const achadasAgora = busca.trim() ? filmes.filter((f) => semAcento(`${f.nome} ${f.sub}`).includes(semAcento(busca.trim()))) : vistos
+  const irFilme = (f: Filme, noFim = false) => { if (nota && f.nota !== nota) setNota(''); setBusca(''); setQual(f.chave); setK(noFim ? f.cenas.length : comeco(f)); setUnidades(false) }
   const andar = (n: number) => {
     if (k + n >= 0 && k + n < quadros.length) { setK(k + n); return }
     if (vistos.length > 1) irFilme(vistos[(iF + n + vistos.length) % vistos.length], n < 0)
     else if (n > 0) setK(0)
   }
   const pular = (n: number) => { if (vistos.length > 1) irFilme(vistos[(iF + n + vistos.length) % vistos.length]) }
-  const filtrar = (n: string) => { setNota(n); const l = n ? filmes.filter((f) => f.nota === n) : filmes; if (!l.some((f) => f.chave === qual)) irFilme(l[0]) }
+  const filtrar = (n: string) => { setBusca(''); setNota(n); const l = n ? filmes.filter((f) => f.nota === n) : filmes; if (!l.some((f) => f.chave === qual)) { setQual(l[0].chave); setK(comeco(l[0])) } }
 
   useEffect(() => { quem.current = document.activeElement as HTMLElement | null; raiz.current?.focus(); const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = o; quem.current?.focus?.() } }, [])
   // só uma foto numa unidade só: não há para onde andar
@@ -87,7 +94,7 @@ function Cinema({ titulo, filmes, chave, nota: notaInicial, cena, fechar }: Sess
       const f: Record<string, () => void> = { ArrowRight: () => andar(1), ArrowLeft: () => andar(-1), ArrowDown: () => pular(1), ArrowUp: () => pular(-1), Escape: () => (limpa ? setLimpa(false) : unidades ? setUnidades(false) : fechar()) }
       // espaço num botão é do botão
       if (e.key === ' ' && !(e.target as HTMLElement).closest?.('button')) f[' '] = () => setParado(!parado)
-      if (!f[e.key]) return
+      if (!f[e.key] || (e.key !== 'Escape' && (e.target as HTMLElement).closest?.('input'))) return
       e.preventDefault(); e.stopPropagation(); f[e.key]()
     }
     addEventListener('keydown', t, true); return () => removeEventListener('keydown', t, true)
@@ -116,21 +123,21 @@ function Cinema({ titulo, filmes, chave, nota: notaInicial, cena, fechar }: Sess
           {notas.map(([n, t]) => <button key={n} type="button" className={t} aria-pressed={nota === n} onClick={() => filtrar(n)}>{PLURAL[n] ?? n} <b>{filmes.filter((f) => f.nota === n).length}</b></button>)}
         </div>}
         <span className="cin-sep" />
-        {vistos.length > 1 && <button type="button" className="cin-bt" aria-expanded={unidades} onClick={() => setUnidades(!unidades)}><Icone n="menu" t={18} /><span>Lista</span></button>}
+        {filmes.length > 1 && <button type="button" className="cin-bt" aria-expanded={unidades} onClick={() => setUnidades(!unidades)}><Icone n="menu" t={18} /><span>Lista e busca</span></button>}
         <button type="button" className="cin-bt" aria-label={parado ? 'Passar sozinho' : 'Parar'} title={parado ? 'Passar sozinho' : 'Parar'} onClick={() => setParado(!parado)}><Icone n={parado ? 'play' : 'pausa'} t={18} /></button>
       </header>
 
       {/* aria-live só com a pessoa no comando: passando sozinho, o leitor de tela não fala por cima */}
       <section className="cin-texto" key={filme.chave + k} aria-live={anda ? 'off' : 'polite'}>
         {c ? <>
-          <p className="cin-onde"><b>{filme.nome}</b><span>{filme.data}</span></p>
+          <p className="cin-onde"><b>{nomeCalmo(filme.nome)}</b><span>{filme.data}</span></p>
           <h2>{c.ambiente}</h2>
           {c.situacao && <p className={'cin-sit ' + c.tom}><i />{c.situacao}{c.problema && <span>{c.problema}</span>}</p>}
           {c.texto && <p className="cin-desc">{c.texto}</p>}
           <p className="cin-info">{doAmbiente && doAmbiente.cenas.length > 1 && <span>Foto {doAmbiente.cenas.findIndex((x) => x.i === base) + 1} de {doAmbiente.cenas.length} deste ambiente</span>}{c.quando && <span>{c.quando}</span>}</p>
         </> : <>
-          <p className="cin-onde"><b>{titulo}</b>{vistos.length > 1 && <span>{iF + 1} de {vistos.length}</span>}</p>
-          <h2>{filme.nome}</h2>
+          <p className="cin-onde"><b>{titulo}</b>{filmes.length > 1 && <span>{filme.nota} {lugar.get(filme.chave)} de {daNota(filme.nota)}</span>}</p>
+          <h2>{nomeCalmo(filme.nome)}</h2>
           <p className={'cin-sit ' + filme.tom}><i />{filme.nota}</p>
           {filme.resumo && <p className="cin-desc">{filme.resumo}</p>}
           <p className="cin-info">{[filme.sub, `Vistoria de ${filme.data}${filme.quem ? `, por ${filme.quem}` : ''}`, filme.fotos ? `${filme.fotos} foto${filme.fotos > 1 ? 's' : ''}` : 'Esta vistoria não tem foto'].filter(Boolean).map((t) => <span key={t}>{t}</span>)}</p>
@@ -150,7 +157,9 @@ function Cinema({ titulo, filmes, chave, nota: notaInicial, cena, fechar }: Sess
 
       {unidades && <aside className="cin-un" aria-label="Lista">
         <p><b>{titulo}</b><button type="button" className="cin-bt" aria-label="Fechar a lista" onClick={() => setUnidades(false)}><Icone n="fechar" t={18} /></button></p>
-        <ol>{vistos.map((f) => <li key={f.chave}><button type="button" className={f.tom} aria-current={f.chave === filme.chave || undefined} onClick={() => irFilme(f)}><i /><span><b>{f.nome}</b><small>{[f.nota, f.data, f.fotos ? `${f.fotos} foto${f.fotos > 1 ? 's' : ''}` : 'sem foto'].join(' · ')}</small></span></button></li>)}</ol>
+        <label className="cin-busca"><Icone n="busca" t={19} /><input type="search" value={busca} placeholder="Buscar pelo nome" aria-label="Buscar pelo nome" autoFocus={matchMedia('(pointer: fine)').matches} onChange={(e) => setBusca(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && achadasAgora[0]) irFilme(achadasAgora[0]) }} /></label>
+        {!achadasAgora.length && <p className="cin-nada" role="status">Nenhuma com esse nome.</p>}
+        <ol>{achadasAgora.map((f, i) => <li key={f.chave}>{f.nota !== achadasAgora[i - 1]?.nota && <h3 className={f.tom}>{PLURAL[f.nota] ?? f.nota} <span>{busca.trim() ? achadasAgora.filter((x) => x.nota === f.nota).length : daNota(f.nota)}</span></h3>}<button type="button" className={f.tom} aria-current={f.chave === filme.chave || undefined} onClick={() => irFilme(f)}><i>{lugar.get(f.chave)}</i><span><b>{nomeCalmo(f.nome)}</b><small>{[f.data, f.fotos ? `${f.fotos} foto${f.fotos > 1 ? 's' : ''}` : 'sem foto'].join(' · ')}</small></span></button></li>)}</ol>
       </aside>}
       {limpa && <button type="button" className="cin-bt cin-volta" onClick={() => setLimpa(false)}><Icone n="tela-normal" t={18} />Mostrar os dados</button>}
     </div>

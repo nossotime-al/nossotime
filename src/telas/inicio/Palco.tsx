@@ -152,7 +152,7 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, ir }: {
           const i = vivos.findIndex((v) => v.id === b.id), p = poses[i], longe = vista !== 'mural' && i !== foco && !p?.perto, some = !p || p.o < 0.02
           return (
             <div key={b.id} data-bloco={b.id} data-peca={b.id} className={'peca pal-peca' + (p?.alt ? ' com-altura' : '') + (b.estilo ? ' com-cor' : '') + (longe ? ' longe' : '')} style={{ width: LARGURA, ...b.estilo, ...(p?.alt ? { height: p.alt } : {}) }}>
-              <b className="peca-nome">{b.titulo}</b>
+              <b className="peca-nome" onClick={(e) => e.currentTarget.parentElement?.querySelector<HTMLElement>('[data-abre]')?.click()}>{b.titulo}</b>
               {b.no}
               <AjusteDeEspaco />
               {longe && !some && <button type="button" className="pal-traz" aria-label={'Trazer ao centro: ' + b.titulo} title={b.titulo} onClick={() => focar(b.id)} />}
