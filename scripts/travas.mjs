@@ -1774,7 +1774,7 @@ await import('../src/chamada/trava.mjs')
     const fia = ler('functions/ia.js')
     trava('Central, pergunte: só chefe, dentro do limite do cliente, só com o que está no banco, sem repetir gasto no mesmo dia', Boolean(f) && f.ehPergunta('o que está travando a Saúde?') && !f.ehPergunta('Reforma da UBS')
       && /'perguntar'\]/.test(fia) && /async function perguntarCentral\(/.test(fia) && /Nunca invente número, nome ou data/.test(fia) && /ja\.dia === hojeMaceio\(\)/.test(fia) && /await comLimite\(inst, prompt, 700/.test(fia) && /pedido: 'perguntar'/.test(ler('src/lib/dados.ts')))
-    trava('Central: a secretaria dos outros só o topo lê, e só os projetos dos objetivos (nunca a secretaria inteira)', /usePlanosDasSecretarias\(topo\)/.test(ar) && /topo=\{topo && !exemplo\}/.test(ar) && /<SalaGestao topo=\{topoBanco\}/.test(pa) && !/\$\{b\}\/itens`/.test(ar))
+    trava('Central: a secretaria dos outros só o topo lê, e só os projetos dos objetivos (nunca a secretaria inteira)', /usePlanosDasSecretarias\(topo\)/.test(ar) && /<PorSecretaria projs=\{projs\} topo=\{topo\}/.test(ar) && /<SalaGestao topo=\{topoBanco\}/.test(pa) && !/\$\{b\}\/itens`/.test(ar))
   }
   trava('Central da gestão: nenhum texto fala em "IA" (quem analisa é o Nosso Time)', gt.length > 5000 && !/\bIA\b|intelig[eê]ncia artificial/i.test(gt.replace(/^\s*(\/\/|\*|\/\*).*$/gm, '')) && !/\bIA\b/.test(gl.replace(/^\s*(\/\/|\*|\/\*).*$/gm, '')))
   trava('Central da gestão: legível nos três modelos (só cores do app, nenhuma cor fixa na tela)', css.length > 3000 && !/(?<![\w&])#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(css) && !/['"`]#[0-9a-fA-F]{3,8}\b/.test(gt))
@@ -2264,15 +2264,11 @@ await import('../src/chamada/trava.mjs')
     && /for o in espelho pentefino senha apagar( conexoes)?; do bash functions\/publicar-acoes\.sh "\$o"; done/.test(wf) && /node scripts\/travas\.mjs/.test(wf))
 }
 
-// Dono 22/12: "quando não se tem nada na central, é bom criar um modelo para deixar como exemplo ... com dados fictícios".
-// O exemplo só aparece sem nenhum objetivo, nunca é gravado nem somado e vem marcado. Dá para tocar e olhar; nada nele grava.
+// Dono 24/12 11h29: "Retire o exemplo que tem da central. Não quero mais deixar exemplo não... Deixe zerado se não tiver nada."
 {
-  const ex = ler('src/lib/exemploGestao.ts'), ge = ler('src/telas/Gestao.tsx')
-  trava('Central vazia: exemplo com dados fictícios só sem objetivo real, marcado, sem gravar nada e sem misturar com dado real',
-    /export const exemploAtivo = \(planos: Plano\[\] \| null\) => planos !== null && !planos\.some\(\(p\) => p\.estado !== 'arquivado'\)/.test(ex)
-    && !/\b(update|set|remove)\(|from 'firebase\/database'/.test(ex) && /const exemplo = !sem\.usarGuardado && exemploAtivo\(planos\)/.test(ge)
-    && /if \(!indice \|\| sem\.usarGuardado \|\| exemplo\) return/.test(ge) && /vista=\{end\.vista\} exemplo=\{exemplo\}/.test(ge) && /<div className="ca-reun rv" inert=\{exemplo && !tela\}>/.test(ler('src/telas/CentralReuniao.tsx')) && /className=\"rl-acoes\" inert=\{exemplo\}/.test(ler('src/telas/CentralRelatorios.tsx')) && /promessas=\{exemplo \? \[\] : promessas\}/.test(ge) && (ler('src/telas/CentralArvore.tsx').match(/disabled=\{exemplo\}/g) || []).length >= 5 && (ler('src/telas/CentralArvore.tsx').match(/inert=\{exemplo\}/g) || []).length === 3
-    && /EXEMPLO COM DADOS FICTÍCIOS/.test(ge) && /<Pergunte projs=\{exemplo \? \[\] : projs\}/.test(ler('src/telas/CentralArvore.tsx') + ge) && !/\bIA\b/.test(ex))
+  const telas = ['Gestao', 'CentralArvore', 'CentralCaminho', 'CentralProjeto', 'CentralReuniao', 'CentralRelatorios', 'CentralMetas', 'CentralAcompanho'].map((f) => ler(`src/telas/${f}.tsx`)).join('\n')
+  trava('Central vazia fica zerada: nenhum exemplo e nenhum dado fictício, em aba nenhuma',
+    !existsSync('src/lib/exemploGestao.ts') && !/dadosExemplo|exemploAtivo|FICT[ÍI]CIO|gv-exemplo|\bexemplo=\{/.test(telas) && /Criar a primeira meta/.test(telas))
 }
 
 // Dono 22/12 (foto do pente-fino pela entrada do Time ADM): "Isso ainda não foi resolvido". Causa: a janela da senha já não abria,
@@ -2795,7 +2791,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Número ruim: a regra vale na página do dado, na cena e em "Qual é a sua meta"', /foraDaGestao\(/.test(ld) && /tomDoNumero\(/.test(ld) && /tomDaTela\(n, x\)/.test(dt) && /foraDaGestao\(/.test(dt) && /data-gestao=\{lugar\?\.tipo\}/.test(dt) && /tomDoNumero\(/.test(ler('src/telas/Plano.tsx')) && /html:root \[data-cor=ruim\] \{ color: var\(--alerta\)/.test(ler('src/telas/leitura-dado.css')))
   const pl = ler('src/telas/Plano.tsx')
   trava('A Central abre como sempre foi, e o layout dela muda só ela: ao voltar, a página está no estilo do app (dono 24/12 10h13 e 10h27)', /LAYOUT_CENTRAL_PADRAO: LayoutCentral = 'regua'/.test(ler('src/lib/layoutInicio.ts')) && !/L\.escolherLayoutCentral/.test(ler('src/lib/estilo.ts').match(/const usar = [^\n]*/)[0]) && /\(soCentral \? escolherEstiloCentral : escolherEstilo\)\(e\.id\)/.test(ler('src/telas/inicio/Inicio.tsx')) && /ESTILO_PADRAO: Estilo = 'nascente'/.test(ler('src/lib/estilo.ts')) && /cockpit: \{ inicio: 'cartoes', paginas: 'cartoes', dados: 'pagina', pente: 'pagina', apres: 'padrao', central: 'regua' \}/.test(ler('src/lib/estilo.ts')))
-  trava('Acompanho: as metas entram sozinhas no alto, o vigiado fica embaixo e vira meta (dono 24/12 10h30)', /<CentralAcompanho metas=\{exemplo \|\| lendo \? \[\] : lista\}/.test(ler('src/telas/Gestao.tsx')) && ((ac) => ac.indexOf('aria-label="Suas metas"') > 0 && ac.indexOf('aria-label="Suas metas"') < ac.indexOf('{grupos.map((g) =>') && /'Virar meta'/.test(ac) && /cienteDaMeta\(m\)/.test(ac) && /cienteDaMeta\(mt\)/.test(ac))(ler('src/telas/CentralAcompanho.tsx')))
+  trava('Acompanho: as metas entram sozinhas no alto, o vigiado fica embaixo e vira meta (dono 24/12 10h30)', /<CentralAcompanho metas=\{lendo \? \[\] : lista\}/.test(ler('src/telas/Gestao.tsx')) && ((ac) => ac.indexOf('aria-label="Suas metas"') > 0 && ac.indexOf('aria-label="Suas metas"') < ac.indexOf('{grupos.map((g) =>') && /'Virar meta'/.test(ac) && /cienteDaMeta\(m\)/.test(ac) && /cienteDaMeta\(mt\)/.test(ac))(ler('src/telas/CentralAcompanho.tsx')))
   trava('Página 1: ao voltar de outra tela a cena recebe os dados (nasce antes deles, na mesma etapa)', /useLayoutEffect\(\(\) => \{\s*const c = criarCena\(/.test(ler('src/telas/inicio/Inicio.tsx')))
   trava('Qual é a sua meta: mostra "Precisa de você hoje" e, vindo de um dado, já começa com ele', /Precisa de você hoje/.test(pl) && /useResumo\(area\)/.test(pl) && /doDado/.test(pl))
 }

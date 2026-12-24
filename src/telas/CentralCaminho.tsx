@@ -33,10 +33,9 @@ type Hosp = { internacoes?: { unidades?: { nome: string; internacoes: number; ob
 const n1 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 /** Os nomes das fontes oficiais vêm em maiúsculas: "ESCOLA MUNICIPAL PONTAL DA BARRA" vira "Escola Municipal Pontal da Barra". */
 const nomeProprio = (t: string) => (t === t.toUpperCase() ? t.toLowerCase().replace(/\p{L}+/gu, (p) => (/^(de|da|do|das|dos|e|em)$/.test(p) ? p : p.charAt(0).toUpperCase() + p.slice(1))) : t)
-function useUnidades(liga: boolean, area: string | null): Unidade[] {
+function useUnidades(area: string | null): Unidade[] {
   const ed = useIndicador<Inep>('educacao_inep'), ho = useIndicador<Hosp>('rx_hospitais')
   return useMemo(() => {
-    if (!liga) return []
     const l: Unidade[] = []
     if (area == null || area === 'educacao') for (const e of Object.values(ed?.escolas ?? {})) for (const [k, nome] of [['iniciais', 'anos iniciais'], ['finais', 'anos finais'], ['medio', 'ensino médio']] as const) {
       const v = e.ideb?.[k], c = ed?.cidade?.ideb?.[k]
@@ -46,7 +45,7 @@ function useUnidades(liga: boolean, area: string | null): Unidade[] {
     const us = (area == null || area === 'saude' ? ho?.internacoes?.unidades : undefined) ?? [], tot = us.reduce((s, u) => s + u.internacoes, 0), ob = us.reduce((s, u) => s + u.obitos, 0)
     if (tot) for (const u of us) if (u.mortalidade != null && u.internacoes >= 100) l.push({ nome: u.nome, tipo: 'hospital', num: 'Mortes nas internações', valor: `${n1(u.mortalidade)}%`, compara: `A média dos hospitais é ${n1((ob / tot) * 100)}%.`, ruim: u.mortalidade > (ob / tot) * 100 + 0.5 })
     return l
-  }, [liga, area, ed, ho])
+  }, [area, ed, ho])
 }
 
 /* ------------------------------------------------------------------ janela simples por cima */
@@ -130,13 +129,13 @@ function Caixa({ id, titulo, e, barra, diz, tocar, destaque, etiqueta, children 
 const linhaDoProjeto = (x: ProjetoG) => { const s = situacaoProjeto(x), d = diasSemNovidade(x); return `${s.e !== 'bom' && d > 7 ? `Parado há ${d} dias` : s.t} · ${x.i.responsavel_nome || 'sem responsável'}` }
 
 /** O caminho de uma meta: projetos, grupos, a meta e o número grande, com a régua do tempo embaixo (dono 23/12 23h44, "Central viva"). */
-export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir, exemplo, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular, pergunte }: {
+export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular, pergunte }: {
   eu: Membro; /** a meta aberta */ o: Objetivo; m: LeituraMeta; projs: ProjetoG[]; /** números que pioraram, da área de quem vê */ rs: Resultado[]; extras: ExtrasPlano; area: string | null
-  membros: Membro[]; ir: (h: string) => void; exemplo: boolean
+  membros: Membro[]; ir: (h: string) => void
   abrirProjeto: (id: string) => void; abrirObjetivo: () => void; irLista: () => void; /** acrescenta projetos e reuniões */ montar: () => void; /** mudar o número ou o prazo */ mudar: () => void
   /** a frase do alto acompanha a simulação */ aoSimular: (t: string | null) => void; pergunte: ReactNode
 }) {
-  const unidades = useUnidades(!exemplo, area)
+  const unidades = useUnidades(area)
   const [fazendo, setFazendo] = useState<ProjetoG[] | null>(null)
   const [ligacao, setLigacao] = useState<{ p: Plano; r: Resultado } | null>(null)
   const [aviso, setAviso] = useState('')
@@ -149,10 +148,10 @@ export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir,
   if (cena) return <>
     <CenaDaCentral vista={cena} chave={'meta|' + o.p.id} agir={(i) => (i.k === o.p.id ? mudar() : abrirProjeto(i.k))} vazio="Nenhum projeto aqui."
       itens={[...(sem ? [] : [{ k: o.p.id, nome: m.de === 'projetos' || m.de === 'obra' ? 'Feito até hoje' : `${m.curto}, hoje`, valor: m.hoje, detalhe: `${m.alvo}, ${m.quando}`, tom: tomDoEstado(m.e), seta: '' as const, acao: m.de === 'obra' ? 'Mudar a obra' : 'Mudar a meta', lido: caminho({ o, m }) }]), ...o.ps.map((x) => itemDoProjeto(x, false)).sort(piorPrimeiro)]}
-      extra={(i) => { const x = o.ps.find((y) => y.i.id === i.k); return x && !exemplo ? <button type="button" className="ini-bt" onClick={() => { setAviso(''); setFazendo([x]) }}>{x.i.responsavel_nome ? 'Cobrar' : 'Escolher quem cuida'}</button> : null }}>
+      extra={(i) => { const x = o.ps.find((y) => y.i.id === i.k); return x ? <button type="button" className="ini-bt" onClick={() => { setAviso(''); setFazendo([x]) }}>{x.i.responsavel_nome ? 'Cobrar' : 'Escolher quem cuida'}</button> : null }}>
       {aviso && <span role="status">{aviso}</span>}
-      {ds.length > 0 && !exemplo && <button type="button" onClick={() => { setAviso(''); setFazendo(ds.map((d) => d.x)) }}>Fazer andar agora</button>}
-      {!exemplo && <button type="button" onClick={montar}>{o.ps.length ? 'Mais projetos e reuniões' : 'O que vamos fazer?'}</button>}
+      {ds.length > 0 && <button type="button" onClick={() => { setAviso(''); setFazendo(ds.map((d) => d.x)) }}>Fazer andar agora</button>}
+      <button type="button" onClick={montar}>{o.ps.length ? 'Mais projetos e reuniões' : 'O que vamos fazer?'}</button>
       {!sem && <button type="button" onClick={abrirObjetivo}>Sobre a meta</button>}
       <button type="button" onClick={verTudo}>Ver o caminho e simular</button>
     </CenaDaCentral>
@@ -161,7 +160,7 @@ export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir,
   return (
     <div className="cc gv-dentro">
       {volta}
-      <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} exemplo={exemplo} ir={ir} abrirLigacao={setLigacao} abrirProjeto={abrirProjeto} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} pergunte={pergunte} />
+      <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} ir={ir} abrirLigacao={setLigacao} abrirProjeto={abrirProjeto} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} pergunte={pergunte} />
       {janelas}
     </div>
   )
@@ -186,7 +185,7 @@ function TemLigacao({ p, r, ir, fechar }: { p: Plano; r: Resultado; ir: (h: stri
 /* ------------------------------------------------------------------ do projeto até o número grande */
 /** Grossura da fita: a do que mais atrasa é a mais grossa, e se vê de longe onde a meta trava. */
 const grossura = (e: Estado, atraso: number) => (e === 'bom' ? 5 : e === 'reg' ? 7 : Math.min(16, 9 + atraso / 12))
-function PeloObjetivo({ o, m, rs, unidades, extras, exemplo, ir, abrirLigacao, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular, agir, aviso, pergunte }: { o: Objetivo; m: LeituraMeta; rs: Resultado[]; unidades: Unidade[]; extras: ExtrasPlano; exemplo: boolean; ir: (h: string) => void; /** pista: a pessoa diz se tem ligação */ abrirLigacao: (l: { p: Plano; r: Resultado }) => void; abrirProjeto: (id: string) => void; abrirObjetivo: () => void; irLista: () => void; montar: () => void; mudar: () => void; aoSimular: (t: string | null) => void; agir: (ps: ProjetoG[]) => void; aviso: string; pergunte: ReactNode }) {
+function PeloObjetivo({ o, m, rs, unidades, extras, ir, abrirLigacao, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular, agir, aviso, pergunte }: { o: Objetivo; m: LeituraMeta; rs: Resultado[]; unidades: Unidade[]; extras: ExtrasPlano; ir: (h: string) => void; /** pista: a pessoa diz se tem ligação */ abrirLigacao: (l: { p: Plano; r: Resultado }) => void; abrirProjeto: (id: string) => void; abrirObjetivo: () => void; irLista: () => void; montar: () => void; mudar: () => void; aoSimular: (t: string | null) => void; agir: (ps: ProjetoG[]) => void; aviso: string; pergunte: ReactNode }) {
   const sem = o.p.id === SEM_OBJETIVO, l = lerObjetivo(o.ps)
   const [simula, setSimula] = useState(false)
   const ds = decisoesDeHoje(o.ps).slice(0, 2), ids = ds.map((d) => d.x.i.id)
@@ -199,7 +198,7 @@ function PeloObjetivo({ o, m, rs, unidades, extras, exemplo, ir, abrirLigacao, a
   const grave = (x: ProjetoG) => ({ pes: 0, reg: 1, bom: 2 })[situacaoProjeto(x).e]
   const linhas: Linha[] = []
   const doDado = (k: string) => extras.ind.find((y) => chaveDoNumero(y) === k), principal = o.p.indicador ?? (o.p.meta?.de === 'publico' ? o.p.meta.k : undefined)
-  const ligados = exemplo ? [] : Object.entries(o.p.dados ?? {}).sort((a, b) => b[1].em - a[1].em), lidas = useLeituras(ligados.flatMap(([, d]) => d.quadro ?? []))
+  const ligados = Object.entries(o.p.dados ?? {}).sort((a, b) => b[1].em - a[1].em), lidas = useLeituras(ligados.flatMap(([, d]) => d.quadro ?? []))
   const prog = o.programas.map((g, k) => ({ g, id: 'g' + k, s: situacaoGrupo(g.ps), l: lerObjetivo(g.ps) }))
   // dentro de cada grupo o mais atrasado vem primeiro; a ordem dos grupos se mantém, para as fitas não se cruzarem
   const ps = prog.flatMap(({ g, id }) => [...g.ps].sort((a, b) => grave(a) - grave(b)).map((x) => ({ x, g: id })))
@@ -210,7 +209,7 @@ function PeloObjetivo({ o, m, rs, unidades, extras, exemplo, ir, abrirLigacao, a
   const vistas = new Set<string>()
   for (const { x } of ps) { const u = acharUnidade(x, unidades); if (!u || vistas.has(u.nome)) continue; vistas.add(u.nome); const e: Estado = u.ruim ? 'pes' : 'bom'
     por('u' + x.i.id, e, <Caixa id={'u' + x.i.id} titulo={nomeProprio(u.nome)} e={e} etiqueta="Nesta unidade" diz={`${u.num}. ${u.compara}`} tocar={() => abrirProjeto(x.i.id)}><strong>{u.valor}</strong></Caixa>, true) }
-  for (const { r, por: tipo } of exemplo ? [] : resultadosDoObjetivo(o, rs).slice(0, 3)) { const e: Estado = r.ruim ? 'pes' : 'reg'
+  for (const { r, por: tipo } of resultadosDoObjetivo(o, rs).slice(0, 3)) { const e: Estado = r.ruim ? 'pes' : 'reg'
     por(r.k, e, <Caixa id={r.k} titulo={r.nome} e={e} etiqueta={tipo === 'confirmada' ? 'Ligado por você' : 'Pista: pode ter ligação'} diz={r.forte} tocar={() => (tipo === 'confirmada' ? ir('#dados/' + r.pagina) : abrirLigacao({ p: o.p, r }))}><strong>{r.mostra}</strong></Caixa>, tipo !== 'confirmada') }
   // dono 23/12 19h40 ("onde é que entra o plano na central?"): o dado posto no plano aparece aqui, com o valor de hoje
   for (const [k, d] of ligados) { if (doDado(k) && doDado(k)!.id === principal) continue
@@ -221,12 +220,12 @@ function PeloObjetivo({ o, m, rs, unidades, extras, exemplo, ir, abrirLigacao, a
     por('d' + k, e, <Caixa id={'d' + k} titulo={d.nome} e={e} etiqueta="Ligado por você" diz={i ? (mt ? fraseMeta(i, mt) : i.fonte) : n ? n.curta?.forte.replace(/:$/, '') : [...partes, `Valor de ${new Date(d.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`].filter(Boolean).join('. ')} tocar={() => ir('#dados/' + k.split('__')[0])}>{valor && <strong>{valor}</strong>}</Caixa>) }
   const eMeta: Estado = simula ? (sim.folga >= 0 ? 'bom' : 'reg') : m.e
   const colunas: Coluna[] = [
-    { nome: 'Projetos', resto: irLista, nos: !ps.length ? [{ id: 'np', no: <button type="button" className="cc-no vazia" disabled={exemplo} onClick={montar}><b>O que vamos fazer?</b><small>Aprove projetos sugeridos ou monte o seu, com quem cuida e as reuniões.</small></button> }]
+    { nome: 'Projetos', resto: irLista, nos: !ps.length ? [{ id: 'np', no: <button type="button" className="cc-no vazia" onClick={montar}><b>O que vamos fazer?</b><small>Aprove projetos sugeridos ou monte o seu, com quem cuida e as reuniões.</small></button> }]
       : ps.map(({ x }) => { const e = cor(x); return { id: x.i.id, no: <Caixa id={x.i.id} titulo={x.i.titulo} e={e} barra={x.l} diz={simula && ids.includes(x.i.id) ? `De volta ao combinado · ${x.i.responsavel_nome || 'sem responsável'}` : linhaDoProjeto(x)} tocar={() => abrirProjeto(x.i.id)} /> } }) },
     ...(ps.length ? [{ nome: sem ? 'Tipo' : 'Grupos', resto: irLista, nos: prog.map(({ g, id, s: sg, l: lg }) => ({ id, no: <Caixa id={id} titulo={g.nome} e={corDe(g.ps, sg.e)} barra={lg} diz={`${g.ps.length} ${g.ps.length === 1 ? 'projeto' : 'projetos'}`} /> })) }] : []),
     ...(sem ? [] : [{ nome: 'Meta', nos: [{ id: 'obj', no: <Caixa id="obj" titulo={o.p.objetivo} e={eMeta} barra={o.ps.length ? l : undefined} diz={!o.ps.length ? 'Ainda sem projetos' : simula ? sim.diz : `${o.ps.length} ${o.ps.length === 1 ? 'projeto' : 'projetos'}, ${m.quando}`} tocar={abrirObjetivo} /> }] },
       { nome: 'O número', resto: abrirObjetivo, nos: [
-        { id: 'num', no: <button type="button" data-no="num" className="gv-num" onClick={mudar} disabled={exemplo} title="Ver e mudar a meta"><small>{m.de === 'projetos' || m.de === 'obra' ? 'Feito até hoje' : `${m.curto}, hoje`}</small><strong className={'t' + Math.min(9, m.hoje.length)}>{m.hoje}</strong><em>{m.alvo.charAt(0).toUpperCase() + m.alvo.slice(1)}</em></button> }, ...res.slice(0, 2)] }]),
+        { id: 'num', no: <button type="button" data-no="num" className="gv-num" onClick={mudar} title="Ver e mudar a meta"><small>{m.de === 'projetos' || m.de === 'obra' ? 'Feito até hoje' : `${m.curto}, hoje`}</small><strong className={'t' + Math.min(9, m.hoje.length)}>{m.hoje}</strong><em>{m.alvo.charAt(0).toUpperCase() + m.alvo.slice(1)}</em></button> }, ...res.slice(0, 2)] }]),
   ]
   if (!sem) linhas.push({ de: 'obj', para: 'num', e: eMeta, g: grossura(eMeta, m.chega ? (m.chega - m.prazo) / 864e5 : 0) + 2 })
   const fazer = (d: (typeof ds)[number]) => (semGente(d.x) ? `escolher quem cuida de ${d.x.i.titulo}` : d.acao === 'simular' ? `rever o prazo de ${d.x.i.titulo}` : `cobrar ${d.x.i.titulo}`)
@@ -240,9 +239,9 @@ function PeloObjetivo({ o, m, rs, unidades, extras, exemplo, ir, abrirLigacao, a
       <div className="gv-pe">
         <div className="gv-sug" role={aviso || simula ? 'status' : undefined}><b>{tit}</b><small>{diz}</small></div>
         {!simula && pergunte}
-        {simula ? <><button type="button" className="gs-sec" onClick={() => ligar(false)}>Desfazer</button><button type="button" className="gs-prim" disabled={exemplo} onClick={() => { agir(ds.map((d) => d.x)); ligar(false) }}>{ds.length === 1 ? 'Fazer agora' : 'Fazer as duas'}</button></>
-          : !o.ps.length ? <button type="button" className="gs-prim" disabled={exemplo} onClick={montar}>Montar a gestão</button>
-          : <>{!sem && <button type="button" className="gs-sec" disabled={exemplo} onClick={montar}><Icone n="mais" t={16} />Projeto</button>}{daParaSimular ? <button type="button" className="gs-prim" onClick={() => ligar(true)}>Ver o que muda</button> : ds.length > 0 && <button type="button" className="gs-prim" disabled={exemplo} onClick={() => agir(ds.map((d) => d.x))}>{ds.length === 1 ? 'Fazer agora' : 'Fazer as duas'}</button>}</>}
+        {simula ? <><button type="button" className="gs-sec" onClick={() => ligar(false)}>Desfazer</button><button type="button" className="gs-prim" onClick={() => { agir(ds.map((d) => d.x)); ligar(false) }}>{ds.length === 1 ? 'Fazer agora' : 'Fazer as duas'}</button></>
+          : !o.ps.length ? <button type="button" className="gs-prim" onClick={montar}>Montar a gestão</button>
+          : <>{!sem && <button type="button" className="gs-sec" onClick={montar}><Icone n="mais" t={16} />Projeto</button>}{daParaSimular ? <button type="button" className="gs-prim" onClick={() => ligar(true)}>Ver o que muda</button> : ds.length > 0 && <button type="button" className="gs-prim" onClick={() => agir(ds.map((d) => d.x))}>{ds.length === 1 ? 'Fazer agora' : 'Fazer as duas'}</button>}</>}
       </div>
     </>
   )

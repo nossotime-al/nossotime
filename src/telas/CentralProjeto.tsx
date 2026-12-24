@@ -26,7 +26,7 @@ export function provasDe(x: ProjetoG) {
   return { fotos, docs: unicos.filter((a) => !a.tipo?.startsWith('image/')), texto: unicos.length ? [fotos.length && plural(fotos.length, 'foto', 'fotos'), unicos.length - fotos.length && plural(unicos.length - fotos.length, 'arquivo', 'arquivos')].filter(Boolean).join(' e ') : 'Nenhuma ainda' }
 }
 
-export function CentralProjeto({ x, eu, reunioes, ir, exemplo, maisPesa, painel }: { x: ProjetoG; eu: Membro; reunioes: Reuniao[]; ir: (h: string) => void; exemplo: boolean; /** é o que mais segura a meta */ maisPesa: boolean; /** todas as ações e detalhes de sempre */ painel: ReactNode }) {
+export function CentralProjeto({ x, eu, reunioes, ir, maisPesa, painel }: { x: ProjetoG; eu: Membro; reunioes: Reuniao[]; ir: (h: string) => void; /** é o que mais segura a meta */ maisPesa: boolean; /** todas as ações e detalhes de sempre */ painel: ReactNode }) {
   const agora = Date.now(), s = situacaoProjeto(x, agora), fases = fasesNoTempo(x, agora), parado = diasSemNovidade(x, agora), pq = porQue(x, agora), fase = faseAtual(x), prox = fase?.etapas.find((e) => !e.feito)
   const provas = provasDe(x), entregue = s.t === 'Entregue'
   const reuniao = reunioes.filter((r) => r.status !== 'encerrada' && r.quando > agora && (r.meta === x.plano.id || (!r.meta && /monitoramento/i.test(r.assunto)))).sort((a, b) => a.quando - b.quando)[0]
@@ -46,7 +46,7 @@ export function CentralProjeto({ x, eu, reunioes, ir, exemplo, maisPesa, painel 
   if (cena) return <>
     <CenaDaCentral vista={cena} chave={'projeto|' + x.i.id} agir={(i) => (i.k === x.i.id ? setMais(true) : ir(rotaItem(x.i)))}
       itens={[{ ...itemDoProjeto(x), nome: 'Feito até hoje', acao: 'Cobrar, prazo e mais' }, ...fases.map((f, k): ItemCena => ({ k: 'f' + k, nome: f.titulo, valor: `${cartoes[k]?.feitas ?? 0} de ${cartoes[k]?.etapas.length ?? 0}`, tom: TOM_FASE[f.e], seta: '', acao: 'Abrir as etapas', detalhe: f.e === 'pronta' ? 'Fase pronta' : f.e === 'atrasada' ? 'Passou da hora de terminar' : f.e === 'andando' ? 'É a fase de agora' : 'Vem depois' }))]}
-      extra={() => (!entregue ? <button type="button" className="ini-bt" disabled={exemplo} onClick={() => setPondo(true)}><Icone n="camera" t={17} />Colocar foto ou relatório</button> : null)}>
+      extra={() => (!entregue ? <button type="button" className="ini-bt" onClick={() => setPondo(true)}><Icone n="camera" t={17} />Colocar foto ou relatório</button> : null)}>
       {aviso && <span role="status">{aviso}</span>}
       {reuniao && <button type="button" onClick={() => ir('#reuniao/' + reuniao.id)}>Próxima reunião, {longa(reuniao.quando)}</button>}
       <button type="button" onClick={() => setMais(true)}>Cobrar, prazo e mais</button>
@@ -58,7 +58,7 @@ export function CentralProjeto({ x, eu, reunioes, ir, exemplo, maisPesa, painel 
     <div className={'gv-proj gv-dentro e-' + s.e}>
       {volta}
       <div className="gv-proj-topo"><p>{x.i.responsavel_nome ? `${x.i.responsavel_nome} cuida.` : 'Ainda sem responsável.'} Prazo: {longa(x.i.prazo)}.{x.i.local ? ` ${x.i.local}.` : ''} {s.e !== 'bom' && <b>{s.t}.</b>}</p>
-        <span>{aviso && <em role="status">{aviso}</em>}<button type="button" className="gs-sec" onClick={() => setMais(true)}>Cobrar, prazo e mais</button>{!entregue && <button type="button" className="gs-prim" disabled={exemplo} onClick={() => setPondo(true)}><Icone n="camera" t={17} />Colocar foto ou relatório</button>}</span></div>
+        <span>{aviso && <em role="status">{aviso}</em>}<button type="button" className="gs-sec" onClick={() => setMais(true)}>Cobrar, prazo e mais</button>{!entregue && <button type="button" className="gs-prim" onClick={() => setPondo(true)}><Icone n="camera" t={17} />Colocar foto ou relatório</button>}</span></div>
       {fases.length > 0 ? <ol className="gv-fases" style={{ '--n': fases.length } as CSSProperties}>{fases.map((f, k) => { const trava = k === atual && parado > 7 && s.e !== 'bom', c = f.e === 'pronta' ? 'pronta' : k === atual ? (trava ? 'trava' : 'agora') : 'depois'; return (
         <li key={k} className={c} style={{ '--i': k } as CSSProperties}>{k < fases.length - 1 && (f.e === 'pronta' ? <i className="gv-fita" /> : <s className="gv-pontos" />)}<span className="no">{f.e === 'pronta' ? <Icone n="ok" t={24} /> : trava ? <Icone n="pausa" t={24} /> : <b>{k + 1}</b>}</span><strong>{f.titulo}</strong><small>{f.e === 'pronta' ? 'pronta' : trava ? `parada há ${parado} dias` : k === atual ? 'andando' : 'depois'}</small></li>) })}</ol>
         : <p className="gs-mut gv-semfases">As fases deste projeto ainda não foram criadas. Abra o projeto para escrever as etapas.</p>}

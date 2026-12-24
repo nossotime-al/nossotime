@@ -44,7 +44,7 @@
 .pg[data-nivel='1'] .gv-meta { min-height: 70px } .pg[data-nivel='1'] .gv-meta-t strong { font-size: 25px } .pg[data-nivel='1'] .gv-meta-t b { font-size: 14.5px }
 .pg[data-nivel='2'] .gv-meta { min-height: 52px } .pg[data-nivel='2'] .gv-meta-t { padding-block: 2px; gap: 0 } .pg[data-nivel='2'] .gv-meta-t strong { font-size: 20px } .pg[data-nivel='2'] .gv-meta-t b { font-size: 13.5px; -webkit-line-clamp: 1 } .pg[data-nivel='2'] .gv-prazo .gv-band { height: 30px }
 .gv-primeira { display: grid; justify-items: center; align-content: center; gap: 12px; text-align: center; padding: 6vh 16px; flex: 1 } .gv-primeira > b { font-size: 26px; letter-spacing: -.02em } .gv-primeira p { margin: 0 0 8px; max-width: 56ch; color: var(--suave); font-size: 16px; line-height: 1.5 }
-.gv-exemplo { display: grid; grid-template-columns: 3fr 2fr auto; align-items: center; width: min(620px, 90%); margin-bottom: 18px; color: var(--ok) } .gv-exemplo .gv-pontos { --cor: var(--ok) } .gv-exemplo .gv-band { margin-bottom: 26px }
+
 
 /* o caminho vivo */
 .gv .cc-mapa.gv-mapa { gap: 0 clamp(38px, 6.4cqw, 100px); overflow: visible } .gv-mapa.c4 { grid-template-columns: 1.28fr 1fr 1.12fr 1fr } .gv-mapa.c3 { grid-template-columns: 1.1fr 1.1fr 1fr } .gv-mapa.c2 { grid-template-columns: 1.3fr 1fr }
