@@ -4244,13 +4244,19 @@ teste('pente-fino: sinais de coisa errada (dono 23/12): atraso descontado, repet
   const cg = cv.foraDaCurva(monta(serie('GRITANTE LTDA', [M / 2, M / 2, M / 2, M / 2, 12 * M, M / 2]), serie('SALTOU LTDA', [M, M, M, M, 5 * M, M]), serie('INSS', [M / 2, M / 2, M / 2, M / 2, 12 * M, M / 2])), [], lugar, { agora }).itens
   const daCurva = (re) => cg.find((i) => re.test(i.credor || '')) || {}
   ok(daCurva(/GRITANTE/).absurdo === 'ritmo' && daCurva(/SALTOU/).id && !daCurva(/SALTOU/).absurdo && daCurva(/INSS/).id && !daCurva(/INSS/).absurdo, '10 vezes e R$ 5 mi é gritante; 5 vezes não; órgão e INSS nunca')
-  // a empresa que está na Mesa não se repete no Fora da curva, e o sinal de pagamento dela vai no caso da Mesa
+  // a empresa que está na Mesa também aparece no Fora da curva, e o sinal de pagamento dela vai no caso da Mesa
   const p2 = { ...portal, contratos: [], antigos: [], pagos: monta(serie('SALTOU SERVICOS LTDA', [M, M, M, M, 9 * M, M, M])) }
   const s2 = roda(p2.pagos)
   const c2 = pt.comprasDoPortal(p2, lugar, { sinais: s2.empresas, agora }).compras
   ok(c2.length === 1 && c2[0].extra.some((x) => x.nome === 'Pagamento fora do ritmo') && c2[0].extra.some((x) => x.nivel === 'grave'), 'sem contrato e fora do ritmo: um caso só na Mesa, grave')
   const naMesa = pf.analisar(c2, {}, {}, lugar, { agora })
-  ok(!cv.foraDaCurva(p2.pagos, naMesa, lugar, { agora, sinais: s2 }).itens.some((i) => i.grupo === 'empresa') && cv.foraDaCurva(p2.pagos, [], lugar, { agora, sinais: s2 }).itens.some((i) => i.grupo === 'empresa'), 'não se repete no Fora da curva')
+  const tb = (mesa) => cv.foraDaCurva(p2.pagos, mesa, lugar, { agora, sinais: s2 }).itens.filter((i) => i.grupo === 'empresa')
+  ok(tb(naMesa).length === 1 && tb(naMesa)[0].tambem && !tb(naMesa)[0].absurdo && tb([]).length === 1 && !tb([])[0].tambem, 'quem está na Mesa também aparece no Fora da curva, com o aviso (dono 23/12: "só tem 3")')
+  // dono 23/12: 13º, abono e precatório do Fundef não são gasto errado; folha que passa de 3 vezes continua no Fora da curva
+  const pv = (x) => (cv.gastoPrevisto({ mes: '2025-12', vezes: 2.1, ...x }) || {}).tipo
+  ok(pv({ credor: 'FOLHA DE PAGAMENTO' }) === 'decimo' && pv({ credor: 'INATIVOS E PENSIONI' }) === 'decimo' && pv({ credor: 'FOLHA DE PAGAMENTO', mes: '2026-09' }) === undefined && pv({ credor: 'FOLHA DE PAGAMENTO', vezes: 4 }) === undefined && pv({ credor: 'FUNDEF PRECATORIOS', mes: '2026-05', vezes: 30 }) === 'precatorio' && pv({ credor: 'SECRETARIA DE ESTADO DA EDUCACAO', vezes: 12 }) === 'decimo' && pv({ credor: 'SECRETARIA DE ESTADO DA EDUCACAO', mes: '2026-04', vezes: 12 }) === undefined && pv({ credor: 'ABC OBRAS LTDA' }) === undefined, 'gasto previsto')
+  const dz = cv.marcarCalendario([{ regra: 'empresa', credor: 'FOLHA DE PAGAMENTO', orgao: 'EDUCACAO', mes: '2025-12', vezes: 2.2, nivel: 'grave', sinais: [], explica: '' }])[0]
+  ok(dz.previsto === 'decimo' && dz.nivel === 'atencao' && dz.regra === 'empresa', 'dezembro com 13º não vira corrida de fim de ano nem grave')
   // dono 23/12 ("mais de 9 mil pagamentos e só tem isso errado?"): o que ficava calado agora aparece, sem virar grave à toa
   const so = (credor, l) => pt.comprasDoPortal({ ...portal, contratos: [], antigos: [], pagos: monta(serie(credor, l)) }, lugar, { agora }).compras.flatMap((c) => c.extra)
   const q = 150e3
