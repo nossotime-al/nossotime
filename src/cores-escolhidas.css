@@ -1152,7 +1152,6 @@ html[data-tema-banco] .cv-campo input,
 html[data-tema-banco] .cv-campo textarea,
 html[data-tema-banco] .cv-campo select { color:var(--tb-texto); background:color-mix(in srgb, var(--tb-texto) 6%, transparent); border:1px solid color-mix(in srgb, var(--tb-acento) 45%, transparent) }
 html[data-tema-banco] .cv-campo select option { color:var(--tb-texto) }
-html[data-tema-banco] .cv-conta { background:color-mix(in srgb, var(--tb-texto) 10%, transparent) }
 html[data-tema-banco] .cv-btn { color:var(--tb-sobre-acento); background:linear-gradient(135deg,var(--tb-acento),var(--tb-acento)) }
 html[data-tema-banco] .cv-btn.cinza { background:color-mix(in srgb, var(--tb-texto) 8%, transparent); color:var(--tb-acento-texto) }
 html[data-tema-banco] .cv .pb-chip,

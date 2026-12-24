@@ -2921,6 +2921,8 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Editar: respostas do painel, da Central, do dado e a avaliação da diligência', ['banco/ia', 'CentralArvore', 'LeituraDado', 'ItemTela'].every((f) => /<TextoEditavel /.test(ler(`src/telas/${f}.tsx`))) && /Voltar ao original/.test(ed) && /Apagar mesmo\?/.test(ed))
   const et = ler('src/telas/Etapas.tsx')
   trava('Editar: texto da etapa e nome do cartão mudam em Ajustar etapas', /ajuste && !e\.feito \? <Mudavel/.test(et) && /ajuste \? <Mudavel valor=\{cv\.titulo\}/.test(et))
+  const cv = ler('src/telas/ComandoVoz.tsx')
+  trava('Por voz: o comando só sai quando a pessoa toca em Enviar (dono 24/12)', (cv.match(/\bmandar\b/g) ?? []).length === 2 && /className="cv-btn cv-enviar" disabled=\{ocupado\} onClick=\{mandar\}/.test(cv) && !/Enviando sozinho|setAuto/.test(cv))
   trava('Editar: o servidor atende, confere quem pode e guarda o original', /if \(tipo === 'editar'[^\n]*\) \{\s*if \(!\(await podeDados\(/.test(ia) && /pedidos: \['pergunta', 'editar'\]/.test(ia) && /original: atual\.original \|\| pegar/.test(ler('functions/editar.js')) && /testar-editar\.js/.test(ler('.github/workflows/central-robos.yml')))
 }
 

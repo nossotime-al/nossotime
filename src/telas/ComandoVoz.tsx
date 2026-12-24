@@ -3,8 +3,8 @@
  * 1) Dois cartões grandes: Por voz (recomendado) ou Manual (o formulário de sempre).
  * 2) Por voz: segura o microfone para falar (ou toca para começar e toca de novo para parar), pode escrever,
  *    anexar arquivo e tirar foto. "Pronto" manda para a IA (Gemini, no limite do cliente).
- * 3) A IA preenche o formulário (tipo, para quem, título, prazo, urgência, descrição) e o app envia sozinho em
- *    5 segundos. Tocar em qualquer campo para o envio automático; aí a pessoa confere e toca em Enviar.
+ * 3) A IA preenche o formulário (tipo, para quem, título, prazo, urgência, descrição) e PARA na tela de conferir.
+ *    Dono 24/12: nada sai sozinho (antes saía em 5 segundos): a pessoa revisa, muda o que quiser e só vai no Enviar.
  * 4) 14/12 (dono): quando a fala é uma REUNIÃO, não vira comando: abre o formulário de Reuniões já preenchido
  *    (assunto, dia e hora, participantes, pauta) e a pessoa confere e salva. Se faltar o dia ou os participantes,
  *    a IA pergunta antes e a pessoa responde falando ou escrevendo. Lembrete abre o formulário de Lembrete preenchido.
@@ -26,8 +26,6 @@ export type PreReuniao = { assunto: string; pauta: string; quando: number; local
 /** Lembrete montado pela IA: o formulário de Lembrete abre com isto preenchido. */
 export type PreLembrete = { titulo: string; descricao: string; prioridade: 'baixa' | 'normal' | 'alta' | 'urgente'; data: number }
 export type EnvioComando = { formato: Formato; nivel: Nivel; titulo: string; descricao: string; prazo: number; destinos: string[]; responsavel: string; local: string; arquivos: File[] }
-
-const ESPERA = 5
 
 const paraB64 = (b: Blob) => new Promise<string>((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => erro(new Error('Não consegui ler o arquivo.')); r.readAsDataURL(b) })
 
@@ -151,8 +149,6 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   const [prazo, setPrazo] = useState('')
   const [nivel, setNivel] = useState<Nivel>('normal')
   const [local, setLocal] = useState('')
-  const [auto, setAuto] = useState(false)
-  const [falta, setFalta] = useState(ESPERA)
   const enviando = useRef(false)
 
   useEffect(() => {
@@ -244,8 +240,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
       }
       setR(j); setFormato(j.formato as Formato); setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
       setPrazo(paraCampo(j.prazo || Date.now() + 2 * 864e5)); setNivel(j.nivel); setLocal(j.local)
-      const podeSozinho = !j.duvida && j.pessoas.length > 0 && Boolean(j.titulo) && Boolean(j.prazo) && (j.formato !== 'obra' || Boolean(j.local))
-      setFalta(ESPERA); setAuto(podeSozinho); setPasso('revisar')
+      setPasso('revisar')
     })
   }
 
@@ -265,15 +260,6 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
       } finally { enviando.current = false }
     })
   }
-  // contagem do envio automático
-  useEffect(() => {
-    if (passo !== 'revisar' || !auto) return
-    if (falta <= 0) { setAuto(false); mandar(); return }
-    const t = setTimeout(() => setFalta((n) => n - 1), 1000)
-    return () => clearTimeout(t)
-  }, [passo, auto, falta])
-  const pararAuto = () => { if (auto) setAuto(false) }
-
   const anexar = (lista: FileList | null) => { if (lista?.length) setArquivos((a) => [...a, ...Array.from(lista)].slice(0, 10)) }
   const miniaturas = arquivos.length > 0 && (
     <div className="cv-anexos">
@@ -325,8 +311,8 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
 
   const fmts: [Formato, string][] = [['simples', nomeTipo], ['monitoramento', 'Monitoramento'], ...(nucleo ? [['obra', 'Obras'] as [Formato, string]] : [])]
   return (
-    <div className="cv" onPointerDownCapture={(e) => { if (!(e.target as HTMLElement).closest('.cv-enviar')) pararAuto() }} onKeyDownCapture={pararAuto}>
-      <div className="cv-topo"><button type="button" className="cv-volta" onClick={() => { setAuto(false); setPasso('falar') }} aria-label="Voltar"><Icone n="voltar" /></button><b>{auto ? `Revise em ${falta} segundos` : 'Confira e envie'}</b></div>
+    <div className="cv">
+      <div className="cv-topo"><button type="button" className="cv-volta" onClick={() => setPasso('falar')} aria-label="Voltar"><Icone n="voltar" /></button><b>Confira e envie</b></div>
       <Mensagens />
       {r?.duvida && <p className="cv-duvida">{r.duvida}</p>}
       {r?.transcricao && <p className="cv-disse"><small>Você disse</small>“{r.transcricao}”</p>}
@@ -348,13 +334,10 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
         <label className="cv-campo ia"><span>Descrição</span><textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4} /></label>
         {arquivos.length > 0 && <p className="cv-ok"><Icone n="clipe" t={16} />{arquivos.length} anexo(s) vão junto.</p>}
       </div>
-      {auto ? <>
-        <div className="cv-conta"><i style={{ width: `${((ESPERA - falta) / ESPERA) * 100}%` }} /></div>
-        <p className="cv-dica esq">Enviando sozinho em {falta}s… toque em qualquer campo para mudar</p>
-      </> : <p className="cv-dica esq">{r?.duvida ? 'Complete o que falta e toque em Enviar.' : 'Envio automático parado. Confira e toque em Enviar.'}</p>}
+      <p className="cv-dica esq">{r?.duvida ? 'Complete o que falta e toque em Enviar.' : 'Confira e mude o que quiser. Só vai quando você tocar em Enviar.'}</p>
       <div className="cv-dois">
-        <button type="button" className="cv-btn cinza" onClick={() => { setAuto(false); setPasso('falar') }}>Cancelar</button>
-        <button type="button" className="cv-btn cv-enviar" disabled={ocupado} onClick={() => { setAuto(false); mandar() }}><Icone n="enviar" />{ocupado ? 'Enviando…' : auto ? 'Enviar já' : 'Enviar'}</button>
+        <button type="button" className="cv-btn cinza" onClick={() => setPasso('falar')}>Cancelar</button>
+        <button type="button" className="cv-btn cv-enviar" disabled={ocupado} onClick={mandar}><Icone n="enviar" />{ocupado ? 'Enviando…' : 'Enviar'}</button>
       </div>
     </div>
   )

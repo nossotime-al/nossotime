@@ -48,8 +48,6 @@
 .cv-campo input, .cv-campo textarea, .cv-campo select { width:100%; box-sizing:border-box; padding:11px 12px; border-radius:12px; font:inherit; font-size:16px; color:#fff; background:rgba(255,255,255,.06); border:1px solid rgba(124,196,255,.45) }
 .cv-campo select option { color:#000 }
 .cv-campo .cv-seg { margin:0 }
-.cv-conta { position:relative; height:6px; border-radius:3px; background:rgba(255,255,255,.1); margin:16px 0 4px; overflow:hidden }
-.cv-conta i { position:absolute; left:0; top:0; bottom:0; background:linear-gradient(90deg,#3ccf91,#7fe3b6); transition:width 1s linear }
 .cv-dois { display:grid; grid-template-columns:1fr 1fr; gap:10px }
 .cv-btn { display:flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius:14px; padding:14px; min-height:50px; font-weight:800; font-size:16px; color:#fff; background:linear-gradient(135deg,#2563eb,#4fb3f2) }
 .cv-btn.cinza { background:rgba(255,255,255,.08); color:#cfe0f5 }
