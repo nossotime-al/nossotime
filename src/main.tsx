@@ -23,6 +23,7 @@ import './estilo-novo-funcoes.css'
 import './cores-nitidas.css'
 import './estilos-oito.css'
 import './cartoes-no-estilo.css'
+import './telas/barra-dos-dados.css'
 
 ligarSentinela({ app: 'NT', db, auth, org: () => ORG })
 aplicarAparencia()
