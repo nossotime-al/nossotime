@@ -2945,7 +2945,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
 {
   const css = ler('src/telas/banco/abrir.css').replace(/\/\*[\s\S]*?\*\//g, ''), minhas = [...new Set([...css.matchAll(/\.(abre?(?:-[a-z]+)?)\b/g)].map((x) => x[1]))]
   const outras = ['Abertos', 'Caixa', 'CentralArvore', 'PedidosExternos', 'Prefeitura', 'Reunioes', 'Chat', 'Painel'].map((t) => { try { return ler(`src/telas/${t}.tsx`) } catch { return '' } }).join('\n')
-  trava('Demandas: o cartão aberto do banco não cobre a tela dos lembretes', minhas.length > 5 && minhas.every((c) => c.startsWith('abre')) && /className="abre no-estilo aberto"/.test(ler('src/telas/banco/Abrir.tsx')) && !minhas.some((c) => new RegExp(`className=[^>]*["' ]${c}["' ]`).test(outras)))
+  trava('Demandas: o cartão aberto do banco não cobre a tela dos lembretes', minhas.length > 5 && minhas.every((c) => c.startsWith('abre')) && /className="abre no-estilo aberto"/.test(ler('src/telas/banco/Abrir.tsx')) && !/:is\(\.ab,/.test(ler('src/aparencias.css')) && !minhas.some((c) => new RegExp(`className=[^>]*["' ]${c}["' ]`).test(outras)))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
