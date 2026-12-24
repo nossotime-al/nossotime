@@ -2,6 +2,8 @@ import { pedirSenha } from './PedirSenha'
 import { BotaoCentral, nomeQuem } from './NaCentral'
 import { lerReuniao, temCentral } from '../lib/central'
 import { useState } from 'react'
+import { ReuniaoEmOrbita } from './fone/Telas'
+import { useOrbita, Sinal } from './fone/Orbita'
 import { criarReuniao, excluirReuniao, mudarReuniao, responderReuniao } from '../lib/dados'
 import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '../lib/modelo'
 import { EscolherPessoas, Titulo, useAcao } from '../ui'
@@ -23,7 +25,7 @@ function lerPreReuniao(): PreReuniao | undefined {
 const STATUS: Record<string, string> = { convidado: 'aguardando resposta', pedido: 'pediu para participar', ciente: 'ciente', aceito: 'aceitou', recusado: 'recusou', participando: 'participando' }
 
 export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; reunioes: Reuniao[]; membros: Membro[]; online: Set<string>; ir: (h: string) => void }) {
-  const [pre] = useState(lerPreReuniao)
+  const [pre] = useState(lerPreReuniao), orbita = useOrbita()
   const [nova, setNova] = useState(Boolean(pre))
   const abertas = reunioes.filter((r) => r.status !== 'encerrada').sort((a, b) => a.quando - b.quando)
   const encerradas = reunioes.filter((r) => r.status === 'encerrada').sort((a, b) => b.quando - a.quando)
@@ -31,9 +33,10 @@ export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; re
   return (
     <>
       <Titulo sobre="AGENDA" titulo="Reuniões"><span className="linha-botoes"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião</button><BotaoRelatorio gerar={(d) => relatorioReunioes(reunioes, d)} /></span></Titulo>
+      {orbita && <ReuniaoEmOrbita lista={abertas} ir={ir} status={(r) => [r.criador_nome, r.participantes?.[eu.id] && STATUS[r.participantes[eu.id].status]].filter(Boolean).join(' · ')} />}
       <AgendaOficial eu={eu} />
       {!abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
-      {abertas.map((r) => (
+      {!orbita && abertas.map((r) => (
         <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}>
           <span className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Secretário(a)' : 'Inter-setor'}</span>{r.status === 'ativa' && <span className="tag v">Ativa agora</span>}</span>
           <strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}{r.participantes?.[eu.id] ? ' · ' + STATUS[r.participantes[eu.id].status] : ''}</small>
@@ -165,8 +168,8 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
 
       {((dono && r.status !== 'encerrada') || temCentral(eu)) && (
         <div className="linha-botoes rodape">
-          {dono && r.status !== 'encerrada' && r.status === 'agendada' && <button disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { status: 'ativa' }))}>▶️ Iniciar agora</button>}
-          {dono && r.status !== 'encerrada' && <button onClick={() => setEditar(true)}>✏️ Editar</button>}
+          {dono && r.status !== 'encerrada' && r.status === 'agendada' && <button disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { status: 'ativa' }))}><Sinal icone="play" sempre="▶️" /> Iniciar agora</button>}
+          {dono && r.status !== 'encerrada' && <button onClick={() => setEditar(true)}><Sinal icone="lapis" sempre="✏️" /> Editar</button>}
           {dono && r.status !== 'encerrada' && <button className="perigo quieto" onClick={() => void pedirSenha('Excluir esta reunião. Ela vai para a lixeira e o ADM pode restaurar em até 30 dias.').then((ok) => { if (ok) void executar(async () => { await excluirReuniao(r.id); ir('#reunioes') }) })}>Excluir</button>}
           {temCentral(eu) && <BotaoCentral onde="reuniao" quem={nomeQuem(eu.nome)} ler={() => lerReuniao(r)} base={{ tipo: 'reuniao', ref: r.id, nome: r.assunto, origem: `Reunião de ${new Date(r.quando).toLocaleDateString('pt-BR')}` }} />}
         </div>

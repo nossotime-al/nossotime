@@ -1,3 +1,4 @@
+import { useOrbita } from './fone/Orbita'
 import { abrirCaminhoEm, destinosNoPlano, escutarPlanos, ligarAoPlano, metaDaObra, porDadoNoPlano, type FonteDado, type Plano } from '../lib/plano'
 import { SEM_OBJETIVO } from '../lib/arvore'
 import { chaveLigada } from '../lib/caminho'
@@ -44,7 +45,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   })
   // Comando por voz (dono 08/12, Modelo C): no celular, o botão Comando abre a escolha Por voz / Manual
   // Dono 21/12: criar com IA (Por voz) é só dos gabinetes e chefes; Servidor(a) vai direto ao formulário manual
-  const comIa = nucleo
+  const comIa = nucleo, orbita = useOrbita()
   const [modo, setModo] = useState<'escolha' | 'voz' | 'manual'>(() => (comIa && dispositivoAgora() === 'celular' && location.hash === '#novo' && !pre.titulo && !pre.destino ? 'escolha' : 'manual'))
   const [titulo, setTitulo] = useState(pre.titulo ?? '')
   const ferias = useFeriasOrgao()
@@ -132,8 +133,9 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     ir('#item/' + id)
   }
 
-  if (modo === 'escolha') return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
-  if (modo === 'voz' && comIa) return <ComandoVoz ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => setModo('escolha')} enviar={criarEnviar}
+  // celular em Órbita: o microfone já é a primeira tela; "Escrever" abre o formulário de sempre
+  if (modo === 'escolha' && !orbita) return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
+  if (modo !== 'manual' && comIa) return <ComandoVoz escrever={orbita ? () => setModo('manual') : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={criarEnviar}
     reuniao={(r) => { sessionStorage.setItem('pre_reuniao', JSON.stringify(r)); ir('#reunioes') }}
     lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual') }} />
 
