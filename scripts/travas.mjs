@@ -2132,7 +2132,7 @@ await import('../src/chamada/trava.mjs')
   const dos = trecho('src/telas/PenteFino.tsx', 'function Dossie(', '\n/* ---------- Mais explicação')
   // dono 23/12: "coisa de R$ 4.000, R$ 2.000, aonde a gente tá deixando os milhões para lá": maior valor primeiro, pequenos num botão à parte
   trava('Pente-fino: Mesa põe os milhões na frente e separa os valores pequenos', /vale\(b2\) - vale\(a\)/.test(mesa) && /b2\[1\]\.valor - a\[1\]\.valor/.test(mesa) && /Valores pequenos, abaixo de/.test(mesa) && /\(vale\(i\) < piso\) === pequenos/.test(mesa))
-  trava('Pente-fino: Mesa no modelo Triagem com todas as funções', /className=\{'pf-mesa pf-tri'/.test(mesa) && /\{verPastas \? <div className="pf-pst">/.test(mesa) && /useState\(\(\) => !foco\.sec && !foco\.alerta && !foco\.busca\)/.test(mesa) && /onClick=\{\(\) => abrirPasta\(k\)\}/.test(mesa) && /onClick=\{voltarPastas\}/.test(mesa) && /\[aberto, setAberto\] = useState\(false\)/.test(mesa) && !/<Nota /.test(mesa)
+  trava('Pente-fino: Mesa no modelo Triagem com todas as funções', /className=\{'pf-mesa pf-tri'/.test(mesa) && /\{verPastas \? <div className="pf-pst">/.test(mesa) && /useLugar\('mesa\.emPastas', \(\) => !foco\.sec && !foco\.alerta && !foco\.busca\)/.test(mesa) && /onClick=\{\(\) => abrirPasta\(k\)\}/.test(mesa) && /onClick=\{voltarPastas\}/.test(mesa) && /\[aberto, setAberto\] = useLugar\('mesa\.aberto', false\)/.test(mesa) && !/<Nota /.test(mesa)
     && ["escolher('grave')", "escolher('atencao')", "escolher('pagamentos')", '<FiltroPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
     // proposta A (dono 22/12): a tabela virou lista limpa; cada linha segue com o nome, a pasta, um motivo e o valor
     && ['{nomeCaso(i)}', '{nomePasta(i.sec_nome)}', '?? i.flags[0])?.nome}', 'reais(noPeriodo(i, periodo[0], periodo[1]) ?? i.valor)'].every((t) => mesa.includes(t))
@@ -2888,6 +2888,17 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const et = ler('src/telas/Etapas.tsx')
   trava('Editar: texto da etapa e nome do cartão mudam em Ajustar etapas', /ajuste && !e\.feito \? <Mudavel/.test(et) && /ajuste \? <Mudavel valor=\{cv\.titulo\}/.test(et))
   trava('Editar: o servidor atende, confere quem pode e guarda o original', /if \(tipo === 'editar'[^\n]*\) \{\s*if \(!\(await podeDados\(/.test(ia) && /pedidos: \['pergunta', 'editar'\]/.test(ia) && /original: atual\.original \|\| pegar/.test(ler('functions/editar.js')) && /testar-editar\.js/.test(ler('.github/workflows/central-robos.yml')))
+}
+
+// Dono 24/12 ("12 minutos para tudo"): mexendo, o pente-fino não fecha; quem sai ou fica parado tem 12 minutos para voltar ao mesmo
+// ponto sem a senha. Passou disso, saiu da conta ou é outra pessoa: fecha e apaga. Tudo só na memória, nunca no aparelho.
+{
+  const pf = ler('src/telas/PenteFino.tsx'), lg = ler('src/lib/penteLugar.ts')
+  const v = tentar(() => new Function(stripTypeScriptTypes(trecho('src/lib/penteLugar.ts', 'export const PRAZO_PENTE', 'const lugar').replaceAll('export ', '').replace(/const lugar$/, '')) + '\nreturn venceuPente')())
+  trava('Pente-fino: 12 minutos para voltar, nem mais nem menos', !!v && !v(0, 12 * 60e3 - 1) && v(0, 12 * 60e3))
+  trava('Pente-fino: fecha de verdade no prazo, ao sair da conta ou para outra pessoa', /function fecharDeVez\(\) \{[^\n]*guardada = null; aberta = null; esquecerLugar\(\)/.test(pf) && /onAuthStateChanged\(\(u\) => \{ if \(u\?\.uid !== uid\) fecharDeVez\(\) \}\)/.test(pf) && /guardada\.uid !== auth\.currentUser\?\.uid \|\| aberta\.inst !== inst \|\| aberta\.org !== org/.test(pf))
+  trava('Pente-fino: volta à mesma seção, filtro, caso e altura da tela', ["'aba'", "'mesa.filtro'", "'mesa.sel'", "'mesa.aberto'", "'curva.sel'", "'abs.sel'", "'outras.sel'", "'salvos.sel'", "'cena.aberto'", "'marcas'"].every((k) => pf.includes(k)) && /useRolagem\(\)/.test(pf))
+  trava('Pente-fino: a posição e a senha ficam só na memória', !/localStorage|sessionStorage|indexedDB/.test(pf + lg))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
