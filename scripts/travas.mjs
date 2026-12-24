@@ -2868,5 +2868,15 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && usa('telas/ComandoVoz.tsx', /escrever/) && usa('telas/LeituraDado.tsx', /meta: ir && <MetaDaLinha /) && /pedirCobranca/.test(telas))
 }
 
+// 24/12 14h46 (dono): a barra dos Dados públicos "tem que se adaptar ao layout que tá". Mesmos botões, sete desenhos; Cockpit e celular iguais.
+{
+  const css = ler('src/telas/barra-dos-dados.css').replace(/\/\*[\s\S]*?\*\//g, ''), dt = ler('src/telas/DadosTela.tsx')
+  trava('Barra dos dados públicos: cada layout com a cara dele; Cockpit e celular como sempre', /import '\.\/telas\/barra-dos-dados\.css'/.test(ler('src/main.tsx'))
+    && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus'].every((c) => css.includes(`html[data-cara=${c}]:not([data-fone]) .dp-tela.dp-toda .dp-cab {`)) && !/cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(css)
+    && css.split('\n').filter((l) => /^  html/.test(l)).every((l) => /data-estilo=novo|data-cara=/.test(l) && l.includes(':not([data-fone])')))
+  trava('Barra dos dados públicos: nenhum botão some (análise, reunião, precisa de você, perguntar, atualizar, relatório, central, layout, sair)',
+    ['<BotoesAnalise ', 'ld-b-hoje', '<BotaoPerguntar ', 'Atualizar agora', '<BotaoRelatorioTela ', '<LevarParaCentral ', '<BotaoLayoutDados ', 'dp-sair'].every((x) => dt.includes(x)))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
