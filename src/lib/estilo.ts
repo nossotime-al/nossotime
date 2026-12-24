@@ -1,6 +1,8 @@
 /*
  * Estilo do aplicativo inteiro (dono 24/12 9h20 a 9h26). São quatro: o Cockpit, que é o de sempre, com as barras, os cartões e as páginas
  * como eram ("eu não pedi para tirar o que tinha"), e três novos, na pegada da Central, com todas as funções do Cockpit.
+ *  - Quem não escolheu vê o Cockpit, a Central inclusive (dono 24/12 10h13: "o que era antes, continua como era antes; os layouts que a gente
+ *    escolher, aí vai mudando").
  *  - Um estilo por vez (dono 24/12 9h39: "você só vê aquele estilo escolhido; hoje tá uma mistura"): o botão Layout de qualquer tela troca o
  *    aplicativo inteiro. Só a página 1 tem duas arrumações, e as duas são do mesmo estilo.
  *  - O escolhido "fica até o resto da vida; só sai quando a pessoa tira", mesmo ligando o computador de novo ou entrando em outro:
@@ -18,7 +20,7 @@ export const ESTILOS: { id: Estilo; nome: string; dica: string }[] = [
   { id: 'historia', nome: 'História', dica: 'Um assunto por vez, com o caminho dele' },
   { id: 'numeros', nome: 'Números', dica: 'Tudo grande, lado a lado' },
 ]
-export const ESTILO_PADRAO: Estilo = 'nascente'
+export const ESTILO_PADRAO: Estilo = 'cockpit'
 export type Layouts = { inicio: L.LayoutInicio; paginas: L.LayoutPaginas; dados: L.LayoutDados; pente: L.LayoutPente; apres: L.LayoutApres; central: L.LayoutCentral }
 /** O que cada tela abre em cada estilo. No Cockpit, cada uma como era antes, com a régua da Central e a apresentação de sempre. */
 export const LAYOUTS_DO_ESTILO: Record<Estilo, Layouts> = {
