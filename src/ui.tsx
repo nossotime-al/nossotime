@@ -38,7 +38,7 @@ export function Barra({ pct }: { pct: number }) {
 
 /** Cartão de Comando / Chamado / Monitoramento / Obra na lista. Urgente pisca. */
 /** novidade (B2-03): motivo da notificação não lida deste cartão; o cartão ganha borda laranja e a faixa. */
-export function CartaoItem({ i, abrir, novidade, tags }: { i: Item; abrir: () => void; novidade?: string; tags?: ReactNode }) {
+export function CartaoItem({ i, abrir, novidade, tags, vigiar }: { i: Item; abrir: () => void; novidade?: string; tags?: ReactNode; /** o botão Vigiar, na mesma linha das marcas */ vigiar?: ReactNode }) {
   const atr = atrasado(i)
   const pct = percentual(i)
   const urg = i.nivel === 'urgente' && i.status !== 'resolvido' && i.status !== 'rejeitado' && i.status !== 'cancelado'
@@ -60,6 +60,7 @@ export function CartaoItem({ i, abrir, novidade, tags }: { i: Item; abrir: () =>
         {i.status === 'resolvido' && <span className="tag v">Resolvido</span>}
         {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
         {i.status === 'cancelado' && <span className="tag">Cancelado</span>}
+        {vigiar}
       </span>
       <strong>{i.titulo}</strong>
       <small>{i.criador_assinatura} · {i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado' ? 'fechado' : falta(i.prazo)}{i.formato !== 'simples' ? ` · ${andamento(i)}` : ''}</small>

@@ -71,3 +71,7 @@
 @media (max-width:900px) { .ct-meta-l { grid-template-columns:minmax(0,1fr) } }
 @media (max-width:480px) { .ct h1 { font-size:20px } .ct-acoes { justify-content:flex-start } }
 .ct-graf-meta { fill:var(--ouro) }
+/* Vigiar no próprio cartão (dono 24/12 14h52): na linha das marcas, à direita */
+.vigiar { margin-left:auto; display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0 12px; border-radius:var(--f-bt, 10px); border:1.5px solid color-mix(in srgb, var(--acento) 55%, transparent); color:var(--texto); background:none; font-size:13px; font-weight:700; line-height:1; cursor:pointer }
+.vigiar:hover { background:color-mix(in srgb, var(--acento) 18%, transparent) } .vigiar:focus-visible { outline:3px solid var(--acento); outline-offset:2px }
+.vigiar[data-vigia=sim], button[data-vigia=sim] { color:var(--ok) } .vigiar[data-vigia=sim] { border-color:var(--ok); background:color-mix(in srgb, var(--ok) 14%, transparent) }

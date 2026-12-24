@@ -11,12 +11,14 @@ import { monitorado, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { alternarFixado, darCiente, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, ordemCentral, textoValor, tirarDaCentral, type CartaoCentral, type Estado, type TipoCentral } from '../lib/central'
 import type { Indicador } from './Metas'
 import { cienteDaMeta, fraseMudou, guardarPrimeiraFoto, mudouMeta, ordenarNoAcompanho, sentidoMeta, situacaoMeta, type MetaVista } from '../lib/metaVista'
-import type { LeituraMeta } from '../lib/metaCentral'
+import { mostrar, noMes, type LeituraMeta } from '../lib/metaCentral'
 import type { MetaNaTela } from './CentralMetas'
 import type { PreMeta } from './LevarParaCentral'
 import { Colocar, Historico, LeitorTela } from './Central'
 import { pedirSenha } from './PedirSenha'
-import { Paginas, PorCima } from './TelaFixa'
+import { Paginas, PorCima, useTelaFixa } from './TelaFixa'
+import { AcompanhoTelao } from './AcompanhoTelao'
+import type { NoTelao } from '../lib/telao'
 import type { ItemCena } from './inicio/CenaDados'
 import { CenaDaCentral, tomDoEstado, useCenaDaAba } from './inicio/CenaMetas'
 import './central-arvore.css'
@@ -34,7 +36,7 @@ export function CentralAcompanho({ metas, abrirMeta, aberto, itens, reunioes, in
   /** a janela de escolher abre daqui e do botão "Acompanhar algo" do alto da Central */
   escolhendo: boolean; setEscolhendo: (v: boolean) => void
 }) {
-  const meu = useMeuPainel(), central = meu.central ?? {}, vistas = meu.metasVistas, { cena, verTudo, volta } = useCenaDaAba()
+  const meu = useMeuPainel(), central = meu.central ?? {}, vistas = meu.metasVistas, { vista, cena, verTudo, volta } = useCenaDaAba(), grande = useTelaFixa(), [cartoes, setCartoes] = useState(false)
   const [filtro, setFiltro] = useState<TipoCentral | 'todos' | 'metas'>('todos')
   const todos = Object.values(central).filter((x) => !projetoNaCentral(x, itens))
   const minhas = ordenarNoAcompanho(metas, vistas), assina = metas.map(({ m }) => m.id + m.hoje + m.e).join()
@@ -69,23 +71,46 @@ export function CentralAcompanho({ metas, abrirMeta, aberto, itens, reunioes, in
     {todos.filter((x) => x.tipo === 'tela').map((x) => <LeitorTela key={x.id} c={x} />)}
     {add && <PorCima><Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens.filter((i) => !monitorado(i))} reunioes={reunioes} quem={quem} /></PorCima>}
   </>
+  // dono 24/12 14h52: no computador, no jeito de sempre, esta aba é a tela do telão. Os cartões, com todos os botões, ficam a um toque
+  const janela = add && <PorCima><Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens.filter((i) => !monitorado(i))} reunioes={reunioes} quem={quem} /></PorCima>
+  if (!vista && grande && !cartoes && (todos.length || minhas.length)) {
+    const mudadas = minhas.filter(({ m }) => mudouMeta(m, vistas?.[m.id])), outras = minhas.filter((x) => !mudadas.includes(x))
+    const cs = (l: CartaoCentral[]) => l.map(cartaoNoTelao), agora = todos.filter(mudouDesdeVisto).sort(ordemCentral), resto = todos.filter((x) => !mudouDesdeVisto(x)).sort((a, b) => Number(Boolean(b.fixado)) - Number(Boolean(a.fixado)) || PESO[est(a)] - PESO[est(b)] || ordemCentral(a, b))
+    return <><AcompanhoTelao itens={[...mudadas.map((x) => metaNoTelao(x, vistas?.[x.m.id])), ...cs(agora), ...outras.map((x) => metaNoTelao(x)), ...cs(resto)]} verTodos={() => setCartoes(true)} abrir={(k) => (k.startsWith('m:') ? abrirMeta(k.slice(2)) : irCartao(k))}
+      botoes={(k) => { const mt = mudadas.find(({ m }) => 'm:' + m.id === k)?.m, x = central[k]
+        return <>{(mt || (x && mudouDesdeVisto(x))) && <button type="button" className="ac-ciente" onClick={() => (mt ? cienteDaMeta(mt) : darCiente(x.id, quem))}>Ciente</button>}{x && <button type="button" onClick={() => virar(x)}><Icone n="alvo" t={16} />{metaDoCartao(x, metas) ? 'Ver a meta' : 'Virar meta'}</button>}</> }} />
+      {todos.filter((x) => x.tipo === 'tela').map((x) => <LeitorTela key={x.id} c={x} />)}{janela}</>
+  }
   return (
-    <>{volta}<Paginas niveis={2} ver={mudaram[0]?.id} nome="Páginas do que acompanho"><div className="ca-acomp">
+    <>{volta}{!vista && grande && cartoes && <button type="button" className="gs-sec gv-volta-cena" onClick={() => setCartoes(false)}><Icone n="voltar" t={16} />Voltar ao telão</button>}<Paginas niveis={2} ver={mudaram[0]?.id} nome="Páginas do que acompanho"><div className="ca-acomp">
       {minhas.length > 0 && <section aria-label="Suas metas"><h2 className="ca-acomp-t">Suas metas <span>{minhas.length}</span></h2><div className="ca-acomp-g">{minhas.map(({ m }) => <CartaoMeta key={m.id} m={m} v={vistas?.[m.id]} abrir={() => abrirMeta(m.id)} />)}</div></section>}
       {(todos.length > 0 || !minhas.length) && <div className="ca-acomp-cab">
         <div className="ca-vistas" role="tablist" aria-label="Filtrar">
           {todos.length > 0 && (['todos', ...tipos] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={filtro === t} className={filtro === t ? 'on' : ''} onClick={() => setFiltro(t)}>{t === 'todos' ? 'Tudo' : PLURAL[t]} {t === 'todos' ? todos.length : todos.filter((x) => x.tipo === t).length}</button>)}
         </div>
       </div>}
-      {!todos.length && <section className="gs-card gs-vazio-c"><Icone n="olho" t={30} /><b>{minhas.length ? 'Escolha o que mais você quer vigiar' : 'Escolha o que você quer acompanhar de perto'}</b><span className="gs-mut">Pode ser um dado público, um comando ou uma reunião. Quando mudar, o cartão pisca aqui até você dar ciente, e tudo o que aconteceu fica guardado.</span><button type="button" className="gs-prim" onClick={() => setAdd(true)}>Escolher o primeiro</button></section>}
+      {!todos.length && !minhas.length && <section className="gs-card gs-vazio-c"><Icone n="olho" t={30} /><b>Nada para acompanhar ainda</b><span className="gs-mut">A meta que você criar entra aqui sozinha. Para vigiar outra coisa, toque em Vigiar no cartão dela: dado público, comando ou reunião.</span></section>}
       {todos.length > 0 && !lista.length && <p className="gs-mut gs-vazio">Nada deste tipo agora.</p>}
       {grupos.map((g) => <section key={g.t} aria-label={g.t}><h2 className="ca-acomp-t">{g.t} <span>{g.l.length}</span></h2><div className="ca-acomp-g">{g.l.map((x) => <Cartao key={x.id} c={x} quem={quem} virar={() => virar(x)} jaMeta={Boolean(metaDoCartao(x, metas))} />)}</div></section>)}
       {todos.filter((x) => x.tipo === 'tela').map((x) => <LeitorTela key={x.id} c={x} />)}
       </div></Paginas>
-      {add && <PorCima><Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens.filter((i) => !monitorado(i))} reunioes={reunioes} quem={quem} /></PorCima>}
+      {janela}
     </>
   )
 }
+
+const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+/** A meta no telão: o caminho é o que foi escrito à mão ou, nas outras, de onde partiu até hoje. */
+function metaNoTelao({ o, m }: MetaNaTela, v?: MetaVista): NoTelao {
+  const p = o.p.meta, mudou = mudouMeta(m, v), agora = Date.now(), base = p?.base ?? 0, meta = p?.meta ?? 100, t0 = Math.min(m.desde || agora, agora)
+  const hoje = p?.de === 'mao' ? p.atual ?? base : m.rumo != null ? base + ((meta - base) * m.rumo) / 100 : null
+  const lidas = p?.de === 'mao' ? Object.values(p.leituras ?? {}).map((x) => ({ t: x.em, v: x.v })) : []
+  return { k: 'm:' + m.id, tipo: m.de === 'obra' ? 'Sua obra' : 'Sua meta', nome: m.titulo, valor: m.hoje, tom: tomDoEstado(m.e), mudou, situacao: situacaoMeta(m), frase: `${mudou ? fraseMudou(m, v!) + '. ' : ''}${maiuscula(m.alvo)}.`, acao: 'Entrar na meta',
+    linha: hoje == null ? [] : [{ t: t0, v: base }, ...lidas.filter((x) => x.t > t0 && x.t < agora), { t: agora, v: hoje }],
+    ...(hoje != null ? { alvo: { v: meta, t: m.prazo, txt: p ? mostrar(p, meta) : '100%', ate: `a meta, até ${noMes(m.prazo)}` } } : {}) }
+}
+const cartaoNoTelao = (c: CartaoCentral): NoTelao => { const mudou = mudouDesdeVisto(c), e = c.ultimo?.e ?? 'reg', [txt, ...mais] = (c.ultimo?.txt ?? 'Sem leitura').split(' · ')
+  return { k: c.id, tipo: c.tipo === 'dado' ? 'Dado público' : NOME_TIPO[c.tipo], nome: c.nome, valor: txt, tom: c.ultimo ? tomDoEstado(e) : '', mudou, situacao: mudou ? `Mudou. Era ${c.visto?.txt}` : mais.length ? maiuscula(mais.join(', ')) : c.ultimo ? NOME_ESTADO[e] : 'Esperando a primeira leitura', frase: c.origem, acao: 'Ver o histórico', linha: (c.pontos ?? []).slice(-60).map((p) => ({ t: p.em, v: p.v })) } }
 
 /** Linha pequena com as últimas mudanças do número. */
 function Fio({ c }: { c: CartaoCentral }) {

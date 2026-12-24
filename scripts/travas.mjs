@@ -2515,7 +2515,7 @@ await import('../src/chamada/trava.mjs')
   const lev = ler('src/telas/LevarParaCentral.tsx'), cam = ler('src/telas/CentralCaminho.tsx'), nov = ler('src/telas/NovoItem.tsx')
   trava('Dado: o projeto criado do dado já leva o nome e o número, sem data pronta, e o número vai junto para o objetivo', /ir\('#novo\/projeto'\)/.test(lev) && /prazo: ''/.test(lev) && /porDadoNoPlano\(pid, fonte, resumo\)/.test(nov))
   trava('Número ligado a um objetivo aparece no Caminho da Central', /for \(const \[k, d\] of ligados\)/.test(cam) && /chaveDoNumero\(y\) === k/.test(cam))
-  trava('Dado: todo número aberto vai para a Central, e a Central se atualiza sozinha', /<ParaCentral n=\{n\}/.test(ld) && /acompanhar=\{\{ base/.test(ld) && /partesLido\(c\.ref\)/.test(ct) && /registrarLeituras\(central/.test(ld))
+  trava('Dado: todo número aberto vai para a Central, e a Central se atualiza sozinha', /<ParaCentral n=\{n\}/.test(ld) && /acompanhar=\{vigia\}/.test(ld) && /<BotaoVigiar classe=\{classe\} v=\{acompanhar\}/.test(lev) && /partesLido\(c\.ref\)/.test(ct) && /registrarLeituras\(central/.test(ld))
   trava('Dado inteligente: a coleta refaz a leitura no fim, sem mexer no dado coletado e sem derrubar a coleta', /try \{\n    const l = await require\('\.\/leitura'\)\.gravarLeituras/.test(co) && !/`indicadores\/[^`]*`\)\.(set|update|remove)/.test(le))
   trava('Dado inteligente: a cobrança só sai no toque em "Confirmar e enviar", uma vez só', (ld.match(/criarItem\(/g) || []).length === 1 && (ld.match(/enviar\(\)/g) || []).length === 2 && /onClick=\{\(\) => void enviar\(\)\}/.test(ld) && /if \(travou\.current \|\| !pessoa\) return/.test(ld))
   trava('Dado inteligente: linha tocada só mostra a história do número quando nome e valor batem', /const iguais = l\.numeros\.filter\(\(n\) => valor\(n\)\)/.test(ln))
@@ -2910,6 +2910,22 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus', 'cidade', 'capa'].every((c) => css.includes(`html[data-cara=${c}]:not([data-fone]) .pf-tela .pf-trilho {`)) && !/cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(css)
     && css.split('\n').filter((l) => /^\s+html/.test(l)).every((l) => /data-estilo=novo|data-cara=/.test(l) && l.includes(':not([data-fone])')))
   trava('Barra do pente-fino: nenhum botão some (voltar, seções, layout, apresentar)', /<nav className="pf-trilho"[\s\S]{0,200}<Volta [\s\S]{0,200}ABAS\.map[\s\S]{0,200}<EscolherLayout tela="pente"[\s\S]{0,300}apresentar\('pf-tr-b pf-tr-apres'\)/.test(pf))
+}
+// 24/12 14h52 (dono): "essa tela, o que você acompanha, tem que ser uma tela bonita de apresentação... o gestor tá com essa tela ligada no telão dele"
+{
+  const ac = ler('src/telas/CentralAcompanho.tsx'), te = ler('src/telas/AcompanhoTelao.tsx'), css = ler('src/telas/acompanho-telao.css')
+  trava('Acompanho: no computador, no jeito de sempre, a aba é a tela do telão; os cartões ficam a um toque e o celular não muda', /if \(!vista && grande && !cartoes && /.test(ac) && /<AcompanhoTelao /.test(ac) && /grande = useTelaFixa\(\)/.test(ac) && /Ver todos os cartões/.test(te) && /Voltar ao telão/.test(ac))
+  trava('Acompanho no telão: não manda escolher nada, o que mudou vem primeiro e tem Ciente', !/Escolher o primeiro|Escolha o que/.test(ac + te) && /itens=\{\[\.\.\.mudadas\.map/.test(ac) && /className="ac-ciente"/.test(ac))
+  trava('Acompanho no telão: cobre a janela inteira, não rola e troca sozinho, com como parar', /\.ac-telao\.cheio \{ position:fixed; inset:0/.test(css) && /overflow:hidden/.test(css) && !/overflow(-y)?:\s*(auto|scroll)/.test(css) && /setVez\(prox\)/.test(te) && /Parar neste/.test(te) && /prefers-reduced-motion/.test(css))
+  const { tracoDoTelao } = await import(raiz + 'src/lib/telao.ts'), t = tracoDoTelao({ linha: [{ t: 0, v: 10 }, { t: 50, v: 20 }], alvo: { v: 40, t: 100, txt: '', ate: '' } }, 1000, 500)
+  trava('Acompanho no telão: o traço só mostra o que foi lido, com hoje no tempo que já passou', t.agora[0] === 500 && t.alvo[1] < t.agora[1] && t.pontos[0][1] > t.agora[1] && tracoDoTelao({ linha: [{ t: 0, v: 1 }] }, 1000, 500) === null && tracoDoTelao({ linha: [] }, 1000, 500) === null)
+}
+// 24/12 14h52 (dono): "o que ele quer vigiar tem que ter um botão nos cartões, lá anterior a essa tela. O que entra como meta já vai direto."
+{
+  const nc = ler('src/telas/NaCentral.tsx')
+  trava('Vigiar: o botão está no cartão do comando, da reunião e do dado público, e no detalhe de cada um', /vigiar=\{<VigiarNoCartao eu=\{eu\} i=\{i\} \/>\}/.test(ler('src/telas/Caixa.tsx')) && /<VigiarNoCartao eu=\{eu\} r=\{r\} \/>/.test(ler('src/telas/Reunioes.tsx'))
+    && ['i=\\{i\\}', 'r=\\{r\\}'].every((x) => new RegExp(`<VigiarNoCartao solto eu=\\{eu\\} ${x} />`).test(ler('src/telas/Folha.tsx'))) && /<BotaoVigiar classe="ini-bt" v=\{v\} \/>/.test(ler('src/telas/DadosTela.tsx')) && ['Inicio', 'InicioEmCena'].every((f) => /<BotaoVigiar /.test(ler(`src/telas/inicio/${f}.tsx`))))
+  trava('Vigiar: tocar de novo tira, monitoramento e obra não se repetem, e no celular não aparece', /if \(ja\) tirarDaCentral\(ja\.id\); else colocarNaCentral\(v\.base, v\.ler\(\), v\.quem\)/.test(nc) && /if \(cel \|\| !eu \|\| !temCentral\(eu\) \|\| \(i && i\.formato !== 'simples'\)/.test(nc) && /acompanhar && !celular && <BotaoVigiar/.test(ler('src/telas/LevarParaCentral.tsx')))
 }
 // 24/12 13h59 (dono): "Não é o que ele escrever é lei, eu tenho que revisar antes. Se eu quiser acrescentar ou mudar ou apagar, tem que
 // ter essa opção." Tudo que o Nosso Time escreve se edita, e o "Ajustar o conteúdo" da apresentação continua onde estava.

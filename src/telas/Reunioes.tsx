@@ -1,5 +1,5 @@
 import { pedirSenha } from './PedirSenha'
-import { BotaoCentral, nomeQuem } from './NaCentral'
+import { BotaoCentral, nomeQuem, VigiarNoCartao } from './NaCentral'
 import { lerReuniao, temCentral } from '../lib/central'
 import { useState } from 'react'
 import { ReuniaoEmOrbita } from './fone/Telas'
@@ -38,7 +38,7 @@ export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; re
       {!abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
       {!orbita && abertas.map((r) => (
         <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}>
-          <span className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Secretário(a)' : 'Inter-setor'}</span>{r.status === 'ativa' && <span className="tag v">Ativa agora</span>}</span>
+          <span className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Secretário(a)' : 'Inter-setor'}</span>{r.status === 'ativa' && <span className="tag v">Ativa agora</span>}<VigiarNoCartao eu={eu} r={r} /></span>
           <strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}{r.participantes?.[eu.id] ? ' · ' + STATUS[r.participantes[eu.id].status] : ''}</small>
         </button>
       ))}
