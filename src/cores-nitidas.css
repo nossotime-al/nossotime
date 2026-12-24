@@ -1,7 +1,6 @@
 /*
  * Cores nítidas nos três estilos novos (dono 24/12 10h36 e 10h38: "a cor fica embaçada, o que tá escrito fica embaçado").
- * Em qualquer cor, a de fábrica também, nada de mancha de luz nem de halo: o chão é a cor cheia, com um desenho de borda firme que é de cada
- * estilo (Nascente, o sol; História, o caminho; Números, as colunas), e as fitas têm a cor viva. O texto de apoio fica perto da cor do texto.
+ * O fundo é o de sempre de cada layout; aqui ficam só a letra firme e o texto de apoio perto da cor do texto.
  * Também aqui: os assuntos e a escolha do dado público, com a cara de cada estilo. O Cockpit e o celular não mudam.
  */
 @media (min-width:700px) {
@@ -10,21 +9,10 @@
   html[data-estilo=novo] .ini .ini-n { opacity:1 } html[data-estilo=novo] .av-caminho .av-parada:not(.on) { opacity:.92 }
   html[data-estilo=novo] .ini .ini-rot { will-change:auto }
 
-  html:root[data-estilo=novo][data-ap][data-ap] {
-    --chao:color-mix(in srgb, var(--acento) 9%, var(--fundo)); --chao-2:color-mix(in srgb, var(--acento) 19%, var(--fundo));
-    --en-1:var(--chao-2); --en-2:var(--chao); --en-3:var(--chao); --en-borda:color-mix(in srgb, var(--acento) 64%, var(--fundo)); --en-vidro:color-mix(in srgb, var(--acento) 6%, var(--cartao));
-    --desenho:radial-gradient(56% 44% at 50% 0, var(--chao-2) 0 99.8%, transparent 100%) }
-  html:root[data-estilo=novo][data-ap=cockpit][data-ap]:not([data-tema-banco]) { --chao:#0a2253; --chao-2:#113272 }
-  html:root[data-tema-banco=claro][data-estilo=novo][data-ap][data-ap] { --chao:color-mix(in srgb, var(--cartao) 62%, var(--fundo)); --chao-2:color-mix(in srgb, color-mix(in srgb, var(--tb-ouro) 72%, var(--acento)) 24%, var(--cartao)) }
+  /* dono 24/12 11h08: "aparece uma tela azul... eu não pedi". O fundo, a luz e as fitas são os de estilo-novo.css e inicio.css; aqui não se pinta fundo.
+     --chao e --desenho só repetem aquele fundo, para a linha do alto e as folhas que abrem por cima. */
+  html:root[data-estilo=novo][data-estilo] { --chao:var(--en-3, var(--fundo)); --chao-2:var(--en-2); --desenho:radial-gradient(62% 52% at 56% 12%, var(--en-1) 0, var(--en-2) 42%, var(--en-3, var(--fundo)) 100%) }
   html:root[data-tema-banco][data-estilo=novo][data-ap][data-ap] { --alerta:var(--tb-ruim); --ouro:var(--tb-atencao); --ok:var(--tb-bom) }
-  html:root[data-estilo=novo][data-cara=historia][data-ap][data-ap] { --desenho:linear-gradient(transparent 0 58%, color-mix(in srgb, var(--chao-2) 65%, var(--chao)) 58%) }
-  html:root[data-estilo=novo][data-cara=numeros][data-ap][data-ap] { --desenho:repeating-linear-gradient(90deg, transparent 0 12.5%, color-mix(in srgb, var(--chao-2) 45%, var(--chao)) 12.5% 25%) }
-  html[data-estilo=novo][data-ap] :is(.cenario, .ini.ini, .sl.sl.sl), html[data-estilo=novo][data-ap] body .ai-veu.cheia .ai-janela.ai-janela { background:var(--desenho), var(--chao) }
-  html[data-estilo=novo][data-ap]:root body:not(.x) { background:var(--desenho) fixed, var(--chao) }
-  html[data-estilo=novo][data-ap] .ini.ini { --ini-1:var(--chao-2); --ini-2:var(--chao); --ini-3:var(--chao); --ini-borda:var(--en-borda); --r:var(--tb-ruim, var(--alerta)); --y:var(--tb-atencao, var(--ouro)); --g:var(--tb-bom, var(--ok)) }
-  html[data-estilo=novo][data-ap] .ini > .ini-brilho { display:none }
-  html[data-estilo=novo][data-ap] .ini-rot { text-shadow:0 1px var(--chao), 0 -1px var(--chao), 1px 0 var(--chao), -1px 0 var(--chao) }
-  html[data-estilo=novo][data-ap] .dp-tela.dp-toda.em-cena .dp-cab { background:var(--chao-2) }
 
   /* ---------- Dados públicos: os assuntos, embaixo da cena ---------- */
   .cd-assuntos i { font-style:normal; font-weight:700; color:var(--a); margin-left:.5em }

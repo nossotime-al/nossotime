@@ -8,10 +8,11 @@
   html[data-estilo=novo] { --en-1:color-mix(in srgb, var(--acento) 26%, var(--fundo)); --en-2:color-mix(in srgb, var(--acento) 9%, var(--fundo)); --en-borda:color-mix(in srgb, var(--acento) 34%, var(--linha)); --en-vidro:color-mix(in srgb, var(--cartao) 74%, transparent) }
   html[data-estilo=novo][data-ap=cockpit]:not([data-tema-banco]) { --en-1:#17428f; --en-2:#0b2354; --en-3:#040b1c; --en-borda:#2f4f86; --en-vidro:#0f1f3dc9 }
 
-  /* o fundo da Central */
+  /* o fundo da Central, com as fitas ao longe */
   .cenario { display:block; position:fixed; inset:0; z-index:0; pointer-events:none; background:radial-gradient(62% 52% at 56% 12%, var(--en-1) 0, var(--en-2) 42%, var(--en-3, var(--fundo)) 100%) }
   html[data-estilo=novo] .app[data-lateral] > :is(.topo, .conteudo) { position:relative; z-index:1 } html[data-estilo=novo] .app[data-lateral] > .topo { position:sticky; z-index:30 } html[data-estilo=novo] .app[data-lateral] > .dock { z-index:31 }
-  .abt path { fill:none; stroke:currentColor; vector-effect:non-scaling-stroke; stroke-linecap:round } .abt-fita { stroke-width:9 } .abt-luz { stroke-width:26; opacity:.2 } .abt .abt-risca { stroke:var(--texto); stroke-width:3; stroke-dasharray:3 97; animation:abt-anda 7s linear infinite }
+  .cenario svg { position:absolute; inset:0; width:100%; height:100%; opacity:.2 } .cenario g { color:var(--acento) }
+  :is(.cenario, .abt) path { fill:none; stroke:currentColor; vector-effect:non-scaling-stroke; stroke-linecap:round } .abt-fita { stroke-width:9 } .abt-luz { stroke-width:26; opacity:.2 } .abt .abt-risca { stroke:var(--texto); stroke-width:3; stroke-dasharray:3 97; animation:abt-anda 7s linear infinite }
   @keyframes abt-anda { from { stroke-dashoffset:100 } to { stroke-dashoffset:0 } }
 
   /* o resumo da tela */

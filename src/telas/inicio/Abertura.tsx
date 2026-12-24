@@ -59,7 +59,7 @@ export function Abertura({ ir, ...d }: Dados & { ir: (h: string) => void }) {
     </section>
   )
 }
-/** O fundo das telas que rolam, igual ao das telas em cena. Sem fitas atrás do texto, que atrapalham a leitura (dono 24/12 10h38). */
+/** O fundo de todas as telas com barras, igual ao das telas em cena. */
 export function Cenario() {
-  return <div className="cenario" aria-hidden="true" />
+  return <div className="cenario" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none">{['M-2 96C40 96 54 74 102 58', 'M-2 99C46 99 60 84 102 72', 'M-2 102C52 102 66 94 102 86'].map((d) => <g key={d}><path className="abt-luz" d={d} /><path className="abt-fita" d={d} /></g>)}</svg></div>
 }
