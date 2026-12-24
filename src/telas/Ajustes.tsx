@@ -7,7 +7,8 @@ import { sair } from '../lib/acesso'
 import { ativarAlertas, alertar, ativos, bloqueados, instalado, instalar, passosInstalacao, podeInstalar, prefs, suportado } from '../lib/alertas'
 import { assinatura, type Membro } from '../lib/modelo'
 import { Avatar, Titulo, useAcao } from '../ui'
-import { APARENCIAS, escolherAparencia, PADRAO, useAparencia } from '../lib/aparencia'
+import { APARENCIAS, useAparencia } from '../lib/aparencia'
+import { escolherLayoutInicio, LAYOUT_PADRAO, LAYOUTS_INICIO, useLayoutInicio } from '../lib/layoutInicio'
 import { auth } from '../lib/firebase'
 import { temDuasEtapas } from '../lib/duasEtapas'
 import { BlocoDuasEtapas } from './BlocoDuasEtapas'
@@ -21,12 +22,10 @@ import { TrocarFoto } from '../lib/fotoPerfil'
 import { lerMeuWhats, limparUsuario, mascaraWhats, normalizarWhats, salvarPerfil, semArroba, sugerirUsuario, usuarioLivre, usuarioValido } from '../lib/perfil'
 
 /**
- * Modelo da tela = as 3 aparências aprovadas em 13/12 (Aurora, Cockpit, Marca), em src/lib/aparencia.ts. Desde 14/12 (dono) é a única
- * escolha de visual além das Cores do app: Tela do celular, Layout do painel e Menu no computador saíram.
- * A escolha antiga (Noite, Cartão, Briefing) continua guardada e decide só quais blocos o painel do
- * computador mostra no topo, como antes; as cores vêm da aparência.
+ * Dono 24/12: um modelo só, o Cockpit (src/lib/aparencia.ts). O que se escolhe é o Layout da página principal e as Cores do app.
  */
-export function modeloAtual(): string { try { const m = localStorage.getItem('nt-modelo') || '4'; return ['4', '5', '6'].includes(m) ? m : '4' } catch { return '4' } }
+/** Dono 24/12: só o Cockpit (4). O modelo antigo guardado no aparelho não vale mais. */
+export function modeloAtual(): string { return '4' }
 
 /**
  * Configurações sem poluição (regra geral do dono, 30/11): a tela mostra só uma lista de botões,
@@ -50,6 +49,7 @@ const IconeCfg = ({ p }: { p: Parte }) => <svg width="22" height="22" viewBox="0
 export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const [parte, setParte] = useState<Parte | null>(abrir ?? null)
   const ap = useAparencia()
+  const layoutIni = useLayoutInicio()
   const [largo, setLargo] = useState(() => matchMedia('(min-width:760px)').matches)
   useEffect(() => { const m = matchMedia('(min-width:760px)'); const f = () => setLargo(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
   const [avisoM, setAvisoM] = useState(lerModeloAviso)
@@ -64,8 +64,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const [vendoPadrao, setVendoPadrao] = useState(false)
   const verPadrao = (sim: boolean) => { setVendoPadrao(sim); verCorPadrao(sim) }
 
-  const modelo = APARENCIAS.find((a) => a.id === ap) ?? APARENCIAS[2]
-  const nomeModelo = modelo.nome
+  const modelo = APARENCIAS.find((a) => a.id === ap) ?? APARENCIAS[0]
   const temaId = cfgP.tema ?? 'marinho'
   const corEscolhida = temaId === 'marinho' ? null : TEMAS.find((t) => t.id === temaId) ?? null
   const nomeAviso = MODELOS_AVISO.find((m) => m.id === avisoM)?.nome.replace(/^\w+\s·\s/, '') ?? ''
@@ -77,7 +76,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   // pacotão (dono 21/12): o celular dos avisos do dono saiu daqui e fica no Time ADM, aba Robôs
 
   const itens: [Parte, string, string, string][] = [
-    ['tela', '', 'Modelo da tela', nomeModelo],
+    ['tela', '', 'Layout da página principal', LAYOUTS_INICIO.find((l) => l.id === layoutIni)?.nome ?? ''],
     ['cores', '', 'Cores do app', corEscolhida?.titulo ?? 'Cor padrão do modelo'],
     ['avisos', '', 'Avisos fixados', nomeAviso],
     ['alertas', '', 'Notificações', estadoAlertas],
@@ -129,12 +128,11 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   let corpo: ReactNode = null
   if (aberto === 'tela') corpo = (
     <>
-      <p className="dica">Escolha um dos 3 modelos. Só muda o visual deste aparelho: suas telas, funções e dados continuam iguais. As cores ficam em Cores do app.</p>
-      <div className="modelos ap-lista" role="radiogroup" aria-label="Modelo da tela">
-        {APARENCIAS.map((a) => (
-          <button key={a.id} type="button" role="radio" aria-checked={ap === a.id} className={'modelo ap-op' + (ap === a.id ? ' on' : '')} onClick={() => escolherAparencia(a.id)}>
-            <span className="amostra" aria-hidden="true">{a.cores.map((c) => <i key={c} style={{ background: c }} />)}</span>
-            <span className="ap-op-t"><b>{a.numero} · {a.nome}{a.id === PADRAO ? ' (padrão)' : ''}</b><small>{a.dica}</small></span>
+      <p className="dica">Escolha como a página principal abre neste aparelho. Suas funções e dados continuam iguais. Dá para trocar também no botão Layout, dentro da própria página.</p>
+      <div className="modelos ap-lista" role="radiogroup" aria-label="Layout da página principal">
+        {LAYOUTS_INICIO.map((l) => (
+          <button key={l.id} type="button" role="radio" aria-checked={layoutIni === l.id} className={'modelo ap-op' + (layoutIni === l.id ? ' on' : '')} onClick={() => escolherLayoutInicio(l.id)}>
+            <span className="ap-op-t"><b>{l.nome}{l.id === LAYOUT_PADRAO ? ' (padrão)' : ''}</b><small>{l.dica}</small></span>
           </button>
         ))}
       </div>

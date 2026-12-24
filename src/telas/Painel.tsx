@@ -36,11 +36,14 @@ import { AlertasRecursos } from './AlertasRecursos'
 import { areaDaPasta, areaDoOrgao } from './DadosTela'
 import { CardAlfabetizacao } from './DadosPublicos'
 import { useTravado } from '../lib/bloqueio'
+import { BotaoLayout, Inicio, type QuadroInicio } from './inicio/Inicio'
+import { escolherLayoutInicio } from '../lib/layoutInicio'
+import { COMANDO, TAREFA } from '../lib/inicio'
 import { InicioCelular } from './Celular'
 import { MeuGabinete } from './MeuGabinete'
 import { BotoesTelasChefe, QuemVeMinhaTela, useAcessoTelas } from './TelaChefe'
 
-type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean; nomeOrg?: string; /** vê todas as secretarias (Prefeito, Governador, Gabinete, dono) */ todas?: boolean; /** páginas 4, 5, 6...: uma para cada dado público (dono 08/12) */ dados?: PaginasDados }
+type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean; nomeOrg?: string; /** página 1 em tela cheia (dono 24/12): layout escolhido, barras e sino */ quadro?: QuadroInicio; /** vê todas as secretarias (Prefeito, Governador, Gabinete, dono) */ todas?: boolean; /** páginas 4, 5, 6...: uma para cada dado público (dono 08/12) */ dados?: PaginasDados }
 export type PaginasDados = { fontes: { id: string; nome: string; icone: string; assunto?: string }[]; pagina: (fonte: string, avisos?: ReactNode) => ReactNode }
 
 /** Ordem fixa: urgente primeiro, depois atrasado, depois prazo mais perto. */
@@ -163,7 +166,7 @@ function ReuniaoAgora({ eu, reunioes, ir, solta }: { eu: Membro; reunioes: Reuni
 /** Dono 11/12: saúde por assunto. Página 4 (rede e atendimento) e página 5 (mulheres, crianças e doenças): cada aviso na página do seu assunto. */
 const SAUDE_PAGINA: Record<string, string[]> = { datasus: ['sih', 'sia'], datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan'] }
 
-export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, dados, area, pagina = 1 }: P & { pagina?: number; /** área dos dados decidida no App (null = lugar inteiro) */ area?: string | null }) {
+export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, dados, area, quadro, pagina = 1 }: P & { pagina?: number; /** área dos dados decidida no App (null = lugar inteiro) */ area?: string | null }) {
   // dono 23/12 16h49: monitoramento e obra moram na Central; os cartões daqui (atrasados, ritmo, lista, equipe) contam só comandos.
   // Quem não tem Central (diretoria, setor, assessoria) continua vendo tudo o que é dele aqui.
   // No celular, que não abre a Central, fica também o projeto que a própria pessoa executa.
@@ -385,8 +388,15 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
   const verSaude = dadosTodos || ((eu.tipo === 'secretario' || eu.dono) && areaOrg === 'saude')
   // B3-07 (dono 07/12): no celular a tela é outra, só para agir (3 modelos, escolha em Configurações)
   // 11/12: o "Abrir" e o "Ver" da lista do celular abrem a folha do item; sem a folha aqui, o toque não fazia nada
+  // Dono 24/12 0h50: a página principal em tela cheia (Estrada, Origem, Um por vez); Cartões é o painel de antes, inteiro
+  const comInicio = Boolean(quadro) && quadro!.layout !== 'cartoes' && pagina === 1
+  const inicio = comInicio ? <Inicio quadro={quadro!} eu={eu} itens={chefe ? meusAbertos : abertos} membros={membros} reunioes={reunioes} ir={ir} celular={celular} palavra={chefe ? COMANDO : TAREFA} pct={n.pct} entregas7={entregas7} podeMandar={(veTudo && !eu.visita) || Boolean(eu.adm)}
+    pedidos={pedidosFila.length} verPedidos={() => { escolherLayoutInicio('cartoes'); setTimeout(verPedidos, 400) }}
+    avisos={celular && (ehChefe(eu.tipo) || eu.dono) ? <><AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />{verSaude && <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />}</> : undefined} /> : undefined
+  const botaoLayout = quadro && pagina === 1 ? <BotaoLayout layout={quadro.layout} /> : undefined
+  if (celular && inicio) return <>{inicio}<FolhaDetalhe eu={eu} membros={membros} ir={ir} /></>
   if (celular) return <>
-    <InicioCelular eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} nomeOrg={nomeOrg} alertasTodas={dadosTodos} verSaude={Boolean(verSaude)} />
+    <InicioCelular botaoLayout={botaoLayout} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} nomeOrg={nomeOrg} alertasTodas={dadosTodos} verSaude={Boolean(verSaude)} />
     <FolhaDetalhe eu={eu} membros={membros} ir={ir} />
   </>
   // Dono 08/12: uma página exclusiva para cada dado (4 IBGE, 5 Emendas...). Os avisos vão para a página do dado a que se referem.
@@ -441,7 +451,7 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
   const serveBanco = comBanco ? (b: Parameters<typeof servePara>[0]) => servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) : undefined
   return (
     <BancoDados base={{ eu, itens, itensCentral: todosItens, membros, reunioes, online, ir, todas: topoBanco, area: areaOrg, nomeOrg: nomeOrg ?? '' }}>
-    <MesaEditavel banco={serveBanco} pagina={pagina} central={comCentral ? <SalaGestao topo={topoBanco} eu={eu} itens={todosItens} reunioes={reunioes} ir={ir} area={areaCentral} membros={membros} nomeOrg={nomeOrg ?? ''} podeMetas={Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || eu.tipo === 'secretario'} /> : undefined} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
+    <MesaEditavel inicio={inicio} comBarras={quadro?.comBarras} botaoLayout={botaoLayout} banco={serveBanco} pagina={pagina} central={comCentral ? <SalaGestao topo={topoBanco} eu={eu} itens={todosItens} reunioes={reunioes} ir={ir} area={areaCentral} membros={membros} nomeOrg={nomeOrg ?? ''} podeMetas={Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || eu.tipo === 'secretario'} /> : undefined} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
       classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico')}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />
     </BancoDados>

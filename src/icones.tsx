@@ -22,6 +22,7 @@ const P: Record<string, string> = {
   mais: 'M12 5v14M5 12h14',
   atualizar: 'M20 11a8 8 0 0 0-14.3-4.5L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.5l1.7-2M20 20v-4.5h-4.5',
   menu: 'M4 7h16M4 12h16M4 17h16',
+  layout: 'M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM3 10h18M10 10v10',
   busca: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20',
   fechar: 'M6 6l12 12M18 6 6 18',
   seta: 'M9 5l7 7-7 7',

@@ -99,8 +99,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 {
   const dt = ler('src/telas/DadosTela.tsx'), me = ler('src/telas/MesaEditavel.tsx'), pr = ler('src/Protecao.tsx'), mn = ler('src/main.tsx')
   trava('Vacinação (PNI) abre mesmo sem mês no dado', /const pn = pnBruto && typeof pnBruto\.valor === 'number' \? pnBruto : null/.test(dt) && /MES_NOME\[\(Number\(pn\.ate_mes\) \|\| 0\) - 1\]/.test(dt) && !/MES_NOME\[pn\.ate_mes - 1\]\.toUpperCase/.test(dt))
-  const iSlot = me.indexOf("setSlot(document.getElementById('lateral-slot'))"), iMax = me.indexOf('if (max) return (')
-  trava('Mesa: bloco na barra de cima e bloco maximizado não quebram a tela', /\{!naDados(?: && !naCentral)? && barra\(\)\}/.test(me) && !/\{barra\}/.test(me) && iSlot > 0 && iMax > iSlot)
+  const iSlot = me.indexOf("setSlot(document.getElementById('lateral-slot'))"), iMax = me.indexOf('if (max && !inicio) return (')
+  trava('Mesa: bloco na barra de cima e bloco maximizado não quebram a tela', /\{!naDados(?: && !naCentral)?(?: && !inicio)? && barra\(\)\}/.test(me) && !/\{barra\}/.test(me) && iSlot > 0 && iMax > iSlot)
   trava('Nunca tela branca: recarrega depois de publicar, sentinela e proteção ligadas', /addEventListener\('vite:preloadError'/.test(pr) && /location\.reload\(\)/.test(pr)
     && /ligarSentinela\(/.test(mn) && /<Protecao>/.test(mn) && /className="aviso-versao"|aviso-versao/.test(ler('src/estilo.css')))
 }
@@ -902,11 +902,11 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava(`Senha de 6 dígitos só pelo servidor: criar, trocar, conferir e ação padrão (${ok.filter(Boolean).length} de ${ok.length})`,
     ok.length === 15 && ok.every(Boolean) && /require\('\.\/senha'\)/.test(ler('functions/index.js')) && /gcloud functions deploy senhaSeis/.test(ler('functions/publicar-acoes.sh')))
 }
-// Configurações (dono 14/12): só os 3 modelos e as cores; com outra cor escolhida dá para ver e voltar à cor padrão do modelo.
+// Configurações (dono 14/12): só o visual e as cores (dono 24/12: um modelo só, o Cockpit; no lugar dele entra o Layout da página principal); com outra cor escolhida dá para ver e voltar à cor padrão do modelo.
 {
   const aj = ler('src/telas/Ajustes.tsx')
-  trava('Configurações: só Modelo da tela e Cores do app (sem Tela do celular, Layout do painel e Menu no computador)',
-    !/TELAS_CELULAR|LAYOUTS_PAINEL|MODELOS_LATERAL/.test(aj) && /'Modelo da tela'/.test(aj) && /'Cores do app'/.test(aj))
+  trava('Configurações: só Layout da página principal e Cores do app (sem Tela do celular, Layout do painel e Menu no computador)',
+    !/TELAS_CELULAR|LAYOUTS_PAINEL|MODELOS_LATERAL/.test(aj) && /'Layout da página principal'/.test(aj) && /'Cores do app'/.test(aj))
   trava('Cores do app: ver e voltar à cor padrão do modelo', />Ver a cor padrão</.test(aj) && />Voltar à cor padrão</.test(aj) && /Cor padrão do modelo \$\{modelo\.nome\}/.test(aj)
     && /cfg\.tema \|\| padrao\)/.test(ler('src/telas/banco/Banco.tsx')))
 }
@@ -2010,8 +2010,35 @@ await import('../src/chamada/trava.mjs')
 // Dono 21/12 (pacotão item 12): "o modelo Cockpit é o modelo principal padrão do nosso time"; quem já escolheu continua com o seu.
 {
   const ap = ler('src/lib/aparencia.ts')
-  trava('Cockpit é o modelo padrão e a escolha guardada no aparelho continua valendo', /export const PADRAO: Aparencia = 'cockpit'/.test(ap)
-    && /return v === 'aurora' \|\| v === 'cockpit' \|\| v === 'marca' \? v : PADRAO/.test(ap) && /a\.id === PADRAO \? ' \(padrão\)'/.test(ler('src/telas/Ajustes.tsx')))
+  // Dono 24/12 0h30: "tirar o modelo Aurora e o Marca, deixar só o Cockpit". Quem usava os outros passa para o Cockpit.
+  trava('Só o modelo Cockpit: Aurora e Marca não aparecem para escolher nem valem pela escolha antiga', /export const PADRAO: Aparencia = 'cockpit'/.test(ap)
+    && /export function lerAparencia\(\): Aparencia \{ return PADRAO \}/.test(ap) && !/\{ id: '(?:aurora|marca)'/.test(ap) && /export function modeloAtual\(\): string \{ return '4' \}/.test(ler('src/telas/Ajustes.tsx')))
+}
+
+// Dono 24/12 0h42 ("tela cheia viu, igual a central") e 0h50 ("faça esse"): a página principal em tela cheia, com 4 layouts.
+{
+  const app = ler('src/App.tsx'), ini = ler('src/telas/inicio/Inicio.tsx'), cena = ler('src/telas/inicio/cena.ts'), css = ler('src/telas/inicio/inicio.css'), lay = ler('src/lib/layoutInicio.ts')
+  const pa = ler('src/telas/Painel.tsx'), me = ler('src/telas/MesaEditavel.tsx'), ce = ler('src/telas/Celular.tsx')
+  trava('Página principal: Estrada é o padrão e os 4 layouts continuam (Estrada, Origem, Um por vez, Cartões)', /LAYOUT_PADRAO: LayoutInicio = 'estrada'/.test(lay)
+    && ['estrada', 'origem', 'um', 'cartoes'].every((x) => lay.includes(`{ id: '${x}'`)))
+  trava('Página principal: abre na tela toda, sem as barras, e o botão de menu traz as barras de volta', /const inicioCheio = naPagina1 && layoutInicio !== 'cartoes'/.test(app)
+    && /inicioNaTelaToda = inicioCheio && !barrasNoInicio && !noCelularAgora/.test(app) && /cobrancasNaTelaToda \|\| inicioNaTelaToda/.test(app) && /setBarrasNoInicio\(!barrasNoInicio\)/.test(app) && /onClick=\{quadro\.menu\}/.test(ini))
+  trava('Página principal: o botão Layout está sempre à vista, nos cartões e no celular também', /<BotaoLayout layout=\{quadro\.layout\} icone=\{celular\}/.test(ini) && /\{botaoLayout\}\s*\n\s*<button onClick=\{abrirAdicionar\}/.test(me) && /\{botaoLayout && /.test(ce) && /<InicioCelular botaoLayout=\{botaoLayout\}/.test(pa))
+  trava('Página principal: avisos, sino e senha continuam com as barras escondidas', /\(!dadoNaTelaToda \|\| inicioNaTelaToda\) && <AvisosNaTela/.test(app) && /!quadro\.comBarras && quadro\.sino/.test(ini))
+  trava('Página principal: nada rola e respeita quem pede menos movimento', /\.ini \{[\s\S]*?overflow:hidden/.test(css) && /style=\{\{ height: tam\.alto/.test(ini) && /prefers-reduced-motion/.test(css) && /prefers-reduced-motion/.test(cena))
+  trava('Página principal: chefe vê só os comandos dele, sem misturar tarefa da equipe', /itens=\{chefe \? meusAbertos : abertos\}/.test(pa))
+  const m = await import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(ler('src/lib/inicio.ts'))))
+  const agora = Date.UTC(2026, 11, 24, 11), D = 864e5
+  const it = (id, d, q = 'a', nome = 'Ana Souza') => ({ id, titulo: 'T' + id, prazo: agora + d * D, criado_em: agora - 20 * D, criador: 'eu', criador_nome: 'João', participantes: { [q]: { nome, papel: 'destino' } } })
+  const l = [it('1', -5, 'm', 'Marcos Reis'), it('2', -4), it('3', -1, 'm', 'Marcos Reis'), it('4', 1), it('5', 2), it('6', 12)]
+  trava('Página principal: a frase do alto e o "Adiantar o tempo" contam certo', m.fraseEstrada(l, agora, 0, m.COMANDO).t === 'Três comandos passaram do prazo.' && m.fraseEstrada(l, agora, 5, m.COMANDO).t === 'Na terça, cinco terão passado.'
+    && m.fraseEstrada(l.slice(0, 1), agora, 0, m.TAREFA).t === 'Uma tarefa passou do prazo.' && m.fraseEstrada([], agora, 0, m.COMANDO).t === 'Nenhum comando em aberto.' && m.fraseEstrada(l.slice(5), agora, 2, m.TAREFA).t === 'No sábado, nenhuma terá passado.')
+  trava('Página principal: os dias são de calendário no fuso de Maceió', m.rotuloPrazo(agora - D, agora) === '1 dia de atraso' && m.rotuloPrazo(agora + D, agora) === 'vence amanhã' && m.rotuloPrazo(agora - 36e5, agora) === 'venceu hoje'
+    && m.rotuloPrazo(agora + 36e5, agora) === 'vence hoje' && m.rotuloPrazo(Date.UTC(2026, 11, 25, 2), agora) === 'vence hoje' && m.prazoFalado(agora + 4 * D, agora) === 'Vence em quatro dias.')
+  trava('Página principal: a Origem junta os atrasos por quem responde e aponta a cobrança que rende mais', m.fraseOrigem(m.origens(l, [{ id: 'm', setor_nome: 'Saúde' }], agora, 5), m.COMANDO) === 'Dois dos três atrasos estão em Saúde.'
+    && m.dica(l, agora).itens.length === 2 && m.dica(l, agora).pessoa.nome === 'Marcos Reis' && m.origens(l, [], agora, 5).reduce((s, n) => s + n.itens.length, 0) === l.length && m.grupos(l, agora).map((g) => g.itens.length).join() === '3,2,1')
+  const mil = Array.from({ length: 30 }, (_, k) => it('x' + k, k - 20))
+  trava('Página principal: com muita coisa, cabe o mais atrasado e sobra lugar para o que vai vencer', m.naCena(mil, agora, 8).length === 8 && m.naCena(mil, agora, 8).filter((i) => i.prazo >= agora).length === 2 && m.naCena(mil, agora, 8)[0].id === 'x0')
 }
 
 // Dono 22/12 (fotos): janelas por cima da tela abriam transparentes no Cockpit e na Aurora (o cartão desses modelos é de vidro).

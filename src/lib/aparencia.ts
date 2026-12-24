@@ -1,7 +1,7 @@
 /*
  * Aparências do Nosso Time (lote 1 aprovado pelo dono em 13/12/2026, mesmo modelo do Time ADM):
- * 1 Aurora, 2 Cockpit e 3 Marca. Cockpit é a padrão (dono 21/12, pacotão item 12); quem já escolheu continua com a sua. Só muda o layout e o visual: nenhuma função,
- * regra, dado ou configuração muda. A escolha fica neste aparelho.
+ * Dono 24/12 0h30: "tirar o modelo Aurora e o Marca, deixar só o Cockpit". Quem usava um dos dois passa para o Cockpit sozinho.
+ * A cara do app agora muda pelo Layout de cada tela e pelas Cores do app. O estilo da Aurora e da Marca continua nos arquivos de CSS, sem uso.
  * A chave antiga 'nt-modelo' fica guardada como estava (não é apagada); as telas que ainda não
  * ganharam o desenho novo usam o estilo antigo mais próximo de cada aparência.
  */
@@ -11,9 +11,7 @@ import { carregarFontes } from './visual'
 export type Aparencia = 'aurora' | 'cockpit' | 'marca'
 
 export const APARENCIAS: { id: Aparencia; numero: number; nome: string; dica: string; cores: string[] }[] = [
-  { id: 'aurora', numero: 1, nome: 'Aurora', dica: 'clara, com vidro e muito ar', cores: ['#F4F7FC', '#2563EB', '#0B1F3F'] },
-  { id: 'cockpit', numero: 2, nome: 'Cockpit', dica: 'escura, números em primeiro plano', cores: ['#061630', '#5BB8F5', '#4fe3a1'] },
-  { id: 'marca', numero: 3, nome: 'Marca', dica: 'azul-marinho e dourado do Nosso Time', cores: ['#0A2540', '#D9A637', '#F6F3EC'] },
+  { id: 'cockpit', numero: 1, nome: 'Cockpit', dica: 'escura, números em primeiro plano', cores: ['#061630', '#5BB8F5', '#4fe3a1'] },
 ]
 export const PADRAO: Aparencia = 'cockpit'
 const CHAVE = 'nt-aparencia'
@@ -23,12 +21,8 @@ const EVENTO = 'nt-aparencia'
 export const MODELO_DA_APARENCIA: Record<Aparencia, string> = { aurora: '5', cockpit: '4', marca: '6' }
 const COR_BARRA: Record<Aparencia, string> = { aurora: '#F4F7FC', cockpit: '#061630', marca: '#0A2540' }
 
-export function lerAparencia(): Aparencia {
-  try {
-    const v = localStorage.getItem(CHAVE)
-    return v === 'aurora' || v === 'cockpit' || v === 'marca' ? v : PADRAO
-  } catch { return PADRAO }
-}
+/** A escolha antiga guardada no aparelho não vale mais: é sempre o Cockpit. */
+export function lerAparencia(): Aparencia { return PADRAO }
 
 export function aplicarAparencia(ap: Aparencia = lerAparencia()) {
   if (typeof document === 'undefined') return
