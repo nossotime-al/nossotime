@@ -4532,7 +4532,7 @@ teste('robô do computador: a cada 2 horas os meses recentes, uma vez por dia o 
 })
 
 /* ---------- 23/12 (dono: "Coloque no app os dados novos e coloque na coleta por SP"): varredura de fontes oficiais */
-const NOVAS_23 = { denguebairros: 'dengue_bairros', samu: 'sesau_samu_violencia', gastoaluno: 'siope_indicadores', atendsuas: 'suas_atendimentos', armas: 'sinarm_armas', acidentes: 'renaest_acidentes', leiseca: 'lei_seca', remedios: 'remedios_estoque', cargadocente: 'trabalho_docente', socioeducativo: 'sinase_adolescentes', estruturabairro: 'bairros_estrutura', pix: 'pix_cidade', bairros: 'bairros_populacao' }
+const NOVAS_23 = { denguebairros: 'dengue_bairros', samu: 'sesau_samu_violencia', gastoaluno: 'siope_indicadores', atendsuas: 'suas_atendimentos', armas: 'sinarm_armas', acidentes: 'renaest_acidentes', leiseca: 'lei_seca', saudebairro: 'saude_bairros', ouvidoria: 'ouvidoria_falabr', remedios: 'remedios_estoque', cargadocente: 'trabalho_docente', socioeducativo: 'sinase_adolescentes', estruturabairro: 'bairros_estrutura', pix: 'pix_cidade', bairros: 'bairros_populacao' }
 const MCZ = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, ALA = { tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }
 const bloco = (d, re) => d.blocos.find((b) => re.test(b.titulo || ''))
 teste('Varredura 23/12: cada fonte nova está na coleta de São Paulo, na análise, na tela e na conferência; arquivo grande não derruba o resto', async () => {
@@ -4614,6 +4614,31 @@ teste('Terceira leva 23/12: SINASE com as tabelas fechando no total do estado', 
   const { UFS, coletarSinase } = require('./sinase')
   for (const d of Object.values(UFS)) for (const l of [['internacao', 'provisoria', 'sancao', 'semiliberdade'], ['meninos', 'meninas'], ['preto', 'pardo', 'branco', 'indigena'], ['frequencia', 'irregular', 'fora_escola']]) assert.strictEqual(l.reduce((t, k) => t + d[k], 0), d.total, l.join())
   assert.strictEqual((await coletarSinase(MCZ)).blocos[0].kpis[1].v, '31,4%')
+})
+teste('Quarta leva 24/12: saúde por bairro fecha com os totais do relatório da Secretaria', async () => {
+  const { CIDADES, coletarSaudeBairros } = require('./saude-bairros')
+  for (const c of Object.values(CIDADES)) {
+    const s = (k) => c.bairros.reduce((t, b) => t + b[k], 0)
+    assert.strictEqual(s(2) + c.bebes.sem_bairro, c.bebes.total); assert.strictEqual(s(3) + c.hanseniase.sem_bairro, c.hanseniase.casos)
+    assert.ok(c.bairros.every((b) => b[4] <= b[3] && b[1] >= 1 && b[1] <= c.distritos.length) && new Set(c.bairros.map((b) => b[0])).size === c.bairros.length)
+  }
+  const d = await coletarSaudeBairros(MCZ)
+  assert.deepStrictEqual(bloco(d, /BEBÊS/).barras[0], { nome: 'Benedito Bentes', n: 110 }); assert.strictEqual(d.blocos[0].kpis[2].v, '83,8%')
+  assert.ok((await coletarSaudeBairros({ tipo: 'municipio', codigo: '2700300', nome: 'Arapiraca', uf: 'AL' })).so_outro)
+})
+teste('Quarta leva 24/12: ouvidoria só com mês fechado, pelo lugar do problema, contra os mesmos meses; janeiro mostra o ano anterior', async () => {
+  const m = require('./ouvidoria'), po = require('./painel-oficial'); po.esquecer()
+  const cab = 'data registro;município manifestação;uf do município manifestação;tipo manifestação;nome órgão;município do órgão;assunto;dias para resolução;dias de atraso;esfera'
+  const l = (data, cid, tipo, org, cidOrg, assunto, dias, esf) => `${data};${cid};AL;${tipo};${org};${cidOrg};${assunto};${dias};;${esf}`
+  const anos = { 2025: [cab, l('05/11/2025', 'MACEIÓ', 'Reclamação', 'INSS', 'BRASÍLIA', 'Benefícios', 10, 'Federal'), l('05/12/2025', 'MACEIÓ', 'Reclamação', 'INSS', 'BRASÍLIA', 'Benefícios', 10, 'Federal')],
+    2026: [cab, l('05/11/2026', 'MACEIÓ', 'Reclamação', 'Prefeitura Municipal', 'MACEIÓ', 'Buraco', 4, 'Municipal'), l('06/11/2026', 'MACEIÓ', 'Denúncia', 'INSS', 'BRASÍLIA', 'Benefícios', 30, 'Federal'), l('07/11/2026', 'PENEDO', 'Elogio', 'INMEQ', 'MACEIÓ', 'Balança', 2, 'Estadual'), l('01/12/2026', 'MACEIÓ', 'Reclamação', 'INSS', 'BRASÍLIA', 'Benefícios', 1, 'Federal'), '03/11/2026;RECIFE;PE;Reclamação;INSS;BRASÍLIA;X;1;;Federal'] }
+  let gerado = 202612
+  m._paraTeste({ abrir: async () => ({ anos: { 2025: 2025, 2026: 2026 }, gerado }), linhas: async function* (a) { yield* anos[a] } })
+  const agora = new Date('2026-12-24T12:00:00Z'), c = await m.coletarOuvidoria(MCZ, { agora }), e = await m.coletarOuvidoria(ALA, { agora })
+  assert.ok(c.valor === 2 && c.periodo_rotulo === 'janeiro a novembro de 2026' && /100% a mais que em 2025/.test(c.blocos[0].kpis[1].r) && c.blocos[0].kpis[2].v === '1', JSON.stringify(c.blocos))
+  assert.ok(e.valor === 3 && e.blocos[0].kpis[2].v === '1' && bloco(e, /CIDADES/).barras.length === 2)
+  gerado = 202701; po.esquecer(); assert.strictEqual((await m.coletarOuvidoria(MCZ, { agora: new Date('2027-01-05T12:00:00Z') })).periodo_rotulo, 'janeiro a dezembro de 2026')
+  anos[2026][0] = 'a;b;c'; po.esquecer(); await assert.rejects(m.coletarOuvidoria(MCZ, { agora }), /mudou \(sem data/)
 })
 teste('Segunda leva 23/12: Lei Seca lê a aba do ano, não deixa aba nova copiada pela metade apagar mês lido e soma recusa, multa e prisão', async () => {
   const m = require('./lei-seca'); require('./painel-oficial').esquecer()
