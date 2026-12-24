@@ -1378,5 +1378,5 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 
 /* Dono 22/12: janela por cima da tela (senha, confirmação, folhas e detalhes) nunca deixa ver a tela de trás. No Cockpit e na
    Aurora o cartão é de vidro (quase transparente); a janela usa a cor sólida do modelo (--janela). */
-html:root :is(.ca-tela, .sl-det, .senha-janela, .pf-gaveta, .pf-per-pop, .pf-cel-folha, .pf-barra-cel, .aviso-visualizei, .cc-folha, .ch-folha, .ct-janela, .eo-janela, .fo, .fx-oficio, .gs-janela, .guia-caixa, .lixo-caixa, .mt-folha, .nt-gaveta, .rpa-folha, .suporte-painel, .apx, .gb, [role="dialog"] > form, [role="alertdialog"]) { background-color:var(--janela, var(--cartao)) }
+html:root :is(.ini-janela, .ca-tela, .sl-det, .senha-janela, .pf-gaveta, .pf-per-pop, .pf-cel-folha, .pf-barra-cel, .aviso-visualizei, .cc-folha, .ch-folha, .ct-janela, .eo-janela, .fo, .fx-oficio, .gs-janela, .guia-caixa, .lixo-caixa, .mt-folha, .nt-gaveta, .rpa-folha, .suporte-painel, .apx, .gb, [role="dialog"] > form, [role="alertdialog"]) { background-color:var(--janela, var(--cartao)) }
 html:root .fo-fundo { background-color:color-mix(in srgb, var(--fundo) 72%, transparent) }

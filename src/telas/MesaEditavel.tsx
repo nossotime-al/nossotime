@@ -66,7 +66,11 @@ const DE_ACAO = new Set(['cockpit', 'reuniao-agora', 'chefe-mandou', 'gabinete-m
 
 const tirarDiferente = () => { for (const k of [...document.body.getAttributeNames()]) if (k.startsWith('data-df')) document.body.removeAttribute(k) }
 
-export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginasDados, banco, central }: {
+export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginasDados, banco, central, inicio, comBarras, botaoLayout }: {
+  /** Página 1 em tela cheia (dono 24/12): Estrada, Origem ou Um por vez no lugar dos cartões */
+  inicio?: ReactNode; comBarras?: boolean
+  /** troca de layout, sempre à vista também nos Cartões */
+  botaoLayout?: ReactNode
   pagina?: number
   /** Central de monitoramento (dono 21/12): botão "Central" logo depois da página 3; abre em #painel/central (pagina = PAGINA_CENTRAL) */
   central?: ReactNode
@@ -131,7 +135,9 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     setCheio((v) => !v)
   }
   // nos dados e na Central quem ocupa a tela toda é o app (com Voltar); o painel em tela cheia vale para as páginas 1, 2 e 3
-  const cheioMesa = cheio && !naDados && !naCentral
+  const cheioMesa = cheio && !naDados && !naCentral && !inicio
+  // as barras voltaram pelo botão de menu: a contagem das páginas volta junto com elas
+  useEffect(() => { if (inicio && comBarras) setCheio(false) }, [Boolean(inicio), comBarras])
   useEffect(() => { document.body.classList.toggle('painel-cheio', cheioMesa); return () => document.body.classList.remove('painel-cheio') }, [cheioMesa])
   useEffect(() => {
     const sai = () => { if (!document.fullscreenElement) setCheio(false) }
@@ -330,6 +336,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         <button onClick={() => { if (window.confirm("Voltar os blocos principais ao layout normal?")) mudarPainel((c) => ({ ...c, pos: {} })) }}>Restaurar posições</button>
         <button className="primario" onClick={() => setEditando(false)}>Pronto</button>
       </> : <>
+        {botaoLayout}
         <button onClick={abrirAdicionar}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
         {!normal && !travado && <button onClick={async () => { if (await senhaDoPainel('Abrir o Banco do painel.')) setGaveta(true) }}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
       </>}
@@ -367,7 +374,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   // numeração das páginas na barra mais alta do app (dono 08/12)
   const [slotPaginas, setSlotPaginas] = useState<HTMLElement | null>(null)
-  useEffect(() => { setSlotPaginas(document.getElementById('paginas-slot')) }, [])
+  useEffect(() => { setSlotPaginas(document.getElementById('paginas-slot')) }, [comBarras, Boolean(inicio)])
   // dono 22/12: voltando de um dado escolhido na lista, a lista abre de novo no mesmo lugar
   useEffect(() => {
     if (!slotPaginas || naDados) return
@@ -375,7 +382,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     return () => clearTimeout(t)
   }, [slotPaginas, naDados])
   const [slotCheia, setSlotCheia] = useState<HTMLElement | null>(null)
-  useEffect(() => { setSlotCheia(document.getElementById('cheia-slot')) }, [])
+  useEffect(() => { setSlotCheia(document.getElementById('cheia-slot')) }, [comBarras, Boolean(inicio)])
   // dono 21/12: a contagem nunca passa por cima do sino; se não couber, ela se aperta em degraus (1 a 5).
   // dono 23/12 (foto): "97 a 98" ficou por baixo de "Apresentações". A conta só era refeita quando a janela mudava de tamanho;
   // agora também quando a própria contagem ou os botões do lado mudam (letra que chega depois, botão que aparece, página nova).
@@ -389,8 +396,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     for (const el of [barra, sl, sl.querySelector('.livro-nav'), barra.querySelector('.topo-acoes')]) if (el) ro.observe(el)
     return () => { ro.disconnect(); delete sl.dataset.aperto; delete barra.dataset.aperto }
   }, [slotPaginas, normal, cheio, total, pagina])
-  useEffect(() => { setSlot(document.getElementById('lateral-slot')) }, [])
-  if (max) return (
+  useEffect(() => { setSlot(document.getElementById('lateral-slot')) }, [comBarras, Boolean(inicio)])
+  if (max && !inicio) return (
     <div className={classe + ' mesa-maximizada'}>
       <div className="org-barra max">
         <b className="org-max-t">{max.titulo}</b>
@@ -430,12 +437,12 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       {arr && pagina < PAGINAS && <div className={'zona-pagina dir' + (arr.zona === 1 ? ' on' : '')} data-zona="1">Página {pagina + 1} →</div>}
       {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '') + (cfg.cores?.[id] ? ' com-cor' : '')} style={corEstilo(id)} data-peca={id} {...maos(id)}><div className="peca-corpo"><ProtecaoBloco titulo={porId.get(id)!.titulo}>{porId.get(id)!.no}</ProtecaoBloco></div><b className="peca-nome">{porId.get(id)!.titulo}</b><AjusteDeEspaco /></div>)}</div>, slot)}
       {antes}
-      {!naDados && !naCentral && barra()}
+      {!naDados && !naCentral && !inicio && barra()}
       {(naDados || naCentral) && cheioMesa && <div className="org-barra">{navPaginas()}</div>}
       {!normal && slotPaginas && !cheio && createPortal(navPaginas(true), slotPaginas)}
-      {!normal && slotPaginas && slotCheia && !cheio && createPortal(botaoCheia(true), slotCheia)}
-      {foco && <div className="bk-foco-faixa">◎ Foco: só o que pede ação agora está na tela.<button type="button" onClick={() => mudarPainel((c) => ({ ...c, foco: undefined }))}>Sair do foco</button></div>}
-      {naCentral ? <div className="pagina-dados pagina-central">{central}</div> : naDados ? <div className="pagina-dados"><ProtecaoBloco titulo={paginaDados?.nome} chave={paginaDados?.id}>{paginaDados?.no}</ProtecaoBloco></div> : COLS.map((c) => (
+      {!normal && slotPaginas && slotCheia && !cheio && !inicio && createPortal(botaoCheia(true), slotCheia)}
+      {foco && !inicio && <div className="bk-foco-faixa">◎ Foco: só o que pede ação agora está na tela.<button type="button" onClick={() => mudarPainel((c) => ({ ...c, foco: undefined }))}>Sair do foco</button></div>}
+      {inicio ? inicio : naCentral ? <div className="pagina-dados pagina-central">{central}</div> : naDados ? <div className="pagina-dados"><ProtecaoBloco titulo={paginaDados?.nome} chave={paginaDados?.id}>{paginaDados?.no}</ProtecaoBloco></div> : COLS.map((c) => (
         <div key={c} className={'mesa-col mesa-' + c + (colClasse?.[c] ? ' ' + colClasse[c] : '') + (arr?.col === c && !arr.alvo ? ' alvo-col' : '')} data-col={c}>
           {c === 'meio' && quantos === 0 && <p className="dica pagina-vazia">Página {pagina} em branco. Segure um bloco em outra página e solte na borda “Página {pagina} →” ou “← Página {pagina}”.</p>}
           {colunas[c].filter(mostra).map((id) => {

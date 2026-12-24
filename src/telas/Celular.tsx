@@ -20,6 +20,8 @@ import './celular.css'
 type P = {
   eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void
   nomeOrg?: string; alertasTodas: boolean; verSaude: boolean
+  /** troca de layout da página principal (dono 24/12), sempre à vista */
+  botaoLayout?: ReactNode
 }
 type Cor = 'verm' | 'ouro' | 'azul'
 type Acao = { k: string; cor: Cor; titulo: string; sub: string; botao: string; botaoCor: 'verm' | 'azul' | 'cinza'; agir: () => void | Promise<void>; abrir: () => void; texto?: string; item?: Item }
@@ -36,7 +38,7 @@ export function useTelaCelular(): TelaCelular {
   return t
 }
 
-export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOrg, alertasTodas, verSaude }: P) {
+export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOrg, alertasTodas, verSaude, botaoLayout }: P) {
   const modelo = useTelaCelular()
   const ap = useAparencia()
   const chefe = ehChefe(eu.tipo) || Boolean(eu.dono)
@@ -99,6 +101,7 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
   const nomeChefe = chefe ? `${tituloChefe(eu)} ${primeiro(eu.nome)}` : primeiro(eu.nome)
   const cab = (
     <header className="cel-cab">
+      {botaoLayout && <span className="cel-layout">{botaoLayout}</span>}
       <small>{linhaCima}</small>
       <h1>{saud}, <span className="cel-nome">{nomeChefe}</span></h1>
     </header>

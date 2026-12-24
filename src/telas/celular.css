@@ -3,6 +3,7 @@
   --c-azul:linear-gradient(135deg,#2563eb,#4fb3f2); --c-verm:linear-gradient(135deg,#d93a3a,#f2706b); --c-ouro:#e3b341;
   margin:-12px -14px 0; padding:18px 16px 110px; min-height:calc(100vh - 140px); color:var(--c-txt);
   background:radial-gradient(120% 60% at 0 0,#16336b 0,transparent 60%),linear-gradient(180deg,#0a1a3a,#050b18 70%); font-family:inherit }
+.cel-cab .cel-layout { float:right; margin:0 0 6px 10px }
 .cel-cab small { color:var(--c-sub); font-size:15px }
 .cel-cab h1 { margin:4px 0 16px; font-size:28px; line-height:1.15; font-weight:800; color:#fff; letter-spacing:-.01em }
 .cel-nome { background:linear-gradient(90deg,#7cc4ff,#d9b56a); -webkit-background-clip:text; background-clip:text; color:transparent }

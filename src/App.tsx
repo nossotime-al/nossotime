@@ -56,9 +56,10 @@ import { ProtecaoTela, pedirMostrarAoSuporte } from './telas/ProtecaoTela'
 import './chamada/chamada.css'
 import { Prefeitura, Secretaria } from './telas/Prefeitura'
 import { Icone, unidadesDe } from './icones'
-import { emModoCheio, entrarCheia, sairCheia, useTelaCheia } from './lib/telaCheia'
+import { emModoCheio, marcarModoCheio, entrarCheia, sairCheia, useTelaCheia } from './lib/telaCheia'
 import { vaiSair, vaiVoltar } from './lib/paginaDado'
 import { useDispositivo } from './lib/bloqueio'
+import { useLayoutInicio } from './lib/layoutInicio'
 import { Sala } from './telas/Sala'
 import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
@@ -308,11 +309,19 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const veCentral = Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo)
   const centralNaTelaToda = veCentral && rota === 'painel' && arg === 'central' && !noCelularAgora
   const cobrancasNaTelaToda = veDados && rota === 'cobrancas'
-  const dadoNaTelaToda = centralNaTelaToda || (fontesDaqui.length > 0 && (rota === 'dados' || (rota === 'painel' && Number(arg) > 3 && !noCelularAgora))) || cobrancasNaTelaToda
+  // dono 24/12 0h42: "tela cheia viu, igual a central": a página 1 (Estrada, Origem, Um por vez) também ocupa a tela toda.
+  // As barras voltam no botão de menu dela; saindo da página 1, ela volta a abrir cheia. No celular a barra de baixo continua.
+  const layoutInicio = useLayoutInicio()
+  const naPagina1 = (!rota || rota === 'painel') && (!arg || arg === '1')
+  const [barrasNoInicio, setBarrasNoInicio] = useState(false)
+  useEffect(() => { if (!naPagina1) setBarrasNoInicio(false) }, [naPagina1])
+  const inicioCheio = naPagina1 && layoutInicio !== 'cartoes'
+  const inicioNaTelaToda = inicioCheio && !barrasNoInicio && !noCelularAgora
+  const dadoNaTelaToda = centralNaTelaToda || (fontesDaqui.length > 0 && (rota === 'dados' || (rota === 'painel' && Number(arg) > 3 && !noCelularAgora))) || cobrancasNaTelaToda || inicioNaTelaToda
   const veioDe = useRef('#painel')
   // #dados é a lista de todos os dados; #dados/{fonte} abre só o dado. Quem escolheu na lista volta para ela
   const pelaLista = useRef(false)
-  useEffect(() => { if (hash === '#dados') pelaLista.current = true; else if (rota !== 'dados') pelaLista.current = false; if (!dadoNaTelaToda) veioDe.current = ['novo', 'item'].includes(rota) ? '#painel' : hash }, [dadoNaTelaToda, rota, hash])
+  useEffect(() => { if (hash === '#dados') pelaLista.current = true; else if (rota !== 'dados') pelaLista.current = false; if (!dadoNaTelaToda || inicioNaTelaToda) veioDe.current = ['novo', 'item'].includes(rota) ? '#painel' : hash }, [dadoNaTelaToda, rota, hash])
   // dono 23/12: o Pente-fino também ("tô no painel, cliquei no pente fino, ela abre a tela toda por completo, igual ao dado público e à central")
   const cheiaDeVerdade = dadoNaTelaToda || (rota === 'pentefino' && veDados)
   // a tela toda mesmo: esconde também as barras do navegador e do computador (Esc devolve; no celular fica como está)
@@ -367,7 +376,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Central de monitoramento (dono 21/12): #painel/central, entre a página 3 e os dados
   else if (rota === 'painel' && arg === 'central') tela = <Painel key="pg-central" area={areaDados} pagina={PAGINA_CENTRAL} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
   else if (rota === 'painel2' || (rota === 'painel' && Number(arg) > 1)) tela = <Painel area={areaDados} key={'pg' + (rota === 'painel2' ? 2 : Number(arg))} pagina={rota === 'painel2' ? 2 : Math.min(3 + (paginasDados?.fontes.length ?? 0), Number(arg))} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
-  else tela = <Painel area={areaDados} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
+  else tela = <Painel area={areaDados} quadro={{ layout: layoutInicio, comBarras: barrasNoInicio, sino: <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />, menu: () => { if (noCelularAgora) return setMenuAberto(true); if (!barrasNoInicio) marcarModoCheio(false); setBarrasNoInicio(!barrasNoInicio) } }} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
   if (['caixa', 'reunioes', 'reuniao', 'item', 'chat', 'ajustes', 'adm', 'avisos', 'prefeitura', 'complementos', 'ranking', 'historico'].includes(rota)) tela = <Arrastavel key={rota} chave={'tela:' + rota}>{tela}</Arrastavel>
   // Telas que já têm o próprio botão de tela cheia: painel (páginas), Dados públicos e Todas as secretarias
   const qtdLixeira = useQtdLixeira()
@@ -392,7 +401,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   if (rota === 'pentefino' && veDados) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} nomeOrg={nomeOrg} eu={eu} /></ProtecaoBloco></>
   if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} eu={eu} area={areaDados} reunioes={reunioes} itens={itens} membros={membros} nomeOrg={nomeOrg} gabinete={gabinete || admNoTopo} todas={modoPrefeitura} /></>
   return (
-    <div className={'app' + (dadoNaTelaToda ? ' app-dado' : '')} data-lateral={dadoNaTelaToda ? undefined : lateral}>
+    <div className={'app' + (dadoNaTelaToda && !inicioNaTelaToda ? ' app-dado' : '') + (inicioCheio && noCelularAgora ? ' inicio-cel' : '')} data-lateral={dadoNaTelaToda ? undefined : lateral}>
       {protecao}
       <JanelaSenha />
       {!espelho && <AvisoVisualizei eu={eu} />}
@@ -404,7 +413,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <CamadaChamada />
       {/* só aparece se a tela do dado ainda não abriu ou falhou: nunca ficar preso sem Voltar nem Sair */}
-      {dadoNaTelaToda && (centralNaTelaToda
+      {dadoNaTelaToda && !inicioNaTelaToda && (centralNaTelaToda
         ? <button className="btn dado-saida" onClick={() => ir(veioDe.current.startsWith('#painel/central') ? '#painel' : veioDe.current)}><Icone n="voltar" t={18} />Voltar</button>
         : <button className="btn dado-saida" onClick={sairDoDado}><Icone n="fechar" t={18} />Sair</button>)}
       {!dadoNaTelaToda && <header className="topo">
@@ -458,10 +467,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           </div>
         )})()}
       <AvisoVersao />
-      {!dadoNaTelaToda && <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />}
+      {(!dadoNaTelaToda || inicioNaTelaToda) && <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />}
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
-      <main className={'conteudo' + (cheiaGeral ? ' conteudo-cheio' : '')}>{cheiaGeral && <button className="sair-cheia" onClick={telaCheia.sair} title="Sair da tela cheia" aria-label="Sair da tela cheia"><Icone n="tela-normal" t={19} /><span>Sair da tela cheia</span></button>}{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && !dadoNaTelaToda && <LembretePerfil eu={eu} ir={ir} />}<FaixaVoltaAnalise rota={rota} ir={ir} /><ProtecaoBloco tela chave={hash}>{tela}</ProtecaoBloco></main>
+      <main className={'conteudo' + (cheiaGeral ? ' conteudo-cheio' : '')}>{cheiaGeral && <button className="sair-cheia" onClick={telaCheia.sair} title="Sair da tela cheia" aria-label="Sair da tela cheia"><Icone n="tela-normal" t={19} /><span>Sair da tela cheia</span></button>}{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && !dadoNaTelaToda && !inicioCheio && <LembretePerfil eu={eu} ir={ir} />}<FaixaVoltaAnalise rota={rota} ir={ir} /><ProtecaoBloco tela chave={hash}>{tela}</ProtecaoBloco></main>
       {/* dono 23/12: "Na opção de celular, não quero esse botão de secretarias aí... e nenhum outro perfil". No celular a barra de baixo
           não tem Secretarias em perfil nenhum; as secretarias seguem no menu (☰). Tablet e computador ficam como estão. */}
       {!dadoNaTelaToda && <nav className={'dock' + (ehGabinetePrefeito(eu.tipo) && modoPrefeitura && !noCelularAgora ? ' seis' : '')}>
