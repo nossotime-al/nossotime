@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { get, onValue, ref } from 'firebase/database'
 import { db, noInst, ORG } from '../lib/firebase'
 import { indicesDe, modeloDe, respostaRuim, type ModeloFormulario, type Resposta } from '../lib/formulariosCatalogo'
+import { abrirFilme, filmeDoFormulario } from '../lib/filmeVistoria'
 import { BotaoRelatorio } from './Relatorio'
 import './outros-dados.css'
 
@@ -111,6 +112,7 @@ export function TimeEmCampoTela({ todas, form, ir, nomes }: { todas: boolean; fo
   const todos = useMemo(() => juntar(rs, mods, Date.now() - dias * 864e5), [rs, mods, dias])
   const blocos = form ? todos.filter((b) => b.f.id === form) : todos
   const linhas = blocos.flatMap((b) => b.rs.map((r) => ({ r, f: b.f, ruim: temProblema(b.f, r) }))).sort((a, b) => b.r.em - a.r.em)
+  const verFotos = (r: Linha) => abrirFilme({ titulo: 'Últimas visitas', filmes: linhas.slice(0, 60).map((x) => filmeDoFormulario(x.f, x.r, { org: x.r.org, sub: todas ? nomes[x.r.org] : '' })), chave: `${r.org}|${r.form}|${r.id}` })
   const pontos = linhas.map(({ r, f, ruim }) => ({ lat: r.entrada?.lat ?? r.lat ?? NaN, lng: r.entrada?.lng ?? r.lng ?? NaN, ruim, titulo: `${f.nome} · ${r.entrada?.endereco ?? r.endereco ?? ''}` })).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
   return (
     <div className="tela tc-tela">
@@ -138,7 +140,7 @@ export function TimeEmCampoTela({ todas, form, ir, nomes }: { todas: boolean; fo
         <div className="tc-lista">
           {linhas.slice(0, 60).map(({ r, f, ruim }) => (
             <div key={r.org + r.id} className={'tc-visita' + (ruim ? ' ruim' : '')} style={{ '--fc': f.cor } as CSSProperties}>
-              {r.entrada?.foto?.url ? <a href={r.entrada.foto.url} target="_blank" rel="noopener noreferrer"><img src={r.entrada.foto.url} alt={`Foto de entrada · ${f.nome}`} loading="lazy" /></a> : <span className="tc-semfoto" />}
+              {r.entrada?.foto?.url ? <a href={r.entrada.foto.url} title="Ver as fotos em tela cheia" onClick={(e) => { e.preventDefault(); verFotos(r) }}><img src={r.entrada.foto.url} alt={`Foto de entrada · ${f.nome}`} loading="lazy" /></a> : <span className="tc-semfoto" />}
               <span>
                 <b>{f.nome}</b>
                 <small>{quando(r.em)} · {r.por_nome ?? 'técnico'}{todas && nomes[r.org] ? ` · ${nomes[r.org]}` : ''}</small>

@@ -2822,5 +2822,21 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && /l\.filter\(minha\(d\)\)\.filter\(parada\)/.test(ob) && /paradas\.length && !deOutros \? ' ruim'/.test(ob) && /const pior = Math\.max\(0, \.\.\.avisos\.map\(\(a\) => a\.peso\), \.\.\.alertas\.map/.test(ch))
 }
 
+// 24/12 (dono): no Time em Campo, tocar em péssimas, regulares, boas ou no nome da unidade abre as fotos em tela cheia, com o ambiente
+// de cada foto, sem sair do Nosso Time. Vale para todas as vistorias do banco.
+{
+  const campo = ler('src/telas/banco/campo.tsx'), cartoes = ler('src/telas/banco/cartoes.tsx'), tela = ler('src/telas/CinemaVistoria.tsx')
+  trava('Ranking das unidades: péssimas, regulares, boas e o nome abrem as fotos', ['Péssima', 'Regular', 'Boa'].every((n) => campo.includes(`f: abrir('${n}')`)) && /f: \(\) => ver\('Ranking das unidades', l, \{ v \}\)/.test(campo) && (ler('src/App.tsx').match(/<CinemaVistoria \/>/g) ?? []).length === 2)
+  trava('Cartões do Time em Campo ganham as fotos sem mudar de cara', /x\.f && !acesa \? ' bk-calma'/.test(cartoes) && /\.bk-li\.bk-calma \{ opacity:\.55 \}/.test(ler('src/telas/banco/banco.css')) && /button:disabled \{ opacity:\.55/.test(ler('src/estilo.css')))
+  trava('Vistorias abrem dentro do Nosso Time, não no link do Time em Campo', !/timeemcampo\.site/.test(cartoes) && !/timeemcampo\.site/.test(ler('src/telas/InspecaoResumo.tsx')) && !/abrirCampo\('\/#relatorios'\)/.test(campo)
+    && ['Fixados', 'Sala', 'Folha'].every((t) => /l\.ver\b/.test(ler(`src/telas/${t}.tsx`))) && !/fora: OP \+ '#painel'/.test(ler('src/telas/Fixados.tsx') + ler('src/telas/Sala.tsx')))
+  const fonte = ['src/lib/notaVistoria.ts', 'src/lib/filmeVistoria.ts'].map((f) => stripTypeScriptTypes(ler(f)).replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '')).join('\n')
+  const f = tentar(() => new Function('indicesDe', 'respostaRuim', fonte + '\nreturn filmeDaVistoria')(() => [], () => false))
+  const r = f && tentar(() => f({ unit_id: 1, status: 'completed', inspected_on: '2026-12-24', rooms: [{ id: 'a', name: 'Recepção', situacao: 'Bom' }, { id: 'b', name: 'Banheiro', situacao: 'Péssimo' }, { id: 'c', name: 'Farmácia', situacao: 'Péssimo', descricao: 'Sem ar' }],
+    photos: [{ id: '1', room: 'a', drive: 'u1' }, { id: '2', room: 'b', drive: 'u2' }, { id: '3', room: 'b' }, { id: '4' }], chegada: { foto: { id: '5', drive: 'u5' } } }, { org: 'o', id: 'v', nome: 'U' }))
+  trava('Vistoria em tela cheia: todas as fotos, cada uma com o ambiente dela, do pior para o melhor', !!r && r.nota === 'Péssima' && r.fotos === 5 && r.cenas.map((c) => c.ambiente).join() === 'Chegada,Banheiro,Banheiro,Farmácia,Recepção,Foto geral da visita' && r.cenas[2].path === 'orgaos/o/inspecoes/v/b/3.jpg')
+  trava('Vistoria em tela cheia: o ambiente aparece em toda foto', /<h2>\{c\.ambiente\}<\/h2>/.test(tela) && /createPortal\(/.test(tela))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

@@ -22,9 +22,14 @@
 .bk-num span { font-size:11.5px; color:var(--suave) }
 .bk-num.verde b { color:var(--bk-verde) } .bk-num.verm b { color:var(--bk-verm) } .bk-num.ouro b { color:var(--bk-ouro) } .bk-num.azul b { color:var(--bk-azul) } .bk-num.laranja b { color:var(--bk-laranja) }
 
+/* os números, o semáforo e as barras que abrem as fotos das vistorias: a mesma cara de sempre, só respondem ao toque */
+:is(.bk-num, .bk-barras > div, .bk-semaf i, .bk-mapa i)[role=button] { cursor:pointer }
+:is(.bk-num, .bk-barras > div, .bk-semaf i)[role=button]:hover { filter:brightness(1.12) } :is(.bk-num, .bk-barras > div, .bk-semaf i, .bk-mapa i)[role=button]:focus-visible { outline:2px solid var(--acento); outline-offset:2px }
+
 .bk-lista { display:flex; flex-direction:column }
 .bk-li { display:flex; align-items:center; gap:9px; padding:7px 2px; border:0; border-bottom:1px solid var(--linha); background:none; color:inherit; text-align:left; font:inherit; width:100%; min-width:0; cursor:default }
 .bk-li:not(:disabled) { cursor:pointer } .bk-li:not(:disabled):hover { background:var(--chip) }
+.bk-li.bk-calma { opacity:.55 } /* abre as fotos, mas o cartão fica igual ao que era (dono 24/12: "os cartões não vão mudar") */
 .bk-li > i { width:4px; align-self:stretch; min-height:20px; border-radius:3px; background:var(--bk-azul); flex:none }
 .bk-li.verm > i { background:var(--bk-verm) } .bk-li.ouro > i { background:var(--bk-ouro) } .bk-li.verde > i { background:var(--bk-verde) } .bk-li.violeta > i { background:var(--bk-violeta) } .bk-li.laranja > i { background:var(--bk-laranja) }
 .bk-li > span { flex:1; min-width:0; display:flex; flex-direction:column }
