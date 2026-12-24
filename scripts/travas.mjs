@@ -2940,5 +2940,13 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && (app.match(/<FaixaVoltaAnalise rota=\{rota\}/g) ?? []).length === 2 && /useEffect\(chegouNoPente, \[\]\)/.test(pf) && /export const chegouNoPente/.test(va) && /'explica\.' \+ chave/.test(pf))
 }
 
+// 24/12 15h26 a 15h45: o cartão aberto do banco nasceu com a classe "ab", que os lembretes de Demandas já usavam, e cobriu a tela
+// Demandas inteira. As classes de abrir.css são só dele: nenhuma pode aparecer em outra tela.
+{
+  const css = ler('src/telas/banco/abrir.css').replace(/\/\*[\s\S]*?\*\//g, ''), minhas = [...new Set([...css.matchAll(/\.(abre?(?:-[a-z]+)?)\b/g)].map((x) => x[1]))]
+  const outras = ['Abertos', 'Caixa', 'CentralArvore', 'PedidosExternos', 'Prefeitura', 'Reunioes', 'Chat', 'Painel'].map((t) => { try { return ler(`src/telas/${t}.tsx`) } catch { return '' } }).join('\n')
+  trava('Demandas: o cartão aberto do banco não cobre a tela dos lembretes', minhas.length > 5 && minhas.every((c) => c.startsWith('abre')) && /className="abre no-estilo aberto"/.test(ler('src/telas/banco/Abrir.tsx')) && !minhas.some((c) => new RegExp(`className=[^>]*["' ]${c}["' ]`).test(outras)))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
