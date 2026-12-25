@@ -17,8 +17,8 @@ const tomDe = (el: HTMLElement): NumeroDaPagina['tom'] => {
   if (t === 'ruim' || t === 'bom' || t === 'atencao') return t
   return el.matches('.ruim, .pior') || el.querySelector('b.ruim, strong.ruim') ? 'ruim' : el.matches('.bom, .melhor') || el.querySelector('b.bom, strong.bom') ? 'bom' : selo(el)
 }
-/** O selo de melhor ou pior que a própria página já põe na linha ("+26% que em 2025"). */
-export const selo = (el: HTMLElement): NumeroDaPagina['tom'] => { const l = [...el.querySelectorAll<HTMLElement>('[class]')].filter((x) => !x.closest('.ld-aqui') && typeof x.className === 'string'), tem = (r: RegExp) => l.some((x) => r.test(x.className)); const r = tem(/(^|\s)(ruim|pior)(\s|$)/), b = tem(/(^|\s)(bom|melhor)(\s|$)/); return r && !b ? 'ruim' : b && !r ? 'bom' : '' }
+/** O selo de melhor ou pior que a própria página já põe na linha ("+26% que em 2025"). A bolinha da legenda ("0 concluídas") não é selo: pintava "1 parada" de verde. */
+export const selo = (el: HTMLElement): NumeroDaPagina['tom'] => { if (el.matches('.ruim, .pior')) return 'ruim'; if (el.matches('.bom, .melhor')) return 'bom'; const l = [...el.querySelectorAll<HTMLElement>('[class]')].filter((x) => !x.closest('.ld-aqui') && !x.matches('.ca-bola') && typeof x.className === 'string'), tem = (r: RegExp) => l.some((x) => r.test(x.className)); const r = tem(/(^|\s)(ruim|pior)(\s|$)/), b = tem(/(^|\s)(bom|melhor)(\s|$)/); return r && !b ? 'ruim' : b && !r ? 'bom' : '' }
 const visivel = (e: HTMLElement) => e.offsetParent !== null || e.getClientRects().length > 0
 
 /** O texto com número de letra maior, quando a página tem um número em destaque (maior que os do alto). */
@@ -79,7 +79,7 @@ export function numerosDaPagina(r: HTMLElement): NumeroDaPagina[] {
   }
   r.querySelectorAll<HTMLElement>('[class*="-kpis"] > div, .cc-kpis > span, .em-tres > *').forEach(linha)
   // cartões que abrem outra tela
-  r.querySelectorAll<HTMLElement>('.dp-cartao').forEach((e) => { const st = limpa(e.querySelector('.dp-cartao-st')?.textContent), num = st.match(NUMERO)?.[0]?.trim() || (st.length < 23 ? st.charAt(0).toUpperCase() + st.slice(1) : 'Ver'); por({ el: e, nome: limpa(e.querySelector('b')?.textContent), valor: num, detalhe: st, secao: limpa(e.closest('section')?.querySelector('h3')?.textContent), tom: /acima da média|subiu|abaixo/i.test(st) ? 'ruim' : '', seta: '', leva: true }) })
+  r.querySelectorAll<HTMLElement>('.dp-cartao').forEach((e) => { const frase = e.querySelector<HTMLElement>('.dp-cartao-st'), st = limpa(frase?.textContent), num = st.match(NUMERO)?.[0]?.trim() || (st.length < 23 ? st.charAt(0).toUpperCase() + st.slice(1) : 'Ver'); por({ el: e, nome: limpa(e.querySelector('b')?.textContent), valor: num, detalhe: st, secao: limpa(e.closest('section')?.querySelector('h3')?.textContent), tom: (frase?.dataset.cor ?? '') as NumeroDaPagina['tom'], seta: '', leva: true }) })
   // linhas que são botão (Segurança, Emprego, Obras): o nome é o primeiro negrito; o valor, o último texto com número
   r.querySelectorAll<HTMLElement>('button:not(.dp-cartao)').forEach((e) => {
     const x = linhaBotao(e); if (!x) return

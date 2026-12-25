@@ -18,7 +18,7 @@ const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZ
 export function statusImpostosComparados(d: ImpostosComparadosDados | null | undefined) {
   if (d === undefined) return 'carregando'
   if (!d || !d.meu) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
-  return d.posicao ? `${d.posicao}º de ${d.de} por habitante` : 'sem posição'
+  return d.posicao ? `${d.posicao}º de ${d.de} por habitante${d.media_regiao != null && d.meu.total_hab != null && d.meu.total_hab < d.media_regiao ? ', abaixo da média' : ''}` : 'sem posição'
 }
 
 export function PainelImpostosComparados({ d }: { d: ImpostosComparadosDados | null | undefined }) {

@@ -9,6 +9,7 @@
  * Dono 24/12 11h34: "o que tá bom, verde, o que tá ruim, vermelho... ainda tá tudo branco". Por isso a regra também lê o que a página já
  * escreve em volta do número: o selo de melhor ou pior, a lei ("a lei manda 25%"), a posição ("30ª de 102"), quanto mudou ("+26%",
  * "eram 200") e o assunto (morte, roubo e fome são ruins; cura, cobertura e emprego são bons).
+ * Dono 25/12 11h12: "o que tiver bom, verde. O que tiver regular, amarelo. O que tiver ruim, vermelho. E o que não se medir, fica branco mesmo".
  * Número que só informa (142 escolas, 957 mil habitantes) não é bom nem ruim e fica na cor do texto. Sem imports de execução: a trava roda direto.
  */
 import type { Curta, NumeroLido } from './leituraDado'
@@ -32,10 +33,10 @@ const OFICIAIS: { nome: RegExp; pct?: boolean; bom: number; ruim: number; cai?: 
   { nome: /^ivs\b(?! \/)/, bom: 0.3, ruim: 0.4, cai: true }, { nome: /^idhm\b/, bom: 0.7, ruim: 0.55 },
   { nome: /(vagas|lotacao|ocupacao).*(presidi|prisiona)|ocupadas nos presidios|^vagas ocupadas|^das vagas ocupadas|^(presidio|penitenciaria|cadeia)\b/, pct: true, bom: 100, ruim: 100, cai: true },
 ]
-const PROBLEMA = /\b(pendencias?|pendentes?|atrasad[oa]s?|vencid[oa]s?|paralisad[oa]s?|parad[oa]s?|irregular(es|idades?)?|inadimplentes?|inadimplencia|nao cumprid[oa]s?|reprovad[oa]s? nas contas)\b/
+const PROBLEMA = /\b(pendencias?|pendentes?|atrasad[oa]s?|vencid[oa]s?|paralisad[oa]s?|parad[oa]s?|impedid[oa]s?|irregular(es|idades?)?|inadimplentes?|inadimplencia|nao cumprid[oa]s?|reprovad[oa]s? nas contas)\b/
 
 /** Assunto em que mais é pior. A primeira lista vence as outras ("fora da cobertura", "sem coleta de lixo"). */
-const PIOR_JA = /\bfora d[aoe]s?\b|\babaixo d[aeo]\b|\bacima d[ao] (numero|limite|teto|capacidade)\b|\bsem (agua|esgoto|coleta|concurso|condenacao|banheiro|luz|energia|internet|vagas?|medico|atendimento|vacina|prenatal|pre-natal|creche|estudar|registro|saneamento|rede)\b|\bnao (receb|atend|alcan|cumpr|estuda|tem|tiveram)/
+const PIOR_JA = /\bfora d[aoe]s?\b|\babaixo d[aeo]\b|\bacima d[ao] (numero|limite|teto|capacidade)\b|\bsem (agua|esgoto|coleta|concurso|condenacao|banheiro|luz|energia|internet|vagas?|medico|atendimento|vacina|prenatal|pre-natal|creche|estudar|registro|saneamento|rede)\b|\bnao (receb|atend|alcan|cumpr|estuda|tem|tiveram)|\b(dava|dariam?|davam|podiam?|poderiam?) para evitar\b/
 const MELHOR_JA = /\bcurad[oa]s?\b|\bcumprid[oa]s\b|\bresolvid[oa]s\b|\besclarecid[oa]s\b|\bapreendid[oa]s\b|\bcom seguranca alimentar\b|\bcobert(ura|as?|os?)\b|\bevitad[oa]s\b|\b(erradicacao|reducao)\b|\brecuperad[oa]s\b/
 const PIOR = /\b(mortes?|obitos?|mortalidade|homicidios?|feminicidios?|assassinatos?|latrocinios?|estupros?|tentativas? de|roub(os?|adas?)|furt(os?|adas?)|suicidios?|desaparecid[oa]s|letalidade|violencias?|agress(ao|oes)|casos?|surtos?|epidemia|dengue|chikungunya|zika|covid|sifilis|tuberculose|hanseniase|fome|inseguranca (leve|moderada|grave|alimentar)|(extrema )?pobreza|miseria|desemprego|desocupacao|desocupad[oa]s|subutilizacao|informalidade|demiss(ao|oes)|desligamentos|analfabet\w*|abandono|reprovacao|evasao|distorcao|desnutricao|baixo peso|magreza|obesidade|fumantes|sedentari\w*|prematur[oa]s|precari[oa]s?|improvisad[oa]s?|cortico|adensamento|improprios?|coliformes|turbidez|lixao|queimadas?|focos|desmatamento|desmata\w*|nativa perdida|acidentes?|feridos|flagrados|sancoes|sancionad[oa]s|punid[oa]s|deficit|divida|descontad[oa]s?|cortad[oa]s?|estiagem|seca|derrubad[oa]s?|perdid[oa]s|vencem|denuncias?|violac(ao|oes)|reclamacoes|por quarto|trabalho infantil|evitaveis|vulneraveis|em risco|area de risco|perdas?)\b/
 const MELHOR = /\b(saldo|empregos?|admiss(ao|oes)|exporta\w*|producao|lavouras?|passageiros|aeroporto|turismo|voos|carga|royalties|receitas?|arrecada\w*|impostos|repasses?|recebid[oa]s?|transferencias|investimentos?|renda|salario|pib|matriculas|tempo integral|aprovacao|alfabetiza\w*|ideb|nota|coleta|recicla\w*|agua (encanada|tratada)|esgoto (coletado|tratado)|fibra|acessos|vacinad[oa]s|doses|leitos|medicos|equipes|transparencia|consultas|abertas|turistas|cisternas|creches?|aplicad[oa]s?)\b/
@@ -80,17 +81,21 @@ export function tomDoNumero(n: NumeroParaCor): Tom {
   if (/\b(excelencia|boa gestao)\b/.test(nome)) return 'bom'
   if (/\b(critic[oa]|pessim[oa]|em dificuldade|muito baix[oa])\b/.test(nome)) return 'ruim'
   if (v == null || TEMPO.test(nome) || HISTORICO.test(semAcento(n.assunto ?? '').split('|')[0])) return ''
-  // posição: "30ª de 102 cidades". Nas melhores é bom, nas piores é ruim; no meio só informa. Lista de "mais casos" vale ao contrário
+  // posição: "30ª de 102 cidades". Nas melhores é bom, nas piores é ruim; no meio é regular (dono 25/12 11h12: "o que tiver regular, amarelo"). Lista de "mais casos" vale ao contrário
   const lugar = `${semAcento(n.valor)} ${nome}`.match(/^\D{0,3}(\d[\d.]*)\s?[ªºa°]?\s+(?:lugar )?(?:entre |de |das |dos )+(\d[\d.]*)\s+(cidades|capitais|estados|municipios|governos|prefeituras)/)
   if (/[ªº]/.test(n.valor)) {
     const p = lugar && primeiro(lugar[1]), de = lugar && primeiro(lugar[2])
     if (!p || !de || de < 4 || /\b(mais|maior(es)?)\b/.test(nome) && rumoDoAssunto(nome) !== 'cai') return ''
     const bem = p <= de / 3, mal = p > (de * 2) / 3
-    return rumoDoAssunto(nome) === 'cai' && /\b(mais|maior(es)?|pior(es)?)\b/.test(nome) ? (bem ? 'ruim' : mal ? 'bom' : '') : bem ? 'bom' : mal ? 'ruim' : ''
+    return rumoDoAssunto(nome) === 'cai' && /\b(mais|maior(es)?|pior(es)?)\b/.test(nome) ? (bem ? 'ruim' : mal ? 'bom' : 'atencao') : bem ? 'bom' : mal ? 'ruim' : 'atencao'
   }
   // nota de cada objetivo do IDSC, de 0 a 100: a fonte chama de alto a partir de 60 e de baixo antes de 50
   if (/desenvolvimento sustentavel|\bidsc\b/.test(semAcento(n.assunto ?? '')) && /^\d{1,2}\. /.test(nome)) return v >= 60 ? 'bom' : v < 50 ? 'ruim' : 'atencao'
-  const proprio = lido?.bom ?? rumoDoAssunto(n.nome)
+  // "102 de 102 cidades com nota boa": a parte que tem nota boa
+  const parte = /\bnota boa\b/.test(nome) ? n.valor.match(/^([\d.]+) de ([\d.]+)$/) : null, todas = parte && primeiro(parte[2])
+  if (parte && todas) return tomDoPrazo((v / todas) * 100)
+  // "8,8% de todas as 180.929": o nome não diz do que se fala; quem diz é o título da página
+  const proprio = lido?.bom ?? (rumoDoAssunto(n.nome) || (/^d[aeo]s? (todas?|todos?|total|internacoes)\b/.test(nome) ? rumoDoAssunto((n.assunto ?? '').split('|').find(Boolean) ?? '') : ''))
   // o próprio número já é a mudança: "contra 2024: -11,4%", "+660 empregos"
   const sinal = n.valor.trim().match(/^(?:R\$|US\$)?\s?([+\-−])/)
   if (sinal) { const r = proprio || rumoDoAssunto(n.assunto ?? ''); return !r || v === 0 ? '' : (sinal[1] === '+') === (r === 'sobe') ? 'bom' : 'ruim' }
@@ -104,3 +109,29 @@ export function tomDoNumero(n: NumeroParaCor): Tom {
 }
 /** Comandos no prazo: 90% ou mais é bom; menos de 70% é ruim. */
 export const tomDoPrazo = (pct: number): Exclude<Tom, ''> => (pct >= 90 ? 'bom' : pct >= 70 ? 'atencao' : 'ruim')
+
+/** O número escrito na frase curta do cartão: "8,8% das internações", "+660 vagas", "102 de 102 cidades com nota boa". */
+export const numeroDoStatus = (st: string) => st.match(/(?:[+\-−]\s?)?(?:R\$\s?|US\$\s?)?-?\d[\d.]*(?:,\d+)?(?: de \d[\d.]*)?(?:%|\s(?:mil|mi|bi)\b)?/)?.[0] ?? ''
+/** a leitura concluiu olhando o próprio número (meta, limite, piora), e não a posição entre os outros */
+const doProprio = (l?: LidoDoCartao | null) => Boolean(l && ((l.situacao && l.situacao !== 'neutro') || (l.curta && l.curta.tom !== 'neutro')))
+type LidoDoCartao = NonNullable<NumeroParaCor['lido']> & Partial<Pick<NumeroLido, 'nome'>>
+/**
+ * A cor do cartão ANTES do toque (dono 25/12 11h05: "só tá aparecendo vermelho depois que clica. Antes, o que tiver ruim tem que aparecer
+ * também"). O cartão mostra só um número e uma frase curta; a regra é a mesma de dentro da página, com a mesma leitura do dado.
+ */
+export function tomDoCartao(c: { nome: string; status: string; lido?: LidoDoCartao | null }): Tom {
+  const st = semAcento(c.status), valor = numeroDoStatus(c.status), { lido } = c
+  if (/^(aguardando|carregando|a busca falhou|em breve)/.test(st)) return ''
+  if (/(acima|fora) da media|\bem queda\b|\bsubiu\b|\babaixo\b|\bnota (regular|suficiente|ruim)\b|^fora d|^seca (grave|extrema|excepcional)/.test(st)) return 'ruim'
+  if (/^(sem alerta|dentro da media|liberado|sem seca|nenhum aviso|todas na meta)\b|\bcumpre a lei\b|\bnota (bom|boa|otim[oa]) ·/.test(st)) return 'bom'
+  // prazo chegando e aviso em vigor pedem atenção, ainda não são problema
+  if (/^seca (fraca|moderada)|\bem ate 90 dias\b|\bavisos? em vigor\b|\bvence logo\b/.test(st)) return 'atencao'
+  // o ano sozinho ("SAEB 2023") não é número de gestão
+  if (!valor || /^(19|20)\d\d$/.test(valor.trim())) return ''
+  const base = { valor, texto: c.status, assunto: `|${c.nome}` }, escrito = `${c.nome}: ${c.status.replace(valor, ' ')}`
+  // a leitura que não conclui ("Famílias no Cadastro Único") deixa a frase do cartão dizer ("em pobreza", "excelência")
+  const tom = tomDoNumero({ ...base, nome: lido?.nome ?? escrito, lido }) || (lido ? tomDoNumero({ ...base, nome: escrito }) : '')
+  // "nota 61,96, 25ª de 27 capitais": quem diz se é bom ou ruim é a posição
+  const p = c.status.match(/(\d[\d.]*[ªº]) (de \d[\d.]*)/), lugar = p && lido?.bom !== 'cai' ? tomDoNumero({ nome: `${p[2]} cidades`, valor: p[1] }) : ''
+  return tom && doProprio(lido) ? tom : lugar || tom
+}

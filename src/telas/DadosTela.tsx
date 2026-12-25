@@ -2,7 +2,7 @@ import { Ajuda } from './Ajuda'
 import { VerTodos } from '../lib/verTodos'
 import { refLido, temCentral } from '../lib/central'
 import { foraDaGestao } from '../lib/daGestao'
-import { tomDoNumero } from '../lib/tomDoNumero'
+import { numeroDoStatus, tomDoCartao, tomDoNumero } from '../lib/tomDoNumero'
 import { numerosDaPagina, type NumeroDaPagina } from '../lib/numerosDaPagina'
 import { LevarParaCentral, type PreMeta } from './LevarParaCentral'
 import { numBR } from '../lib/numero'
@@ -17,7 +17,7 @@ import { BotaoVigiar, type Vigia } from './NaCentral'
 import { entrarCheia } from '../lib/telaCheia'
 import { ordenarDados } from '../lib/ordemDados'
 import { saudeParaReabrir } from '../lib/voltaAnalise'
-import { esquecerPedido, lerNumero, numeroPedido, useLeitura, useLeituras, useResumo, valorDe, type ItemResumo } from '../lib/leituraDado'
+import { acharDoCartao, esquecerPedido, lerNumero, numeroPedido, useLeitura, useLeituras, useResumo, valorDe, type ItemResumo, type Leitura } from '../lib/leituraDado'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
@@ -522,7 +522,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     if (id === 'datasus' && sn?.acima?.length) return `${sn.acima.join(', ')} acima da média`
     if (id === 'datasus') return cn ? `${cn.valor} unidades${lt ? ` · ${numBR(lt.valor)} leitos` : ''}` : 'aguardando coleta'
     if (id === 'datasus2') { const b = statusRaiox('rx_bebes', rx); return b !== 'aguardando coleta' ? b : nv ? 'mulheres, crianças e doenças' : 'aguardando coleta' }
-    if (id === 'assistencia') return cu?.ultimo ? (cu.ultimo.familias ? `${numBR(cu.ultimo.familias)} famílias no CadÚnico` : `${numBR(cu.ultimo.bolsa_familias)} no Bolsa Família`) : 'aguardando coleta'
+    if (id === 'assistencia') return cu?.ultimo ? (cu.ultimo.familias ? `${numBR(cu.ultimo.familias)} famílias ${cu.ultimo.medida === 'pessoas' ? 'em pobreza ' : ''}no CadÚnico` : `${numBR(cu.ultimo.bolsa_familias)} no Bolsa Família`) : 'aguardando coleta'
     if (id === 'repasses') {
       if (!rp) return 'aguardando coleta'
       const a = rp.por_ano?.[String(rp.anos?.[0])]
@@ -632,15 +632,24 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const statusSaude = (k: string): string => {
     const aguarda = 'aguardando coleta'
     if (RAIOX_IDS.has(k)) return statusRaiox(k, rx)
-    if (k === 'sinan') return sn === undefined ? aguarda : sn?.acima?.length ? `${sn.acima.join(', ')} acima da média` : 'sem alerta'
-    if (k === 'pni') return pn === undefined ? aguarda : 'cobertura de vacinas'
-    if (k === 'sih') return sh === undefined ? aguarda : sh?.causas_acima?.length ? `${sh.causas_acima.length} causas acima da média` : 'sem alerta'
-    if (k === 'sia') return sa === undefined ? aguarda : sa?.fora_da_media?.length ? sa.fora_da_media[0] : 'dentro da média'
-    if (k === 'sisvan') return sv === undefined ? aguarda : sv?.desnutricao_infantil_subiu ? 'Desnutrição infantil subiu' : 'sem alerta'
+    if (k === 'sinan') return !sn?.doencas ? aguarda : sn?.acima?.length ? `${sn.acima.join(', ')} acima da média` : 'sem alerta'
+    if (k === 'pni') { const v = Object.values(pn?.cobertura ?? {}).filter((x) => x.cobertura != null), n = v.filter((x) => x.abaixo).length; return !pn ? aguarda : !v.length ? 'cobertura de vacinas' : n ? `${n} de ${v.length} vacinas abaixo da meta` : 'todas na meta' }
+    if (k === 'sih') return !sh?.ultimo ? aguarda : sh?.causas_acima?.length ? `${sh.causas_acima.length} causas acima da média` : 'sem alerta'
+    if (k === 'sia') return !sa?.coletado_em ? aguarda : sa?.fora_da_media?.length ? sa.fora_da_media[0] : 'dentro da média'
+    if (k === 'sisvan') return !sv?.coletado_em ? aguarda : sv?.desnutricao_infantil_subiu ? 'Desnutrição infantil subiu' : 'sem alerta'
     if (k === 'cnes') return cn ? `${cn.valor} unidades` : aguarda
     if (k === 'leitos') return lt ? `${numBR(lt.valor)} leitos` : aguarda
-    const dados = { sim: so, sinasc: nv, siscan: sc2 }[k]
-    return dados === undefined ? aguarda : 'dados coletados'
+    // null é fonte sem dado: não pode aparecer como "sem alerta", em verde
+    const [dados, fora, um, varios] = k === 'sim' ? [so, so?.causas_acima, 'causa acima da média', 'causas acima da média'] : k === 'sinasc' ? [nv, nv?.fora_da_media, 'número fora da média', 'números fora da média'] : k === 'siscan' ? [sc2, sc2?.caiu, 'exame em queda', 'exames em queda'] : [null, undefined, '', '']
+    return !dados?.coletado_em ? aguarda : fora?.length ? `${fora.length} ${fora.length === 1 ? um : varios}` : 'sem alerta'
+  }
+  // dono 25/12: o cartão já mostra a cor antes do toque, com a mesma leitura que a página dele usa por dentro
+  const cartoesAqui = saude && !itemSaude && !lista ? ASSUNTOS_SAUDE.filter((a) => a.pagina === atual).flatMap((a) => a.cartoes) : []
+  const leiturasDosCartoes = useLeituras(lista ? FONTES.filter((f) => !('breve' in f) && vePara(f, area)).map((f) => f.id) : cartoesAqui.map(([k]) => 'datasus_' + k))
+  const tomNaFrente = (nome: string, status: string, l?: Leitura | null) => (foraDaGestao({ nome }, lugar) ? '' as const : tomDoCartao({ nome, status, lido: acharDoCartao(l, nome, status, numeroDoStatus(status)) }))
+  const tomSaude = (k: string, nome: string) => {
+    const status = statusSaude(k)
+    return tomNaFrente(nome, status, leiturasDosCartoes['datasus_' + k])
   }
   // dono 23/12: o que abre no toque, a cobrança e a pergunta usam o mesmo nome de quadro da análise do time
   const quadroLido = saude && itemSaude ? 'datasus_' + itemSaude : atual
@@ -661,13 +670,18 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const resumo = useResumo(area), precisa = useMemo(() => (lista ? (resumo ?? []).filter((i) => FONTES.some((f) => f.id === i.pagina && vePara(f, area))).slice(0, 8) : []), [lista, resumo, area])
   const leiturasLista = useLeituras(precisa.map((i) => i.quadro))
   // só acende o que é da gestão de quem está vendo (dono 24/12 9h48)
-  const tomDaTela = (n: NumeroDaPagina, lido: ReturnType<typeof lidoDe>) => (valorDe(n.el)?.dataset.cor === 'fora' || foraDaGestao({ nome: n.nome, secao: n.secao }, lugar) ? '' as const : tomDoNumero({ nome: n.nome, valor: n.valor, escrito: n.tom, lido, texto: n.el.textContent ?? '', assunto: `${n.secao}|${nomeSaude || nomeFonte}` }))
+  const tomDaTela = (n: NumeroDaPagina, lido: ReturnType<typeof lidoDe>) => (n.leva ? n.tom : valorDe(n.el)?.dataset.cor === 'fora' || foraDaGestao({ nome: n.nome, secao: n.secao }, lugar) ? '' as const : tomDoNumero({ nome: n.nome, valor: n.valor, escrito: n.tom, lido, texto: n.el.textContent ?? '', assunto: `${n.secao}|${nomeSaude || nomeFonte}` }))
   const numeroDe = (st: string) => st.match(/(?:R\$\s?|US\$\s?)?-?\d[\d.]*(?:,\d+)?(?:%|\s(?:mil|mi|bi)\b)?/)?.[0] ?? ''
+  // a cor de cada dado na lista: o que "Precisa de você hoje" já concluiu sobre o mesmo número, ou a regra de sempre
+  const tomDaFonte = (id: string, nome: string, st: string) => {
+    const v = lerNumero(numeroDe(st)), r = v == null ? undefined : (resumo ?? []).find((i) => i.quadro === id && lerNumero(i.mostra) === v)
+    return r && r.tom !== 'neutro' ? r.tom : tomNaFrente(nome, st, leiturasDosCartoes[id])
+  }
   // sem número nenhum coletado, Números mostra o que precisa da pessoa, e não a tela do estilo antigo
   const todosEmCena = !precisa.length || (layout === 'numeros' && fontesDaLista.some((f) => f.id !== 'metas' && !('breve' in f) && numeroDe(statusDe(f.id))))
   const itensCena: ItemCena[] = lista
     ? resumo === undefined ? [] : todosEmCena
-      ? fontesDaLista.filter((f) => f.id !== 'metas' && !('breve' in f)).map((f) => { const st = statusDe(f.id), v = numeroDe(st); return { k: 'f:' + f.id, nome: f.nome, valor: v, detalhe: st, tom: tomDoNumero({ nome: `${f.nome}: ${st.replace(v, ' ')}`, valor: v, texto: st, assunto: `|${f.nome}` }), seta: '', acao: 'Abrir este dado' } as ItemCena }).filter((i) => i.valor)
+      ? fontesDaLista.filter((f) => f.id !== 'metas' && !('breve' in f)).map((f) => { const st = statusDe(f.id), v = numeroDe(st); return { k: 'f:' + f.id, nome: f.nome, valor: v, detalhe: st, tom: tomDaFonte(f.id, f.nome, st), seta: '', acao: 'Abrir este dado' } as ItemCena }).filter((i) => i.valor)
       : precisa.map((i) => ({ k: 'p:' + i.quadro, nome: i.nome, valor: i.mostra, detalhe: i.forte, tom: i.tom === 'neutro' ? '' : i.tom, seta: i.seta ?? '', lido: leiturasLista[i.quadro]?.numeros?.find((x) => x.id === i.id), acao: 'Ver este número' }))
     : (escritos ?? []).map((n) => { const x = lidoDe(leitura, n); return { ...n, tom: tomDaTela(n, x), lido: x, acao: n.leva ? 'Abrir' : 'Entender e cobrar' } })
   // página sem número escrito (só texto ou ainda sem coleta) abre como sempre foi
@@ -712,16 +726,16 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const quantos = (x: string) => fontesDaLista.filter((f) => 'assunto' in f && f.assunto === x).length
   const grade = <div className={emCena ? 'ed-dados' + (daFolha.length > 24 ? ' muitos' : '') : 'dp-grade'}>
     {daFolha.map((f) => {
-      const breve = 'breve' in f, nome = f.id === 'metas' ? (lugar?.tipo === 'estado' ? 'Metas do Governo' : 'Metas da Prefeitura') : f.nome, st = statusDe(f.id)
+      const breve = 'breve' in f, nome = f.id === 'metas' ? (lugar?.tipo === 'estado' ? 'Metas do Governo' : 'Metas da Prefeitura') : f.nome, st = statusDe(f.id), cor = (breve ? '' : tomDaFonte(f.id, f.nome, st)) || undefined
       if (emCena) return (
         <button key={f.id} className="ed-d" disabled={breve} title={nome} onClick={() => ir('#dados/' + f.id)}>
-          <strong>{numeroDe(st) || <Icone n={f.icone} t={26} />}</strong><b>{nome}</b><small>{st}</small>
+          <strong data-cor={cor}>{numeroDe(st) || <Icone n={f.icone} t={26} />}</strong><b>{nome}</b><small data-cor={numeroDe(st) ? undefined : cor}>{st}</small>
         </button>
       )
       return (
         <button key={f.id} className={'dp-quadro' + (breve ? ' off' : '')} disabled={breve} onClick={() => ir('#dados/' + f.id)}>
           <Icone n={f.icone} t={22} />
-          <span><b>{nome}</b><small>{st}</small></span>
+          <span><b>{nome}</b><small data-cor={cor}>{st}</small></span>
         </button>
       )
     })}
@@ -775,7 +789,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
               <button key={k} className="dp-cartao" onClick={() => setItemSaude(k)}>
                 <span className="dp-cartao-topo"><Icone n="saude" t={20} /><small>{sigla}</small></span>
                 <b>{nome}</b>
-                <span className="dp-cartao-st">{statusSaude(k)}</span>
+                <span className="dp-cartao-st" data-cor={tomSaude(k, nome) || undefined}>{statusSaude(k)}</span>
               </button>
             ))}
           </div>

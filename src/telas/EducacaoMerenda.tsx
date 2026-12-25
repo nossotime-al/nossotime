@@ -154,7 +154,7 @@ export function statusEducMerenda(d: EducacaoGasto | null | undefined) {
   if (!d || (!d.educacao && !d.merenda)) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
   const anos = d.educacao?.anos ?? []
   const m = anos[anos.length - 1]?.mde
-  if (m?.aplicado != null) return `${pct(m.aplicado)} na educação${cumpre(m) ? '' : ' · abaixo dos 25%'}`
+  if (m?.aplicado != null) return `${pct(m.aplicado)} na educação${cumpre(m) ? ' · cumpre a lei' : ' · abaixo dos 25%'}`
   const at = d.educacao?.atual?.mde
   if (at?.aplicado != null) return `${pct(at.aplicado)} na educação até agora`
   return d.merenda ? `merenda ${reais(d.merenda.total)} em 12 meses` : 'aguardando coleta'
