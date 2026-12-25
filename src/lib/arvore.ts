@@ -61,8 +61,10 @@ export const diasSemNovidade = (x: NoRitmo, agora = Date.now()) => Math.max(0, M
 /** Fase onde o projeto está: a primeira com etapa por fazer. */
 export const faseAtual = (x: NoRitmo) => listaCartoes(x.i.etapas).find((c) => c.etapas.some((e) => !e.feito))
 export function porQue(x: ProjetoG, agora = Date.now()): { causa: string; seNada: string; e: Estado } {
-  const s = situacaoProjeto(x, agora), parado = diasSemNovidade(x, agora), fase = faseAtual(x)
+  const s = situacaoProjeto(x, agora), parado = diasSemNovidade(x, agora), f = faseAtual(x), fase = f?.titulo === 'Etapas' ? undefined : f // etapas postas pela equipe, sem dividir em fases
   if (s.t === 'Entregue') return { causa: 'Todas as etapas foram entregues.', seNada: '', e: 'bom' }
+  // dono 25/12: o projeto nasce vazio e a equipe monta as etapas
+  if (!listaCartoes(x.i.etapas).some((c) => c.etapas.length) && !x.l.feito && s.e === 'bom') return { causa: 'A equipe ainda vai montar as etapas.', seNada: '', e: 'bom' }
   const onde = fase ? `Está na fase "${fase.titulo}"` : ''
   const causa = parado > 7 ? `${fase ? `Parou na fase "${fase.titulo}"` : 'Está parado'} e ninguém atualiza há ${dias(parado)}.`
     : s.e === 'bom' ? `${onde || 'Está andando'} e segue no ritmo.`

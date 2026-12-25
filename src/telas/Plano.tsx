@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icone } from '../icones'
-import { criarItem, criarReuniao, gerarEtapas, montarPlano } from '../lib/dados'
+import { criarItem, criarReuniao, montarPlano } from '../lib/dados'
 import { aprovarPlano, arquivarPlano, guardarMetaNova, mudarMeta, novoPid, type Plano as TPlano, type ProgramaProposto, type ProjetoProposto } from '../lib/plano'
 import { alvoDe, datasAte, fraseDaMeta, mostrar, noMes, type MetaDoPlano, type Numero } from '../lib/metaCentral'
 import { listaCartoes, type CartaoEtapas } from '../lib/etapas'
@@ -33,7 +33,6 @@ const doDia = (d: string) => new Date(d + 'T18:00:00').getTime()
 const dataCurta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '')
 const quando = (t: number) => new Date(t).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }).replace(/\./g, '')
 const lerNumero = (t: string) => { const v = Number(t.trim().replace(/\s|R\$|%/g, '').replace(/\./g, '').replace(',', '.')); return t.trim() && Number.isFinite(v) ? v : null }
-const FASES_OBRA = ['Projeto e licitação', 'Fundação e estrutura', 'Instalações', 'Acabamento', 'Entrega']
 const PASSOS = ['A meta', 'O que vamos fazer', 'Quem cuida', 'Reuniões'] as const
 type Fonte = MetaDoPlano['de']
 const FONTES: { k: Fonte; n: string; t: string; s: string }[] = [
@@ -130,27 +129,26 @@ function PassoMeta({ area, numeros: publicos, paginas, doApp, pre, guardar, ocup
 }
 
 /* ------------------------------------------------------------------ 2. o que vamos fazer */
-type Rascunho = ProjetoProposto & { id: number; grupo: string; setor?: string; /** as fases que a obra tinha antes da sugestão */ fasesAntes?: Record<string, CartaoEtapas> }
+type Rascunho = ProjetoProposto & { id: number; grupo: string; setor?: string; }
 let conta = 0
-const fasesVazias = (nomes: string[]): Record<string, CartaoEtapas> => Object.fromEntries(nomes.map((t, k) => ['c' + k, { titulo: t, ordem: k, etapas: { e0: { texto: `Concluir: ${t.toLowerCase()}`, ordem: 0 } } }]))
-const deProposta = (l: ProgramaProposto[]): Rascunho[] => l.flatMap((g) => g.projetos.map((j) => ({ ...j, veio: 'sugestao' as const, setor: j.responsavel, grupo: g.nome, id: ++conta })))
+const deProposta = (l: ProgramaProposto[]): Rascunho[] => l.flatMap((g) => g.projetos.map((j) => ({ ...j, /* dono 25/12: "não tem que estar pronto": a sugestão não traz etapas; a equipe monta */ cartoes: {}, veio: 'sugestao' as const, setor: j.responsavel, grupo: g.nome, id: ++conta })))
 /** A obra da meta, já com o que a pessoa disse nela (nome, lugar, dinheiro e prazo). */
-const daObra = (p: TPlano): Rascunho => ({ id: ++conta, veio: 'equipe', titulo: p.meta!.nome, grupo: 'Obra', inicio: Date.now(), fim: p.prazo, cartoes: fasesVazias(FASES_OBRA), formato: 'obra', local: p.meta!.local, orcamento: p.meta!.dinheiro })
-/** Dono 24/12 9h55: "o cartão tem que entender que já é uma obra". A sugestão da própria obra entra no cartão dela (só as fases); o resto vira projeto ao lado. */
+const daObra = (p: TPlano): Rascunho => ({ id: ++conta, veio: 'equipe', titulo: p.meta!.nome, grupo: 'Obra', inicio: Date.now(), fim: p.prazo, cartoes: {}, formato: 'obra', local: p.meta!.local, orcamento: p.meta!.dinheiro })
+/** Dono 24/12 9h55: "o cartão tem que entender que já é uma obra". A sugestão da própria obra entra no cartão dela (o porquê e o setor); o resto vira projeto ao lado. */
 const juntarSugestoes = (a: Rascunho[], sug: Rascunho[], p?: TPlano): Rascunho[] => {
   if (p?.meta?.de !== 'obra') return [...a, ...sug]
   const s = sug.find((x) => x.formato === 'obra'), base = a.length ? a : Object.keys(p.programas ?? {}).length ? [] : [daObra(p)], alvo = base.find((x) => x.formato === 'obra')
-  return [...(s && alvo ? base.map((x) => (x.id === alvo.id ? { ...x, cartoes: s.cartoes, setor: s.setor, por_que: s.por_que, fasesAntes: x.cartoes } : x)) : base), ...sug.filter((x) => x !== s).map((x) => ({ ...x, grupo: 'Obra' }))]
+  return [...(s && alvo ? base.map((x) => (x.id === alvo.id ? { ...x, setor: s.setor, por_que: s.por_que } : x)) : base), ...sug.filter((x) => x !== s).map((x) => ({ ...x, grupo: 'Obra' }))]
 }
-const emGrupos = (l: Rascunho[]): ProgramaProposto[] => [...new Set(l.map((x) => x.grupo.trim() || 'Projetos'))].map((nome) => ({ nome, projetos: l.filter((x) => (x.grupo.trim() || 'Projetos') === nome).map(({ id: _i, grupo: _g, setor, fasesAntes: _f, ...j }) => ({ ...j, responsavel: setor, titulo: j.titulo.trim() || 'Projeto' })) }))
+const emGrupos = (l: Rascunho[]): ProgramaProposto[] => [...new Set(l.map((x) => x.grupo.trim() || 'Projetos'))].map((nome) => ({ nome, projetos: l.filter((x) => (x.grupo.trim() || 'Projetos') === nome).map(({ id: _i, grupo: _g, setor, ...j }) => ({ ...j, responsavel: setor, titulo: j.titulo.trim() || 'Projeto' })) }))
 const ordenados = (l: Rascunho[]) => { const g = [...new Set(l.map((x) => x.grupo.trim() || 'Projetos'))]; return g.flatMap((n) => l.filter((x) => (x.grupo.trim() || 'Projetos') === n)) }
 
 function EtapasDoProjeto({ x, mudar, fechar }: { x: Rascunho; mudar: (c: Record<string, CartaoEtapas>) => void; fechar: () => void }) {
-  const [l, setL] = useState(() => listaCartoes({ cartoes: x.cartoes }).map((c) => ({ t: c.titulo, e: c.etapas.map((y) => y.texto).join('\n') })))
-  const guardar = () => { mudar(Object.fromEntries(l.filter((f) => f.t.trim()).map((f, k) => ['c' + k, { titulo: f.t.trim().slice(0, 60), ordem: k, etapas: Object.fromEntries((f.e.split('\n').map((y) => y.trim()).filter(Boolean).slice(0, 12).concat(f.e.trim() ? [] : [`Concluir: ${f.t.trim().toLowerCase()}`])).map((y, i) => ['e' + i, { texto: y.slice(0, 160), ordem: i }])) }]))); fechar() }
+  const [l, setL] = useState(() => { const c = listaCartoes({ cartoes: x.cartoes }); return c.length ? c.map((y) => ({ t: y.titulo, e: y.etapas.map((z) => z.texto).join('\n') })) : [{ t: 'Etapas', e: '' }] })
+  const guardar = () => { mudar(Object.fromEntries(l.filter((f) => f.e.trim()).map((f, k) => ['c' + k, { titulo: (f.t.trim() || 'Etapas').slice(0, 60), ordem: k, etapas: Object.fromEntries((f.e.split('\n').map((y) => y.trim()).filter(Boolean).slice(0, 12)).map((y, i) => ['e' + i, { texto: y.slice(0, 160), ordem: i }])) }]))); fechar() }
   return (
     <JanelaCentral titulo={`Etapas de ${x.titulo || 'este projeto'}`} fechar={fechar}>
-      <p className="gs-mut">Escreva uma etapa em cada linha. Quem cuida marca cada uma com uma foto ou uma frase.</p>
+      <p className="gs-mut">Se quiser, escreva uma etapa em cada linha. Os responsáveis também põem, mudam e tiram depois.</p>
       {l.map((f, k) => <div key={k} className="nmt-fase"><input className="gs-campo" aria-label={`Nome da fase ${k + 1}`} value={f.t} maxLength={60} placeholder="Nome da fase" onChange={(e) => setL(l.map((y, i) => (i === k ? { ...y, t: e.target.value } : y)))} /><button type="button" className="gs-x" aria-label={`Tirar a fase ${f.t}`} onClick={() => setL(l.filter((_, i) => i !== k))}><Icone n="lixo" t={16} /></button>
         <textarea className="gs-campo" rows={Math.min(5, Math.max(2, f.e.split('\n').length))} aria-label={`Etapas da fase ${f.t || k + 1}`} value={f.e} onChange={(e) => setL(l.map((y, i) => (i === k ? { ...y, e: e.target.value } : y)))} /></div>)}
       <div className="ca-acoes"><button type="button" className="gs-prim" onClick={guardar}>Guardar as etapas</button><button type="button" className="gs-sec" onClick={() => setL([...l, { t: '', e: '' }])}><Icone n="mais" t={15} />Fase</button></div>
@@ -160,7 +158,7 @@ function EtapasDoProjeto({ x, mudar, fechar }: { x: Rascunho; mudar: (c: Record<
 function PassoProjetos({ p, l, setL, pedir, pedindo, erro }: { p: TPlano; l: Rascunho[]; setL: (l: Rascunho[]) => void; pedir: () => void; pedindo: boolean; erro: string }) {
   const [etapas, setEtapas] = useState<number | null>(null)
   const muda = (id: number, c: Partial<Rascunho>) => setL(l.map((x) => (x.id === id ? { ...x, ...c } : x)))
-  const novo = (obra = false) => setL([...l, { id: ++conta, veio: 'equipe', titulo: '', grupo: l[l.length - 1]?.grupo ?? 'Projetos', inicio: Date.now(), fim: Math.min(p.prazo, Date.now() + 90 * DIA), cartoes: obra ? fasesVazias(FASES_OBRA) : {}, formato: obra ? 'obra' : 'monitoramento' }])
+  const novo = (obra = false) => setL([...l, { id: ++conta, veio: 'equipe', titulo: '', grupo: l[l.length - 1]?.grupo ?? 'Projetos', inicio: Date.now(), fim: Math.min(p.prazo, Date.now() + 90 * DIA), cartoes: {}, formato: obra ? 'obra' : 'monitoramento' }])
   const grupos = [...new Set([...Object.values(p.programas ?? {}).map((g) => g.nome), ...l.map((x) => x.grupo)])].filter(Boolean)
   const aberto = l.find((x) => x.id === etapas), obra = p.meta?.de === 'obra'
   return (
@@ -185,8 +183,7 @@ function PassoProjetos({ p, l, setL, pedir, pedindo, erro }: { p: TPlano; l: Ras
               <label className="nmt-c"><span>Dinheiro (R$)</span><input className="gs-campo" inputMode="decimal" defaultValue={x.orcamento ? x.orcamento.toLocaleString('pt-BR') : ''} onChange={(e) => muda(x.id, { orcamento: lerNumero(e.target.value) ?? undefined })} /></label>
               {x.formato === 'obra' && <label className="nmt-c nmt-toda"><span>Onde fica</span><input className="gs-campo" value={x.local ?? ''} maxLength={120} onChange={(e) => muda(x.id, { local: e.target.value })} /></label>}
             </div>
-            {x.fasesAntes && <p className="nmt-nova">Fases sugeridas para esta obra. <button type="button" className="gs-link" onClick={() => muda(x.id, { cartoes: x.fasesAntes!, fasesAntes: undefined, por_que: undefined })}>Voltar às de antes</button></p>}
-            <button type="button" className="gs-link" onClick={() => setEtapas(x.id)}>{ne ? `${c.length} ${c.length === 1 ? 'fase' : 'fases'}, ${ne} ${ne === 1 ? 'etapa' : 'etapas'}. Ver e mudar` : 'Escrever as etapas (se deixar em branco, elas são criadas sozinhas)'}</button>
+            <button type="button" className="gs-link" onClick={() => setEtapas(x.id)}>{ne ? `${c.length} ${c.length === 1 ? 'fase' : 'fases'}, ${ne} ${ne === 1 ? 'etapa' : 'etapas'}. Ver e mudar` : 'Escrever as etapas agora, ou deixar para os responsáveis'}</button>
           </article>) })}</div></Paginas>}
       {aberto && <EtapasDoProjeto x={aberto} mudar={(c) => muda(aberto.id, { cartoes: c })} fechar={() => setEtapas(null)} />}
     </>
@@ -261,8 +258,7 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
         await aprovarPlano(de, eu, emGrupos(ordem), async (titulo, descricao, fim, k, j) => {
           // chefe de outra pasta: o projeto nasce lá, para ele marcar as etapas (a Central do topo lê de volta)
           const ms = pessoas.filter((x) => quem[ordem[k].id]?.includes(x.id)), org = ms[0]?.org
-          const id = await criarItem(eu, { tipo: 'comando', nivel: 'normal', formato: j.formato ?? 'monitoramento', titulo, descricao, prazo: fim, local: j.local?.trim() || undefined, responsaveis: ms.map((m) => m.id) }, ms, [], org)
-          if (!Object.keys(j.cartoes).length) void gerarEtapas(id, org).catch(() => undefined)
+          const id = await criarItem(eu, { tipo: 'comando', nivel: 'normal', formato: j.formato ?? 'monitoramento', titulo, descricao, prazo: fim, local: j.local?.trim() || undefined, responsaveis: ms.map((m) => m.id) }, ms, [], org, true)
           return { id, org }
         }, p.estado === 'valendo' ? p : undefined)
         setL([]); rascunho.current = ''
@@ -277,7 +273,7 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
   const ruins = ordem.filter((x) => !x.titulo.trim() || x.fim <= x.inicio)
   const seguir = () => { if (passo === 1 && ruins.length) { setErro(ruins.some((x) => !x.titulo.trim()) ? 'Dê um nome a cada projeto.' : 'Confira as datas: o fim precisa ser depois do começo.'); return } setErro(''); setPasso(passo === 1 && !ordem.length ? 3 : passo + 1) }
   const sem = ordem.filter((x) => !quem[x.id]?.length).length
-  const obra = p?.meta?.de === 'obra', nomePasso = (t: string) => (obra && t === PASSOS[0] ? 'A obra' : obra && t === PASSOS[1] ? 'As fases' : t)
+  const obra = p?.meta?.de === 'obra', nomePasso = (t: string) => (obra && t === PASSOS[0] ? 'A obra' : t)
   const tit = passo === 0 ? 'Qual é a sua meta?' : passo === 1 ? (obra ? 'Como vai ser a obra?' : 'O que vamos fazer?') : passo === 2 ? (obra && ordem.length < 2 ? 'Quem cuida da obra?' : 'Quem cuida de cada projeto?') : 'Quando vamos nos reunir?'
   return (
     <section className="nmt" data-tela="plano" aria-label="Nova meta">

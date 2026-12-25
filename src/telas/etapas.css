@@ -97,3 +97,7 @@ li.aberta .eta-linha .et-trava { color:var(--acento); border-color:var(--acento)
 .eta-como p { margin:0; font-size:14px; line-height:1.45; color:var(--suave) } .eta-como p b { color:var(--texto) }
 .eta-prox { display:grid; justify-items:start; justify-content:start; gap:2px; width:100%; padding:12px 14px; text-align:left; border-radius:12px; border:1.5px solid var(--marca); background:color-mix(in srgb, var(--marca) 12%, transparent); color:var(--texto); overflow-wrap:anywhere }
 .eta-prox small { font-size:12px; color:var(--suave) } .eta-prox b { font-size:15px }
+
+/* subir e descer (dono 25/12: a equipe monta as etapas) */
+.et-mover { display:inline-flex; flex:none } .et-mover button { display:grid; place-items:center; width:32px; height:32px; min-height:0; padding:0; border:0; border-radius:8px; box-shadow:none; background:none; color:var(--suave); cursor:pointer } .et-mover button:hover { color:var(--texto); background:var(--chip) } .et-mover button:disabled { opacity:.3; cursor:default } .et-mover svg { transform:rotate(90deg) } .et-mover button:first-child svg { transform:rotate(-90deg) }
+@media (max-width:699px) { .eta-linha:has(.et-mover) { flex-wrap:wrap } .eta-linha:has(.et-mover) > .eta-edita { flex:1 1 calc(100% - 50px) } .eta-linha > .et-mover { margin-left:auto } }

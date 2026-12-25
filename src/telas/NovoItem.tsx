@@ -109,15 +109,17 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     // um comando em cada secretaria de quem foi marcado (o meu órgão fica sem org)
     const porOrg = new Map<string, typeof marcados>()
     for (const m of marcados) { const o = m.org && m.org !== ORG ? m.org : ''; porOrg.set(o, [...(porOrg.get(o) ?? []), m]) }
+    // dono 25/12: projeto que entra numa meta da Central nasce sem etapas; quem cuida e o chefe é que montam
+    const daCentral = modo === 'manual' && e.formato !== 'simples' && nucleo && Boolean(noPlano)
     let id = ''
     for (const [o, grupo] of porOrg) {
       // comando do topo em várias secretarias: cada uma tem o seu responsável (o escolhido, se for de lá; senão o primeiro marcado)
       const d = { ...dados, responsaveis: [grupo.some((m) => m.id === e.responsavel) ? e.responsavel : grupo[0].id] }
-      const novo = await criarItem(eu, d, grupo, e.arquivos, o || undefined); if (!o) id = novo
+      const novo = await criarItem(eu, d, grupo, e.arquivos, o || undefined, daCentral); if (!o) id = novo
       // dono 23/12: cobrança de um dado público que passou por "Mudar" também entra em Minhas cobranças
       if (pre.dado) await registrarCobranca(novo, pre.dado, { quem: grupo.map((m) => m.nome).join(', '), prazo: e.prazo, org: o || undefined }).catch(() => undefined)
       // sugestão 5 (14/12): todo monitoramento, de qualquer assunto, ganha cartões e etapas da IA (roda no servidor; falha não desfaz o item)
-      if (e.formato !== 'simples') void gerarEtapas(novo, o || undefined).catch(() => undefined)
+      if (e.formato !== 'simples' && !daCentral) void gerarEtapas(novo, o || undefined).catch(() => undefined)
     }
     // dono 23/12 22h04: a obra também é uma meta; se não entrar numa que já existe, ganha a dela
     if (id && e.formato === 'obra' && nucleo && noPlano === NOVA_META && modo === 'manual') await metaDaObra({ id, criado_em: Date.now(), prazo: e.prazo }, e.titulo, e.local, lerValor(dinheiro)).catch(() => undefined)
@@ -231,7 +233,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         {formato !== 'simples' && !outraSec && (
           <div className="mon-como" role="note">
             <b>Como o monitoramento anda</b>
-            <ol><li>Ao enviar, as etapas são criadas sozinhas pelo assunto. Dá para ajustar.</li><li>Quem recebe conclui cada etapa com uma foto ou uma frase.</li><li>Você vê quantas etapas já foram feitas e é avisado se for atrasar.</li></ol>
+            <ol><li>{noPlano && nucleo ? 'Os responsáveis e você montam as etapas: põem, mudam e tiram.' : 'Ao enviar, as etapas são criadas sozinhas pelo assunto. Dá para ajustar.'}</li><li>Quem recebe conclui cada etapa com uma foto ou uma frase.</li><li>Você vê quantas etapas já foram feitas e é avisado se for atrasar.</li></ol>
           </div>
         )}
         {!outraSec && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} />}

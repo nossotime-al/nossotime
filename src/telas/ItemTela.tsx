@@ -23,7 +23,7 @@ import { EtapasCartoes } from './Etapas'
 import { PrazoA } from './MaisPrazo'
 import { diasEntre, historicoPrazo, rotuloDias } from '../lib/maisPrazo'
 import { decidirPrazo, pedirPrazo, retirarPedidoPrazo } from '../lib/dados'
-import { adicionarEtapa, concluirEtapa, desfazerEtapa, editarAvaliacao, gerarEtapas, mudarNomeCartao, mudarTextoEtapa, tirarEtapa } from '../lib/dados'
+import { adicionarEtapa, concluirEtapa, desfazerEtapa, editarAvaliacao, gerarEtapas, moverEtapa, mudarNomeCartao, mudarTextoEtapa, tirarEtapa } from '../lib/dados'
 import { TextoEditavel } from './EditarIA'
 import { useFeriasOrgao } from '../lib/usarFerias'
 import { useAssuntos } from '../lib/usarAssuntos'
@@ -173,7 +173,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           adicionar={(c, t) => void executar(() => adicionarEtapa(i, c, t))}
           mudarTexto={(e, t) => void executar(() => mudarTextoEtapa(i, e, t))}
           mudarCartao={(c, t) => void executar(() => mudarNomeCartao(i, c, t))}
-          refazerIA={() => void executar(async () => { await gerarEtapas(i.id) })} />
+          mover={(e, para) => void executar(() => moverEtapa(i, e, para))}
+          refazerIA={i.plano?.pid ? undefined : () => void executar(async () => { await gerarEtapas(i.id) })} />
       )}
 
       {i.formato === 'obra' && (fotos.length > 0 || ultimaPosicao(regs)) && (() => {
