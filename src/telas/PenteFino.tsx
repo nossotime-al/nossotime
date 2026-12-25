@@ -8,6 +8,7 @@ import { Icone } from '../icones'
 import { BotaoCentral, nomeQuem, type BaseCentral } from './NaCentral'
 import { lerPente, temCentral } from '../lib/central'
 import { abrirComandoPreenchido } from '../lib/preComando'
+import { comandoDoPente, type ExplicacaoPente } from '../lib/comandoPente'
 import { chegouNoPente, guardarVolta } from '../lib/voltaAnalise'
 import { entregarArquivo } from '../lib/entregarArquivo'
 import { entrarCheia } from '../lib/telaCheia'
@@ -849,7 +850,7 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explic
  * Em cada contrato, despesa e tipo de gasto: a explicação é montada pelas regras do servidor, sem IA e sem gasto (dono 23/12). Dentro dela: baixar, virar comando,
  * dossiê completo, colocar na central e ver na fonte. Nada de "IA" no texto: quem analisa é o Nosso Time.
  */
-type Explicacao = { resumo?: string; o_que_e?: string; quem_recebe?: string; por_que_atencao?: string[]; comparacao?: string; o_que_pedir?: string[]; o_que_fazer?: { quem: string; oque: string; ate: string }[]; falta_saber?: string[] }
+type Explicacao = ExplicacaoPente
 async function pedirExplicacao(chave: string): Promise<{ explicacao: Explicacao; em: number; link: string }> {
   const u = auth.currentUser
   if (!u || !aberta) throw new Error('Abra o pente-fino de novo com a senha.')
@@ -886,8 +887,9 @@ function MaisExplicacao({ chave, titulo, link, base, dossie, nivel, valor }: { c
     void entregarArquivo(new Blob([textoExplicacao(titulo, x)], { type: 'text/plain;charset=utf-8' }), `explicacao-${chave.replace(/[^\w-]/g, '_').slice(0, 40)}.txt`, 'text/plain', { baixar: true })
   }
   const comando = () => {
-    const f = (x.o_que_fazer ?? [])[0]
-    abrirComandoPreenchido(f?.oque || `Conferir: ${titulo}`, `Do pente-fino dos contratos e gastos: ${titulo}. ${x.resumo ?? ''}${x.o_que_pedir?.length ? ' Pedir: ' + x.o_que_pedir.join(' ') : ''}${f ? ` Quem: ${f.quem}. Até: ${f.ate}.` : ''}`)
+    // dono 25/12: o chefe pedindo, item por item, tudo o que a explicação sugeriu
+    const c = comandoDoPente(frase(titulo), x)
+    abrirComandoPreenchido(c.titulo, c.descricao, c.prazo)
     // dono 24/12: do comando (e de qualquer tela depois dele) dá para voltar a este mesmo caso
     guardarVolta({ hash: '#pentefino', quadro: 'pente_fino', escopo: '', aba: 'pente', nome: frase(titulo), analise: '', linha: '' })
   }
