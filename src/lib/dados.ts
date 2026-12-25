@@ -71,7 +71,7 @@ const caminhoDe = (org: string | undefined, ...p: (string | number)[]) => (org &
 
 type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida' | 'pct_parte' | 'repetir' | 'assuntos' | 'da_reuniao'> & { responsaveis?: string[] }
 /** org: B2-13, comando do topo criado direto na secretaria de quem recebe (sem org = o órgão em uso). */
-export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[], anexos: File[], org?: string): Promise<string> {
+export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[], anexos: File[], org?: string, /** projeto da Central (dono 25/12): nasce sem etapas; os responsáveis e o chefe é que montam */ equipeMonta = false): Promise<string> {
   const fora = Boolean(org && org !== ORG)
   const id = push(noDe(org, 'itens')).key!
   const agora = Date.now()
@@ -89,7 +89,7 @@ export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[],
     status: 'aberto', participantes, responsaveis, responsavel: resps[0]?.id, responsavel_nome: resps.map((m) => m.nome).join(', ') || undefined,
     progresso: dados.formato === 'simples' || dados.medida === 'entrega' ? undefined : 0, registros,
     // sugestão 5: monitoramento nasce com as etapas pedidas à IA (a tela mostra que a IA está montando até o servidor responder)
-    ...(dados.formato !== 'simples' ? { etapas: { ia: { estado: 'pedida' as const, em: agora } } } : {}),
+    ...(dados.formato !== 'simples' && !equipeMonta ? { etapas: { ia: { estado: 'pedida' as const, em: agora } } } : {}),
   }
   const mud: Record<string, unknown> = { [caminhoDe(org, 'itens', id)]: limpo(item) }
   if (!fora) mud[caminho('caixa', eu.id, id)] = agora
@@ -262,19 +262,32 @@ export async function adicionarEtapa(item: Item, cartao: string, texto: string) 
   let cid = cartao
   if (!cid || !cs.some((c) => c.id === cid)) {
     cid = push(no('x')).key!
-    mud[`etapas/cartoes/${cid}`] = { titulo: 'Etapas', ordem: cs.length + 1 }
+    // campo por campo: o banco recusa gravar o cartão e uma etapa dentro dele na mesma vez (a primeira etapa posta à mão nunca gravava)
+    mud[`etapas/cartoes/${cid}/titulo`] = 'Etapas'; mud[`etapas/cartoes/${cid}/ordem`] = cs.length + 1
   }
   const ordem = (cs.find((c) => c.id === cid)?.etapas.reduce((m, e) => Math.max(m, e.ordem), 0) ?? 0) + 1
   mud[`etapas/cartoes/${cid}/etapas/${push(no('x')).key!}`] = { texto: t, ordem }
   const pct = pctDepois(item, (e) => { e.cartoes ??= {}; e.cartoes[cid] ??= { titulo: 'Etapas', ordem: 1 }; e.cartoes[cid].etapas = { ...e.cartoes[cid].etapas, novo: { texto: t, ordem } } })
   if (item.formato !== 'simples') mud.progresso = pct
-  await update(no('itens', item.id), mud)
+  await update(noDe(item.org, 'itens', item.id), mud)
 }
 /** Tira uma etapa ainda sem prova (etapa com prova não sai: desfaça antes). */
 export async function tirarEtapa(item: Item, et: EtapaV) {
   if (et.feito) throw new Error('Esta etapa já tem prova. Desfaça antes de tirar.')
   const pct = pctDepois(item, (e) => { delete e.cartoes?.[et.cartao]?.etapas?.[et.id] })
-  await update(no('itens', item.id), { [`etapas/cartoes/${et.cartao}/etapas/${et.id}`]: null, progresso: pct, atualizado_em: Date.now() })
+  await update(noDe(item.org, 'itens', item.id), { [`etapas/cartoes/${et.cartao}/etapas/${et.id}`]: null, progresso: pct, atualizado_em: Date.now() })
+}
+/** Dono 25/12: quem monta as etapas também muda a ordem. Sobe ou desce uma casa dentro do mesmo cartão. */
+export async function moverEtapa(item: Item, et: EtapaV, para: -1 | 1) {
+  const l = listaCartoes(item.etapas).find((c) => c.id === et.cartao)?.etapas ?? [], a = l.findIndex((e) => e.id === et.id), b = a + para
+  if (a < 0 || !l[b]) return
+  const nova = [...l]; [nova[a], nova[b]] = [nova[b], nova[a]]
+  await update(noDe(item.org, 'itens', item.id), { ...Object.fromEntries(nova.map((e, k) => [`etapas/cartoes/${et.cartao}/etapas/${e.id}/ordem`, k + 1])), atualizado_em: Date.now() })
+}
+/** Tira todas para montar do zero. Só enquanto nenhuma tem prova (a prova nunca se perde). */
+export async function recomecarEtapas(item: Item) {
+  if (contaEtapas(item.etapas).feitas) throw new Error('Já há etapa concluída. Tire ou mude uma por uma.')
+  await update(noDe(item.org, 'itens', item.id), { etapas: null, progresso: 0, atualizado_em: Date.now() })
 }
 
 /** Dono 24/12: o texto da etapa e o nome do cartão também se mudam (antes só dava para pôr e tirar). Etapa com prova não muda. */
@@ -282,7 +295,7 @@ export async function mudarTextoEtapa(item: Item, et: EtapaV, texto: string) {
   const t = texto.trim().slice(0, 200)
   if (!t || t === et.texto) return
   if (et.feito) throw new Error('Esta etapa já tem prova. Desfaça antes de mudar o texto.')
-  await update(no('itens', item.id), { [`etapas/cartoes/${et.cartao}/etapas/${et.id}/texto`]: t, atualizado_em: Date.now() })
+  await update(noDe(item.org, 'itens', item.id), { [`etapas/cartoes/${et.cartao}/etapas/${et.id}/texto`]: t, atualizado_em: Date.now() })
 }
 export async function mudarNomeCartao(item: Item, cartao: string, titulo: string) {
   const t = titulo.trim().slice(0, 80)
