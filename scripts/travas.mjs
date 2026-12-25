@@ -2999,5 +2999,27 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Entrada: o layout de uma pessoa não abre para outra no mesmo computador', /deOutro = donoDaEscolha\(\) !== '' && donoDaEscolha\(\) !== uid/.test(es) && /: ESTILO_PADRAO, l = telasDo/.test(es))
 }
 
+// Dono 25/12: no pente-fino, "Virar comando" é o chefe escrevendo: pede TUDO o que a "Mais explicação" sugeriu, item por item, com o
+// prazo dela, sem inventar pedido e sem IA. Confere com a explicação de verdade (functions/pente-fino-explica.js) para todos os alertas.
+{
+  const { createRequire } = await import('node:module')
+  const { explicarPelasRegras, PEDIDOS } = createRequire(import.meta.url)('../functions/pente-fino-explica.js')
+  const { comandoDoPente, naVozDoChefe, vencePente } = await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(ler('src/lib/comandoPente.ts'))).toString('base64'))
+  const flags = ['Recebe sem contrato publicado: Pedir o documento.', 'Pagamento fora do ritmo: Pedir as notas e o que foi entregue nesse mês.', 'Uma empresa domina o órgão: Conferir se houve disputa.', 'Mesmo valor pago mais de uma vez no dia: Pode ser parcela: conferir as notas.', 'Contrato sem fiscal informado: Todo contrato precisa de fiscal.'].map((t, k) => ({ nome: t.split(': ')[0], texto: t.slice(t.indexOf(': ') + 2), nivel: k ? 'atencao' : 'grave' }))
+  const caso = (o) => explicarPelasRegras({ itens: [{ id: 'a', objeto: 'Pagamentos a Empresa X', fornecedor: 'Empresa X', valor: 3e6, sec_nome: 'Saúde', flags, ...o }] }, 'a').explicacao
+  const sexta = Date.parse('2026-12-25T13:00:00Z')
+  const tudo = [caso({ origem: 'pagamentos' }), caso({ origem: 'portal' })].every((x) => {
+    const c = comandoDoPente('Pagamentos a Empresa X', x, sexta), d = c.descricao.toLowerCase()
+    const itens = [...x.o_que_pedir, ...x.falta_saber.filter((t) => !/fiscal/.test(t))]
+    return itens.every((t) => d.includes(t.toLowerCase().replace(/\.$/, ''))) && /fiscal do contrato/.test(d) === [...x.o_que_pedir, ...x.falta_saber].some((t) => /fiscal do contrato/.test(t))
+      && flags.every((f) => c.descricao.includes(f.nome + ': ')) && (c.descricao.match(/^\d+\. /gm) || []).length === itens.length && /^Quero /.test(c.descricao) && /em até 5 dias úteis\./.test(c.descricao)
+      && !/\b(pedir|conferir se|IA|robô)\b/i.test(c.descricao) && c.titulo.length <= 80 && c.prazo === Date.parse('2027-01-01T13:00:00Z')
+  })
+  const pf = ler('src/telas/PenteFino.tsx')
+  trava('Pente-fino: "Virar comando" é o chefe pedindo tudo o que a explicação sugeriu, no prazo dela', tudo && PEDIDOS.length >= 15 && /comandoDoPente\(frase\(titulo\), x\)/.test(pf) && /abrirComandoPreenchido\(c\.titulo, c\.descricao, c\.prazo\)/.test(pf))
+  trava('Pente-fino: o recado da regra vira pedido do chefe', naVozDoChefe('A: x. Pedir o contrato e conferir se foi publicado.') === 'A: x. Quero o contrato e quero saber se foi publicado.' && naVozDoChefe('Pode ser parcela: conferir as notas.') === 'Pode ser parcela: quero conferir as notas.'
+    && vencePente('15 dias', 0) === 15 * 864e5 && vencePente('', 0) === undefined)
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
