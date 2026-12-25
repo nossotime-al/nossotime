@@ -61,7 +61,7 @@ jobs:
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
   funcoes:
-    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras' && inputs.o_que != 'whatsapp' && inputs.o_que != 'coleta-sp' && inputs.o_que != 'pente-fino-job' && inputs.o_que != 'codigo-whatsapp'
+    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras' && inputs.o_que != 'whatsapp' && inputs.o_que != 'coleta-sp' && inputs.o_que != 'pente-fino-job' && inputs.o_que != 'codigo-whatsapp' && inputs.o_que != 'foto-whatsapp'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
