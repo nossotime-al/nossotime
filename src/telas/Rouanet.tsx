@@ -23,7 +23,7 @@ const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZ
 export function statusRouanet(d: RouanetDados | null | undefined) {
   if (d === undefined) return 'carregando'
   if (!d || d.projetos == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
-  return `${d.projetos_ano} projetos em ${d.ano}`
+  return `${d.projetos_ano} projetos em ${d.ano}${d.projetos_ano_anterior != null ? ` (${d.projetos_ano_anterior} em ${d.ano - 1})` : ''}`
 }
 
 export function PainelRouanet({ d }: { d: RouanetDados | null | undefined }) {

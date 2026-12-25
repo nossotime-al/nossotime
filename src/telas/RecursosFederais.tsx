@@ -9,6 +9,7 @@
  * Lê o que functions/federal.js guarda em instituicoes_extensoes/{inst}/indicadores. Sem IA na tela (a análise é pelo BotoesAnalise).
  * Usa só as classes que já existem em dados-publicos.css (dp-*), mais o mapa (dp-mapa*).
  */
+import { tomDoCartao } from '../lib/tomDoNumero'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Desatualizado, type ComFalha } from './Desatualizado'
 import { Icone } from '../icones'
@@ -36,7 +37,7 @@ function Cartoes({ itens, abrir }: { itens: Cartao[]; abrir: (k: string) => void
         <button key={c.k} className="dp-cartao" onClick={() => abrir(c.k)}>
           <span className="dp-cartao-topo"><Icone n={c.icone} t={20} /><small>{c.sigla}</small></span>
           <b>{c.nome}</b>
-          <span className="dp-cartao-st">{c.st}</span>
+          <span className="dp-cartao-st" data-cor={tomDoCartao({ nome: c.nome, status: c.st }) || undefined}>{c.st}</span>
         </button>
       ))}
     </div>

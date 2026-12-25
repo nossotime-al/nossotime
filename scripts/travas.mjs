@@ -2819,6 +2819,22 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Pente-fino: as sete seções têm cena, também Outras fontes, Salvos e Como funciona', /&& !foco\.n \? aba : null/.test(pf) && ["aba === 'outras'", "aba === 'salvos'", "aba === 'fontes'"].every((k) => pf.includes(`if (${k}) {`)) && ['<OutrasFontes ', '<Salvos ', '<Fontes '].every((k) => pf.includes(k)))
 }
 
+// dono 25/12 11h05 (foto): "só tá aparecendo vermelho depois que clica. Antes, o que tiver ruim tem que aparecer também"; 11h12: "bom, verde.
+// Regular, amarelo. Ruim, vermelho. E o que não se medir, fica branco mesmo"
+{
+  const m = await import(raiz + 'src/lib/tomDoNumero.ts').catch(() => null), c = (nome, status, lido) => m?.tomDoCartao({ nome, status, lido })
+  const casos = [
+    ['Internações que dava para evitar', '8,8% das internações', undefined, 'ruim'], ['Internações', '2 causas acima da média', undefined, 'ruim'], ['Vacinação', '3 de 8 vacinas abaixo da meta', undefined, 'ruim'], ['Emendas PIX', '1 impedida', undefined, 'ruim'], ['VAAR do Fundeb', 'fora do VAAR 2026', undefined, 'ruim'],
+    ['Nota das equipes no pagamento do Ministério', '102 de 102 cidades com nota boa', undefined, 'bom'], ['Emprego formal', '+660 vagas em out', undefined, 'bom'], ['Dengue e arboviroses', 'sem alerta', undefined, 'bom'], ['Focos de queimada', '41 focos em 2026', { nome: 'Focos de queimada no ano', bom: 'cai', situacao: 'bom' }, 'bom'],
+    ['Atenção primária: quem tem equipe', '88,5% da população coberta', undefined, 'atencao'], ['Chuva e defesa civil', '4 avisos em vigor', undefined, 'atencao'], ['Impostos por habitante: comparação', '5º de 9 por habitante', undefined, 'atencao'], ['Índice de Progresso Social', 'nota 61,96, 25ª de 27 capitais', undefined, 'ruim'],
+    ['Leitos', '7.784 leitos', undefined, ''], ['Unidades de saúde', '155 unidades', undefined, ''], ['Dados do IBGE', '995.134 habitantes', undefined, ''], ['Mortalidade', 'aguardando coleta', undefined, ''], ['Aprendizagem e escolas', 'SAEB 2023', undefined, ''],
+  ].filter(([n, s, l, e]) => c(n, s, l) !== e).map(([n, s, l]) => `${n}: ${c(n, s, l) || 'branco'}`)
+  trava(`Dados públicos: o cartão já mostra a cor antes do toque${casos.length ? ` (errou: ${casos.join('; ')})` : ''}`, casos.length === 0)
+  const dt = ler('src/telas/DadosTela.tsx'), np = ler('src/lib/numerosDaPagina.ts')
+  trava('Dados públicos: a cor de antes do toque vale nos cartões da Saúde, na lista e nos repasses federais, com a leitura do dado', /dp-cartao-st" data-cor=\{tomSaude\(/.test(dt) && /tom: tomDaFonte\(/.test(dt) && /<strong data-cor=\{cor\}>/.test(dt) && /<small data-cor=\{cor\}>/.test(dt) && /acharDoCartao\(/.test(dt) && /dp-cartao-st" data-cor=\{tomDoCartao\(/.test(ler('src/telas/RecursosFederais.tsx')) && /frase\?\.dataset\.cor/.test(np))
+  trava('Dados públicos: a bolinha da legenda não pinta "1 parada" de verde', /!x\.matches\('\.ca-bola'\)/.test(np))
+}
+
 // dono 24/12 9h20 e 9h48: "todos os números que tiver ruim tem que aparecer com a cor, não com cor branca", "mas referente à gestão do chefe: se for
 // governo, do governo, não de outro município; prefeito, a ele; secretários, a eles".
 {

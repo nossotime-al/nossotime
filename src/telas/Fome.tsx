@@ -33,7 +33,8 @@ export function statusFome(d: FomeDados | null | undefined) {
   if (d === undefined) return 'carregando'
   const g = d?.estado?.total?.grave?.pct_domicilios
   if (!d || g == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
-  return `${pct(d.estado?.total?.inseguranca?.pct_domicilios)} dos lares com insegurança alimentar (${d.estado?.ano})`
+  const antes = d.estado?.anterior?.total?.inseguranca?.pct_domicilios
+  return `${pct(d.estado?.total?.inseguranca?.pct_domicilios)} dos lares com insegurança alimentar (${d.estado?.ano}${antes != null ? `; eram ${pct(antes)}` : ''})`
 }
 
 export function PainelFome({ d }: { d: FomeDados | null | undefined }) {

@@ -85,6 +85,16 @@ function unico(iguais: NumeroLido[], linha: Linha): NumeroLido | null {
   return palavras([iguais[0].nome, ...(iguais[0].alias ?? [])].join(' ')).some((p) => minhas.has(p)) ? iguais[0] : null
 }
 
+/** O número que o cartão mostra antes do toque: pelo nome; ou pelo valor, quando só um número da leitura tem esse valor. */
+export function acharDoCartao(l: Leitura | null | undefined, nome: string, status: string, valor: string): NumeroLido | null {
+  const v = valor ? lerNumero(valor) : null
+  if (v == null || !Array.isArray(l?.numeros)) return null
+  const linha = (n: string) => acharNumero(l, { nome: n, valor, detalhe: '', secao: nome }), iguais = l.numeros.filter((n) => (n.u === '%') === valor.includes('%') && Math.abs(n.valor - v) <= Math.max(0.0006, Math.abs(n.valor) * (/mi|bi/.test(valor) ? 0.06 : 0.0005)))
+  // valor pequeno repete demais: aí o nome precisa ter uma palavra em comum
+  const doCartao = new Set(palavras(`${nome} ${status}`)), comum = (n: NumeroLido) => palavras([n.nome, ...(n.alias ?? [])].join(' ')).some((p) => doCartao.has(p))
+  return linha(status.replace(valor, ' ').split(' · ')[0]) ?? linha(nome) ?? (iguais.length === 1 && (Math.abs(v) >= 100 || comum(iguais[0])) ? iguais[0] : null)
+}
+
 /** Linhas conhecidas das páginas de dados; o número fora delas abre pelo bloco pequeno em volta dele. */
 const LINHAS = '[class*="-kpis"] > div, .cc-kpis > span, .em-tres > span, .ca-heroi, .dp-linha, .dp-item, .dp-doenca, .dp-vac, .dp-sv, .dp-var, [class$="-linha"], [class*="-linha "], tbody tr'
 /** Onde um número pode estar escrito. */

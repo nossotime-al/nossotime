@@ -252,7 +252,7 @@ function Evitaveis({ e, estado }: { e: RxEvitaveis | null; estado?: boolean }) {
       <Cab sec="SAÚDE · SIH · ATENÇÃO PRIMÁRIA" p={e.periodo} tit="Internações que dava para evitar" sub={`${estado ? 'no estado' : 'na cidade'}, com o cuidado certo no posto de saúde`} />
       <div className="dp-kpis">
         <div><b>{n(e.valor)}</b><small>internações evitáveis</small></div>
-        <div className={(e.percentual ?? 0) > 20 ? 'ruim' : ''}><b>{um(e.percentual)}%</b><small>de todas as {n(e.total_internacoes)}</small></div>
+        <div className={(e.percentual ?? 0) > 20 ? 'ruim' : ''}><b>{um(e.percentual)}%</b><small>das internações ({n(e.total_internacoes)} no total)</small></div>
         <div><b>{reais(e.valor_gasto)}</b><small>gastos com elas</small></div>
       </div>
       <p className="dp-sec">AS QUE MAIS PESAM</p>
@@ -458,7 +458,7 @@ function Adolescentes({ v, estado }: { v: RxVida | null; estado?: boolean }) {
     <section className="bloco dp-card dp-pagina">
       <Cab sec="SAÚDE · SINASC · ADOLESCÊNCIA" p={v?.adolescentes?.periodo} tit={estado ? 'Gravidez na adolescência no estado' : 'Gravidez na adolescência na cidade'} sub="bebês nascidos de mães com até 19 anos, por residência da mãe" />
       <div className="dp-kpis">
-        <div className={(u.pct ?? 0) >= 15 ? 'ruim' : ''}><b>{um(u.pct)}%</b><small>dos bebês de {u.ano} são de mães com até 19 anos</small></div>
+        <div className={(u.pct ?? 0) >= 15 ? 'ruim' : ''}><b>{um(u.pct)}%</b><small>dos bebês de mães até 19 anos ({u.ano})</small></div>
         <div className={u.ate14 > 0 ? 'ruim' : ''}><b>{n(u.ate14)}</b><small>bebês de meninas com até 14 anos</small></div>
         <div><b>{n(u.de15a19)}</b><small>bebês de mães de 15 a 19 anos</small></div>
       </div>
@@ -592,7 +592,7 @@ function NotaEquipes({ a, estado }: { a: RxAps | null; estado?: boolean }) {
       <div className="dp-kpis">
         {t.qualidade && <div className={notaRuim(t.qualidade) ? 'ruim' : undefined}><b>{cap(t.qualidade)}</b><small>nota de qualidade das equipes</small></div>}
         {t.vinculo && <div className={notaRuim(t.vinculo) ? 'ruim' : undefined}><b>{cap(t.vinculo)}</b><small>nota de vínculo com a população</small></div>}
-        {!t.qualidade && <div><b>{notas(t.notas_qualidade) || '-'}</b><small>cidades por nota de qualidade</small></div>}
+        {!t.qualidade && <div className={Object.keys(t.notas_qualidade).some(notaRuim) ? 'ruim' : Object.keys(t.notas_qualidade).length ? 'bom' : undefined}><b>{notas(t.notas_qualidade) || '-'}</b><small>cidades por nota de qualidade</small></div>}
         <div><b>{reais(t.repasse)}</b><small>pagos na parcela{t.descontos > 0 ? ` (${reais(t.descontos)} descontados)` : ''}</small></div>
       </div>
       <p className="dp-sec">EQUIPES DE SAÚDE DA FAMÍLIA, PELO QUANTO RECEBERAM</p>
