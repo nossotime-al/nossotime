@@ -419,7 +419,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // app nem barras". O Pente-fino abre sem o menu lateral e sem a barra do topo do app; só o trilho dele, com "← Nosso Time".
   // Ficam a proteção de tela, a janela da senha, as chamadas, a faixa de quem está dentro de outra secretaria e a faixa do Time ADM
   // (montada à parte, em src/telas/FaixaEspelho.tsx). Trava em scripts/travas.mjs.
-  if (rota === 'pentefino' && veDados) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} nomeOrg={nomeOrg} eu={eu} /></ProtecaoBloco></>
+  if (rota === 'pentefino' && veDados) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} soPasta={areaDados != null} eu={eu} /></ProtecaoBloco></>
   if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} eu={eu} area={areaDados} reunioes={reunioes} itens={itens} membros={membros} nomeOrg={nomeOrg} gabinete={gabinete || admNoTopo} todas={modoPrefeitura} />{rota === 'sala' && <FaixaVoltaAnalise rota={rota} ir={ir} />}<CinemaVistoria /></>
   return (
     <div className={'app' + (dadoNaTelaToda && !inicioNaTelaToda ? ' app-dado' : '') + (emCena && !dadoNaTelaToda ? ' sem-barras' : '')} data-lateral={dadoNaTelaToda ? undefined : lateral}>

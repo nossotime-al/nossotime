@@ -15,6 +15,8 @@ import { dispositivoAgora } from '../lib/bloqueio'
 import { escolherLayoutPente, LAYOUTS_PENTE, useLayoutPente, type LayoutPente } from '../lib/layoutInicio'
 import { useDispositivo } from '../lib/bloqueio'
 import { esquecerLugar, lembrado, lembrar, marcarVolta, useLugar, useRolagem, venceuPente } from '../lib/penteLugar'
+import { daGestaoDe, nomeGestao } from '../lib/nomeGestao'
+import { useIndicador } from './banco/dados'
 import { CenaDados, MINI, type ItemCena } from './inicio/CenaDados'
 import { EscolherLayout } from './inicio/Inicio'
 import { ApresViva, BotaoLayoutApres, useVistaApres, type Quadro } from './inicio/ApresViva'
@@ -211,8 +213,10 @@ const naTelaToda = () => { if (!document.fullscreenElement && dispositivoAgora()
 function Volta({ classe = 'pf-volta' }: { classe?: string }) {
   return <button type="button" className={classe} onClick={voltarAoApp} aria-label="Voltar ao Nosso Time" title="Voltar ao Nosso Time"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={IC_VOLTAR} /></svg><span>Nosso Time</span></button>
 }
+/** "Governo de Alagoas" ou "Prefeitura de Maceió", pelo lugar do cliente (dono 25/12: nada de nome fixo de gabinete ou secretaria). */
+const gestaoDe = (d: PenteFinoDados) => nomeGestao(d.lugar) || d.lugar.nome
 /** Linha discreta do topo: lugar, hora da conferência e de quanto em quanto tempo o robô revê. */
-const linhaBase = (d: PenteFinoDados) => `${d.lugar.nome} · conferido em ${quando(d.coletado_em)} · ${d.lugar.tipo === 'estado' ? 'revê a cada 2 horas enquanto o computador do robô estiver ligado' : 'revê às 6h, 13h e 20h'}`
+const linhaBase = (d: PenteFinoDados) => `${gestaoDe(d)} · conferido em ${quando(d.coletado_em)} · ${d.lugar.tipo === 'estado' ? 'revê a cada 2 horas enquanto o computador do robô estiver ligado' : 'revê às 6h, 13h e 20h'}`
 /** Cabeçalho compacto de cada seção: título, uma linha discreta e, à direita, a busca e o período quando a seção tem. */
 function Cabecalho({ titulo, linha, children }: { titulo: string; linha?: ReactNode; children?: ReactNode }) {
   return (
@@ -247,7 +251,7 @@ function aindaAberta(inst: string, org: string): PenteFinoDados | null {
   marcarVolta(true)
   return guardada.d
 }
-export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: string; nomeOrg: string; eu?: { nome?: string; dono?: unknown; tipo?: string } }) {
+export function PenteFino({ inst, org, soPasta, eu }: { inst: string; org: string; /** secretário: vê só a pasta dele */ soPasta: boolean; eu?: { nome?: string; dono?: unknown; tipo?: string } }) {
   quemCentral = temCentral(eu) ? { quem: nomeQuem(eu?.nome) } : null
   const [d, setD] = useState<PenteFinoDados | null>(() => aindaAberta(inst, org))
   const [erro, setErro] = useState('')
@@ -276,7 +280,7 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   const visita = Boolean(esp.espelho)
   useEffect(() => { if (visita && !d) void abrir().catch((e) => setErro((e as Error).message)) }, [visita]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!d && (visita || esp.carregando)) return <div className="pf pf-tela pf-vazio" role="status"><Volta classe="pf-volta pf-volta-solta" />{erro ? <><h2>Não deu para abrir agora</h2><p className="erro" role="alert">{erro}</p><button className="pf-btn p" onClick={() => void abrir().catch((e) => setErro((e as Error).message))}>Tentar de novo</button></> : <><Icone n="relogio" t={28} /><h2>Abrindo o Pente-fino…</h2></>}</div>
-  if (!d) return <Portao abrir={() => void abrir().catch((e) => setErro((e as Error).message))} erro={erro} parado={parado} nomeOrg={nomeOrg} />
+  if (!d) return <Portao abrir={() => void abrir().catch((e) => setErro((e as Error).message))} erro={erro} parado={parado} soPasta={soPasta} />
   if (d.vazio) return <div className="pf pf-tela pf-vazio"><Volta classe="pf-volta pf-volta-solta" /><Icone n="relogio" t={28} /><h2>O primeiro pente-fino ainda está sendo montado</h2><p>O robô roda às 6h, 13h e 20h e a cada leitura nova do portal. Volte depois da próxima rodada.</p></div>
   return <PaginaPente d={d} />
 }
@@ -459,7 +463,9 @@ function CenaDoPente({ d, aba, vista, irMesa, irAba, olho, abrirPainel }: { d: P
   </>
 }
 
-function Portao({ abrir, erro, parado, nomeOrg }: { abrir: () => void; erro: string; /** fechou sozinho por ficar 12 minutos parado */ parado: boolean; nomeOrg: string }) {
+function Portao({ abrir, erro, parado, soPasta }: { abrir: () => void; erro: string; /** fechou sozinho por ficar 12 minutos parado */ parado: boolean; soPasta: boolean }) {
+  // dono 25/12: o nome vem do lugar do cliente (governo ou prefeitura), nunca do gabinete ou da secretaria aberta
+  const gestao = daGestaoDe(useIndicador<{ tipo?: string; nome?: string; uf?: string }>('lugar'))
   return (
     <div className="pf pf-tela pf-portao">
       <Volta classe="pf-volta pf-volta-solta" />
@@ -467,9 +473,10 @@ function Portao({ abrir, erro, parado, nomeOrg }: { abrir: () => void; erro: str
         <svg viewBox="0 0 24 24" className="pf-portao-ic" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2.5" /></svg>
         <span className="pf-kick">Página exclusiva</span>
         <h1>Pente-fino dos contratos e gastos</h1>
-        <p>Cada compra, contrato e pagamento de {nomeOrg || 'sua gestão'} passa por uma conferência várias vezes por dia: indícios, se é necessário de fato, o impacto e o que daria para fazer com o dinheiro em outra área.</p>
+        <p className="pf-portao-lugar">Monitoramento dos gastos {gestao}</p>
+        <p>Cada compra, contrato e pagamento passa por uma conferência várias vezes por dia: indícios, se é necessário de fato, o impacto e o que daria para fazer com o dinheiro em outra área.{soPasta && ' Aqui você vê a parte da sua secretaria.'}</p>
         <ul>
-          <li><Icone n="olho" t={16} />Abre com a sua senha de 6 dígitos. Nada fica guardado no aparelho.</li>
+          <li><Icone n="olho" t={16} />Abre com a sua senha de 6 dígitos.</li>
           <li><Icone n="relogio" t={16} />{parado ? 'Fechou porque ficou 12 minutos parado. Digite a senha para abrir de novo.' : 'Se você sair, tem 12 minutos para voltar ao mesmo ponto sem digitar a senha de novo.'}</li>
         </ul>
         <button className="pf-btn p g" onClick={abrir}><Icone n="cadeado-aberto" t={18} />Abrir com a senha</button>
@@ -789,7 +796,7 @@ function Dossie({ i, d, irMesa }: { i: Item; d: PenteFinoDados; irMesa: (f: Foco
     if (!w) return
     const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
     w.document.write(`<!doctype html><meta charset="utf-8"><title>Dossiê</title><style>body{font-family:system-ui,sans-serif;max-width:780px;margin:30px auto;line-height:1.5;color:#111}h1{font-size:20px}h2{font-size:14px;text-transform:uppercase;letter-spacing:1px;margin-top:22px}small{color:#555}</style>
-<small>Pente-fino dos contratos e gastos · ${esc(d.lugar.nome)} · conferido em ${quando(d.coletado_em)} · documento exclusivo</small>
+<small>Pente-fino dos contratos e gastos · ${esc(gestaoDe(d))} · conferido em ${quando(d.coletado_em)} · documento exclusivo</small>
 <h1>${esc(i.objeto)}</h1><p><b>${esc(i.sec_nome)}</b> · ${esc(i.modalidade)} · ${diaBr(i.dia)} · <b>${reaisCheio(i.valor)}</b> · nota de risco ${i.risco}/100</p>
 <h2>Indícios</h2><ul>${i.flags.map((f) => `<li><b>${esc(f.nome)}</b>: ${esc(f.texto)}</li>`).join('')}</ul>
 <h2>É necessário?</h2><p><b>${esc(i.necessidade.rotulo)}</b>. ${esc(i.necessidade.texto)}</p><h2>Impacto</h2><p>${esc(i.impacto)}</p>
@@ -922,7 +929,7 @@ function PoucasPalavras({ i }: { i: Item }) {
     <div className="pf-blk pf-poucas">
       <h3><Icone n="documento" t={16} />Em poucas palavras</h3>
       <ol>
-        <li><b>O que é.</b> Pagamentos do governo a {quem} desde dezembro de 2025.</li>
+        <li><b>O que é.</b> Pagamentos feitos a {quem} desde dezembro de 2025.</li>
         <li><b>Quem recebeu.</b> {quem} recebeu {reaisCheio(i.valor)}{i.pagamentos ? ` em ${num(i.pagamentos)} pagamentos` : ''}{orgaos.length ? `, de ${i.n_orgaos ?? orgaos.length} ${(i.n_orgaos ?? orgaos.length) === 1 ? 'órgão' : 'órgãos'}: ${orgaos.slice(0, 3).map((o) => `${cap(o.nome.toLowerCase())} (${reais(o.valor)})`).join(', ')}` : ''}.</li>
         <li><b>Por que chamou atenção.</b> {i.flags.map((f) => f.nome).join('; ')}.</li>
         <li><b>Comparado com o normal.</b> {i.contratado ? `Os contratos publicados desta empresa somam ${reaisCheio(i.contratado)}; foi pago ${Math.round((i.valor / i.contratado) * 100)}% disso.` : 'Nenhum contrato desta empresa foi achado nas fontes lidas.'}{i.pagamentos ? ` A média por pagamento foi de ${reais(i.valor / i.pagamentos)}.` : ''}</li>
@@ -934,7 +941,7 @@ function PoucasPalavras({ i }: { i: Item }) {
 
 /* ---------- Gastos ---------- */
 function Gastos({ d }: { d: PenteFinoDados }) {
-  if (d.quem === 'pasta') return <div className="pf-cart pf-lst"><h3>Gastos por tipo</h3><p className="pf-sub">Os gastos por tipo são do {d.lugar.tipo === 'estado' ? 'governo' : 'município'} inteiro, por isso só o chefe vê. Aqui você vê os contratos da sua pasta na mesa de investigação.</p></div>
+  if (d.quem === 'pasta') return <div className="pf-cart pf-lst"><h3>Gastos por tipo</h3><p className="pf-sub">Os gastos por tipo são {d.lugar.tipo === 'estado' ? 'do governo inteiro' : 'da prefeitura inteira'}, por isso só o chefe vê. Aqui você vê os contratos da sua pasta na mesa de investigação.</p></div>
   const g = d.gastos
   if (!g || g.erro) return <div className="pf-cart pf-lst"><h3>Gastos por tipo</h3><p className="pf-sub">{g?.erro ?? 'O balanço anual ainda não foi lido.'}</p></div>
   return (
@@ -981,7 +988,7 @@ function imprimirCaso(d: PenteFinoDados, titulo: string, linhas: [string, string
   if (!w) return
   const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
   w.document.write(`<!doctype html><meta charset="utf-8"><title>Dossiê</title><style>body{font-family:system-ui,sans-serif;max-width:780px;margin:30px auto;line-height:1.5;color:#111}h1{font-size:20px}h2{font-size:14px;text-transform:uppercase;letter-spacing:1px;margin-top:22px}small{color:#555}td{padding:3px 14px 3px 0;vertical-align:top}</style>
-<small>Pente-fino dos contratos e gastos · ${esc(d.lugar.nome)} · conferido em ${quando(d.coletado_em)} · documento exclusivo</small>
+<small>Pente-fino dos contratos e gastos · ${esc(gestaoDe(d))} · conferido em ${quando(d.coletado_em)} · documento exclusivo</small>
 <h1>${esc(titulo)}</h1><table>${linhas.filter(([, v]) => v).map(([k, v]) => `<tr><td><small>${esc(k)}</small></td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>
 ${textos.filter(([, v]) => v).map(([k, v]) => `<h2>${esc(k)}</h2><p>${esc(v)}</p>`).join('')}<p><small>${esc(d.aviso)}</small></p>`)
   w.document.close(); w.focus(); setTimeout(() => w.print(), 300)
@@ -1458,7 +1465,7 @@ function casosDaApresentacao(d: PenteFinoDados) {
 function quadrosDoPente(d: PenteFinoDados): Quadro[] {
   const r = d.resumo, { graves, gastos } = casosDaApresentacao(d), tom = (n: Item['nivel']): Quadro['tom'] => (n === 'grave' ? 'ruim' : n === 'atencao' ? 'atencao' : 'bom')
   return [
-    { k: 'capa', olho: 'Pente-fino · ' + d.lugar.nome, curto: 'O resumo', tom: '', ...(d.dinheiro ? { valor: reais(d.dinheiro.pago.valor), titulo: 'pagos', apoio: `Contratado: ${reais(d.dinheiro.contratado.valor)}. Os dois não se somam.` } : { valor: reais(r.valor), titulo: `em ${num(r.compras)} compras conferidas` }),
+    { k: 'capa', olho: 'Pente-fino · ' + gestaoDe(d), curto: 'O resumo', tom: '', ...(d.dinheiro ? { valor: reais(d.dinheiro.pago.valor), titulo: 'pagos', apoio: `Contratado: ${reais(d.dinheiro.contratado.valor)}. Os dois não se somam.` } : { valor: reais(r.valor), titulo: `em ${num(r.compras)} compras conferidas` }),
       itens: [{ nome: 'graves', valor: num(r.graves), tom: 'ruim' }, { nome: 'de olho', valor: num(r.atencao), tom: 'atencao' }, { nome: 'sem alerta', valor: num(r.sem_alerta), tom: 'bom' }] },
     { k: 'esperar', olho: 'Dinheiro que pode esperar', curto: 'O que pode esperar', valor: reais(r.pode_esperar.valor), titulo: 'em shows, festas, patrocínios e publicidade', tom: 'atencao', ...(r.pode_esperar.daria.length ? { apoio: 'Com esse dinheiro, sem criar gasto fixo novo, daria para um destes:', itens: r.pode_esperar.daria.map((x) => ({ nome: x.n === 1 ? x.um : x.nome, valor: num(x.n) })) } : {}) },
     ...graves.map((i, k): Quadro => ({ k: i.id, olho: `Caso grave ${k + 1} de ${graves.length} · ${nomeOrgao(i.sec_nome)}`, titulo: frase(i.objeto).slice(0, 140), valor: reais(i.valor), tom: 'ruim', itens: i.flags.map((f) => ({ nome: f.nome, detalhe: f.texto, tom: tom(f.nivel) })) })),
@@ -1468,12 +1475,12 @@ function quadrosDoPente(d: PenteFinoDados): Quadro[] {
 }
 function Apresentar({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) {
   const vista = useVistaApres(), [k, setK] = useState(0), quadros = useMemo(() => quadrosDoPente(d), [d])
-  return vista ? <ApresViva vista={vista} tipo="pente" titulo={'Pente-fino, ' + d.lugar.nome} quadros={quadros} k={k} ir={setK} fechar={fechar} /> : <Apresentacao d={d} fechar={fechar} />
+  return vista ? <ApresViva vista={vista} tipo="pente" titulo={'Pente-fino, ' + gestaoDe(d)} quadros={quadros} k={k} ir={setK} fechar={fechar} /> : <Apresentacao d={d} fechar={fechar} />
 }
 function Apresentacao({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) {
   const r = d.resumo, { graves, gastos } = casosDaApresentacao(d)
   const slides: { kick: string; tit: string; corpo: ReactNode }[] = [
-    { kick: 'Pente-fino · ' + d.lugar.nome, tit: d.dinheiro ? `${reais(d.dinheiro.contratado.valor)} contratados e ${reais(d.dinheiro.pago.valor)} pagos` : `${num(r.compras)} compras conferidas, ${reais(r.valor)}`, corpo: <div className="pf-s-cols"><div className="pf-s-card grave"><b>{num(r.graves)}</b><span>graves</span></div><div className="pf-s-card atencao"><b>{num(r.atencao)}</b><span>de olho</span></div><div className="pf-s-card ok"><b>{num(r.sem_alerta)}</b><span>sem alerta</span></div></div> },
+    { kick: 'Pente-fino · ' + gestaoDe(d), tit: d.dinheiro ? `${reais(d.dinheiro.contratado.valor)} contratados e ${reais(d.dinheiro.pago.valor)} pagos` : `${num(r.compras)} compras conferidas, ${reais(r.valor)}`, corpo: <div className="pf-s-cols"><div className="pf-s-card grave"><b>{num(r.graves)}</b><span>graves</span></div><div className="pf-s-card atencao"><b>{num(r.atencao)}</b><span>de olho</span></div><div className="pf-s-card ok"><b>{num(r.sem_alerta)}</b><span>sem alerta</span></div></div> },
     { kick: 'Dinheiro que pode esperar', tit: `${reais(r.pode_esperar.valor)} em shows, festas, patrocínios e publicidade`, corpo: <><p className="pf-s-sub">Com esse dinheiro, sem criar gasto fixo novo, daria para:</p><Eqs l={r.pode_esperar.daria} grande /></> },
     ...graves.map((i, k) => ({ kick: `Caso grave ${k + 1} de ${graves.length} · ${nomeOrgao(i.sec_nome)}`, tit: frase(i.objeto).slice(0, 140), corpo: <div className="pf-s-caso"><div><Nota v={i.risco} nivel={i.nivel} g /><b className="pf-s-valor">{reais(i.valor)}</b></div><ul>{i.flags.map((f) => <li key={f.nome}><b>{f.nome}.</b> {f.texto}</li>)}</ul></div> })),
     ...(gastos.length ? [{ kick: `Gastos fora da curva · ${d.gastos!.ano}`, tit: `Comparado com ${d.gastos!.grupo}`, corpo: <div className="pf-s-cols">{gastos.map((g) => <div key={g.elemento} className={'pf-s-card ' + g.nivel}><span>{g.nome}</span><b>{reais(g.valor)}</b><small>{g.sinais.join(' · ')}</small></div>)}</div> }] : []),
