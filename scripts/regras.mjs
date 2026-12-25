@@ -73,6 +73,8 @@ const topoAlvo = (uid) => `(${alvoM(uid)}.child('tipo').val() === 'prefeito' || 
 const topoEu = `(${doGabinete} || (${logado} && (${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || ${tipoEu} === 'gabinete_prefeito' || ${eu}.child('prefeito').val() === true)))`
 const marcavel = (uid) => `(!${topoAlvo(uid)} && (${alvoM(uid)}.child('tipo').val() !== 'secretario' || ${topoEu}))`
 // B2-11 a B2-14: quem pode COMEÇAR conversa (conversa já começada continua). O outro do par sai do nome do par.
+// dono 25/12: o topo também escolhe a equipe do próprio Gabinete (menos o Prefeito/Governador e os Vices); a pessoa precisa ser desta pasta
+const doMeuGabinete = (uid) => `(${topoEu} && ${alvoM(uid)}.child('ativo').val() === true && !${chefeTopoAlvo(uid)})`
 const outroPar = "$par.replace(auth.uid + '_', '').replace('_' + auth.uid, '')"
 const chefeTopoAlvo = (uid) => `(${alvoM(uid)}.child('tipo').val() === 'prefeito' || ${alvoM(uid)}.child('tipo').val() === 'vice_prefeito' || (${alvoM(uid)}.child('prefeito').val() === true && ${alvoM(uid)}.child('tipo').val() === 'secretario') || (${temGabOrg} && ${gabM(uid)}.child('ativo').val() === true && (${gabM(uid)}.child('tipo').val() === 'prefeito' || ${gabM(uid)}.child('tipo').val() === 'vice_prefeito')))`
 const chefeTopoEu = `((${logado} && ${temGabOrg} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito')) || (${logado} && (${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || (${eu}.child('prefeito').val() === true && ${tipoEu} === 'secretario'))))`
@@ -313,7 +315,7 @@ const nossoTime = {
             // B2-09/B2-10 (dono, 06/12): ninguém marca o topo (Prefeito/Governador, Vices e Gabinete deles), nem sabendo o
             // e-mail; o Secretário só é marcado pelo topo. Quem já estava no item continua; a pessoa pode se pôr sozinha.
             participantes: {
-              $uid: { '.validate': ou('data.exists()', '$uid === auth.uid', dono, marcavel('$uid')),
+              $uid: { '.validate': ou('data.exists()', '$uid === auth.uid', dono, marcavel('$uid'), doMeuGabinete('$uid')),
                 // B2-27: o % da parte só é informado pela própria pessoa
                 parte_pct: { '.validate': e('newData.isNumber()', 'newData.val() >= 0', 'newData.val() <= 100', ou('$uid === auth.uid', 'newData.val() === data.val()')) } },
             },
@@ -322,9 +324,11 @@ const nossoTime = {
               // sugestão 5 (14/12): com etapas, a % é das etapas com prova e quem conclui uma etapa grava a % junto
               `newData.parent().child('etapas').child('cartoes').exists()`, `newData.parent().child('responsaveis').child(auth.uid).exists()`, `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete) },
             // obra: responsável nomeado obrigatório (e nunca alguém do topo escolhido por outra pessoa)
-            responsavel: { '.validate': e('newData.isString()', ou('newData.val() === data.val()', 'newData.val() === auth.uid', dono, marcavel('newData.val()')),
+            responsavel: { '.validate': e('newData.isString()', ou('newData.val() === data.val()', 'newData.val() === auth.uid', dono, marcavel('newData.val()'), doMeuGabinete('newData.val()')),
               // dono 25/12: no projeto da Central o responsável é sempre outra pessoa, nunca quem criou (o que já estava assim continua até trocar)
               ou('newData.val() === data.val()', `!newData.parent().child('plano').child('pid').exists()`, `newData.val() !== newData.parent().child('criador').val()`)) },
+            // dono 25/12: vários responsáveis no projeto da Central, e nenhum deles é quem criou
+            responsaveis: { $uid: { '.validate': ou('data.exists()', `!newData.parent().parent().child('plano').child('pid').exists()`, `$uid !== newData.parent().parent().child('criador').val()`) } },
             // sugestão 6 (dono 14/12): pedir mais prazo. O prazo só muda por quem mandou (ou o chefe); quem está no comando
             // pede uma nova data com justificativa e quem mandou aprova ou nega (aprovar grava o prazo novo)
             prazo: { '.validate': ou('newData.val() === data.val()', '!data.exists()', `data.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete) },

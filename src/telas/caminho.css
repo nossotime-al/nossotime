@@ -97,7 +97,6 @@ button.cc-no { cursor: pointer } button.cc-no:hover:not(:disabled) { border-colo
 .pg[data-nivel='1'] .cl-etapas li { padding: 7px 0 } .pg[data-nivel='1'] .cl-etapas p, .pg[data-nivel='2'] .cl-etapas p { display: none } .pg[data-nivel='2'] .cl-etapas li { padding: 5px 0 } .pg[data-nivel='2'] .cl-foto img { width: 66px; height: 40px } .pg[data-nivel='2'] .cl-etapas i { width: 26px; height: 26px }
 .cl > footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap } .cl > footer p { flex: 1 1 240px; margin: 0; font-size: 14px; line-height: 1.45; color: var(--suave); overflow-wrap: anywhere } .cl > footer p b { display: block; color: var(--texto) } .cl-sem { flex: 1 1 0 }
 .cl .ca-fazer { overflow: auto; flex: 0 1 auto; min-height: 0 }
-.ca-coord { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; margin: 0 }
 /* nas aberturas em cena, o projeto entra por cima, do lado direito */
 .cl-veu.gs { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--fundo) 55%, transparent); display: flex; justify-content: flex-end; align-items: stretch; padding: 0; margin: 0; max-width: none; height: auto }
 .cl-veu > .cl { box-sizing: border-box; width: min(620px, 100%); height: auto; background: var(--janela, var(--cartao)); padding: 24px 26px; box-shadow: var(--sombra) }

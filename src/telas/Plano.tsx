@@ -16,7 +16,7 @@ import { listaCartoes, type CartaoEtapas } from '../lib/etapas'
 import { doCampo, paraCampo, type Membro } from '../lib/modelo'
 import { ORG } from '../lib/firebase'
 import { sugerirPessoa } from '../lib/responsaveis'
-import { SeletorPessoa, usePessoas } from './Responsaveis'
+import { SeletorPessoas, usePessoas } from './Responsaveis'
 import { JanelaCentral } from './CentralCaminho'
 import { numeroDoPre, type PreMeta } from './LevarParaCentral'
 import { useResumo } from '../lib/leituraDado'
@@ -224,7 +224,7 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
   const pendente = planos.find((x) => x.estado === 'proposta' && (x.para === feita || x.id === feita) && x.proposta?.programas?.length)
   const [passo, setPasso] = useState(pid ? 1 : 0)
   const [l, setL] = useState<Rascunho[]>([])
-  const [quem, setQuem] = useState<Record<number, string>>({})
+  const [quem, setQuem] = useState<Record<number, string[]>>({})
   const [datas, setDatas] = useState<Encontro[]>([])
   const [ocupado, setOcupado] = useState(false), [pedindo, setPedindo] = useState(false), [erro, setErro] = useState('')
   const pessoas = usePessoas(eu, membros, topo)
@@ -235,7 +235,7 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
   useEffect(() => { if (!p?.meta || p.meta.de !== 'obra' || posObra.current || Object.keys(p.programas ?? {}).length) return; posObra.current = true
     setL((a) => (a.length ? a : [daObra(p)])) }, [p])
   const ordem = useMemo(() => ordenados(l), [l])
-  useEffect(() => { if (passo !== 2) return; setQuem((q) => ({ ...Object.fromEntries(ordem.map((x) => [x.id, sugerirPessoa(x.setor, pessoas)])), ...Object.fromEntries(Object.entries(q).filter(([, v]) => v)) })) }, [passo, pessoas, ordem])
+  useEffect(() => { if (passo !== 2) return; setQuem((q) => ({ ...Object.fromEntries(ordem.map((x) => { const s = sugerirPessoa(x.setor, pessoas); return [x.id, s ? [s] : []] })), ...Object.fromEntries(Object.entries(q).filter(([, v]) => v.length)) })) }, [passo, pessoas, ordem])
   const guardar = async (m: MetaPronta, continuar: boolean) => {
     setOcupado(true); setErro('')
     try {
@@ -260,15 +260,15 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
         const de = rascunho.current ? planos.find((x) => x.id === rascunho.current) ?? p : p
         await aprovarPlano(de, eu, emGrupos(ordem), async (titulo, descricao, fim, k, j) => {
           // chefe de outra pasta: o projeto nasce lá, para ele marcar as etapas (a Central do topo lê de volta)
-          const id0 = quem[ordem[k].id], m = pessoas.find((x) => x.id === id0), org = m?.org
-          const id = await criarItem(eu, { tipo: 'comando', nivel: 'normal', formato: j.formato ?? 'monitoramento', titulo, descricao, prazo: fim, local: j.local?.trim() || undefined, responsaveis: id0 ? [id0] : [] }, m ? [m] : [], [], org)
+          const ms = pessoas.filter((x) => quem[ordem[k].id]?.includes(x.id)), org = ms[0]?.org
+          const id = await criarItem(eu, { tipo: 'comando', nivel: 'normal', formato: j.formato ?? 'monitoramento', titulo, descricao, prazo: fim, local: j.local?.trim() || undefined, responsaveis: ms.map((m) => m.id) }, ms, [], org)
           if (!Object.keys(j.cartoes).length) void gerarEtapas(id, org).catch(() => undefined)
           return { id, org }
         }, p.estado === 'valendo' ? p : undefined)
         setL([]); rascunho.current = ''
       }
       // as pessoas daqui que cuidam de algum projeto são convidadas; o aviso vai só na primeira reunião
-      const conv = membros.filter((m) => m.id !== eu.id && ordem.some((x) => quem[x.id] === m.id && (!pessoas.find((y) => y.id === m.id)?.org || pessoas.find((y) => y.id === m.id)?.org === ORG)))
+      const conv = membros.filter((m) => m.id !== eu.id && ordem.some((x) => quem[x.id]?.includes(m.id) && (!pessoas.find((y) => y.id === m.id)?.org || pessoas.find((y) => y.id === m.id)?.org === ORG)))
       for (const [k, d] of datas.entries()) await criarReuniao(eu, { assunto: `Reunião de monitoramento: ${p.objetivo}`.slice(0, 140), quando: doCampo(d.q) ?? 0, pauta: '', local: '', link: '', meta: p.id }, conv, k > 0)
       abrir(p.id)
     } catch (e) { setErro((e as Error).message || 'Não deu para concluir agora. O que já foi criado está na meta.') } finally { setOcupado(false) }
@@ -276,7 +276,7 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
   const voltar = () => { setErro(''); if (passo > (pid ? 1 : 0) && !(passo === 1 && feita)) setPasso(passo - 1); else if (feita) abrir(feita); else sair() }
   const ruins = ordem.filter((x) => !x.titulo.trim() || x.fim <= x.inicio)
   const seguir = () => { if (passo === 1 && ruins.length) { setErro(ruins.some((x) => !x.titulo.trim()) ? 'Dê um nome a cada projeto.' : 'Confira as datas: o fim precisa ser depois do começo.'); return } setErro(''); setPasso(passo === 1 && !ordem.length ? 3 : passo + 1) }
-  const sem = ordem.filter((x) => !quem[x.id]).length
+  const sem = ordem.filter((x) => !quem[x.id]?.length).length
   const obra = p?.meta?.de === 'obra', nomePasso = (t: string) => (obra && t === PASSOS[0] ? 'A obra' : obra && t === PASSOS[1] ? 'As fases' : t)
   const tit = passo === 0 ? 'Qual é a sua meta?' : passo === 1 ? (obra ? 'Como vai ser a obra?' : 'O que vamos fazer?') : passo === 2 ? (obra && ordem.length < 2 ? 'Quem cuida da obra?' : 'Quem cuida de cada projeto?') : 'Quando vamos nos reunir?'
   return (
@@ -288,14 +288,14 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
         : <>
           <div className="nmt-corpo">
             {passo === 1 ? <PassoProjetos p={p} l={l} setL={setL} pedir={() => void pedir()} pedindo={pedindo} erro={erro} />
-              : passo === 2 ? <><p className="gs-mut">O responsável é sempre outra pessoa, não você. Ela recebe o projeto no celular, marca as etapas e põe foto, relatório e resultado até o prazo. Só o chefe encerra, e só você apaga. Depois dá para pôr quem acompanha.</p>
-                <Paginas niveis={1} nome="Páginas de quem cuida"><div className="nmt-quem">{ordem.map((x) => <div key={x.id}><span><b>{x.titulo}</b><small>{x.grupo}, até {dataCurta(x.fim)}{x.setor ? `. Sugestão: ${x.setor}` : ''}</small></span><SeletorPessoa pessoas={pessoas} valor={quem[x.id] ?? ''} rotulo={`Responsável por ${x.titulo}`} trava={ocupado} mudar={(v) => setQuem((q) => ({ ...q, [x.id]: v }))} /></div>)}</div></Paginas></>
+              : passo === 2 ? <><p className="gs-mut">Escolha uma ou várias pessoas para cada projeto. Elas recebem no celular, acompanham, marcam as etapas e põem foto, relatório e resultado até o prazo. Só o chefe encerra, e só você apaga.</p>
+                <Paginas niveis={1} nome="Páginas de quem cuida"><div className="nmt-quem">{ordem.map((x) => <div key={x.id}><span><b>{x.titulo}</b><small>{x.grupo}, até {dataCurta(x.fim)}{x.setor ? `. Sugestão: ${x.setor}` : ''}</small></span><SeletorPessoas pessoas={pessoas} ids={quem[x.id] ?? []} rotulo={`Responsáveis por ${x.titulo}`} trava={ocupado} mudar={(v) => setQuem((q) => ({ ...q, [x.id]: v }))} /></div>)}</div></Paginas></>
               : <PassoReunioes prazo={p.prazo} l={datas} setL={setDatas} />}
           </div>
           {erro && passo > 1 && <p className="erro" role="alert">{erro}</p>}
           <div className="nmt-pe">
             {passo === 1 && pendente && rascunho.current === pendente.id && <button type="button" className="gs-link" onClick={() => { void arquivarPlano(pendente); rascunho.current = ''; setL(l.filter((x) => x.veio !== 'sugestao')) }}>Descartar as sugestões</button>}
-            {passo === 2 && sem > 0 && <span className="gs-mut">{sem === 1 ? 'Falta escolher uma pessoa.' : `Faltam ${sem} pessoas.`} Dá para escolher depois.</span>}
+            {passo === 2 && sem > 0 && <span className="gs-mut">{sem === 1 ? 'Um projeto está sem responsável.' : `${sem} projetos estão sem responsável.`} Dá para escolher depois.</span>}
             {passo < 3 ? <button type="button" className="gs-prim" onClick={seguir} disabled={ocupado}>{passo === 1 ? (obra && ordem.length === 1 ? 'Continuar' : ordem.length ? `Continuar com ${ordem.length} ${ordem.length === 1 ? 'projeto' : 'projetos'}` : 'Continuar sem projetos') : 'Continuar'}</button>
               : <button type="button" className="gs-prim" onClick={() => void concluir()} disabled={ocupado || (!ordem.length && !datas.length)} aria-busy={ocupado}>{ocupado ? 'Criando tudo…' : datas.length ? (ordem.length ? 'Concluir e avisar a equipe' : 'Marcar as reuniões') : 'Concluir sem reunião'}</button>}
           </div>

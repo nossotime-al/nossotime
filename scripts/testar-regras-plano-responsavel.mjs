@@ -7,7 +7,7 @@ const ns = 'demo-trava-default-rtdb'
 const app = (n, sub) => { const a = initializeApp({ databaseURL: `http://localhost:9000?ns=${ns}`, projectId: 'demo-trava' }, n); const d = getDatabase(a); connectDatabaseEmulator(d, 'localhost', 9000, { mockUserToken: { sub, email: sub + '@x' } }); return d }
 await fetch(`http://localhost:9000/.json?ns=${ns}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({
   instituicoes: { al: { config: { gabinete_org: 'gab' }, gabinete: { pref: true }, orgaos: {
-    gab: { membros: { pref: { nome: 'P', tipo: 'prefeito', ativo: true } }, planos: { p1: { objetivo: 'Aumentar a vacinação', prazo: 9e12, estado: 'proposta' } } },
+    gab: { membros: { pref: { nome: 'P', tipo: 'prefeito', ativo: true }, vice: { nome: 'I', tipo: 'vice_prefeito', ativo: true }, aju: { nome: 'J', tipo: 'gabinete_prefeito', ativo: true }, tec: { nome: 'T', tipo: 'setor', ativo: true } }, planos: { p1: { objetivo: 'Aumentar a vacinação', prazo: 9e12, estado: 'proposta' } } },
     saude: { membros: { sec: { nome: 'S', tipo: 'secretario', ativo: true }, serv: { nome: 'V', tipo: 'setor', ativo: true }, outro: { nome: 'O', tipo: 'setor', ativo: true } } },
   } } } }) })
 let n = 0, falhas = 0
@@ -51,6 +51,19 @@ await caso('Prefeito passa o projeto para o secretário: ele muda para a secreta
   [c('i4')]: { ...semGente('pref'), participantes: { sec: { nome: 'S', papel: 'destino', adicionado_por: 'pref', em: 1 } }, responsaveis: { sec: 'S' }, responsavel: 'sec', responsavel_nome: 'S' },
   [`${S}/caixa/sec/i4`]: 1, ['instituicoes/al/comandos_enviados/pref/i4']: { org: 'saude', titulo: 'Mutirão', em: 1 }, [`${G}/planos/p1/fora/i4`]: 'saude', [`${G}/itens/i4`]: null, [`${G}/caixa/pref/i4`]: null,
 }), true)
+// 25/12 11h24: vários responsáveis, também da equipe do próprio Gabinete.
+const varios = (base, l, por) => ({ [`${base}/responsaveis`]: Object.fromEntries(l), [`${base}/responsavel`]: l[0][0], [`${base}/responsavel_nome`]: l.map((x) => x[1]).join(', '), ...Object.fromEntries(l.map(([id, nome]) => [`${base}/participantes/${id}`, { nome, papel: 'destino', adicionado_por: por, em: 1 }])) })
+const caixas = (o, id, l) => Object.fromEntries(l.map(([u]) => [`${o}/caixa/${u}/${id}`, 1]))
+const novoCom = (l) => { const i = semGente('pref'); delete i.plano; return { ...i, participantes: Object.fromEntries(l.map(([id, nome]) => [id, { nome, papel: 'destino', adicionado_por: 'pref', em: 1 }])), responsaveis: Object.fromEntries(l), responsavel: l[0][0], responsavel_nome: 'x' } }
+const EQ = [['aju', 'J'], ['tec', 'T']]
+await caso('Prefeito cria o projeto já com duas pessoas do Gabinete', 'pref', (d) => update(ref(d), { [`${G}/itens/i5`]: novoCom(EQ), ...caixas(G, 'i5', EQ) }), true)
+await caso('Prefeito põe o projeto na meta', 'pref', (d) => update(ref(d), { [`${G}/itens/i5/plano`]: { pid: 'p1', programa: 'p1', inicio: 1, fim_base: 9e12 } }), true)
+await caso('a pessoa do Gabinete marca o andamento', 'tec', (d) => update(ref(d, `${G}/itens/i5`), { status: 'andamento', progresso: 10 }), true)
+await caso('Vice não entra como responsável', 'pref', (d) => update(ref(d), varios(`${G}/itens/i5`, [['vice', 'I']], 'pref')), false)
+await caso('quem criou não entra junto com os outros', 'pref', (d) => update(ref(d), { [`${G}/itens/i5/responsaveis`]: { aju: 'J', pref: 'P' } }), false)
+await caso('Prefeito cria na Saúde com o secretário e o servidor', 'pref', (d) => update(ref(d), { [`${S}/itens/i6`]: novoCom([['sec', 'S'], ['serv', 'V']]), ...caixas(S, 'i6', [['sec', 'S'], ['serv', 'V']]) }), true)
+await caso('servidor não chama o Gabinete para um projeto', 'serv', (d) => update(ref(d), { [`${S}/itens/i6/participantes/aju`]: { nome: 'J', papel: 'destino', adicionado_por: 'serv', em: 1 } }), false)
+await caso('Secretário escolhe dois servidores', 'sec', (d) => update(ref(d), { [c('i7')]: semGente('sec') }).then(() => update(ref(d), { ...varios(c('i7'), [['serv', 'V'], ['outro', 'O']], 'sec'), ...caixas(S, 'i7', [['serv', 'V'], ['outro', 'O']]) })), true)
 // Dono 25/12: a ata por quem ele escolher.
 const R = `${S}/reunioes/r1`, reuniao = { assunto: 'Reunião de monitoramento', criador: 'sec', criador_nome: 'S', quando: 5, status: 'agendada', criado_em: 1, participantes: { serv: { nome: 'V', status: 'convidado' } } }
 const ata = { ata: { texto: 'Ficou combinado', em: 2, por: 'V', decisoes: { 0: { t: 'Publicar a licitação', quem: 'outro', quem_nome: 'O', prazo: 9e12 } } }, anexos: { 0: { nome: 'foto.jpg', url: 'https://x/f', tipo: 'foto' } }, status: 'encerrada' }

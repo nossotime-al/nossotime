@@ -64,3 +64,6 @@
 @media (max-width: 760px) {
   .pl-comp { flex-wrap: wrap; padding-right: 10px } .pl-comp input:not([type=date]) { flex: 1 1 calc(100% - 40px) } .pl-comp .pl-ir { margin-left: auto }
 }
+/* vários responsáveis por projeto (dono 25/12) */
+.rp-varios { display: grid; gap: 8px; min-width: 0 } .rp-postas { display: flex; flex-wrap: wrap; gap: 6px } .rp-postas > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 3px 4px 3px 12px; border: 1px solid var(--linha); border-radius: 12px; background: var(--chip); color: var(--texto); font-size: 15px; font-weight: 600; overflow-wrap: anywhere }
+.rp-postas button { display: grid; place-items: center; width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; background: none; color: var(--suave); cursor: pointer } .rp-postas button:hover { color: var(--texto) } .rp-vazio { margin: 0 }
