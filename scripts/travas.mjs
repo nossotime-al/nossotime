@@ -1774,6 +1774,7 @@ await import('../src/chamada/trava.mjs')
     const fia = ler('functions/ia.js')
     trava('Central, pergunte: só chefe, dentro do limite do cliente, só com o que está no banco, sem repetir gasto no mesmo dia', Boolean(f) && f.ehPergunta('o que está travando a Saúde?') && !f.ehPergunta('Reforma da UBS')
       && /'perguntar'\]/.test(fia) && /async function perguntarCentral\(/.test(fia) && /Nunca invente número, nome ou data/.test(fia) && /ja\.dia === hojeMaceio\(\)/.test(fia) && /await comLimite\(inst, prompt, 700/.test(fia) && /pedido: 'perguntar'/.test(ler('src/lib/dados.ts')))
+    trava('Central: "Pesquise ou pergunte" só na lista, nunca na tela da meta (dono 25/12)', /<Pergunte /.test(ar) && !/pergunte/i.test(ler('src/telas/CentralCaminho.tsx')) && !/<Pergunte /.test(ler('src/telas/Gestao.tsx')))
     trava('Central: a secretaria dos outros só o topo lê, e só os projetos dos objetivos (nunca a secretaria inteira)', /usePlanosDasSecretarias\(topo\)/.test(ar) && /<PorSecretaria projs=\{projs\} topo=\{topo\}/.test(ar) && /<SalaGestao topo=\{topoBanco\}/.test(pa) && !/\$\{b\}\/itens`/.test(ar))
   }
   trava('Central da gestão: nenhum texto fala em "IA" (quem analisa é o Nosso Time)', gt.length > 5000 && !/\bIA\b|intelig[eê]ncia artificial/i.test(gt.replace(/^\s*(\/\/|\*|\/\*).*$/gm, '')) && !/\bIA\b/.test(gl.replace(/^\s*(\/\/|\*|\/\*).*$/gm, '')))
@@ -3018,6 +3019,28 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   trava('Ata: o cartão diz certo se falta acontecer, se chegou ou se não chegou', !!conta && conta.situacaoAta(x('a', 2 * D), D).t === 'Falta acontecer' && conta.situacaoAta(x('a', D), 3 * D).t === 'Ata não chegou'
     && conta.situacaoAta(x('a', D, { ata: { texto: 'x', decisoes: { 0: { t: 'y' } } } }), 3 * D).t === 'Uma decisão espera você' && conta.situacaoAta(x('a', D, { ata: { texto: 'x', decisoes: { 0: { t: 'y', item: 'i' } } } }), 3 * D).t === 'Ata pronta'
     && conta.ordemDasReunioes([x('velha', 1), x('longe', 9 * D), x('perto', 5 * D), x('ontem', 2 * D)], 3 * D).map((r) => r.id).join() === 'perto,longe,ontem,velha' && conta.atasParaFazer('u', [x('a', 1, { ata_de: { id: 'u' } }), x('b', 1, { ata_de: { id: 'u' }, status: 'encerrada' })]).length === 1)
+}
+
+// Dono 25/12: no pente-fino, "Virar comando" é o chefe escrevendo: pede TUDO o que a "Mais explicação" sugeriu, item por item, com o
+// prazo dela, sem inventar pedido e sem IA. Confere com a explicação de verdade (functions/pente-fino-explica.js) para todos os alertas.
+{
+  const { createRequire } = await import('node:module')
+  const { explicarPelasRegras, PEDIDOS } = createRequire(import.meta.url)('../functions/pente-fino-explica.js')
+  const { comandoDoPente, naVozDoChefe, vencePente } = await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(ler('src/lib/comandoPente.ts'))).toString('base64'))
+  const flags = ['Recebe sem contrato publicado: Pedir o documento.', 'Pagamento fora do ritmo: Pedir as notas e o que foi entregue nesse mês.', 'Uma empresa domina o órgão: Conferir se houve disputa.', 'Mesmo valor pago mais de uma vez no dia: Pode ser parcela: conferir as notas.', 'Contrato sem fiscal informado: Todo contrato precisa de fiscal.'].map((t, k) => ({ nome: t.split(': ')[0], texto: t.slice(t.indexOf(': ') + 2), nivel: k ? 'atencao' : 'grave' }))
+  const caso = (o) => explicarPelasRegras({ itens: [{ id: 'a', objeto: 'Pagamentos a Empresa X', fornecedor: 'Empresa X', valor: 3e6, sec_nome: 'Saúde', flags, ...o }] }, 'a').explicacao
+  const sexta = Date.parse('2026-12-25T13:00:00Z')
+  const tudo = [caso({ origem: 'pagamentos' }), caso({ origem: 'portal' })].every((x) => {
+    const c = comandoDoPente('Pagamentos a Empresa X', x, sexta), d = c.descricao.toLowerCase()
+    const itens = [...x.o_que_pedir, ...x.falta_saber.filter((t) => !/fiscal/.test(t))]
+    return itens.every((t) => d.includes(t.toLowerCase().replace(/\.$/, ''))) && /fiscal do contrato/.test(d) === [...x.o_que_pedir, ...x.falta_saber].some((t) => /fiscal do contrato/.test(t))
+      && flags.every((f) => c.descricao.includes(f.nome + ': ')) && (c.descricao.match(/^\d+\. /gm) || []).length === itens.length && /^Quero /.test(c.descricao) && /em até 5 dias úteis\./.test(c.descricao)
+      && !/\b(pedir|conferir se|IA|robô)\b/i.test(c.descricao) && c.titulo.length <= 80 && c.prazo === Date.parse('2027-01-01T13:00:00Z')
+  })
+  const pf = ler('src/telas/PenteFino.tsx')
+  trava('Pente-fino: "Virar comando" é o chefe pedindo tudo o que a explicação sugeriu, no prazo dela', tudo && PEDIDOS.length >= 15 && /comandoDoPente\(frase\(titulo\), x\)/.test(pf) && /abrirComandoPreenchido\(c\.titulo, c\.descricao, c\.prazo\)/.test(pf))
+  trava('Pente-fino: o recado da regra vira pedido do chefe', naVozDoChefe('A: x. Pedir o contrato e conferir se foi publicado.') === 'A: x. Quero o contrato e quero saber se foi publicado.' && naVozDoChefe('Pode ser parcela: conferir as notas.') === 'Pode ser parcela: quero conferir as notas.'
+    && vencePente('15 dias', 0) === 15 * 864e5 && vencePente('', 0) === undefined)
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

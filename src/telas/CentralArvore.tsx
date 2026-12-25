@@ -463,7 +463,7 @@ export function PainelObjetivo({ o, eu, extras, ir, escolher, entrar, membros = 
 }
 
 /* ------------------------------------------------------------------ pesquise ou pergunte */
-export function Pergunte({ projs, reunioes, ind, ir, escolher, escolherObj }: { projs: ProjetoG[]; reunioes: Reuniao[]; ind: Indicador[]; ir: (h: string) => void; escolher: (id: string) => void; escolherObj: (id: string) => void }) {
+function Pergunte({ projs, reunioes, ind, ir, escolher, escolherObj }: { projs: ProjetoG[]; reunioes: Reuniao[]; ind: Indicador[]; ir: (h: string) => void; escolher: (id: string) => void; escolherObj: (id: string) => void }) {
   const [q, setQ] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [r, setR] = useState<({ p: string } & RespostaPainel) | null>(null)

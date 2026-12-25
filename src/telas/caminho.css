@@ -79,7 +79,7 @@ button.cc-no { cursor: pointer } button.cc-no:hover:not(:disabled) { border-colo
 .cc-junto > .cc-esq { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0 }
 .ca-fixa .cc > .cc-junto { flex: 1 1 0; grid-template-rows: minmax(0, 1fr) } .ca-fixa .cc-esq > * { flex: none } .ca-fixa .cc-esq > .cc-mapa { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr) }
 .gv .cc-junto .gv-mapa { gap: 0 clamp(26px, 3.4cqw, 52px) } .gv .cc-junto .gv-mapa.cc-curto { grid-template-columns: 1.25fr 1fr }
-.cc-junto .gv-pe { flex-wrap: wrap } .cc-junto .gv-pe > .ca-perg { display: none }
+.cc-junto .gv-pe { flex-wrap: wrap }
 .cc-no.on { box-shadow: 0 0 0 4px color-mix(in srgb, var(--acento) 45%, transparent) }
 .cl { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; outline: 0; color: var(--texto); border-left: 1px solid var(--linha); padding-left: clamp(16px, 2.2cqw, 32px); animation: cl-entra .35s ease-out both }
 @keyframes cl-entra { from { opacity: 0; transform: translateX(26px) } }
