@@ -11,7 +11,7 @@ on:
       o_que:
         description: 'O que publicar'
         type: choice
-        options: [regras, funcoes, ia, dominio, sentinela, apagar, senha, espelho, demo, pentefino, whatsapp, codigo-whatsapp, coleta-sp, pente-fino-job, tudo]
+        options: [regras, funcoes, ia, dominio, sentinela, apagar, senha, espelho, demo, pentefino, whatsapp, foto-whatsapp, codigo-whatsapp, coleta-sp, pente-fino-job, tudo]
         default: regras
       whatsapp_ligado:
         description: 'WhatsApp: mandar para as pessoas (desmarcado = publica desligado)'
@@ -101,6 +101,17 @@ jobs:
           TITULO: Publicação barrada no Nosso Time
           TEXTO: "Uma trava achou de volta um erro que já tinha sido corrigido (regras e funções). Nada foi para o ar: o app continua na versão anterior, que estava certa. Precisa corrigir antes de publicar de novo"
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+  # Só a foto de perfil do WhatsApp (25/12), sem republicar as funções.
+  foto-whatsapp:
+    if: github.event_name == 'workflow_dispatch' && inputs.o_que == 'foto-whatsapp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash functions/whatsapp-perfil.sh
+        env:
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
   codigo-whatsapp:
