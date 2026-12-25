@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SeloCobrado } from './SeloCobrado'
-import { atrasado, cartao, ehChefe, fechado, quando, tituloChefe, nomeTipo, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { atasParaFazer } from '../lib/ata'
+import { atrasado, cartao, ehChefe, fechado, quando, soAcompanha, tituloChefe, nomeTipo, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { cobrancasPendentes, escutarConversas, responderReuniao } from '../lib/dados'
 import { chefeMeMandou, darCiencia, semCiencia } from '../lib/ciencia'
 import { lerTelaCelular, type TelaCelular } from '../lib/telaCelular'
@@ -75,8 +76,14 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
       agir: () => responderReuniao(r.id, eu, verm ? 'ciente' : 'aceito'), abrir: () => ir('#reuniao/' + r.id),
     })
   }
+  // dono 25/12: a ata que esta pessoa ficou de fazer (aparece no dia e fica até ser enviada)
+  const convidadas = new Set(convites.map((r) => r.id))
+  for (const r of atasParaFazer(eu.id, reunioes)) if (r.quando <= agora || !convidadas.has(r.id)) acoes.push({
+    k: 'ra_' + r.id, cor: r.quando <= agora ? 'ouro' : 'azul', titulo: `Você faz a ata: ${r.assunto}`, sub: `${quando(r.quando)} · ${r.criador_nome} escolheu você`,
+    botao: r.quando <= agora ? 'Fazer a ata' : 'Abrir', botaoCor: 'azul', agir: () => ir('#reuniao/' + r.id), abrir: () => ir('#reuniao/' + r.id),
+  })
   const jaListado = new Set(acoes.map((a) => a.k.slice(2)))
-  const meus = itens.filter((i) => !fechado(i) && (chefe ? i.criador === eu.id || Boolean(i.monitores?.[eu.id]) : Boolean(i.participantes?.[eu.id]) || i.criador === eu.id))
+  const meus = itens.filter((i) => !fechado(i) && (chefe ? i.criador === eu.id || Boolean(i.monitores?.[eu.id]) : (Boolean(i.participantes?.[eu.id]) && !soAcompanha(i, eu.id)) || i.criador === eu.id))
   const atrasados = meus.filter((i) => atrasado(i, agora)).sort((a, b) => a.prazo - b.prazo)
   for (const i of atrasados) if (!jaListado.has(i.id)) acoes.push({
     k: 'at' + i.id, cor: 'verm', titulo: i.titulo, sub: `Atrasado ${ha(i.prazo)}${i.responsavel_nome ? ' · ' + primeiro(i.responsavel_nome) : ''}`,

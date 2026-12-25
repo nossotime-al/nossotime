@@ -3014,6 +3014,27 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Entrada: o layout de uma pessoa não abre para outra no mesmo computador', /deOutro = donoDaEscolha\(\) !== '' && donoDaEscolha\(\) !== uid/.test(es) && /: ESTILO_PADRAO, l = telasDo/.test(es))
 }
 
+const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' : s.slice(i, s.indexOf(fim, i)) }
+// Dono 25/12 10h35: na Central o responsável é sempre outra pessoa e escolher grava de verdade; só quem criou apaga; quantas pessoas
+// quiser acompanham; e a ata pode ser feita por quem ele escolher, por voz, com fotos e documentos. Regras do banco: testar-regras-plano-responsavel.mjs
+{
+  const da = ler('src/lib/dados.ts'), re = ler('src/telas/Responsaveis.tsx'), arv = ler('src/telas/CentralArvore.tsx'), cam = ler('src/telas/CentralCaminho.tsx'), lad = ler('src/telas/CentralLado.tsx')
+  const at = ler('src/telas/Ata.tsx'), reu = ler('src/telas/Reunioes.tsx'), pa = ler('src/telas/Painel.tsx'), cr = ler('src/telas/CentralReuniao.tsx'), mo = ler('src/lib/modelo.ts')
+  trava('Central: o responsável é sempre outra pessoa, nunca quem criou', !/Eu cuido deste/.test(re + arv + cam + lad) && /if \(m\.id === item\.criador\) throw/.test(da) && /newData\.val\(\) !== newData\.parent\(\)\.child\('criador'\)\.val\(\)/.test(ler('scripts/regras.mjs')))
+  trava('Central: dá para trocar o responsável depois de escolhido', />Trocar o responsável</.test(arv) && /definirResponsavel\(/.test(re))
+  trava('Central: só quem criou o projeto apaga', /const podeApagar = [^\n]*apagaProjeto\(/.test(arv) && /export const apagaProjeto = [^\n]*criador === uid/.test(mo))
+  trava('Central: quem acompanha não é cobrado nem conta no andamento', /quemFaz\(/.test(trechoDe(da, 'export async function cobrar(', '\n}')) && /export const quemAcompanha/.test(mo))
+  trava('Ata: quem foi escolhido faz por voz, com fotos e documentos, confere e muda antes de enviar', /<FazerAta /.test(reu) && /montarAtaVoz\(/.test(at) && /accept="image\/\*"/.test(at) && /accept="application\/pdf"/.test(at) && /Tudo pode ser mudado/.test(at) && /r\.ata_de\?\.id === eu\.id/.test(reu))
+  trava('Ata: decisão só vira comando quando quem chamou a reunião manda', !/criarItem/.test(trechoDe(da, 'export async function enviarAta(', '\n}')) && /const manda = r\.criador === eu\.id/.test(at))
+  trava('Ata: erro ao guardar arquivo aparece, e só vê o botão quem consegue gravar', /setErroDoAnexo/.test(reu) && /\{dono && <input type="file"/.test(reu))
+  trava('Página principal: cartão Reuniões da Central e aviso para quem faz a ata', /comCentral \? \[\{ id: 'reunioes-central'/.test(pa) && /id: 'ata-para-fazer'/.test(pa) && /atasParaFazer\(/.test(ler('src/telas/Celular.tsx')) && /<QuemFazAta /.test(cr))
+  const conta = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/ata.ts').replace(/^import[^\n]*\n/m, '').replaceAll('export ', '')) + '\nreturn { situacaoAta, ordemDasReunioes, atasParaFazer }')())
+  const D = 864e5, x = (id, quando, mais = {}) => ({ id, assunto: 'a', quando, status: 'agendada', ...mais })
+  trava('Ata: o cartão diz certo se falta acontecer, se chegou ou se não chegou', !!conta && conta.situacaoAta(x('a', 2 * D), D).t === 'Falta acontecer' && conta.situacaoAta(x('a', D), 3 * D).t === 'Ata não chegou'
+    && conta.situacaoAta(x('a', D, { ata: { texto: 'x', decisoes: { 0: { t: 'y' } } } }), 3 * D).t === 'Uma decisão espera você' && conta.situacaoAta(x('a', D, { ata: { texto: 'x', decisoes: { 0: { t: 'y', item: 'i' } } } }), 3 * D).t === 'Ata pronta'
+    && conta.ordemDasReunioes([x('velha', 1), x('longe', 9 * D), x('perto', 5 * D), x('ontem', 2 * D)], 3 * D).map((r) => r.id).join() === 'perto,longe,ontem,velha' && conta.atasParaFazer('u', [x('a', 1, { ata_de: { id: 'u' } }), x('b', 1, { ata_de: { id: 'u' }, status: 'encerrada' })]).length === 1)
+}
+
 // Dono 25/12: no pente-fino, "Virar comando" é o chefe escrevendo: pede TUDO o que a "Mais explicação" sugeriu, item por item, com o
 // prazo dela, sem inventar pedido e sem IA. Confere com a explicação de verdade (functions/pente-fino-explica.js) para todos os alertas.
 {

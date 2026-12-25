@@ -10,7 +10,7 @@ import { erroFerias, type Ferias } from './ferias'
 import { devolver, type Guardado } from './arquivo'
 import { CORES_ASSUNTO, MAX_ASSUNTOS_ITEM, erroNomeAssunto, idsDoItem, limparNome, type Assunto, type CorAssunto } from './assuntos'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
-import { assinatura, chefeDoRadar, encerraProjeto, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par } from './modelo'
+import { assinatura, chefeDoRadar, encerraProjeto, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type DecisaoDaAta } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
 const comId = <T,>(v: unknown): T[] => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
@@ -310,7 +310,7 @@ export async function cobrar(item: Item, eu: Membro, texto: string, org: string 
   // Cobrança séria (dono, 06/12): fica no item com para quem foi; cada um vê uma janela vermelha até dar retorno,
   // e quem cobrou vê a hora em que cada um viu. O celular recebe com prioridade alta e o servidor reenvia em 2 horas.
   const para: Record<string, string> = {}
-  for (const [id, p] of Object.entries(item.participantes ?? {})) if (id !== eu.id) para[id] = p.nome
+  for (const [id, p] of quemFaz(item)) if (id !== eu.id) para[id] = p.nome
   const n = Object.keys(item.cobrancas ?? {}).length + 1
   const cid = push(noDe(org, 'itens', item.id, 'cobrancas')).key!
   const c: Cobranca = { uid: eu.id, nome: eu.nome, assinatura: assinatura(eu), texto: texto.trim(), em: Date.now(), n, para }
@@ -413,19 +413,66 @@ export async function repassarItem(item: Item, eu: Membro, de: string, para: Mem
   for (const id of interessados(item, eu)) if (id !== para.id && id !== de) void avisar(id, `Repassado: ${item.titulo}`, `${antigo?.nome ?? ''} → ${para.nome}`, item.id)
 }
 
-/** Plano da gestão (dono 23/12): escolhe quem cuida de um projeto que ainda não tem responsável. A pessoa entra no projeto e é avisada. */
-export async function definirResponsavel(item: Item, eu: Membro, m: Membro) {
-  const agora = Date.now(), c = (...p: string[]) => caminhoDe(item.org, 'itens', item.id, ...p)
-  const mud: Record<string, unknown> = {
-    [c('responsaveis')]: { [m.id]: m.nome }, [c('responsavel')]: m.id, [c('responsavel_nome')]: m.nome, [c('atualizado_em')]: agora,
-    [c('registros', push(no('x')).key!)]: { uid: eu.id, nome: eu.nome, em: agora, tipo: 'repasse', texto: `Responsável pelo projeto: ${m.nome}` },
+/**
+ * Central: escolhe ou troca quem cuida de um projeto (dono 23/12 e 25/12). O responsável é sempre outra pessoa, nunca quem criou.
+ * Quem sai deixa de ver o projeto, como no repasse. `org` = a secretaria da pessoa, quando ela não é desta pasta: o projeto passa a morar
+ * lá (com o mesmo id), porque é lá que ela trabalha, e a meta continua contando com ele (planos/{pid}/fora).
+ */
+export async function definirResponsavel(item: Item, eu: Membro, m: Membro, org?: string) {
+  if (m.id === item.criador) throw new Error('O responsável precisa ser outra pessoa, não quem criou o projeto.')
+  const agora = Date.now(), antes = responsaveisDe(item), saem = Object.keys(antes).filter((id) => id !== m.id && id !== item.criador && item.participantes?.[id] && item.participantes[id].papel !== 'acompanha')
+  const reg = { uid: eu.id, nome: eu.nome, em: agora, tipo: 'repasse', texto: `Responsável pelo projeto: ${m.nome}${Object.values(antes).some(Boolean) && !antes[m.id] ? ` (antes: ${Object.values(antes).filter(Boolean).join(', ')})` : ''}` }
+  const parte = { nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora }
+  const muda = Boolean(org && org !== (item.org || ORG)), casa = muda ? org : item.org
+  if (muda) await mudarDeCasa(item, eu, m, org!, parte, reg)
+  else {
+    const c = (...p: string[]) => caminhoDe(item.org, 'itens', item.id, ...p)
+    const mud: Record<string, unknown> = {
+      [c('responsaveis')]: { [m.id]: m.nome }, [c('responsavel')]: m.id, [c('responsavel_nome')]: m.nome, [c('atualizado_em')]: agora, [c('registros', push(no('x')).key!)]: reg,
+      [caminhoDe(item.org, 'caixa', m.id, item.id)]: agora,
+    }
+    if (item.participantes?.[m.id]?.papel !== 'destino') mud[c('participantes', m.id)] = parte
+    for (const id of saem) mud[c('participantes', id)] = null
+    await update(ref(db), mud)
+    for (const id of saem) await set(noDe(item.org, 'caixa', id, item.id), null).catch(() => undefined)
   }
-  if (m.id !== eu.id) {
-    if (!item.participantes?.[m.id]) mud[c('participantes', m.id)] = { nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora }
-    mud[caminhoDe(item.org, 'caixa', m.id, item.id)] = agora
-  }
+  for (const id of saem) void avisar(id, item.titulo, `${eu.nome} passou este projeto para ${m.nome}.`, undefined, false, undefined, item.org)
+  void avisar(m.id, item.titulo, `Você é o responsável, escolhido por ${eu.nome}. Abra a tarefa e marque cada etapa concluída.`, item.id, false, undefined, casa)
+}
+/** O projeto vai para a secretaria de quem vai cuidar, inteiro e com o mesmo id. Só enquanto ninguém entregou etapa: a prova fica presa a quem a mandou. */
+async function mudarDeCasa(item: Item, eu: Membro, m: Membro, org: string, parte: object, reg: object) {
+  const pid = item.plano?.pid
+  if (item.criador !== eu.id || !pid || item.org) throw new Error('Só quem criou o projeto pode passar para outra secretaria.')
+  if (listaCartoes(item.etapas).some((c) => c.feitas > 0)) throw new Error('Este projeto já tem etapa entregue aqui. Escolha alguém desta equipe.')
+  const agora = Date.now(), { id, org: _o, ...resto } = item as Item & { org?: string }; void _o
+  await update(ref(db), {
+    [caminhoDe(org, 'itens', id)]: limpo({ ...resto, participantes: { [m.id]: parte }, responsaveis: { [m.id]: m.nome }, responsavel: m.id, responsavel_nome: m.nome, monitores: undefined, radar: undefined, ciencias: undefined, cobrancas: undefined, ultima_cobranca: undefined, pedido_prazo: undefined, atualizado_em: agora, registros: { ...resto.registros, [push(no('x')).key!]: reg } }),
+    [caminhoDe(org, 'caixa', m.id, id)]: agora, [['instituicoes', INST, 'comandos_enviados', eu.id, id].join('/')]: { org, titulo: item.titulo, em: agora },
+    [caminho('planos', pid, 'fora', id)]: org, [caminho('itens', id)]: null, [caminho('caixa', eu.id, id)]: null,
+  })
+}
+/** Dono 25/12: quantas pessoas ele quiser acompanham o projeto. Elas veem cada passo, recebem os avisos e comentam. */
+export async function porQuemAcompanha(item: Item, eu: Membro, novos: Pick<Membro, 'id' | 'nome'>[], saem: string[] = []) {
+  const agora = Date.now(), c = (...p: string[]) => caminhoDe(item.org, 'itens', item.id, ...p), mud: Record<string, unknown> = {}
+  const entram = novos.filter((m) => m.id !== item.criador && !item.participantes?.[m.id]), tira = saem.filter((id) => item.participantes?.[id]?.papel === 'acompanha')
+  if (!entram.length && !tira.length) return
+  for (const m of entram) { mud[c('participantes', m.id)] = { nome: m.nome, papel: 'acompanha', adicionado_por: eu.id, em: agora }; mud[caminhoDe(item.org, 'caixa', m.id, item.id)] = agora }
+  for (const id of tira) mud[c('participantes', id)] = null
+  const texto = [entram.length && `Passou a acompanhar: ${entram.map((m) => m.nome).join(', ')}`, tira.length && `Deixou de acompanhar: ${tira.map((id) => item.participantes![id].nome).join(', ')}`].filter(Boolean).join('. ')
+  mud[c('registros', push(no('x')).key!)] = { uid: eu.id, nome: eu.nome, em: agora, tipo: 'monitorar', texto }
+  mud[c('atualizado_em')] = agora
   await update(ref(db), mud)
-  if (m.id !== eu.id) void avisar(m.id, item.titulo, `Você é o responsável, escolhido por ${eu.nome}. Abra a tarefa e marque cada etapa concluída.`, item.id, false, undefined, item.org)
+  for (const id of tira) await set(noDe(item.org, 'caixa', id, item.id), null).catch(() => undefined)
+  for (const m of entram) void avisar(m.id, item.titulo, `${eu.nome} pediu para você acompanhar este projeto. Você vê cada etapa e pode comentar.`, item.id, false, undefined, item.org)
+}
+
+/** Quem coordena a meta inteira: acompanha cada projeto dela que está nesta pasta. */
+export async function escolherCoordenador(p: { id: string; objetivo: string; coordena?: { id: string; nome: string } }, itens: Item[], eu: Membro, m: Membro | null) {
+  await update(no('planos', p.id), { coordena: m ? { id: m.id, nome: m.nome } : null })
+  if (!m) return
+  // a nova acompanha tudo; a de antes continua acompanhando até alguém tirar
+  for (const i of itens) if (!i.org && i.status !== 'resolvido' && i.status !== 'cancelado') await porQuemAcompanha(i, eu, [m])
+  void avisar(m.id, `Você coordena a meta: ${p.objetivo}`, `Escolha de ${eu.nome}. Os projetos dela estão nas suas demandas.`)
 }
 
 /** Quero Monitorar (Núcleo): acompanha o item e recebe os avisos dele, mesmo sem ter criado. */
@@ -498,13 +545,34 @@ export async function restaurar(x: NaLixeira) {
 export const apagarDeVez = (x: NaLixeira) => remove(no('lixeira', x.id))
 
 /* ---------------------------------------------------------------- reuniões */
-export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pauta' | 'quando' | 'local' | 'link' | 'meta'>, convidados: Membro[], /** reuniões seguintes de uma série: sem um aviso para cada uma */ quieta = false) {
+export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pauta' | 'quando' | 'local' | 'link' | 'meta' | 'ata_de'>, convidados: Membro[], /** reuniões seguintes de uma série: sem um aviso para cada uma */ quieta = false) {
   const id = push(no('reunioes')).key!
   const participantes: Reuniao['participantes'] = {}
   for (const m of convidados) participantes[m.id] = { nome: m.nome, status: 'convidado' }
+  // quem faz a ata também está na reunião
+  if (r.ata_de && !participantes[r.ata_de.id]) participantes[r.ata_de.id] = { nome: r.ata_de.nome, status: 'convidado' }
   await set(no('reunioes', id), limpo({ ...r, criador: eu.id, criador_nome: eu.nome, criador_tipo: eu.tipo, criada_em: Date.now(), status: 'agendada', participantes }))
   const verm = eu.tipo === 'secretario'
   if (!quieta) for (const m of convidados) void avisar(m.id, verm ? `Convocação do(a) Secretário(a): ${r.assunto}` : `Convite de reunião: ${r.assunto}`, eu.nome, undefined, verm, id)
+  if (!quieta && r.ata_de) avisarDaAta(eu, r.ata_de.id, r, id)
+}
+const avisarDaAta = (eu: Membro, uid: string, r: Pick<Reuniao, 'assunto' | 'quando'>, id: string) =>
+  void avisar(uid, `Você faz a ata: ${r.assunto}`, `Escolha de ${eu.nome}. Reunião em ${new Date(r.quando).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Dá para falar, escrever e mandar fotos e documentos.`, undefined, false, id)
+/** Dono 25/12: quem chamou a reunião escolhe quem faz a ata (ou troca). A pessoa é avisada e a ata aparece na tela dela. */
+export async function escolherQuemFazAta(r: Reuniao, eu: Membro, m: Membro | null) {
+  await update(no('reunioes', r.id), { ata_de: m ? { id: m.id, nome: m.nome } : null, ...(m && !r.participantes?.[m.id] ? { [`participantes/${m.id}`]: { nome: m.nome, status: 'convidado' } } : {}) })
+  if (m && m.id !== r.ata_de?.id) avisarDaAta(eu, m.id, r, r.id)
+}
+/** A ata pronta, por quem ficou de fazer: grava, encerra a reunião e avisa quem chamou. */
+export async function enviarAta(r: Reuniao, eu: Membro, a: { texto: string; link?: string; decisoes: DecisaoDaAta[]; arquivos: File[] }) {
+  if (!a.texto.trim()) throw new Error('Escreva o resumo da reunião.')
+  const novos = a.arquivos.length ? await enviarVarios('reunioes', a.arquivos) : []
+  await update(no('reunioes', r.id), {
+    ata: limpo({ texto: a.texto.trim(), link: a.link?.trim() || undefined, em: Date.now(), por: eu.nome, decisoes: a.decisoes.length ? a.decisoes : undefined }),
+    ...(novos.length ? { anexos: [...(r.anexos ?? []), ...novos] } : {}), status: 'encerrada',
+  })
+  const n = a.decisoes.length
+  if (r.criador !== eu.id) void avisar(r.criador, `Ata pronta: ${r.assunto}`, `${eu.nome} fez a ata.${n ? ` ${n === 1 ? 'Uma decisão espera' : `${n} decisões esperam`} você mandar.` : ''}`, undefined, false, r.id)
 }
 export const mudarReuniao = (id: string, campos: Record<string, unknown>) => update(no('reunioes', id), limpo(campos))
 export const responderReuniao = (id: string, eu: Membro, status: string, justificativa = '') =>
@@ -883,6 +951,10 @@ export type ComandoMontado = {
 }
 export const montarComandoVoz = (corpo: { antes?: string; texto: string; audio?: { mime: string; b64: string }; fotos: { mime: string; b64: string }[]; documentos: { mime: 'application/pdf'; b64: string; nome: string }[]; pessoas: { id: string; nome: string; cargo: string; setor?: string; secretaria?: string; usuario?: string }[]; pode_obra: boolean; nome_tipo: string }) =>
   chamarIA<ComandoMontado>({ tipo: 'comando_voz', ...corpo })
+/** Dono 25/12: a ata falada. O Nosso Time ouve e devolve o resumo e as decisões; quem faz a ata confere e muda antes de mandar. */
+export type AtaMontada = { transcricao: string; resumo: string; decisoes: DecisaoDaAta[] }
+export const montarAtaVoz = (reuniao: string, corpo: { texto: string; audio?: { mime: string; b64: string } }) =>
+  chamarIA<AtaMontada>({ tipo: 'ata_voz', reuniao, ...corpo })
 /** Dono 24/12: editar o que o Nosso Time escreveu. O servidor guarda o original e quem mudou; não refaz a análise. */
 export type Editado = { por: string; nome: string; em: number }
 export type AcaoEditar = 'salvar' | 'original' | 'apagar'

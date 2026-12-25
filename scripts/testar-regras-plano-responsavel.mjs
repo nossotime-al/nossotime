@@ -30,5 +30,38 @@ await caso('Secretário cria projeto sem responsável e depois escolhe um servid
   await update(ref(d), { [`${S}/itens/i2/responsaveis`]: { serv: 'V' }, [`${S}/itens/i2/responsavel`]: 'serv', [`${S}/itens/i2/responsavel_nome`]: 'V', [`${S}/itens/i2/participantes/serv`]: { nome: 'V', papel: 'destino', adicionado_por: 'sec', em: 1 }, [`${S}/caixa/serv/i2`]: 1 })
 }, true)
 await caso('Servidor não se põe como responsável no projeto dos outros', 'outro', (d) => update(ref(d), { [`${S}/itens/i2/responsaveis`]: { outro: 'O' } }), false)
+
+// Dono 25/12: o responsável é sempre outra pessoa, só quem criou apaga, quantas pessoas quiser acompanham.
+const c = (id, ...p) => [S, 'itens', id, ...p].join('/')
+const passa = (id, m, nome, por) => ({ [c(id, 'responsaveis')]: { [m]: nome }, [c(id, 'responsavel')]: m, [c(id, 'responsavel_nome')]: nome, [c(id, 'participantes', m)]: { nome, papel: 'destino', adicionado_por: por, em: 1 }, [`${S}/caixa/${m}/${id}`]: 1 })
+const semGente = (criador) => { const { participantes: _p, responsaveis: _r, responsavel: _u, responsavel_nome: _n, ...sem } = item(criador, 'serv', 'V'); return { ...sem, plano: { pid: 'p1', programa: 'p1', inicio: 1, fim_base: 9e12 } } }
+await caso('Secretário cria projeto da Central sem responsável', 'sec', (d) => update(ref(d), { [c('i3')]: semGente('sec') }), true)
+await caso('quem criou o projeto não vira o responsável dele', 'sec', (d) => update(ref(d), passa('i3', 'sec', 'S', 'sec')), false)
+await caso('quem criou escolhe o responsável', 'sec', (d) => update(ref(d), passa('i3', 'serv', 'V', 'sec')), true)
+await caso('quem criou troca o responsável, e quem estava sai', 'sec', (d) => update(ref(d), { ...passa('i3', 'outro', 'O', 'sec'), [c('i3', 'participantes', 'serv')]: null }), true)
+await caso('quem criou põe alguém para acompanhar', 'sec', (d) => update(ref(d), { [c('i3', 'participantes', 'serv')]: { nome: 'V', papel: 'acompanha', adicionado_por: 'sec', em: 1 }, [`${S}/caixa/serv/i3`]: 1 }), true)
+const apaga = (d, uid) => update(ref(d, c('i3')), { status: 'cancelado', cancelamento: { uid, nome: uid, em: 3, texto: 'não vai mais' } })
+await caso('o responsável não apaga o projeto', 'outro', (d) => apaga(d, 'outro'), false)
+await caso('quem acompanha não apaga o projeto', 'serv', (d) => apaga(d, 'serv'), false)
+await caso('Prefeito não apaga o projeto que o secretário criou', 'pref', (d) => apaga(d, 'pref'), false)
+await caso('quem criou apaga', 'sec', (d) => apaga(d, 'sec'), true)
+await caso('o secretário também não apaga o projeto que o Prefeito criou na pasta dele', 'sec', (d) => update(ref(d, c('i1')), { status: 'cancelado', cancelamento: { uid: 'sec', nome: 'S', em: 3, texto: 'não vai mais' } }), false)
+await caso('Prefeito cria no Gabinete, sem responsável', 'pref', (d) => update(ref(d), { [`${G}/itens/i4`]: semGente('pref'), [`${G}/caixa/pref/i4`]: 1 }), true)
+await caso('Prefeito passa o projeto para o secretário: ele muda para a secretaria com o mesmo número', 'pref', (d) => update(ref(d), {
+  [c('i4')]: { ...semGente('pref'), participantes: { sec: { nome: 'S', papel: 'destino', adicionado_por: 'pref', em: 1 } }, responsaveis: { sec: 'S' }, responsavel: 'sec', responsavel_nome: 'S' },
+  [`${S}/caixa/sec/i4`]: 1, ['instituicoes/al/comandos_enviados/pref/i4']: { org: 'saude', titulo: 'Mutirão', em: 1 }, [`${G}/planos/p1/fora/i4`]: 'saude', [`${G}/itens/i4`]: null, [`${G}/caixa/pref/i4`]: null,
+}), true)
+// Dono 25/12: a ata por quem ele escolher.
+const R = `${S}/reunioes/r1`, reuniao = { assunto: 'Reunião de monitoramento', criador: 'sec', criador_nome: 'S', quando: 5, status: 'agendada', criado_em: 1, participantes: { serv: { nome: 'V', status: 'convidado' } } }
+const ata = { ata: { texto: 'Ficou combinado', em: 2, por: 'V', decisoes: { 0: { t: 'Publicar a licitação', quem: 'outro', quem_nome: 'O', prazo: 9e12 } } }, anexos: { 0: { nome: 'foto.jpg', url: 'https://x/f', tipo: 'foto' } }, status: 'encerrada' }
+await caso('Secretário marca a reunião e escolhe quem faz a ata', 'sec', (d) => update(ref(d), { [R]: { ...reuniao, ata_de: { id: 'serv', nome: 'V' } } }), true)
+await caso('quem faz a ata precisa ser da equipe', 'sec', (d) => update(ref(d, R), { ata_de: { id: 'ninguem', nome: 'N' } }), false)
+await caso('quem não foi escolhido não grava a ata', 'outro', (d) => update(ref(d, R), ata), false)
+await caso('quem faz a ata não muda o dia da reunião', 'serv', (d) => update(ref(d, R), { quando: 9 }), false)
+await caso('quem faz a ata não passa a tarefa a outra pessoa', 'serv', (d) => update(ref(d, R), { ata_de: { id: 'outro', nome: 'O' } }), false)
+await caso('não encerra sem ata', 'serv', (d) => update(ref(d, R), { status: 'encerrada' }), false)
+await caso('quem faz a ata grava texto, decisões e fotos e encerra', 'serv', (d) => update(ref(d, R), ata), true)
+await caso('depois de enviada, a ata não muda mais por quem fez', 'serv', (d) => update(ref(d, R), { 'ata/texto': 'outra coisa' }), false)
+await caso('quem chamou manda a decisão e ela fica ligada ao comando', 'sec', (d) => update(ref(d, R), { 'ata/decisoes/0': { t: 'Publicar a licitação', quem: 'outro', quem_nome: 'O', prazo: 9e12, item: 'i9' } }), true)
 console.log(falhas ? `${falhas} falha(s)` : 'tudo certo')
 process.exit(falhas ? 1 : 0)

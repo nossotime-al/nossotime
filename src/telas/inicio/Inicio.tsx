@@ -6,6 +6,7 @@ import { cobrar, editarItem } from '../../lib/dados'
 import { no } from '../../lib/firebase'
 import { temCentral } from '../../lib/central'
 import { BotaoVigiar, vigiaDoItem } from '../NaCentral'
+import { atasParaFazer } from '../../lib/ata'
 import * as I from '../../lib/inicio'
 import { tomDoPrazo } from '../../lib/tomDoNumero'
 import { ESTILOS, escolherEstilo, escolherEstiloCentral, INICIO_DO_ESTILO, LAYOUTS_DO_ESTILO, naCentral, useEstilo, useEstiloDaqui, type Layouts } from '../../lib/estilo'
@@ -167,12 +168,12 @@ export function useAgenda(eu: Membro, reunioes: Reuniao[], agora: number, ir: (h
   }, [reunioes, oficial, agora, eu.id])
 }
 
-export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, palavra, pct, entregas7, podeMandar, pedidos, verPedidos, avisos }: {
+export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, palavra, pct, entregas7, podeMandar, pedidos, verPedidos, avisos, central }: {
   quadro: QuadroInicio; eu: Membro; /** abertos que esta tela mostra (do chefe: só o que é dele) */ itens: Item[]; membros: Membro[]; reunioes: Reuniao[]
   ir: (h: string) => void; celular: boolean; palavra: I.Palavra; pct: number; entregas7: number
   /** pode cobrar e mudar o prazo do que não foi a própria pessoa que criou */
   podeMandar: boolean
-  pedidos: number; verPedidos: () => void; /** alertas dos dados, no celular dos chefes */ avisos?: ReactNode
+  pedidos: number; verPedidos: () => void; /** alertas dos dados, no celular dos chefes */ avisos?: ReactNode; /** vê a Central (dono 25/12) */ central?: boolean
 }) {
   const vista = (quadro.layout === 'cartoes' || comBlocos(quadro.layout) ? 'estrada' : quadro.layout) as Vista, f = useFerramentas()
   const raiz = useRef<HTMLDivElement>(null), cena = useRef<Cena | null>(null)
@@ -238,10 +239,13 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
   const faltam = itens.length - mostra.length + (dia ? 0 : escondidos)
   const prox = compromissos[0], hojeMais = compromissos.slice(1).filter((c) => I.diasDeCalendario(c.em, agora) === 0).length
   const convites = reunioes.filter((r) => r.status !== 'encerrada' && r.participantes?.[eu.id]?.status === 'convidado').length
+  const paraFazer = atasParaFazer(eu.id, reunioes), atas = paraFazer.length
   const cls = (v: Vista, resto = '') => ({ className: `ini-vista ini-v-${v}${vista === v ? ' on' : ''}${resto}`, inert: vista !== v, 'aria-hidden': vista !== v })
   const cor = (i: Item, ref = agora) => (i.prazo < ref ? 'c-r' : I.grupoDe(i, ref) === 1 ? 'c-y' : 'c-g')
   const pedem = <>
     {convites > 0 && <button type="button" className="ini-pede" onClick={() => ir('#reunioes')}>{convites === 1 ? 'Um convite de reunião espera você' : `${I.maiuscula(I.extenso(convites))} convites de reunião esperam você`}</button>}
+    {atas > 0 && <button type="button" className="ini-pede" onClick={() => ir('#reuniao/' + paraFazer[0].id)}>{atas === 1 ? 'Você faz a ata de uma reunião' : `Você faz ${atas} atas`}</button>}
+    {central && !celular && <button type="button" className="ini-pede" onClick={() => dispatchEvent(new CustomEvent('nt-ver-bloco', { detail: 'reunioes-central' }))}>Reuniões da Central</button>}
     {pedidos > 0 && <button type="button" className="ini-pede" onClick={verPedidos}>{pedidos === 1 ? 'Um pedido de outra secretaria' : `${I.maiuscula(I.extenso(pedidos))} pedidos de outras secretarias`}</button>}
   </>
   const mais = faltam > 0 && <button type="button" className="ini-pede" onClick={() => lista(I.maiuscula(palavra.varios) + ' em aberto', fila)}>{celular ? `Mais ${faltam}` : `Mais ${faltam} fora da estrada`}</button>
@@ -288,7 +292,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
 
       {/* ---------- Estrada ---------- */}
       <section {...cls('estrada')} aria-label="Estrada">
-        <header className="ini-cab ini-cab-estrada"><h1 aria-live="polite">{frase.t}</h1>{!celular && <p>{frase.s}</p>}{(convites > 0 || pedidos > 0 || faltam > 0) && <div className="ini-pedem">{pedem}{mais}</div>}</header>
+        <header className="ini-cab ini-cab-estrada"><h1 aria-live="polite">{frase.t}</h1>{!celular && <p>{frase.s}</p>}{(convites > 0 || atas > 0 || (central && !celular) || pedidos > 0 || faltam > 0) && <div className="ini-pedem">{pedem}{mais}</div>}</header>
         <span className="ini-hoje">{I.diaFalado(dia, agora)}</span>
         {mostra.map((i) => {
           const ref = agora + dia * DIA, q = I.quemResponde(i)

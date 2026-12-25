@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icone } from '../../icones'
 import { temCentral } from '../../lib/central'
 import { BotaoVigiar, vigiaDoItem } from '../NaCentral'
+import { atasParaFazer } from '../../lib/ata'
 import * as I from '../../lib/inicio'
 import { comNumeros } from '../../lib/layoutInicio'
 import type { Item, Membro, Reuniao } from '../../lib/modelo'
@@ -17,8 +18,8 @@ import { BotaoLayout, JanelaAgir, useAgenda, type Agir, type QuadroInicio } from
  */
 const primeiro = (n?: string) => (n ?? '').trim().split(/\s+/)[0] ?? ''
 
-export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, podeMandar, pedidos, verPedidos }: {
-  quadro: QuadroInicio; eu: Membro; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; palavra: I.Palavra; pct: number; podeMandar: boolean; pedidos: number; verPedidos: () => void
+export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, podeMandar, pedidos, verPedidos, central }: {
+  quadro: QuadroInicio; eu: Membro; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; palavra: I.Palavra; pct: number; podeMandar: boolean; pedidos: number; verPedidos: () => void; /** vê a Central: o cartão das reuniões dela fica a um toque (dono 25/12) */ central?: boolean
 }) {
   const f = useFerramentas(), vista = comNumeros(quadro.layout) ? quadro.layout : 'orbita'
   const [agora, setAgora] = useState(Date.now), [agir, setAgir] = useState<Agir | null>(null), [feito, setFeito] = useState('')
@@ -26,6 +27,7 @@ export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, po
   useEffect(() => { if (!feito) return; const t = setTimeout(() => setFeito(''), 5000); return () => clearTimeout(t) }, [feito])
   const compromissos = useAgenda(eu, reunioes, agora, ir)
   const convites = reunioes.filter((r) => r.status !== 'encerrada' && r.participantes?.[eu.id]?.status === 'convidado').length
+  const paraFazer = atasParaFazer(eu.id, reunioes), atas = paraFazer.length
   const fila = useMemo(() => I.emOrdem(itens), [itens]), porId = new Map(fila.map((i) => [i.id, i]))
   const gere = (i: Item) => i.criador === eu.id || podeMandar, cobravel = (i: Item) => gere(i) && Object.keys(i.participantes ?? {}).some((id) => id !== eu.id)
   // do mais atrasado ao mais folgado
@@ -61,6 +63,8 @@ export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, po
         pe={<nav className="cd-assuntos" aria-label="Também hoje">
           {!itens.length && <button type="button" onClick={() => ir('#novo')}>Criar {palavra.g === 'f' ? 'a primeira' : 'o primeiro'}</button>}
           {convites > 0 && <button type="button" onClick={() => ir('#reunioes')}>{convites === 1 ? 'Um convite de reunião' : `${I.maiuscula(I.extenso(convites))} convites de reunião`}</button>}
+          {atas > 0 && <button type="button" onClick={() => ir('#reuniao/' + paraFazer[0].id)}>{atas === 1 ? 'Você faz a ata de uma reunião' : `Você faz ${atas} atas`}</button>}
+          {central && <button type="button" onClick={() => dispatchEvent(new CustomEvent('nt-ver-bloco', { detail: 'reunioes-central' }))}>Reuniões da Central</button>}
           {pedidos > 0 && <button type="button" onClick={verPedidos}>{pedidos === 1 ? 'Um pedido de outra secretaria' : `${I.maiuscula(I.extenso(pedidos))} pedidos de outras secretarias`}</button>}
           {compromissos.slice(0, 3).map((c) => <button key={c.k} type="button" onClick={c.abrir}>{c.viva ? 'Agora' : I.diasDeCalendario(c.em, agora) === 0 ? new Date(c.em).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: 'numeric', minute: '2-digit' }) : I.maiuscula(I.diaFalado(I.diasDeCalendario(c.em, agora), agora))}<i>{c.t}</i></button>)}
           <button type="button" onClick={() => ir('#caixa/abertos')}>No prazo<i>{pct}%</i></button>

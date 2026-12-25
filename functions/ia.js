@@ -875,6 +875,10 @@ functions.http('ia', async (req, res) => {
       const { comandoVoz } = require('./comandoVoz')
       return res.json(await comandoVoz({ u, inst, org, corpo: req.body, comLimite }))
     }
+    if (tipo === 'ata_voz' && idOk(inst) && idOk(org)) {
+      const { ataVoz } = require('./ataVoz')
+      return res.json(await ataVoz({ u, inst, org, corpo: req.body, comLimite }))
+    }
     if (tipo === 'plano' && idOk(inst) && idOk(org)) {
       // pacotão item 9 (dono 21/12): o Nosso Time monta a proposta do Plano da gestão a partir do objetivo
       const { montarPlano } = require('./plano')

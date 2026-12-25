@@ -8,7 +8,9 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'r
 import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
 import { ORG } from '../lib/firebase'
-import { criarItem, criarReuniao, mudarReuniao, escutarComandosFora, escutarSecretarias, escutarSecretariosDe, type SecretarioInst } from '../lib/dados'
+import { situacaoAta } from '../lib/ata'
+import { QuemFazAta, querMarcar } from './Ata'
+import { criarItem, criarReuniao, mudarReuniao, escolherQuemFazAta, escutarComandosFora, escutarSecretarias, escutarSecretariosDe, type SecretarioInst } from '../lib/dados'
 import { doCampo, paraCampo, type AssuntoPauta, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { DIA, riscosDe, type ProjetoG } from '../lib/gestao'
 import { cobrancaPronta, diasSemNovidade, ehMonitoramento, lerDecisao, montarPauta, porQue, SEM_OBJETIVO, separarDecisoes, situacaoProjeto } from '../lib/arvore'
@@ -54,7 +56,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
   const [k, setK] = useState(0)
   const [tela, setTela] = useState(false)
   const { cena, verTudo, volta } = useCenaDaAba(), [quer, setQuer] = useState<'dias' | 'pauta' | 'hoje' | 'antes' | null>(null)
-  const [marcando, setMarcando] = useState<'nova' | 'mudar' | null>(null)
+  const [marcando, setMarcando] = useState<'nova' | 'mudar' | null>(() => (querMarcar() ? 'nova' : null))
   const [escolher, setEscolher] = useState(false), [frase, setFrase] = useState(''), [erro, setErro] = useState('')
   // o topo decide com os secretários: eles entram na lista, e o que foi mandado para a pasta deles volta para cá
   const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
@@ -92,10 +94,10 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
         {futuras.length ? <Paginas niveis={1} ver={reuniao?.id} nome="Páginas das reuniões"><ol>{futuras.map((r) => { const d = new Date(r.quando), on = r === reuniao; return (
           <li key={r.id}><button type="button" className={on ? 'on' : ''} aria-current={on ? 'true' : undefined} onClick={() => { setQual(r.id); setK(0) }}><strong>{d.toLocaleDateString('pt-BR', { day: '2-digit' })}</strong><span><b>{d.toLocaleDateString('pt-BR', { month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })}</b><small>{d.toLocaleDateString('pt-BR', { weekday: 'long' })}, {hora(r.quando)}</small><small>{nomeMeta(r.meta) ?? r.assunto}</small></span></button></li>) })}</ol></Paginas>
           : <p className="gs-mut">Nenhuma reunião marcada. O dia e a hora são seus: marque uma ou várias até o prazo da meta.</p>}
-        {ultima && <button type="button" className="gs-link" onClick={() => ir('#reuniao/' + ultima.id)}>Ata da última, {curta(ultima.quando)}</button>}
+        {ultima && <button type="button" className="gs-link" onClick={() => ir('#reuniao/' + ultima.id)}>{situacaoAta(ultima).t === 'Ata pronta' ? 'Ata da última' : situacaoAta(ultima).t}, {curta(ultima.quando)}</button>}
       </section>
       <section className="rv-pauta" aria-label="Pauta">
-        <div className="rv-cab"><div><h2>{reuniao ? quando(reuniao.quando) : 'Pauta de hoje'}</h2><p className="gs-mut">{reuniao ? (minha ? (reuniao.assuntos ? 'Pauta arrumada por você.' : 'Pauta pronta, do mais grave ao menos. Mude o que quiser.') : `Quem chamou: ${reuniao.criador_nome}.`) : 'Do mais grave ao menos. Marque a reunião para arrumar a pauta.'}</p></div>
+        <div className="rv-cab"><div><h2>{reuniao ? quando(reuniao.quando) : 'Pauta de hoje'}</h2><p className="gs-mut">{reuniao ? (minha ? (reuniao.assuntos ? 'Pauta arrumada por você.' : 'Pauta pronta, do mais grave ao menos. Mude o que quiser.') : `Quem chamou: ${reuniao.criador_nome}.`) + (reuniao.ata_de ? ` ${reuniao.ata_de.nome} faz a ata.` : '') : 'Do mais grave ao menos. Marque a reunião para arrumar a pauta.'}</p></div>
           {pauta.length > 0 && <button type="button" className="gs-prim" onClick={() => setTela(true)}><Icone n="tv" t={17} />Apresentar na tela</button>}</div>
         {!pauta.length ? <div className="gs-vazio-c"><Icone n="alvo" t={30} /><b>{reuniao?.assuntos ? 'A pauta está vazia' : 'Tudo no ritmo'}</b><span className="gs-mut">{reuniao?.assuntos ? 'Ponha um projeto ou escreva um assunto.' : 'Quando um projeto sair do ritmo, ele entra aqui sozinho. Para tratar de um mesmo assim, use “Levar à reunião” no projeto.'}</span></div>
           : <Paginas niveis={2} ver={String(n)} nome="Páginas da pauta"><ol className="rv-lista">{pauta.map((y, i) => { const s = y.x && situacaoProjeto(y.x, agora), levou = y.x?.i.plano?.pauta && y.x.i.plano.pauta.em > (ultima?.quando ?? 0) ? y.x.i.plano.pauta.por : ''; return (
@@ -113,9 +115,10 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
         </div>}
       </section>
       <div className="ca-reun-d">
-        <section aria-label="Decidido hoje">
-          <h2>Decidido hoje</h2>
-          {!dec.hoje.length && <p className="gs-mut">Escreva o que ficou decidido. Vira um comando para o responsável, com prazo.</p>}
+        <section aria-label="O que foi decidido">
+          {/* dono 25/12: a reunião ainda vai acontecer; o quadro não pode dizer que algo já foi decidido */}
+          <h2>{dec.hoje.length ? 'Decidido hoje' : 'O que for decidido'}</h2>
+          {!dec.hoje.length && <p className="gs-mut">{reuniao?.ata_de ? `${reuniao.ata_de.nome} põe na ata e você manda. Se preferir, escreva aqui: vira comando na hora.` : 'Na reunião, escreva aqui o que ficou decidido. Vira um comando para o responsável, com prazo.'}</p>}
           {dec.hoje.length > 0 && <Paginas niveis={0} nome="Páginas do que foi decidido hoje">{dec.hoje.map((i) => <Decisao key={i.id} i={i} ir={ir} />)}</Paginas>}
           <Decidir eu={eu} pessoas={pessoas} sobre={x?.x} reuniao={reuniao} />
         </section>
@@ -136,7 +139,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
 
 /** Marca uma reunião ou várias até o prazo da meta. O dia e a hora são de quem chama (dono 23/12 19h30): o campo abre vazio, sem sugestão nossa. */
 function Marcar({ eu, metas, reunioes, membros, muda, fechar }: { eu: Membro; metas: MetaNaTela[]; reunioes: Reuniao[]; membros: Membro[]; muda?: Reuniao; fechar: () => void }) {
-  const [data, setData] = useState(muda ? paraCampo(muda.quando) : ''), [meta, setMeta] = useState(''), [cada, setCada] = useState(0), [chamar, setChamar] = useState(true)
+  const [data, setData] = useState(muda ? paraCampo(muda.quando) : ''), [meta, setMeta] = useState(''), [cada, setCada] = useState(0), [chamar, setChamar] = useState(true), [ataDe, setAtaDe] = useState(muda?.ata_de?.id ?? '')
   const [ocupado, setOcupado] = useState(false), [erro, setErro] = useState('')
   const m = metas.find((x) => x.o.p.id === meta), q = data ? doCampo(data) ?? NaN : NaN
   const datas = m && cada && q > 0 ? datasAte(q, cada, m.o.p.prazo) : [q]
@@ -147,13 +150,14 @@ function Marcar({ eu, metas, reunioes, membros, muda, fechar }: { eu: Membro; me
     if (!(q > Date.now())) { setErro(data ? 'Escolha um dia e uma hora que ainda não passaram.' : 'Escolha o dia e a hora.'); return }
     setOcupado(true)
     try {
-      if (muda) await mudarReuniao(muda.id, { quando: q })
-      else for (const [i, d] of datas.entries()) await criarReuniao(eu, { assunto: (m ? `Reunião de monitoramento: ${m.m.titulo}` : 'Reunião de monitoramento dos projetos').slice(0, 140), pauta: '', quando: d, local: '', link: '', ...(m ? { meta: m.o.p.id } : {}) }, m && chamar ? cuidam : [], i > 0)
+      const quemAta = membros.find((y) => y.id === ataDe)
+      if (muda) { await mudarReuniao(muda.id, { quando: q }); if (ataDe !== (muda.ata_de?.id ?? '')) await escolherQuemFazAta({ ...muda, quando: q }, eu, quemAta ?? null) }
+      else for (const [i, d] of datas.entries()) await criarReuniao(eu, { assunto: (m ? `Reunião de monitoramento: ${m.m.titulo}` : 'Reunião de monitoramento dos projetos').slice(0, 140), pauta: '', quando: d, local: '', link: '', ...(m ? { meta: m.o.p.id } : {}), ...(quemAta ? { ata_de: { id: quemAta.id, nome: quemAta.nome } } : {}) }, m && chamar ? cuidam : [], i > 0)
       fechar()
     } catch (e) { setErro((e as Error).message || 'Não deu para marcar agora.'); setOcupado(false) }
   }
   return (
-    <JanelaCentral titulo={muda ? 'Mudar dia e hora' : 'Marcar reunião'} fechar={fechar}>
+    <JanelaCentral titulo={muda ? 'Mudar a reunião' : 'Marcar reunião'} fechar={fechar}>
       <form className="ca-marcar" onSubmit={(e) => { e.preventDefault(); void gravar() }}>
         <label>Dia e hora<input type="datetime-local" value={data} min={paraCampo(Date.now())} onChange={(e) => { setData(e.target.value); setErro('') }} autoFocus required /></label>
         {noDia.length > 0 && <p className="gs-mut">Nesse dia você já tem: {noDia.map((r) => `${hora(r.quando)}, ${r.assunto}`).join('; ')}.</p>}
@@ -162,6 +166,8 @@ function Marcar({ eu, metas, reunioes, membros, muda, fechar }: { eu: Membro; me
           {m && <label>Repetir até o prazo da meta<select className="gs-campo" value={cada} onChange={(e) => setCada(Number(e.target.value))}><option value={0}>Não, só esta</option><option value={7}>Toda semana</option><option value={15}>A cada 15 dias</option><option value={30}>A cada 30 dias</option><option value={60}>A cada 60 dias</option></select></label>}
           {m && cuidam.length > 0 && <label className="rv-chama"><input type="checkbox" checked={chamar} onChange={(e) => setChamar(e.target.checked)} />Chamar quem cuida: {cuidam.map((y) => y.nome.split(' ')[0]).join(', ')}</label>}
           {datas.length > 1 && <p>São {datas.length} reuniões: {datas.map(curta).join('; ')}. Depois você muda ou tira qualquer uma.</p>}</>}
+        <label>Quem faz a ata<QuemFazAta valor={ataDe} mudar={setAtaDe} membros={membros} eu={eu} trava={ocupado} /></label>
+        {ataDe && <p className="gs-mut">A pessoa recebe o aviso e faz a ata na própria tela, por voz, com fotos e documentos.</p>}
         {erro && <p className="erro" role="alert">{erro}</p>}
         <div className="ca-acoes"><button className="gs-prim" disabled={ocupado} aria-busy={ocupado}>{ocupado ? 'Guardando…' : muda ? 'Guardar' : datas.length > 1 ? `Marcar as ${datas.length}` : 'Marcar'}</button></div>
       </form>
