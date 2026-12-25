@@ -2974,5 +2974,18 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Demandas: o cartão aberto do banco não cobre a tela dos lembretes', minhas.length > 5 && minhas.every((c) => c.startsWith('abre')) && /className="abre no-estilo aberto"/.test(ler('src/telas/banco/Abrir.tsx')) && !/:is\(\.ab,/.test(ler('src/aparencias.css')) && !minhas.some((c) => new RegExp(`className=[^>]*["' ]${c}["' ]`).test(outras)))
 }
 
+// 25/12 10h08 (dono): "quando entrar no Nosso Time, a tela que deve aparecer é o layout que está configurado, ainda aparece a tela antiga".
+// O app abria com o layout que o aparelho lembrava (ou o de fábrica) e só trocava quando a conta respondia.
+{
+  const app = ler('src/App.tsx'), es = ler('src/lib/estilo.ts'), mp = ler('src/lib/meuPainel.ts')
+  const entrada = app.slice(app.indexOf('export default function App()'), app.indexOf('function Logado(')), dentro = app.slice(app.indexOf('function Logado('))
+  const espera = entrada.search(/if \(!layoutPronto\) return <div className="carregando">/), abre = entrada.indexOf('return <Logado ')
+  trava('Entrada: o app só aparece quando o layout da pessoa já está no lugar', /const layoutPronto = useEstiloDaConta\(user\?\.uid\)/.test(entrada) && /useLigarMeuPainel\(user\?\.uid, /.test(entrada) && espera > 0 && espera < abre
+    && entrada.split('return <Logado ').length === 2 && !/useEstiloDaConta|useLigarMeuPainel/.test(dentro))
+  trava('Entrada: primeiro põe o layout da conta, depois libera a tela', /if \(!uid \|\| !chegou\) return\n\s+aplicarDaConta\(uid, conta\); setProntoDe\(uid\)/.test(es) && /painelChegou = \(\) => chegouProprio && \(temProprio \|\| chegouPadrao\)/.test(mp))
+  trava('Entrada: sem internet não fica presa no logo, e no celular não espera', /setTimeout\(\(\) => setProntoDe\(uid\)/.test(es) && /prontoDe === uid \|\| L\.telaDeCelular\(\)/.test(es) && (mp.match(/\(\) => \{ chegou(?:Proprio|Padrao) = true; avisar\(\) \}/g) ?? []).length === 2)
+  trava('Entrada: o layout de uma pessoa não abre para outra no mesmo computador', /deOutro = donoDaEscolha\(\) !== '' && donoDaEscolha\(\) !== uid/.test(es) && /: ESTILO_PADRAO, l = telasDo/.test(es))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

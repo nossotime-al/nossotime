@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react'
 import * as L from './layoutInicio'
 import { dispositivoAgora } from './bloqueio'
-import { mudarPainel, useMeuPainel } from './meuPainel'
+import { mudarPainel, useMeuPainel, usePainelChegou } from './meuPainel'
 
 export type Estilo = 'cockpit' | 'nascente' | 'historia' | 'numeros' | 'origem' | 'mural' | 'orbita' | 'degraus' | 'cidade' | 'capa'
 export const ESTILOS: { id: Estilo; nome: string; dica: string }[] = [
@@ -104,20 +104,44 @@ export function useEstiloDaqui(): Estilo {
   useEffect(() => { const f = () => setE(estiloDaqui()), l = [CHAVE, CENTRAL, 'hashchange']; f(); for (const k of l) addEventListener(k, f); return () => { for (const k of l) removeEventListener(k, f) } }, [])
   return e
 }
-/** Liga a escolha à conta (uma vez, no app logado): o que está na conta vale neste aparelho, e o que a pessoa muda aqui vai para a conta. */
-export function useEstiloDaConta() {
-  const conta = useMeuPainel().estilo
+/** De quem é a escolha guardada neste aparelho: em computador dividido, o layout de uma pessoa não abre para a outra. */
+const DE = 'nt-estilo-de'
+const donoDaEscolha = () => { try { return localStorage.getItem(DE) ?? '' } catch { return '' } }
+/**
+ * Liga a escolha à conta: o que está na conta vale neste aparelho, e o que a pessoa muda aqui vai para a conta.
+ * Devolve se o layout desta pessoa já está no lugar. Dono 25/12: "quando entrar, a tela que deve aparecer é o layout que está
+ * configurado"; antes o app abria com o layout que o aparelho lembrava (ou o de fábrica) e só depois trocava. Agora o App espera por isto.
+ * Sem internet não fica preso: abre com o que o aparelho lembra. No celular não há layout para esperar.
+ */
+export function useEstiloDaConta(uid: string | undefined): boolean {
+  const conta = useMeuPainel().estilo, chegou = usePainelChegou()
+  const [prontoDe, setProntoDe] = useState<string>()
   useEffect(() => {
-    if (!conta || !ehEstilo(conta.id) || dispositivoAgora() === 'celular') return
-    const c = conta.central ?? conta.telas?.central
-    if (c && c !== L.lerLayoutCentral() && L.LAYOUTS_CENTRAL.some((x) => x.id === c)) { trocando = true; L.escolherLayoutCentral(c as L.LayoutCentral); trocando = false }
-    if (conta.v !== VERSAO && conta.id === 'cockpit') return // era a escolha feita dentro da Central
-    const l = telasDo(conta.id, conta.telas as Partial<DoApp> | undefined)
-    if (conta.id !== lerEstilo() || JSON.stringify(l) !== JSON.stringify({ ...l, ...agora() })) trocarPara(conta.id, l)
-  }, [conta])
+    if (!uid || !chegou) return
+    aplicarDaConta(uid, conta); setProntoDe(uid)
+  }, [uid, conta, chegou])
   useEffect(() => {
+    if (!uid) return
+    const t = setTimeout(() => setProntoDe(uid), donoDaEscolha() === uid ? 2000 : 5000)
+    return () => clearTimeout(t)
+  }, [uid])
+  useEffect(() => {
+    if (!uid) return
     const f = () => { if (!trocando && dispositivoAgora() !== 'celular') naConta() }
     for (const k of EVENTOS) addEventListener(k, f)
     return () => { for (const k of EVENTOS) removeEventListener(k, f) }
-  }, [])
+  }, [uid])
+  return Boolean(uid) && (prontoDe === uid || L.telaDeCelular())
+}
+function aplicarDaConta(uid: string, conta: ReturnType<typeof useMeuPainel>['estilo']) {
+  if (dispositivoAgora() === 'celular') return
+  const deOutro = donoDaEscolha() !== '' && donoDaEscolha() !== uid
+  try { localStorage.setItem(DE, uid); if (deOutro) localStorage.removeItem(GUARDA) } catch { /* sem armazenamento */ }
+  const c = conta?.central ?? conta?.telas?.central ?? (deOutro ? L.LAYOUT_CENTRAL_PADRAO : undefined)
+  if (c && c !== L.lerLayoutCentral() && L.LAYOUTS_CENTRAL.some((x) => x.id === c)) { trocando = true; L.escolherLayoutCentral(c as L.LayoutCentral); trocando = false }
+  // Cockpit de versão antiga era a escolha feita dentro da Central: não conta como escolha do aplicativo
+  const vale = conta && ehEstilo(conta.id) && (conta.v === VERSAO || conta.id !== 'cockpit')
+  if (!vale && !deOutro) return
+  const e = vale ? (conta.id as Estilo) : ESTILO_PADRAO, l = telasDo(e, vale ? (conta.telas as Partial<DoApp> | undefined) : undefined)
+  if (e !== lerEstilo() || JSON.stringify(l) !== JSON.stringify({ ...l, ...agora() })) trocarPara(e, l)
 }

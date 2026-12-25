@@ -73,21 +73,35 @@ function gravarLocal(uid: string, c: ConfigPainel) {
   try { localStorage.setItem(chave(uid), JSON.stringify(c)) } catch { /* modo anônimo */ }
 }
 
-/** Liga o painel da pessoa (uma vez, no app logado). */
-export function useLigarMeuPainel(uid: string, tipo: Tipo) {
+/* O que já respondeu o painel desta pessoa: enquanto não chega, o app não sabe qual é o layout dela (dono 25/12). */
+let chegouProprio = false, chegouPadrao = false
+/** O painel guardado na conta já respondeu (ou, para quem nunca mexeu nele, a tela padrão do perfil)? */
+export const painelChegou = () => chegouProprio && (temProprio || chegouPadrao)
+export const usePainelChegou = () => useSyncExternalStore((o) => { ouvintes.add(o); return () => { ouvintes.delete(o) } }, painelChegou)
+
+/** Liga o painel da pessoa. Começa junto com o login, antes do perfil, para o layout dela já estar aqui quando o app abrir. */
+export function useLigarMeuPainel(uid: string | undefined, tipo: Tipo | undefined, inst = INST) {
   useEffect(() => {
-    uidAtual = uid; perfilAtual = perfilPainel(tipo); cfg = lerLocal(uid); temProprio = Object.keys(cfg).length > 0; avisar()
-    const fim1 = onValue(ref(db, `paineis/${uid}`), (s) => {
-      if (!s.exists()) return
-      temProprio = true; cfg = s.val() as ConfigPainel; gravarLocal(uid, cfg); avisar()
-    }, () => undefined)
-    // quem ainda não mexeu no painel vê a tela padrão do perfil (o dono monta no Time ADM)
-    const fim2 = onValue(ref(db, `instituicoes/${INST}/config/painel_padrao/${perfilPainel(tipo)}`), (s) => {
-      padrao = (s.val() as ConfigPainel) ?? {}
-      if (!temProprio) { cfg = structuredClone(padrao); avisar() }
-    }, () => undefined)
-    return () => { fim1(); fim2() }
-  }, [uid, tipo])
+    uidAtual = uid ?? ''; chegouProprio = false
+    if (!uid) { avisar(); return }
+    cfg = lerLocal(uid); temProprio = Object.keys(cfg).length > 0; avisar()
+    return onValue(ref(db, `paineis/${uid}`), (s) => {
+      chegouProprio = true
+      if (s.exists()) { temProprio = true; cfg = s.val() as ConfigPainel; gravarLocal(uid, cfg) }
+      avisar()
+    }, () => { chegouProprio = true; avisar() })
+  }, [uid])
+  // quem ainda não mexeu no painel vê a tela padrão do perfil (o dono monta no Time ADM)
+  useEffect(() => {
+    chegouPadrao = false
+    if (!uid || !tipo) return
+    perfilAtual = perfilPainel(tipo)
+    return onValue(ref(db, `instituicoes/${inst}/config/painel_padrao/${perfilPainel(tipo)}`), (s) => {
+      padrao = (s.val() as ConfigPainel) ?? {}; chegouPadrao = true
+      if (!temProprio) cfg = structuredClone(padrao)
+      avisar()
+    }, () => { chegouPadrao = true; avisar() })
+  }, [uid, tipo, inst])
 }
 
 export function useMeuPainel(): ConfigPainel {

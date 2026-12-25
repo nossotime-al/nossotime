@@ -156,9 +156,14 @@ export default function App() {
     return () => { vivo = false; fim() }
   }, [user, versao])
 
+  // dono 25/12: o app só aparece quando o layout desta pessoa já está no lugar; nunca a tela de antes primeiro
+  useLigarMeuPainel(user?.uid, eu?.tipo, INST)
+  const layoutPronto = useEstiloDaConta(user?.uid)
+
   if (location.hash === '#tv') return <LoginTV orgaoNome={ORG} />
   if (user === undefined || (user && eu === undefined)) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
   if (!user || !eu || !eu.ativo) return <main className="publico"><AvisoVersao /><Entrada sessao={Boolean(user)} temPerfil={Boolean(eu)} ativo={Boolean(eu?.ativo)} aoMudar={() => setVersao((v) => v + 1)} /></main>
+  if (!layoutPronto) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
   return <Logado key={INST + '/' + ORG} eu={eu} orgaos={orgaos} trocar={(o) => { usarOrgao(o.inst, o.org); setVersao((v) => v + 1) }} />
 }
 
@@ -180,8 +185,6 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [suporteAberto, setSuporteAberto] = useState(false)
   const [bloqueioAberto, setBloqueioAberto] = useState(false)
   const [chatsNovos, setChatsNovos] = useState(0)
-  useLigarMeuPainel(eu.id, eu.tipo)
-  useEstiloDaConta()
   const estilo = useEstilo()
   useEffect(() => { void registrarMeuEmail(eu.id, auth.currentUser?.email) }, [eu.id])
   useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
