@@ -3,14 +3,22 @@
  * Contas puras da escolha (tela: src/telas/Responsaveis.tsx e o segundo passo da aprovação em src/telas/Plano.tsx).
  */
 import type { SecretarioInst } from './dados'
-import { nomeTipo, podeMarcar, quemFaz, responsaveisDe, type Item, type Membro } from './modelo'
+import { nomeTipo, podeCuidar, quemFaz, responsaveisDe, type Item, type Membro } from './modelo'
 
 /** Quem pode receber um projeto de quem está aprovando, em ordem de nome. Dono 25/12: quem cria nunca é o responsável, por isso não está na lista. */
 export type Pessoa = Membro & { org?: string; org_nome?: string }
-export const quemPodeCuidar = (eu: Membro, membros: Membro[], secretarios: SecretarioInst[] = []): Pessoa[] => {
-  const daqui: Pessoa[] = membros.filter((m) => m.ativo && !m.dono && m.id !== eu.id && podeMarcar(eu, m)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-  return [...secretarios.filter((m) => m.id !== eu.id && !daqui.some((x) => x.id === m.id)), ...daqui]
+export const quemPodeCuidar = (eu: Membro, membros: Membro[], deFora: SecretarioInst[] = []): Pessoa[] => {
+  const nome = (a: Pessoa, b: Pessoa) => a.nome.localeCompare(b.nome, 'pt-BR'), serve = (m: Pessoa) => m.ativo && !m.dono && m.id !== eu.id && podeCuidar(eu, m)
+  const daqui: Pessoa[] = membros.filter(serve).sort(nome)
+  return [...daqui, ...deFora.filter((m) => serve(m) && !daqui.some((x) => x.id === m.id)).sort((a, b) => a.org_nome.localeCompare(b.org_nome, 'pt-BR') || nome(a, b))]
 }
+/** O projeto mora numa pasta só: escolhida a primeira pessoa, as outras são da mesma pasta (quem é de outra secretaria não abre o projeto de lá). */
+export const daMesmaPasta = (pessoas: Pessoa[], ids: string[]): Pessoa[] => {
+  const um = pessoas.find((m) => ids.includes(m.id))
+  return um ? pessoas.filter((m) => (m.org ?? '') === (um.org ?? '')) : pessoas
+}
+/** "Paula", "Paula e José", "Paula, José e Rita". */
+export const listaNomes = (l: string[]) => (l.length < 2 ? l[0] ?? '' : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`)
 /** Alguém cuida deste projeto? Dono 25/12: quem criou não vale como responsável ("sempre outra pessoa"). */
 export function temQuemCuide(i: Item): boolean {
   const r = Object.keys(responsaveisDe(i))

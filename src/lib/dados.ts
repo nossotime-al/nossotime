@@ -414,65 +414,43 @@ export async function repassarItem(item: Item, eu: Membro, de: string, para: Mem
 }
 
 /**
- * Central: escolhe ou troca quem cuida de um projeto (dono 23/12 e 25/12). O responsável é sempre outra pessoa, nunca quem criou.
+ * Central: escolhe ou troca quem cuida de um projeto, uma ou várias pessoas (dono 23/12 e 25/12). O responsável é sempre outra pessoa, nunca quem criou.
  * Quem sai deixa de ver o projeto, como no repasse. `org` = a secretaria da pessoa, quando ela não é desta pasta: o projeto passa a morar
  * lá (com o mesmo id), porque é lá que ela trabalha, e a meta continua contando com ele (planos/{pid}/fora).
  */
-export async function definirResponsavel(item: Item, eu: Membro, m: Membro, org?: string) {
-  if (m.id === item.criador) throw new Error('O responsável precisa ser outra pessoa, não quem criou o projeto.')
-  const agora = Date.now(), antes = responsaveisDe(item), saem = Object.keys(antes).filter((id) => id !== m.id && id !== item.criador && item.participantes?.[id] && item.participantes[id].papel !== 'acompanha')
-  const reg = { uid: eu.id, nome: eu.nome, em: agora, tipo: 'repasse', texto: `Responsável pelo projeto: ${m.nome}${Object.values(antes).some(Boolean) && !antes[m.id] ? ` (antes: ${Object.values(antes).filter(Boolean).join(', ')})` : ''}` }
-  const parte = { nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora }
+export async function definirResponsaveis(item: Item, eu: Membro, ms: Pick<Membro, 'id' | 'nome'>[], org?: string) {
+  if (!ms.length) throw new Error('Escolha quem vai cuidar do projeto.')
+  if (ms.some((m) => m.id === item.criador)) throw new Error('O responsável precisa ser outra pessoa, não quem criou o projeto.')
+  const agora = Date.now(), antes = responsaveisDe(item), fica = new Set(ms.map((m) => m.id)), nomes = ms.map((m) => m.nome).join(', ')
+  const saem = Object.keys(antes).filter((id) => !fica.has(id) && id !== item.criador && item.participantes?.[id]), entram = ms.filter((m) => !antes[m.id])
+  const reg = { uid: eu.id, nome: eu.nome, em: agora, tipo: 'repasse', texto: `${ms.length === 1 ? 'Responsável' : 'Responsáveis'} pelo projeto: ${nomes}${saem.length ? ` (antes: ${Object.values(antes).filter(Boolean).join(', ')})` : ''}` }
+  const parte = (m: { nome: string }) => ({ nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora })
+  const resp = { responsaveis: Object.fromEntries(ms.map((m) => [m.id, m.nome])), responsavel: ms[0].id, responsavel_nome: nomes }
   const muda = Boolean(org && org !== (item.org || ORG)), casa = muda ? org : item.org
-  if (muda) await mudarDeCasa(item, eu, m, org!, parte, reg)
+  if (muda) await mudarDeCasa(item, eu, org!, { ...resp, participantes: Object.fromEntries(ms.map((m) => [m.id, parte(m)])) }, reg)
   else {
     const c = (...p: string[]) => caminhoDe(item.org, 'itens', item.id, ...p)
-    const mud: Record<string, unknown> = {
-      [c('responsaveis')]: { [m.id]: m.nome }, [c('responsavel')]: m.id, [c('responsavel_nome')]: m.nome, [c('atualizado_em')]: agora, [c('registros', push(no('x')).key!)]: reg,
-      [caminhoDe(item.org, 'caixa', m.id, item.id)]: agora,
-    }
-    if (item.participantes?.[m.id]?.papel !== 'destino') mud[c('participantes', m.id)] = parte
+    const mud: Record<string, unknown> = { [c('atualizado_em')]: agora, [c('registros', push(no('x')).key!)]: reg }
+    for (const [k, v] of Object.entries(resp)) mud[c(k)] = v
+    for (const m of ms) { mud[caminhoDe(item.org, 'caixa', m.id, item.id)] = agora; if (item.participantes?.[m.id]?.papel !== 'destino') mud[c('participantes', m.id)] = parte(m) }
     for (const id of saem) mud[c('participantes', id)] = null
     await update(ref(db), mud)
     for (const id of saem) await set(noDe(item.org, 'caixa', id, item.id), null).catch(() => undefined)
   }
-  for (const id of saem) void avisar(id, item.titulo, `${eu.nome} passou este projeto para ${m.nome}.`, undefined, false, undefined, item.org)
-  void avisar(m.id, item.titulo, `Você é o responsável, escolhido por ${eu.nome}. Abra a tarefa e marque cada etapa concluída.`, item.id, false, undefined, casa)
+  for (const id of saem) void avisar(id, item.titulo, `${eu.nome} passou este projeto para ${nomes}.`, undefined, false, undefined, item.org)
+  for (const m of entram) void avisar(m.id, item.titulo, `Você é ${ms.length === 1 ? 'o responsável, escolhido' : 'um dos responsáveis, na escolha feita'} por ${eu.nome}. Abra a tarefa e marque cada etapa concluída.`, item.id, false, undefined, casa)
 }
 /** O projeto vai para a secretaria de quem vai cuidar, inteiro e com o mesmo id. Só enquanto ninguém entregou etapa: a prova fica presa a quem a mandou. */
-async function mudarDeCasa(item: Item, eu: Membro, m: Membro, org: string, parte: object, reg: object) {
+async function mudarDeCasa(item: Item, eu: Membro, org: string, quem: { participantes: Record<string, object>; responsaveis: Record<string, string>; responsavel: string; responsavel_nome: string }, reg: object) {
   const pid = item.plano?.pid
   if (item.criador !== eu.id || !pid || item.org) throw new Error('Só quem criou o projeto pode passar para outra secretaria.')
   if (listaCartoes(item.etapas).some((c) => c.feitas > 0)) throw new Error('Este projeto já tem etapa entregue aqui. Escolha alguém desta equipe.')
   const agora = Date.now(), { id, org: _o, ...resto } = item as Item & { org?: string }; void _o
   await update(ref(db), {
-    [caminhoDe(org, 'itens', id)]: limpo({ ...resto, participantes: { [m.id]: parte }, responsaveis: { [m.id]: m.nome }, responsavel: m.id, responsavel_nome: m.nome, monitores: undefined, radar: undefined, ciencias: undefined, cobrancas: undefined, ultima_cobranca: undefined, pedido_prazo: undefined, atualizado_em: agora, registros: { ...resto.registros, [push(no('x')).key!]: reg } }),
-    [caminhoDe(org, 'caixa', m.id, id)]: agora, [['instituicoes', INST, 'comandos_enviados', eu.id, id].join('/')]: { org, titulo: item.titulo, em: agora },
+    [caminhoDe(org, 'itens', id)]: limpo({ ...resto, ...quem, monitores: undefined, radar: undefined, ciencias: undefined, cobrancas: undefined, ultima_cobranca: undefined, pedido_prazo: undefined, atualizado_em: agora, registros: { ...resto.registros, [push(no('x')).key!]: reg } }),
+    ...Object.fromEntries(Object.keys(quem.participantes).map((uid) => [caminhoDe(org, 'caixa', uid, id), agora])), [['instituicoes', INST, 'comandos_enviados', eu.id, id].join('/')]: { org, titulo: item.titulo, em: agora },
     [caminho('planos', pid, 'fora', id)]: org, [caminho('itens', id)]: null, [caminho('caixa', eu.id, id)]: null,
   })
-}
-/** Dono 25/12: quantas pessoas ele quiser acompanham o projeto. Elas veem cada passo, recebem os avisos e comentam. */
-export async function porQuemAcompanha(item: Item, eu: Membro, novos: Pick<Membro, 'id' | 'nome'>[], saem: string[] = []) {
-  const agora = Date.now(), c = (...p: string[]) => caminhoDe(item.org, 'itens', item.id, ...p), mud: Record<string, unknown> = {}
-  const entram = novos.filter((m) => m.id !== item.criador && !item.participantes?.[m.id]), tira = saem.filter((id) => item.participantes?.[id]?.papel === 'acompanha')
-  if (!entram.length && !tira.length) return
-  for (const m of entram) { mud[c('participantes', m.id)] = { nome: m.nome, papel: 'acompanha', adicionado_por: eu.id, em: agora }; mud[caminhoDe(item.org, 'caixa', m.id, item.id)] = agora }
-  for (const id of tira) mud[c('participantes', id)] = null
-  const texto = [entram.length && `Passou a acompanhar: ${entram.map((m) => m.nome).join(', ')}`, tira.length && `Deixou de acompanhar: ${tira.map((id) => item.participantes![id].nome).join(', ')}`].filter(Boolean).join('. ')
-  mud[c('registros', push(no('x')).key!)] = { uid: eu.id, nome: eu.nome, em: agora, tipo: 'monitorar', texto }
-  mud[c('atualizado_em')] = agora
-  await update(ref(db), mud)
-  for (const id of tira) await set(noDe(item.org, 'caixa', id, item.id), null).catch(() => undefined)
-  for (const m of entram) void avisar(m.id, item.titulo, `${eu.nome} pediu para você acompanhar este projeto. Você vê cada etapa e pode comentar.`, item.id, false, undefined, item.org)
-}
-
-/** Quem coordena a meta inteira: acompanha cada projeto dela que está nesta pasta. */
-export async function escolherCoordenador(p: { id: string; objetivo: string; coordena?: { id: string; nome: string } }, itens: Item[], eu: Membro, m: Membro | null) {
-  await update(no('planos', p.id), { coordena: m ? { id: m.id, nome: m.nome } : null })
-  if (!m) return
-  // a nova acompanha tudo; a de antes continua acompanhando até alguém tirar
-  for (const i of itens) if (!i.org && i.status !== 'resolvido' && i.status !== 'cancelado') await porQuemAcompanha(i, eu, [m])
-  void avisar(m.id, `Você coordena a meta: ${p.objetivo}`, `Escolha de ${eu.nome}. Os projetos dela estão nas suas demandas.`)
 }
 
 /** Quero Monitorar (Núcleo): acompanha o item e recebe os avisos dele, mesmo sem ter criado. */

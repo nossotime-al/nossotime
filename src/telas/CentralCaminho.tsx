@@ -10,7 +10,7 @@ import { chaveLigada, resultadosDoObjetivo, type Resultado, type Unidade, acharU
 import { decisoesDeHoje, lerObjetivo, type Estado, type ProjetoG } from '../lib/gestao'
 import { useLeituras } from '../lib/leituraDado'
 import { chaveDoNumero, porDadoNoPlano, semLigacao, type Plano } from '../lib/plano'
-import { quemAcompanha, type Membro } from '../lib/modelo'
+import type { Membro } from '../lib/modelo'
 import { contaMeta, fmt, fraseMeta } from './Metas'
 import { useIndicador } from './banco/dados'
 import type { ExtrasPlano } from './Gestao'
@@ -128,7 +128,7 @@ function Caixa({ id, titulo, e, barra, diz, tocar, destaque, etiqueta, on, child
   return tocar ? <button type="button" data-no={id} className={cl} onClick={tocar} aria-expanded={on}>{dentro}</button> : <div data-no={id} className={cl}>{dentro}</div>
 }
 
-const linhaDoProjeto = (x: ProjetoG) => { const n = quemAcompanha(x.i).length, s = situacaoProjeto(x), d = diasSemNovidade(x); return `${s.e !== 'bom' && d > 7 ? `Parado há ${d} dias` : s.t} · ${temQuemCuide(x.i) ? x.i.responsavel_nome || 'com a equipe' : 'escolha o responsável'}${n ? ` · ${n === 1 ? 'uma pessoa acompanha' : `${n} acompanham`}` : ''}` }
+const linhaDoProjeto = (x: ProjetoG) => { const s = situacaoProjeto(x), d = diasSemNovidade(x); return `${s.e !== 'bom' && d > 7 ? `Parado há ${d} dias` : s.t} · ${temQuemCuide(x.i) ? x.i.responsavel_nome || 'com a equipe' : 'escolha os responsáveis'}` }
 
 /** O caminho de uma meta: projetos, grupos, a meta e o número grande, com a régua do tempo embaixo (dono 23/12 23h44, "Central viva"). */
 export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular }: {
@@ -232,7 +232,7 @@ function PeloObjetivo({ lado, o, m, rs, unidades, extras, ir, abrirLigacao, abri
     { nome: 'Projetos', resto: irLista, nos: !ps.length ? [{ id: 'np', no: <button type="button" className="cc-no vazia" onClick={montar}><b>O que vamos fazer?</b><small>Aprove projetos sugeridos ou monte o seu, com quem cuida e as reuniões.</small></button> }]
       : ps.map(({ x }) => { const e = cor(x); return { id: x.i.id, no: <Caixa id={x.i.id} titulo={x.i.titulo} e={e} barra={x.l} diz={simula && ids.includes(x.i.id) ? `De volta ao combinado · ${x.i.responsavel_nome || 'sem responsável'}` : linhaDoProjeto(x)} on={lado ? lado === x.i.id : undefined} tocar={() => abrirProjeto(x.i.id)} /> } }) },
     ...(ps.length && !lado ? [{ nome: sem ? 'Tipo' : 'Grupos', resto: irLista, nos: prog.map(({ g, id, s: sg, l: lg }) => ({ id, no: <Caixa id={id} titulo={g.nome} etiqueta="Grupo de projetos" e={corDe(g.ps, sg.e)} barra={lg} diz={`${g.ps.length} ${g.ps.length === 1 ? 'projeto' : 'projetos'}`} /> })) }] : []),
-    ...(sem ? [] : [{ nome: 'Meta', nos: [{ id: 'obj', no: <Caixa id="obj" titulo={o.p.objetivo} etiqueta={o.p.coordena ? `A meta · ${o.p.coordena.nome} coordena` : 'A meta'} e={eMeta} barra={o.ps.length ? l : undefined} diz={!o.ps.length ? 'Ainda sem projetos' : simula ? sim.diz : `${o.ps.length} ${o.ps.length === 1 ? 'projeto' : 'projetos'}, ${m.quando}`} tocar={abrirObjetivo} /> }] },
+    ...(sem ? [] : [{ nome: 'Meta', nos: [{ id: 'obj', no: <Caixa id="obj" titulo={o.p.objetivo} etiqueta="A meta" e={eMeta} barra={o.ps.length ? l : undefined} diz={!o.ps.length ? 'Ainda sem projetos' : simula ? sim.diz : `${o.ps.length} ${o.ps.length === 1 ? 'projeto' : 'projetos'}, ${m.quando}`} tocar={abrirObjetivo} /> }] },
       ...(lado ? [] : [{ nome: 'O número', resto: abrirObjetivo, nos: [
         { id: 'num', no: <button type="button" data-no="num" className="gv-num" onClick={mudar} title="Ver e mudar a meta"><small>{m.de === 'projetos' || m.de === 'obra' ? 'Feito até hoje' : `${m.curto}, hoje`}</small><strong className={'t' + Math.min(9, m.hoje.length)}>{m.hoje}</strong><em>{m.alvo.charAt(0).toUpperCase() + m.alvo.slice(1)}</em></button> }, ...res.slice(0, 2)] }])]),
   ]

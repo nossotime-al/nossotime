@@ -51,6 +51,12 @@ export const euTopo = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehT
  */
 export const podeMarcar = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
   !ehTopo(alvo) && (alvo.tipo !== 'secretario' || euTopo(eu))
+/**
+ * Dono 25/12 ("escolha quem vai cuidar do projeto, não tem opção"): na Central, o topo e o dono escolhem qualquer pessoa, inclusive a do
+ * próprio Gabinete. Só ficam de fora o Prefeito/Governador e os Vices. Abaixo do topo vale o de sempre (podeMarcar). Mesma conta da regra do banco.
+ */
+export const podeCuidar = (eu: Pick<Membro, 'tipo' | 'dono'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
+  !ehChefeTopo(alvo) && (euTopo(eu) || Boolean(eu.dono) || podeMarcar(eu, alvo))
 /** Prefeito/Governador e Vices (sem o Gabinete deles). */
 export const ehChefeTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => m.tipo === 'prefeito' || m.tipo === 'vice_prefeito' || (Boolean(m.prefeito) && m.tipo === 'secretario')
 /**
