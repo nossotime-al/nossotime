@@ -73,6 +73,8 @@ type Curva = { id: string; regra: 'mes' | 'empresa' | 'nova' | 'repetido' | 'dom
 type CurvaTipo = { id?: string; regra: 'tipo_disparou'; orgao: string; titulo: string; valor: number; media: number; vezes: number; mes: string; detalhe: string; previsto?: Curva['previsto'] }
 /** Gasto que não devia ter sido feito (filtro do portal e do Diário). */
 type Absurdo = { id?: string; regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' | 'fornecedor' | 'escala' | 'peso' | Gritante; nivel?: 'grave' | 'atencao'; fonte: string; orgao: string; titulo: string; valor?: number; detalhe: string; palavra?: string; processo?: string
+  /** quanto foi pago em cada mês (AAAA-MM), para o filtro de período */
+  meses?: Record<string, number>
   // compra fora da escala (dono 22/12): em que pé está o dinheiro e o histórico de pagamentos
   pe?: 'previsto' | 'contratado' | 'pago'; quantidade?: number; unitario?: number; normal_q?: number; normal_u?: number; previsto?: number; contratado?: number; pago?: number; pagos_meses?: [string, number][]; quem_pagou?: [string, number][]; vencedor?: string; link?: string; dia?: string
   // peso do gasto no órgão (dono 22/12): os sinais somados e as empresas que mais receberam
@@ -456,7 +458,7 @@ function CenaDoPente({ d, aba, vista, irMesa, irAba, olho, abrirPainel }: { d: P
       pe={<nav className="cd-assuntos" aria-label="Mais opções">
         {pasta && <button type="button" onClick={() => setPasta('')}>{aba === 'outras' ? 'Todas as fontes' : 'Todas as pastas'}</button>}
         {aba === 'mesa' && nOutro > 0 && <button type="button" onClick={() => { setNivel(outro); setPasta('') }}>{outro === 'grave' ? 'Graves' : 'De olho'} ({num(nOutro)})</button>}
-        <button type="button" onClick={() => abrirPainel(aba === 'outras' && pasta ? pasta as Fonte : undefined)}>{aba === 'capa' ? 'Painel inteiro' : aba === 'fontes' ? 'Ver as fontes e a régua' : aba === 'outras' || aba === 'salvos' ? 'Ver em lista' : 'Buscar, filtrar e ver em lista'}</button>
+        <button type="button" onClick={() => abrirPainel(aba === 'outras' && pasta ? pasta as Fonte : undefined)}>{aba === 'capa' ? 'Painel inteiro' : aba === 'fontes' ? 'Ver as fontes e a régua' : aba === 'outras' ? 'Escolher o período e ver em lista' : aba === 'salvos' ? 'Ver em lista' : 'Buscar, filtrar e ver em lista'}</button>
         <span className="pf-sub">Conferido em {quando(d.coletado_em)}{aba === 'capa' && '. Um mesmo gasto pode estar em mais de um grupo'}</span>
       </nav>} />
     {atual && <div className="pf-cena-caso"><Gaveta pos={pos} total={casos.length} nome={aba === 'fontes' ? 'Passo' : 'Caso'} ir={(k) => { const n = casos[pos + k]; if (n) setAberto(n.k) }} fechar={() => setAberto('')}>{atual.abre()}</Gaveta></div>}
@@ -596,14 +598,73 @@ const PERIODOS: [string, string, () => [string, string]][] = [
   ['tri', 'Últimos 3 meses', () => { const h = new Date(hojeIso() + 'T12:00:00Z'); h.setUTCMonth(h.getUTCMonth() - 2, 1); const de = h.toISOString().slice(0, 10); return [de < INICIO_PENTE ? INICIO_PENTE : de, hojeIso()] }],
   ['ano', 'Este ano', () => { const h = hojeIso(); const de = h.slice(0, 4) + '-01-01'; return [de < INICIO_PENTE ? INICIO_PENTE : de, h] }],
 ]
+/** Os meses que o pente-fino cobre, do mais novo para o mais velho. */
+const mesesDoPente = () => { const l: string[] = []; for (let m = INICIO_PENTE.slice(0, 7); m <= hojeIso().slice(0, 7);) { l.unshift(m); const [a, b] = m.split('-').map(Number); m = b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, '0')}` } return l }
+/** Do dia 1º ao último dia do mês (ou até hoje, no mês que ainda corre). */
+const diasDoMes = (m: string): [string, string] => { const [a, b] = m.split('-').map(Number), fim = `${m}-${String(new Date(Date.UTC(a, b, 0)).getUTCDate()).padStart(2, '0')}`, h = hojeIso(); return [`${m}-01`, fim > h ? h : fim] }
+const mesInteiro = (de: string, ate: string) => { const m = de.slice(0, 7), [a, b] = diasDoMes(m); return a === de && b === ate ? m : '' }
+const nomeDoPeriodo = ([de, ate]: [string, string]) => PERIODOS.find(([, , f]) => { const [x, y] = f(); return x === de && y === ate })?.[1] ?? (mesBr(mesInteiro(de, ate)) || `${diaBr(de)} a ${diaBr(ate)}`)
 function FiltroPeriodo({ de, ate, mudar }: { de: string; ate: string; mudar: (de: string, ate: string) => void }) {
   const atual = PERIODOS.find(([, , f]) => { const [a, b] = f(); return a === de && b === ate })?.[0] ?? 'datas'
   return (
     <div className="pf-filt pf-periodo" role="group" aria-label="Período">
       {PERIODOS.map(([id, nome, f]) => <button key={id} className={'pf-chip-b' + (atual === id ? ' on' : '')} onClick={() => { const [a, b] = f(); mudar(a, b) }}>{nome}</button>)}
+      <label className="pf-um-mes">Um mês só <select value={mesInteiro(de, ate)} onChange={(e) => { if (e.target.value) { const [a, b] = diasDoMes(e.target.value); mudar(a, b) } }}>
+        <option value="">Escolher o mês</option>
+        {mesesDoPente().map((m) => <option key={m} value={m}>{mesBr(m)}</option>)}
+      </select></label>
       <label>De <input type="date" min={INICIO_PENTE} max={ate} value={de} onChange={(e) => e.target.value && mudar(e.target.value < INICIO_PENTE ? INICIO_PENTE : e.target.value, ate)} /></label>
       <label>Até <input type="date" min={de} max={hojeIso()} value={ate} onChange={(e) => e.target.value && mudar(de, e.target.value)} /></label>
     </div>
+  )
+}
+/** O botão do período, igual na Mesa, no Fora da curva, nos Gastos absurdos e em Outras fontes (dono 25/12). */
+function BotaoPeriodo({ periodo, mudar, aberto, abrir, classe = '' }: { periodo: [string, string]; mudar: (p: [string, string]) => void; aberto: boolean; abrir: (v: boolean) => void; classe?: string }) {
+  return (
+    <div className={'pf-per ' + classe}>
+      <button type="button" className="pf-per-b" aria-expanded={aberto} aria-haspopup="dialog" onClick={() => abrir(!aberto)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" /></svg><span>{nomeDoPeriodo(periodo)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d={aberto ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} /></svg></button>
+      {aberto && <div className="pf-per-pop" role="dialog" aria-label="Escolher o período"><FiltroPeriodo de={periodo[0]} ate={periodo[1]} mudar={(a, b) => mudar([a, b])} /><button type="button" className="pf-tri-tudo" onClick={() => abrir(false)}>Pronto</button></div>}
+    </div>
+  )
+}
+/** Período das outras abas: null é tudo desde dez/2025, com o que não tem data; `mudou` limpa o caso aberto. */
+function usePeriodo(chave: string, mudou: () => void) {
+  const [periodo, setPeriodo] = useLugar<[string, string] | null>(chave, null)
+  const [aberto, abrir] = useState(false)
+  const mudar = (p: [string, string] | null) => { setPeriodo(p && p[0] <= INICIO_PENTE && p[1] >= hojeIso() ? null : p); mudou() }
+  useEffect(() => {
+    if (!aberto) return
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); abrir(false) } } // fecha só o período, não o caso
+    addEventListener('keydown', f, true)
+    return () => removeEventListener('keydown', f, true)
+  }, [aberto])
+  return { periodo, mudar, botao: <BotaoPeriodo classe="solto" periodo={periodo ?? [INICIO_PENTE, hojeIso()]} mudar={mudar} aberto={aberto} abrir={abrir} /> }
+}
+type NoPeriodo = number | null | 'sem_data'
+const mesDentro = (m: string, [de, ate]: [string, string]) => m >= de.slice(0, 7) && m <= ate.slice(0, 7)
+/** Fora da curva: o caso entra pelo mês em que saiu do normal. "Empresa domina o órgão" é conta do período inteiro, não tem mês. */
+export const curvaNoPeriodo = (c: Pick<Curva, 'mes' | 'valor'>, p: [string, string]): NoPeriodo => (!c.mes ? 'sem_data' : mesDentro(c.mes, p) ? c.valor : null)
+/** Compra, contrato, extrato ou decisão pela data; pagamento soma só os meses escolhidos. Sem data na fonte não entra num mês. */
+export const itemNoPeriodo = (i: Pick<Item, 'origem' | 'dia' | 'valor' | 'meses'>, p: [string, string]): NoPeriodo =>
+  ((i.origem === 'pagamentos' ? !Object.keys(i.meses ?? {}).length : !i.dia) ? 'sem_data' : noPeriodo(i, p[0], p[1]))
+/** Gasto absurdo: a mesma regra do caso de origem; o do filtro vai pelos meses pagos ou pela data da compra ou do contrato. */
+export function absNoPeriodo(a: Pick<CasoAbs, 'v' | 'item' | 'curva' | 'pagos_meses' | 'meses' | 'dia' | 'regra'>, p: [string, string]): NoPeriodo {
+  if (a.item) return itemNoPeriodo(a.item, p)
+  if (a.curva) return curvaNoPeriodo(a.curva, p)
+  const ms = a.regra === 'escala' ? [] : a.meses ? Object.entries(a.meses) : a.pagos_meses ?? []
+  if (ms.length) { const v = ms.filter(([m]) => mesDentro(m, p)).reduce((t, [, x]) => t + n0(x), 0); return v > 0 ? v : null }
+  return !a.dia ? 'sem_data' : a.dia >= p[0] && a.dia <= p[1] ? a.v : null
+}
+/** Quando o período esconde casos sem data ou não tem nenhum, a tela diz e dá a saída. */
+function AvisoPeriodo({ vazio, semData, porque, ultimo, mudar }: { vazio: boolean; semData: number; porque?: string; ultimo?: string; mudar: (p: [string, string] | null) => void }) {
+  if (!vazio && !semData) return null
+  return (
+    <p className="pf-sub pf-per-aviso">
+      {vazio && <>Nenhum caso neste período. {porque} </>}
+      {vazio && ultimo && <button type="button" className="pf-tri-tudo" onClick={() => mudar(diasDoMes(ultimo))}>Ver {mesBr(ultimo)}</button>}
+      {semData > 0 && <>{semData === 1 ? '1 caso não tem data própria e só aparece' : `${num(semData)} casos não têm data própria e só aparecem`} em Tudo. </>}
+      <button type="button" className="pf-tri-tudo" onClick={() => mudar(null)}>Ver tudo</button>
+    </p>
   )
 }
 
@@ -697,19 +758,13 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
   })
   const escolher = (f: typeof filtro) => { setSemAlerta(false); setAberto(false); setPequenos(false); setFiltro(f) }
   const titulo = filtro === 'grave' ? `${num(lista.length)} grave${lista.length === 1 ? '' : 's'}` : filtro === 'atencao' ? `${num(lista.length)} de olho` : filtro === 'pagamentos' ? `${num(lista.length)} ${lista.length === 1 ? 'pagamento' : 'pagamentos'}` : `${num(lista.length)} com alerta`
-  const nomePeriodo = PERIODOS.find(([, , f]) => { const [x, y] = f(); return x === periodo[0] && y === periodo[1] })?.[1] ?? `${diaBr(periodo[0])} a ${diaBr(periodo[1])}`
   const mostrar = todasPastas || pastas.length <= 6 ? pastas : pastas.slice(0, 5)
   const outras = pastas.slice(mostrar.length)
   const verPastas = emPastas && !semAlerta && !alerta && !busca.trim() && (pastas.length > 1 || !pastas.length)
   const palavra = filtro === 'grave' ? ['grave', 'graves'] : filtro === 'atencao' ? ['de olho', 'de olho'] : filtro === 'pagamentos' ? ['pagamento', 'pagamentos'] : ['com alerta', 'com alerta']
   const abrirPasta = (k: string) => { setSec(k); setEmPastas(false); setAberto(false); scrollTo({ top: 0 }) }
   const voltarPastas = () => { setSec(''); setBusca(''); setAlerta(''); setSemAlerta(false); setSelSem(null); setAberto(false); setPequenos(false); setEmPastas(true); scrollTo({ top: 0 }) }
-  const periodoBotao = (
-    <div className="pf-per">
-      <button type="button" className="pf-per-b" aria-expanded={verPeriodo} aria-haspopup="dialog" onClick={() => setVerPeriodo(!verPeriodo)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" /></svg><span>{nomePeriodo}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d={verPeriodo ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} /></svg></button>
-      {verPeriodo && <div className="pf-per-pop" role="dialog" aria-label="Escolher o período"><FiltroPeriodo de={periodo[0]} ate={periodo[1]} mudar={(a, b) => setPeriodo([a, b])} /><button type="button" className="pf-tri-tudo" onClick={() => setVerPeriodo(false)}>Pronto</button></div>}
-    </div>
-  )
+  const periodoBotao = <BotaoPeriodo periodo={periodo} mudar={setPeriodo} aberto={verPeriodo} abrir={setVerPeriodo} />
   const comGaveta = Boolean(semAlerta ? atualSem : !verPastas && aberto && atual)
   return (
     <section className={'pf-mesa pf-tri' + (comGaveta ? ' com-gaveta' : '')}>
@@ -1081,7 +1136,9 @@ const PISO_CURVA = 1e6
 const NOME_GRUPO = { maiores: 'Voltar aos maiores', menores: 'Abaixo de R$ 1 milhão', previstos: '13º e precatórios' } as const
 const grupoDaCurva = (c: Curva) => (c.previsto ? 'previstos' : c.nivel === 'grave' || Math.max(c.a_mais, c.media > 0 ? 0 : c.valor) >= PISO_CURVA ? 'maiores' : 'menores')
 function ForaDaCurva({ d }: { d: PenteFinoDados }) {
-  const todos = useMemo(() => casosCurva(d), [d])
+  const inteiros = useMemo(() => casosCurva(d), [d])
+  const { periodo, mudar, botao } = usePeriodo('curva.periodo', () => { setSel(null); setRegra(''); setQuantos(60) })
+  const todos = useMemo(() => (periodo ? inteiros.filter((c) => typeof curvaNoPeriodo(c, periodo) === 'number') : inteiros), [inteiros, periodo])
   const [regra, setRegra] = useLugar<keyof typeof REGRA_CURVA | ''>('curva.regra', '')
   const [sel, setSel] = useLugar<string | null>('curva.sel', null)
   // dono 23/12 ("só tá com 3 e para bilhões do estado isso aí tá errado"): abre com tudo que passou muito do normal, do maior para o
@@ -1098,7 +1155,9 @@ function ForaDaCurva({ d }: { d: PenteFinoDados }) {
   const pos = lista.findIndex((c) => c.id === sel)
   const atual = pos >= 0 ? lista[pos] : null
   const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) setSel(n.id) }
-  if (!todos.length) return <section className="pf-cc"><Cabecalho titulo="Fora da curva" linha={linhaBase(d)} /><div className="pf-cart pf-cc-vazio"><Icone n="relogio" t={26} /><p>{d.quem === 'pasta' && d.curva ? 'Nenhum pagamento fora da curva na sua pasta. O robô confere de novo na próxima rodada.' : 'O robô ainda não trouxe os pagamentos mês a mês do portal.'}</p></div></section>
+  const semMes = periodo ? inteiros.filter((c) => grupoDe(c) === grupo && !c.mes).length : 0
+  const ultimo = inteiros.filter((c) => grupoDe(c) === grupo).map((c) => c.mes).sort().pop()
+  if (!inteiros.length) return <section className="pf-cc"><Cabecalho titulo="Fora da curva" linha={linhaBase(d)} /><div className="pf-cart pf-cc-vazio"><Icone n="relogio" t={26} /><p>{d.quem === 'pasta' && d.curva ? 'Nenhum pagamento fora da curva na sua pasta. O robô confere de novo na próxima rodada.' : 'O robô ainda não trouxe os pagamentos mês a mês do portal.'}</p></div></section>
   const cartoes = (l: Curva[]) => (
     <div className="pf-cc-grade">
       {l.map((c) => <article key={c.id} className={'pf-cc-c ' + c.nivel + (atual?.id === c.id ? ' on' : '')}>
@@ -1112,12 +1171,15 @@ function ForaDaCurva({ d }: { d: PenteFinoDados }) {
   )
   return (
     <section className="pf-cc">
-      <Cabecalho titulo="Fora da curva" linha={`${num(visiveis.length)} ${visiveis.length === 1 ? 'caso' : 'casos'} para conferir no portal da transparência`}>
+      <Cabecalho titulo="Fora da curva" linha={`${num(visiveis.length)} ${visiveis.length === 1 ? 'caso' : 'casos'} para conferir no portal da transparência${periodo ? ` · ${nomeDoPeriodo(periodo)}` : ''}`}>
+        {botao}
         {(Object.keys(NOME_GRUPO) as (typeof grupo)[]).filter((g) => g !== grupo && (g === 'maiores' || nGrupo(g) > 0)).map((g) => <button key={g} type="button" className="pf-tri-tudo" onClick={() => mudarGrupo(g)}>{NOME_GRUPO[g]}{g === 'maiores' ? '' : ` (${num(nGrupo(g))})`}</button>)}
       </Cabecalho>
       <Filtros nomes={REGRA_CURVA} conta={contar(visiveis)} total={visiveis.length} sel={regra} mudar={(k) => { setRegra(k); setSel(null) }} />
       {grupo === 'previstos' && <p className="pf-sub">Folha em mês de 13º, abono e precatórios: o aumento tem motivo conhecido. Conferir só a lista de quem recebeu.</p>}
-      {!visiveis.length && <p className="pf-sub">Nada aqui nesta rodada.</p>}
+      {periodo ? <AvisoPeriodo vazio={!visiveis.length} semData={semMes} ultimo={ultimo} mudar={mudar}
+        porque={periodo[0] >= hojeIso().slice(0, 8) + '01' ? 'O mês fora do ritmo só entra depois que o mês fecha, para comparar o mês inteiro.' : ''} />
+        : !visiveis.length && <p className="pf-sub">Nada aqui nesta rodada.</p>}
       {empresas.length > 0 && cartoes(empresas.slice(0, quantos))}
       {orgaos.length > 0 && <><div className="pf-tri-cab"><h2>Folha, previdência e órgãos</h2><span className="pf-sub">repasses, folha e o ritmo de cada órgão, separados das empresas</span></div>{cartoes(orgaos.slice(0, quantos))}</>}
       {Math.max(empresas.length, orgaos.length) > quantos && <button type="button" className="pf-tri-tudo" onClick={() => setQuantos(quantos + 60)}>Mostrar mais</button>}
@@ -1168,7 +1230,13 @@ function casosAbs(d: PenteFinoDados): CasoAbs[] {
 const PE_ABS = { previsto: 'Só previsto, sem vencedor ainda', contratado: 'Contratado, sem pagamento desse tamanho ainda', pago: 'Já pago' } as const
 const refAbs = (a: CasoAbs): CasoRef => ({ id: idCaso(a.id), aba: 'absurdos', titulo: a.titulo, orgao: cap(a.orgao), valor: a.v, regra: a.regra, palavra: a.item || a.curva ? undefined : a.palavra })
 function Absurdos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void }) {
-  const todos = useMemo(() => casosAbs(d), [d])
+  const inteiros = useMemo(() => casosAbs(d), [d])
+  const { periodo, mudar, botao } = usePeriodo('abs.periodo', () => { setSel(null); setRegra('') })
+  // no período, o cartão mostra só o dinheiro dos meses escolhidos; o caso aberto e o "Salvar" continuam com o valor inteiro
+  const valores = useMemo(() => new Map(inteiros.map((a) => [a.id, periodo ? absNoPeriodo(a, periodo) : a.v] as const)), [inteiros, periodo])
+  const vale = (a: CasoAbs) => n0(valores.get(a.id))
+  const todos = useMemo(() => { const l = inteiros.filter((a) => typeof valores.get(a.id) === 'number'); return periodo ? l.sort((x, y) => (n0(y.sinais) || 1) - (n0(x.sinais) || 1) || n0(valores.get(y.id)) - n0(valores.get(x.id))) : l }, [inteiros, valores, periodo])
+  const semData = [...valores.values()].filter((v) => v === 'sem_data').length
   const [regra, setRegra] = useLugar<keyof typeof REGRA_ABS | ''>('abs.regra', '')
   const [sel, setSel] = useLugar<string | null>('abs.sel', null)
   // dono 23/12 ("aperte geral"): abre só com o que parece errado de verdade; "Ver todos" mostra o resto
@@ -1179,21 +1247,23 @@ function Absurdos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void 
   const pos = lista.findIndex((a) => a.id === sel)
   const atual = pos >= 0 ? lista[pos] : null
   const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) setSel(n.id) }
-  if (!todos.length) return <section className="pf-cc"><Cabecalho titulo="Gastos absurdos" linha={linhaBase(d)} /><div className="pf-cart pf-cc-vazio"><Icone n="olho" t={26} /><p>Nenhum gasto absurdo achado {d.quem === 'pasta' ? 'na sua pasta ' : ''}até agora. O robô confere de novo na próxima rodada.</p></div></section>
-  const total = visiveis.reduce((t, a) => t + a.v, 0)
+  if (!inteiros.length) return <section className="pf-cc"><Cabecalho titulo="Gastos absurdos" linha={linhaBase(d)} /><div className="pf-cart pf-cc-vazio"><Icone n="olho" t={26} /><p>Nenhum gasto absurdo achado {d.quem === 'pasta' ? 'na sua pasta ' : ''}até agora. O robô confere de novo na próxima rodada.</p></div></section>
+  const total = visiveis.reduce((t, a) => t + vale(a), 0)
   return (
     <section className="pf-cc pf-ab">
-      <Cabecalho titulo="Gastos absurdos" linha={`${num(visiveis.length)} ${visiveis.length === 1 ? 'gasto' : 'gastos'} para conferir primeiro · ${reais(total)} no período · do mais absurdo para o menos`}>
+      <Cabecalho titulo="Gastos absurdos" linha={`${num(visiveis.length)} ${visiveis.length === 1 ? 'gasto' : 'gastos'} para conferir primeiro · ${reais(total)} no período${periodo ? ` (${nomeDoPeriodo(periodo)})` : ''} · do mais absurdo para o menos`}>
+        {botao}
         {fortes.length > 0 && fortes.length < todos.length && <button type="button" className="pf-tri-tudo" onClick={() => { setTudo(!tudo); setRegra(''); setSel(null) }}>{tudo ? 'Só o que parece errado' : `Ver todos (${num(todos.length)})`}</button>}
       </Cabecalho>
       <Filtros nomes={REGRA_ABS} conta={contar(visiveis)} total={visiveis.length} sel={regra} mudar={(k) => { setRegra(k); setSel(null) }} />
+      {periodo && <AvisoPeriodo vazio={!todos.length} semData={semData} mudar={mudar} />}
       <div className="pf-cc-grade">
         {lista.map((a) => <article key={a.id} className={'pf-ab-c ' + a.regra + (atual?.id === a.id ? ' on' : '')}>
           <span className="pf-ab-tag">{REGRA_ABS[a.regra]}</span>
           <h3 title={a.titulo}>{frase(a.titulo)}</h3>
           <p className="pf-sub pf-ab-org">{nomeOrgao(a.orgao)}</p>
-          <b className="pf-ab-num">{a.palavra || (a.v ? reais(a.v) : REGRA_ABS[a.regra])}</b>
-          <div className="pf-cc-pe"><button type="button" className="pf-cc-ver" onClick={() => setSel(a.id)} aria-label={`Ver o caso ${a.titulo}`}>Ver o caso<Icone n="seta" t={14} /></button>{a.palavra && a.v > 0 && <span className="pf-ab-v">{reais(a.v)}</span>}</div>
+          <b className="pf-ab-num">{a.palavra || (vale(a) ? reais(vale(a)) : REGRA_ABS[a.regra])}</b>
+          <div className="pf-cc-pe"><button type="button" className="pf-cc-ver" onClick={() => setSel(a.id)} aria-label={`Ver o caso ${a.titulo}`}>Ver o caso<Icone n="seta" t={14} /></button>{a.palavra && vale(a) > 0 && <span className="pf-ab-v">{reais(vale(a))}</span>}</div>
         </article>)}
       </div>
       {atual && <Gaveta pos={pos} total={lista.length} ir={ir} fechar={() => setSel(null)}><CasoAbsurdo a={atual} d={d} irMesa={irMesa} /></Gaveta>}
@@ -1239,7 +1309,9 @@ const nomeFonte = (f: string) => FONTES.find(([x]) => x === f)?.[1] ?? 'Outras f
 /** Casos com alerta de uma das outras fontes, do maior risco para o menor (o Tesouro tem tela própria). */
 const casosDaFonte = (d: PenteFinoDados, f: Fonte) => (f === 'tesouro' ? [] : d.itens.filter((i) => i.flags.length && (f === 'pncp' ? !i.origem : i.origem === f)).sort((a, b) => b.risco - a.risco || b.valor - a.valor))
 function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: Fonte; mudar: (f: Fonte) => void; irMesa: (f: Foco) => void }) {
-  const porFonte = useMemo(() => ({ pncp: casosDaFonte(d, 'pncp'), diario: casosDaFonte(d, 'diario'), tce: casosDaFonte(d, 'tce') }), [d])
+  const inteiros = useMemo(() => ({ pncp: casosDaFonte(d, 'pncp'), diario: casosDaFonte(d, 'diario'), tce: casosDaFonte(d, 'tce') }), [d])
+  const { periodo, mudar: mudarPeriodo, botao } = usePeriodo('outras.periodo', () => { setSel(null); setQuantos(300) })
+  const porFonte = useMemo(() => { const f = (l: Item[]) => (periodo ? l.filter((i) => typeof itemNoPeriodo(i, periodo) === 'number') : l); return { pncp: f(inteiros.pncp), diario: f(inteiros.diario), tce: f(inteiros.tce) } }, [inteiros, periodo])
   const nTesouro = d.gastos?.itens.filter((g) => g.sinais.length).length ?? 0
   const conta: Record<Fonte, number> = { pncp: porFonte.pncp.length, diario: porFonte.diario.length, tce: porFonte.tce.length, tesouro: nTesouro }
   const [sel, setSel] = useLugar<string | null>('outras.sel', null)
@@ -1251,7 +1323,7 @@ function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: F
   const [, nome, , desc] = FONTES.find(([f]) => f === fonte) ?? FONTES[0]
   return (
     <>
-    <Cabecalho titulo="Outras fontes" linha="PNCP, Diário Oficial, Tribunal de Contas e Tesouro, uma fonte de cada vez" />
+    <Cabecalho titulo="Outras fontes" linha="PNCP, Diário Oficial, Tribunal de Contas e Tesouro, uma fonte de cada vez">{botao}</Cabecalho>
     <section className="pf-of">
       <nav className="pf-of-l" aria-label="Fontes">
         {FONTES.map(([f, n, sub]) => <button type="button" key={f} className={'pf-of-f ' + f + (fonte === f ? ' on' : '')} aria-pressed={fonte === f} onClick={() => { mudar(f); setSel(null) }}>
@@ -1260,6 +1332,8 @@ function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: F
       </nav>
       <div className="pf-of-m">
         <div className="pf-cc-cab"><h2>{nome}{fonte !== 'tesouro' && ` · ${num(lista.length)} ${lista.length === 1 ? 'caso' : 'casos'}`}</h2><p className="pf-sub">{desc}</p></div>
+        {periodo && (fonte === 'tesouro' ? <p className="pf-sub pf-per-aviso">O balanço do Tesouro é do ano inteiro{d.gastos ? ` de ${d.gastos.ano}` : ''} e não vem separado por mês: o período não muda esta tela.</p>
+          : <AvisoPeriodo vazio={!lista.length} semData={inteiros[fonte].filter((i) => !i.dia).length} ultimo={inteiros[fonte].map((i) => i.dia.slice(0, 7)).filter((m) => m >= INICIO_PENTE.slice(0, 7)).sort().pop()} mudar={mudarPeriodo} />)}
         {fonte === 'tesouro' ? <Gastos d={d} /> : <div className="pf-of-lista" role="listbox" aria-label={`Casos de ${nome}`}>
           {lista.slice(0, quantos).map((i) => <button key={i.id} id={'pf-of-' + i.id} type="button" role="option" aria-selected={atual?.id === i.id} className={'pf-of-it' + (atual?.id === i.id ? ' on' : '')} onClick={() => setSel(i.id)}>
             <Nota v={i.risco} nivel={i.nivel} />
@@ -1269,7 +1343,7 @@ function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: F
             <span className="pf-it-v">{i.valor > 0 ? reais(i.valor) : <small>valor não informado</small>}</span>
           </button>)}
           {lista.length > quantos && <button type="button" className="pf-tri-tudo" onClick={() => setQuantos(quantos + 300)}>Mostrar mais {num(Math.min(300, lista.length - quantos))} de {num(lista.length - quantos)}</button>}
-          {!lista.length && <p className="pf-sub pf-tri-nada">Nenhum caso com alerta nesta fonte.</p>}
+          {!lista.length && !periodo && <p className="pf-sub pf-tri-nada">Nenhum caso com alerta nesta fonte.</p>}
         </div>}
       </div>
       {atual && <Gaveta pos={pos} total={lista.length} ir={ir} fechar={() => setSel(null)}><Dossie i={atual} d={d} irMesa={irMesa} /></Gaveta>}

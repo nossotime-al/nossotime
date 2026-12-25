@@ -350,7 +350,7 @@ function filtrar(d, lugar, { desde = '2025-12', agora = Date.now() } = {}) {
     const s = sem(g.sub), o = sem(g.orgao)
     // dono 22/12 ("não valendo só a palavra"; "Segue assim"): palavra sozinha (medalha, brinde, perfume) não vira gasto absurdo;
     // fora da função do órgão só entra com valor alto e órgão conhecido
-    if (g.total >= MIN_ABSURDO && orgaoConhecido(g.orgao)) for (const f of FUNCAO) if (f.re.test(s) && !f.ok.test(o)) achados.push({ destino: 'absurdos', regra: 'funcao', fonte: 'tipo de despesa', orgao: g.orgao, titulo: `${g.sub}`, valor: Math.round(g.total), detalhe: `${g.orgao} pagou "${g.sub}", que não combina com a função do órgão.` })
+    if (g.total >= MIN_ABSURDO && orgaoConhecido(g.orgao)) for (const f of FUNCAO) if (f.re.test(s) && !f.ok.test(o)) achados.push({ destino: 'absurdos', regra: 'funcao', fonte: 'tipo de despesa', orgao: g.orgao, titulo: `${g.sub}`, valor: Math.round(g.total), meses: Object.fromEntries(Object.entries(g.meses).map(([m, v]) => [m, Math.round(v)])), detalhe: `${g.orgao} pagou "${g.sub}", que não combina com a função do órgão.` })
     const base = NAO_E_COMPRA.test(s) ? [] : fechados.filter((m) => g.meses[m])
     if (base.length >= 4) {
       for (const m of base) {
@@ -391,7 +391,7 @@ function filtrar(d, lugar, { desde = '2025-12', agora = Date.now() } = {}) {
   const comQtd = []
   for (const c of contratos) {
     const ob = sem(c.objeto), org = String(c.orgao || '').trim(), v = Number(c.valor) || 0
-    const ref = { fonte: 'contrato', orgao: org, titulo: String(c.objeto).trim().slice(0, 160), valor: Math.round(v), credor: String(c.credor || '').trim().slice(0, 140), processo: String(c.processo || '').trim(), contrato: String(c.cod || c.numero || '') }
+    const ref = { fonte: 'contrato', orgao: org, titulo: String(c.objeto).trim().slice(0, 160), valor: Math.round(v), credor: String(c.credor || '').trim().slice(0, 140), processo: String(c.processo || '').trim(), contrato: String(c.cod || c.numero || ''), dia: String(c.assinado || c.ini || '') } // dia: filtro de período da tela
     const qual = `Contrato ${String(c.numero || c.cod || '').trim()} de ${org}${ref.credor ? ` com ${ref.credor}` : ''}${v ? `, de ${reais(v)}` : ''}.`
     if (v >= MIN_ABSURDO && orgaoConhecido(org)) for (const f of FUNCAO) if (f.re.test(ob) && !f.ok.test(sem(org))) achados.push({ destino: 'absurdos', regra: 'funcao', ...ref, detalhe: `${qual} O objeto não combina com a função do órgão.` })
     const q = v > 0 ? quantidadeDoObjeto(c.objeto) : null

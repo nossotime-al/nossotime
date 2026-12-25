@@ -2011,6 +2011,20 @@ await import('../src/chamada/trava.mjs')
     && /export const INICIO_PENTE = '2025-12-01'/.test(pf) && /<FiltroPeriodo /.test(pf) && /noPeriodo\(i, periodo\[0\], periodo\[1\]\) != null/.test(pf))
 }
 
+// Dono 25/12: "a mesa de investigação tem o período, mas do fora da curva, os absurdos e no outras fontes eu não vi essa opção"
+{
+  const pf = ler('src/telas/PenteFino.tsx'), corpo = (f, ate) => pf.slice(pf.indexOf(f), pf.indexOf(ate))
+  const abas = [corpo('function ForaDaCurva(', 'function CasoCurva('), corpo('function Absurdos(', 'function CasoAbsurdo('), corpo('function OutrasFontes(', '/* ---------- Salvar para monitorar')]
+  trava('Pente-fino: Fora da curva, Gastos absurdos e Outras fontes têm o mesmo filtro de período da Mesa', abas.every((t) => /usePeriodo\('(curva|abs|outras)\.periodo'/.test(t) && t.includes('{botao}') && t.includes('<AvisoPeriodo ')) && /<BotaoPeriodo /.test(corpo('function Mesa(', 'function Dossie(')))
+  const f = tentar(() => new Function(stripTypeScriptTypes((trecho('src/telas/PenteFino.tsx', 'export function noPeriodo', '\n}') + '\n' + trecho('src/telas/PenteFino.tsx', 'const mesDentro', 'a.v : null\n}')).replaceAll('export ', '')) + '\nconst n0 = (v) => Number(v) || 0\nreturn { curvaNoPeriodo, itemNoPeriodo, absNoPeriodo }')())
+  const nov = ['2026-11-01', '2026-11-30']
+  trava('Pente-fino: no período, cada caso entra pela sua data e o que não tem data não se passa por deste mês', Boolean(f)
+    && f.curvaNoPeriodo({ mes: '2026-11', valor: 9 }, nov) === 9 && f.curvaNoPeriodo({ mes: '2026-10', valor: 9 }, nov) === null && f.curvaNoPeriodo({ mes: '', valor: 9 }, nov) === 'sem_data'
+    && f.itemNoPeriodo({ origem: 'tce', dia: '', valor: 5 }, nov) === 'sem_data' && f.itemNoPeriodo({ dia: '2026-11-30', valor: 5 }, nov) === 5 && f.itemNoPeriodo({ dia: '2026-12-01', valor: 5 }, nov) === null
+    && f.absNoPeriodo({ v: 9, regra: 'peso', pagos_meses: [['2026-10', 4], ['2026-11', 5]] }, nov) === 5 && f.absNoPeriodo({ v: 9, regra: 'escala', dia: '2026-10-02', pagos_meses: [['2026-11', 5]] }, nov) === null
+    && f.absNoPeriodo({ v: 9, regra: 'funcao', meses: { '2026-11': 3 } }, nov) === 3 && f.absNoPeriodo({ v: 9, regra: 'preco', dia: '2026-11-05' }, nov) === 9 && f.absNoPeriodo({ v: 9, regra: 'preco' }, nov) === 'sem_data')
+}
+
 // Dono 21/12 (pacotão item 12): "o modelo Cockpit é o modelo principal padrão do nosso time"; quem já escolheu continua com o seu.
 {
   const ap = ler('src/lib/aparencia.ts')
@@ -2143,7 +2157,7 @@ await import('../src/chamada/trava.mjs')
   // dono 23/12: "coisa de R$ 4.000, R$ 2.000, aonde a gente tá deixando os milhões para lá": maior valor primeiro, pequenos num botão à parte
   trava('Pente-fino: Mesa põe os milhões na frente e separa os valores pequenos', /vale\(b2\) - vale\(a\)/.test(mesa) && /b2\[1\]\.valor - a\[1\]\.valor/.test(mesa) && /Valores pequenos, abaixo de/.test(mesa) && /\(vale\(i\) < piso\) === pequenos/.test(mesa))
   trava('Pente-fino: Mesa no modelo Triagem com todas as funções', /className=\{'pf-mesa pf-tri'/.test(mesa) && /\{verPastas \? <div className="pf-pst">/.test(mesa) && /useLugar\('mesa\.emPastas', \(\) => !foco\.sec && !foco\.alerta && !foco\.busca\)/.test(mesa) && /onClick=\{\(\) => abrirPasta\(k\)\}/.test(mesa) && /onClick=\{voltarPastas\}/.test(mesa) && /\[aberto, setAberto\] = useLugar\('mesa\.aberto', false\)/.test(mesa) && !/<Nota /.test(mesa)
-    && ["escolher('grave')", "escolher('atencao')", "escolher('pagamentos')", '<FiltroPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
+    && ["escolher('grave')", "escolher('atencao')", "escolher('pagamentos')", '<BotaoPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
     // proposta A (dono 22/12): a tabela virou lista limpa; cada linha segue com o nome, a pasta, um motivo e o valor
     && ['{nomeCaso(i)}', '{nomePasta(i.sec_nome)}', '?? i.flags[0])?.nome}', 'reais(noPeriodo(i, periodo[0], periodo[1]) ?? i.valor)'].every((t) => mesa.includes(t))
     && /<aside className="pf-gaveta"/.test(mesa) && ['aria-label="Caso anterior"', 'aria-label="Próximo caso"', 'aria-label="Fechar o caso"'].every((t) => mesa.includes(t)) && /e\.key === 'ArrowDown'/.test(mesa)
