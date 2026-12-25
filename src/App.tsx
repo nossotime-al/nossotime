@@ -17,7 +17,7 @@ import { FaixaVisita } from './telas/Visita'
 import { escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { assinatura, cartao, cargoChefe, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
 import { LoginTV } from './telas/LoginTV'
@@ -306,7 +306,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
     if (rota !== 'item' || !arg) return
     for (const n of notificacoes) if (!n.lido && n.item === arg) void marcarNotifLida(eu.id, n)
   }, [rota, arg, notificacoes, eu.id])
-  const novosParaMim = useMemo(() => itens.filter((i) => i.status === 'aberto' && !i.iniciado_em && i.criador !== eu.id && i.participantes?.[eu.id] && i.participantes[eu.id].aceito !== false).length, [itens, eu.id])
+  const novosParaMim = useMemo(() => itens.filter((i) => i.status === 'aberto' && !i.iniciado_em && i.criador !== eu.id && i.participantes?.[eu.id] && !soAcompanha(i, eu.id) && i.participantes[eu.id].aceito !== false).length, [itens, eu.id])
   // Dados públicos (Bloco 1): todos os chefes (Prefeito, Governador, Vice, Secretário), o Gabinete e o dono
   const veDados = ehChefe(eu.tipo) || ehGabinetePrefeito(eu.tipo) || governanca || Boolean(eu.dono)
   // dono 08/12: uma página do painel para cada dado público (4, 5, 6...), cada uma exclusiva do dado

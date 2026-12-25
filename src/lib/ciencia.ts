@@ -1,6 +1,6 @@
 import { update } from 'firebase/database'
 import { no } from './firebase'
-import { fechado, type Item, type Membro, type Tipo } from './modelo'
+import { fechado, soAcompanha, type Item, type Membro, type Tipo } from './modelo'
 
 /*
  * B2-04: ciência dos comandos do chefe. Quando Prefeito, Vice, Governador, Secretário ou um Gabinete manda um comando,
@@ -17,7 +17,7 @@ export function deChefe(i: Item, membros: Membro[]): boolean {
 }
 
 export function semCiencia(itens: Item[], membros: Membro[], uid: string): Item[] {
-  return itens.filter((i) => i.criador !== uid && i.participantes?.[uid] && !i.ciencias?.[uid] && !fechado(i)
+  return itens.filter((i) => i.criador !== uid && i.participantes?.[uid] && !soAcompanha(i, uid) && !i.ciencias?.[uid] && !fechado(i)
     && i.criado_em >= CIENCIA_DESDE && deChefe(i, membros))
     .sort((a, b) => peso(b) - peso(a) || a.prazo - b.prazo)
 }
@@ -57,6 +57,6 @@ export function quemMandou(i: Item, membros: Membro[]): 'chefe' | 'gabinete' | '
 
 /** Comandos em aberto que o chefe acima mandou para mim: mais urgentes e de prazo mais curto primeiro. */
 export function chefeMeMandou(itens: Item[], membros: Membro[], uid: string, de: 'chefe' | 'gabinete' = 'chefe'): Item[] {
-  return itens.filter((i) => i.criador !== uid && i.participantes?.[uid] && !fechado(i) && quemMandou(i, membros) === de)
+  return itens.filter((i) => i.criador !== uid && i.participantes?.[uid] && !soAcompanha(i, uid) && !fechado(i) && quemMandou(i, membros) === de)
     .sort((a, b) => peso(b) - peso(a) || a.prazo - b.prazo)
 }

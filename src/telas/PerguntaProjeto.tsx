@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cobrancasPendentes, cobrar, responderPergunta, verPrevia } from '../lib/dados'
-import { euTopo, type Item, type Membro } from '../lib/modelo'
+import { euTopo, quemFaz, type Item, type Membro } from '../lib/modelo'
 import { MIN_PROVA } from '../lib/etapas'
 import { escutarPlanos, lerProjeto, type Plano } from '../lib/plano'
 import { fimPrevisto } from '../lib/gestao'
@@ -96,7 +96,7 @@ function Pergunta({ item, eu, resta, fechar }: { item: Item; eu: Membro; resta: 
 
 function Previa({ item, eu, resta, ir, fechar }: { item: Item; eu: Membro; resta: number; ir: (h: string) => void; fechar: () => void }) {
   const id = useId(), l = lerProjeto(item), x = { i: item, l, ini: item.plano?.inicio ?? item.criado_em }, fim = fimPrevisto(x)
-  const outros = Object.entries(item.participantes ?? {}).filter(([u]) => u !== eu.id).map(([, p]) => p.nome)
+  const outros = quemFaz(item).filter(([u]) => u !== eu.id).map(([, p]) => p.nome)
   const [texto, setTexto] = useState(() => cobrancaPronta(x))
   const [mudando, setMudando] = useState(false)
   const [ocupado, setOcupado] = useState(false)

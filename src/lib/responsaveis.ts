@@ -3,14 +3,21 @@
  * Contas puras da escolha (tela: src/telas/Responsaveis.tsx e o segundo passo da aprovação em src/telas/Plano.tsx).
  */
 import type { SecretarioInst } from './dados'
-import { nomeTipo, podeMarcar, type Membro } from './modelo'
+import { nomeTipo, podeMarcar, quemFaz, responsaveisDe, type Item, type Membro } from './modelo'
 
-/** Quem pode receber um projeto de quem está aprovando, em ordem de nome. */
+/** Quem pode receber um projeto de quem está aprovando, em ordem de nome. Dono 25/12: quem cria nunca é o responsável, por isso não está na lista. */
 export type Pessoa = Membro & { org?: string; org_nome?: string }
 export const quemPodeCuidar = (eu: Membro, membros: Membro[], secretarios: SecretarioInst[] = []): Pessoa[] => {
   const daqui: Pessoa[] = membros.filter((m) => m.ativo && !m.dono && m.id !== eu.id && podeMarcar(eu, m)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
   return [...secretarios.filter((m) => m.id !== eu.id && !daqui.some((x) => x.id === m.id)), ...daqui]
 }
+/** Alguém cuida deste projeto? Dono 25/12: quem criou não vale como responsável ("sempre outra pessoa"). */
+export function temQuemCuide(i: Item): boolean {
+  const r = Object.keys(responsaveisDe(i))
+  return (r.length ? r : quemFaz(i).map(([id]) => id)).some((id) => id !== i.criador)
+}
+/** De quem se cobra: quem trabalha no projeto, menos quem cobra. Quem só acompanha não é cobrado. */
+export const deQuemCobrar = (i: Item, eu: string) => quemFaz(i).filter(([id]) => id !== eu).map(([, p]) => p.nome)
 export const rotuloPessoa = (m: Pessoa) => `${m.nome} (${m.org_nome || m.setor_nome || nomeTipo(m.tipo)})`
 
 const COMUNS = new Set(['diretoria', 'diretor', 'diretora', 'secretaria', 'coordenacao', 'coordenadoria', 'gerencia', 'departamento', 'setor', 'nucleo', 'equipe', 'municipal', 'estadual', 'geral', 'para', 'com', 'das', 'dos'])

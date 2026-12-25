@@ -13,7 +13,7 @@ import { cancelarItem, cobrar, escutarSecretarias, editarResposta, excluirItem, 
 import { TextoEditavel } from './EditarIA'
 import { rotaItem } from '../lib/foraDoPlano'
 import { resumoPergunta } from '../lib/pergunta'
-import { fechado as encerrado, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { apagaProjeto, fechado as encerrado, quemAcompanha, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { pedirSenha } from './PedirSenha'
 import { listaCartoes } from '../lib/etapas'
 import { arquivarPlano, destinosNoPlano, ligarAoPlano, resumoPlano, simular, type Plano } from '../lib/plano'
@@ -24,7 +24,8 @@ import {
 } from '../lib/arvore'
 import { type Indicador } from './Metas'
 import { Dinheiro, Escolher, NumerosDoObjetivo, PainelProjeto, Riscos, Territorio, type ExtrasPlano } from './Gestao'
-import { EscolherResponsavel } from './Responsaveis'
+import { deQuemCobrar, temQuemCuide } from '../lib/responsaveis'
+import { EscolherCoordenador, EscolherQuemAcompanha, EscolherResponsavel } from './Responsaveis'
 import { Paginas, useTelaFixa } from './TelaFixa'
 import { CenaDaCentral, itemDoProjeto, piorPrimeiro, useCenaDaAba } from './inicio/CenaMetas'
 import './central-arvore.css'
@@ -121,7 +122,7 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
           </Paginas></div>
         </section>
         <div className="ca-dir" ref={lado}>
-          <Paginas key={obj?.p.id ?? x?.i.id} niveis={3} nome="Páginas do projeto">{obj ? <PainelObjetivo key={obj.p.id} o={obj} eu={eu} extras={extras} ir={ir} escolher={escolher} entrar={() => abrirMeta(obj.p.id)} />
+          <Paginas key={obj?.p.id ?? x?.i.id} niveis={3} nome="Páginas do projeto">{obj ? <PainelObjetivo key={obj.p.id} o={obj} eu={eu} membros={membros} extras={extras} ir={ir} escolher={escolher} entrar={() => abrirMeta(obj.p.id)} />
             : x ? <PainelDoProjeto key={x.i.id} x={x} planos={planos} irmaos={projs.filter((z) => z.plano.id === x.plano.id)} eu={eu} membros={membros} extras={extras} resposta={respostas[x.i.id]} ir={ir} />
             : <section className="gs-card"><p className="gs-mut">Toque num projeto para ver tudo dele aqui.</p></section>}</Paginas>
           <Pergunte projs={projs} reunioes={reunioes} ind={extras.ind} ir={ir} escolher={escolher} escolherObj={escolherObj} />
@@ -275,12 +276,12 @@ export function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, respos
   const [pondo, setPondo] = useState(false)
   const porEm = async (k: string) => { const [pid, pr] = k.split('|'); setErro(''); try { await ligarAoPlano(x.i, pid, pr); setAviso('Entrou na meta.') } catch { setErro('Não deu para ligar agora. Tente de novo.') } }
   const [caixa, setCaixa] = useState<Caixa>(null)
-  const [fazendo, setFazendo] = useState<'cobrar' | 'prazo' | 'resp' | null>(null)
+  const [fazendo, setFazendo] = useState<'cobrar' | 'prazo' | 'resp' | 'gente' | null>(null)
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
   const fechado = s.t === 'Entregue'
-  const outros = Object.entries(x.i.participantes ?? {}).filter(([id]) => id !== eu.id)
-  const primeiro = (x.i.responsavel_nome ?? outros[0]?.[1].nome ?? '').split(/[ ,(]/)[0]
+  const outros = deQuemCobrar(x.i, eu.id), temGente = temQuemCuide(x.i), acompanham = quemAcompanha(x.i)
+  const primeiro = (x.i.responsavel_nome ?? outros[0] ?? '').split(/[ ,(]/)[0]
   const risco = riscosDe(irmaos, agora).find((r) => r.x.i.id === x.i.id)
   const nivel = !risco ? 'Baixo' : risco.nota >= 15 ? 'Alto' : risco.nota >= 8 ? 'Médio' : 'Baixo'
   const fotos = Object.values(x.i.registros ?? {}).filter((r) => r.local || (r.anexos ?? []).some((a) => a.tipo?.startsWith('image/'))).sort((a, b) => b.em - a.em)
@@ -300,7 +301,7 @@ export function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, respos
   return (
     <section className={'gs-card ca-proj' + (caixa || fazendo ? ' ca-abriu' : '') + (fazendo ? ' ca-fazendo' : '')} aria-label="Projeto escolhido">
       <div className="ca-proj-cab">
-        <div><h2>{x.i.titulo}</h2><p className="gs-mut">{x.l.feito}% feito, devia estar em {x.l.previsto}% · {x.i.responsavel_nome || 'sem responsável'}</p></div>
+        <div><h2>{x.i.titulo}</h2><p className="gs-mut">{x.l.feito}% feito, devia estar em {x.l.previsto}% · {temGente ? x.i.responsavel_nome || outros.join(', ') : 'sem responsável'}</p></div>
       </div>
       <p className="ca-pq">{pq.causa} {pq.seNada && <b className={'e-' + pq.e}>{pq.seNada}</b>}</p>
       {!fechado && x.i.pergunta && <p className={'ca-resp' + (x.i.pergunta.resposta?.tipo === 'problema' ? ' ruim' : '')}><Icone n="conversa" t={16} /><span>{resumoPergunta(x.i.pergunta)}</span></p>}
@@ -315,15 +316,18 @@ export function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, respos
         {caixa === 'dinheiro' ? <PainelProjeto x={x} extras={extras} />
           : <><p>{risco ? `Se acontecer: ${risco.motivo}.` : 'O projeto segue no ritmo, sem risco aberto.'}</p>{resposta && <p><b>Resposta:</b> {resposta.resposta}{resposta.responsavel ? `, ${resposta.responsavel}` : ''}{resposta.ate ? `, até ${curta(resposta.ate)}` : ''}</p>}{risco && <button type="button" className="gs-sec" onClick={() => irVista('riscos')}>{resposta ? 'Mudar a resposta' : 'Definir a resposta'}</button>}</>}
       </div>}
-      {fazendo === 'cobrar' && <Cobranca x={x} eu={eu} para={outros.map(([, p]) => p.nome)} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
+      {fazendo === 'cobrar' && <Cobranca x={x} eu={eu} para={outros} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
       {fazendo === 'resp' && <EscolherResponsavel item={x.i} eu={eu} membros={membros} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
+      {fazendo === 'gente' && <EscolherQuemAcompanha item={x.i} eu={eu} membros={membros} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
       {fazendo === 'prazo' && <OutroPrazo x={x} irmaos={irmaos} eu={eu} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
       {aviso && <p className="ca-aviso" role="status">{aviso}</p>}
       {erro && <p className="erro" role="alert">{erro}</p>}
       {!fazendo && <div className="ca-acoes">
-        {!fechado && (outros.length
+        {!fechado && (temGente && outros.length
           ? <button type="button" className="gs-prim" onClick={() => { setAviso(''); setFazendo('cobrar') }}><Icone n="enviar" t={16} />Cobrar {primeiro || 'a equipe'}</button>
           : <button type="button" className="gs-prim" onClick={() => { setAviso(''); setFazendo('resp') }}><Icone n="pessoa" t={16} />Escolher o responsável</button>)}
+        {!fechado && temGente && <button type="button" className="gs-sec" onClick={() => { setAviso(''); setFazendo('resp') }}>Trocar o responsável</button>}
+        {!fechado && <button type="button" className="gs-sec" onClick={() => { setAviso(''); setFazendo('gente') }}>{acompanham.length ? `${acompanham.length} ${acompanham.length === 1 ? 'acompanha' : 'acompanham'}` : 'Pôr quem acompanha'}</button>}
         {!fechado && <button type="button" className="gs-sec" onClick={() => { setAviso(''); setFazendo('prazo') }}>Testar outro prazo</button>}
         {solto && !fechado && destinos.length > 0 && <button type="button" className="gs-sec" onClick={() => setPondo(true)}>Pôr numa meta</button>}
         <button type="button" className={'gs-sec' + (levado ? ' on' : '')} onClick={() => void levar()}>{levado ? 'Tirar da reunião' : 'Levar à reunião'}</button>
@@ -388,9 +392,10 @@ export function OutroPrazo({ x, irmaos, eu, fechar }: { x: ProjetoG; irmaos: Pro
 }
 
 /* ------------------------------------------------------------------ apagar (dono 23/12 19h35: "se eu não quiser mais ter isso, não tem como apagar mais") */
-/** Quem criou apaga e vai para a lixeira. Projeto criado por outra pessoa é cancelado: sai da Central e o histórico fica com ela. */
+/** Só quem criou apaga. O daqui vai para a lixeira; o que mora em outra secretaria é cancelado e o histórico fica lá. */
 const vaiParaLixeira = (i: Item, eu: Membro) => i.criador === eu.id && (!i.org || i.org === ORG)
-const podeApagar = (i: Item, eu: Membro) => vaiParaLixeira(i, eu) || !encerrado(i)
+/** Dono 25/12: "só ele exclui". Projeto de outra pessoa não se apaga nem se cancela daqui. */
+const podeApagar = (i: Item, eu: Membro) => apagaProjeto(i, eu.id) && (vaiParaLixeira(i, eu) || !encerrado(i))
 const apagarProjeto = (i: Item, eu: Membro) => (vaiParaLixeira(i, eu) ? excluirItem(i) : cancelarItem(i, eu, 'Apagado da Central da gestão.'))
 function ApagarObjetivo({ o, eu, fechar }: { o: Objetivo; eu: Membro; fechar: () => void }) {
   const [ocupado, setOcupado] = useState(false)
@@ -431,22 +436,26 @@ function ResumoReuniao({ o, fechar }: { o: Objetivo; fechar: () => void }) {
     </div>
   )
 }
-export function PainelObjetivo({ o, eu, extras, ir, escolher, entrar }: { o: Objetivo; eu: Membro; extras: ExtrasPlano; ir: (h: string) => void; escolher: (id: string) => void; /** vai para o caminho da meta */ entrar?: () => void }) {
+export function PainelObjetivo({ o, eu, extras, ir, escolher, entrar, membros = [] }: { o: Objetivo; eu: Membro; membros?: Membro[]; extras: ExtrasPlano; ir: (h: string) => void; escolher: (id: string) => void; /** vai para o caminho da meta */ entrar?: () => void }) {
   const agora = Date.now(), l = lerObjetivo(o.ps), s = situacaoGrupo(o.ps)
   const falta = Math.ceil((o.p.prazo - agora) / DIA)
   const sem = o.p.id === SEM_OBJETIVO
   const [apagando, setApagando] = useState(false)
-  const [resumo, setResumo] = useState(false)
+  const [resumo, setResumo] = useState(false), [coord, setCoord] = useState(false), [aviso, setAviso] = useState('')
+  const doPlano = !sem && !o.p.id.startsWith('_'), minha = !o.p.por || o.p.por === eu.id
   const fora = o.ps.filter((x) => situacaoProjeto(x, agora).e !== 'bom').sort((a, b) => (b.l.atraso ?? 0) - (a.l.atraso ?? 0))
   return (
     <section className="gs-card ca-proj" aria-label="Meta escolhida">
       <h2>{o.p.objetivo}</h2>
       <p className="gs-mut">{l.feito}% feito, devia estar em {l.previsto}%{!sem && <> · prazo {longa(o.p.prazo)}{falta > 0 ? `, faltam ${falta} ${falta === 1 ? 'dia' : 'dias'}` : ', já passou'}</>}</p>
       <p className="ca-pq"><b className={'e-' + s.e}>{s.t}.</b> {fora.length ? `${fora.length === 1 ? 'Um projeto segura' : `${fora.length} projetos seguram`} ${sem ? 'este grupo' : 'esta meta'}.` : o.ps.length ? 'Todos os projetos seguem no ritmo.' : 'Ainda não há projetos nesta meta.'}</p>
+      {doPlano && !coord && <p className="ca-coord"><Icone n="pessoa" t={17} /><span>{o.p.coordena ? <><b>{o.p.coordena.nome}</b> coordena esta meta</> : 'Ninguém coordena esta meta ainda'}</span><button type="button" className="gs-link" onClick={() => { setAviso(''); setCoord(true) }}>{o.p.coordena ? 'Trocar' : 'Escolher'}</button></p>}
+      {coord && <EscolherCoordenador p={o.p} itens={o.ps.map((x) => x.i)} eu={eu} membros={membros} fechar={(t) => { setCoord(false); if (t) setAviso(t) }} />}
+      {aviso && <p className="ca-aviso" role="status">{aviso}</p>}
       {fora.slice(0, 4).map((x) => { const sp = situacaoProjeto(x, agora); return <button key={x.i.id} type="button" className="ca-linha" onClick={() => escolher(x.i.id)}><span><b>{x.i.titulo}</b><small>{diasSemNovidade(x, agora) > 7 ? `sem novidade há ${diasSemNovidade(x, agora)} dias` : x.i.responsavel_nome || 'sem responsável'}</small></span><em className={'e-' + sp.e}>{sp.t}</em></button> })}
       {entrar && <div className="ca-acoes"><button type="button" className="gs-prim" onClick={entrar}>Entrar na meta</button></div>}
       {!sem && <><NumerosDoObjetivo p={o.p} extras={extras} ir={ir} />
-        <div className="ca-acoes">{o.ps.length > 0 && !resumo && <button type="button" className="gs-sec" onClick={() => setResumo(true)}><Icone n="documento" t={16} />Resumo para a reunião</button>}{!apagando && <button type="button" className="gs-link ca-apagar" onClick={() => setApagando(true)}><Icone n="lixo" t={15} />Apagar meta</button>}</div>
+        <div className="ca-acoes">{o.ps.length > 0 && !resumo && <button type="button" className="gs-sec" onClick={() => setResumo(true)}><Icone n="documento" t={16} />Resumo para a reunião</button>}{!apagando && minha && <button type="button" className="gs-link ca-apagar" onClick={() => setApagando(true)}><Icone n="lixo" t={15} />Apagar meta</button>}</div>
         {resumo && <ResumoReuniao o={o} fechar={() => setResumo(false)} />}
         {apagando && <ApagarObjetivo o={o} eu={eu} fechar={() => setApagando(false)} />}</>}
     </section>

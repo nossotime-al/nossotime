@@ -31,6 +31,7 @@ export type Plano = {
   /** números que a pessoa disse que não têm ligação com este objetivo (Caminho da Central, dono 23/12): não voltam como pista */
   sem_ligacao?: Record<string, number>
   /** meta primeiro (dono 23/12): o número e aonde ele tem que chegar (src/lib/metaCentral.ts) */
+  /** quem coordena a meta inteira (dono 25/12); nunca quem criou */ coordena?: { id: string; nome: string }
   meta?: MetaDoPlano; /** o dado público principal */ indicador?: string
   /** sugestões pedidas para uma meta que já vale: aprovadas, entram nela e este rascunho é arquivado */
   para?: string

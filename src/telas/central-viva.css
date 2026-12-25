@@ -62,7 +62,7 @@
 @keyframes gv-pulso { to { stroke-dashoffset: -33.333 } } @keyframes gv-liga { from { stroke-dashoffset: 100 } to { stroke-dashoffset: 0 } } @keyframes gv-entra { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 .gv .gv-num { display: grid; justify-items: start; justify-content: start; gap: 4px; width: 100%; border: 0; background: none; color: var(--texto); font: inherit; text-align: left; padding: 6px 0 6px 6px; cursor: pointer; border-radius: 14px; animation: gv-entra .6s .5s ease-out both } .gv-num:hover:not(:disabled) { background: color-mix(in srgb, var(--acento) 7%, transparent) }
 .gv-num small { font-size: 14px; line-height: 1.35; color: var(--suave); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden } .gv-num strong { font-size: clamp(38px, 7.6cqw, 98px); font-weight: 700; letter-spacing: -.06em; line-height: 1.02; font-variant-numeric: tabular-nums; white-space: nowrap }
-.gv-num strong:is(.t5, .t6) { font-size: clamp(34px, 5.4cqw, 72px) } .gv-num strong:is(.t7, .t8, .t9) { font-size: clamp(26px, 3.6cqw, 48px) } .gv-num em { font-style: normal; font-size: 18px; font-weight: 650; color: color-mix(in srgb, var(--ok) 82%, var(--texto)) }
+.gv-num strong.t4 { font-size: clamp(38px, 6.3cqw, 84px) } .gv-num strong:is(.t5, .t6) { font-size: clamp(34px, 5.4cqw, 72px) } .gv-num strong:is(.t7, .t8, .t9) { font-size: clamp(26px, 3.6cqw, 48px) } .gv-num em { font-style: normal; font-size: 18px; font-weight: 650; color: color-mix(in srgb, var(--ok) 82%, var(--texto)) }
 .ca-fixa .gv-mapa:not([data-nivel='0']) .gv-num { padding-block: 0; gap: 0 } .ca-fixa .gv-mapa:is([data-nivel='2'], [data-nivel='3']) .cc-no > b { font-size: 14px }
 
 /* a régua do tempo */

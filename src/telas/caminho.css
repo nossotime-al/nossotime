@@ -73,3 +73,34 @@ button.cc-no { cursor: pointer } button.cc-no:hover:not(:disabled) { border-colo
   .cc-pe { grid-template-columns: minmax(0, 1fr) } .cc-escolha > .ca-vistas { margin-left: 0; flex: 1 1 100% }
   .cm-meta { grid-template-columns: minmax(0, 1fr) auto } .cm-meta > .ca-barra { grid-column: 1 / -1; order: 5 }
 }
+
+/* Modelo C (dono 25/12): o caminho continua à esquerda e o projeto tocado abre ao lado */
+.cc-junto { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 0 clamp(18px, 2.4cqw, 36px); min-width: 0; min-height: 0 }
+.cc-junto > .cc-esq { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0 }
+.ca-fixa .cc > .cc-junto { flex: 1 1 0; grid-template-rows: minmax(0, 1fr) } .ca-fixa .cc-esq > * { flex: none } .ca-fixa .cc-esq > .cc-mapa { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr) }
+.gv .cc-junto .gv-mapa { gap: 0 clamp(26px, 3.4cqw, 52px) } .gv .cc-junto .gv-mapa.cc-curto { grid-template-columns: 1.25fr 1fr }
+.cc-junto .gv-pe { flex-wrap: wrap } .cc-junto .gv-pe > .ca-perg { display: none }
+.cc-no.on { box-shadow: 0 0 0 4px color-mix(in srgb, var(--acento) 45%, transparent) }
+.cl { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; outline: 0; color: var(--texto); border-left: 1px solid var(--linha); padding-left: clamp(16px, 2.2cqw, 32px); animation: cl-entra .35s ease-out both }
+@keyframes cl-entra { from { opacity: 0; transform: translateX(26px) } }
+.cl > * { flex: none } .cl > .pg { flex: 1 1 0; height: auto; min-height: 0 }
+.cl:is(.e-bom, .e-reg, .e-pes) { color: var(--texto) } .cl.e-bom { --cl: var(--ok) } .cl.e-reg { --cl: var(--ouro) } .cl.e-pes { --cl: var(--alerta) }
+.cl > header { display: flex; align-items: flex-start; gap: 14px } .cl h2 { flex: 1 1 0; min-width: 0; margin: 0; font-size: 21px; line-height: 1.22; letter-spacing: -.02em; overflow-wrap: anywhere } .cl > header strong { font-size: 34px; line-height: 1; letter-spacing: -.04em; color: color-mix(in srgb, var(--cl) 85%, var(--texto)); font-variant-numeric: tabular-nums } .cl > header .gs-x { flex: none }
+.cl-gente { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; font-size: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--linha) } .cl-gente > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--suave) } .cl-gente b { color: var(--texto) }
+.cl-gente .gs-link { font-size: 13.5px } .cl-fila { display: inline-flex } .cl-fila > span + span { margin-left: -9px }
+.cl-etapas { list-style: none; margin: 0; padding: 0 } .cl-etapas li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 4px 13px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--linha); break-inside: avoid }
+.cl-etapas i { width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 700; border: 2px solid var(--linha); color: var(--suave) }
+.cl-etapas .feita i { background: var(--ok); border-color: var(--ok); color: var(--janela) } .cl-etapas .agora i { border-color: var(--acento); color: var(--texto) } .cl-etapas .parada i { border-color: var(--ouro) }
+.cl-etapas b { display: block; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere } .cl-etapas small { font-size: 13px; color: var(--suave) } .cl-etapas .parada small { color: color-mix(in srgb, var(--ouro) 80%, var(--texto)); font-weight: 600 } .cl-etapas p { margin: 2px 0 0; font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.cl-foto { position: relative; display: block } .cl-foto img { display: block; width: 92px; height: 56px; object-fit: cover; border-radius: 9px } .cl-foto span { position: absolute; right: 5px; bottom: 5px; font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 7px; background: var(--janela); color: var(--texto) }
+.cl-etapas :is(.gs-sec, .gs-prim) { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; min-height: 36px }
+.pg[data-nivel='1'] .cl-etapas li { padding: 7px 0 } .pg[data-nivel='1'] .cl-etapas p, .pg[data-nivel='2'] .cl-etapas p { display: none } .pg[data-nivel='2'] .cl-etapas li { padding: 5px 0 } .pg[data-nivel='2'] .cl-foto img { width: 66px; height: 40px } .pg[data-nivel='2'] .cl-etapas i { width: 26px; height: 26px }
+.cl > footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap } .cl > footer p { flex: 1 1 240px; margin: 0; font-size: 14px; line-height: 1.45; color: var(--suave); overflow-wrap: anywhere } .cl > footer p b { display: block; color: var(--texto) } .cl-sem { flex: 1 1 0 }
+.cl .ca-fazer { overflow: auto; flex: 0 1 auto; min-height: 0 }
+.ca-coord { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; margin: 0 }
+/* nas aberturas em cena, o projeto entra por cima, do lado direito */
+.cl-veu.gs { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--fundo) 55%, transparent); display: flex; justify-content: flex-end; align-items: stretch; padding: 0; margin: 0; max-width: none; height: auto }
+.cl-veu > .cl { box-sizing: border-box; width: min(620px, 100%); height: auto; background: var(--janela, var(--cartao)); padding: 24px 26px; box-shadow: var(--sombra) }
+.ca .cl .pg > .pg-janela.pg-janela.pg-janela { background: none !important; border: 0; box-shadow: none; padding: 0; border-radius: 0 }
+@container gs (max-width: 860px) { .cc-junto { grid-template-columns: minmax(0, 1fr); gap: 18px } .cl { border-left: 0; border-top: 1px solid var(--linha); padding: 16px 0 0 } }
+@media (prefers-reduced-motion: reduce) { .cl { animation: none } }

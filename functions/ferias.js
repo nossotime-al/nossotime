@@ -40,7 +40,7 @@ function deveSubstituir({ uid, ferias, item, substituto, agora }) {
   if (!nome) return null
   return {
     sub,
-    participante: { nome, papel: part.papel === 'apoio' ? 'apoio' : 'destino', adicionado_por: 'sistema', em: agora, substitui: uid, substitui_nome: String(part.nome || '').slice(0, 120) },
+    participante: { nome, papel: ['apoio', 'acompanha'].includes(part.papel) ? part.papel : 'destino', adicionado_por: 'sistema', em: agora, substitui: uid, substitui_nome: String(part.nome || '').slice(0, 120) },
     texto: `${nome} recebe este comando no lugar de ${part.nome || 'quem está de férias'} (de férias até ${dia(ferias.ate)}).`,
     aviso: { titulo: `${item.nivel === 'urgente' ? 'URGENTE: ' : ''}No lugar de ${nomeCurto(part.nome)}: ${String(item.titulo || '').slice(0, 200)}`, texto: `${nomeCurto(part.nome)} está de férias até ${dia(ferias.ate)} e você fica no lugar.` },
   }

@@ -43,6 +43,8 @@ import { BotaoLayoutPaginas, type QuadroPalco } from './inicio/Palco'
 import { comBlocos, comNumeros, escolherLayoutInicio } from '../lib/layoutInicio'
 import { COMANDO, TAREFA } from '../lib/inicio'
 import { InicioCelular } from './Celular'
+import { AtasParaFazer, ReunioesDaCentral } from './Ata'
+import { atasParaFazer } from '../lib/ata'
 import { MeuGabinete } from './MeuGabinete'
 import { BotoesTelasChefe, QuemVeMinhaTela, useAcessoTelas } from './TelaChefe'
 
@@ -393,8 +395,8 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
   // 11/12: o "Abrir" e o "Ver" da lista do celular abrem a folha do item; sem a folha aqui, o toque não fazia nada
   // Dono 24/12 0h50: a página principal em tela cheia (Estrada, Origem, Um por vez); Cartões é o painel de antes, inteiro
   const comInicio = Boolean(quadro) && quadro!.layout !== 'cartoes' && !comBlocos(quadro!.layout) && pagina === 1
-  const inicio = comInicio && !celular && comNumeros(quadro!.layout) ? <InicioEmCena quadro={quadro!} eu={eu} itens={chefe ? meusAbertos : abertos} reunioes={reunioes} ir={ir} palavra={chefe ? COMANDO : TAREFA} pct={n.pct} podeMandar={(veTudo && !eu.visita) || Boolean(eu.adm)}
-    pedidos={pedidosFila.length} verPedidos={() => dispatchEvent(new CustomEvent('nt-ver-bloco', { detail: 'pedidos' }))} /> : comInicio ? <Inicio quadro={quadro!} eu={eu} itens={chefe ? meusAbertos : abertos} membros={membros} reunioes={reunioes} ir={ir} celular={celular} palavra={chefe ? COMANDO : TAREFA} pct={n.pct} entregas7={entregas7} podeMandar={(veTudo && !eu.visita) || Boolean(eu.adm)}
+  const inicio = comInicio && !celular && comNumeros(quadro!.layout) ? <InicioEmCena quadro={quadro!} eu={eu} itens={chefe ? meusAbertos : abertos} central={comCentral} reunioes={reunioes} ir={ir} palavra={chefe ? COMANDO : TAREFA} pct={n.pct} podeMandar={(veTudo && !eu.visita) || Boolean(eu.adm)}
+    pedidos={pedidosFila.length} verPedidos={() => dispatchEvent(new CustomEvent('nt-ver-bloco', { detail: 'pedidos' }))} /> : comInicio ? <Inicio quadro={quadro!} eu={eu} itens={chefe ? meusAbertos : abertos} membros={membros} central={comCentral} reunioes={reunioes} ir={ir} celular={celular} palavra={chefe ? COMANDO : TAREFA} pct={n.pct} entregas7={entregas7} podeMandar={(veTudo && !eu.visita) || Boolean(eu.adm)}
     pedidos={pedidosFila.length} verPedidos={() => { if (celular) { escolherLayoutInicio('cartoes'); setTimeout(verPedidos, 400) } else dispatchEvent(new CustomEvent('nt-ver-bloco', { detail: 'pedidos' })) }}
     avisos={celular && (ehChefe(eu.tipo) || eu.dono) ? <><AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />{verSaude && <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />}</> : undefined} /> : undefined
   const botaoLayout = quadro && pagina === 1 && !celular ? <BotaoLayout layout={quadro.layout} /> : undefined
@@ -416,6 +418,9 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
     // cada pedaço do topo é um bloco solto (02/12: nada geminado)
     ...(estilo ? PARTES_TOPO[estilo].map((t) => ({ id: 'topo-' + t.id, titulo: t.titulo, col: 'resumo' as const, no: topoParte(t.id) })) : [{ id: 'topo', titulo: 'Números', col: 'resumo' as const, fixa: true, no: topo }]),
     { id: 'cockpit', titulo: 'O que pede você', col: 'meio', primeiro: true, no: resumoDia },
+    // dono 25/12: quem ficou de fazer uma ata vê na primeira página; o chefe acompanha as reuniões da Central e quem faz cada ata
+    ...(atasParaFazer(eu.id, reunioes).length ? [{ id: 'ata-para-fazer', titulo: 'Você faz a ata', col: 'meio' as const, primeiro: true, no: <AtasParaFazer eu={eu} reunioes={reunioes} ir={ir} /> }] : []),
+    ...(comCentral ? [{ id: 'reunioes-central', titulo: 'Reuniões da Central', col: 'meio' as const, no: <ReunioesDaCentral eu={eu} reunioes={reunioes} membros={membros} ir={ir} /> }] : []),
     // B2-15: telas de chefe que o Time ADM liberou para esta pessoa acompanhar
     ...(acessosTela.length ? [{ id: 'telas-chefe', titulo: 'Telas que você acompanha', col: 'meio' as const, primeiro: true, no: <BotoesTelasChefe acessos={acessosTela} ir={ir} /> }] : []),
     // B2-06: comandos que eu enviei para o time (quem manda: chefes, secretários e gabinetes)

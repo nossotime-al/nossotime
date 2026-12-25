@@ -76,6 +76,7 @@ const marcavel = (uid) => `(!${topoAlvo(uid)} && (${alvoM(uid)}.child('tipo').va
 const outroPar = "$par.replace(auth.uid + '_', '').replace('_' + auth.uid, '')"
 const chefeTopoAlvo = (uid) => `(${alvoM(uid)}.child('tipo').val() === 'prefeito' || ${alvoM(uid)}.child('tipo').val() === 'vice_prefeito' || (${alvoM(uid)}.child('prefeito').val() === true && ${alvoM(uid)}.child('tipo').val() === 'secretario') || (${temGabOrg} && ${gabM(uid)}.child('ativo').val() === true && (${gabM(uid)}.child('tipo').val() === 'prefeito' || ${gabM(uid)}.child('tipo').val() === 'vice_prefeito')))`
 const chefeTopoEu = `((${logado} && ${temGabOrg} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito')) || (${logado} && (${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || (${eu}.child('prefeito').val() === true && ${tipoEu} === 'secretario'))))`
+const fazAta = `(${ativo} && ${B}.child('reunioes').child($id).child('ata_de').child('id').val() === auth.uid && ${B}.child('reunioes').child($id).child('status').val() !== 'encerrada')`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
@@ -303,6 +304,9 @@ const nossoTime = {
               ou('newData.val() === data.val()', '!data.exists()', `newData.parent().child('formato').val() === 'simples'`,
                 `newData.val() !== 'resolvido' && newData.val() !== 'rejeitado' && newData.val() !== 'cancelado'`,
                 `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
+              // dono 25/12: projeto da Central (tem meta) só quem criou apaga; o chefe da pasta e o ADM também não
+              ou('newData.val() === data.val()', '!data.exists()', `newData.val() !== 'cancelado'`, `!newData.parent().child('plano').child('pid').exists()`,
+                `newData.parent().child('criador').val() === auth.uid`, dono),
               `newData.val() !== 'rejeitado' || (${naoVazio("newData.parent().child('rejeicao').child('texto')")})`,
               `newData.val() !== 'cancelado' || (${naoVazio("newData.parent().child('cancelamento').child('texto')")})`,
             ) },
@@ -318,7 +322,9 @@ const nossoTime = {
               // sugestão 5 (14/12): com etapas, a % é das etapas com prova e quem conclui uma etapa grava a % junto
               `newData.parent().child('etapas').child('cartoes').exists()`, `newData.parent().child('responsaveis').child(auth.uid).exists()`, `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete) },
             // obra: responsável nomeado obrigatório (e nunca alguém do topo escolhido por outra pessoa)
-            responsavel: { '.validate': e('newData.isString()', ou('newData.val() === data.val()', 'newData.val() === auth.uid', dono, marcavel('newData.val()'))) },
+            responsavel: { '.validate': e('newData.isString()', ou('newData.val() === data.val()', 'newData.val() === auth.uid', dono, marcavel('newData.val()')),
+              // dono 25/12: no projeto da Central o responsável é sempre outra pessoa, nunca quem criou (o que já estava assim continua até trocar)
+              ou('newData.val() === data.val()', `!newData.parent().child('plano').child('pid').exists()`, `newData.val() !== newData.parent().child('criador').val()`)) },
             // sugestão 6 (dono 14/12): pedir mais prazo. O prazo só muda por quem mandou (ou o chefe); quem está no comando
             // pede uma nova data com justificativa e quem mandou aprova ou nega (aprovar grava o prazo novo)
             prazo: { '.validate': ou('newData.val() === data.val()', '!data.exists()', `data.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete) },
@@ -504,7 +510,11 @@ const nossoTime = {
               e(adm, '!data.exists()', `${B}.child('lixeira').child('reuniao_' + $id).exists()`),
             ),
             '.validate': `newData.hasChildren(['assunto', 'criador', 'quando', 'status'])`,
-            status: { '.validate': `newData.val() !== 'encerrada' || (${naoVazio("newData.parent().child('ata').child('texto')")})` },
+            // dono 25/12: quem chamou a reunião escolhe quem faz a ata (ata_de). Essa pessoa grava a ata, as fotos e os documentos e encerra;
+            // o resto da reunião (dia, pauta, convidados, quem faz a ata) continua só de quem chamou e do ADM
+            ata: { '.write': fazAta }, anexos: { '.write': fazAta },
+            ata_de: { '.validate': e(`newData.hasChildren(['id', 'nome'])`, ou(`newData.child('id').val() === data.child('id').val()`, `${B}.child('membros').child(newData.child('id').val() + '').child('ativo').val() === true`)) },
+            status: { '.write': e(fazAta, `newData.val() === 'encerrada'`), '.validate': `newData.val() !== 'encerrada' || (${naoVazio("newData.parent().child('ata').child('texto')")})` },
             participantes: {
               $uid: {
                 // cada um responde por si: pedir para participar, Ciente, Aceitar ou Recusar (com justificativa)

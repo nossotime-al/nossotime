@@ -283,7 +283,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
       </div>
       {mudando && aberta && <MudarMeta p={aberta.o.p} m={aberta.m} extras={extras} pode={podeMeta} ir={ir} fechar={() => setMudando(false)} />}
       {vendo && aberta && (aberta.o.p.id.startsWith('_ind_') ? <MudarMeta p={aberta.o.p} m={aberta.m} extras={extras} pode={podeMeta} ir={ir} fechar={() => setVendo(false)} />
-        : <JanelaCentral larga titulo={aberta.o.p.objetivo} fechar={() => setVendo(false)}><PainelObjetivo o={aberta.o} eu={eu} extras={extras} ir={ir} escolher={irProjeto} /></JanelaCentral>)}
+        : <JanelaCentral larga titulo={aberta.o.p.objetivo} fechar={() => setVendo(false)}><PainelObjetivo o={aberta.o} eu={eu} membros={membros ?? []} extras={extras} ir={ir} escolher={irProjeto} /></JanelaCentral>)}
     </TelaFixa>
   )
 }
