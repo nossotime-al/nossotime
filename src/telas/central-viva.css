@@ -74,8 +74,8 @@
 .gv-regua em { position: absolute; white-space: nowrap; font-style: normal; font-size: 14px; font-weight: 650 } .gv-regua .prazo em { left: 27px; bottom: 18px } .gv-regua .prazo.esq em { left: auto; right: calc(100% + 5px) }
 .gv-regua .chega { color: color-mix(in srgb, var(--cor) 85%, var(--texto)) } .gv-regua .chega s { position: absolute; width: 21px; height: 21px; margin-left: -10.5px; bottom: -1px; border-radius: 50%; background: var(--cor) } .gv-regua .chega em { bottom: 40px; transform: translateX(-50%) } .gv-regua .chega.esq em { transform: translateX(-88%) } .gv-regua .chega.dir em { transform: translateX(-12px) }
 .gv-pe { display: flex; align-items: center; gap: 12px 14px; flex-wrap: wrap } .gv-sug { flex: 1 1 380px; min-width: 0 } .gv-sug b { display: block; font-size: 17px; line-height: 1.3 } .gv-sug small { display: block; font-size: 14.5px; line-height: 1.4; color: var(--suave); margin-top: 2px; overflow-wrap: anywhere }
-.gv-pe > .ca-perg { flex: 0 1 300px; padding: 3px } .gv-pe > :is(.gs-prim, .gs-sec) { min-height: 46px; border-radius: 13px; font-size: 15px; padding-inline: 19px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; flex: none } .gv-pe .ca-perg .gs-prim { width: 36px; height: 36px }
-.ca-fixa .gv-pe { flex-wrap: nowrap } .ca-fixa .gv-pe .gv-sug { flex: 1 1 0 } .ca-fixa .gv-pe .ca-perg > :is(.ca-perg-l, .ca-resp, p) { right: auto; width: 420px }
+.gv-pe > :is(.gs-prim, .gs-sec) { min-height: 46px; border-radius: 13px; font-size: 15px; padding-inline: 19px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; flex: none }
+.ca-fixa .gv-pe { flex-wrap: nowrap } .ca-fixa .gv-pe .gv-sug { flex: 1 1 0 }
 
 /* dentro do projeto */
 .gv .gv-proj { color: var(--texto) } .gv-proj { display: flex; flex-direction: column; gap: 22px; min-width: 0 } .ca-fixa .gv-proj { flex: 1 1 0; min-height: 0; justify-content: space-between; padding-bottom: 14px }
@@ -121,7 +121,7 @@ html[data-gv='dentro']::view-transition-old(central) { animation-name: gv-passa 
 html[data-gv='lado']::view-transition-old(central) { animation: gv-some .16s ease both } html[data-gv='lado']::view-transition-new(central) { animation: gv-some .24s ease both reverse }
 @keyframes gv-passa { to { transform: scale(2.2); opacity: 0 } } @keyframes gv-chega { from { transform: scale(.7); opacity: 0 } } @keyframes gv-some { to { opacity: 0 } }
 
-@container gs (max-width: 1100px) { .nmt-proj { width: calc(50% - 14px) } .gv-pe > .ca-perg { flex-basis: 220px } }
+@container gs (max-width: 1100px) { .nmt-proj { width: calc(50% - 14px) } }
 @container gs (max-width: 860px) {
   .gv .cc-mapa.gv-mapa { grid-template-columns: minmax(0, 1fr); gap: 18px } .gv-mapa .cc-col > h3 { opacity: 1; height: auto } .gv .gv-num strong { font-size: 64px }
   .gv-metas { --nome: 100% } .gv .gv-meta { max-height: none; padding: 10px 0 } .gv-meta .gv-trilho { height: 62px } .gv-tempo > span:first-child { display: none } .gv-trilho > em { max-width: none; top: 100%; left: auto !important; right: 0 } .gv .gv-meta { margin-bottom: 18px }
@@ -129,7 +129,7 @@ html[data-gv='lado']::view-transition-old(central) { animation: gv-some .16s eas
 }
 @container gs (max-width: 620px) {
   .nmt-proj { width: calc(100% - 14px) } .nmt-datas, .nmt-fontes { grid-template-columns: minmax(0, 1fr) } .nmt-quem > div { grid-template-columns: minmax(0, 1fr) } .nmt-pe > button { flex: 1 1 100% }
-  .gv-fases { grid-template-columns: minmax(0, 1fr); gap: 10px } .gv-fases li { grid-template-columns: 64px minmax(0, 1fr); justify-items: start; text-align: left; align-items: center } .gv-fases .no { grid-row: 1 / 3; margin-block: 0; justify-self: center } .gv-fases :is(.gv-fita, .gv-pontos) { display: none } .gv-pe > :is(.gs-prim, .gs-sec) { flex: 1 1 auto; justify-content: center } .gv-pe > .ca-perg { flex: 1 1 100% }
+  .gv-fases { grid-template-columns: minmax(0, 1fr); gap: 10px } .gv-fases li { grid-template-columns: 64px minmax(0, 1fr); justify-items: start; text-align: left; align-items: center } .gv-fases .no { grid-row: 1 / 3; margin-block: 0; justify-self: center } .gv-fases :is(.gv-fita, .gv-pontos) { display: none } .gv-pe > :is(.gs-prim, .gs-sec) { flex: 1 1 auto; justify-content: center }
 }
 @media (prefers-reduced-motion: reduce) { .gv *, .gv *::before, .gv *::after { animation: none !important; transition: none !important } }
 

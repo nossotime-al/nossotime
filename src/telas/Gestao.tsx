@@ -34,7 +34,7 @@ import { useLeituras, useResumo } from '../lib/leituraDado'
 import { mudouDesdeVisto } from '../lib/central'
 import { fechado, monitorado } from '../lib/modelo'
 import { useMeuPainel } from '../lib/meuPainel'
-import { CentralArvore, ehVista, PainelDoProjeto, PainelObjetivo, Pergunte, type Vista } from './CentralArvore'
+import { CentralArvore, ehVista, PainelDoProjeto, PainelObjetivo, type Vista } from './CentralArvore'
 import { CentralAcompanho, projetoNaCentral } from './CentralAcompanho'
 import { BotaoLayoutCentral, CenaMetas, useVistaCentral } from './inicio/CenaMetas'
 import { CentralMetas, MudarMeta, type MetaNaTela } from './CentralMetas'
@@ -244,7 +244,6 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
     : aberta ? (aberta.o.p.id === SEM_OBJETIVO ? [fraseCaminho(aberta.o).titulo, fraseCaminho(aberta.o).apoio] : [simulando ?? fraseChegada(aberta.m), `${aberta.m.titulo.replace(/\.$/, '')}.${aberta.o.ps.length ? ` ${fraseCaminho(aberta.o).titulo}` : ''}`])
     : aba === 'acompanho' ? ['O que eu acompanho', 'Suas metas entram sozinhas. O que mudou pisca até você dar ciente.'] : aba === 'reuniao' ? ['Reuniões', 'Os dias são seus. A pauta já vem pronta e você muda o que quiser.'] : aba === 'relatorios' ? ['Relatórios', 'Veja na tela, baixe ou envie para quem acompanha.']
     : aba === 'metas' ? [fraseMetas(lista.map((x) => x.m)), lista.length ? (vistaMetas ? 'Escolha uma meta e entre nela.' : 'Toque numa meta para entrar nela. O pontilhado é a conta do ritmo de hoje.') : 'Primeiro a meta. Depois, o que fazer para chegar lá.'] : [frase.titulo, null]
-  const pergunte = <Pergunte projs={projs} reunioes={reunioes} ind={ind} ir={ir} escolher={irProjeto} escolherObj={irMeta} />
   const sumiu = !lendo && ((end.aba === 'metas' && end.meta && !aberta) || (end.projeto && !projeto))
   return (
     <TelaFixa className="gs ca gv" data-tela="central-gestao">
@@ -277,7 +276,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
         : sumiu ? <div className="gs-vazio-c"><Icone n="alvo" t={30} /><b>{end.projeto ? 'Este projeto não está mais aqui.' : 'Esta meta não está mais aqui.'}</b><button type="button" className="gs-sec" onClick={() => irAba('metas')}>Ver todas as metas</button></div>
         : projeto ? <CentralProjeto key={projeto.i.id} x={projeto} eu={eu} reunioes={reunioes} ir={ir} maisPesa={fora === projeto && diasSemNovidade(projeto) >= 0 && projeto.plano.id !== SEM_OBJETIVO}
             painel={<PainelDoProjeto x={projeto} planos={planosVivosCom} irmaos={projs.filter((z) => z.plano.id === projeto.plano.id)} eu={eu} membros={membros ?? []} extras={extras} resposta={respostas[projeto.i.id]} ir={ir} />} />
-        : aberta ? <CentralCaminho key={aberta.o.p.id} eu={eu} o={aberta.o} m={aberta.m} projs={projs} rs={rs} extras={extras} area={area} membros={membros ?? []} ir={ir} abrirProjeto={irProjeto} abrirObjetivo={() => setVendo(true)} irLista={() => irAba('gestao')} montar={() => void montar(aberta)} mudar={() => setMudando(true)} aoSimular={aoSimular} pergunte={pergunte} />
+        : aberta ? <CentralCaminho key={aberta.o.p.id} eu={eu} o={aberta.o} m={aberta.m} projs={projs} rs={rs} extras={extras} area={area} membros={membros ?? []} ir={ir} abrirProjeto={irProjeto} abrirObjetivo={() => setVendo(true)} irLista={() => irAba('gestao')} montar={() => void montar(aberta)} mudar={() => setMudando(true)} aoSimular={aoSimular} />
         : vistaMetas && lista.length ? <CenaMetas vista={vistaMetas} metas={lista} soltos={solta?.ps.length ?? 0} abrir={entrar} irSoltos={() => irMeta(SEM_OBJETIVO)} />
         : <CentralMetas metas={lista} soltos={solta?.ps.length ?? 0} abrir={entrar} nova={() => irNova()} irSoltos={() => irMeta(SEM_OBJETIVO)} />}
       </div>

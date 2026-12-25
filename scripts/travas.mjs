@@ -1774,6 +1774,7 @@ await import('../src/chamada/trava.mjs')
     const fia = ler('functions/ia.js')
     trava('Central, pergunte: só chefe, dentro do limite do cliente, só com o que está no banco, sem repetir gasto no mesmo dia', Boolean(f) && f.ehPergunta('o que está travando a Saúde?') && !f.ehPergunta('Reforma da UBS')
       && /'perguntar'\]/.test(fia) && /async function perguntarCentral\(/.test(fia) && /Nunca invente número, nome ou data/.test(fia) && /ja\.dia === hojeMaceio\(\)/.test(fia) && /await comLimite\(inst, prompt, 700/.test(fia) && /pedido: 'perguntar'/.test(ler('src/lib/dados.ts')))
+    trava('Central: "Pesquise ou pergunte" só na lista, nunca na tela da meta (dono 25/12)', /<Pergunte /.test(ar) && !/pergunte/i.test(ler('src/telas/CentralCaminho.tsx')) && !/<Pergunte /.test(ler('src/telas/Gestao.tsx')))
     trava('Central: a secretaria dos outros só o topo lê, e só os projetos dos objetivos (nunca a secretaria inteira)', /usePlanosDasSecretarias\(topo\)/.test(ar) && /<PorSecretaria projs=\{projs\} topo=\{topo\}/.test(ar) && /<SalaGestao topo=\{topoBanco\}/.test(pa) && !/\$\{b\}\/itens`/.test(ar))
   }
   trava('Central da gestão: nenhum texto fala em "IA" (quem analisa é o Nosso Time)', gt.length > 5000 && !/\bIA\b|intelig[eê]ncia artificial/i.test(gt.replace(/^\s*(\/\/|\*|\/\*).*$/gm, '')) && !/\bIA\b/.test(gl.replace(/^\s*(\/\/|\*|\/\*).*$/gm, '')))

@@ -129,11 +129,11 @@ function Caixa({ id, titulo, e, barra, diz, tocar, destaque, etiqueta, children 
 const linhaDoProjeto = (x: ProjetoG) => { const s = situacaoProjeto(x), d = diasSemNovidade(x); return `${s.e !== 'bom' && d > 7 ? `Parado há ${d} dias` : s.t} · ${x.i.responsavel_nome || 'sem responsável'}` }
 
 /** O caminho de uma meta: projetos, grupos, a meta e o número grande, com a régua do tempo embaixo (dono 23/12 23h44, "Central viva"). */
-export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular, pergunte }: {
+export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular }: {
   eu: Membro; /** a meta aberta */ o: Objetivo; m: LeituraMeta; projs: ProjetoG[]; /** números que pioraram, da área de quem vê */ rs: Resultado[]; extras: ExtrasPlano; area: string | null
   membros: Membro[]; ir: (h: string) => void
   abrirProjeto: (id: string) => void; abrirObjetivo: () => void; irLista: () => void; /** acrescenta projetos e reuniões */ montar: () => void; /** mudar o número ou o prazo */ mudar: () => void
-  /** a frase do alto acompanha a simulação */ aoSimular: (t: string | null) => void; pergunte: ReactNode
+  /** a frase do alto acompanha a simulação */ aoSimular: (t: string | null) => void
 }) {
   const unidades = useUnidades(area)
   const [fazendo, setFazendo] = useState<ProjetoG[] | null>(null)
@@ -160,7 +160,7 @@ export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir,
   return (
     <div className="cc gv-dentro">
       {volta}
-      <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} ir={ir} abrirLigacao={setLigacao} abrirProjeto={abrirProjeto} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} pergunte={pergunte} />
+      <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} ir={ir} abrirLigacao={setLigacao} abrirProjeto={abrirProjeto} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} />
       {janelas}
     </div>
   )
@@ -185,7 +185,7 @@ function TemLigacao({ p, r, ir, fechar }: { p: Plano; r: Resultado; ir: (h: stri
 /* ------------------------------------------------------------------ do projeto até o número grande */
 /** Grossura da fita: a do que mais atrasa é a mais grossa, e se vê de longe onde a meta trava. */
 const grossura = (e: Estado, atraso: number) => (e === 'bom' ? 5 : e === 'reg' ? 7 : Math.min(16, 9 + atraso / 12))
-function PeloObjetivo({ o, m, rs, unidades, extras, ir, abrirLigacao, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular, agir, aviso, pergunte }: { o: Objetivo; m: LeituraMeta; rs: Resultado[]; unidades: Unidade[]; extras: ExtrasPlano; ir: (h: string) => void; /** pista: a pessoa diz se tem ligação */ abrirLigacao: (l: { p: Plano; r: Resultado }) => void; abrirProjeto: (id: string) => void; abrirObjetivo: () => void; irLista: () => void; montar: () => void; mudar: () => void; aoSimular: (t: string | null) => void; agir: (ps: ProjetoG[]) => void; aviso: string; pergunte: ReactNode }) {
+function PeloObjetivo({ o, m, rs, unidades, extras, ir, abrirLigacao, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular, agir, aviso }: { o: Objetivo; m: LeituraMeta; rs: Resultado[]; unidades: Unidade[]; extras: ExtrasPlano; ir: (h: string) => void; /** pista: a pessoa diz se tem ligação */ abrirLigacao: (l: { p: Plano; r: Resultado }) => void; abrirProjeto: (id: string) => void; abrirObjetivo: () => void; irLista: () => void; montar: () => void; mudar: () => void; aoSimular: (t: string | null) => void; agir: (ps: ProjetoG[]) => void; aviso: string }) {
   const sem = o.p.id === SEM_OBJETIVO, l = lerObjetivo(o.ps)
   const [simula, setSimula] = useState(false)
   const ds = decisoesDeHoje(o.ps).slice(0, 2), ids = ds.map((d) => d.x.i.id)
@@ -238,7 +238,6 @@ function PeloObjetivo({ o, m, rs, unidades, extras, ir, abrirLigacao, abrirProje
       {!sem && <Regua m={m} chega={simula ? sim.chega : m.chega} e={eMeta} />}
       <div className="gv-pe">
         <div className="gv-sug" role={aviso || simula ? 'status' : undefined}><b>{tit}</b><small>{diz}</small></div>
-        {!simula && pergunte}
         {simula ? <><button type="button" className="gs-sec" onClick={() => ligar(false)}>Desfazer</button><button type="button" className="gs-prim" onClick={() => { agir(ds.map((d) => d.x)); ligar(false) }}>{ds.length === 1 ? 'Fazer agora' : 'Fazer as duas'}</button></>
           : !o.ps.length ? <button type="button" className="gs-prim" onClick={montar}>Montar a gestão</button>
           : <>{!sem && <button type="button" className="gs-sec" onClick={montar}><Icone n="mais" t={16} />Projeto</button>}{daParaSimular ? <button type="button" className="gs-prim" onClick={() => ligar(true)}>Ver o que muda</button> : ds.length > 0 && <button type="button" className="gs-prim" onClick={() => agir(ds.map((d) => d.x))}>{ds.length === 1 ? 'Fazer agora' : 'Fazer as duas'}</button>}</>}
