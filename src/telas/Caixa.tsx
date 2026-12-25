@@ -3,7 +3,7 @@ import { useOrbita } from './fone/Orbita'
 import { VigiarNoCartao } from './NaCentral'
 import { temCentral } from '../lib/central'
 import { dispositivoAgora } from '../lib/bloqueio'
-import { atrasado, ehNucleo, fechado, monitorado, podeLembrete, type Item, type Membro } from '../lib/modelo'
+import { atrasado, ehNucleo, fechado, monitorado, podeLembrete, soAcompanha, type Item, type Membro } from '../lib/modelo'
 import { MeusAbertos, useAbertos } from './Abertos'
 import { CartaoItem, Titulo } from '../ui'
 import { ordenar } from './Painel'
@@ -63,6 +63,7 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
   // dono 07/12: na tela do chefe o nome é "Meus comandos"; tarefas dos servidores aparecem identificadas
   // e a que o chefe monitora ganha a marca "Monitorando"
   const tags = (i: Item) => {
+    if (eu && soAcompanha(i, eu.id)) return <span className="tag mon">Você acompanha</span>
     if (!meus || !eu) return undefined
     const daEquipe = i.criador !== eu.id && i.tipo !== 'comando' && i.formato === 'simples'
     const mon = Boolean(i.monitores?.[eu.id]) && i.criador !== eu.id

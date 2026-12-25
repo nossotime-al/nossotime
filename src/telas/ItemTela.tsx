@@ -10,7 +10,7 @@ import { useOrbita, veioCobrar, Sinal } from './fone/Orbita'
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, pedirIA, encerrarDiligencia, escutarDiligencia, enviarVarios, excluirItem, fecharItem, reabrirItem, rejeitarItem, validarProgresso, registrarEntrega,
 } from '../lib/dados'
-import { assinatura, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, nomesResponsaveis, temResponsavel, falta, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
+import { apagaProjeto, assinatura, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, nomesResponsaveis, temResponsavel, falta, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
 import { Anexos, Avatar, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { BotaoRelatorio, relatorioAuditoria, relatorioItem } from './Relatorio'
@@ -68,7 +68,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   if (!item) return <p className="dica">Carregando… (se não abrir, você não tem acesso a este item)</p>
   const i = item
   const parts = Object.entries(i.participantes ?? {})
-  const souPart = Boolean(i.participantes?.[eu.id])
+  // dono 25/12: quem só acompanha vê cada passo, recebe os avisos e comenta; não marca etapa, não repassa nem encerra
+  const soVe = soAcompanha(i, eu.id), souPart = Boolean(i.participantes?.[eu.id]) && !soVe
   const souCriador = i.criador === eu.id
   const pode = souPart || souCriador || veTudo || adm
   const aberto = !fechado(i)
@@ -190,7 +191,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             return (
               <div key={id} className="pessoa-linha">
                 <Avatar nome={x.nome} uid={id} on={online.has(id)} />
-                <span>{m ? assinatura(m) : x.nome}<small>{x.substitui_nome ? `no lugar de ${x.substitui_nome}, de férias · ` : ''}{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : x.aceito === false ? ' · recusou: ' + (x.justificativa ?? '') : ' · aguardando aceite'}` : 'destino'}{i.formato !== 'simples' && !i.medida && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}{(i.formato === 'simples' || i.pct_parte) && ehResponsavel(i, id) ? ' · RESPONSÁVEL' : ''}{i.formato === 'simples' && temResponsavel(i) && !ehResponsavel(i, id) && x.concluiu ? ' · concluiu a parte' : ''}</small></span>
+                <span>{m ? assinatura(m) : x.nome}<small>{x.substitui_nome ? `no lugar de ${x.substitui_nome}, de férias · ` : ''}{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : x.aceito === false ? ' · recusou: ' + (x.justificativa ?? '') : ' · aguardando aceite'}` : x.papel === 'acompanha' ? 'acompanha' : 'destino'}{x.papel !== 'acompanha' && i.formato !== 'simples' && !i.medida && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}{(i.formato === 'simples' || i.pct_parte) && ehResponsavel(i, id) ? ' · RESPONSÁVEL' : ''}{i.formato === 'simples' && temResponsavel(i) && !ehResponsavel(i, id) && x.concluiu ? ' · concluiu a parte' : ''}</small></span>
               </div>
             )
           })}
@@ -229,6 +230,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         </section>
       )}
 
+      {aberto && soVe && !pode && <p className="dica">Você acompanha este projeto: vê cada etapa, recebe os avisos e pode comentar.</p>}
       {aberto && !painel && (pode || podeGerir || podeRepassar || veTudo || temCentral(eu)) && (() => {
         // Só o essencial à vista: a ação principal grande; o resto fica em "Mais ações".
         // B2-25: comando com responsável: só o responsável e quem criou fecham; os outros concluem a parte
@@ -238,7 +240,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         // dono 23/12: monitoramento anda pelas etapas; sem etapas ainda, uma ação só: registrar o que foi feito
         const registrar = pode && i.formato !== 'simples' && !comEtapas && (souPart || souCriador || ehResponsavel(i, eu.id))
         const podeApoio = pode && (souPart || souCriador)
-        const podeEncerrar = !soChefe && (podeGerir || podeApoio)
+        // dono 25/12: projeto da Central só quem criou apaga ou cancela
+        const podeEncerrar = !soChefe && (podeGerir || podeApoio) && (!i.plano || apagaProjeto(i, eu.id))
         // dono 23/12: poucas ações e com nome claro. Apoio e repasse numa só; rejeitar e cancelar viraram "Encerrar sem resolver".
         const extras = [
           pode && veTudo && (atrasado(i) || Boolean(eu.visita)) && <button key="co" onClick={() => abrir('cobrar')}><Icone n="avisos" t={18} />Cobrar</button>,
@@ -379,7 +382,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         ))}
         {i.arquivado && !guardado.has(i.id) ? <p className="dica" role="status" aria-live="polite">Buscando o histórico guardado…</p>
           : !regs.length && <p className="dica">Sem registros ainda.</p>}
-        {pode && (
+        {(pode || soVe) && (
           <div className="comentar">
             <p className="dica aj-linha">Comentar<Ajuda chave="comentar" /> · @ para marcar<Ajuda chave="arroba" /> · anexar<Ajuda chave="anexar" /></p>
             <TextoComArroba placeholder="Escrever um comentário (use @ para marcar alguém)" valor={comentario} mudar={setComentario} rows={2} pessoas={paraArroba} online={online} />

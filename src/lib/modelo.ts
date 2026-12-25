@@ -109,7 +109,7 @@ export const NIVEIS: { n: Nivel; nome: string }[] = [
 export type Formato = 'simples' | 'monitoramento' | 'obra'
 export type Status = 'aberto' | 'andamento' | 'resolvido' | 'rejeitado' | 'cancelado'
 
-export type Participante = { nome: string; papel: 'destino' | 'apoio'; adicionado_por: string; em: number; via?: 'arroba'; parte_pct?: number; aceito?: boolean; concluiu?: boolean; justificativa?: string
+export type Participante = { nome: string; papel: 'destino' | 'apoio' | /** dono 25/12: vê cada passo, recebe os avisos e comenta; não marca etapa nem é cobrado */ 'acompanha'; adicionado_por: string; em: number; via?: 'arroba'; parte_pct?: number; aceito?: boolean; concluiu?: boolean; justificativa?: string
   /** sugestão 7: entrou no lugar de quem estava de férias (o servidor põe sozinho) */
   substitui?: string; substitui_nome?: string }
 export type Anexo = { url: string; nome: string; tipo: string }
@@ -230,6 +230,12 @@ export const etiquetaFormato = (i: Item) => (i.formato === 'simples' ? '' : `${i
 export const nomeFormato = (i: Pick<Item, 'formato' | 'tipo'>) =>
   i.formato === 'obra' ? 'Monitoramento de Obras' : i.formato === 'monitoramento' ? 'Monitoramento' : i.tipo === 'comando' ? 'Comando' : 'Tarefa'
 
+/** Quem trabalha no item: todos os que estão nele, menos quem só acompanha (dono 25/12). */
+export const quemFaz = (i: Pick<Item, 'participantes'>) => Object.entries(i.participantes ?? {}).filter(([, p]) => p.papel !== 'acompanha')
+export const quemAcompanha = (i: Pick<Item, 'participantes'>) => Object.entries(i.participantes ?? {}).filter(([, p]) => p.papel === 'acompanha')
+export const soAcompanha = (i: Pick<Item, 'participantes'>, uid: string) => i.participantes?.[uid]?.papel === 'acompanha'
+/** Dono 25/12: "só quem criou apaga". Projeto da Central não sai pela mão de mais ninguém. */
+export const apagaProjeto = (i: Pick<Item, 'criador'>, uid: string) => i.criador === uid
 /** Responsáveis do item (aceita o formato antigo, de um só). */
 export function responsaveisDe(i: Pick<Item, 'responsavel' | 'responsavel_nome' | 'responsaveis'>): Record<string, string> {
   if (i.responsaveis && Object.keys(i.responsaveis).length) return i.responsaveis
@@ -267,7 +273,7 @@ export function percentual(i: Item): number {
   // sugestão 5: monitoramento com etapas: a % é das etapas concluídas com prova (sobe sozinha)
   if (contaEtapas(i.etapas).total > 0) return contaEtapas(i.etapas).pct
   if (i.medida === 'pct' || i.responsavel) return Math.max(0, Math.min(100, i.progresso ?? 0))
-  const ps = Object.values(i.participantes ?? {})
+  const ps = quemFaz(i).map(([, p]) => p)
   if (!ps.length) return 0
   return Math.round((ps.filter((p) => p.concluiu).length / ps.length) * 100)
 }
@@ -278,10 +284,13 @@ export type Reuniao = {
   criador: string; criador_nome: string; criador_tipo: Tipo; criada_em: number
   status: 'agendada' | 'ativa' | 'encerrada'
   participantes?: Record<string, { nome: string; status: StatusConvidado; justificativa?: string; em?: number }>
-  ata?: { texto: string; link?: string; em: number; por: string }
+  ata?: { texto: string; link?: string; em: number; por: string; /** o que foi decidido: quem chamou a reunião manda cada uma como comando */ decisoes?: DecisaoDaAta[] }
+  /** dono 25/12: quem faz a ata, escolhido por quem chamou a reunião; pode gravar a ata, as fotos e os documentos */
+  ata_de?: { id: string; nome: string }
   /** Central, meta primeiro (dono 23/12): de que meta é a reunião e a pauta que o chefe arrumou (projeto do app ou assunto escrito) */
   meta?: string; assuntos?: AssuntoPauta[]
 }
+export type DecisaoDaAta = { t: string; quem?: string; quem_nome?: string; prazo?: number; /** o comando que nasceu dela */ item?: string; /** quem chamou resolveu não mandar */ fora?: boolean }
 export type AssuntoPauta = { item?: string; t?: string }
 /** Cartão vermelho = convocação do secretário (só Ciente). Amarelo = entre setores (Aceitar / Recusar). */
 export const cartao = (r: Reuniao) => (r.criador_tipo === 'secretario' ? 'vermelho' : 'amarelo')

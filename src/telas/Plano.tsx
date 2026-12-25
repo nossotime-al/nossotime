@@ -288,8 +288,8 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
         : <>
           <div className="nmt-corpo">
             {passo === 1 ? <PassoProjetos p={p} l={l} setL={setL} pedir={() => void pedir()} pedindo={pedindo} erro={erro} />
-              : passo === 2 ? <><p className="gs-mut">A pessoa recebe o projeto no celular, marca as etapas e põe foto, relatório e resultado até o prazo. Só o chefe encerra.</p>
-                <Paginas niveis={1} nome="Páginas de quem cuida"><div className="nmt-quem">{ordem.map((x) => <div key={x.id}><span><b>{x.titulo}</b><small>{x.grupo}, até {dataCurta(x.fim)}{x.setor ? `. Sugestão: ${x.setor}` : ''}</small></span><SeletorPessoa eu={eu} pessoas={pessoas} valor={quem[x.id] ?? ''} rotulo={`Responsável por ${x.titulo}`} trava={ocupado} mudar={(v) => setQuem((q) => ({ ...q, [x.id]: v }))} /></div>)}</div></Paginas></>
+              : passo === 2 ? <><p className="gs-mut">O responsável é sempre outra pessoa, não você. Ela recebe o projeto no celular, marca as etapas e põe foto, relatório e resultado até o prazo. Só o chefe encerra, e só você apaga. Depois dá para pôr quem acompanha.</p>
+                <Paginas niveis={1} nome="Páginas de quem cuida"><div className="nmt-quem">{ordem.map((x) => <div key={x.id}><span><b>{x.titulo}</b><small>{x.grupo}, até {dataCurta(x.fim)}{x.setor ? `. Sugestão: ${x.setor}` : ''}</small></span><SeletorPessoa pessoas={pessoas} valor={quem[x.id] ?? ''} rotulo={`Responsável por ${x.titulo}`} trava={ocupado} mudar={(v) => setQuem((q) => ({ ...q, [x.id]: v }))} /></div>)}</div></Paginas></>
               : <PassoReunioes prazo={p.prazo} l={datas} setL={setDatas} />}
           </div>
           {erro && passo > 1 && <p className="erro" role="alert">{erro}</p>}

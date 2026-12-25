@@ -11,6 +11,7 @@ import { enviarVarios } from '../lib/dados'
 import { no } from '../lib/firebase'
 import { set as dbSet } from 'firebase/database'
 import { CartaoReuniao } from './Painel'
+import { DecisoesDaAta, FazerAta, TrocarQuemFazAta } from './Ata'
 import { AgendaOficial } from './AgendaOficial'
 import { BotaoRelatorio, relatorioReunioes } from './Relatorio'
 import type { PreReuniao } from './ComandoVoz'
@@ -93,12 +94,12 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
   const [ata, setAta] = useState(r?.ata?.texto ?? '')
   const [ataLink, setAtaLink] = useState(r?.ata?.link ?? '')
   const [mais, setMais] = useState<string[]>([])
-  const [convidar, setConvidar] = useState(false)
+  const [convidar, setConvidar] = useState(false), [erroDoAnexo, setErroDoAnexo] = useState('')
   const { ocupado, executar, Mensagens } = useAcao()
   if (!r) return <p className="dica">Carregando…</p>
   if (editar) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setEditar(false)} editar={r} />
   const dono = r.criador === eu.id || adm
-  const meu = r.participantes?.[eu.id]
+  const meu = r.participantes?.[eu.id], fazAta = r.ata_de?.id === eu.id && r.status !== 'encerrada'
   const ps = Object.entries(r.participantes ?? {})
   const pedidos = ps.filter(([, p]) => p.status === 'pedido')
   return (
@@ -112,6 +113,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
       {(r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" href={r.link} target="_blank" rel="noopener noreferrer">🔗 Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>}
       {r.pauta && <p className="descricao">{r.pauta}</p>}
       <Mensagens />
+      {fazAta && <FazerAta r={r} eu={eu} membros={membros} />}
       {meu?.status === 'convidado' && r.status !== 'encerrada' && <CartaoReuniao r={r} eu={eu} ir={ir} />}
       {!meu && r.criador !== eu.id && r.status !== 'encerrada' && (
         eu.tipo === 'secretario'
@@ -146,10 +148,13 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
       <section className="bloco"><h2>Fotos e anexos</h2>
         <p className="dica">Foto ou PDF. Aparece para quem está na reunião.</p>
         {(r.anexos ?? []).map((a) => /^image\//.test(a.tipo) ? <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.nome} style={{ maxWidth: '100%' }} /></a> : <div key={a.url}><a href={a.url} target="_blank" rel="noopener noreferrer">📄 {a.nome}</a><iframe src={a.url} title={a.nome} style={{ width: '100%', height: 420 }} /></div>)}
-        <input type="file" multiple accept="image/*,application/pdf" onChange={(e) => { const arqs = Array.from(e.target.files ?? []); if (!arqs.length) return; void enviarVarios('reunioes', arqs).then((novos) => dbSet(no('reunioes', r.id, 'anexos'), [...(r.anexos ?? []), ...novos])).catch(() => undefined) }} />
+        {/* dono 25/12: só vê o botão quem consegue gravar (quem chamou, o ADM e quem faz a ata); erro aparece, não some calado */}
+        {erroDoAnexo && <p className="erro" role="alert">{erroDoAnexo}</p>}
+        {dono && <input type="file" multiple accept="image/*,application/pdf" onChange={(e) => { const arqs = Array.from(e.target.files ?? []); if (!arqs.length) return; void enviarVarios('reunioes', arqs).then((novos) => dbSet(no('reunioes', r.id, 'anexos'), [...(r.anexos ?? []), ...novos])).then(() => setErroDoAnexo(''), (x: Error) => setErroDoAnexo(/foto ou PDF/i.test(x.message) ? x.message : 'Não deu para guardar o arquivo agora. Tente de novo.')) }} />}
       </section>
       {(dono || r.ata) && (
         <section className="bloco"><h2>Ata {r.ata ? `· ${quando(r.ata.em)}` : '(obrigatória para encerrar)'}</h2>
+          {r.criador === eu.id && r.status !== 'encerrada' && <TrocarQuemFazAta r={r} eu={eu} membros={membros} />}
           {dono && r.status !== 'encerrada' ? (
             <>
               <textarea rows={6} value={ata} onChange={(e) => setAta(e.target.value)} placeholder="O que foi decidido, responsáveis e prazos" />
@@ -162,7 +167,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
                 })}>Encerrar reunião</button>
               </div>
             </>
-          ) : <><p className="descricao">{r.ata?.texto}</p>{r.ata?.link && <a href={r.ata.link} target="_blank" rel="noopener noreferrer">🔗 Link da ata</a>}</>}
+          ) : <><p className="descricao">{r.ata?.texto}</p>{r.ata?.link && <a href={r.ata.link} target="_blank" rel="noopener noreferrer">🔗 Link da ata</a>}<DecisoesDaAta r={r} eu={eu} membros={membros} ir={ir} /></>}
         </section>
       )}
 

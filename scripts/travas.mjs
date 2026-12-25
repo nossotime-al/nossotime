@@ -2012,6 +2012,20 @@ await import('../src/chamada/trava.mjs')
     && /export const INICIO_PENTE = '2025-12-01'/.test(pf) && /<FiltroPeriodo /.test(pf) && /noPeriodo\(i, periodo\[0\], periodo\[1\]\) != null/.test(pf))
 }
 
+// Dono 25/12: "a mesa de investigação tem o período, mas do fora da curva, os absurdos e no outras fontes eu não vi essa opção"
+{
+  const pf = ler('src/telas/PenteFino.tsx'), corpo = (f, ate) => pf.slice(pf.indexOf(f), pf.indexOf(ate))
+  const abas = [corpo('function ForaDaCurva(', 'function CasoCurva('), corpo('function Absurdos(', 'function CasoAbsurdo('), corpo('function OutrasFontes(', '/* ---------- Salvar para monitorar')]
+  trava('Pente-fino: Fora da curva, Gastos absurdos e Outras fontes têm o mesmo filtro de período da Mesa', abas.every((t) => /usePeriodo\('(curva|abs|outras)\.periodo'/.test(t) && t.includes('{botao}') && t.includes('<AvisoPeriodo ')) && /<BotaoPeriodo /.test(corpo('function Mesa(', 'function Dossie(')))
+  const f = tentar(() => new Function(stripTypeScriptTypes((trecho('src/telas/PenteFino.tsx', 'export function noPeriodo', '\n}') + '\n' + trecho('src/telas/PenteFino.tsx', 'const mesDentro', 'a.v : null\n}')).replaceAll('export ', '')) + '\nconst n0 = (v) => Number(v) || 0\nreturn { curvaNoPeriodo, itemNoPeriodo, absNoPeriodo }')())
+  const nov = ['2026-11-01', '2026-11-30']
+  trava('Pente-fino: no período, cada caso entra pela sua data e o que não tem data não se passa por deste mês', Boolean(f)
+    && f.curvaNoPeriodo({ mes: '2026-11', valor: 9 }, nov) === 9 && f.curvaNoPeriodo({ mes: '2026-10', valor: 9 }, nov) === null && f.curvaNoPeriodo({ mes: '', valor: 9 }, nov) === 'sem_data'
+    && f.itemNoPeriodo({ origem: 'tce', dia: '', valor: 5 }, nov) === 'sem_data' && f.itemNoPeriodo({ dia: '2026-11-30', valor: 5 }, nov) === 5 && f.itemNoPeriodo({ dia: '2026-12-01', valor: 5 }, nov) === null
+    && f.absNoPeriodo({ v: 9, regra: 'peso', pagos_meses: [['2026-10', 4], ['2026-11', 5]] }, nov) === 5 && f.absNoPeriodo({ v: 9, regra: 'escala', dia: '2026-10-02', pagos_meses: [['2026-11', 5]] }, nov) === null
+    && f.absNoPeriodo({ v: 9, regra: 'funcao', meses: { '2026-11': 3 } }, nov) === 3 && f.absNoPeriodo({ v: 9, regra: 'preco', dia: '2026-11-05' }, nov) === 9 && f.absNoPeriodo({ v: 9, regra: 'preco' }, nov) === 'sem_data')
+}
+
 // Dono 21/12 (pacotão item 12): "o modelo Cockpit é o modelo principal padrão do nosso time"; quem já escolheu continua com o seu.
 {
   const ap = ler('src/lib/aparencia.ts')
@@ -2144,7 +2158,7 @@ await import('../src/chamada/trava.mjs')
   // dono 23/12: "coisa de R$ 4.000, R$ 2.000, aonde a gente tá deixando os milhões para lá": maior valor primeiro, pequenos num botão à parte
   trava('Pente-fino: Mesa põe os milhões na frente e separa os valores pequenos', /vale\(b2\) - vale\(a\)/.test(mesa) && /b2\[1\]\.valor - a\[1\]\.valor/.test(mesa) && /Valores pequenos, abaixo de/.test(mesa) && /\(vale\(i\) < piso\) === pequenos/.test(mesa))
   trava('Pente-fino: Mesa no modelo Triagem com todas as funções', /className=\{'pf-mesa pf-tri'/.test(mesa) && /\{verPastas \? <div className="pf-pst">/.test(mesa) && /useLugar\('mesa\.emPastas', \(\) => !foco\.sec && !foco\.alerta && !foco\.busca\)/.test(mesa) && /onClick=\{\(\) => abrirPasta\(k\)\}/.test(mesa) && /onClick=\{voltarPastas\}/.test(mesa) && /\[aberto, setAberto\] = useLugar\('mesa\.aberto', false\)/.test(mesa) && !/<Nota /.test(mesa)
-    && ["escolher('grave')", "escolher('atencao')", "escolher('pagamentos')", '<FiltroPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
+    && ["escolher('grave')", "escolher('atencao')", "escolher('pagamentos')", '<BotaoPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
     // proposta A (dono 22/12): a tabela virou lista limpa; cada linha segue com o nome, a pasta, um motivo e o valor
     && ['{nomeCaso(i)}', '{nomePasta(i.sec_nome)}', '?? i.flags[0])?.nome}', 'reais(noPeriodo(i, periodo[0], periodo[1]) ?? i.valor)'].every((t) => mesa.includes(t))
     && /<aside className="pf-gaveta"/.test(mesa) && ['aria-label="Caso anterior"', 'aria-label="Próximo caso"', 'aria-label="Fechar o caso"'].every((t) => mesa.includes(t)) && /e\.key === 'ArrowDown'/.test(mesa)
@@ -3014,6 +3028,27 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Entrada: primeiro põe o layout da conta, depois libera a tela', /if \(!uid \|\| !chegou\) return\n\s+aplicarDaConta\(uid, conta\); setProntoDe\(uid\)/.test(es) && /painelChegou = \(\) => chegouProprio && \(temProprio \|\| chegouPadrao\)/.test(mp))
   trava('Entrada: sem internet não fica presa no logo, e no celular não espera', /setTimeout\(\(\) => setProntoDe\(uid\)/.test(es) && /prontoDe === uid \|\| L\.telaDeCelular\(\)/.test(es) && (mp.match(/\(\) => \{ chegou(?:Proprio|Padrao) = true; avisar\(\) \}/g) ?? []).length === 2)
   trava('Entrada: o layout de uma pessoa não abre para outra no mesmo computador', /deOutro = donoDaEscolha\(\) !== '' && donoDaEscolha\(\) !== uid/.test(es) && /: ESTILO_PADRAO, l = telasDo/.test(es))
+}
+
+const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' : s.slice(i, s.indexOf(fim, i)) }
+// Dono 25/12 10h35: na Central o responsável é sempre outra pessoa e escolher grava de verdade; só quem criou apaga; quantas pessoas
+// quiser acompanham; e a ata pode ser feita por quem ele escolher, por voz, com fotos e documentos. Regras do banco: testar-regras-plano-responsavel.mjs
+{
+  const da = ler('src/lib/dados.ts'), re = ler('src/telas/Responsaveis.tsx'), arv = ler('src/telas/CentralArvore.tsx'), cam = ler('src/telas/CentralCaminho.tsx'), lad = ler('src/telas/CentralLado.tsx')
+  const at = ler('src/telas/Ata.tsx'), reu = ler('src/telas/Reunioes.tsx'), pa = ler('src/telas/Painel.tsx'), cr = ler('src/telas/CentralReuniao.tsx'), mo = ler('src/lib/modelo.ts')
+  trava('Central: o responsável é sempre outra pessoa, nunca quem criou', !/Eu cuido deste/.test(re + arv + cam + lad) && /if \(m\.id === item\.criador\) throw/.test(da) && /newData\.val\(\) !== newData\.parent\(\)\.child\('criador'\)\.val\(\)/.test(ler('scripts/regras.mjs')))
+  trava('Central: dá para trocar o responsável depois de escolhido', />Trocar o responsável</.test(arv) && /definirResponsavel\(/.test(re))
+  trava('Central: só quem criou o projeto apaga', /const podeApagar = [^\n]*apagaProjeto\(/.test(arv) && /export const apagaProjeto = [^\n]*criador === uid/.test(mo))
+  trava('Central: quem acompanha não é cobrado nem conta no andamento', /quemFaz\(/.test(trechoDe(da, 'export async function cobrar(', '\n}')) && /export const quemAcompanha/.test(mo))
+  trava('Ata: quem foi escolhido faz por voz, com fotos e documentos, confere e muda antes de enviar', /<FazerAta /.test(reu) && /montarAtaVoz\(/.test(at) && /accept="image\/\*"/.test(at) && /accept="application\/pdf"/.test(at) && /Tudo pode ser mudado/.test(at) && /r\.ata_de\?\.id === eu\.id/.test(reu))
+  trava('Ata: decisão só vira comando quando quem chamou a reunião manda', !/criarItem/.test(trechoDe(da, 'export async function enviarAta(', '\n}')) && /const manda = r\.criador === eu\.id/.test(at))
+  trava('Ata: erro ao guardar arquivo aparece, e só vê o botão quem consegue gravar', /setErroDoAnexo/.test(reu) && /\{dono && <input type="file"/.test(reu))
+  trava('Página principal: cartão Reuniões da Central e aviso para quem faz a ata', /comCentral \? \[\{ id: 'reunioes-central'/.test(pa) && /id: 'ata-para-fazer'/.test(pa) && /atasParaFazer\(/.test(ler('src/telas/Celular.tsx')) && /<QuemFazAta /.test(cr))
+  const conta = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/ata.ts').replace(/^import[^\n]*\n/m, '').replaceAll('export ', '')) + '\nreturn { situacaoAta, ordemDasReunioes, atasParaFazer }')())
+  const D = 864e5, x = (id, quando, mais = {}) => ({ id, assunto: 'a', quando, status: 'agendada', ...mais })
+  trava('Ata: o cartão diz certo se falta acontecer, se chegou ou se não chegou', !!conta && conta.situacaoAta(x('a', 2 * D), D).t === 'Falta acontecer' && conta.situacaoAta(x('a', D), 3 * D).t === 'Ata não chegou'
+    && conta.situacaoAta(x('a', D, { ata: { texto: 'x', decisoes: { 0: { t: 'y' } } } }), 3 * D).t === 'Uma decisão espera você' && conta.situacaoAta(x('a', D, { ata: { texto: 'x', decisoes: { 0: { t: 'y', item: 'i' } } } }), 3 * D).t === 'Ata pronta'
+    && conta.ordemDasReunioes([x('velha', 1), x('longe', 9 * D), x('perto', 5 * D), x('ontem', 2 * D)], 3 * D).map((r) => r.id).join() === 'perto,longe,ontem,velha' && conta.atasParaFazer('u', [x('a', 1, { ata_de: { id: 'u' } }), x('b', 1, { ata_de: { id: 'u' }, status: 'encerrada' })]).length === 1)
 }
 
 // Dono 25/12: no pente-fino, "Virar comando" é o chefe escrevendo: pede TUDO o que a "Mais explicação" sugeriu, item por item, com o

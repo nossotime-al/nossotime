@@ -9,13 +9,15 @@ import { diasSemNovidade, SEM_OBJETIVO, situacaoGrupo, situacaoProjeto, type Obj
 import { chaveLigada, resultadosDoObjetivo, type Resultado, type Unidade, acharUnidade } from '../lib/caminho'
 import { decisoesDeHoje, lerObjetivo, type Estado, type ProjetoG } from '../lib/gestao'
 import { useLeituras } from '../lib/leituraDado'
-import { chaveDoNumero, porDadoNoPlano, semLigacao, souEu, type Plano } from '../lib/plano'
-import type { Membro } from '../lib/modelo'
+import { chaveDoNumero, porDadoNoPlano, semLigacao, type Plano } from '../lib/plano'
+import { quemAcompanha, type Membro } from '../lib/modelo'
 import { contaMeta, fmt, fraseMeta } from './Metas'
 import { useIndicador } from './banco/dados'
 import type { ExtrasPlano } from './Gestao'
 import { noMes, simularMeta, type LeituraMeta } from '../lib/metaCentral'
 import { Barra, Cobranca, OutroPrazo } from './CentralArvore'
+import { deQuemCobrar, temQuemCuide } from '../lib/responsaveis'
+import { ProjetoAoLado } from './CentralLado'
 import { EscolherResponsavel } from './Responsaveis'
 import { PorCima, useTelaFixa } from './TelaFixa'
 import { caminho, CenaDaCentral, itemDoProjeto, piorPrimeiro, tomDoEstado, useCenaDaAba } from './inicio/CenaMetas'
@@ -120,13 +122,13 @@ function Mapa({ colunas, linhas, chave, tipo }: { colunas: Coluna[]; linhas: Lin
   )
 }
 
-function Caixa({ id, titulo, e, barra, diz, tocar, destaque, etiqueta, children }: { id: string; titulo: string; e: Estado; barra?: { feito: number; previsto: number }; diz?: string; tocar?: () => void; destaque?: boolean; etiqueta?: string; children?: ReactNode }) {
+function Caixa({ id, titulo, e, barra, diz, tocar, destaque, etiqueta, on, children }: { id: string; /** aberto ao lado */ on?: boolean; titulo: string; e: Estado; barra?: { feito: number; previsto: number }; diz?: string; tocar?: () => void; destaque?: boolean; etiqueta?: string; children?: ReactNode }) {
   const dentro = <>{etiqueta && <span className="cc-tag">{etiqueta}</span>}<b>{titulo}</b>{children}{barra && <Barra feito={barra.feito} devia={barra.previsto} e={e} />}{diz && <small>{diz}</small>}</>
-  const cl = `cc-no e-${e}${destaque ? ' raiz' : ''}`
-  return tocar ? <button type="button" data-no={id} className={cl} onClick={tocar}>{dentro}</button> : <div data-no={id} className={cl}>{dentro}</div>
+  const cl = `cc-no e-${e}${destaque ? ' raiz' : ''}${on ? ' on' : ''}`
+  return tocar ? <button type="button" data-no={id} className={cl} onClick={tocar} aria-expanded={on}>{dentro}</button> : <div data-no={id} className={cl}>{dentro}</div>
 }
 
-const linhaDoProjeto = (x: ProjetoG) => { const s = situacaoProjeto(x), d = diasSemNovidade(x); return `${s.e !== 'bom' && d > 7 ? `Parado há ${d} dias` : s.t} · ${x.i.responsavel_nome || 'sem responsável'}` }
+const linhaDoProjeto = (x: ProjetoG) => { const n = quemAcompanha(x.i).length, s = situacaoProjeto(x), d = diasSemNovidade(x); return `${s.e !== 'bom' && d > 7 ? `Parado há ${d} dias` : s.t} · ${temQuemCuide(x.i) ? x.i.responsavel_nome || 'com a equipe' : 'escolha o responsável'}${n ? ` · ${n === 1 ? 'uma pessoa acompanha' : `${n} acompanham`}` : ''}` }
 
 /** O caminho de uma meta: projetos, grupos, a meta e o número grande, com a régua do tempo embaixo (dono 23/12 23h44, "Central viva"). */
 export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular }: {
@@ -137,6 +139,9 @@ export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir,
 }) {
   const unidades = useUnidades(area)
   const [fazendo, setFazendo] = useState<ProjetoG[] | null>(null)
+  // Modelo C (dono 25/12): o projeto tocado abre ao lado do caminho; a tela inteira dele fica a um toque
+  const [lado, setLado] = useState<string | null>(null), noLado = o.ps.find((x) => x.i.id === lado)
+  const painel = noLado && <ProjetoAoLado key={noLado.i.id} x={noLado} eu={eu} membros={membros} abrir={() => abrirProjeto(noLado.i.id)} fechar={() => setLado(null)} />
   const [ligacao, setLigacao] = useState<{ p: Plano; r: Resultado } | null>(null)
   const [aviso, setAviso] = useState('')
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(''), 5000); return () => clearTimeout(t) }, [aviso])
@@ -146,21 +151,25 @@ export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir,
       {fazendo && <Fazer ps={fazendo} projs={projs} eu={eu} membros={membros} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
   </>
   if (cena) return <>
-    <CenaDaCentral vista={cena} chave={'meta|' + o.p.id} agir={(i) => (i.k === o.p.id ? mudar() : abrirProjeto(i.k))} vazio="Nenhum projeto aqui."
+    <CenaDaCentral vista={cena} chave={'meta|' + o.p.id} agir={(i) => (i.k === o.p.id ? mudar() : setLado(i.k))} vazio="Nenhum projeto aqui."
       itens={[...(sem ? [] : [{ k: o.p.id, nome: m.de === 'projetos' || m.de === 'obra' ? 'Feito até hoje' : `${m.curto}, hoje`, valor: m.hoje, detalhe: `${m.alvo}, ${m.quando}`, tom: tomDoEstado(m.e), seta: '' as const, acao: m.de === 'obra' ? 'Mudar a obra' : 'Mudar a meta', lido: caminho({ o, m }) }]), ...o.ps.map((x) => itemDoProjeto(x, false)).sort(piorPrimeiro)]}
-      extra={(i) => { const x = o.ps.find((y) => y.i.id === i.k); return x ? <button type="button" className="ini-bt" onClick={() => { setAviso(''); setFazendo([x]) }}>{x.i.responsavel_nome ? 'Cobrar' : 'Escolher quem cuida'}</button> : null }}>
+      extra={(i) => { const x = o.ps.find((y) => y.i.id === i.k); return x ? <button type="button" className="ini-bt" onClick={() => { setAviso(''); setFazendo([x]) }}>{temQuemCuide(x.i) ? 'Cobrar' : 'Escolher o responsável'}</button> : null }}>
       {aviso && <span role="status">{aviso}</span>}
       {ds.length > 0 && <button type="button" onClick={() => { setAviso(''); setFazendo(ds.map((d) => d.x)) }}>Fazer andar agora</button>}
       <button type="button" onClick={montar}>{o.ps.length ? 'Mais projetos e reuniões' : 'O que vamos fazer?'}</button>
       {!sem && <button type="button" onClick={abrirObjetivo}>Sobre a meta</button>}
       <button type="button" onClick={verTudo}>Ver o caminho e simular</button>
     </CenaDaCentral>
+    {painel && <PorCima><div className="cl-veu gs" onClick={(e) => { if (e.target === e.currentTarget) setLado(null) }}>{painel}</div></PorCima>}
     {janelas}
   </>
   return (
     <div className="cc gv-dentro">
       {volta}
-      <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} ir={ir} abrirLigacao={setLigacao} abrirProjeto={abrirProjeto} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} />
+      {noLado ? <div className="cc-junto"><div className="cc-esq">
+        <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} ir={ir} abrirLigacao={setLigacao} abrirProjeto={(id) => setLado(id === lado ? null : id)} lado={noLado?.i.id} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} />
+      </div>{painel}</div> :
+      <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} ir={ir} abrirLigacao={setLigacao} abrirProjeto={(id) => setLado(id === lado ? null : id)} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} />}
       {janelas}
     </div>
   )
@@ -185,7 +194,7 @@ function TemLigacao({ p, r, ir, fechar }: { p: Plano; r: Resultado; ir: (h: stri
 /* ------------------------------------------------------------------ do projeto até o número grande */
 /** Grossura da fita: a do que mais atrasa é a mais grossa, e se vê de longe onde a meta trava. */
 const grossura = (e: Estado, atraso: number) => (e === 'bom' ? 5 : e === 'reg' ? 7 : Math.min(16, 9 + atraso / 12))
-function PeloObjetivo({ o, m, rs, unidades, extras, ir, abrirLigacao, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular, agir, aviso }: { o: Objetivo; m: LeituraMeta; rs: Resultado[]; unidades: Unidade[]; extras: ExtrasPlano; ir: (h: string) => void; /** pista: a pessoa diz se tem ligação */ abrirLigacao: (l: { p: Plano; r: Resultado }) => void; abrirProjeto: (id: string) => void; abrirObjetivo: () => void; irLista: () => void; montar: () => void; mudar: () => void; aoSimular: (t: string | null) => void; agir: (ps: ProjetoG[]) => void; aviso: string }) {
+function PeloObjetivo({ lado, o, m, rs, unidades, extras, ir, abrirLigacao, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular, agir, aviso }: { o: Objetivo; m: LeituraMeta; rs: Resultado[]; unidades: Unidade[]; extras: ExtrasPlano; ir: (h: string) => void; /** pista: a pessoa diz se tem ligação */ abrirLigacao: (l: { p: Plano; r: Resultado }) => void; abrirProjeto: (id: string) => void; abrirObjetivo: () => void; irLista: () => void; montar: () => void; mudar: () => void; aoSimular: (t: string | null) => void; agir: (ps: ProjetoG[]) => void; aviso: string; /** o projeto aberto ao lado: o caminho fica só com os projetos e a meta */ lado?: string }) {
   const sem = o.p.id === SEM_OBJETIVO, l = lerObjetivo(o.ps)
   const [simula, setSimula] = useState(false)
   const ds = decisoesDeHoje(o.ps).slice(0, 2), ids = ds.map((d) => d.x.i.id)
@@ -202,8 +211,8 @@ function PeloObjetivo({ o, m, rs, unidades, extras, ir, abrirLigacao, abrirProje
   const prog = o.programas.map((g, k) => ({ g, id: 'g' + k, s: situacaoGrupo(g.ps), l: lerObjetivo(g.ps) }))
   // dentro de cada grupo o mais atrasado vem primeiro; a ordem dos grupos se mantém, para as fitas não se cruzarem
   const ps = prog.flatMap(({ g, id }) => [...g.ps].sort((a, b) => grave(a) - grave(b)).map((x) => ({ x, g: id })))
-  for (const { x, g } of ps) linhas.push({ de: x.i.id, para: g, e: cor(x), g: grossura(cor(x), x.l.atraso ?? 0) })
-  for (const p of prog) if (!sem) { const e = corDe(p.g.ps, p.s.e); linhas.push({ de: p.id, para: 'obj', e, g: grossura(e, Math.max(0, ...p.g.ps.map((x) => x.l.atraso ?? 0))) }) }
+  for (const { x, g } of ps) linhas.push({ de: x.i.id, para: lado ? 'obj' : g, e: cor(x), g: grossura(cor(x), x.l.atraso ?? 0) })
+  for (const p of prog) if (!sem && !lado) { const e = corDe(p.g.ps, p.s.e); linhas.push({ de: p.id, para: 'obj', e, g: grossura(e, Math.max(0, ...p.g.ps.map((x) => x.l.atraso ?? 0))) }) }
   const res: No[] = []
   const por = (id: string, e: Estado, no: ReactNode, pista = false) => { res.push({ id, no }); linhas.push({ de: 'obj', para: id, e, pista }) }
   const vistas = new Set<string>()
@@ -221,20 +230,20 @@ function PeloObjetivo({ o, m, rs, unidades, extras, ir, abrirLigacao, abrirProje
   const eMeta: Estado = simula ? (sim.folga >= 0 ? 'bom' : 'reg') : m.e
   const colunas: Coluna[] = [
     { nome: 'Projetos', resto: irLista, nos: !ps.length ? [{ id: 'np', no: <button type="button" className="cc-no vazia" onClick={montar}><b>O que vamos fazer?</b><small>Aprove projetos sugeridos ou monte o seu, com quem cuida e as reuniões.</small></button> }]
-      : ps.map(({ x }) => { const e = cor(x); return { id: x.i.id, no: <Caixa id={x.i.id} titulo={x.i.titulo} e={e} barra={x.l} diz={simula && ids.includes(x.i.id) ? `De volta ao combinado · ${x.i.responsavel_nome || 'sem responsável'}` : linhaDoProjeto(x)} tocar={() => abrirProjeto(x.i.id)} /> } }) },
-    ...(ps.length ? [{ nome: sem ? 'Tipo' : 'Grupos', resto: irLista, nos: prog.map(({ g, id, s: sg, l: lg }) => ({ id, no: <Caixa id={id} titulo={g.nome} e={corDe(g.ps, sg.e)} barra={lg} diz={`${g.ps.length} ${g.ps.length === 1 ? 'projeto' : 'projetos'}`} /> })) }] : []),
-    ...(sem ? [] : [{ nome: 'Meta', nos: [{ id: 'obj', no: <Caixa id="obj" titulo={o.p.objetivo} e={eMeta} barra={o.ps.length ? l : undefined} diz={!o.ps.length ? 'Ainda sem projetos' : simula ? sim.diz : `${o.ps.length} ${o.ps.length === 1 ? 'projeto' : 'projetos'}, ${m.quando}`} tocar={abrirObjetivo} /> }] },
-      { nome: 'O número', resto: abrirObjetivo, nos: [
-        { id: 'num', no: <button type="button" data-no="num" className="gv-num" onClick={mudar} title="Ver e mudar a meta"><small>{m.de === 'projetos' || m.de === 'obra' ? 'Feito até hoje' : `${m.curto}, hoje`}</small><strong className={'t' + Math.min(9, m.hoje.length)}>{m.hoje}</strong><em>{m.alvo.charAt(0).toUpperCase() + m.alvo.slice(1)}</em></button> }, ...res.slice(0, 2)] }]),
+      : ps.map(({ x }) => { const e = cor(x); return { id: x.i.id, no: <Caixa id={x.i.id} titulo={x.i.titulo} e={e} barra={x.l} diz={simula && ids.includes(x.i.id) ? `De volta ao combinado · ${x.i.responsavel_nome || 'sem responsável'}` : linhaDoProjeto(x)} on={lado ? lado === x.i.id : undefined} tocar={() => abrirProjeto(x.i.id)} /> } }) },
+    ...(ps.length && !lado ? [{ nome: sem ? 'Tipo' : 'Grupos', resto: irLista, nos: prog.map(({ g, id, s: sg, l: lg }) => ({ id, no: <Caixa id={id} titulo={g.nome} etiqueta="Grupo de projetos" e={corDe(g.ps, sg.e)} barra={lg} diz={`${g.ps.length} ${g.ps.length === 1 ? 'projeto' : 'projetos'}`} /> })) }] : []),
+    ...(sem ? [] : [{ nome: 'Meta', nos: [{ id: 'obj', no: <Caixa id="obj" titulo={o.p.objetivo} etiqueta={o.p.coordena ? `A meta · ${o.p.coordena.nome} coordena` : 'A meta'} e={eMeta} barra={o.ps.length ? l : undefined} diz={!o.ps.length ? 'Ainda sem projetos' : simula ? sim.diz : `${o.ps.length} ${o.ps.length === 1 ? 'projeto' : 'projetos'}, ${m.quando}`} tocar={abrirObjetivo} /> }] },
+      ...(lado ? [] : [{ nome: 'O número', resto: abrirObjetivo, nos: [
+        { id: 'num', no: <button type="button" data-no="num" className="gv-num" onClick={mudar} title="Ver e mudar a meta"><small>{m.de === 'projetos' || m.de === 'obra' ? 'Feito até hoje' : `${m.curto}, hoje`}</small><strong className={'t' + Math.min(9, m.hoje.length)}>{m.hoje}</strong><em>{m.alvo.charAt(0).toUpperCase() + m.alvo.slice(1)}</em></button> }, ...res.slice(0, 2)] }])]),
   ]
-  if (!sem) linhas.push({ de: 'obj', para: 'num', e: eMeta, g: grossura(eMeta, m.chega ? (m.chega - m.prazo) / 864e5 : 0) + 2 })
+  if (!sem && !lado) linhas.push({ de: 'obj', para: 'num', e: eMeta, g: grossura(eMeta, m.chega ? (m.chega - m.prazo) / 864e5 : 0) + 2 })
   const fazer = (d: (typeof ds)[number]) => (semGente(d.x) ? `escolher quem cuida de ${d.x.i.titulo}` : d.acao === 'simular' ? `rever o prazo de ${d.x.i.titulo}` : `cobrar ${d.x.i.titulo}`)
   const frase = ds.map(fazer).join(' e ')
   const tit = simula ? sim.diz : aviso || (!o.ps.length ? 'Primeiro a meta. Agora, quem faz ela acontecer.' : !ds.length ? 'Nada a cobrar aqui hoje' : daParaSimular ? (sim.folga >= 0 && m.e !== 'bom' ? (ds.length === 1 ? 'Uma ação traz a meta de volta para o prazo' : 'Duas ações trazem a meta de volta para o prazo') : (ds.length === 1 ? 'Uma ação adianta a meta' : 'Duas ações adiantam a meta')) : 'O que mais segura hoje')
   const diz = simula ? 'É uma simulação: vale se eles voltarem ao ritmo combinado. Nada muda antes de você confirmar.' : !o.ps.length ? 'Escolha os projetos, os responsáveis e os dias das reuniões.' : !ds.length ? 'Todos os projetos seguem no ritmo.' : `${frase.charAt(0).toUpperCase()}${frase.slice(1)}.`
   return (
     <>
-      <Mapa colunas={colunas} linhas={linhas} chave={o.p.id + ps.length + res.length} tipo={sem ? 'c2' : ps.length ? 'c4' : 'c3'} />
+      <Mapa colunas={colunas} linhas={linhas} chave={o.p.id + ps.length + res.length} tipo={lado ? 'c2 cc-curto' : sem ? 'c2' : ps.length ? 'c4' : 'c3'} />
       {!sem && <Regua m={m} chega={simula ? sim.chega : m.chega} e={eMeta} />}
       <div className="gv-pe">
         <div className="gv-sug" role={aviso || simula ? 'status' : undefined}><b>{tit}</b><small>{diz}</small></div>
@@ -260,11 +269,11 @@ function Regua({ m, chega, e }: { m: LeituraMeta; chega: number | null; e: Estad
 export const Bandeira = () => <svg className="gv-band" viewBox="0 0 30 48" aria-hidden="true"><path d="M3 47V2h25l-7 9 7 9H3" /></svg>
 
 /* ------------------------------------------------------------------ fazer o que foi sugerido: uma coisa por vez, tudo já escrito */
-const semGente = (x: ProjetoG) => !Object.keys(x.i.participantes ?? {}).some((id) => id !== souEu())
+const semGente = (x: ProjetoG) => !temQuemCuide(x.i)
 function Fazer({ ps, projs, eu, membros, fechar }: { ps: ProjetoG[]; projs: ProjetoG[]; eu: Membro; membros: Membro[]; fechar: (aviso?: string) => void }) {
   const [k, setK] = useState(0), [feitos, setFeitos] = useState<string[]>([])
   const x = ps[k]
-  const outros = Object.entries(x.i.participantes ?? {}).filter(([id]) => id !== eu.id).map(([, p]) => p.nome)
+  const outros = deQuemCobrar(x.i, eu.id)
   // a decisão fica presa ao projeto: depois de cobrar, a lista muda e não pode trocar o formulário no meio
   const [acoes] = useState(() => new Map(decisoesDeHoje(ps).map((d) => [d.x.i.id, d.acao])))
   const seguir = (t?: string) => { const f = t ? [...feitos, t] : feitos; setFeitos(f); if (k + 1 < ps.length) setK(k + 1); else fechar(f.join(' ') || undefined) }
@@ -272,7 +281,7 @@ function Fazer({ ps, projs, eu, membros, fechar }: { ps: ProjetoG[]; projs: Proj
     <JanelaCentral titulo={x.i.titulo} fechar={() => fechar(feitos.join(' ') || undefined)}>
       <div className="cc-fazer" key={x.i.id}>
         <p className="gs-mut">{ps.length > 1 ? `${k + 1} de ${ps.length} · ` : ''}{x.l.feito}% feito, devia estar em {x.l.previsto}% · {x.i.responsavel_nome || 'sem responsável'}</p>
-        {!outros.length ? <EscolherResponsavel item={x.i} eu={eu} membros={membros} fechar={seguir} />
+        {semGente(x) || !outros.length ? <EscolherResponsavel item={x.i} eu={eu} membros={membros} fechar={seguir} />
           : acoes.get(x.i.id) === 'simular' ? <OutroPrazo x={x} irmaos={projs.filter((y) => y.plano.id === x.plano.id)} eu={eu} fechar={seguir} />
           : <Cobranca x={x} eu={eu} para={outros} fechar={seguir} />}
       </div>
