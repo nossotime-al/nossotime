@@ -1,3 +1,4 @@
+import { acharPessoas } from '../lib/achaPessoa'
 import { useEffect, useRef, useState } from 'react'
 import { enviarAnexoChat, enviarMensagem, escutarConversas, escutarMensagens, escutarPessoasDe, marcarLida, type Conversa as ConversaT, type Msg, type SecretarioInst } from '../lib/dados'
 import { assinatura, chefeMaior, ehNucleo, nomeTipo, par, podeIniciarChat, quando, type Membro } from '../lib/modelo'
@@ -45,9 +46,8 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
   // B2-11 a B2-14: sem lista; digita nome, sobrenome ou @usuário e só aparece quem você pode chamar
   const b = semAcento(busca.trim().replace(/^@/, ''))
   const candidatos: (Membro & { org?: string; org_nome?: string })[] = [...membros.filter((m) => m.ativo && !m.dono), ...(gabinete ? pessoas : [])]
-  const achados = b.length < 2 ? [] : candidatos.filter((m) => m.id !== eu.id && podeIniciarChat(eu, m)
-    && [m.nome, m.usuario ?? '', m.setor_nome ?? '', m.org_nome ?? ''].some((t) => semAcento(t).includes(b)))
-    .sort((x, y) => Number(on(y.id)) - Number(on(x.id)) || (x.nome ?? '').localeCompare(y.nome ?? '', 'pt-BR')).slice(0, 12)
+  const achados = b.length < 2 ? [] : acharPessoas(candidatos.filter((m) => m.id !== eu.id && podeIniciarChat(eu, m)), busca, (m) => [m.setor_nome ?? '', m.org_nome ?? ''])
+    .sort((x, y) => Number(on(y.id)) - Number(on(x.id)) || (x.nome ?? '').localeCompare(y.nome ?? '', 'pt-BR')).slice(0, 60)
   const secretarios = candidatos.filter((m) => m.tipo === 'secretario' && m.id !== eu.id && podeIniciarChat(eu, m)), onlineTodos = new Set(candidatos.filter((m) => on(m.id)).map((m) => m.id))
   // quem não é do gabinete não vê a lista de pessoas (B2-11): em volta, só com quem já conversou
   const emVolta = gabinete ? secretarios : [...new Map(todas.map((c) => [c.outro, candidatos.find((m) => m.id === c.outro)])).values()].filter((m): m is Membro => Boolean(m))

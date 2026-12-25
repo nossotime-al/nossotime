@@ -26,7 +26,7 @@ export function temQuemCuide(i: Item): boolean {
 }
 /** De quem se cobra: quem trabalha no projeto, menos quem cobra. Quem só acompanha não é cobrado. */
 export const deQuemCobrar = (i: Item, eu: string) => quemFaz(i).filter(([id]) => id !== eu).map(([, p]) => p.nome)
-export const rotuloPessoa = (m: Pessoa) => `${m.nome} (${m.org_nome || m.setor_nome || nomeTipo(m.tipo)})`
+export const ondeTrabalha = (m: Pessoa) => m.org_nome || m.setor_nome || nomeTipo(m.tipo)
 
 const COMUNS = new Set(['diretoria', 'diretor', 'diretora', 'secretaria', 'coordenacao', 'coordenadoria', 'gerencia', 'departamento', 'setor', 'nucleo', 'equipe', 'municipal', 'estadual', 'geral', 'para', 'com', 'das', 'dos'])
 const palavras = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !COMUNS.has(w))

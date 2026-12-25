@@ -4,6 +4,7 @@
  * Desenho A, escolhido pelo dono (14/12): cartão de ausência em Ajustes; marcar e mudar abrem uma folha de baixo.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { acharPessoas } from '../lib/achaPessoa'
 import { Icone } from '../icones'
 import { ATALHOS, diasFerias, erroFerias, fimDia, inicioDia, isoDia, rotuloDias, situacao, somarDias, type Ferias } from '../lib/ferias'
 import { encerrarFerias, escutarFerias, escutarMembros, salvarFerias } from '../lib/dados'
@@ -26,7 +27,6 @@ const curto = (t: number) => new Date(t).toLocaleDateString('pt-BR', { timeZone:
 const comSemana = (t: number) => new Date(t).toLocaleDateString('pt-BR', { timeZone: FUSO, weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '')
 const iniciais = (n: string) => n.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase()
 const primeiro = (n: string) => n.trim().split(/\s+/)[0] || n
-const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 /** O que está sendo montado: primeiro dia, último dia e quem fica no lugar. */
 function useMontar(p: PFerias) {
@@ -55,10 +55,10 @@ function Av({ nome, g }: { nome: string; g?: boolean }) { return <span className
 function QuemFica({ p, m, linhas = 5 }: { p: PFerias; m: M; linhas?: number }) {
   const [busca, setBusca] = useState('')
   const id = useId()
-  const b = semAcento(busca.trim())
+  const b = busca.trim()
   const ordem = useMemo(() => [...p.equipe].sort((x, y) => Number(y.setor === p.eu.setor) - Number(x.setor === p.eu.setor) || x.nome.localeCompare(y.nome, 'pt-BR')), [p.equipe, p.eu.setor])
-  const lista = (b.length >= 2 ? ordem.filter((x) => semAcento(`${x.nome} ${x.cargo} ${x.setor ?? ''}`).includes(b)) : ordem.slice(0, linhas))
-  const mostrar = m.pessoa && !lista.some((x) => x.id === m.pessoa!.id) ? [m.pessoa, ...lista.slice(0, linhas - 1)] : lista.slice(0, b ? 8 : linhas)
+  const lista = (b.length >= 2 ? acharPessoas(ordem, busca, (x) => [x.cargo, x.setor ?? '']) : ordem.slice(0, linhas))
+  const mostrar = m.pessoa && !lista.some((x) => x.id === m.pessoa!.id) ? [m.pessoa, ...lista.slice(0, linhas - 1)] : lista.slice(0, b ? 60 : linhas)
   return (
     <div className="fe-quem">
       <label className="fe-busca" htmlFor={id}><Icone n="busca" t={18} /><input id={id} type="search" placeholder="Buscar pelo nome ou setor" value={busca} onChange={(e) => setBusca(e.target.value)} autoComplete="off" /></label>

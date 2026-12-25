@@ -1,3 +1,4 @@
+import { semAcento } from '../lib/achaPessoa'
 import { useState } from 'react'
 import { useOrbita } from './fone/Orbita'
 import { VigiarNoCartao } from './NaCentral'
@@ -38,9 +39,9 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
   const comCentral = temCentral(eu), filtros = comCentral ? FILTROS_CENTRAL : FILTROS
   const pedido = comCentral && (filtro === 'monitoramento' || filtro === 'obras') ? 'monitorados' : filtro
   const f = filtros.some((x) => x.f === pedido) ? pedido : 'abertos'
-  const b = busca.trim().toLowerCase()
+  const b = semAcento(busca.trim())
   const passaBusca = (i: Item, filtroDe: string) => {
-    if (b && !(`${i.titulo} ${i.descricao ?? ''} ${i.criador_nome} ${Object.values(i.participantes ?? {}).map((p) => p.nome).join(' ')}`.toLowerCase().includes(b))) return false
+    if (b && !semAcento(`${i.titulo} ${i.descricao ?? ''} ${i.criador_nome} ${Object.values(i.participantes ?? {}).map((p) => p.nome).join(' ')}`).includes(b)) return false
     if (filtroDe === 'monitorados') return monitorado(i) && !fechado(i)
     // os encerrados continuam todos na lista de fechados, para achar de novo
     if (comCentral && monitorado(i) && filtroDe !== 'fechados') return false

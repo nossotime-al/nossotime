@@ -298,6 +298,6 @@ html:root .apx.apx { background-color: var(--apx-bg) }
 @media (max-width: 760px) {
   .apx-env, .apx-env-reu { grid-template-columns: minmax(0, 1fr) }
   .apx-env-ed { grid-template-columns: auto minmax(0, 1fr) auto }
-  .apx-env-ed select, .apx-env-ed input[type=datetime-local] { grid-column: 2 / 4 }
+  .apx-env-ed .bp, .apx-env-ed input[type=datetime-local] { grid-column: 2 / 4 }
   .apx-env-ed .apx-ed-x { grid-column: 3; grid-row: 1 }
 }

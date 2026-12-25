@@ -2587,7 +2587,13 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const ap = await import(raiz + 'src/lib/achaPessoa.ts').catch(() => null)
   const js = { nome: 'João da Silva Saldanha', usuario: 'joaos' }
   trava('Criar: a pessoa é achada por nome e sobrenome juntos, usuário ou e-mail', Boolean(ap) && ['joao saldanha', 'Saldanha João', 'joao, saldanha', 'joaos', '@joao'].every((b) => ap.achaPessoa(js, b))
-    && !ap.achaPessoa(js, 'joao pereira') && !ap.achaPessoa(js, '@saldanha') && !ap.achaPessoa(js, 'j') && /quemTemEmail\(busca\)/.test(ui) && /Nome e sobrenome, usuário ou e-mail/.test(ui))
+    && !ap.achaPessoa(js, 'joao pereira') && ap.achaPessoa(js, '@saldanha') && !ap.achaPessoa(js, 'j') && /quemTemEmail\(busca\)/.test(ui) && /Nome e sobrenome, usuário ou e-mail/.test(ui))
+  // dono 25/12 11h33: "ele não vai se apegar a caracteres. Tudo que for Paulão vai aparecer lá"; "fácil a busca para marcar alguém em tudo".
+  const gente = [{ nome: 'José Paulão' }, { nome: 'Maria Paulao' }, { nome: 'José Pantaleão' }, { nome: 'Luiz Souza', usuario: 'luiz.s' }, { nome: "Ana D'Ávila" }], ac = (b) => ap?.acharPessoas(gente, b).map((m) => m.nome.split(' ')[0]).join()
+  trava('Busca de pessoa: com ou sem acento, qualquer parte do nome, junto ou separado, e aparecem todos', ac('paulao') === 'José,Maria' && ac('Paulão') === 'José,Maria' && ac('PAULÃO') === 'José,Maria' && ac('jose') === 'José,José' && ac('pantaleao') === 'José' && ac('taleão') === 'José'
+    && ac('josepaulao') === 'José' && ac('luis sousa') === 'Luiz' && ac('davila') === 'Ana' && ac('') === 'José,Maria,José,Luiz,Ana' && ac('xpto') === '')
+  const comPessoa = ['Responsaveis', 'Ata', 'CentralRelatorios', 'CentralReuniao', 'Apresentacao'].map((t) => ler(`src/telas/${t}.tsx`))
+  trava('Busca de pessoa: a mesma em todo lugar que marca alguém (projeto, meta, ata, decisão, relatório, chat, férias, equipe)', comPessoa.every((t) => /<BuscaPessoa /.test(t) && !/<option key=\{m\.id\}/.test(t)) && ['Chat', 'Ferias', 'EquipeOnline'].every((t) => /acharPessoas\(/.test(ler(`src/telas/${t}.tsx`))) && /acharPessoas\(/.test(ui) && /acharPessoas\(/.test(ler('src/lib/arroba.ts')))
   const cb = await import(raiz + 'src/lib/caber.ts').catch(() => null)
   const cabeEm = (alt) => (z, a) => 300 * z - a * 60 <= alt
   trava('Cartões do painel: encolhem até caber, só depois tiram detalhe, e rolam em vez de cortar', Boolean(cb) && cb.menorAperto(1, true, cabeEm(400)).z === 1 && cb.menorAperto(1, true, cabeEm(260)).aperto === 0

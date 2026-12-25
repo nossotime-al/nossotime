@@ -37,7 +37,6 @@
 .e-bom { color: var(--ok) } .e-reg { color: var(--ouro) } .e-pes { color: var(--alerta) }
 
 /* proposta */
-.rp-sel { width: 100%; min-height: 46px; border: 1px solid var(--linha); border-radius: 12px; background: var(--campo); color: var(--texto); font: inherit; font-size: 15px; font-weight: 500; padding: 8px 12px; margin: 0; text-overflow: ellipsis }
 .pl-quem { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); gap: 8px 18px; align-items: center; border-top: 1px solid var(--linha); padding: 12px 0 } .pl-quem > div { display: grid; gap: 3px; min-width: 0 } .pl-quem b { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere }
 .pl-todos { justify-self: start }
 @container gs (max-width: 680px) { .pl-quem { grid-template-columns: minmax(0, 1fr) } .pl-todos { justify-self: stretch } .pl-acoes { flex-wrap: wrap } .pl-acoes > button { flex: 1 1 100%; min-height: 48px; white-space: normal } }

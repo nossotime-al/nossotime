@@ -1,3 +1,4 @@
+import { BuscaPessoa } from './BuscaPessoa'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { onValue, push, ref, remove, set } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
@@ -264,10 +265,7 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
               <input aria-label={`Técnico da ação ${i + 1}`} placeholder="Técnico ou cargo" value={e.tecnico} onChange={(ev) => mudaItem(i, { tecnico: ev.target.value })} />
             </div>
             {eu && (
-              <select aria-label={'Para quem vai: ' + e.acao} value={e.para} disabled={!e.vai} onChange={(ev) => mudaItem(i, { para: ev.target.value })}>
-                <option value="">Escolha quem recebe…</option>
-                {possiveis.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
-              </select>
+              <BuscaPessoa pessoas={possiveis.map((m) => ({ id: m.id, nome: m.nome, usuario: m.usuario, sub: m.setor_nome }))} valor={e.para} escolher={(id) => mudaItem(i, { para: id })} rotulo={'Para quem vai: ' + e.acao} vazio="Escolha quem recebe" limpar={e.para ? 'Tirar a pessoa' : undefined} trava={!e.vai} />
             )}
             <input type="datetime-local" aria-label={`Prazo da ação ${i + 1}`} value={e.prazo} disabled={!e.vai} onChange={(ev) => mudaItem(i, { prazo: ev.target.value })} />
             <button type="button" className="apx-ed-x" aria-label={'Apagar a ação: ' + e.acao} title="Apagar" onClick={() => setItens(itens.filter((_, k) => k !== i))}><Icone n="lixo" t={16} /></button>

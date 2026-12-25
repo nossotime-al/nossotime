@@ -12,7 +12,7 @@ import { FotoOu } from './lib/fotoPerfil'
 import { seloFerias, type Ferias } from './lib/ferias'
 import { traduzirErro } from './lib/firebase'
 import { contaEtapas } from './lib/etapas'
-import { achaPessoa, semAcento } from './lib/achaPessoa'
+import { acharPessoas, semAcento } from './lib/achaPessoa'
 import { buscaDoArroba, marcadosNoTexto, partesComArroba, sugestoesDoArroba, textoDoArroba } from './lib/arroba'
 import { andamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
 
@@ -172,7 +172,7 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, ferias, so
   }, [busca])
   const alterna = (id: string) => mudar(escolhidos.includes(id) ? escolhidos.filter((x) => x !== id) : [...escolhidos, id])
   const doEmail = porEmail ? membros.filter((m) => m.id === porEmail && !escolhidos.includes(m.id)) : []
-  const achados = doEmail.length ? doEmail : b.length < 2 || busca.includes('@') && !busca.trim().startsWith('@') ? [] : membros.filter((m) => !escolhidos.includes(m.id) && achaPessoa(m, busca, [(m as Membro & { org_nome?: string }).org_nome ?? '', cargo(m)])).slice(0, 8)
+  const achados = doEmail.length ? doEmail : b.length < 2 || busca.includes('@') && !busca.trim().startsWith('@') ? [] : acharPessoas(membros.filter((m) => !escolhidos.includes(m.id)), busca, (m) => [(m as Membro & { org_nome?: string }).org_nome ?? '', cargo(m)]).slice(0, 60)
   const setores = soUma || b.length < 2 ? [] : [...new Set(membros.filter((m) => m.tipo === 'setor' && semAcento(m.setor_nome ?? '').includes(b)).map((m) => m.setor_nome ?? ''))].slice(0, 3)
   const escolher = (ids: string[]) => { mudar(soUma ? ids.slice(0, 1) : [...new Set([...escolhidos, ...ids])]); setBusca('') }
   const sel = escolhidos.map((id) => membros.find((m) => m.id === id)).filter(Boolean) as Membro[]

@@ -32,7 +32,7 @@
 .fe-busca { display:flex; align-items:center; gap:8px; padding:0 12px; min-height:46px; border-radius:14px; border:1px solid var(--linha); background:var(--cartao); color:var(--suave) }
 .fe-busca:focus-within { border-color:var(--acento); box-shadow:0 0 0 3px color-mix(in srgb, var(--acento) 16%, transparent) }
 .fe-busca input { flex:1; min-width:0; border:0; background:transparent; outline:none; box-shadow:none; padding:0; min-height:44px; color:var(--texto); font-size:15px }
-.fe-pessoas { display:grid; gap:6px }
+.fe-pessoas { display:grid; gap:6px; max-height:520px; overflow:auto; overscroll-behavior:contain }
 .fe-pessoa { display:flex; align-items:center; gap:12px; width:100%; text-align:left; min-height:60px; padding:8px 12px; border-radius:14px; border:1px solid var(--linha); background:var(--cartao); color:var(--texto) }
 .fe-pessoa > span { flex:1; min-width:0; display:grid } .fe-pessoa b { font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .fe-pessoa small { color:var(--suave); font-size:12.5px }
 .fe-pessoa > i { width:22px; height:22px; flex:none; border-radius:50%; border:2px solid var(--linha); transition:all .18s }
