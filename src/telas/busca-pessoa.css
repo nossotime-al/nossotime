@@ -1,0 +1,13 @@
+/* Campo de escolher pessoa digitando (25/12). A lista abre por cima de tudo, no lugar do campo. */
+.bp { min-width: 0 }
+.bp .bp-campo.bp-campo { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--linha); border-radius: 12px; background: var(--campo, var(--chip)); color: var(--texto); font: inherit; font-size: 15px; font-weight: 500; padding: 8px 12px; margin: 0; text-overflow: ellipsis }
+.bp .bp-campo::placeholder { color: var(--suave); opacity: 1 }
+.bp-lista { position: fixed; inset: auto; box-sizing: border-box; margin: 0; padding: 4px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--linha); border-radius: 12px; background: linear-gradient(var(--cartao), var(--cartao)), var(--fundo); color: var(--texto); box-shadow: 0 14px 34px color-mix(in srgb, var(--fundo) 70%, transparent); z-index: 90 }
+.bp-lista > button { display: grid; gap: 1px; width: 100%; min-height: 44px; grid-template-columns: minmax(0, 1fr); align-content: center; justify-content: stretch; justify-items: start; text-align: left; padding: 7px 10px; margin: 0; border: 0; border-radius: 9px; box-shadow: none; background: none; color: var(--texto); font: inherit; font-size: 15px; cursor: pointer }
+.bp-lista > button:hover, .bp-lista > button[aria-selected=true] { background: var(--chip) }
+.bp-lista b { font-weight: 600; overflow-wrap: anywhere } .bp-lista small { font-size: 12.5px; font-weight: 400; color: var(--suave) } .bp-lista p { margin: 0; padding: 10px; font-size: 14px; font-weight: 400; color: var(--suave) }
+@media (pointer: coarse) { .bp .bp-campo.bp-campo { font-size: 16px } }
+/* na apresentação e na ata, com as cores e o lugar de cada uma */
+.apx-env .bp .bp-campo.bp-campo { background: var(--apx-bg); color: var(--apx-ink); border-color: var(--apx-pb); border-radius: 10px } .apx-env .bp-campo:disabled { opacity: .4 }
+.apx-env .bp-lista { background: var(--apx-bg); color: var(--apx-ink); border-color: var(--apx-pb) } .apx-env .bp-lista > button { color: var(--apx-ink) } .apx-env .bp-lista > button:hover, .apx-env .bp-lista > button[aria-selected=true] { background: color-mix(in srgb, var(--apx-ink) 12%, transparent) }
+@media (max-width: 420px) { .nta-dec > div > .bp { grid-column: 1 / -1 } }

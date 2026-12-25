@@ -2,7 +2,7 @@
  * Marcar pessoa pelo @ (dono 23/12: "não está marcando o @ nem o nome José Paulão"). A lista fechava no primeiro acento ou espaço e
  * escondia quem não tem @usuário (os chefes de pasta não têm). Agora vale o @usuário ou o nome, com acento e sobrenome.
  */
-import { achaPessoa, semAcento } from './achaPessoa'
+import { acharPessoas, semAcento } from './achaPessoa'
 type P = { id: string; nome: string; usuario?: string }
 
 /** O que está sendo digitado depois do último @, até o cursor. Aceita acento e até três sobrenomes. */
@@ -11,9 +11,10 @@ export function buscaDoArroba(antes: string): string | null {
   return m ? m[1] : null
 }
 /** Quem aparece na lista: pelo começo do @usuário ou de qualquer parte do nome. */
-export const sugestoesDoArroba = <T extends P>(busca: string, pessoas: T[], n = 5): T[] => {
+export const sugestoesDoArroba = <T extends P>(busca: string, pessoas: T[], n = 40): T[] => {
   const b = semAcento(busca)
-  return pessoas.filter((m) => !b || semAcento(m.usuario ?? '').startsWith(b) || (b.length < 2 ? semAcento(m.nome).split(/\s+/).some((p) => p.startsWith(b)) : achaPessoa(m, busca))).slice(0, n)
+  const nomes = acharPessoas(pessoas, busca)
+  return [...nomes, ...pessoas.filter((m) => b && m.usuario && semAcento(m.usuario).startsWith(b) && !nomes.includes(m))].slice(0, n)
 }
 const nomeLimpo = (t: string) => semAcento(t).trim().replace(/\s+/g, ' ')
 /** O que entra no texto quando a pessoa é escolhida: o @usuário; sem ele, o nome inteiro. */

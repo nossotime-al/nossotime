@@ -4,7 +4,8 @@ import { definirResponsaveis, escutarPessoasDe, escutarSecretarias, type Secreta
 import { listaCartoes } from '../lib/etapas'
 import { ORG } from '../lib/firebase'
 import { euTopo, responsaveisDe, type Item, type Membro } from '../lib/modelo'
-import { daMesmaPasta, listaNomes, quemPodeCuidar, rotuloPessoa, sugerirPessoa, temQuemCuide, type Pessoa } from '../lib/responsaveis'
+import { BuscaPessoa } from './BuscaPessoa'
+import { daMesmaPasta, listaNomes, ondeTrabalha, quemPodeCuidar, sugerirPessoa, temQuemCuide, type Pessoa } from '../lib/responsaveis'
 
 /** O topo escolhe entre as pessoas do Gabinete e de todas as secretarias; os outros, entre as da própria pasta. */
 export function usePessoas(eu: Membro, membros: Membro[], topo: boolean): Pessoa[] {
@@ -30,10 +31,7 @@ export function SeletorPessoas({ pessoas, ids, mudar, rotulo, trava }: { pessoas
   return (
     <div className="rp-varios">
       {postas.length > 0 && <div className="rp-postas">{postas.map((m) => <span key={m.id}>{m.nome}<button type="button" aria-label={`Tirar ${m.nome}`} onClick={() => mudar(ids.filter((id) => id !== m.id))} disabled={trava}><Icone n="fechar" t={14} /></button></span>)}</div>}
-      {restam.length > 0 && <select className="rp-sel" aria-label={rotulo} value="" onChange={(e) => { if (e.target.value) mudar([...postas.map((m) => m.id), e.target.value]) }} disabled={trava}>
-        <option value="">{postas.length ? 'Pôr mais um responsável' : 'Escolher quem vai cuidar'}</option>
-        {restam.map((m) => <option key={m.id} value={m.id}>{rotuloPessoa(m)}</option>)}
-      </select>}
+      {restam.length > 0 && <BuscaPessoa pessoas={restam.map((m) => ({ id: m.id, nome: m.nome, usuario: m.usuario, sub: ondeTrabalha(m) }))} escolher={(id) => mudar([...postas.map((m) => m.id), id])} rotulo={rotulo} vazio={postas.length ? 'Pôr mais um responsável' : 'Escolher quem vai cuidar'} trava={trava} />}
       {postas.length > 0 && dali.length < pessoas.length && <small className="gs-mut">Num projeto, todos são da mesma secretaria ou do mesmo gabinete.</small>}
     </div>
   )

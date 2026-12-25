@@ -47,16 +47,16 @@ export const perfilGovernanca = (t?: Tipo) => t === 'secretario' || t === 'gabin
 export const euTopo = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehTopo(eu) || GOVERNANCA
 /**
  * B2-09/B2-10 (dono, 06/12): ninguém marca nem escolhe como responsável o Prefeito/Governador, os Vices e os Gabinetes
- * deles (eles mandam para todos). O Secretário não tem @ para quem está abaixo dele nem para colegas: só o topo o alcança.
+ * deles (eles mandam para todos). Dono 25/12 ("fácil a busca para marcar alguém em tudo"): o próprio topo marca a equipe do seu Gabinete em tudo. O Secretário não tem @ para quem está abaixo dele nem para colegas: só o topo o alcança.
  */
 export const podeMarcar = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
-  !ehTopo(alvo) && (alvo.tipo !== 'secretario' || euTopo(eu))
+  euTopo(eu) ? !ehChefeTopo(alvo) : !ehTopo(alvo) && alvo.tipo !== 'secretario'
 /**
  * Dono 25/12 ("escolha quem vai cuidar do projeto, não tem opção"): na Central, o topo e o dono escolhem qualquer pessoa, inclusive a do
  * próprio Gabinete. Só ficam de fora o Prefeito/Governador e os Vices. Abaixo do topo vale o de sempre (podeMarcar). Mesma conta da regra do banco.
  */
 export const podeCuidar = (eu: Pick<Membro, 'tipo' | 'dono'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
-  !ehChefeTopo(alvo) && (euTopo(eu) || Boolean(eu.dono) || podeMarcar(eu, alvo))
+  podeMarcar(eu, alvo) || (Boolean(eu.dono) && !ehChefeTopo(alvo))
 /** Prefeito/Governador e Vices (sem o Gabinete deles). */
 export const ehChefeTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => m.tipo === 'prefeito' || m.tipo === 'vice_prefeito' || (Boolean(m.prefeito) && m.tipo === 'secretario')
 /**

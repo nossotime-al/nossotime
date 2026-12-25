@@ -1,3 +1,4 @@
+import { acharPessoas } from '../lib/achaPessoa'
 import { useEffect, useMemo, useState } from 'react'
 import type { Membro } from '../lib/modelo'
 import { nomeTipo } from '../lib/modelo'
@@ -29,10 +30,7 @@ function ListaOnline({ pessoas, ir, fechar }: { pessoas: Membro[]; ir: (h: strin
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar() }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [fechar])
   const papel = (m: Membro) => (m.tipo === 'setor' ? m.setor_nome || 'Servidor(a)' : nomeTipo(m.tipo))
   const lista = useMemo(() => {
-    const b = busca.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    return [...pessoas]
-      .sort((a, c) => a.nome.localeCompare(c.nome, 'pt-BR'))
-      .filter((m) => !b || (m.nome + ' ' + papel(m)).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(b))
+    return acharPessoas([...pessoas].sort((a, c) => a.nome.localeCompare(c.nome, 'pt-BR')), busca, (m) => [papel(m)])
   }, [pessoas, busca])
   return (
     <div className="eo-fundo" onClick={fechar}>

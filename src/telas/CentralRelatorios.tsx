@@ -3,6 +3,7 @@
  * a pessoa escolhe o que entra, baixa em PDF ou Excel, ou manda para quem acompanha (vai na conversa da pessoa, dentro do app).
  * As Promessas da gestão também se cadastram aqui. O papel é branco de propósito; o resto usa as cores do app.
  */
+import { BuscaPessoa } from './BuscaPessoa'
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Icone } from '../icones'
 import { enviarAnexoChat, enviarMensagem } from '../lib/dados'
@@ -13,7 +14,7 @@ import { situacaoProjeto } from '../lib/arvore'
 import { fraseChegada, fraseMetas } from '../lib/metaCentral'
 import { par, type Membro } from '../lib/modelo'
 import { nomeDoPdf, pdfDaFolha } from '../lib/pdfDaFolha'
-import { rotuloPessoa } from '../lib/responsaveis'
+import { ondeTrabalha } from '../lib/responsaveis'
 import { JanelaCentral } from './CentralCaminho'
 import { ordenarMetas, type MetaNaTela } from './CentralMetas'
 import { PromessasGestao, type ExtrasPlano } from './Gestao'
@@ -123,7 +124,7 @@ function Enviar({ eu, membros, topo, nome, ocupado, enviar, fechar }: { eu: Memb
   return (
     <JanelaCentral titulo="Enviar o relatório" fechar={fechar}>
       <form className="ca-marcar" onSubmit={(e) => { e.preventDefault(); void vai() }}>
-        <label>Para quem<select className="gs-campo" value={id} onChange={(e) => setId(e.target.value)} disabled={ocupado} autoFocus><option value="">Escolher a pessoa</option>{pessoas.map((m) => <option key={m.id} value={m.id}>{rotuloPessoa(m)}</option>)}</select></label>
+        <label>Para quem<BuscaPessoa pessoas={pessoas.map((m) => ({ id: m.id, nome: m.nome, usuario: m.usuario, sub: ondeTrabalha(m) }))} valor={id} escolher={setId} rotulo="Para quem" vazio="Escolher a pessoa" trava={ocupado} /></label>
         <label>Mensagem<textarea className="gs-campo" rows={3} maxLength={500} value={texto} onChange={(e) => setTexto(e.target.value)} disabled={ocupado} /></label>
         <p className="gs-mut">O PDF chega na conversa da pessoa, aqui no Nosso Time.</p>
         {erro && <p className="erro" role="alert">{erro}</p>}

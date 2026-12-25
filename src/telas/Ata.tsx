@@ -3,6 +3,8 @@
  * Quem ficou de fazer: fala (ou escreve), põe fotos e documentos, confere o que o Nosso Time escreveu, muda o que quiser e envia.
  * Quem chamou a reunião: recebe a ata e manda cada decisão como comando, com responsável e prazo, em um toque.
  */
+import { BuscaPessoa } from './BuscaPessoa'
+import { ondeTrabalha } from '../lib/responsaveis'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icone } from '../icones'
 import { criarItem, enviarAta, escolherQuemFazAta, montarAtaVoz, mudarReuniao } from '../lib/dados'
@@ -23,7 +25,7 @@ const MAX_MIN = 10
 /** Quem pode fazer a ata: qualquer pessoa ativa da equipe, menos quem chamou (que já pode sempre). */
 export function QuemFazAta({ valor, mudar, membros, eu, trava }: { valor: string; mudar: (id: string) => void; membros: Membro[]; eu: Membro; trava?: boolean }) {
   const l = membros.filter((m) => m.ativo && !m.dono && m.id !== eu.id).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-  return <select className="gs-campo nta-sel" aria-label="Quem faz a ata" value={valor} onChange={(e) => mudar(e.target.value)} disabled={trava}><option value="">Eu mesmo faço a ata</option>{l.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.setor_nome ? ` (${m.setor_nome})` : ''}</option>)}</select>
+  return <BuscaPessoa pessoas={l.map((m) => ({ id: m.id, nome: m.nome, usuario: m.usuario, sub: ondeTrabalha(m) }))} valor={valor} escolher={mudar} rotulo="Quem faz a ata" vazio="Eu mesmo faço a ata" limpar="Eu mesmo faço a ata" trava={trava} />
 }
 /** Na reunião, para quem chamou: escolher ou trocar quem faz a ata. */
 export function TrocarQuemFazAta({ r, eu, membros }: { r: Reuniao; eu: Membro; membros: Membro[] }) {
@@ -131,7 +133,7 @@ export function FazerAta({ r, eu, membros }: { r: Reuniao; eu: Membro; membros: 
   )
 }
 function EscolheQuem({ d, pessoas, mudar, trava }: { d: DecisaoDaAta; pessoas: Membro[]; mudar: (c: Partial<DecisaoDaAta>) => void; trava?: boolean }) {
-  return <select aria-label="Quem vai fazer" value={d.quem ?? ''} onChange={(e) => { const m = pessoas.find((x) => x.id === e.target.value); mudar({ quem: m?.id, quem_nome: m?.nome }) }} disabled={trava}><option value="">Quem vai fazer</option>{d.quem && !pessoas.some((m) => m.id === d.quem) && <option value={d.quem}>{d.quem_nome}</option>}{pessoas.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select>
+  return <BuscaPessoa pessoas={[...(d.quem && !pessoas.some((m) => m.id === d.quem) ? [{ id: d.quem, nome: d.quem_nome ?? '' }] : []), ...pessoas.map((m) => ({ id: m.id, nome: m.nome, usuario: m.usuario, sub: ondeTrabalha(m) }))]} valor={d.quem} escolher={(id) => { const m = pessoas.find((x) => x.id === id); if (m || !id) mudar({ quem: m?.id, quem_nome: m?.nome }) }} rotulo="Quem vai fazer" vazio="Quem vai fazer" limpar={d.quem ? 'Tirar a pessoa' : undefined} trava={trava} />
 }
 
 /* ------------------------------------------------------------------ quem chamou a reunião */

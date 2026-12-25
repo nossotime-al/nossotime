@@ -4,6 +4,8 @@
  * Decisão da reunião não é função nova: é um comando com responsável e prazo (chega para a pessoa como sempre), marcado com
  * da_reuniao; por isso a tela sabe sozinha se foi cumprida.
  */
+import { ondeTrabalha } from '../lib/responsaveis'
+import { BuscaPessoa } from './BuscaPessoa'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
@@ -202,7 +204,7 @@ function Decidir({ eu, pessoas, sobre, reuniao }: { eu: Membro; pessoas: { m: Me
   return (
     <form className="ca-decidir" onSubmit={(e) => { e.preventDefault(); void guardar() }}>
       <textarea rows={2} aria-label="O que foi decidido" placeholder="O que foi decidido" value={t} onChange={(e) => setT(e.target.value)} maxLength={600} disabled={ocupado} />
-      <div><select aria-label="Responsável" value={quem} onChange={(e) => setQuem(e.target.value)} disabled={ocupado}><option value="">Quem vai fazer</option>{pessoas.map((y) => <option key={(y.org ?? '') + y.m.id} value={(y.org ?? '') + '/' + y.m.id}>{y.r}</option>)}</select>
+      <div><BuscaPessoa pessoas={pessoas.map((y) => ({ id: (y.org ?? '') + '/' + y.m.id, nome: y.m.nome, usuario: y.m.usuario, sub: ondeTrabalha(y.m) }))} valor={quem} escolher={setQuem} rotulo="Responsável" vazio="Quem vai fazer" trava={ocupado} />
         <input type="date" aria-label="Até quando" value={ate} min={isoLocal(Date.now())} onChange={(e) => setAte(e.target.value)} disabled={ocupado} /></div>
       {msg && <p className={msg.ok ? 'ca-aviso' : 'erro'} role="status">{msg.t}</p>}
       <button type="submit" className="gs-prim" disabled={!ok || ocupado} aria-busy={ocupado}>{ocupado ? 'Enviando…' : 'Guardar e avisar'}</button>
