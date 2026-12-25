@@ -37,7 +37,7 @@ jobs:
       - name: Trava da senha de 6 dígitos nas ações importantes (dono 14/12)
         id: travas_senha
         run: node scripts/trava-senha.mjs
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
       # o Pages às vezes responde "Deployment failed, try again later" (06/12): espera e tenta de novo, sem novo artefato
