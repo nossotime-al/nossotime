@@ -1432,6 +1432,12 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && !/password/.test(d) && /require\('\.\/demo'\)/.test(ler('functions/index.js')) && /gcloud functions deploy demoCliente/.test(ler('functions/publicar-acoes.sh'))
     && /entrar_como\ndemo_cliente\n(conexoes\n)?fi/.test(ler('functions/publicar-acoes.sh')) && /inputs\.o_que == 'demo'\) && inputs\.o_que/.test(ler('.github/workflows/publicar-firebase.yml'))
     && /node functions\/testar-demo\.js/.test(ler('.github/workflows/central-robos.yml')))
+  // dono 25/12: segundo modelo pronto, o Governo de Alagoas (Governador e Secretaria de Estado da Saúde), com todas as funções preenchidas
+  const de = ler('functions/demo-estado.js'), { default: kit } = await import('../functions/demo-estado.js')
+  trava('Demonstração do Estado: caminhos e contas fixos, dados públicos só lidos do governo real, sem o nome de quem deu ciência',
+    kit.inst === 'demonstracao-estado' && kit.modelo === 'governo' && kit.numero === 2 && Object.values(kit.orgs).every((o) => o.id.startsWith('demo-est-')) && kit.pessoas.every((p) => /^demo-est-[a-z-]{1,50}$/.test(p.uid))
+    && ['prefeito', 'secretario', 'setor'].every((t) => kit.pessoas.some((p) => p.nt?.tipo === t)) && /\{ cientes: _, \.\.\.a \}/.test(de) && !/repetir:/.test(de) && !/password/.test(de)
+    && /Object\.hasOwn\(KITS, nomeKit\)/.test(d) && /\[`instituicoes_extensoes\/\$\{kit\.inst\}`\]: null/.test(d))
   const robos = ['functions/coleta.js', 'functions/conferencia-coleta.js', 'functions/cobrancas.js', 'functions/conferir-paginas.js']
   trava('Cliente de demonstração: coleta, conferência da coleta, cobranças e conferência de páginas pulam a demonstração',
     robos.every((f) => (ler(f).match(/c\.status !== 'suspenso'/g) ?? []).length === (ler(f).match(/c\.status !== 'suspenso' && !c\.demo/g) ?? []).length && /!c\.demo/.test(ler(f))))

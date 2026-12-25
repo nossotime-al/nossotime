@@ -37,7 +37,7 @@ if [ "$1" = apagar ]; then
 fi
 # Opção "demo" (20/12, dono, sugestão 46): cliente de demonstração para vendas (função demoCliente, só o dono).
 demo_cliente() {
-  gcloud functions deploy demoCliente $base --entry-point=demoCliente --memory=256Mi --max-instances=2 --timeout=60s \
+  gcloud functions deploy demoCliente $base --entry-point=demoCliente --memory=512Mi --max-instances=2 --timeout=300s \
     --trigger-http --allow-unauthenticated >/dev/null
   echo "OK demoCliente"
 }

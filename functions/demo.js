@@ -9,7 +9,11 @@
  * As contas de mentira não têm senha (ninguém entra nelas por e-mail); só pelo "Entrar como", que fica registrado.
  * O cliente leva demo: true, e a coleta, a conferência da coleta e as cobranças pulam ele.
  *
- * Função HTTP "demoCliente": POST { acao: 'estado' } | { acao: 'criar', parte: 'base'|'pessoas'|'trabalho'|'chamados' } | { acao: 'apagar' }.
+ * Dois modelos prontos (dono 25/12): kit 'prefeitura' (o de sempre, e o que vale quando o pedido não diz) e kit 'estado'
+ * (Governo de Alagoas: Governador e Secretaria de Estado da Saúde, em demo-estado.js). Um não mexe no outro.
+ *
+ * Função HTTP "demoCliente": POST { kit, acao: 'estado' } | { kit, acao: 'criar', parte } | { kit, acao: 'apagar' }.
+ * Partes: 'base', 'pessoas' e depois as do kit ('trabalho' e 'chamados' na prefeitura; 'trabalho', 'campo' e 'dados' no estado).
  */
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
@@ -58,55 +62,56 @@ let login = () => admin.auth()
 const idOk = (x) => typeof x === 'string' && /^demo-[a-z0-9-]{1,60}$/.test(x)
 const limpo = (x) => JSON.parse(JSON.stringify(x))
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10)
-const tipoNome = { prefeito: 'Prefeito', gabinete_prefeito: 'Gabinete do Prefeito', secretario: 'Secretário(a)', setor: 'Servidor(a)' }
+const CARGOS = { prefeito: 'Prefeito', gabinete_prefeito: 'Gabinete do Prefeito', secretario: 'Secretário(a)', setor: 'Servidor(a)' }
 const roleNome = { adm_operacao: 'ADM do Time em Campo', inspetor: 'Vistoriador(a)', operador_chamados: 'Equipe de chamados' }
 
 /** Cliente no mesmo formato que o Time ADM grava (lib.ts salvarCliente), com a marca demo. */
-function caminhosCliente(o, agora) {
-  const cli = limpo({ id: o.id, nome: o.nome, modelo: 'prefeitura', status: 'ativo', modulos: o.modulos, prefeitura: PREFEITURA, instituicao: INST,
-    marca_nome: MARCA, gabinete: o.gabinete || undefined, area: o.area, criado_em: agora, atualizado_em: agora, demo: true })
+function caminhosCliente(kit, o, agora) {
+  const cli = limpo({ id: o.id, nome: o.nome, modelo: kit.modelo, status: 'ativo', modulos: o.modulos, prefeitura: kit.nome, instituicao: kit.inst,
+    marca_nome: kit.marca, gabinete: o.gabinete || undefined, area: o.area, criado_em: agora, atualizado_em: agora, demo: true })
   return {
     [`timeadm/clientes/${o.id}`]: cli,
-    [`orgaos/${o.id}/config`]: limpo({ nome: o.nome, modelo: 1, logo_url: '', cor: '#103656', modulos: o.modulos, suspenso: false, prefeitura: PREFEITURA,
-      marca_nome: MARCA, instituicao: INST, area: o.area, demo: true }),
-    [`instituicoes/${INST}/orgaos/${o.id}/config`]: { nome: o.nome, suspenso: false },
-    [`instituicoes/${INST}/config/orgaos/${o.id}`]: o.nome,
-    [`instituicoes/${INST}/orgaos/${o.id}/setores/${o.setor.id}`]: { nome: o.setor.nome, criado_por: 'demo', criado_em: agora },
+    [`orgaos/${o.id}/config`]: limpo({ nome: o.nome, modelo: kit.numero, logo_url: '', cor: '#103656', modulos: o.modulos, suspenso: false, prefeitura: kit.nome,
+      marca_nome: kit.marca, instituicao: kit.inst, area: o.area, demo: true }),
+    [`instituicoes/${kit.inst}/orgaos/${o.id}/config`]: { nome: o.nome, suspenso: false },
+    [`instituicoes/${kit.inst}/config/orgaos/${o.id}`]: o.nome,
+    ...Object.fromEntries(setoresDe(o).map((s) => [`instituicoes/${kit.inst}/orgaos/${o.id}/setores/${s.id}`, { nome: s.nome, criado_por: 'demo', criado_em: agora }])),
   }
 }
+const setoresDe = (o) => o.setores || [o.setor]
 
-async function base(db, agora) {
+async function base(db, agora, kit = PREF) {
   const m = {
-    [`instituicoes/${INST}/config/nome`]: PREFEITURA,
-    [`instituicoes/${INST}/config/marca_nome`]: MARCA,
-    [`instituicoes/${INST}/config/gabinete_org`]: ORGS.gab.id,
-    [`instituicoes/${INST}/config/demo`]: true,
-    'timeadm/demo': { criado_em: agora, por: 'dono', inst: INST, orgs: Object.values(ORGS).map((o) => o.id) },
+    [`instituicoes/${kit.inst}/config/nome`]: kit.nome,
+    [`instituicoes/${kit.inst}/config/marca_nome`]: kit.marca,
+    [`instituicoes/${kit.inst}/config/gabinete_org`]: kit.orgs.gab.id,
+    [`instituicoes/${kit.inst}/config/demo`]: true,
+    [kit.meta]: { criado_em: agora, por: 'dono', inst: kit.inst, orgs: Object.values(kit.orgs).map((o) => o.id) },
   }
-  for (const o of Object.values(ORGS)) Object.assign(m, caminhosCliente(o, agora))
+  for (const o of Object.values(kit.orgs)) Object.assign(m, caminhosCliente(kit, o, agora))
   await db.ref().update(m)
 }
 
-async function pessoas(db, agora) {
+async function pessoas(db, agora, kit = PREF) {
   const m = {}
-  for (const p of PESSOAS) {
+  for (const p of kit.pessoas) {
     const email = `${p.uid.slice(5)}@demo.nossotime.site`
     const u = await login().getUser(p.uid).catch(() => null)
     if (!u) await login().createUser({ uid: p.uid, email, emailVerified: true, displayName: p.nome })
-    const o = ORGS[p.org]
+    const o = kit.orgs[p.org], s = setoresDe(o)[p.setor || 0]
     if (p.nt) {
-      m[`instituicoes/${INST}/orgaos/${o.id}/membros/${p.uid}`] = limpo({ nome: p.nome, tipo: p.nt.tipo, setor_id: o.setor.id, setor_nome: o.setor.nome, ativo: true, adm: p.nt.adm || undefined, criado_em: agora, dado_por: 'demo', demo: true })
-      m[`instituicoes/${INST}/orgaos/${o.id}/contatos/${p.uid}`] = { email }
-      m[`nossotime_orgaos/${p.uid}/${INST}/${o.id}`] = true
-      if (o.gabinete) m[`instituicoes/${INST}/gabinete/${p.uid}`] = true
+      m[`instituicoes/${kit.inst}/orgaos/${o.id}/membros/${p.uid}`] = limpo({ nome: p.nome, tipo: p.nt.tipo, setor_id: s.id, setor_nome: s.nome, ativo: true, adm: p.nt.adm || undefined, criado_em: agora, dado_por: 'demo', demo: true })
+      m[`instituicoes/${kit.inst}/orgaos/${o.id}/contatos/${p.uid}`] = { email }
+      m[`nossotime_orgaos/${p.uid}/${kit.inst}/${o.id}`] = true
+      if (o.gabinete) m[`instituicoes/${kit.inst}/gabinete/${p.uid}`] = true
     }
     if (p.op) {
       m[`orgaos/${o.id}/usuarios/${p.uid}`] = limpo({ nome: p.nome, email, ...p.op, ativo: true, criado_em: agora, dado_por: 'demo', demo: true })
       m[`usuarios_orgao/${p.uid}`] = o.id
     }
   }
-  for (const k of ['edu', 'sau']) for (const [id, name, district, kind, address] of UNIDADES[k]) {
-    m[`orgaos/${ORGS[k].id}/unidades/${id}`] = { id, name, district, kind, address, cnes: '', status: 'ativa', origem: 'manual' }
+  for (const [k, l] of Object.entries(kit.unidades)) for (const [id, name, district, kind, address] of l) {
+    m[`orgaos/${kit.orgs[k].id}/unidades/${id}`] = { id, name, district, kind, address, cnes: '', status: 'ativa', origem: 'manual' }
   }
   await db.ref().update(m)
 }
@@ -123,7 +128,7 @@ async function trabalho(db, agora) {
     const quem = [...new Set([de.uid, ...para.map((p) => p.uid)])]
     m[`instituicoes/${INST}/orgaos/${o.id}/itens/${id}`] = limpo({
       tipo: 'comando', nivel: x.nivel ?? 'normal', formato: x.formato ?? 'simples', titulo: x.titulo, descricao: x.descricao,
-      criador: de.uid, criador_nome: de.nome, criador_assinatura: `${de.nome} · ${tipoNome[de.nt.tipo]}`, prazo: agora + x.prazo * DIA,
+      criador: de.uid, criador_nome: de.nome, criador_assinatura: `${de.nome} · ${CARGOS[de.nt.tipo]}`, prazo: agora + x.prazo * DIA,
       criado_em: criado, atualizado_em: agora - (x.mexido ?? 1) * DIA, status: x.status ?? 'aberto',
       participantes: Object.fromEntries(para.map((p) => [p.uid, { nome: p.nome, papel: 'destino', adicionado_por: de.uid, em: criado, aceito: (x.status && x.status !== 'aberto') || undefined }])),
       responsaveis: Object.fromEntries(para.map((p) => [p.uid, p.nome])), responsavel: para[0].uid, responsavel_nome: para[0].nome,
@@ -195,40 +200,45 @@ async function chamados(db, agora) {
   await db.ref().update(m)
 }
 
+/** O kit da prefeitura; o do estado mora em demo-estado.js, no mesmo formato. */
+const PREF = { id: 'prefeitura', meta: 'timeadm/demo', inst: INST, nome: PREFEITURA, marca: MARCA, modelo: 'prefeitura', numero: 1, orgs: ORGS, pessoas: PESSOAS, unidades: UNIDADES, cargos: CARGOS, partes: { trabalho, chamados } }
+const KITS = { prefeitura: PREF, estado: require('./demo-estado') }
+const partesDe = (kit) => ({ base, pessoas, ...kit.partes })
+
 /** O que existe agora, para a Sala de demonstração. */
-async function estado(db) {
-  const meta = (await db.ref('timeadm/demo').get()).val()
+async function estado(db, kit = PREF) {
+  const meta = (await db.ref(kit.meta).get()).val()
   if (!meta) return { existe: false }
   const conta = (p) => db.ref(p).get().then((x) => x.numChildren())
-  const [itens, vist, un] = await Promise.all([
-    Promise.all(Object.values(ORGS).map((o) => conta(`instituicoes/${INST}/orgaos/${o.id}/itens`))),
-    Promise.all(['edu', 'sau'].map((k) => conta(`orgaos/${ORGS[k].id}/inspecoes`))),
-    Promise.all(['edu', 'sau'].map((k) => conta(`orgaos/${ORGS[k].id}/unidades`))),
-  ])
+  const nt = (no) => Promise.all(Object.values(kit.orgs).map((o) => conta(`instituicoes/${kit.inst}/orgaos/${o.id}/${no}`)))
+  const op = (no) => Promise.all(Object.keys(kit.unidades).map((k) => conta(`orgaos/${kit.orgs[k].id}/${no}`)))
+  const [itens, vist, un] = await Promise.all([nt('itens'), op('inspecoes'), op('unidades')])
   const soma = (l) => l.reduce((a, b) => a + b, 0)
   return {
-    existe: true, criado_em: meta.criado_em, inst: INST,
-    numeros: { unidades: soma(un), comandos: soma(itens), vistorias: soma(vist), pessoas: PESSOAS.length },
-    pessoas: PESSOAS.map((p) => ({ uid: p.uid, nome: p.nome, org: ORGS[p.org].id, org_nome: ORGS[p.org].nome,
-      nt: p.nt ? { tipo: p.nt.tipo, adm: p.nt.adm === true, ativo: true, cargo: tipoNome[p.nt.tipo] } : null,
+    existe: true, criado_em: meta.criado_em, inst: kit.inst,
+    numeros: { unidades: soma(un), comandos: soma(itens), vistorias: soma(vist), pessoas: kit.pessoas.length },
+    pessoas: kit.pessoas.map((p) => ({ uid: p.uid, nome: p.nome, org: kit.orgs[p.org].id, org_nome: kit.orgs[p.org].nome,
+      nt: p.nt ? { tipo: p.nt.tipo, adm: p.nt.adm === true, ativo: true, cargo: kit.cargos[p.nt.tipo] } : null,
       op: p.op ? { role: p.op.role, ativo: true, cargo: roleNome[p.op.role] } : null })),
   }
 }
 
-/** Apaga só os caminhos fixos da demonstração e as 9 contas demo-*. */
-async function apagar(db) {
-  const m = { 'timeadm/demo': null, [`instituicoes/${INST}`]: null }
-  for (const o of Object.values(ORGS)) { m[`timeadm/clientes/${o.id}`] = null; m[`timeadm/apagados/${o.id}`] = null; m[`orgaos/${o.id}`] = null }
-  for (const p of PESSOAS) {
+/** Apaga só os caminhos fixos da demonstração pedida e as contas demo-* dela. */
+async function apagar(db, kit = PREF) {
+  const m = { [kit.meta]: null, [`instituicoes/${kit.inst}`]: null, [`instituicoes_extensoes/${kit.inst}`]: null }
+  for (const o of Object.values(kit.orgs)) { m[`timeadm/clientes/${o.id}`] = null; m[`timeadm/apagados/${o.id}`] = null; m[`orgaos/${o.id}`] = null }
+  for (const p of kit.pessoas) {
     if (!idOk(p.uid)) continue
     for (const no of ['nossotime_orgaos', 'usuarios_orgao', 'paineis', 'pins', 'push_tokens', 'seguranca/espelho_ativo', 'seguranca/pin_erros', 'contatos']) m[`${no}/${p.uid}`] = null
   }
+  // os dados públicos copiados são grandes: saem quadro por quadro, para não passar do tamanho de um pedido só
+  const ext = db.ref(`instituicoes_extensoes/${kit.inst}/indicadores`)
+  for (let s; (s = await ext.orderByKey().limitToFirst(4).get()).exists();) await ext.update(Object.fromEntries(Object.keys(s.val()).map((k) => [k, null])))
   await db.ref().update(m)
-  await login().deleteUsers(PESSOAS.map((p) => p.uid).filter(idOk)).catch(() => null)
+  await login().deleteUsers(kit.pessoas.map((p) => p.uid).filter(idOk)).catch(() => null)
   return { existe: false }
 }
 
-const PARTES = { base, pessoas, trabalho, chamados }
 async function tratar(req, res) {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)
@@ -244,13 +254,18 @@ async function tratar(req, res) {
     if (!ehDono(u)) return res.status(403).json({ erro: 'Só o dono cria a demonstração.' })
     const db = admin.database()
     const { acao, parte } = req.body || {}
-    if (acao === 'estado') return res.json(await estado(db))
-    if (acao === 'apagar') return res.json(await apagar(db))
-    if (acao === 'criar' && PARTES[parte]) {
+    const nomeKit = (req.body || {}).kit ?? 'prefeitura'
+    const kit = Object.hasOwn(KITS, nomeKit) ? KITS[nomeKit] : null
+    if (!kit) return res.status(400).json({ erro: 'Pedido inválido.' })
+    const partes = partesDe(kit)
+    if (acao === 'estado') return res.json(await estado(db, kit))
+    if (acao === 'apagar') return res.json(await apagar(db, kit))
+    if (acao === 'criar' && Object.hasOwn(partes, parte)) {
       // as partes vêm em ordem; a primeira não roda por cima de uma demonstração que já existe
-      if (parte === 'base' && (await db.ref('timeadm/demo').get()).exists()) return res.status(409).json({ erro: 'A demonstração já existe. Apague antes de criar outra.' })
-      if (parte !== 'base' && !(await db.ref('timeadm/demo').get()).exists()) return res.status(409).json({ erro: 'Comece pela primeira parte.' })
-      await PARTES[parte](db, Date.now())
+      const existe = (await db.ref(kit.meta).get()).exists()
+      if (parte === 'base' && existe) return res.status(409).json({ erro: 'A demonstração já existe. Apague antes de criar outra.' })
+      if (parte !== 'base' && !existe) return res.status(409).json({ erro: 'Comece pela primeira parte.' })
+      await partes[parte](db, Date.now(), kit)
       return res.json({ ok: true, parte })
     }
     return res.status(400).json({ erro: 'Pedido inválido.' })
@@ -260,4 +275,4 @@ async function tratar(req, res) {
   }
 }
 functions.http('demoCliente', tratar)
-module.exports = { usarLogin: (f) => { login = f }, tratar, estado, apagar, PARTES, PESSOAS, ORGS, INST }
+module.exports = { usarLogin: (f) => { login = f }, tratar, estado, apagar, KITS, PESSOAS, ORGS, INST }
