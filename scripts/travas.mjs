@@ -452,7 +452,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     ver('prompt serve pra qualquer assunto', /Assunto: Campanha de vacinação/.test(f.montarPrompt({ titulo: 'Campanha de vacinação', formato: 'monitoramento' })) && !/obra/i.test(f.montarPrompt({ titulo: 'Campanha de vacinação', formato: 'monitoramento' })))
   }
   const novo = semComentario(ler('src/telas/NovoItem.tsx')), regras = ler('firebase/database.rules.json'), fn = semComentario(ler('functions/etapas.js'))
-  ver('todo monitoramento pede as etapas à IA (não só obra)', /formato !== 'simples'\) void gerarEtapas\(/.test(novo) && /i\.formato !== 'monitoramento' && i\.formato !== 'obra'/.test(fn))
+  ver('todo monitoramento fora da Central pede as etapas à IA (não só obra)', /formato !== 'simples' && !daCentral\) void gerarEtapas\(/.test(novo) && /i\.formato !== 'monitoramento' && i\.formato !== 'obra'/.test(fn))
   ver('IA atende o pedido de etapas', /tipo === 'etapas'/.test(ler('functions/ia.js')))
   ver('regra: etapa só concluída com prova', regras.includes('"etapas"') && /prova'\)\.child\('texto'\)\.val\(\)\.length >= 8\) \|\| \(newData\.child\('prova'\)\.child\('anexos'\)/.test(regras))
   ver('% do monitoramento vem das etapas', /contaEtapas\(i\.etapas\)\.total > 0\) return contaEtapas\(i\.etapas\)\.pct/.test(ler('src/lib/modelo.ts')))
@@ -1828,7 +1828,7 @@ await import('../src/chamada/trava.mjs')
   trava('Central: um botão só no alto, "Nova meta" (no Acompanho, "Acompanhar algo")', /className="ca-criar"[\s\S]*aba === 'acompanho' \? <button[\s\S]*Acompanhar algo<[\s\S]*irNova\(\)[\s\S]*Nova meta</.test(alto) && !/exemplo[^\n]*ca-criar/.test(alto)
     // 23/12 19h42 (dono): "se tiver funções aí que só repete, não tem funcionalidade"
     && !/ca-mais/.test(ac))
-  trava('Nova meta: a escolha de quem cuida de cada projeto vem antes, e só no fim os projetos são criados', /'A meta', 'O que vamos fazer', 'Quem cuida', 'Reuniões'/.test(pt) && (pt.match(/await aprovarPlano\(/g) ?? []).length === 1 && /responsaveis: ms\.map\(\(m\) => m\.id\) \}, ms, \[\], org\)/.test(pt)
+  trava('Nova meta: a escolha de quem cuida de cada projeto vem antes, e só no fim os projetos são criados', /'A meta', 'O que vamos fazer', 'Quem cuida', 'Reuniões'/.test(pt) && (pt.match(/await aprovarPlano\(/g) ?? []).length === 1 && /responsaveis: ms\.map\(\(m\) => m\.id\) \}, ms, \[\], org, true\)/.test(pt)
     && /<EscolherResponsavel item=\{x\.i\}/.test(ar) && /export async function definirResponsaveis\(/.test(dd))
   trava('Plano: projeto dado a um secretário mora na pasta dele e a Central do topo lê e grava lá', /mud\[`\$\{bp\}\/fora`\] = fora/.test(pl) && /useItensFora\(topo \? planosVivos : null\)/.test(gt) && /texto: string, org: string \| undefined = item\.org\)/.test(dd)
     && /topo\.includes\(org\) && orgs\.includes\(o\)/.test(ler('functions/pergunta-projeto.js')) && /const foraDe = topo \?/.test(ler('functions/ia.js')) && /testar-regras-plano-responsavel\.mjs/.test(ler('.github/workflows/central-robos.yml')))
@@ -3043,6 +3043,10 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   const da = ler('src/lib/dados.ts'), re = ler('src/telas/Responsaveis.tsx'), arv = ler('src/telas/CentralArvore.tsx'), cam = ler('src/telas/CentralCaminho.tsx'), lad = ler('src/telas/CentralLado.tsx')
   const at = ler('src/telas/Ata.tsx'), reu = ler('src/telas/Reunioes.tsx'), pa = ler('src/telas/Painel.tsx'), cr = ler('src/telas/CentralReuniao.tsx'), mo = ler('src/lib/modelo.ts')
   trava('Central: o responsável é sempre outra pessoa, nunca quem criou', !/Eu cuido deste/.test(re + arv + cam + lad) && /if \(ms\.some\(\(m\) => m\.id === item\.criador\)\) throw/.test(da) && /newData\.val\(\) !== newData\.parent\(\)\.child\('criador'\)\.val\(\)/.test(ler('scripts/regras.mjs')))
+  // dono 25/12 11h42: "isso não tem que estar pronto não; tem que ser uma construção; os responsáveis é que vão colocando as etapas; o chefe também pode editar".
+  { const pl = ler('src/telas/Plano.tsx'), nv = ler('src/telas/NovoItem.tsx'), da = ler('src/lib/dados.ts'), la = ler('src/telas/CentralLado.tsx'), it = ler('src/telas/ItemTela.tsx')
+    trava('Central: projeto nasce sem etapas prontas, a equipe e o chefe montam', !/gerarEtapas|fasesVazias/.test(pl) && /ms, \[\], org, true\)/.test(pl) && /projetos\.map\(\(j\) => \(\{ \.\.\.j, [^\n]*cartoes: \{\}, veio:/.test(pl) && /e\.formato !== 'simples' && !daCentral\) void gerarEtapas/.test(nv)
+      && !/mud\[`etapas\/cartoes\/\$\{cid\}`\]/.test(da) && /!equipeMonta \? \{ etapas/.test(da) && /refazerIA=\{i\.plano\?\.pid \? undefined/.test(it) && /<MontarEtapas /.test(la) && ['adicionarEtapa', 'moverEtapa', 'mudarTextoEtapa', 'tirarEtapa', 'recomecarEtapas'].every((x) => la.includes(x + '(item'))) }
   trava('Central: vários responsáveis por projeto, escolhidos na criação e mudados depois', />Mudar os responsáveis</.test(arv) && /definirResponsaveis\(/.test(re) && /<SeletorPessoas /.test(ler('src/telas/Plano.tsx')) && /responsaveis: ms\.map/.test(ler('src/telas/Plano.tsx')))
   trava('Central: não pede de novo quem acompanha; quem acompanha é o responsável já escolhido', !/quem acompanha|coordena esta|Pôr mais gente/i.test(arv + lad + cam + re))
   trava('Central: só quem criou o projeto apaga', /const podeApagar = [^\n]*apagaProjeto\(/.test(arv) && /export const apagaProjeto = [^\n]*criador === uid/.test(mo))
