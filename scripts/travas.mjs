@@ -2281,6 +2281,18 @@ await import('../src/chamada/trava.mjs')
     !existsSync('src/lib/exemploGestao.ts') && !/dadosExemplo|exemploAtivo|FICT[ÍI]CIO|gv-exemplo|\bexemplo=\{/.test(telas) && /Criar a primeira meta/.test(telas))
 }
 
+// Dono 25/12 (foto): a tela da senha dizia "pagamento de Gabinete do Governador". O nome é o do governo ou da prefeitura, pelo lugar
+// do cliente, e nunca o do gabinete ou da secretaria aberta. A senha de 6 dígitos e os 12 minutos continuam escritos ali.
+{
+  const pf = ler('src/telas/PenteFino.tsx'), portao = trecho('src/telas/PenteFino.tsx', 'function Portao(', '\n}\n')
+  const ng = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/nomeGestao.ts')).replace(/export /g, '') + '\nreturn { nomeGestao, daGestaoDe }')())
+  trava('Pente-fino: a tela da senha fala do governo ou da prefeitura do cliente, nunca do gabinete ou da secretaria', Boolean(ng)
+    && ng.daGestaoDe({ tipo: 'estado', nome: 'Alagoas', uf: 'AL' }) === 'do Governo de Alagoas' && ng.daGestaoDe({ tipo: 'estado', nome: 'Bahia', uf: 'BA' }) === 'do Governo da Bahia'
+    && ng.daGestaoDe({ tipo: 'municipio', nome: 'Maceió', uf: 'AL' }) === 'da Prefeitura de Maceió' && ng.daGestaoDe(null) === 'da sua gestão' && ng.nomeGestao({ nome: 'Maceió' }) === ''
+    && /Monitoramento dos gastos \{gestao\}/.test(portao) && /daGestaoDe\(useIndicador<[^\n]*>\('lugar'\)\)/.test(portao) && !/nomeOrg\b/.test(pf)
+    && /senha de 6 dígitos/.test(portao) && /12 minutos para voltar ao mesmo ponto sem digitar a senha de novo/.test(portao))
+}
+
 // Dono 22/12 (foto do pente-fino pela entrada do Time ADM): "Isso ainda não foi resolvido". Causa: a janela da senha já não abria,
 // mas a página ainda mostrava o portão "Abrir com a senha". Pela entrada do Time ADM a página abre direto, sem portão.
 {
