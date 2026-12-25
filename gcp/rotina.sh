@@ -9,7 +9,7 @@
 #  - A cada 4 horas (00, 04, 08, 12, 16, 20): vigia dos sites (antes no GitHub, vigia-sites.yml do timeadm).
 #  - 04h, 12h e 20h: dispara a varredura completa "varredura-google" (gcp/robo-job.sh); a do meio-dia começa pelo fim.
 #  - 06h: dispara a coleta dos dados públicos em São Paulo ("coleta-dados-sp"), se ela existir.
-#  - 06h, 13h e 20h: dispara o pente-fino dos contratos no mesmo job (FONTES=pente_fino); 07h, 14h e 21h: confere os portais.
+#  - 06h, 13h e 20h: dispara o pente-fino dos contratos no job próprio, menor (pente-fino-sp); 07h, 14h e 21h: confere os portais.
 # Para ficar de graça, guarda as bibliotecas num pacote no balde (não instala tudo de novo a cada hora).
 set -u
 INICIO=$(date +%s)
@@ -28,8 +28,11 @@ disparar() { # job, região, [env extra em JSON]
   local corpo='{}'; [ -n "${3:-}" ] && corpo="{\"overrides\":{\"containerOverrides\":[{\"env\":$3}]}}"
   local cod; cod=$(curl -s -o /tmp/disparo.json -w '%{http_code}' -X POST -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' \
     -d "$corpo" "https://run.googleapis.com/v2/projects/$PROJETO/locations/$2/jobs/$1:run")
-  case $cod in 200) echo "disparado: $1";; 404) echo "$1 ainda não existe";; *) echo "não disparou $1 (código $cod)";; esac
+  case $cod in 200) echo "disparado: $1";; 404) echo "$1 ainda não existe"; return 44;; *) echo "não disparou $1 (código $cod)";; esac
 }
+# 24/12 (dono: "Ajustar o Google"): o pente-fino tem job próprio e menor (functions/publicar-pente-fino-sp.sh); se ele não
+# existir, roda no job da coleta, como antes
+pente_fino() { disparar pente-fino-sp southamerica-east1; [ $? = 44 ] && disparar coleta-dados-sp southamerica-east1 '[{"name":"FONTES","value":"pente_fino"}]'; }
 
 mkdir -p /w && cd /w
 # 19/12: repositórios privados; o código vem do balde do Google (gcp/partida.sh já baixou em /c)
@@ -76,13 +79,13 @@ if [ "$MODO" = auto ]; then
 # 22/12 (dono: "A coleta das 6h rodou certinho hoje?"): o horário do GitHub pulou as rodadas do pente-fino (6h, 13h e 20h).
 # Agora quem dispara é esta rotina do Google, que roda toda hora; uma hora depois ela confere se o portal de cada cliente
 # abriu e avisa o dono (functions/pente-fino-conferir-rodar.js). O pente-fino.yml do GitHub fica só para rodar à mão.
-case "$HORA" in 06|13|20) disparar coleta-dados-sp southamerica-east1 '[{"name":"FONTES","value":"pente_fino"}]';; esac
+case "$HORA" in 06|13|20) pente_fino;; esac
 # 22/12 (dono: "Esse erro não tem trava?"): toda hora confere se a última rodada do pente-fino rodou; se não gravou nada até
 # 1h30 depois do horário, avisa o dono e pede de novo sozinha (functions/pente-fino-vigia-rodada.js)
 if [ -f functions/pente-fino-vigia-rodada.js ]; then
   echo "== vigia das rodadas do pente-fino =="
   (cd functions && node pente-fino-vigia-rodada.js) | tee /tmp/vigia-pf.txt
-  grep -q '^DISPARAR$' /tmp/vigia-pf.txt && disparar coleta-dados-sp southamerica-east1 '[{"name":"FONTES","value":"pente_fino"}]'
+  grep -q '^DISPARAR$' /tmp/vigia-pf.txt && pente_fino
 fi
 case "$HORA" in 07|14|21) [ -f functions/pente-fino-conferir-rodar.js ] && { echo "== conferência do pente-fino =="; (cd functions && node pente-fino-conferir-rodar.js "$(( ($(date +%s) - 3900) * 1000 ))") || true; };; esac
 # 19/12 (dono: "isso tem que rodar só"): se a coleta de hoje caiu ou não terminou, tenta de novo sozinha (7h às 20h,

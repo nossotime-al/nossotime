@@ -1,6 +1,6 @@
 name: Robô do pente-fino dos contratos
 # Dono 21/12: "isso tem que ter um robô só pra isso". Todo dia às 6h de Maceió (9h UTC) pede ao job de São Paulo
-# (coleta-dados-sp) só a fonte pente_fino, de TODOS os clientes: compras e contratos do PNCP, vencedores, empresas
+# (pente-fino-sp, menor que o da coleta desde 24/12) só a fonte pente_fino, de TODOS os clientes: compras e contratos do PNCP, vencedores, empresas
 # punidas da CGU e despesas por tipo do Siconfi (functions/pente-fino.js e pente-fino-gastos.js).
 # O resultado fica em pentefino/{inst}, fechado no banco: só abre na página exclusiva, com a senha de 6 dígitos.
 # A coleta geral das 6h NÃO roda o pente-fino (coleta.js ROBO_PROPRIO).
@@ -42,7 +42,7 @@ jobs:
       - name: Pedir o pente-fino ao Google de São Paulo
         if: ${{ !inputs.so_conferir }}
         run: |
-          gcloud run jobs execute coleta-dados-sp --region=southamerica-east1 --project=timeoperacao-eb6d2 -q \
+          gcloud run jobs execute pente-fino-sp --region=southamerica-east1 --project=timeoperacao-eb6d2 -q \
             --update-env-vars=${{ inputs.amostra && 'AMOSTRA_PORTAL=1' || 'FONTES=pente_fino' }} --wait || { echo "Não deu para pedir o pente-fino em São Paulo."; exit 1; }
           echo "Pente-fino pedido em São Paulo. O registro aparece em 'Robôs no Google Cloud' > ver."
       # 22/12 (dono: "o portal do Estado está fechando para a coleta"): se o portal de um cliente não abriu nesta

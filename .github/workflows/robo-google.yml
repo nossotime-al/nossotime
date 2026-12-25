@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       acao:
-        description: 'instalar | testar (varredura agora, sem avisar) | testar-rotina | ver | ligar | pausar | medir (uso do grátis) | cancelar (para as varreduras em andamento) | cancelar-coleta (para a coleta de São Paulo em andamento)'
+        description: 'instalar | testar (varredura agora, sem avisar) | testar-rotina | ver | ligar | pausar | medir (uso do grátis) | cancelar (para as varreduras em andamento) | cancelar-coleta (para a coleta de São Paulo em andamento) | simular-limpeza | ligar-limpeza (cópias antigas das funções)'
         default: 'ver'
       execucao:
         description: 'Ver o registro desta rodada (opcional)'
@@ -96,6 +96,10 @@ jobs:
       - name: Pausar
         if: inputs.acao == 'pausar'
         run: gcloud scheduler jobs pause robo-google --location="$REGIAO" --project="$PROJETO" -q && echo pausado
+      # 24/12 (dono: "Ajustar o Google"): simular só mostra; ligar faz o Google apagar sozinho as cópias antigas
+      - name: Limpar as cópias antigas das funções
+        if: inputs.acao == 'simular-limpeza' || inputs.acao == 'ligar-limpeza'
+        run: bash gcp/limpar-imagens.sh ${{ inputs.acao == 'ligar-limpeza' && 'ligar' || 'simular' }}
       - name: Medir o uso do grátis do Google (últimos 30 dias)
         if: inputs.acao == 'medir'
         run: |
@@ -142,7 +146,7 @@ jobs:
           gcloud config set project "$PROJETO" -q
           echo "== agenda =="; gcloud scheduler jobs describe robo-google --location="$REGIAO" --format='value(state,schedule,timeZone,lastAttemptTime)' 2>/dev/null || echo "sem agenda"
           # dono 12/12 ("Pode incluir"): a coleta de São Paulo também aparece aqui, só leitura, para conferir cada fonte e aviso
-          for JR in robo-google:$REGIAO:80 varredura-google:$REGIAO:80 coleta-dados-sp:southamerica-east1:250; do
+          for JR in robo-google:$REGIAO:80 varredura-google:$REGIAO:80 coleta-dados-sp:southamerica-east1:250 pente-fino-sp:southamerica-east1:80; do
             JOB=${JR%%:*}; R=${JR#*:}; LINHAS=${R#*:}; R=${R%%:*}
             echo "== rodadas de $JOB =="; gcloud run jobs executions list --job=$JOB --region="$R" --limit=6 \
               --format='table(name,status.startTime,status.completionTime,status.succeededCount,status.failedCount)' 2>/dev/null || echo "sem rodadas"
