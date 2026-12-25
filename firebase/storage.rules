@@ -27,10 +27,16 @@ service firebase.storage {
     }
     // anexos e fotos do Nosso Time (Comandos, Chamados, Monitoramento e Obras): mesmas condições
     match /nossotime/{inst}/{org}/{pasta}/{allPaths=**} {
-      allow get: if request.auth != null && pasta != 'chats';
-      allow list: if dono() && pasta != 'chats';
-      allow create, update: if request.auth != null && pasta != 'chats' && fotoOuPdf(15);
-      allow delete: if dono() && pasta != 'chats';
+      allow get: if request.auth != null && !(pasta in ['chats', 'gravacoes']);
+      allow list: if dono() && !(pasta in ['chats', 'gravacoes']);
+      allow create, update: if request.auth != null && !(pasta in ['chats', 'gravacoes']) && fotoOuPdf(15);
+      allow delete: if dono() && !(pasta in ['chats', 'gravacoes']);
+    }
+    // gravação da reunião para a ata (dono 25/12): só quem enviou lê e apaga; até 300 MB; sai assim que a ata é escrita
+    match /nossotime/{inst}/{org}/gravacoes/{uid}/{arquivo} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 300 * 1024 * 1024 && request.resource.contentType.matches('audio/.*');
     }
     // chat privado: foto, PDF e áudio que só as duas pessoas da conversa ("uidA_uidB") leem
     match /nossotime/{inst}/{org}/chats/{par}/{arquivo} {

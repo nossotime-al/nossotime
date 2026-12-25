@@ -2,7 +2,7 @@ import type { Local } from './posicao'
 import {
   equalTo, get, increment, orderByChild, query, onChildAdded, onDisconnect, onValue, push, ref, remove, serverTimestamp, set, update, type Unsubscribe,
 } from 'firebase/database'
-import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
+import { deleteObject, getDownloadURL, ref as sref, uploadBytes, uploadBytesResumable } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './firebase'
 import { emEspelho } from './espelho'
 import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
@@ -944,6 +944,31 @@ export const montarComandoVoz = (corpo: { antes?: string; texto: string; audio?:
   chamarIA<ComandoMontado>({ tipo: 'comando_voz', ...corpo })
 /** Dono 25/12: a ata falada. O Nosso Time ouve e devolve o resumo e as decisões; quem faz a ata confere e muda antes de mandar. */
 export type AtaMontada = { transcricao: string; resumo: string; decisoes: DecisaoDaAta[] }
+/** Gravação feita em gravador ou celular (dono 25/12). O tipo sai do nome: cada aparelho dá um tipo diferente para o mesmo arquivo. */
+const TIPO_AUDIO: Record<string, string> = { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg', aac: 'audio/aac', flac: 'audio/flac', webm: 'audio/webm' }
+export const GRAVACAO_MB = 300
+const finalDe = (f: File) => f.name.toLowerCase().split('.').pop() ?? ''
+export const problemaDaGravacao = (f: File) => (!TIPO_AUDIO[finalDe(f)] ? 'Envie a gravação em MP3, M4A ou WAV.' : f.size >= GRAVACAO_MB * 1024 * 1024 ? `A gravação passa de ${GRAVACAO_MB} MB. Envie em MP3, que fica bem menor.` : f.size < 1000 ? 'Esta gravação está vazia.' : '')
+const lugarDaGravacao = (nome: string) => sref(storage, `nossotime/${INST}/${ORG}/gravacoes/${auth.currentUser?.uid}/${nome}`)
+export async function enviarGravacao(f: File, andou: (pct: number) => void): Promise<string> {
+  const nome = `${Date.now()}-gravacao.${finalDe(f)}`, t = uploadBytesResumable(lugarDaGravacao(nome), f, { contentType: TIPO_AUDIO[finalDe(f)] })
+  t.on('state_changed', (s) => andou(Math.round((s.bytesTransferred / s.totalBytes) * 100)))
+  await t
+  return nome
+}
+export const apagarGravacao = (nome: string) => deleteObject(lugarDaGravacao(nome)).catch(() => undefined)
+/** Ouvir uma reunião leva minutos. Se a internet cair, pede de novo o mesmo arquivo: o servidor devolve a ata que já saiu. */
+export async function montarAtaGravacao(reuniao: string, corpo: { texto: string; gravacao: string }): Promise<AtaMontada> {
+  for (let vez = 0; ; vez++) {
+    try {
+      const j = await chamarIA<AtaMontada & { erro?: string }>({ tipo: 'ata_voz', reuniao, ...corpo })
+      if (j.erro) throw new Error(j.erro)
+      if (typeof j.resumo === 'string') return j
+      if (vez >= 4) throw new Error('A internet caiu antes de a ata ficar pronta. Toque de novo em “Escrever a ata”.')
+    } catch (e) { if (!(e instanceof TypeError) || vez >= 4) throw e instanceof TypeError ? new Error('A internet caiu antes de a ata ficar pronta. Toque de novo em “Escrever a ata”.') : e }
+    await new Promise((ok) => setTimeout(ok, 4000))
+  }
+}
 export const montarAtaVoz = (reuniao: string, corpo: { texto: string; audio?: { mime: string; b64: string } }) =>
   chamarIA<AtaMontada>({ tipo: 'ata_voz', reuniao, ...corpo })
 /** Dono 24/12: editar o que o Nosso Time escreveu. O servidor guarda o original e quem mudou; não refaz a análise. */

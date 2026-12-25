@@ -7,7 +7,7 @@ import { BuscaPessoa } from './BuscaPessoa'
 import { ondeTrabalha } from '../lib/responsaveis'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icone } from '../icones'
-import { criarItem, enviarAta, escolherQuemFazAta, montarAtaVoz, mudarReuniao } from '../lib/dados'
+import { apagarGravacao, criarItem, enviarAta, enviarGravacao, escolherQuemFazAta, montarAtaGravacao, montarAtaVoz, mudarReuniao, problemaDaGravacao } from '../lib/dados'
 import { decisoesEsperando, ordemDasReunioes, atasParaFazer, daCentral, situacaoAta } from '../lib/ata'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
 import { ehNucleo, podeMarcar, type DecisaoDaAta, type Membro, type Reuniao } from '../lib/modelo'
@@ -69,15 +69,21 @@ export function FazerAta({ r, eu, membros }: { r: Reuniao; eu: Membro; membros: 
   const [resumo, setResumo] = useState(antes?.resumo ?? r.ata?.texto ?? ''), [decisoes, setDecisoes] = useState<DecisaoDaAta[]>(antes?.decisoes ?? []), [disse, setDisse] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([]), { ocupado, executar, Mensagens, setErro } = useAcao()
   const [enviada, setEnviada] = useState(false)
+  // reunião gravada em gravador ou no celular: `nome` é o arquivo que já subiu (tentar de novo não envia outra vez)
+  const [grav, setGrav] = useState<{ f: File; nome?: string } | null>(null), [pct, setPct] = useState<number | null>(null)
+  const tirarGrav = () => { if (grav?.nome) void apagarGravacao(grav.nome); setGrav(null) }
+  const porGrav = (f?: File) => { if (!f) return; const p = problemaDaGravacao(f); setErro(p); if (p) return; tirarGrav(); v.setAudio(null); setGrav({ f }) }
   const v = useGravacao(setErro), fotos = arquivos.filter((f) => f.type.startsWith('image/')).length
   const pessoas = useMemo(() => membros.filter((m) => m.ativo && !m.dono).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), [membros])
   // o que já foi conferido não se perde se a pessoa sair no meio
   useEffect(() => { if (enviada) return; try { if (resumo || decisoes.length) localStorage.setItem(chave(r.id), JSON.stringify({ resumo, decisoes, passo })); else localStorage.removeItem(chave(r.id)) } catch { /* sem espaço: segue sem guardar */ } }, [r.id, resumo, decisoes, passo, enviada])
   const juntar = (l: FileList | null) => { const n = [...(l ?? [])]; if (n.some((f) => !/^image\//.test(f.type) && f.type !== 'application/pdf')) setErro('Envie foto ou documento em PDF.'); setArquivos((a) => [...a, ...n.filter((f) => /^image\//.test(f.type) || f.type === 'application/pdf')].slice(0, 20)) }
   const pronto = () => void executar(async () => {
-    const j = await montarAtaVoz(r.id, { texto: texto.trim(), ...(v.audio ? { audio: { mime: v.audio.type || 'audio/webm', b64: await paraB64(v.audio) } } : {}) })
+    let nome = grav?.nome
+    if (grav && !nome) { try { setPct(0); nome = await enviarGravacao(grav.f, setPct) } finally { setPct(null) } setGrav({ ...grav, nome }) }
+    const j = nome ? await montarAtaGravacao(r.id, { texto: texto.trim(), gravacao: nome }) : await montarAtaVoz(r.id, { texto: texto.trim(), ...(v.audio ? { audio: { mime: v.audio.type || 'audio/webm', b64: await paraB64(v.audio) } } : {}) })
     // falar de novo soma ao que já estava na ata
-    setResumo((a) => [a, j.resumo].filter(Boolean).join('\n')); setDecisoes((a) => [...a, ...j.decisoes]); setDisse(j.transcricao); setTexto(''); v.setAudio(null); setPasso('conferir')
+    setResumo((a) => [a, j.resumo].filter(Boolean).join('\n')); setDecisoes((a) => [...a, ...j.decisoes]); setDisse(j.transcricao); setTexto(''); v.setAudio(null); setGrav(null); setPasso('conferir')
   })
   const muda = (k: number, c: Partial<DecisaoDaAta>) => setDecisoes((l) => l.map((d, i) => (i === k ? { ...d, ...c } : d)))
   const enviar = () => void executar(async () => {
@@ -95,15 +101,18 @@ export function FazerAta({ r, eu, membros }: { r: Reuniao; eu: Membro; membros: 
       <h2>Você faz a ata</h2>
       <p className="nta-sub">Escolha de {r.criador_nome}. {r.quando > Date.now() ? 'Depois da reunião, conte o que foi decidido.' : 'Conte o que foi decidido.'}</p>
       <div className={'nta-fala' + (v.gravando ? ' on' : '')}>
-        <button type="button" className="nta-mic" aria-label={v.gravando ? 'Parar de gravar' : 'Falar o que foi decidido'} aria-pressed={v.gravando} onClick={() => void v.tocar()} disabled={ocupado}><Icone n={v.gravando ? 'pausa' : 'mic'} t={42} /></button>
+        <button type="button" className="nta-mic" aria-label={v.gravando ? 'Parar de gravar' : 'Falar o que foi decidido'} aria-pressed={v.gravando} onClick={() => { tirarGrav(); void v.tocar() }} disabled={ocupado}><Icone n={v.gravando ? 'pausa' : 'mic'} t={42} /></button>
         <b role="status">{v.gravando ? `Ouvindo, ${relogio(v.seg)}` : v.audio ? `Gravado, ${relogio(v.seg)}` : 'Falar o que foi decidido'}</b>
         <small>{v.gravando ? 'Toque de novo quando terminar' : v.audio ? 'Toque no microfone para gravar de novo' : 'O Nosso Time ouve e escreve'}</small>
       </div>
+      {!v.gravando && (grav ? <ul className="nta-arqs nta-grav"><li><Icone n="mic" t={18} /><span>{grav.f.name}<small>{pct !== null ? `Enviando, ${pct}%` : ocupado ? 'Ouvindo a reunião. Pode levar alguns minutos.' : 'Gravação da reunião'}</small></span><button type="button" aria-label="Tirar a gravação" onClick={tirarGrav} disabled={ocupado}><Icone n="fechar" t={14} /></button></li></ul>
+        : <label className="nta-bt nta-larga"><Icone n="mic" t={24} />Enviar gravação da reunião<small>Do gravador ou do celular, em MP3, M4A ou WAV</small><input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.opus,.aac,.flac" onChange={(e) => { porGrav(e.target.files?.[0]); e.target.value = '' }} disabled={ocupado} /></label>)}
       {botoes}{anexos}
       {escreve ? <label className="campo">Escreva o que foi decidido<textarea rows={5} value={texto} maxLength={8000} autoFocus onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: Paula publica a licitação até 15 de janeiro." disabled={ocupado} /></label>
         : <button type="button" className="nta-escrever" onClick={() => setEscreve(true)}>Prefiro escrever</button>}
       <Mensagens />
-      {(v.audio || texto.trim()) && !v.gravando ? <button type="button" className="primario largo" onClick={pronto} disabled={ocupado} aria-busy={ocupado}>{ocupado ? 'O Nosso Time está escrevendo…' : 'Escrever a ata'}</button> : null}
+      {ocupado && grav ? <p className="dica" role="status">Deixe esta tela aberta até a ata ficar pronta.</p> : null}
+      {(v.audio || grav || texto.trim()) && !v.gravando ? <button type="button" className="primario largo" onClick={pronto} disabled={ocupado} aria-busy={ocupado}>{ocupado ? 'O Nosso Time está escrevendo…' : 'Escrever a ata'}</button> : null}
       {(resumo || decisoes.length > 0 || escreve || arquivos.length > 0) && !v.gravando && <button type="button" className="quieto" onClick={() => setPasso('conferir')} disabled={ocupado}>{resumo || decisoes.length ? 'Voltar para a ata' : 'Montar a ata eu mesmo'}</button>}
       <p className="dica">Quem chamou a reunião recebe o aviso quando a ata ficar pronta.</p>
     </section>

@@ -91,7 +91,8 @@ async function claude(prompt, maxSaida) {
 const ehClienteTeste = (inst) => /(^|-)teste(-|$)/.test(String(inst || ''))
 const TESTE_GUARDA_MS = 30 * 864e5
 async function comLimite(inst, prompt, maxSaida, json = false, onde = {}) {
-  if (ehClienteTeste(inst)) {
+  // a gravação é sempre outra reunião: não serve a resposta guardada
+  if (ehClienteTeste(inst) && !(Array.isArray(prompt) && prompt.some((p) => p.file_data))) {
     const ref = admin.database().ref(`instituicoes_extensoes/${inst}/consumo_ia/resposta_teste/${idOk(onde.parte) ? onde.parte : 'outra'}_${json ? 'json' : 'texto'}`)
     const ja = (await ref.get().catch(() => null))?.val()
     if (ja && typeof ja.texto === 'string' && Date.now() - (Number(ja.em) || 0) < TESTE_GUARDA_MS) return { texto: ja.texto, modelo: ja.modelo || MODELO }
@@ -877,7 +878,10 @@ functions.http('ia', async (req, res) => {
     }
     if (tipo === 'ata_voz' && idOk(inst) && idOk(org)) {
       const { ataVoz } = require('./ataVoz')
-      return res.json(await ataVoz({ u, inst, org, corpo: req.body, comLimite }))
+      const fazer = () => ataVoz({ u, inst, org, corpo: req.body, comLimite, token: (req.get('Authorization') || '').replace(/^Bearer /, '') })
+      // a gravação de uma reunião inteira leva minutos
+      if (req.body.gravacao) return await require('./ataGravacao').respostaDemorada(res, fazer)
+      return res.json(await fazer())
     }
     if (tipo === 'plano' && idOk(inst) && idOk(org)) {
       // pacotão item 9 (dono 21/12): o Nosso Time monta a proposta do Plano da gestão a partir do objetivo
