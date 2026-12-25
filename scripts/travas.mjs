@@ -3058,6 +3058,11 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   trava('Central: só quem criou o projeto apaga', /const podeApagar = [^\n]*apagaProjeto\(/.test(arv) && /export const apagaProjeto = [^\n]*criador === uid/.test(mo))
   trava('Central: quem acompanha não é cobrado nem conta no andamento', /quemFaz\(/.test(trechoDe(da, 'export async function cobrar(', '\n}')) && /export const quemAcompanha/.test(mo))
   trava('Ata: quem foi escolhido faz por voz, com fotos e documentos, confere e muda antes de enviar', /<FazerAta /.test(reu) && /montarAtaVoz\(/.test(at) && /accept="image\/\*"/.test(at) && /accept="application\/pdf"/.test(at) && /Tudo pode ser mudado/.test(at) && /r\.ata_de\?\.id === eu\.id/.test(reu))
+  { // dono 25/12: gravação de gravador (Plaud, Soundcore) vira ata
+    const g = ler('functions/ataGravacao.js'), sr = ler('firebase/storage.rules')
+    trava('Ata: aceita a gravação da reunião, e só quem enviou lê e apaga', /accept="audio\/\*,\.mp3,\.m4a,\.wav/.test(at) && /match \/nossotime\/\{inst\}\/\{org\}\/gravacoes\/\{uid\}\/\{arquivo\} \{\s*allow read, delete: if request\.auth != null && request\.auth\.uid == uid;/.test(sr) && !/pasta != 'chats'/.test(sr) && (sr.match(/!\(pasta in \['chats', 'gravacoes'\]\)/g) || []).length === 4)
+    trava('Ata: a gravação é apagada depois da ata, e a função tem tempo para ouvir a reunião', /await disco\.apagar\(caminho\)/.test(g) && /finally \{ await g\.apagar\(\) \}/.test(g) && /--entry-point=ia --memory=512Mi --max-instances=8 --timeout=540s/.test(ler('functions/publicar-acoes.sh')))
+  }
   trava('Ata: decisão só vira comando quando quem chamou a reunião manda', !/criarItem/.test(trechoDe(da, 'export async function enviarAta(', '\n}')) && /const manda = r\.criador === eu\.id/.test(at))
   trava('Ata: erro ao guardar arquivo aparece, e só vê o botão quem consegue gravar', /setErroDoAnexo/.test(reu) && /\{dono && <input type="file"/.test(reu))
   trava('Página principal: cartão Reuniões da Central e aviso para quem faz a ata', /comCentral \? \[\{ id: 'reunioes-central'/.test(pa) && /id: 'ata-para-fazer'/.test(pa) && /atasParaFazer\(/.test(ler('src/telas/Celular.tsx')) && /<QuemFazAta /.test(cr))

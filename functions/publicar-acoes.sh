@@ -169,7 +169,7 @@ demo_cliente
 conexoes
 fi
 # IA do app (Gemini) com limite de gasto por cliente (functions/ia.js). Sem GEMINI_CHAVE, responde "IA ainda não ligada".
-gcloud functions deploy ia $base --entry-point=ia --memory=256Mi --max-instances=5 --timeout=120s \
+gcloud functions deploy ia $base --entry-point=ia --memory=512Mi --max-instances=8 --timeout=540s \
   --trigger-http --allow-unauthenticated --update-env-vars="GEMINI_CHAVE=${GEMINI_CHAVE:-},GEMINI_MODELO=${GEMINI_MODELO:-gemini-3.5-flash-lite},ANTHROPIC_CHAVE=${ANTHROPIC_CHAVE:-}" >/dev/null
 echo "OK ia"
 # Assistente do dono no Time ADM (Claude, functions/assistenteAdm.js). Sem ANTHROPIC_CHAVE, responde "ainda não ligado".
