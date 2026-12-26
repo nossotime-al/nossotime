@@ -74,6 +74,8 @@ jobs:
         run: node scripts/travas.mjs
       # trava dos Dados públicos (11/12): se um erro antigo voltou (IA, coleta, TABNET), não publica
       - run: node functions/testar-dados-publicos.js
+      # trava do Muse no Criar (26/12): só o Criar usa, com o Gemini de reserva e sem treinar com os dados do cliente
+      - run: node functions/testar-muse.js
       # trava da "Entrar como" (13/12): se uma proteção sumiu do servidor, não publica
       - run: node scripts/trava-espelho.mjs
       - uses: google-github-actions/auth@v2
@@ -83,6 +85,7 @@ jobs:
         env:
           GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
           ANTHROPIC_CHAVE: ${{ secrets.ANTHROPIC_CHAVE }}
+          MUSE_CHAVE: ${{ secrets.MUSE_CHAVE }}
           GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
           CF_TURN_KEY_ID: ${{ secrets.CF_TURN_KEY_ID }}
           CF_TURN_TOKEN: ${{ secrets.CF_TURN_TOKEN }}

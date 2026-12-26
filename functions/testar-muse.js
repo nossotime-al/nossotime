@@ -1,0 +1,92 @@
+/* Trava do Muse no Criar (dono 26/12: "o Muse da Meta fica no lugar do Criar... vamos continuar com a IA do Gemini para o que já faz").
+ * Sem banco e sem internet. Confere: só o Criar usa o Muse; fala vira texto pelo Gemini antes; PDF e foto vão no formato da Meta;
+ * se o Muse falhar o Gemini monta; sem a chave tudo segue no Gemini; nunca o modelo que treina com os dados do cliente; o gasto entra no limite.
+ * Rodar: node functions/testar-muse.js */
+const assert = require('assert')
+const fs = require('fs')
+const path = require('path')
+const Module = require('module')
+
+const banco = new Map()
+const ref = (p) => ({
+  get: async () => ({ val: () => banco.get(p) ?? null, exists: () => banco.has(p) }),
+  set: async (v) => { banco.set(p, v) },
+  child: (c) => ref(`${p}/${c}`),
+  transaction: async (f) => { banco.set(p, f(banco.get(p) ?? null)) },
+})
+const falsos = {
+  'firebase-admin': { initializeApp: () => undefined, apps: [1], database: Object.assign(() => ({ ref }), { ServerValue: {} }), auth: () => ({}) },
+  '@google-cloud/functions-framework': { http: () => undefined, cloudEvent: () => undefined },
+  'adm-zip': function AdmZip() {},
+  yauzl: {},
+  '@anthropic-ai/sdk': function Anthropic() { return {} },
+}
+const carregar = Module._load
+Module._load = function (pedido, ...resto) { return Object.prototype.hasOwnProperty.call(falsos, pedido) ? falsos[pedido] : carregar.call(this, pedido, ...resto) }
+
+const resposta = { transcricao: 'fala', formato: 'simples', pessoas: ['p1', 'intruso'], responsavel: 'p1', titulo: 'Levantar o estoque', descricao: 'x', prazo: '2099-01-10T18:00', data_dita: true, nivel: 'normal', prioridade: 'normal', local: '', link: '', duvida: '', pergunta: '' }
+let pedidos = [], museCai = false, museCorta = false
+global.fetch = async (url, op) => {
+  const corpo = JSON.parse(op.body)
+  const quem = url.startsWith('https://api.meta.ai/') ? 'muse' : 'gemini'
+  pedidos.push({ quem, corpo, op })
+  if (quem === 'muse') {
+    if (museCai) return { ok: false, status: 503, json: async () => ({ error: { message: 'fora do ar' } }) }
+    return { ok: true, json: async () => ({ choices: [{ finish_reason: museCorta ? 'length' : 'stop', message: { content: JSON.stringify(resposta) } }], usage: { prompt_tokens: 1000, completion_tokens: 100 } }) }
+  }
+  const transcrever = /Transcreva em português/.test(op.body)
+  return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: transcrever ? 'para a Ana, levantar o estoque' : JSON.stringify(resposta) }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 } }) }
+}
+process.env.GEMINI_CHAVE = 'g'
+process.env.MUSE_CHAVE = 'm'
+process.env.MUSE_MODELO = 'muse-spark-1.3-contributor' // mesmo que alguém configure, não pode ser usado
+const semLog = console.error
+console.error = () => undefined
+
+;(async () => {
+  const { comLimite } = require('./ia')
+  const { comandoVoz } = require('./comandoVoz')
+  const u = { email: 'bene.jr84@gmail.com', email_verified: true, uid: 'x' }
+  const criar = async (corpo) => { pedidos = []; const r = await comandoVoz({ u, inst: 'maceio', org: 'o1', corpo: { pessoas: [{ id: 'p1', nome: 'Ana' }], ...corpo }, comLimite }); return [r, pedidos.map((p) => p.quem).join(',')] }
+
+  let [r, ordem] = await criar({ texto: 'Ana, levantar o estoque' })
+  assert.strictEqual(ordem, 'muse', 'o Criar deixou de usar o Muse')
+  assert.deepStrictEqual(r.pessoas, ['p1'], 'o Muse escolheu gente fora da lista')
+  const c = pedidos[0].corpo
+  assert.strictEqual(c.model, 'muse-spark-1.3', 'modelo que treina com os dados do cliente')
+  assert.strictEqual(pedidos[0].op.headers.Authorization, 'Bearer m')
+  assert.ok(c.response_format.json_schema.strict && c.max_tokens > 2500, 'resposta sem formato fixo ou sem folga para o raciocínio')
+  const mes = [...banco.entries()].find(([k]) => /^instituicoes_extensoes\/maceio\/consumo_ia\/meses\/[\d-]+$/.test(k))[1]
+  assert.ok(mes.por_ia.muse.chamadas === 1 && mes.reais > 0 && mes.orgs.o1.muse > 0, 'o gasto do Muse não entrou no limite do cliente')
+
+  ;[r, ordem] = await criar({ audio: { mime: 'audio/webm', b64: 'AAAA' }, fotos: [{ mime: 'image/jpeg', b64: 'BBBB' }], documentos: [{ mime: 'application/pdf', b64: 'CCCC', nome: 'oficio.pdf' }] })
+  assert.strictEqual(ordem, 'gemini,muse', 'a fala tem que virar texto antes de ir ao Muse')
+  const partes = pedidos[1].corpo.messages[0].content
+  assert.ok(partes.some((p) => p.type === 'text' && p.text.includes('para a Ana, levantar o estoque')), 'a fala não chegou ao Muse')
+  assert.ok(partes.some((p) => p.type === 'image_url' && p.image_url.url === 'data:image/jpeg;base64,BBBB'), 'a foto não chegou ao Muse')
+  assert.ok(partes.some((p) => p.type === 'file' && p.file.file_data === 'data:application/pdf;base64,CCCC'), 'o PDF não chegou ao Muse')
+
+  museCai = true
+  ;[r, ordem] = await criar({ audio: { mime: 'audio/webm', b64: 'AAAA' } })
+  assert.ok(ordem === 'gemini,muse,gemini' && r.titulo === 'Levantar o estoque', 'com o Muse fora do ar o Gemini tem que montar')
+  assert.ok(!/inline_data/.test(JSON.stringify(pedidos[2].corpo)), 'pagou a leitura do áudio duas vezes')
+  museCai = false; museCorta = true
+  ;[r, ordem] = await criar({ texto: 'oi' })
+  assert.strictEqual(ordem, 'muse,gemini', 'resposta cortada do Muse foi aceita')
+  museCorta = false
+
+  pedidos = []
+  for (const parte of ['analise', 'reuniao', 'auditoria', 'vistoria', undefined]) await comLimite('maceio', 'pergunta', 100, true, { org: 'o1', parte })
+  assert.ok(pedidos.length === 5 && pedidos.every((p) => p.quem === 'gemini'), 'o Muse entrou no que é do Gemini')
+
+  delete process.env.MUSE_CHAVE
+  ;[r, ordem] = await criar({ texto: 'oi' })
+  assert.strictEqual(ordem, 'gemini', 'sem a chave do Muse o Criar tem que seguir no Gemini')
+
+  const raiz = path.join(__dirname, '..')
+  const semChave = ['publicar-firebase', 'ia-em-dia', 'publicar-funcoes-senha'].filter((f) => !/MUSE_CHAVE: \$\{\{ secrets\.MUSE_CHAVE \}\}/.test(fs.readFileSync(path.join(raiz, '.github/workflows', f + '.yml'), 'utf8')))
+  assert.deepStrictEqual(semChave, [], 'publicar por aqui apagaria a chave do Muse')
+  assert.ok(/deploy ia [\s\S]{0,400}MUSE_CHAVE=\$\{MUSE_CHAVE:-\}/.test(fs.readFileSync(path.join(__dirname, 'publicar-acoes.sh'), 'utf8')), 'a função ia perdeu a chave do Muse')
+  console.log('ok   Muse no Criar: só ele, com o Gemini de reserva, gasto no limite e sem treinar com os dados do cliente')
+  process.exit(0)
+})().catch((e) => { console.error = semLog; console.error('FALHA', e.message); process.exit(1) })

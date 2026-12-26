@@ -24,6 +24,13 @@ const NIVEIS = ['normal', 'media', 'urgente']
 const FORMATOS = ['simples', 'monitoramento', 'obra', 'reuniao', 'lembrete']
 const NUCLEO = new Set(['secretario', 'gabinete', 'assessoria', 'prefeito', 'vice_prefeito', 'gabinete_prefeito'])
 const PRIOR = ['baixa', 'normal', 'alta', 'urgente']
+/** Formato exato da resposta (o Muse segue este desenho; o Gemini segue o texto do pedido). */
+const T = { type: 'string' }
+const ESQUEMA = {
+  transcricao: T, formato: { type: 'string', enum: FORMATOS }, pessoas: { type: 'array', items: T }, responsavel: T, titulo: T, descricao: T, prazo: T,
+  data_dita: { type: 'boolean' }, nivel: { type: 'string', enum: NIVEIS }, prioridade: { type: 'string', enum: PRIOR }, local: T, link: T, duvida: T, pergunta: T,
+}
+const esquema = { type: 'object', properties: ESQUEMA, required: Object.keys(ESQUEMA), additionalProperties: false }
 const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 
 async function podeCriar(u, inst, org) {
@@ -89,8 +96,8 @@ async function comandoVoz({ u, inst, org, corpo, comLimite }) {
   fotos.forEach((f, k) => { partes.push({ text: `FOTO ${k + 1}:` }); partes.push({ inline_data: { mime_type: f.mime, data: f.b64 } }) })
   docs.forEach((d, k) => { partes.push({ text: `DOCUMENTO ${k + 1} (PDF${d.nome ? `, arquivo "${d.nome}"` : ''}):` }); partes.push({ inline_data: { mime_type: 'application/pdf', data: d.b64 } }) })
 
-  // áudio só o Gemini ouve: este pedido usa sempre o Gemini (parte fora do painel de escolha de IA); o Gemini também lê PDF
-  const { texto: bruto } = await comLimite(inst, partes, docs.length ? 4000 : 2500, true, { org, parte: 'comando_voz' })
+  // dono 26/12: quem monta é o Muse da Meta (functions/ia.js, PARTES_MUSE); sem a chave, ou se ele falhar, o Gemini monta
+  const { texto: bruto } = await comLimite(inst, partes, docs.length ? 4000 : 2500, true, { org, parte: 'comando_voz', esquema })
   let j
   try { j = JSON.parse(String(bruto).replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('O Nosso Time respondeu fora do formato. Tente de novo.'), { codigo: 502 }) }
   const ids = new Set(pessoas.map((p) => p.id))
