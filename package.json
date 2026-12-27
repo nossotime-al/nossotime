@@ -5,8 +5,9 @@
   "description": "Nosso Time (nossotime.site): gestão estratégica, delegação e Sala de Comando. Zero IA.",
   "type": "module",
   "scripts": {
+    "termo": "node scripts/termo-paginas.mjs && node scripts/trava-termo.mjs",
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "node scripts/termo-paginas.mjs && tsc && vite build",
     "preview": "vite preview",
     "regras": "node scripts/regras.mjs"
   },

@@ -39,6 +39,8 @@ jobs:
         id: travas
         # dono 13/12: se um erro já corrigido voltou, nada é publicado (e o dono é avisado no WhatsApp)
         run: node scripts/travas.mjs
+      - name: Trava do termo de uso (dono 27/12)
+        run: node scripts/trava-termo.mjs
       - run: node scripts/regras.mjs && git diff --exit-code firebase/database.rules.json
       # trava (dono 13/12): as regras da chamada de voz e vídeo são testadas no emulador antes de publicar;
       # se alguém puder ler a chamada do chat, ligar em nome de outro ou atender o que não é seu, a publicação para
@@ -46,6 +48,8 @@ jobs:
       - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-chamadas.mjs"
       # trava (dono 14/12): foto do perfil, cada pessoa grava só a própria
       - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-fotos.mjs"
+      # trava (dono 27/12): o aceite do termo de uso é de cada um, uma vez por versão, e ninguém aceita pelo outro
+      - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-termo.mjs"
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
       - run: node publicar-regras.js
@@ -78,6 +82,8 @@ jobs:
         id: travas
         # dono 13/12: se um erro já corrigido voltou, nada é publicado (e o dono é avisado no WhatsApp)
         run: node scripts/travas.mjs
+      - name: Trava do termo de uso (dono 27/12)
+        run: node scripts/trava-termo.mjs
       # trava dos Dados públicos (11/12): se um erro antigo voltou (IA, coleta, TABNET), não publica
       - run: node functions/testar-dados-publicos.js
       # trava do Muse no Criar (26/12): só o Criar usa, com o Gemini de reserva e sem treinar com os dados do cliente
@@ -127,6 +133,8 @@ jobs:
         id: travas
         # dono 13/12: se um erro já corrigido voltou, nada é publicado (e o dono é avisado no WhatsApp)
         run: node scripts/travas.mjs
+      - name: Trava do termo de uso (dono 27/12)
+        run: node scripts/trava-termo.mjs
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
@@ -163,6 +171,8 @@ jobs:
         id: travas
         # dono 13/12: se um erro já corrigido voltou, nada é publicado (e o dono é avisado no WhatsApp)
         run: node scripts/travas.mjs
+      - name: Trava do termo de uso (dono 27/12)
+        run: node scripts/trava-termo.mjs
       - run: node functions/testar-dados-publicos.js
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
@@ -221,6 +231,8 @@ jobs:
         id: travas
         # dono 13/12: se um erro já corrigido voltou, nada é publicado (e o dono é avisado no WhatsApp)
         run: node scripts/travas.mjs
+      - name: Trava do termo de uso (dono 27/12)
+        run: node scripts/trava-termo.mjs
       - run: node functions/testar-dados-publicos.js
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }

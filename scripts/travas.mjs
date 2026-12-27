@@ -798,7 +798,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   }
   const tela = semComentario(ler('src/telas/ComandoVoz.tsx'))
   ver('app manda o PDF para a IA e aceita só o PDF', /const documentos = await Promise\.all\(lidos\.map\(pdfParaIA\)\)/.test(tela) && /fotos,\s*documentos,/.test(tela)
-    && /if \(!audio && !texto\.trim\(\) && !lidos\.length\)/.test(tela) && /export const PDF_MAX_BYTES = 6 \* 1024 \* 1024/.test(tela) && /accept="image\/\*,application\/pdf"/.test(tela))
+    && /if \(!audio && !texto\.trim\(\) && !lidos\.length\)/.test(tela) && /export const PDF_MAX_BYTES = 6 \* 1024 \* 1024/.test(tela) && (/accept="image\/\*,application\/pdf"/.test(tela) || (/<ClipeDuasEscolhas /.test(tela) && /ACEITA_DOCUMENTO = 'application\/pdf'/.test(ler('src/telas/EscolhaAnexo.tsx')))))
   ver('PDF continua indo inteiro no anexo do comando', /local: local\.trim\(\), arquivos \}\)/.test(tela))
   trava(`Comando a partir de ofício em PDF: a IA lê, basta o PDF, PDF grande só no anexo e o documento não muda as regras${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
@@ -1355,6 +1355,21 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
       for (const m of t.matchAll(/([A-Za-z.?]*)\.requestPermission\s*\(/g)) if (!/(^|\.)(Notification|DeviceOrientationEvent|DeviceMotionEvent)\??$/.test(m[1])) fugidas.push(`${a}: ${m[1]}.requestPermission`)
     }
     trava('Janelas do aparelho: nenhum botão novo abre janela do sistema sem passar pela regra (não volta)' + (fugidas.length ? ` (fora da regra: ${fugidas.slice(0, 8).join(' · ')})` : ''), fugidas.length === 0)
+  }
+  // 27/12 (dono: "quando já tem botão de tirar foto, no clipe vai colocar anexo doc ou álbum... corrija em todo app"):
+  // onde há botão Foto (câmera direto), o clipe é o de duas escolhas: Álbum (só imagem, sem vídeo) ou Documento (PDF)
+  {
+    const ea = ler('src/telas/EscolhaAnexo.tsx')
+    trava('Clipe: duas escolhas, Álbum só imagem e Documento só PDF (não volta)',
+      /export const ACEITA_ALBUM = 'image\/\*'\n/.test(ea) && /export const ACEITA_DOCUMENTO = 'application\/pdf'\n/.test(ea)
+      && /accept=\{ACEITA_ALBUM\}/.test(ea) && /accept=\{ACEITA_DOCUMENTO\}/.test(ea) && />Álbum de fotos</.test(ea) && />Documento</.test(ea)
+      && /createPortal\(/.test(ea) && /e\.stopPropagation\(\)/.test(ea) && !/video/i.test(ea.replace(/^\s*\*.*$/gm, '')))
+    const andar2 = (d) => readdirSync(raiz + d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? andar2(`${d}/${e.name}`) : [`${d}/${e.name}`]))
+    const comFoto = andar2('src').filter((a) => /\.tsx$/.test(a)).filter((a) => /type="file"[^>]*capture="environment"|capture="environment"[^>]*type="file"/.test(ler(a)))
+    const clipeComCamera = comFoto.filter((a) => [...ler(a).matchAll(/<input\b[^>]*type="file"[^>]*>/g)].some((m) => !/capture=/.test(m[0]) && /accept="[^"]*image[^"]*"/.test(m[0]) && /accept="[^"]*(pdf|\.doc)[^"]*"/.test(m[0])))
+    trava('Clipe: nenhuma tela com botão Foto tem clipe que repete a câmera' + (clipeComCamera.length ? ` (${clipeComCamera.join(', ')})` : ''), clipeComCamera.length === 0)
+    const cv = ler('src/telas/ComandoVoz.tsx')
+    trava('Clipe: Timi usa o clipe de duas escolhas no celular e na tela grande', (cv.match(/<ClipeDuasEscolhas /g) ?? []).length === 2)
   }
   // 21/12 (dono: "tire a marca d'água dos painéis... de todos os perfis"): nenhuma marca d'água por cima das telas
   trava('Telas sem marca d\'água em todos os perfis (não volta)', !/marca-dagua|fundoMarcaDagua/.test(comp) && !/\.nt-marca-dagua/.test(css) && !/nt-marca-dagua/.test(app))
@@ -3318,7 +3333,8 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     trava('Timi: perguntar o que ele sabe fazer só abre a explicação, nada entra na conversa (dono 27/12 1h30)', /if \(!audio && soExplica\(corpo\.texto\)\) \{ setTexto\(''\); setExplica/.test(cv) && /if \(soExplica\(disse\)\) \{ setFalas\(\(l\) => l\.filter\(\(f\) => f !== dela\)\)/.test(cv) && /if \(explica\) \{ setCasa\(true\)/.test(tl))
     trava('Timi: o robô nunca some enquanto explica, e o Voltar fica sempre à mostra (dono 27/12 1h32)', /<div className="tm-palco"><TimiVivo className="tm-corpo"/.test(tl) && !/!sobre && <TimiVivo/.test(tl) && /\.tm-lendo \.tm-palco \{ position:sticky; top:0/.test(ler('src/telas/fone/timi.css')))
     trava('Timi: notícia ruim, cara de preocupado; notícia boa, cara feliz; o nome do cartão não engana (dono 27/12 1h23)', av('COBRANÇA: x', 'cobranca') === 'ruim' && av('Prazo negado: x', 'outro') === 'ruim' && av('Resolvido: Mutirão atrasado', 'concluido') === 'bom' && av('Prazo aprovado: x', 'outro') === 'bom' && av('Retorno da cobrança: x', 'cobranca') === 'bom' && av('Novo Comando: Cobrança atrasada', 'marcacao') === 'neutro' && av('CAUC: tudo em dia', 'outro', '') === 'bom' && hr('Nada atrasado.') === 'bom' && hr('2 atrasados com você.') === 'ruim')
-    trava('Timi: só a própria pessoa lê e grava a conversa dela', rg['.read'] === '(auth.uid === $uid)' || rg['.read'] === 'auth.uid === $uid', rg['.read'])
+    // dono 27/12 19h06: e fica fechada no "Entrar como" (termo de uso)
+    trava('Timi: só a própria pessoa lê e grava a conversa dela, e nem o Entrar como lê', rg['.read'] === '((auth.uid === $uid) && (auth.token.espelho == null))', rg['.read'])
   }
   // dono 27/12 1h45, sobre o menu cinza do iPhone nas Demandas: "Melhore isso, tem que ser foda! Cinematográfico"
   { const cpt = ler('src/telas/fone/Completa.tsx'), esc = ler('src/telas/fone/Escolha.tsx')
