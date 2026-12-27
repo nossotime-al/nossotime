@@ -1,0 +1,794 @@
+{
+ "paginas": [
+  {
+   "id": "datasus",
+   "nome": "Saúde (DATASUS)",
+   "assunto": "Saúde",
+   "areas": [
+    "saude"
+   ]
+  },
+  {
+   "id": "datasus2",
+   "nome": "Saúde: mulheres, crianças e doenças",
+   "assunto": "Saúde",
+   "areas": [
+    "saude"
+   ]
+  },
+  {
+   "id": "vigitel",
+   "nome": "Fatores de risco: obesidade, pressão, diabetes, fumo",
+   "assunto": "Saúde",
+   "areas": [
+    "saude"
+   ]
+  },
+  {
+   "id": "srag",
+   "nome": "Síndrome respiratória grave (SRAG)",
+   "assunto": "Saúde",
+   "areas": [
+    "saude"
+   ]
+  },
+  {
+   "id": "farmacia",
+   "nome": "Farmácia Popular",
+   "assunto": "Saúde",
+   "areas": [
+    "saude"
+   ]
+  },
+  {
+   "id": "denguebairros",
+   "nome": "Dengue por distrito e bairro",
+   "assunto": "Saúde",
+   "areas": [
+    "saude"
+   ]
+  },
+  {
+   "id": "samu",
+   "nome": "SAMU e violência (Secretaria de Saúde)",
+   "assunto": "Saúde",
+   "areas": [
+    "saude"
+   ]
+  },
+  {
+   "id": "remedios",
+   "nome": "Estoque de remédios da rede pública",
+   "assunto": "Saúde",
+   "areas": [
+    "saude"
+   ]
+  },
+  {
+   "id": "saudebairro",
+   "nome": "Saúde por bairro",
+   "assunto": "Saúde",
+   "areas": [
+    "saude"
+   ]
+  },
+  {
+   "id": "educacao",
+   "nome": "Educação (INEP)",
+   "assunto": "Educação",
+   "areas": [
+    "educacao"
+   ]
+  },
+  {
+   "id": "educmerenda",
+   "nome": "Educação e merenda",
+   "assunto": "Educação",
+   "areas": [
+    "educacao"
+   ]
+  },
+  {
+   "id": "aprendizagem",
+   "nome": "Aprendizagem e escolas",
+   "assunto": "Educação",
+   "areas": [
+    "educacao"
+   ]
+  },
+  {
+   "id": "enem",
+   "nome": "ENEM por escola",
+   "assunto": "Educação",
+   "areas": [
+    "educacao"
+   ]
+  },
+  {
+   "id": "vaar",
+   "nome": "VAAR do Fundeb",
+   "assunto": "Educação",
+   "areas": [
+    "educacao"
+   ]
+  },
+  {
+   "id": "gastoaluno",
+   "nome": "Gasto por aluno e Fundeb (SIOPE)",
+   "assunto": "Educação",
+   "areas": [
+    "educacao"
+   ]
+  },
+  {
+   "id": "cargadocente",
+   "nome": "Professores: carga de trabalho e permanência",
+   "assunto": "Educação",
+   "areas": [
+    "educacao"
+   ]
+  },
+  {
+   "id": "assistencia",
+   "nome": "Assistência Social",
+   "assunto": "Assistência social",
+   "areas": [
+    "assistencia-social"
+   ]
+  },
+  {
+   "id": "convivencia",
+   "nome": "Serviço de convivência dos CRAS",
+   "assunto": "Assistência social",
+   "areas": [
+    "assistencia-social"
+   ]
+  },
+  {
+   "id": "direitos",
+   "nome": "Mulheres, direitos humanos e infância",
+   "assunto": "Assistência social",
+   "areas": [
+    "assistencia-social"
+   ]
+  },
+  {
+   "id": "disque100",
+   "nome": "Disque 100: denúncias",
+   "assunto": "Assistência social",
+   "areas": [
+    "assistencia-social"
+   ]
+  },
+  {
+   "id": "ivs",
+   "nome": "Vulnerabilidade social (IVS) e IDHM",
+   "assunto": "Assistência social",
+   "areas": [
+    "assistencia-social"
+   ]
+  },
+  {
+   "id": "fome",
+   "nome": "Insegurança alimentar",
+   "assunto": "Assistência social",
+   "areas": [
+    "assistencia-social"
+   ]
+  },
+  {
+   "id": "beneficios",
+   "nome": "Benefícios federais",
+   "assunto": "Assistência social",
+   "areas": [
+    "assistencia-social",
+    "educacao",
+    "agricultura"
+   ]
+  },
+  {
+   "id": "atendsuas",
+   "nome": "Atendimentos de CRAS, CREAS e Centro POP",
+   "assunto": "Assistência social",
+   "areas": [
+    "assistencia-social"
+   ]
+  },
+  {
+   "id": "socioeducativo",
+   "nome": "Adolescentes em internação e semiliberdade",
+   "assunto": "Assistência social",
+   "areas": [
+    "assistencia-social",
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "conselhotutelar",
+   "nome": "Conselho Tutelar: direitos violados",
+   "assunto": "Assistência social",
+   "areas": [
+    "assistencia-social",
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "seguranca",
+   "nome": "Segurança pública",
+   "assunto": "Segurança",
+   "areas": [
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "cvli",
+   "nome": "Mortes violentas por bairro",
+   "assunto": "Segurança",
+   "areas": [
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "presidios",
+   "nome": "Presídios: presos e vagas",
+   "assunto": "Segurança",
+   "areas": [
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "homicidios",
+   "nome": "Homicídios: série longa e taxa",
+   "assunto": "Segurança",
+   "areas": [
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "guarda",
+   "nome": "Guarda municipal e estrutura",
+   "assunto": "Segurança",
+   "areas": [
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "anuario",
+   "nome": "Anuário de Segurança Pública (FBSP)",
+   "assunto": "Segurança",
+   "areas": [
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "armas",
+   "nome": "Armas registradas, furtadas e apreendidas",
+   "assunto": "Segurança",
+   "areas": [
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "emendas",
+   "nome": "Emendas parlamentares",
+   "assunto": "Dinheiro que chega"
+  },
+  {
+   "id": "emendaspix",
+   "nome": "Emendas PIX",
+   "assunto": "Dinheiro que chega"
+  },
+  {
+   "id": "transferencias",
+   "nome": "Transferências da União",
+   "assunto": "Dinheiro que chega",
+   "areas": [
+    "saude",
+    "educacao",
+    "assistencia-social"
+   ]
+  },
+  {
+   "id": "convenios",
+   "nome": "Convênios federais",
+   "assunto": "Dinheiro que chega",
+   "areas": [
+    "saude",
+    "educacao",
+    "assistencia-social"
+   ]
+  },
+  {
+   "id": "propostas",
+   "nome": "Propostas de convênio em andamento",
+   "assunto": "Dinheiro que chega"
+  },
+  {
+   "id": "programas",
+   "nome": "Programas federais abertos",
+   "assunto": "Dinheiro que chega"
+  },
+  {
+   "id": "fundoafundo",
+   "nome": "Fundo a fundo por programa",
+   "assunto": "Dinheiro que chega"
+  },
+  {
+   "id": "royalties",
+   "nome": "Royalties e compensações",
+   "assunto": "Dinheiro que chega"
+  },
+  {
+   "id": "repasses",
+   "nome": "Repasses do Estado",
+   "assunto": "Dinheiro que chega"
+  },
+  {
+   "id": "siconfi",
+   "nome": "Contas (Siconfi)",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "arrecadacao",
+   "nome": "Arrecadação própria",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "impostoscomp",
+   "nome": "Impostos por habitante: comparação",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "icms",
+   "nome": "Índice do ICMS dos municípios",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "dividaativa",
+   "nome": "Dívida ativa",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "despesaestado",
+   "nome": "Gasto do Estado por secretaria",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "cauc",
+   "nome": "Situação no CAUC",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "contasmandato",
+   "nome": "Contas de fim de mandato",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "servidores",
+   "nome": "Servidores por vínculo",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "empregospublicos",
+   "nome": "Empregos públicos",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "ifgf",
+   "nome": "Gestão fiscal (índice Firjan)",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "previdencia",
+   "nome": "Previdência dos servidores",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "compras",
+   "nome": "Compras e contratos",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "sancoes",
+   "nome": "Empresas punidas e impedidas (CGU)",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "transparencia",
+   "nome": "Ranking de transparência (PNTP)",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "ouvidoria",
+   "nome": "Ouvidoria: o que a população reclama",
+   "assunto": "Contas e compras"
+  },
+  {
+   "id": "obras",
+   "nome": "Obras federais",
+   "assunto": "Obras e cidade"
+  },
+  {
+   "id": "chuva",
+   "nome": "Chuva e defesa civil",
+   "assunto": "Obras e cidade",
+   "areas": [
+    "urbanismo",
+    "saneamento"
+   ]
+  },
+  {
+   "id": "risco",
+   "nome": "Áreas de risco (deslizamento e inundação)",
+   "assunto": "Obras e cidade",
+   "areas": [
+    "urbanismo",
+    "saneamento"
+   ]
+  },
+  {
+   "id": "seca",
+   "nome": "Seca do mês",
+   "assunto": "Obras e cidade",
+   "areas": [
+    "agricultura",
+    "gestao-ambiental"
+   ]
+  },
+  {
+   "id": "queimadas",
+   "nome": "Focos de queimada",
+   "assunto": "Obras e cidade",
+   "areas": [
+    "gestao-ambiental",
+    "agricultura"
+   ]
+  },
+  {
+   "id": "mapbiomas",
+   "nome": "Cobertura do solo e desmatamento",
+   "assunto": "Obras e cidade",
+   "areas": [
+    "gestao-ambiental",
+    "agricultura",
+    "urbanismo"
+   ]
+  },
+  {
+   "id": "frota",
+   "nome": "Frota de veículos",
+   "assunto": "Mobilidade",
+   "areas": [
+    "transporte"
+   ]
+  },
+  {
+   "id": "transito",
+   "nome": "Mortes no trânsito",
+   "assunto": "Mobilidade",
+   "areas": [
+    "transporte",
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "rodovias",
+   "nome": "Acidentes nas rodovias federais",
+   "assunto": "Mobilidade",
+   "areas": [
+    "transporte",
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "acidentes",
+   "nome": "Acidentes de trânsito por bairro",
+   "assunto": "Mobilidade",
+   "areas": [
+    "transporte",
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "leiseca",
+   "nome": "Lei Seca: testes e motoristas flagrados",
+   "assunto": "Mobilidade",
+   "areas": [
+    "transporte",
+    "seguranca-publica"
+   ]
+  },
+  {
+   "id": "favelas",
+   "nome": "Favelas e comunidades urbanas",
+   "assunto": "Habitação",
+   "areas": [
+    "urbanismo",
+    "assistencia-social"
+   ]
+  },
+  {
+   "id": "moradia",
+   "nome": "Moradia precária",
+   "assunto": "Habitação",
+   "areas": [
+    "urbanismo",
+    "assistencia-social"
+   ]
+  },
+  {
+   "id": "mcmv",
+   "nome": "Minha Casa, Minha Vida",
+   "assunto": "Habitação",
+   "areas": [
+    "urbanismo",
+    "assistencia-social"
+   ]
+  },
+  {
+   "id": "saneamento",
+   "nome": "Água, esgoto e lixo nas casas",
+   "assunto": "Saneamento",
+   "areas": [
+    "saneamento",
+    "saude",
+    "urbanismo"
+   ]
+  },
+  {
+   "id": "aguaesgoto",
+   "nome": "Água e esgoto da rede",
+   "assunto": "Saneamento",
+   "areas": [
+    "saneamento",
+    "urbanismo"
+   ]
+  },
+  {
+   "id": "agua",
+   "nome": "Qualidade da água de beber",
+   "assunto": "Saneamento",
+   "areas": [
+    "saneamento",
+    "saude"
+   ]
+  },
+  {
+   "id": "praias",
+   "nome": "Praias próprias para banho",
+   "assunto": "Saneamento",
+   "areas": [
+    "saneamento",
+    "gestao-ambiental",
+    "saude"
+   ]
+  },
+  {
+   "id": "lixo",
+   "nome": "Lixo e limpeza urbana",
+   "assunto": "Saneamento",
+   "areas": [
+    "saneamento",
+    "urbanismo"
+   ]
+  },
+  {
+   "id": "cultura",
+   "nome": "Cultura: órgão, plano, conselho e fundo",
+   "assunto": "Cultura e esporte",
+   "areas": [
+    "cultura"
+   ]
+  },
+  {
+   "id": "rouanet",
+   "nome": "Lei Rouanet: projetos culturais",
+   "assunto": "Cultura e esporte",
+   "areas": [
+    "cultura"
+   ]
+  },
+  {
+   "id": "patrimonio",
+   "nome": "Patrimônio tombado (IPHAN)",
+   "assunto": "Cultura e esporte",
+   "areas": [
+    "cultura"
+   ]
+  },
+  {
+   "id": "esporte",
+   "nome": "Esporte: órgão, programas e estrutura",
+   "assunto": "Cultura e esporte",
+   "areas": [
+    "desporto-e-lazer"
+   ]
+  },
+  {
+   "id": "agro",
+   "nome": "Agropecuária: produção e apoio ao produtor",
+   "assunto": "Agricultura",
+   "areas": [
+    "agricultura"
+   ]
+  },
+  {
+   "id": "paa",
+   "nome": "Agricultura familiar: PAA e cisternas",
+   "assunto": "Agricultura",
+   "areas": [
+    "agricultura"
+   ]
+  },
+  {
+   "id": "credito",
+   "nome": "Crédito rural (Pronaf e outros)",
+   "assunto": "Agricultura",
+   "areas": [
+    "agricultura"
+   ]
+  },
+  {
+   "id": "precosagro",
+   "nome": "Preços agrícolas e cana",
+   "assunto": "Agricultura",
+   "areas": [
+    "agricultura"
+   ]
+  },
+  {
+   "id": "zarc",
+   "nome": "Calendário de plantio (ZARC)",
+   "assunto": "Agricultura",
+   "areas": [
+    "agricultura"
+   ]
+  },
+  {
+   "id": "pesca",
+   "nome": "Pescadores registrados (RGP)",
+   "assunto": "Agricultura",
+   "areas": [
+    "agricultura"
+   ]
+  },
+  {
+   "id": "emprego",
+   "nome": "Emprego formal",
+   "assunto": "Economia e população",
+   "areas": [
+    "trabalho"
+   ]
+  },
+  {
+   "id": "desemprego",
+   "nome": "Desemprego do trimestre",
+   "assunto": "Economia e população",
+   "areas": [
+    "trabalho"
+   ]
+  },
+  {
+   "id": "empresas",
+   "nome": "Empresas e salário médio",
+   "assunto": "Economia e população",
+   "areas": [
+    "trabalho"
+   ]
+  },
+  {
+   "id": "empresascnpj",
+   "nome": "Empresas abertas, fechadas e MEI",
+   "assunto": "Economia e população",
+   "areas": [
+    "trabalho"
+   ]
+  },
+  {
+   "id": "abertura",
+   "nome": "Tempo para abrir empresa",
+   "assunto": "Economia e população",
+   "areas": [
+    "trabalho"
+   ]
+  },
+  {
+   "id": "exportacoes",
+   "nome": "Exportações e importações",
+   "assunto": "Economia e população",
+   "areas": [
+    "trabalho"
+   ]
+  },
+  {
+   "id": "aeroporto",
+   "nome": "Aeroporto: passageiros e voos",
+   "assunto": "Economia e população",
+   "areas": [
+    "trabalho"
+   ]
+  },
+  {
+   "id": "internet",
+   "nome": "Internet fixa (banda larga)",
+   "assunto": "Economia e população",
+   "areas": [
+    "trabalho"
+   ]
+  },
+  {
+   "id": "energia",
+   "nome": "Falta de luz",
+   "assunto": "Economia e população",
+   "areas": [
+    "trabalho",
+    "urbanismo"
+   ]
+  },
+  {
+   "id": "turismo",
+   "nome": "Turismo: hotéis, agências e guias",
+   "assunto": "Economia e população",
+   "areas": [
+    "trabalho"
+   ]
+  },
+  {
+   "id": "ibge",
+   "nome": "Dados do IBGE",
+   "assunto": "Economia e população"
+  },
+  {
+   "id": "ips",
+   "nome": "Índice de Progresso Social",
+   "assunto": "Economia e população"
+  },
+  {
+   "id": "idsc",
+   "nome": "Desenvolvimento sustentável (ODS)",
+   "assunto": "Economia e população"
+  },
+  {
+   "id": "bairros",
+   "nome": "População por bairro",
+   "assunto": "Economia e população"
+  },
+  {
+   "id": "estruturabairro",
+   "nome": "O que tem em cada bairro",
+   "assunto": "Economia e população"
+  },
+  {
+   "id": "pix",
+   "nome": "Pix: o dinheiro que gira na cidade",
+   "assunto": "Economia e população"
+  },
+  {
+   "id": "raioxbairro",
+   "nome": "Raio-X do bairro",
+   "assunto": "Economia e população"
+  }
+ ],
+ "por_area": [
+  "emendas",
+  "emendaspix",
+  "repasses",
+  "siconfi",
+  "compras",
+  "obras"
+ ],
+ "cauc_de": [
+  "saude",
+  "educacao"
+ ],
+ "das_contas": [
+  "emendas",
+  "emendaspix",
+  "transferencias",
+  "convenios",
+  "repasses",
+  "siconfi",
+  "cauc",
+  "compras"
+ ]
+}

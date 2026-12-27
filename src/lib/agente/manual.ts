@@ -91,6 +91,7 @@ export const MANUAL: Funcao[] = [
   f('Dados', 'minhas cobranças', /minhas cobrancas/, 'Tudo que você cobrou a partir de um dado público, e se o número melhorou, piorou ou não mudou. Fica no menu do alto.', 'chefe'),
   f('Dados', 'alertas de recursos', /alertas?(?: d[aeo]s? (?:recursos?|dinheiro|saude|dados))?|dinheiro que entrou|recursos/, 'Avisam quando entra dinheiro ou quando um dado foge da média. Aparecem no painel e saem quando você toca no X.', 'chefe'),
   f('Dados', 'dados públicos', /dados? publicos?/, AJUDA.dados + ' Dentro de uma secretaria aparecem só os assuntos dela; o Gabinete vê todos. No computador, abra Dados públicos no menu do alto. Ou me pergunte, por exemplo: "Como está a dengue?"', 'chefe'),
+  f('Dados', 'dados recebidos de outro sistema', /dados? recebidos?(?: de outros? (?:sistemas?|orgaos?))?|dados? de outros? (?:sistemas?|orgaos?)|\bapi\b/, 'São números que outro órgão manda sozinho para o Nosso Time. Aparecem num quadro no fim da página do assunto, com o nome do órgão e a data, ou numa página só deles. Quem liga e escolhe a página é a equipe do Time ADM, em Conexões.', 'chefe'),
   // outras telas
   f('Telas', 'Sala de Comando', /sala de comando|telao|\b(?:modo )?tv\b(?: da sala)?/, AJUDA.sala + ' Abra pelo menu do alto, no computador. Toque em Editar para trocar o que aparece.', 'chefe'),
   f('Telas', 'Time em Campo', /time em campo|equipes? de campo/, AJUDA['time-em-campo']), f('Telas', 'Time Resolve', /time resolve|\bchamados?\b/, AJUDA.operacao),
