@@ -1361,7 +1361,8 @@
   "×": "isento:✕ que tira da escolha",
   "classe:pb-li": "isento:pessoa da lista de busca",
   "Todo o setor": "isento:opção da lista de busca",
-  "+": "isento:pessoa da lista para escolher"
+  "+": "isento:pessoa da lista para escolher",
+  "classe:pb-li pb-acima": "isento:item de lista; pessoa acima do cargo, só mostra o aviso"
  },
  "src/telas/EscolhaAnexo.tsx": {
   "sem-texto": "isento:clipe; explicado no \"?\" da barra onde ele fica",
