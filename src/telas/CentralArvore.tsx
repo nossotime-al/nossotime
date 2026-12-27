@@ -434,7 +434,7 @@ function ResumoReuniao({ o, fechar }: { o: Objetivo; fechar: () => void }) {
     </div>
   )
 }
-export function PainelObjetivo({ o, eu, extras, ir, escolher, entrar }: { o: Objetivo; eu: Membro; extras: ExtrasPlano; ir: (h: string) => void; escolher: (id: string) => void; /** vai para o caminho da meta */ entrar?: () => void }) {
+export function PainelObjetivo({ o, eu, extras, ir, escolher, entrar, concluir }: { o: Objetivo; eu: Membro; extras: ExtrasPlano; ir: (h: string) => void; escolher: (id: string) => void; /** vai para o caminho da meta */ entrar?: () => void; /** só o chefe conclui */ concluir?: () => void }) {
   const agora = Date.now(), l = lerObjetivo(o.ps), s = situacaoGrupo(o.ps)
   const falta = Math.ceil((o.p.prazo - agora) / DIA)
   const sem = o.p.id === SEM_OBJETIVO
@@ -451,7 +451,7 @@ export function PainelObjetivo({ o, eu, extras, ir, escolher, entrar }: { o: Obj
       {fora.slice(0, 4).map((x) => { const sp = situacaoProjeto(x, agora); return <button key={x.i.id} type="button" className="ca-linha" onClick={() => escolher(x.i.id)}><span><b>{x.i.titulo}</b><small>{diasSemNovidade(x, agora) > 7 ? `sem novidade há ${diasSemNovidade(x, agora)} dias` : x.i.responsavel_nome || 'sem responsável'}</small></span><em className={'e-' + sp.e}>{sp.t}</em></button> })}
       {entrar && <div className="ca-acoes"><button type="button" className="gs-prim" onClick={entrar}>Entrar na meta</button></div>}
       {!sem && <><NumerosDoObjetivo p={o.p} extras={extras} ir={ir} />
-        <div className="ca-acoes">{o.ps.length > 0 && !resumo && <button type="button" className="gs-sec" onClick={() => setResumo(true)}><Icone n="documento" t={16} />Resumo para a reunião</button>}{!apagando && minha && <button type="button" className="gs-link ca-apagar" onClick={() => setApagando(true)}><Icone n="lixo" t={15} />Apagar meta</button>}</div>
+        <div className="ca-acoes">{o.ps.length > 0 && !resumo && <button type="button" className="gs-sec" onClick={() => setResumo(true)}><Icone n="documento" t={16} />Resumo para a reunião</button>}{concluir && !apagando && <button type="button" className="gs-sec" onClick={concluir}><Icone n="ok" t={16} />Concluir a meta</button>}{!apagando && minha && <button type="button" className="gs-link ca-apagar" onClick={() => setApagando(true)}><Icone n="lixo" t={15} />Apagar meta</button>}</div>
         {resumo && <ResumoReuniao o={o} fechar={() => setResumo(false)} />}
         {apagando && <ApagarObjetivo o={o} eu={eu} fechar={() => setApagando(false)} />}</>}
     </section>

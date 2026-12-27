@@ -13,13 +13,14 @@ import { auth, db, INST, ORG, limpo } from './firebase'
 import { listaCartoes, type CartaoEtapas } from './etapas'
 import { fechado, percentual, type Item, type Membro } from './modelo'
 import { fraseDaMeta, type MetaDoPlano } from './metaCentral'
+import type { Adiada, Conclusao, Fase } from './conclusao'
 
 const DIA = 864e5
 export type ProjetoProposto = { /** de onde o projeto veio: sugerido pelo Nosso Time ou montado pela equipe (dono 23/12: "não sei de onde veio") */ veio?: 'sugestao' | 'equipe'; formato?: 'monitoramento' | 'obra'; local?: string; titulo: string; responsavel?: string; por_que?: string; inicio: number; fim: number; orcamento?: number; cartoes: Record<string, CartaoEtapas> }
 export type ProgramaProposto = { nome: string; projetos: ProjetoProposto[] }
 export type Plano = {
   id: string; objetivo: string; prazo: number; por: string; em: number
-  estado: 'montando' | 'proposta' | 'valendo' | 'erro' | 'arquivado'; erro?: string
+  estado: 'montando' | 'proposta' | 'valendo' | 'erro' | 'arquivado' | 'concluida'; erro?: string
   proposta?: { programas: ProgramaProposto[] }
   /** depois de aprovado: programas com os itens (projetos) de cada um */
   programas?: Record<string, { nome: string; ordem: number; itens?: Record<string, true> }>
@@ -34,6 +35,8 @@ export type Plano = {
   meta?: MetaDoPlano; /** o dado público principal */ indicador?: string
   /** sugestões pedidas para uma meta que já vale: aprovadas, entram nela e este rascunho é arquivado */
   para?: string
+  /** como a meta terminou (dono 27/12, src/lib/conclusao.ts); só o chefe grava */
+  conclusao?: Conclusao; /** as fases que passaram, quando a meta continua (dono 27/12) */ fases?: Record<string, Fase>; /** "Ainda não, seguir medindo" */ adiada?: Adiada
 }
 export type DadoNoPlano = { nome: string; resumo?: string; em: number; /** de que leitura pronta ele vem: o valor de hoje se atualiza sozinho no Caminho */ quadro?: string; num?: string }
 /** Um dado público que pode ser ligado a um objetivo. */
@@ -227,3 +230,14 @@ export async function metaDaObra(item: { id: string; criado_em: number; prazo: n
   const meta: MetaDoPlano = { de: 'obra', nome: nome.slice(0, 120), u: '%', casas: 0, sentido: 'subir', base: 0, meta: 100, desde: Date.now(), local: local || undefined, dinheiro }
   await ligarAoPlano(item, await guardarMetaNova(fraseDaMeta(meta), item.prazo, meta), SEM_GRUPO)
 }
+
+/* ------------------------------------------------------------------ concluir (dono 27/12: "O Nosso Time avisa e o chefe confirma") */
+const semIndefinido = (c: Conclusao): Conclusao => limpo({ ...c, texto: c.texto.trim().slice(0, 1500), fotos: c.fotos ?? {} }) as Conclusao
+/** Guarda como a meta terminou. Ela sai das metas em andamento e entra no histórico; os projetos ainda abertos continuam na Central, em "Sem meta". */
+export const concluirMeta = (pid: string, c: Conclusao, org = ORG) => update(ref(db, `instituicoes/${INST}/orgaos/${org}/planos/${pid}`), { estado: 'concluida', conclusao: semIndefinido(c), adiada: null })
+export const mudarConclusao = (pid: string, c: Conclusao, org = ORG, /** qual fase que passou; vazio = como a meta terminou */ fase?: string) => update(ref(db, `instituicoes/${INST}/orgaos/${org}/planos/${pid}`), { [fase ? `fases/${fase}` : 'conclusao']: semIndefinido(c) })
+/** Volta a valer, com o mesmo número, o mesmo prazo e os mesmos projetos. */
+export const reabrirMeta = (pid: string, org = ORG) => update(ref(db, `instituicoes/${INST}/orgaos/${org}/planos/${pid}`), { estado: 'valendo', conclusao: null })
+export const seguirMedindo = (pid: string, a: Adiada) => mudarMeta(pid, { adiada: a })
+/** A meta continua numa fase nova; as mudanças vêm de novaFase (src/lib/conclusao.ts). `limpo` tira o que está vazio, mas o null (apagar) fica. */
+export const abrirFase = (pid: string, mud: Record<string, unknown>) => mudarMeta(pid, limpo(mud))

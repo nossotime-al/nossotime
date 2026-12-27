@@ -12,6 +12,7 @@ import type { Item } from '../lib/modelo'
 import { caminhosDosNumeros, numerosDe } from '../lib/numerosMeta'
 import { escutarPlanos, type Plano } from '../lib/plano'
 import { fontesDados } from './DadosTela'
+import { jaConcluida } from '../lib/conclusao'
 import { daPasta, indicadoresDeMeta, type DadosMetas, type MetaSalva } from './Metas'
 import { abrirPenteComSenha, frase } from './PenteFino'
 
@@ -50,7 +51,7 @@ async function lerMetas({ area, topo }: GestaoTimi, itens: Item[]): Promise<Leit
   const ind = indicadoresDeMeta({ alfa, sc, ed, pn, nums }).filter((i) => daPasta(i, area)), soltos = semObjetivo(planos, todos), vivos = [...planos, ...(soltos ? [soltos] : [])]
   const numeros: Numero[] = [...ind, ...numerosDoApp(todos), ...lido.flatMap((k): Numero[] => { const [, q, ...r] = k.split(':'), id = r.join(':'), l = lidos[q], n = l?.numeros?.find((x) => x.id === id || x.alias?.includes(id)); return n ? [{ id: k, nome: n.nome, curto: n.nome, grupo: '', fonte: l!.fonte, u: n.u === '%' ? '%' : '', casas: n.casas ?? 0, sentido: n.bom === 'cai' ? 'descer' : 'subir', atual: n.valor }] : [] })]
   const com = montarArvore(vivos, projetosDe(vivos, todos)).filter((o) => o.p.id !== SEM_OBJETIVO), usados = new Set(com.flatMap((o) => [o.p.indicador, o.p.meta?.de === 'publico' ? o.p.meta.k : undefined]).filter(Boolean))
-  const publicas = ind.filter((i) => metas[i.id] && !usados.has(i.id)).map((i) => ({ p: { id: '_ind_' + i.id, objetivo: i.nome, prazo: new Date(metas[i.id].ate, 11, 31, 18).getTime(), por: '', em: metas[i.id].desde, estado: 'valendo', indicador: i.id } as Plano, ps: [] }))
+  const publicas = ind.filter((i) => metas[i.id] && !usados.has(i.id) && !jaConcluida(planos, i.id, metas[i.id].em ?? metas[i.id].desde)).map((i) => ({ p: { id: '_ind_' + i.id, objetivo: i.nome, prazo: new Date(metas[i.id].ate, 11, 31, 18).getTime(), por: '', em: metas[i.id].desde, estado: 'valendo', indicador: i.id } as Plano, ps: [] }))
   return [...com, ...publicas].map((o) => lerMeta(o.p, o.ps, numeros, metas))
 }
 
