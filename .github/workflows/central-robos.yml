@@ -25,6 +25,8 @@ jobs:
         run: node scripts/travas.mjs && node scripts/testar-telas-vazias.mjs && node functions/testar-custo.js && node functions/testar-muse.js && node functions/testar-editar.js && node functions/testar-ata-voz.js
       - name: Reunião em outro dia pergunta antes e avisa todos (dono 27/12)
         run: node scripts/testar-reuniao-data.mjs
+      - name: Apagou a meta ou o projeto, sai junto tudo o que era dele (dono 27/12)
+        run: node scripts/testar-apagar-junto.mjs
       - name: Trava da "Entrar como" (dono 13/12)
         run: node scripts/trava-espelho.mjs
       - name: Trava da senha de 6 dígitos nas ações importantes (dono 14/12)

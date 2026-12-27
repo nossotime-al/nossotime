@@ -17,7 +17,7 @@ import { resumoPergunta } from '../lib/pergunta'
 import { apagaProjeto, fechado as encerrado, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { pedirSenha } from './PedirSenha'
 import { listaCartoes } from '../lib/etapas'
-import { arquivarPlano, destinosNoPlano, ligarAoPlano, resumoPlano, simular, type Plano } from '../lib/plano'
+import { apagarMeta, destinosNoPlano, ligarAoPlano, resumoPlano, simular, type Plano } from '../lib/plano'
 import { DIA, chaveAcao, lerObjetivo, projetosDe, riscosDe, type Estado, type ProjetoG, type RespostaRisco } from '../lib/gestao'
 import {
   agrupar, cobrancaPronta, contar, diasSemNovidade, ehPergunta, fasesNoTempo, grupoDe, mesAMes, porQue, SEM_OBJETIVO, situacaoGrupo, situacaoProjeto,
@@ -405,9 +405,9 @@ function ApagarObjetivo({ o, eu, fechar }: { o: Objetivo; eu: Membro; fechar: ()
   // os projetos primeiro: se algum falhar, o objetivo continua ali para tentar de novo
   const apagar = async (tudo: boolean) => {
     setErro('')
-    if (!(await pedirSenha(`Apagar a meta “${o.p.objetivo}”${tudo ? ` e ${nome}` : ''}.`))) return
+    if (!(await pedirSenha(`Apagar a meta “${o.p.objetivo}”${tudo ? `, ${nome}` : ''} e as reuniões marcadas para ela.`))) return
     setOcupado(true)
-    try { if (tudo) for (const x of l) await apagarProjeto(x.i, eu); await arquivarPlano(o.p) } catch { setErro('Não deu para apagar tudo agora. Tente de novo.'); setOcupado(false) }
+    try { if (tudo) for (const x of l) await apagarProjeto(x.i, eu); await apagarMeta(o.p) } catch { setErro('Não deu para apagar tudo agora. Tente de novo.'); setOcupado(false) }
   }
   return (
     <div className="ca-fazer" role="group" aria-label="Apagar meta">

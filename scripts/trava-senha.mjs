@@ -45,7 +45,7 @@ const acoes = [
   // Excluir e tirar
   ['Excluir comando/tarefa', A + 'ItemTela.tsx', /excluirItem\(/],
   ['Central: apagar projeto', A + 'CentralArvore.tsx', /try \{ await apagarProjeto\(/],
-  ['Central: apagar objetivo', A + 'CentralArvore.tsx', /await arquivarPlano\(/],
+  ['Central: apagar objetivo', A + 'CentralArvore.tsx', /await apagarMeta\(/],
   ['Central: deixar de acompanhar', A + 'CentralAcompanho.tsx', /tirarDaCentral\(/],
   ['Excluir reunião', A + 'Reunioes.tsx', /excluirReuniao\(/],
   ['Tirar da agenda oficial', A + 'AgendaOficial.tsx', /remove\(no\(c\.id\)\)/],
