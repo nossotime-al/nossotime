@@ -3641,5 +3641,12 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   const p = conferirFecharEdicao(raiz)
   trava('Editar: X, Cancelar e Esc fecham a janela' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
 }
+// Dono 27/12 ("Publicar e corrigir"): anexo de um cliente não abre para outro (scripts/trava-anexo.mjs).
+{
+  const { conferirAnexo } = await import('./trava-anexo.mjs')
+  const p = conferirAnexo(raiz, { modulo: 'src/lib/anexoSeguro.ts', mains: ['src/main.tsx'], permitidos: ['src/lib/fotoPerfil.tsx', 'src/telas/CinemaVistoria.tsx'],
+    regras: 'firebase/storage.rules', testeServidor: 'functions/testar-anexo.js' })
+  trava('Anexo só abre para quem pode ver (outro cliente é barrado)' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
