@@ -350,6 +350,7 @@
         "src/telas/CvliBairros.tsx": "revisado",
         "src/telas/DadosPublicos.tsx": "revisado",
         "src/telas/DadosTela.tsx": "revisado",
+        "src/telas/DataDaReuniao.tsx": "revisado",
         "src/telas/Desatualizado.tsx": "revisado",
         "src/telas/DespesaEstado.tsx": "revisado",
         "src/telas/Diligencias.tsx": "revisado",
