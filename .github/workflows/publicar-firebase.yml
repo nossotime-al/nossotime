@@ -277,6 +277,11 @@ jobs:
       - run: node functions/testar-anexo.js
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
+      # robô de verdade, no cliente de teste: outro cliente tem que ser barrado; se falhar, os links antigos não fecham
+      - run: node robo-anexo-rodar.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
       - run: node anexo-fechar-links.js
         working-directory: functions
         env:
