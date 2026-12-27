@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { fechado, paraCampo, type Membro } from '../lib/modelo'
 import { criarReuniao, enviarArquivo } from '../lib/dados'
 import { ORG } from '../lib/firebase'
@@ -217,10 +218,10 @@ export function ConcluirMeta({ x, eu, membros, extras, numeros, porMetaPublica, 
     <Cena titulo={tituloDe(m, numero)} apoio={`${porque} Confira e conclua.${abertos ? ` ${plural(abertos, 'projeto ainda aberto continua', 'projetos ainda abertos continuam')} na Central, sem meta.` : ''}`} c={c} voltar="Voltar à meta" sair={sair}
       extra={<p className="cq-links"><button type="button" className="gs-link" onClick={() => setJanela('texto')}>Mudar o texto</button><button type="button" className="gs-link" disabled={!fotos.pronto} onClick={() => setJanela('fotos')}>{!fotos.pronto ? 'Separando as fotos…' : esc.fotos.length ? 'Trocar fotos' : 'Pôr fotos'}</button></p>}>
       {erro && <p className="erro" role="alert">{erro}</p>}
-      {melhorContinuar && <button type="button" className="gs-prim" disabled={ocupado || !fotos.pronto} onClick={() => setJanela('fase')}><Icone n="seta" t={18} />Avaliar e continuar na fase {nFase + 1}</button>}
+      {melhorContinuar && <button type="button" className="gs-prim" disabled={ocupado || !fotos.pronto} onClick={() => setJanela('fase')}><Icone n="seta" t={18} />Avaliar e continuar na fase {nFase + 1}<Ajuda chave="g8-continuar-fase" /></button>}
       {RES.map((r) => <button key={r} type="button" className={r === sugere && !melhorContinuar ? 'gs-prim' : 'gs-sec'} disabled={ocupado || !fotos.pronto} onClick={() => void concluir(r)}>{r === sugere && !melhorContinuar && <Icone n="cadeado" t={18} />}{rotulo(r)}</button>)}
-      {!melhorContinuar && <button type="button" className="gs-sec" disabled={ocupado || !fotos.pronto} onClick={() => setJanela('fase')}>Continuar na fase {nFase + 1}</button>}
-      <button type="button" className="gs-link cq-depois" disabled={ocupado} onClick={() => (motivo ? void fazer(async () => { await seguirMedindo(await idDe(), { em: Date.now(), motivo }); sair() }) : sair())}>Ainda não, seguir medindo</button>
+      {!melhorContinuar && <button type="button" className="gs-sec" disabled={ocupado || !fotos.pronto} onClick={() => setJanela('fase')}>Continuar na fase {nFase + 1}<Ajuda chave="g8-continuar-fase" /></button>}
+      <button type="button" className="gs-link cq-depois" disabled={ocupado} onClick={() => (motivo ? void fazer(async () => { await seguirMedindo(await idDe(), { em: Date.now(), motivo }); sair() }) : sair())}>Ainda não, seguir medindo<Ajuda chave="g8-seguir-medindo" /></button>
     </Cena>
     {janela === 'texto' && <MudarTexto c={c} guardar={(v) => setMud({ texto: v.texto, quando: v.quando })} fechar={() => setJanela(null)} />}
     {janela === 'fase' && <Continuar n={nFase} c={c} chamados={cuidam.length} comecar={(f) => void continuar(f)} fechar={() => setJanela(null)} />}
@@ -237,7 +238,7 @@ export function MetaConcluida({ p, org, fase, chefe, sair, voltou }: { p: Plano;
     <Cena titulo={`${fase ? `Fase ${p.fases![fase].n}: ` : ''}${curto(p.objetivo)}.`} apoio={`${NOME_RES[c.res]} em ${dia(c.quando)}. Quem concluiu: ${c.quem}.`} c={c} voltar="Voltar ao histórico" sair={sair}>
       {erro && <p className="erro" role="alert">{erro}</p>}
       {chefe && <><button type="button" className="gs-sec" onClick={() => setJanela('texto')}><Icone n="lapis" t={16} />Mudar o texto</button><button type="button" className="gs-sec" onClick={() => setJanela('fotos')}><Icone n="camera" t={16} />Trocar fotos</button>
-        {!fase && <button type="button" className="gs-link cq-depois" onClick={() => void gravar(`Reabrir a meta “${curto(p.objetivo)}”`, () => reabrirMeta(p.id, org), () => (org === ORG ? voltou(p.id) : sair()))}>Reabrir a meta</button>}</>}
+        {!fase && <button type="button" className="gs-link cq-depois" onClick={() => void gravar(`Reabrir a meta “${curto(p.objetivo)}”`, () => reabrirMeta(p.id, org), () => (org === ORG ? voltou(p.id) : sair()))}>Reabrir a meta<Ajuda chave="g8-reabrir-meta" /></button>}</>}
     </Cena>
     {janela === 'texto' && <MudarTexto comRes c={c} guardar={mudar} fechar={() => setJanela(null)} />}
     {janela === 'fotos' && <TrocarFotos inicial={{ antes: c.antes, depois: c.depois, fotos: Object.values(c.fotos ?? {}) }} todas={[]} papeis={[]} docs={c.docs ?? 0} guardar={(e) => mudar({ antes: e.antes, depois: e.depois, fotos: porChave(e.fotos) })} fechar={() => setJanela(null)} />}

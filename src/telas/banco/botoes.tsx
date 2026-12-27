@@ -12,6 +12,7 @@ import { mudarPainel, useMeuPainel } from '../../lib/meuPainel'
 import { BotaoRelatorio, relatorioItens } from '../Relatorio'
 import { useBanco, useDosOrgaos, useIndicador, useMesAtras, type ItemOrg } from './dados'
 import { PerguntarIA } from './ia'
+import { Ajuda } from '../Ajuda'
 
 /*
  * B3-10: os 16 botões inteligentes do banco. Cada um mostra ANTES o que vai fazer ("Vai acontecer:") e só faz no "Confirmar".
@@ -30,7 +31,7 @@ function Acao({ titulo, cor, icone, vai, fazer, vazio, depois }: { titulo: strin
   const ir = async () => { setOcupado(true); try { setMsg(await fazer()); setPasso('feito') } catch (e) { setMsg((e as Error).message); setPasso('feito') } finally { setOcupado(false) } }
   return (
     <div className="bk-acao">
-      <button type="button" className={'bk-botao ' + cor} disabled={ocupado} onClick={() => { setMsg(''); setPasso(passo === 'ver' ? '' : 'ver') }}><i>{icone}</i>{titulo}</button>
+      <button type="button" className={'bk-botao ' + cor} disabled={ocupado} onClick={() => { setMsg(''); setPasso(passo === 'ver' ? '' : 'ver') }}><i>{icone}</i>{titulo}<Ajuda chave="g7-bk-acao" /></button>
       {passo === 'ver' && (vai.length ? <div className="bk-vai"><b>Vai acontecer:</b><ul>{vai.slice(0, 6).map((v, k) => <li key={k}>{v}</li>)}</ul>{vai.length > 6 && <small>e mais {vai.length - 6}</small>}
         <div className="bk-vai-b"><button type="button" className="primario" disabled={ocupado} onClick={() => void ir()}>{ocupado ? 'Fazendo…' : 'Confirmar'}</button><button type="button" className="quieto" onClick={() => setPasso('')}>Cancelar</button></div></div>
         : <p className="bk-vazio">{vazio}</p>)}
@@ -69,7 +70,7 @@ function ComandoDado() {
   const [k, setK] = useState(0)
   if (!l.length) return <div className="bk-acao"><button type="button" className="bk-botao azul" disabled><i>→</i>Comando a partir de um dado</button><p className="bk-vazio">Nenhum alerta nos dados públicos agora.</p></div>
   return <div className="bk-acao"><select className="bk-sel" value={k} onChange={(e) => setK(Number(e.target.value))} aria-label="Alerta">{l.map((x, n) => <option key={n} value={n}>{x.t}</option>)}</select>
-    <button type="button" className="bk-botao azul" onClick={() => { try { sessionStorage.setItem('pre_item', JSON.stringify({ titulo: l[k].t.slice(0, 80), descricao: `${l[k].d} Pedido a partir dos Dados públicos.` })) } catch { /* */ } ir('#novo') }}><i>→</i>Criar o comando</button>
+    <button type="button" className="bk-botao azul" onClick={() => { try { sessionStorage.setItem('pre_item', JSON.stringify({ titulo: l[k].t.slice(0, 80), descricao: `${l[k].d} Pedido a partir dos Dados públicos.` })) } catch { /* */ } ir('#novo') }}><i>→</i>Criar o comando<Ajuda chave="g7-bk-comando-dado" /></button>
     <p className="bk-dica">Abre o Novo comando já preenchido. Você escolhe para quem.</p></div>
 }
 function Monitorar() {
@@ -101,7 +102,7 @@ function Monitorar() {
       <div key={id} className={'bk-li ' + (mudou ? 'verm' : 'azul')}><i /><span><b>{m.nome}</b><small>{mudou ? `mudou de ${m.texto} para ${o!.fmt(o!.v!)}` : `sem mudança desde ${new Date(m.em).toLocaleDateString('pt-BR')}`}</small></span>
         <em><button type="button" className="mini" onClick={() => mudarPainel((c) => { const x = { ...(c.monitorados ?? {}) }; if (mudou && o) x[id] = { nome: o.nome, valor: o.v!, em: Date.now(), texto: o.fmt(o.v!) }; else delete x[id]; return { ...c, monitorados: x } })}>{mudou ? 'Ciente' : 'Parar'}</button></em></div>) })}</div>}
     {ops.length ? <><select className="bk-sel" value={escolhido?.k} onChange={(e) => setK(e.target.value)} aria-label="Indicador">{ops.map((o) => <option key={o.k} value={o.k}>{o.nome} ({o.fmt(o.v!)})</option>)}</select>
-      <button type="button" className="bk-botao ciano" onClick={() => escolhido && mudarPainel((c) => ({ ...c, monitorados: { ...(c.monitorados ?? {}), [escolhido.k]: { nome: escolhido.nome, valor: escolhido.v!, em: Date.now(), texto: escolhido.fmt(escolhido.v!) } } }))}><i>◉</i>Monitorar este número</button></>
+      <button type="button" className="bk-botao ciano" onClick={() => escolhido && mudarPainel((c) => ({ ...c, monitorados: { ...(c.monitorados ?? {}), [escolhido.k]: { nome: escolhido.nome, valor: escolhido.v!, em: Date.now(), texto: escolhido.fmt(escolhido.v!) } } }))}><i>◉</i>Monitorar este número<Ajuda chave="g7-bk-monitorar" /></button></>
       : <p className="bk-vazio">Os números aparecem depois da primeira coleta dos dados públicos.</p>}
   </div>
 }
@@ -119,7 +120,7 @@ function Vistoria() {
   if (!vs) return <p className="bk-vazio">Carregando as vistorias…</p>
   if (!u) return <div className="bk-acao"><button type="button" className="bk-botao verde" disabled><i>⌂</i>Mandar vistoria agora</button><p className="bk-vazio">Nenhuma unidade piorou ou está péssima agora.</p></div>
   return <div className="bk-acao"><select className="bk-sel" value={k} onChange={(e) => setK(Number(e.target.value))} aria-label="Unidade">{l.map((x, n) => <option key={x.k} value={n}>{nome(x.k)}{x.a != null && x.n > x.a + 5 ? ' · piorou' : ' · péssima'}</option>)}</select>
-    <button type="button" className="bk-botao verde" onClick={() => { try { sessionStorage.setItem('pre_item', JSON.stringify({ titulo: `Vistoriar ${nome(u.k)}`.slice(0, 80), descricao: `Fazer nova vistoria em ${nome(u.k)} pelo Time em Campo (com foto de chegada e GPS). Motivo: ${u.a != null && u.n > u.a + 5 ? 'a nota piorou desde a vistoria anterior' : 'a última vistoria deu péssima'}.` })) } catch { /* */ } ir('#novo') }}><i>⌂</i>Mandar vistoria agora</button>
+    <button type="button" className="bk-botao verde" onClick={() => { try { sessionStorage.setItem('pre_item', JSON.stringify({ titulo: `Vistoriar ${nome(u.k)}`.slice(0, 80), descricao: `Fazer nova vistoria em ${nome(u.k)} pelo Time em Campo (com foto de chegada e GPS). Motivo: ${u.a != null && u.n > u.a + 5 ? 'a nota piorou desde a vistoria anterior' : 'a última vistoria deu péssima'}.` })) } catch { /* */ } ir('#novo') }}><i>⌂</i>Mandar vistoria agora<Ajuda chave="g7-bk-vistoria" /></button>
     <p className="bk-dica">Abre o comando de vistoria já preenchido. Você escolhe o vistoriador.</p></div>
 }
 function Relampago() {
@@ -141,7 +142,7 @@ function WhatsApp() {
   const texto = `*${nomeOrg}* · ${new Date().toLocaleDateString('pt-BR')}\n• ${ab} comandos em aberto\n• ${at} atrasados\n• ${hj} entregues hoje\nNosso Time`
   const [ok, setOk] = useState(false)
   return <div className="bk-acao"><pre className="bk-pre">{texto}</pre>
-    <button type="button" className="bk-botao verde" onClick={() => { void navigator.clipboard?.writeText(texto).then(() => setOk(true)).catch(() => setOk(false)) }}><i>✉</i>{ok ? 'Copiado! É só colar no WhatsApp' : 'Copiar o resumo'}</button></div>
+    <button type="button" className="bk-botao verde" onClick={() => { void navigator.clipboard?.writeText(texto).then(() => setOk(true)).catch(() => setOk(false)) }}><i>✉</i>{ok ? 'Copiado! É só colar no WhatsApp' : 'Copiar o resumo'}<Ajuda chave="g7-bk-whats" /></button></div>
 }
 function Relatorio() {
   const { todosItens, nomeOrg } = useBanco()
@@ -162,20 +163,20 @@ function FecharDia() {
   const h = new Date(); h.setHours(0, 0, 0, 0)
   const feitos = todosItens.filter((i) => i.status === 'resolvido' && fimEm(i) >= h.getTime())
   const amanha = todosItens.filter((i) => !fechado(i) && i.prazo < h.getTime() + 2 * DIA).sort((a, b) => a.prazo - b.prazo)
-  return <div className="bk-acao"><button type="button" className="bk-botao cinza" onClick={() => setVer(!ver)}><i>☾</i>Fechar o dia</button>
+  return <div className="bk-acao"><button type="button" className="bk-botao cinza" onClick={() => setVer(!ver)}><i>☾</i>Fechar o dia<Ajuda chave="g7-bk-fechar-dia" /></button>
     {ver && <div className="bk-vai"><b>Feito hoje ({feitos.length})</b><ul>{feitos.slice(0, 5).map((i) => <li key={i.id}>{curto(i.titulo)}</li>)}{!feitos.length && <li>Nada fechado hoje.</li>}</ul>
       <b>Fica para amanhã ({amanha.length})</b><ul>{amanha.slice(0, 5).map((i) => <li key={i.id}><button type="button" className="bk-link" onClick={() => ir('#item/' + i.id)}>{curto(i.titulo)}</button>{atrasado(i) ? ' · atrasado' : ''}</li>)}{!amanha.length && <li>Nada vencendo.</li>}</ul></div>}</div>
 }
 function Apresentacao() {
-  return <div className="bk-acao"><button type="button" className="bk-botao azul" onClick={() => window.dispatchEvent(new Event('nt-apresentar'))}><i>▶</i>Modo apresentação</button><button type="button" className="bk-botao cinza" onClick={() => window.dispatchEvent(new CustomEvent('nt-apresentar', { detail: 'diferente' }))}><i>⇄</i>Fazer diferente</button><p className="bk-dica">Tela cheia, passando as páginas a cada 20 segundos. “Fazer diferente” muda as cores, a letra e o movimento, cada vez de um jeito. Toque em qualquer lugar para parar.</p></div>
+  return <div className="bk-acao"><button type="button" className="bk-botao azul" onClick={() => window.dispatchEvent(new Event('nt-apresentar'))}><i>▶</i>Modo apresentação<Ajuda chave="g7-bk-apresentacao" /></button><button type="button" className="bk-botao cinza" onClick={() => window.dispatchEvent(new CustomEvent('nt-apresentar', { detail: 'diferente' }))}><i>⇄</i>Fazer diferente</button><p className="bk-dica">Tela cheia, passando as páginas a cada 20 segundos. “Fazer diferente” muda as cores, a letra e o movimento, cada vez de um jeito. Toque em qualquer lugar para parar.</p></div>
 }
 function Foco() {
   const cfg = useMeuPainel()
-  return <div className="bk-acao"><button type="button" className={'bk-botao ' + (cfg.foco ? 'ouro' : 'verde-escuro')} onClick={() => mudarPainel((c) => ({ ...c, foco: c.foco ? undefined : true }))}><i>◎</i>{cfg.foco ? 'Sair do foco' : 'Foco'}</button><p className="bk-dica">{cfg.foco ? 'Só os cartões que pedem ação estão na tela.' : 'Esconde tudo, menos o que pede ação agora.'}</p></div>
+  return <div className="bk-acao"><button type="button" className={'bk-botao ' + (cfg.foco ? 'ouro' : 'verde-escuro')} onClick={() => mudarPainel((c) => ({ ...c, foco: c.foco ? undefined : true }))}><i>◎</i>{cfg.foco ? 'Sair do foco' : 'Foco'}<Ajuda chave="g7-bk-foco" /></button><p className="bk-dica">{cfg.foco ? 'Só os cartões que pedem ação estão na tela.' : 'Esconde tudo, menos o que pede ação agora.'}</p></div>
 }
 function Periodo() {
   const atras = useMesAtras()
-  return <div className="bk-acao"><button type="button" className="bk-botao violeta" onClick={trocarPeriodo}><i>⇄</i>{atras ? `Voltar para ${mesBanco(0).nome}` : `Ver ${mesBanco(1).nome}`}</button><p className="bk-dica">Os cartões do banco estão mostrando <b>{mesBanco(lerMesAtras()).nome}</b>.</p></div>
+  return <div className="bk-acao"><button type="button" className="bk-botao violeta" onClick={trocarPeriodo}><i>⇄</i>{atras ? `Voltar para ${mesBanco(0).nome}` : `Ver ${mesBanco(1).nome}`}<Ajuda chave="g7-bk-periodo" /></button><p className="bk-dica">Os cartões do banco estão mostrando <b>{mesBanco(lerMesAtras()).nome}</b>.</p></div>
 }
 function Atualizar() {
   const { area } = useBanco()

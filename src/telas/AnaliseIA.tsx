@@ -6,6 +6,7 @@ import { limitToLast, onValue, orderByKey, query, ref, set } from 'firebase/data
 import { auth, db, INST } from '../lib/firebase'
 import { editarAnalise, pedirAnalise, pedirReuniao, type Editado } from '../lib/dados'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { BotaoRelatorioTela } from './Relatorio'
 import { BriefingApresentacao, quadrosDaReuniao } from './Apresentacao'
 import { CAMPOS_ANALISE, CAMPOS_REUNIAO, JanelaEditar, revisadoPor } from './EditarIA'
@@ -205,7 +206,7 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
             </div>
           ) : !r ? (
             <div className="ai-c ai-vazio"><h3>RESUMO PARA A REUNIÃO</h3><p>O resumo é preparado com os dados desta análise ({hora(a.em)}): quadro atual, o que manter, o que corrigir, ações para cada técnico com prazo, o que cobrar na próxima reunião e o que não pode esperar.</p>
-              <button className="ai-bt g" disabled={gerandoR} onClick={() => void pedirR()}><Icone n="equipe" t={16} />{gerandoR ? 'Preparando…' : 'Preparar o resumo da reunião'}</button>{erroR && <p className="ai-erro">{erroR}</p>}</div>
+              <button className="ai-bt g" disabled={gerandoR} onClick={() => void pedirR()}><Icone n="equipe" t={16} />{gerandoR ? 'Preparando…' : 'Preparar o resumo da reunião'}<Ajuda chave="reuniao-tecnicos" /></button>{erroR && <p className="ai-erro">{erroR}</p>}</div>
           ) : (
             <div className="ai-grade">
               {/* dono 21/12: o primeiro quadro da reunião é o briefing da apresentação especial */}

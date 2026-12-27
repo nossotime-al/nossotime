@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Ajuda } from './Ajuda'
 import { Icone } from '../icones'
 import { colocarNaCentral, jaNaCentral, tirarDaCentral } from '../lib/central'
 import { useDispositivo } from '../lib/bloqueio'
@@ -36,7 +37,7 @@ export function LevarParaCentral({ fonte, resumo, bom, origem, meta: aMeta, ir, 
     ir('#novo/projeto')
   }
   return <>
-    <button type="button" className={classe} aria-haspopup={acompanhar || celular ? 'dialog' : undefined} aria-label={`${ROTULO}: ${fonte.nome}`} title={ROTULO} onClick={() => { if (!acompanhar && !celular) return naCentral(); setPedida(agora()); setAberto(true) }}><Icone n="alvo" t={18} /><span>{ROTULO}</span></button>
+    <button type="button" className={classe} aria-haspopup={acompanhar || celular ? 'dialog' : undefined} aria-label={`${ROTULO}: ${fonte.nome}`} title={ROTULO} onClick={() => { if (!acompanhar && !celular) return naCentral(); setPedida(agora()); setAberto(true) }}><Icone n="alvo" t={18} /><span>{ROTULO}</span>{classe === 'dp-bt dp-plano' && <Ajuda chave="g2-central-levar" />}</button>
     {acompanhar && !celular && <BotaoVigiar classe={classe} v={acompanhar} />}
     {aberto && <JanelaCentral titulo={fonte.nome} fechar={fechar}>
       {criando ? <MetaNoCelular meta={meta} fechar={fechar} /> : <div className="cc-novo">

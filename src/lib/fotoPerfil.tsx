@@ -3,6 +3,7 @@ import { onValue, ref, remove, serverTimestamp, set } from 'firebase/database'
 import { deleteObject, getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
 import { db, storage } from './firebase'
 import '../fotoPerfil.css'
+import { Ajuda } from '../telas/Ajuda'
 
 /*
  * Foto do perfil (dono 14/12: "o usuário colocar a foto dele no perfil", nos 4 apps).
@@ -174,7 +175,7 @@ export function TrocarFoto({ uid, nome, aoMudar }: { uid: string; nome?: string;
             <label className="fp-zoom"><span>Aproximar</span><input type="range" min={1} max={3} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} /></label>
             <div className="fp-botoes fp-fim">
               <button type="button" className="fp-bt" disabled={ocupado} onClick={() => setImg(null)}>Cancelar</button>
-              <button type="button" className="fp-bt fp-bt-p" disabled={ocupado} onClick={() => void guardar()}>{ocupado ? 'Salvando…' : 'Salvar foto'}</button>
+              <button type="button" className="fp-bt fp-bt-p" disabled={ocupado} onClick={() => void guardar()}>{ocupado ? 'Salvando…' : 'Salvar foto'}<Ajuda chave="g6-foto-salvar" /></button>
             </div>
           </div>
         </div>

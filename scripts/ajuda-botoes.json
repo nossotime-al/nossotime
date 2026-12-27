@@ -1,0 +1,1397 @@
+{
+ "src/App.tsx": {
+  "Voltar": "isento:voltar",
+  "Sair": "isento:sai da tela do dado",
+  "aria:Tela cheia": "grupo:g6-topo",
+  "aria:Menu": "grupo:g6-topo",
+  "aria:Fechar menu": "isento:fechar",
+  "sem-texto": "isento:aviso passageiro que abre o item avisado",
+  "Sair da tela cheia": "isento:sai da tela cheia",
+  "Sair do Nosso Time": "isento:não é botão principal"
+ },
+ "src/Protecao.tsx": {
+  "Recarregar": "isento:tela de erro; o texto acima já explica"
+ },
+ "src/ProtecaoBloco.tsx": {
+  "Tentar de novo": "isento:tentar de novo"
+ },
+ "src/chamada/Chamada.tsx": {
+  "classe:ch-ligar-b": "isento:ícones de ligar por voz e vídeo, com dica no título, dentro do cabeçalho de outras telas",
+  "Parar": "isento:faixa vermelha já diz que a tela está sendo mostrada",
+  "Agora não Recusar": "isento:chamada tocando: ações claras",
+  "Só voz": "isento:chamada tocando: ações claras",
+  "Atender": "isento:chamada tocando: ações claras",
+  "classe:ch-bolha-b": "isento:ícone da bolha da chamada minimizada",
+  "aria:Abrir a chamada": "isento:ícone da bolha da chamada minimizada",
+  "aria:Encerrar a chamada": "isento:ícone da bolha da chamada minimizada",
+  "aria:Minimizar e continuar usando o app": "isento:minimizar",
+  "Cancelar Encerrar": "grupo:g3-ch-controles",
+  "Fechar": "isento:fechar",
+  "sem-texto": "grupo:g3-ch-controles",
+  "Mostrar a tela Você escolhe a tela, a janela ou a aba": "isento:opção já explicada no próprio botão, depois de pergunta clara",
+  "Mostrar só este app Só o app aparece, o resto do aparelho não Este aparelho não ": "isento:opção já explicada no próprio botão, depois de pergunta clara",
+  "Agora não": "isento:agora não"
+ },
+ "src/lib/fotoPerfil.tsx": {
+  "Trocar foto Colocar foto": "isento:não é botão principal",
+  "Tirar": "isento:não é botão principal",
+  "Cancelar": "isento:cancelar"
+ },
+ "src/lib/verTodos.tsx": {
+  "Mostrar só s primeir s Ver tod s s": "isento:mostrar mais/menos"
+ },
+ "src/telas/Abertos.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "Mais opções": "grupo:g1-lembrete",
+  "· atrasado": "isento:não é botão principal",
+  "Reabrir": "isento:não é botão principal",
+  "Resolvido": "isento:não é botão principal",
+  "Apagar": "isento:não é botão principal",
+  "Abertos ·": "isento:não é botão principal",
+  "Resolvidos ·": "isento:não é botão principal",
+  "Feitos ( ) Abertos": "isento:não é botão principal"
+ },
+ "src/telas/AcompanhoTelao.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "Voltar a trocar Parar neste": "isento:não é botão principal",
+  "Ver todos os cartões": "isento:não é botão principal",
+  "Sair do telão Pôr no telão": "isento:não é botão principal"
+ },
+ "src/telas/Adm.tsx": {
+  "Pessoas ativas": "isento:não é botão principal",
+  "Convites em aberto": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "📋 Copiar": "grupo:g6-adm-convite",
+  "Revogar": "isento:não é botão principal",
+  "Apagar": "isento:não é botão principal",
+  "(você) · dono · ADM · · desativado": "isento:não é botão principal",
+  "Tirar ADM Nomear ADM": "isento:não é botão principal",
+  "🏛️ Tirar do Gabinete Gabinete do": "isento:não é botão principal",
+  "Redefinir senha": "isento:não é botão principal",
+  "Tirar acesso à TV Dar acesso à TV": "isento:não é botão principal",
+  "Desativar Reativar": "isento:não é botão principal",
+  "Criar": "isento:não é botão principal",
+  "↩️ Restaurar": "isento:não é botão principal",
+  "Apagar de vez": "isento:não é botão principal"
+ },
+ "src/telas/AgendaOficial.tsx": {
+  "✕": "isento:não é botão principal",
+  "Mostrar menos Ver todos ( )": "isento:mostrar mais/menos",
+  "+ Marcar compromisso": "isento:não é botão principal",
+  "Salvar na agenda": "isento:não é botão principal",
+  "Voltar": "isento:voltar"
+ },
+ "src/telas/Ajuda.tsx": {
+  "Perguntar ao Timi": "isento:tela interna do próprio balão do ?",
+  "Entendi": "isento:fecha o balão do ?"
+ },
+ "src/telas/Ajustes.tsx": {
+  "sem-texto": "grupo:cfg-tela",
+  "(padrão)": "isento:não é botão principal",
+  "Ficar com a cor padrão": "isento:não é botão principal",
+  "Voltar para": "isento:não é botão principal",
+  "Ver a cor padrão": "isento:não é botão principal",
+  "Voltar à cor padrão": "isento:não é botão principal",
+  "Cor padrão do Nosso Time Cor padrão do modelo": "grupo:cfg-cores",
+  "‹ Configurações": "isento:voltar"
+ },
+ "src/telas/AlertasRecursos.tsx": {
+  "Fechar detalhes Ver de onde veio e para onde foi": "isento:não é botão principal",
+  "aria:Compartilhar no WhatsApp": "isento:não é botão principal",
+  "aria:Baixar cartão do alerta": "isento:não é botão principal",
+  "aria:Ciente": "isento:não é botão principal"
+ },
+ "src/telas/AnaliseIA.tsx": {
+  "Analisando… Análise do time": "isento:não é botão principal",
+  "Reunião": "isento:não é botão principal",
+  "✓ Já virou comando": "isento:não é botão principal",
+  "Virar comando": "isento:não é botão principal",
+  "Voltar": "isento:voltar",
+  "Análise": "isento:não é botão principal",
+  "Reunião com o time de técnicos": "isento:não é botão principal",
+  "Editar": "isento:não é botão principal",
+  "Análises anteriores ( )": "isento:não é botão principal",
+  "Analisando… Gerar nova análise": "isento:não é botão principal",
+  "Sair": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "Preparando… Preparar de novo": "grupo:reuniao-tecnicos",
+  "Já virou comando Virar comando": "isento:não é botão principal",
+  "Reunião com os técnicos Ver a análise": "isento:não é botão principal",
+  "Preparando… Preparar a apresentação Preparar o resumo": "isento:não é botão principal",
+  "Mais": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar",
+  "Ver tudo numa página": "isento:não é botão principal",
+  "Preparando… Preparar o resumo de novo": "isento:não é botão principal",
+  "Sair para o painel": "isento:não é botão principal",
+  "Voltar ao pente-fino": "isento:voltar",
+  "Voltar ao número Voltar às cobranças": "isento:voltar",
+  "Voltar à reunião": "isento:voltar",
+  "Voltar à análise": "isento:voltar"
+ },
+ "src/telas/Antessala.tsx": {
+  "Tirar recado": "grupo:g1-tv-salvar"
+ },
+ "src/telas/Aprendizagem.tsx": {
+  "Ver mais cidades ainda não mostradas": "isento:mostrar mais"
+ },
+ "src/telas/Apresentacao.tsx": {
+  "aria:Apagar": "isento:ícone de lixeira que apaga a própria linha",
+  "+": "isento:não é botão principal",
+  "+ Acrescentar número": "isento:não é botão principal",
+  "+ Acrescentar ação": "isento:não é botão principal",
+  "Sala de comando": "isento:não é botão principal",
+  "Versão clara": "isento:não é botão principal",
+  "Fazer diferente": "isento:não é botão principal",
+  "Apresentações salvas": "isento:não é botão principal",
+  "Pronto, terminei de ajustar Ajustar o conteúdo": "isento:não é botão principal",
+  "✓ Salva Só salvar por agora": "isento:não é botão principal",
+  "Enviando os comandos… , marcar a reunião marcar a reunião Concordo: enviar e mon": "isento:não é botão principal",
+  "Voltar": "isento:voltar",
+  "NOSSO TIME ● BOM CRÍTICO ATENÇÃO reunião com os técnicos": "isento:não é botão principal",
+  "Editar": "isento:não é botão principal",
+  "Passar de novo": "isento:fim da apresentação: recomeça",
+  "Sair da apresentação": "isento:sair",
+  "aria:Tela anterior": "isento:seta",
+  "aria:Próxima tela": "isento:seta",
+  "Pausar Passar sozinha": "grupo:g3-apx-controles",
+  "Versão clara Sala de comando Clara Escura": "grupo:g3-apx-controles",
+  "Sair": "isento:sair"
+ },
+ "src/telas/Assessor.tsx": {
+  "Timi Avisos novos": "isento:botão do Timi nas barras; o \"?\" timi está no Pedir ao Timi do início",
+  "aria:Fechar": "isento:fechar",
+  "sem-texto": "isento:respostas da fala do Timi; o texto do botão diz a ação",
+  "aria:Fechar a conversa": "isento:fechar"
+ },
+ "src/telas/Assuntos.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "Cancelar": "isento:cancelar",
+  "+": "isento:não é botão principal",
+  "Novo assunto": "isento:não é botão principal",
+  "Todos os assuntos": "isento:não é botão principal",
+  "Sem assunto": "isento:não é botão principal"
+ },
+ "src/telas/Ata.tsx": {
+  "sem-texto": "isento:tira o arquivo escolhido (como ✕)",
+  "aria:Tirar a gravação": "isento:tira a gravação escolhida (como ✕)",
+  "classe:nta-mic": "isento:não é botão principal",
+  "O Nosso Time está escrevendo… Escrever a ata": "isento:não é botão principal",
+  "Voltar para a ata Montar a ata eu mesmo": "isento:não é botão principal",
+  "Prefiro escrever": "isento:não é botão principal",
+  "classe:nta-x": "isento:não é botão principal",
+  "Pôr outra decisão": "isento:não é botão principal",
+  "Enviando… Enviar a ata": "isento:não é botão principal",
+  "Falar mais um pouco": "isento:não é botão principal",
+  "Abrir o comando": "isento:não é botão principal",
+  "Mandando… Mandar para Mandar": "isento:não é botão principal",
+  "Não mandar": "isento:não é botão principal",
+  "Fazer a ata Abrir": "isento:não é botão principal",
+  "pt-BR pt-BR , pt-BR . Você faz a ata": "isento:não é botão principal",
+  "Trocar quem faz a ata Escolher quem faz a ata": "isento:não é botão principal",
+  "Marcar reunião": "isento:não é botão principal",
+  "Ver todas as atas": "isento:não é botão principal"
+ },
+ "src/telas/Atualizar.tsx": {
+  "aria:Atualizar o app": "isento:botão só de ícone; a dica já explica"
+ },
+ "src/telas/AvisosFixados.tsx": {
+  "aria:Fechar aviso": "isento:fechar (✕)",
+  "Li o aviso": "isento:fecha o aviso lido (como Entendi)",
+  "Depois": "isento:agora não",
+  "Fechar aviso": "isento:fechar",
+  "Retirar": "isento:não é botão principal",
+  "‹ Voltar": "isento:voltar",
+  "Todas as secretarias": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "Só o Gabinete": "isento:não é botão principal",
+  "Normal": "isento:não é botão principal",
+  "Urgente": "isento:não é botão principal"
+ },
+ "src/telas/BlocoDuasEtapas.tsx": {
+  "Trocar número Ligar": "isento:não é botão principal",
+  "Desligar": "isento:não é botão principal",
+  "Ligar": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "Copiada ✓ Copiar chave": "isento:não é botão principal"
+ },
+ "src/telas/BloqueioTela.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "Travado Pode mexer": "isento:não é botão principal"
+ },
+ "src/telas/BuscaPessoa.tsx": {
+  "sem-texto": "isento:item da lista de pessoas; escolhe aquela pessoa"
+ },
+ "src/telas/Caixa.tsx": {
+  "Ver os comandos": "isento:atalho de navegação, igual a ver todos",
+  "Meus lembretes · ›": "isento:atalho que abre a lista com o nome dela",
+  "sem-texto": "isento:não é botão principal"
+ },
+ "src/telas/Cauc.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar",
+  "requisitos em dia toque para ver cada um, por grupo": "isento:não é botão principal",
+  "em dia toque para ver cada um, por grupo": "isento:não é botão principal"
+ },
+ "src/telas/Celular.tsx": {
+  "sem-texto": "grupo:cel-acoes",
+  "atrasados de comandos abertos": "grupo:cel-numeros",
+  "online pessoas da equipe agora": "grupo:cel-numeros",
+  "atrasadas de abertas": "grupo:cel-tarefas",
+  "semana concluídas": "grupo:cel-tarefas",
+  "Abrir": "grupo:cel-acoes",
+  "Ver mais ( )": "isento:mostrar mais",
+  "Mostrar menos": "isento:mostrar menos",
+  "Ver todas ( ) em Demandas": "isento:ver todas",
+  "Ver todos ( )": "isento:ver todos"
+ },
+ "src/telas/CensoMoradia.tsx": {
+  "Mostrar menos Ver as cidades": "isento:mostrar mais/menos"
+ },
+ "src/telas/Central.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "Dados públicos Atas e reuniões Comandos": "isento:não é botão principal",
+  "Já acompanho Acompanhar": "isento:não é botão principal",
+  "Fixado Fixar": "isento:não é botão principal",
+  "Abrir o dado": "isento:não é botão principal",
+  "Ver nas Metas": "isento:não é botão principal",
+  "Gerar comando": "isento:não é botão principal",
+  "Baixar histórico": "isento:não é botão principal",
+  "Ciente": "isento:não é botão principal",
+  "Abrir o cartão a reunião": "isento:abre o próprio item",
+  "Guardar": "grupo:g5-central-faixas"
+ },
+ "src/telas/CentralAcompanho.tsx": {
+  "Ciente": "isento:não é botão principal",
+  "Ver a meta Virar meta": "isento:não é botão principal",
+  "Tirar do alto Fixar no alto": "isento:não é botão principal",
+  "Deixar de acompanhar": "isento:não é botão principal",
+  "Suas metas ( )": "isento:não é botão principal",
+  "Tudo ( )": "isento:não é botão principal",
+  "Ver todos os cartões": "isento:não é botão principal",
+  "Voltar ao telão": "isento:voltar",
+  "Tudo": "isento:não é botão principal",
+  "classe:ca-cart-b": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "aria:Deixar de acompanhar": "isento:não é botão principal"
+ },
+ "src/telas/CentralArvore.tsx": {
+  "Ver a obra inteira Ver a meta dele": "isento:não é botão principal",
+  "Cobrar, prazo e mais": "isento:não é botão principal",
+  "( )": "isento:não é botão principal",
+  "Dinheiro": "isento:não é botão principal",
+  "Riscos sem resposta ( ) Riscos": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "Ver tudo em lista": "isento:não é botão principal",
+  "Voltar ao resumo": "isento:voltar",
+  "no ritmo": "grupo:g6-arvore-resumo",
+  "atrasando": "grupo:g6-arvore-resumo",
+  "Ver dinheiro dos projetos": "grupo:g6-arvore-resumo",
+  "Por meta": "isento:não é botão principal",
+  "Por secretaria Por responsável": "isento:não é botão principal",
+  "Ver todos": "isento:tira o filtro (mostrar todos)",
+  "classe:ca-abre": "isento:não é botão principal",
+  "classe:ca-no-b": "isento:não é botão principal",
+  "Prazo combinado no começo:": "isento:não é botão principal",
+  ", fora do ritmo": "isento:não é botão principal",
+  "‹": "isento:ano anterior (seta)",
+  "›": "isento:próximo ano (seta)",
+  ", feito % : devia % de %": "isento:não é botão principal",
+  "Dinheiro Sem valor informado": "isento:não é botão principal",
+  "Risco Baixo": "isento:não é botão principal",
+  "Fotos e local Nenhuma ainda Última hoje Última há": "isento:não é botão principal",
+  "Mudar a resposta Definir a resposta": "isento:não é botão principal",
+  "Cobrar": "isento:não é botão principal",
+  "Escolher os responsáveis": "isento:não é botão principal",
+  "Mudar os responsáveis": "isento:não é botão principal",
+  "Testar outro prazo": "isento:não é botão principal",
+  "Pôr numa meta": "isento:não é botão principal",
+  "Tirar da reunião Levar à reunião": "isento:não é botão principal",
+  "Abrir o projeto": "isento:não é botão principal",
+  "Apagar projeto": "isento:não é botão principal",
+  "Cancelar": "isento:cancelar",
+  "+ dias": "grupo:g6-arvore-prazo",
+  "Só a meta Apagar": "isento:confirmação logo após a pergunta Apagar meta?",
+  "A meta e": "isento:confirmação logo após a pergunta Apagar meta?",
+  "Fechar": "isento:fechar",
+  "sem novidade há dias sem responsável": "isento:não é botão principal",
+  "Entrar na meta": "isento:não é botão principal",
+  "Resumo para a reunião": "isento:não é botão principal",
+  "Apagar meta": "isento:não é botão principal",
+  "aria:Enviar": "isento:não é botão principal",
+  "Perguntar ao Nosso Time responde com os dados da sua gestão": "isento:não é botão principal"
+ },
+ "src/telas/CentralCaminho.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "Ver mais": "isento:mostrar mais",
+  "sem-texto": "isento:não é botão principal",
+  "Cobrar Escolher o responsável": "isento:não é botão principal",
+  "Fazer andar agora": "isento:não é botão principal",
+  "Mais projetos e reuniões O que vamos fazer?": "isento:não é botão principal",
+  "Sobre a meta": "isento:não é botão principal",
+  "Ver o caminho e simular": "isento:não é botão principal",
+  "Sim, ligar": "isento:resposta Sim logo após a pergunta Tem ligação?",
+  "Não tem": "isento:resposta Não logo após a pergunta Tem ligação?",
+  "Abrir o dado": "isento:link que só abre o dado citado na pergunta",
+  "O que vamos fazer? Aprove projetos sugeridos ou monte o seu, com quem cuida e as": "isento:não é botão principal",
+  "Feito até hoje , hoje": "isento:não é botão principal",
+  "Desfazer": "isento:não é botão principal",
+  "Fazer agora Fazer as duas": "isento:não é botão principal",
+  "Montar a gestão": "isento:não é botão principal",
+  "Projeto": "isento:não é botão principal",
+  "Ver o que muda": "isento:não é botão principal",
+  "Ver a fase": "isento:não é botão principal",
+  "Esta é a fase . Ver a fase": "isento:não é botão principal"
+ },
+ "src/telas/CentralLado.tsx": {
+  "Pôr": "isento:não é botão principal",
+  "Pronto": "isento:não é botão principal",
+  "Tirar todas mesmo? Tirar todas e começar do zero": "isento:não é botão principal",
+  "aria:Fechar o projeto": "isento:fechar",
+  "Mudar": "isento:muda os responsáveis; o texto ao lado já diz",
+  "Mudar as etapas": "isento:não é botão principal",
+  "Abrir o projeto inteiro": "isento:não é botão principal"
+ },
+ "src/telas/CentralMetas.tsx": {
+  "Prazo:": "isento:linha da lista: abre aquela meta",
+  "Guardar": "isento:não é botão principal",
+  "Mudar a meta": "isento:não é botão principal",
+  "Abrir o dado": "isento:não é botão principal"
+ },
+ "src/telas/CentralProjeto.tsx": {
+  "classe:gs-link": "isento:linha de dado: a data abre a reunião",
+  "Colocar foto ou relatório": "isento:não é botão principal",
+  "Próxima reunião,": "isento:não é botão principal",
+  "Cobrar, prazo e mais": "isento:não é botão principal",
+  "Ver tudo do projeto": "isento:não é botão principal",
+  "Escolher arquivos": "grupo:g6-projeto-prova",
+  "sem-texto": "isento:✕ que tira o arquivo escolhido",
+  "Marcar uma etapa como feita": "grupo:g6-projeto-prova"
+ },
+ "src/telas/CentralRelatorios.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "Montar o meu relatório": "isento:não é botão principal",
+  "Gerando… Baixar PDF": "grupo:g6-rel-acoes",
+  "Excel": "grupo:g6-rel-acoes",
+  "Enviando… Enviar": "isento:confirma o envio explicado na janela"
+ },
+ "src/telas/CentralReuniao.tsx": {
+  "Abrir a reunião e a ata": "isento:não é botão principal",
+  "Decidir e arrumar a pauta": "isento:não é botão principal",
+  "( )": "isento:não é botão principal",
+  "Marcar reunião": "isento:não é botão principal",
+  "Ata da última,": "isento:não é botão principal",
+  "Arrumar a pauta e decidir": "isento:não é botão principal",
+  "pt-BR pt-BR pt-BR ,": "grupo:g1-marcar",
+  "Ata pronta Ata da última ,": "grupo:g1-marcar",
+  "Responde: . Levado por . Assunto escrito para esta reunião.": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "Pôr": "isento:não é botão principal",
+  "Projeto": "isento:não é botão principal",
+  "Voltar à pauta pronta": "isento:não é botão principal",
+  "Mudar dia e hora": "isento:não é botão principal",
+  ", até": "isento:não é botão principal",
+  "Fechar": "isento:fechar",
+  "Anterior": "isento:anterior",
+  "Próximo": "isento:próximo"
+ },
+ "src/telas/Chat.tsx": {
+  "· online": "isento:não é botão principal",
+  "sem-texto": "grupo:g3-chat-envio",
+  "aria:Voltar": "isento:voltar",
+  "➜ Comando Tarefa": "grupo:g3-chat-envio",
+  "classe:pilula": "grupo:g3-chat-envio",
+  "aria:Respostas rápidas": "grupo:g3-chat-envio",
+  "Enviar": "grupo:g3-chat-envio"
+ },
+ "src/telas/ChefeMandou.tsx": {
+  "· prazo ·": "isento:linha de lista: abre o comando; o ? da peça no painel explica",
+  "Mostrar menos Ver mais ( )": "isento:mostrar mais/menos",
+  "Ver todos ( ) em Meus comandos": "isento:mostrar mais (abre a lista inteira)",
+  "Para · prazo · · falta": "isento:linha de lista: abre o comando; o ? da peça no painel explica",
+  "Mostrar menos Ver todos ( )": "isento:mostrar mais/menos"
+ },
+ "src/telas/Ciencia.tsx": {
+  "· prazo": "isento:não é botão principal",
+  "Dar ciência": "isento:não é botão principal",
+  "Depois": "isento:depois / fechar",
+  "Enviando... Dar ciência em todos Dar ciência": "isento:não é botão principal"
+ },
+ "src/telas/CinemaVistoria.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "Voltar": "isento:voltar",
+  "Todas": "isento:não é botão principal",
+  "Lista e busca": "isento:não é botão principal",
+  "classe:cin-bt": "isento:não é botão principal",
+  "aria:Foto anterior": "isento:seta anterior",
+  "aria:Abertura da unidade": "isento:não é botão principal",
+  "aria:Próxima foto": "isento:seta próxima",
+  "aria:Fechar a lista": "isento:fechar",
+  "Mostrar os dados": "isento:não é botão principal",
+  "aria:Abertura": "isento:não é botão principal"
+ },
+ "src/telas/Cobranca.tsx": {
+  "classe:cb-abrir": "isento:título que só abre o item",
+  "sem-texto": "isento:não é botão principal",
+  "Explicar...": "isento:não é botão principal",
+  "Voltar": "isento:voltar"
+ },
+ "src/telas/ComandoVoz.tsx": {
+  "aria:Voltar": "isento:voltar",
+  "Por voz Comando, reunião ou lembrete: você fala, mostra uma foto ou arquivo, e o": "isento:não é botão principal",
+  "Manual O formulário de sempre, campo por campo.": "isento:não é botão principal",
+  "aria:Tirar anexo": "isento:X que tira o anexo",
+  "Tentar de novo": "isento:tentar de novo",
+  "Apagar": "isento:apaga o áudio gravado; a frase ao lado explica",
+  "sem-texto": "grupo:g3-cv-falar",
+  "Começar de novo": "isento:limpa a pergunta e recomeça",
+  "Escrever": "grupo:g3-cv-falar",
+  "O Nosso Time está lendo o ofício… O Nosso Time está montando… Pronto": "grupo:g3-cv-falar",
+  "Cancelar": "isento:cancelar"
+ },
+ "src/telas/Complementos.tsx": {
+  "Todos veem": "isento:não é botão principal",
+  "Só o Núcleo": "isento:não é botão principal",
+  "Cancelar": "isento:cancelar",
+  "Tirar": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "✕": "isento:fechar",
+  "+": "grupo:complementos",
+  "Todos": "isento:não é botão principal",
+  "+ Adicionar · no painel": "grupo:complementos",
+  "✓ no painel · + outro + Adicionar": "grupo:complementos"
+ },
+ "src/telas/ComprasContratos.tsx": {
+  "aria:Fechar": "isento:fechar (✕)",
+  "Sem descrição no PNCP empresa não informada até": "isento:não é botão principal",
+  "Ver todos os": "isento:mostrar mais",
+  "Contratos por secretaria": "isento:não é botão principal",
+  "Compras abertas ·": "isento:não é botão principal",
+  "Obras ·": "isento:não é botão principal",
+  "Sem descrição no PNCP": "isento:não é botão principal",
+  "contrato · vence logo": "isento:não é botão principal",
+  "Sem descrição no PNCP propostas até": "isento:não é botão principal"
+ },
+ "src/telas/CriarTela.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "Próximo": "isento:próximo passo",
+  "Voltar": "isento:voltar"
+ },
+ "src/telas/CvliBairros.tsx": {
+  "aria:Fechar": "isento:fechar (✕)",
+  "·": "isento:não é botão principal",
+  "Todas as AISP": "isento:não é botão principal",
+  "AISP ·": "isento:não é botão principal",
+  "Acima da média AISP : · média no ano": "isento:não é botão principal",
+  "sem mortes no ano": "isento:não é botão principal"
+ },
+ "src/telas/DadosTela.tsx": {
+  "classe:ed-d": "isento:cartão de lista: abre aquele dado",
+  "sem-texto": "isento:item de lista ou chip coberto pelo ? da fileira",
+  "Fechar": "isento:fechar",
+  "Voltar": "isento:voltar",
+  "Precisa de você": "isento:não é botão principal",
+  "aria:Atualizar agora": "isento:não é botão principal",
+  "Sair": "isento:não é botão principal",
+  "Página inteira": "isento:não é botão principal",
+  "Todos": "isento:não é botão principal",
+  "classe:dp-cartao": "isento:cartão de lista: abre aquele dado da saúde",
+  "Todas": "isento:não é botão principal",
+  "Menor IDEB": "isento:não é botão principal",
+  "Maior IDEB": "isento:não é botão principal",
+  "Nome": "isento:não é botão principal",
+  "da própria média:": "isento:mostrar mais: abre a lista de cidades",
+  "ver as": "isento:mostrar mais",
+  "Esconder doses por vacina Ver doses de todas as vacinas": "isento:mostrar mais/menos",
+  "( )": "isento:não é botão principal",
+  "Esconder hospitais Ver os hospitais": "isento:mostrar mais/menos",
+  "Esconder os outros grupos Ver todos os grupos de procedimento": "isento:mostrar mais/menos"
+ },
+ "src/telas/DespesaEstado.tsx": {
+  "Por secretaria": "isento:não é botão principal",
+  "Folha por órgão": "isento:não é botão principal",
+  "Por área": "isento:não é botão principal",
+  "Mostrar menos Ver todos ( )": "isento:mostrar mais ou menos"
+ },
+ "src/telas/Diligencias.tsx": {
+  "(responsável) marcou % · ·": "isento:linha de lista: abre o comando; o ? da peça diligencias no painel explica"
+ },
+ "src/telas/DuasEtapas.tsx": {
+  "Não chegou? Mandar de novo (em s) Mandar de novo pelo WhatsApp": "isento:não é botão principal",
+  "Usar o app autenticador Receber pelo WhatsApp": "isento:não é botão principal",
+  "Aguarde…": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "✓": "isento:não é botão principal",
+  "Voltar": "isento:voltar"
+ },
+ "src/telas/EditarIA.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "sem-texto": "isento:não é botão principal",
+  "Voltando… Toque de novo para voltar ao original Voltar ao texto original": "isento:não é botão principal",
+  "Apagando… Apagar": "isento:não é botão principal",
+  "Sair sem salvar Cancelar": "isento:cancelar",
+  "Salvando… Salvar": "isento:não é botão principal",
+  "▲": "isento:não é botão principal",
+  "▼": "isento:não é botão principal",
+  "aria:Apagar": "isento:não é botão principal",
+  "Acrescentar": "isento:não é botão principal",
+  "Editar": "isento:não é botão principal",
+  "Apagar mesmo? Apagar": "isento:não é botão principal",
+  "Cancelar": "isento:cancelar",
+  "Voltar ao original": "isento:não é botão principal"
+ },
+ "src/telas/EducacaoMerenda.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "Cumpriu: , a lei pede Até agora Faltou , cerca de : de": "isento:não é botão principal",
+  "Educação por aluno no ano · matrículas falta o Censo Escolar": "isento:não é botão principal",
+  "Merenda por aluno por dia": "isento:não é botão principal",
+  "Merenda nos últimos 12 meses da União (PNAE) · último repasse em": "isento:não é botão principal"
+ },
+ "src/telas/EmendasPix.tsx": {
+  "o dinheiro não sai enquanto o plano estiver impedido": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar",
+  "Todas as áreas": "isento:não é botão principal",
+  "·": "isento:não é botão principal",
+  "Ver mais ainda não mostradas": "isento:mostrar mais"
+ },
+ "src/telas/EmpregoFormal.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "contratados": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar",
+  "· o mês mais novo vagas com carteira a mais no mês vagas com carteira a menos no": "isento:não é botão principal",
+  "no ano de , de janeiro a": "isento:não é botão principal"
+ },
+ "src/telas/Enem.tsx": {
+  "Mostrar menos Ver todas ( )": "isento:mostrar mais/menos"
+ },
+ "src/telas/EnergiaAneel.tsx": {
+  "Mostrar só os 10 piores Ver os conjuntos": "isento:mostrar mais/menos"
+ },
+ "src/telas/Entrada.tsx": {
+  "classe:quieto": "isento:mostrar ou esconder a senha",
+  "Tentar de novo": "isento:tentar de novo",
+  "Ir para a entrada": "isento:voltar para a entrada",
+  "Esqueci a senha": "grupo:g1-entrar",
+  "Voltar": "isento:voltar"
+ },
+ "src/telas/EquipeOnline.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "Conversar": "isento:linha de pessoa que abre o chat dela"
+ },
+ "src/telas/Etapas.tsx": {
+  "Tentar de novo": "isento:tentar de novo",
+  "Refazer tudo? Refazer": "isento:não é botão principal",
+  "×": "isento:tira a foto escolhida",
+  "Cancelar": "isento:cancelar",
+  "classe:primario et-concluir": "isento:não é botão principal",
+  "Desfazer": "isento:não é botão principal",
+  "classe:et-nova-bt": "isento:não é botão principal",
+  "Pôr": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "Pronto Ajustar etapas": "isento:não é botão principal",
+  "Criar as etapas automaticamente": "isento:não é botão principal",
+  "Próxima etapa": "isento:não é botão principal",
+  "Escreva uma frase ou mande uma foto Toque quando estiver feita": "isento:não é botão principal"
+ },
+ "src/telas/FaixaEspelho.tsx": {
+  "Voltar ao Time ADM": "isento:voltar",
+  "classe:fe-bolha": "isento:abre os detalhes da faixa (mostrar mais)",
+  "aria:Recolher": "isento:recolher (mostrar menos)"
+ },
+ "src/telas/FazerDiferente.tsx": {
+  "Voltar ao padrão": "grupo:g2-fazer-diferente"
+ },
+ "src/telas/Ferias.tsx": {
+  "· seu setor": "isento:não é botão principal",
+  "até": "isento:não é botão principal",
+  "Toque de novo para confirmar": "isento:não é botão principal",
+  "Mudar": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar"
+ },
+ "src/telas/Fixados.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "classe:fx-l": "isento:linha do cartão que só abre aquele item",
+  "Carregando… Sem leitura liberada para você. Toque para abrir": "isento:cartão vazio que só abre a lista",
+  "Ver tudo Ver todos ( )": "isento:mostrar mais",
+  "✕": "isento:fechar",
+  "＋": "isento:não é botão principal",
+  "Tirar": "isento:não é botão principal",
+  "Pôr": "isento:não é botão principal",
+  "Pronto": "isento:só fecha"
+ },
+ "src/telas/Folha.tsx": {
+  "Abrir o item": "isento:não é botão principal",
+  "Cobrar": "isento:não é botão principal",
+  "💬 Conversar": "isento:não é botão principal",
+  "Ciente": "isento:não é botão principal",
+  "Responder Abrir a reunião": "isento:não é botão principal",
+  "‹": "isento:voltar",
+  "✕": "isento:fechar",
+  "classe:primario": "isento:atalho que abre a página escrita no botão",
+  "›": "isento:não é botão principal",
+  "sem-texto": "isento:atalho que abre a página escrita no botão"
+ },
+ "src/telas/Frota.tsx": {
+  "Mostrar menos Ver as cidades": "isento:mostrar mais/menos"
+ },
+ "src/telas/Gestao.tsx": {
+  "Voltar": "isento:voltar",
+  "Comece por .": "isento:atalho no meio da frase, abre o projeto citado",
+  "sem-texto": "isento:não é botão principal",
+  "Ver todas as metas": "isento:volta para a lista de metas",
+  "Trocar": "isento:não é botão principal",
+  "Ligar à lei": "isento:não é botão principal",
+  "Confirmar": "isento:não é botão principal",
+  "Escolher convênio": "isento:não é botão principal",
+  "Mudar Ligar a uma promessa": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar",
+  "Desligar": "isento:não é botão principal",
+  "Pronto Fechar": "isento:fechar",
+  "Abrir": "isento:não é botão principal",
+  "Ligar um número": "isento:não é botão principal",
+  "Fechar Cadastrar promessa": "isento:não é botão principal",
+  "Guardar": "isento:não é botão principal",
+  "classe:gs-x": "isento:não é botão principal",
+  "de projetos ligados à lei nenhum projeto ligado à lei ainda · % feito % da lei j": "isento:não é botão principal",
+  "Convênio paga: ; prazo para usar: liberado %": "isento:não é botão principal",
+  "Ver todos": "isento:não é botão principal",
+  "Ver todos os convênios": "isento:não é botão principal",
+  "Mudar a resposta Definir a resposta": "isento:não é botão principal",
+  "Abrir o projeto": "isento:não é botão principal",
+  "Cancelar": "isento:cancelar",
+  "Foto de · sem foto há dias atrasa dias": "isento:não é botão principal",
+  "Concluir a meta": "isento:o aviso ao lado explica em texto"
+ },
+ "src/telas/GuardaMunicipal.tsx": {
+  "Mostrar menos Ver as cidades": "isento:mostrar mais ou menos"
+ },
+ "src/telas/GuiaIphone.tsx": {
+  "Entendi": "isento:entendi"
+ },
+ "src/telas/Homicidios.tsx": {
+  "Mostrar só os últimos 12 anos Ver a série toda (desde )": "isento:mostrar mais ou menos"
+ },
+ "src/telas/ItemFora.tsx": {
+  "Voltar ao painel": "isento:voltar"
+ },
+ "src/telas/ItemTela.tsx": {
+  "Aceitar apoio": "isento:não é botão principal",
+  "Recusar apoio": "isento:não é botão principal",
+  "Dar ciência": "grupo:ciencia",
+  "Cobrar": "grupo:cobrar",
+  "Ver as etapas": "isento:só leva às etapas do item",
+  "‹ Voltar": "isento:voltar",
+  "Ver o pedido de prazo": "isento:só rola até o pedido de prazo",
+  "Fechar como resolvido Concluir o monitoramento": "grupo:concluir",
+  "Mais opções": "grupo:g4-item-mais",
+  "Pedir nova avaliação Avaliação do time": "grupo:ia-diligencia",
+  "Validar": "isento:não é botão principal",
+  "Iniciar atendimento": "grupo:g4-item-mais",
+  "Passar ou pedir apoio": "grupo:g4-item-mais",
+  "Dar prazo ou editar": "grupo:g4-item-mais",
+  "Deixar de monitorar Quero monitorar": "grupo:g4-item-mais",
+  "Encerrar sem resolver": "grupo:g4-item-mais",
+  "Concluí minha parte": "grupo:minha-parte",
+  "Voltar": "isento:voltar",
+  "sem-texto": "grupo:editar",
+  "Salvar": "grupo:editar",
+  "Repassar": "grupo:repassar",
+  "Fechar": "grupo:concluir",
+  "Cancelar": "isento:cancelar",
+  "Encerrar": "grupo:encerrar",
+  "Pedir apoio Outra pessoa ajuda. Quem já está continua.": "grupo:apoio",
+  "Passar para outra pessoa Sai de uma pessoa e vai para outra, com o mesmo prazo.": "grupo:repassar",
+  "Enviar cobrança": "grupo:cobrar",
+  "Adicionar": "grupo:apoio",
+  "Registrar": "grupo:g4-registrar-feito",
+  "Concluir": "grupo:minha-parte",
+  "Enviar": "isento:o ? Comentar logo acima explica",
+  "Reabrir": "isento:não é botão principal",
+  "Confirmar: parar de repetir Parar de repetir": "isento:não é botão principal",
+  "Excluir": "isento:não é botão principal"
+ },
+ "src/telas/LeituraDado.tsx": {
+  "Minhas cobranças": "isento:atalho depois de enviar: abre a lista de cobranças",
+  "Ver": "isento:atalho depois de enviar: abre o comando criado",
+  "Enviando… Confirmar e enviar": "isento:não é botão principal",
+  "Mudar": "isento:não é botão principal",
+  "Ver a cobrança": "isento:link que abre a cobrança já feita",
+  "Voltar": "isento:voltar",
+  "Cobrar de novo Cobrar": "isento:não é botão principal",
+  "Perguntar": "isento:não é botão principal",
+  "O que mudou junto": "isento:não é botão principal",
+  "sem-texto": "isento:item de lista: outros números e sugestões; cada um abre ou pergunta aquilo",
+  "classe:ld-hoje-l": "isento:não é botão principal",
+  "Todos os dados ( )": "isento:mostrar mais",
+  "classe:ld-mic": "isento:não é botão principal",
+  "aria:Perguntar": "isento:não é botão principal"
+ },
+ "src/telas/LembretePerfil.tsx": {
+  "Depois": "isento:agora não"
+ },
+ "src/telas/LevarParaCentral.tsx": {
+  "Criar uma meta Você diz aonde quer chegar e até quando. Aonde quer chegar, os pr": "grupo:g2-central-levar",
+  "Ver na Central Você já acompanha este número.": "grupo:g2-central-levar",
+  "Parar de acompanhar Ele sai da aba Acompanho.": "grupo:g2-central-levar",
+  "Só acompanhar Fica na aba Acompanho e avisa quando mudar.": "grupo:g2-central-levar",
+  "Criar projeto para manter Criar projeto para melhorar Com responsável, prazo e e": "grupo:g2-central-levar",
+  "Pronto": "isento:pronto que só fecha",
+  "Guardando… Criar a meta": "grupo:g2-central-levar"
+ },
+ "src/telas/LigarMuse.tsx": {
+  "Agora não Voltar ao Nosso Time": "isento:agora não / voltar"
+ },
+ "src/telas/LinhaDoTempo.tsx": {
+  "Ainda Cobrar o que falta Cobrar de novo": "isento:não é botão principal",
+  "Ver a cobrança": "isento:não é botão principal",
+  "Encerrar": "isento:não é botão principal",
+  "Ver minhas cobranças": "isento:não é botão principal"
+ },
+ "src/telas/LoginTV.tsx": {
+  "Sair": "isento:tela de entrada da TV: sair",
+  "Entrar": "isento:tela de entrada da TV: entrar"
+ },
+ "src/telas/MaisPrazo.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "Pedir + a Enviar a": "isento:não é botão principal",
+  "Voltar": "isento:voltar",
+  "Salvando… Negar o pedido": "isento:não é botão principal",
+  "Negar": "isento:não é botão principal",
+  "classe:primario mp-aprovar": "isento:não é botão principal",
+  "Retirar o pedido? Retirar": "isento:retira o próprio pedido, com confirmação",
+  "Esticado × · original": "isento:mostra o histórico do prazo",
+  "aria:Fechar": "isento:fechar"
+ },
+ "src/telas/Mcmv.tsx": {
+  "Mostrar menos Ver os": "isento:mostrar mais/menos"
+ },
+ "src/telas/MesaEditavel.tsx": {
+  "✕": "isento:fechar",
+  "Toque para devolver ao painel ↩": "isento:não é botão principal",
+  "Apagar para sempre": "isento:não é botão principal",
+  "Sair da tela cheia Tela cheia": "isento:não é botão principal",
+  "‹": "isento:seta de página",
+  "sem-texto": "isento:não é botão principal",
+  "Central": "isento:não é botão principal",
+  "Contratos": "isento:não é botão principal",
+  "›": "isento:seta de página",
+  "Adicionar": "grupo:g5-mesa-barra",
+  "Restaurar posições": "grupo:g5-mesa-barra",
+  "Pronto": "grupo:g5-mesa-barra",
+  "Adicionar ao painel": "grupo:g5-mesa-barra",
+  "Banco": "grupo:g5-mesa-barra",
+  "Voltar ao painel": "isento:voltar",
+  "Sair do foco": "isento:o texto da faixa já explica",
+  "classe:peca-alca": "grupo:g5-mesa-barra",
+  "aria:Subir": "grupo:g5-mesa-barra",
+  "aria:Descer": "grupo:g5-mesa-barra",
+  "classe:peca-tira": "grupo:g5-mesa-barra",
+  "aria:Mudar a cor": "grupo:g5-mesa-barra",
+  "aria:Maximizar": "grupo:g5-mesa-barra",
+  "Padrão": "grupo:g5-mesa-barra",
+  "Toque para colocar de volta ＋": "isento:linha de lista que já diz o que faz"
+ },
+ "src/telas/Metas.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "sem-texto": "isento:não é botão principal",
+  "−": "isento:não é botão principal",
+  "+": "isento:não é botão principal",
+  "Salvando… Salvar meta": "isento:não é botão principal",
+  "Tirar esta meta": "isento:não é botão principal",
+  "· → meta até · abaixo do ritmo": "isento:não é botão principal",
+  "classe:mt-lapis": "isento:não é botão principal"
+ },
+ "src/telas/MeuGabinete.tsx": {
+  "sem-texto": "isento:rosto da pessoa: item de lista; o ? meu-gabinete fica no título do bloco do painel",
+  "Conversar": "isento:não é botão principal",
+  "Mandar comando": "isento:não é botão principal",
+  "Ver comandos": "isento:não é botão principal",
+  "voltar": "isento:voltar",
+  "→ · prazo · · ciência de": "isento:linha de comando: item de lista que abre o comando"
+ },
+ "src/telas/MinhasCobrancas.tsx": {
+  "Voltar": "isento:voltar",
+  "Sair": "isento:fechar",
+  "sem-texto": "isento:não é botão principal",
+  ", em · encerrada": "isento:não é botão principal",
+  "Esconder as encerradas Ver as encerradas ( )": "isento:não é botão principal"
+ },
+ "src/telas/Modelos.tsx": {
+  "Cancelar": "isento:cancelar",
+  "Guardando… Guardar": "isento:confirma o nome do modelo",
+  "classe:mda-usar": "isento:não é botão principal",
+  "⋯": "isento:não é botão principal",
+  "Confirmar: apagar Apagar modelo": "isento:não é botão principal"
+ },
+ "src/telas/NaAgenda.tsx": {
+  "Pronto Confira e toque em Salvar no Google Agenda Toque em Adicionar na agenda d": "isento:não é botão principal",
+  "aria:Pôr na agenda do celular": "grupo:g4-por-agenda",
+  "Fechar": "isento:fechar"
+ },
+ "src/telas/NaCentral.tsx": {
+  "Vigiando Vigiar": "isento:botão pequeno de ícone; a dica já explica"
+ },
+ "src/telas/Notificacoes.tsx": {
+  "· urgente não lida": "isento:não é botão principal",
+  "aria:Notificações": "isento:não é botão principal",
+  "Marcar todas como lidas": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar"
+ },
+ "src/telas/NovoCartao.tsx": {
+  "Pequeno": "isento:não é botão principal",
+  "Grande": "isento:não é botão principal",
+  "Todos veem": "isento:não é botão principal",
+  "Só o Núcleo": "isento:não é botão principal",
+  "Cancelar": "isento:cancelar"
+ },
+ "src/telas/NovoItem.tsx": {
+  "sem-texto": "grupo:urgencia",
+  "Criar Monitoramento": "grupo:formato",
+  "Lembrete": "grupo:formato"
+ },
+ "src/telas/ObrasFederais.tsx": {
+  "Atrasada": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar",
+  "Do Governo do Estado Da Prefeitura ·": "isento:não é botão principal",
+  "Das prefeituras e outros De outros governos ·": "isento:não é botão principal",
+  "Todas as áreas": "isento:não é botão principal",
+  "·": "isento:não é botão principal",
+  "Ver mais ainda não mostradas": "isento:mostrar mais"
+ },
+ "src/telas/OndeReuniao.tsx": {
+  "sem-texto": "isento:não é botão principal"
+ },
+ "src/telas/Painel.tsx": {
+  "classe:link": "isento:abre a própria reunião",
+  "Ciente": "grupo:convocacoes",
+  "Recusar": "grupo:convocacoes",
+  "Voltar": "isento:voltar",
+  "Aceitar": "grupo:convocacoes",
+  "Nada atrasado agora. Toque para abrir": "isento:aviso de vazio que já diz o que faz",
+  "· prazo ·": "isento:não é botão principal",
+  "Enviar cobrança": "isento:não é botão principal",
+  "Cancelar": "isento:cancelar",
+  "Cobrar": "isento:não é botão principal",
+  "REUNIÃO ACONTECENDO AGORA SUA REUNIÃO VAI COMEÇAR · online · · chamada por": "grupo:reuniao-agora",
+  "Abrir pauta": "grupo:reuniao-agora",
+  "Atrasados": "isento:não é botão principal",
+  "Em andamento": "isento:não é botão principal",
+  "Online agora": "isento:não é botão principal",
+  "Reuniões ativas": "isento:não é botão principal",
+  "Nenhum comando seu em aberto. Nada em aberto. Toque para criar": "isento:aviso de vazio que já diz o que faz",
+  "Pedido → · aos cuidados de · prazo": "grupo:lista",
+  "Resolvida por": "grupo:lista",
+  "Ver todos ( )": "isento:mostrar mais",
+  "Nenhuma tarefa da equipe em aberto. Toque para abrir": "isento:aviso de vazio que já diz o que faz",
+  "Monitorar": "isento:não é botão principal",
+  "·": "grupo:reunioes-ativas",
+  "Resp.: sem responsável ·": "grupo:obras"
+ },
+ "src/telas/PainelEstilo.tsx": {
+  "URGENTE · Cobrar Abrir": "isento:não é botão principal",
+  "Pedem sua atenção atrasados · ver todos": "isento:não é botão principal",
+  "⏰ Atrasados": "grupo:numeros",
+  "◔ Em andamento": "grupo:numeros",
+  "● Online agora": "grupo:numeros",
+  "◷ Reuniões": "grupo:numeros",
+  "Atrasados": "grupo:ritmo",
+  "Em andamento": "grupo:ritmo",
+  "Entregas na semana": "grupo:ritmo",
+  "▲": "isento:não é botão principal",
+  "▼": "isento:não é botão principal",
+  "Replicar": "isento:não é botão principal",
+  "classe:mini quieto": "isento:ampliar ou diminuir o bloco",
+  "Pronto Editar painel": "isento:não é botão principal",
+  "Restaurar posições": "isento:não é botão principal",
+  "Tirar": "isento:não é botão principal",
+  "＋ Adicionar bloco": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal"
+ },
+ "src/telas/PedidosExternos.tsx": {
+  "Mostrar menos Ver mais ( )": "isento:mostrar mais/menos",
+  "Recusar": "isento:não é botão principal",
+  "Voltar": "isento:voltar",
+  "Salvando… Salvar marcados": "isento:não é botão principal",
+  "Cobrando… Cobrar": "isento:não é botão principal",
+  "Fechando… Fechar pedido": "isento:não é botão principal",
+  "✅ Aceitar e resolver": "isento:não é botão principal",
+  "Marcar pessoas": "isento:não é botão principal",
+  "Cobrar": "isento:não é botão principal",
+  "Parar de monitorar Monitorar": "isento:não é botão principal",
+  "Fechar": "isento:não é botão principal"
+ },
+ "src/telas/PedirSenha.tsx": {
+  "Cancelar": "isento:cancelar",
+  "Conferindo… Criar e continuar Salvar e continuar Confirmar": "isento:confirma a senha pedida no título da janela"
+ },
+ "src/telas/PenteFino.tsx": {
+  "Nosso Time": "isento:voltar ao Nosso Time",
+  "Tentar de novo": "isento:tentar de novo",
+  "sem-texto": "isento:não é botão principal",
+  "Apresentar": "isento:não é botão principal",
+  "Voltar ao resumo": "isento:voltar",
+  "Mais": "isento:não é botão principal",
+  "Todas as fontes Todas as pastas": "isento:não é botão principal",
+  "Graves De olho ( )": "isento:não é botão principal",
+  "Painel inteiro Ver as fontes e a régua Escolher o período e ver em lista Ver em ": "isento:não é botão principal",
+  "classe:grave pf-clique": "isento:não é botão principal",
+  "de olho": "isento:não é botão principal",
+  "aria:Ver na mesa de investigação": "isento:não é botão principal",
+  "graves": "isento:não é botão principal",
+  "Abrir a mesa de investigação": "isento:não é botão principal",
+  "alerta · grave": "isento:não é botão principal",
+  "×": "isento:não é botão principal",
+  "classe:pf-per-b": "isento:não é botão principal",
+  "Pronto": "isento:só fecha",
+  "Ver": "isento:não é botão principal",
+  "Ver tudo": "isento:não é botão principal",
+  ",": "isento:não é botão principal",
+  "Outras pastas": "isento:não é botão principal",
+  "Graves": "isento:não é botão principal",
+  "De olho": "isento:não é botão principal",
+  "Sem alerta": "isento:não é botão principal",
+  "Gastos absurdos": "isento:não é botão principal",
+  "Voltar aos valores maiores": "isento:não é botão principal",
+  "Tudo numa lista": "isento:não é botão principal",
+  "Todas as pastas": "isento:voltar às pastas",
+  "Pagamentos": "isento:não é botão principal",
+  "Sem alerta, para você olhar": "isento:não é botão principal",
+  "Voltar aos alertas": "isento:voltar",
+  "·": "isento:não é botão principal",
+  "Mostrar mais de": "isento:mostrar mais",
+  "✕": "isento:tira o filtro, como fechar",
+  "Ver todos os alertas": "isento:não é botão principal",
+  "Mais 1 caso, o mais gritante, está Mais casos, os mais gritantes, estão em Gasto": "isento:não é botão principal",
+  "aria:Caso anterior": "isento:anterior",
+  "aria:Próximo caso": "isento:próximo",
+  "aria:Fechar o caso": "isento:fechar",
+  "aria:Tudo desta pasta": "isento:nome que abre a mesa filtrada",
+  "aria:Tudo desta empresa": "isento:nome que abre a mesa filtrada",
+  "aria:Tudo deste fiscal": "isento:nome que abre a mesa filtrada",
+  "Baixar a explicação": "isento:não é botão principal",
+  "Virar comando": "isento:não é botão principal",
+  "Baixar o dossiê completo": "isento:não é botão principal",
+  "Todos": "isento:não é botão principal",
+  "classe:pf-tri-tudo": "isento:não é botão principal",
+  "Mostrar mais": "isento:mostrar mais",
+  "Só o que parece errado Ver todos ( )": "isento:não é botão principal",
+  "Ver o caso": "isento:não é botão principal",
+  "Irregular com zero?": "isento:não é botão principal",
+  "Abrir": "isento:não é botão principal",
+  "Tirar": "isento:não é botão principal",
+  "‹": "isento:anterior",
+  "›": "isento:próximo",
+  "Sair": "isento:fechar",
+  "Baixar dossiê": "isento:não é botão principal",
+  "Salvo · tirar Salvar para monitorar": "isento:não é botão principal"
+ },
+ "src/telas/PerguntaProjeto.tsx": {
+  "Depois": "isento:depois / fechar",
+  "Sim, terminou Sim, andou": "isento:não é botão principal",
+  "Ainda não": "isento:não é botão principal",
+  "Tenho um problema": "isento:não é botão principal",
+  "até": "isento:não é botão principal",
+  "Fica pronta em": "isento:não é botão principal",
+  "Enviando… Enviar": "isento:não é botão principal",
+  "Voltar às respostas": "isento:voltar",
+  "Mudar o texto": "grupo:g2-pp-previa",
+  "Só ciente": "grupo:g2-pp-previa"
+ },
+ "src/telas/Planilha.tsx": {
+  "Planilha pronta Planilha": "isento:terceiro botão da barra do relatório; coberto pelo ? g2-rel-acoes em Relatorio.tsx"
+ },
+ "src/telas/Plano.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "Trocar": "isento:não é botão principal",
+  ",": "isento:não é botão principal",
+  "Guardar só a meta": "isento:não é botão principal",
+  "Guardando… Guardar e montar a gestão": "isento:não é botão principal",
+  "classe:gs-x": "isento:não é botão principal",
+  "Guardar as etapas": "isento:não é botão principal",
+  "Fase": "isento:não é botão principal",
+  "O Nosso Time está pensando… Pedir sugestões para esta obra Pedir sugestões ao No": "isento:não é botão principal",
+  "Outro projeto para a obra Montar o meu projeto": "isento:não é botão principal",
+  "Pôr uma obra": "isento:não é botão principal",
+  ", . Ver e mudar Escrever as etapas agora, ou deixar para os responsáveis": "isento:não é botão principal",
+  "Pôr até o prazo Pôr esta reunião": "isento:não é botão principal",
+  "aria:Tirar esta reunião": "isento:não é botão principal",
+  "Voltar Voltar à obra Voltar à meta Voltar": "isento:voltar",
+  "Descartar as sugestões": "isento:não é botão principal",
+  "Continuar Continuar com Continuar sem projetos Continuar": "isento:não é botão principal",
+  "Criando tudo… Concluir e avisar a equipe Marcar as reuniões Concluir sem reunião": "isento:não é botão principal"
+ },
+ "src/telas/Prefeitura.tsx": {
+  "› Dados liberados assim que as regras do banco forem publicadas. Carregando…": "grupo:secretarias",
+  "· · atrasado · prazo Sem descrição.": "isento:não é botão principal",
+  "classe:sc-vazio": "isento:aviso de lista vazia",
+  "‹ Secretarias": "isento:voltar",
+  "Sair da tela cheia Tela cheia": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "comandos e monitoramentos em aberto": "isento:não é botão principal",
+  "urgentes": "isento:não é botão principal",
+  "atrasados": "isento:não é botão principal",
+  "% no prazo · entregues": "isento:não é botão principal",
+  "chamados das unidades abertos": "isento:não é botão principal",
+  "Urgente chamados urgentes": "isento:não é botão principal",
+  "inspeções concluídas": "isento:não é botão principal"
+ },
+ "src/telas/Presidios.tsx": {
+  "Mostrar menos Ver todas as": "isento:mostrar mais ou menos"
+ },
+ "src/telas/PrimeiroUso.tsx": {
+  "Começar com o Timi Próximo: Agora, os botões": "isento:próximo do tutorial que já explica cada botão",
+  "Voltar": "isento:voltar",
+  "Pular Já conheço, entrar direto": "isento:pular o tutorial",
+  "Pular": "isento:pular o tutorial",
+  "Entrar": "isento:sai do tutorial",
+  "Treinar com o Timi Começar a usar Próximo": "isento:próximo do tutorial que já explica cada botão"
+ },
+ "src/telas/ProgramasAbertos.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "Mostrar menos Ver os programas": "isento:mostrar mais ou menos"
+ },
+ "src/telas/ProtecaoTela.tsx": {
+  "Sim, mostrar ao suporte": "isento:sim/não logo depois de pergunta clara",
+  "Não": "isento:sim/não logo depois de pergunta clara",
+  "Voltar ao app": "isento:fecha o aviso",
+  "Tentar de novo": "isento:tentar de novo",
+  "Fechar": "isento:fechar"
+ },
+ "src/telas/RadarReunioes.tsx": {
+  "● AO VIVO reuniões Toque para ver a lista": "isento:cartão que só abre a lista e já diz isso",
+  "Fechar lista": "isento:fechar"
+ },
+ "src/telas/RaioxBairro.tsx": {
+  "sem-texto": "isento:não é botão principal"
+ },
+ "src/telas/RaioxSaude.tsx": {
+  "Mostrar menos Ver todos os": "isento:mostrar mais/menos",
+  "Todas": "isento:não é botão principal",
+  "Só a rede própria": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "Principais": "isento:não é botão principal",
+  "Todos ( )": "isento:não é botão principal",
+  "Por categoria": "isento:não é botão principal",
+  "Por ocupação": "isento:não é botão principal",
+  "Alta complexidade": "isento:não é botão principal",
+  "Média complexidade": "isento:não é botão principal"
+ },
+ "src/telas/RankingDiretorias.tsx": {
+  "Mostrar menos Ver mais ( )": "isento:mostrar mais/menos"
+ },
+ "src/telas/RecursosFederais.tsx": {
+  "classe:dp-cartao": "isento:cartão que só abre aquele dado",
+  "Ver só as 12 maiores Ver as cidades": "isento:mostrar mais ou menos",
+  "Ver menos Ver os": "isento:mostrar mais ou menos"
+ },
+ "src/telas/Relatorio.tsx": {
+  "📄 Salvar PDF": "grupo:g2-rel-acoes",
+  "💬 WhatsApp": "grupo:g2-rel-acoes",
+  "✕": "isento:fechar",
+  "sem-texto": "grupo:g2-rel-acoes"
+ },
+ "src/telas/Repeticao.tsx": {
+  "sem-texto": "grupo:g5-repetir",
+  "Pronto": "isento:pronto que só fecha"
+ },
+ "src/telas/Responsaveis.tsx": {
+  "sem-texto": "isento:X que tira a pessoa escolhida",
+  "Cancelar": "isento:cancelar"
+ },
+ "src/telas/Reunioes.tsx": {
+  "Secretário(a) Inter-setor": "isento:cartão de lista que abre a reunião",
+  "· ata registrada": "isento:linha de lista que abre a reunião",
+  "Cancelar": "isento:cancelar",
+  "‹ Voltar": "isento:voltar",
+  "Iniciar agora": "isento:não é botão principal",
+  "Mais opções": "isento:não é botão principal",
+  "Aprovar": "isento:não é botão principal",
+  "Negar": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "Convidar": "isento:não é botão principal",
+  "+ Convidar mais": "isento:não é botão principal",
+  "Salvar ata": "isento:não é botão principal",
+  "Encerrar reunião": "isento:não é botão principal",
+  "Editar": "isento:não é botão principal",
+  "Excluir": "isento:não é botão principal"
+ },
+ "src/telas/RiscoGeologico.tsx": {
+  "Mostrar menos Ver todos ( )": "isento:mostrar mais ou menos"
+ },
+ "src/telas/RitmoMonitoramento.tsx": {
+  "Cancelar": "isento:cancelar"
+ },
+ "src/telas/Sala.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "Pronto Modelo": "isento:não é botão principal",
+  "Pronto Editar": "isento:não é botão principal",
+  "1 reunião ficou aberta reuniões ficaram abertas a mais antiga": "isento:não é botão principal",
+  "% no prazo": "isento:não é botão principal",
+  "classe:sl-r e-and": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar",
+  "classe:sl-h": "isento:não é botão principal",
+  "Trocar o que aparece aqui": "isento:não é botão principal",
+  "Voltar ao padrão": "isento:não é botão principal",
+  "classe:sl-max": "isento:não é botão principal"
+ },
+ "src/telas/SalaVideo.tsx": {
+  "Voltar": "isento:voltar",
+  "Microfone": "grupo:g6-sala-controles",
+  "Câmera": "grupo:g6-sala-controles",
+  "sem-texto": "grupo:g6-sala-controles",
+  "Mais": "grupo:g6-sala-controles",
+  "Encerrar Sair": "grupo:g6-sala-controles",
+  "Virar a câmera": "grupo:g6-sala-controles",
+  "Parar de mostrar a tela Mostrar a tela": "grupo:g6-sala-controles",
+  "Voltar para quem está falando": "grupo:g6-sala-controles",
+  "aria:Fechar": "isento:fechar",
+  "Só eu sair, a reunião continua": "grupo:g6-sala-encerrar",
+  "aria:Enviar": "grupo:g6-sala-controles"
+ },
+ "src/telas/Salas.tsx": {
+  "Próxima": "isento:próxima sala",
+  "·": "isento:linha de lista que abre a sala",
+  "Nova sala": "grupo:g6-salas-nova",
+  "Voltar": "isento:voltar",
+  "Ver as outras": "isento:não é botão principal",
+  "Entrar": "isento:não é botão principal"
+ },
+ "src/telas/SegurancaPublica.tsx": {
+  "classe:sg-mes": "isento:não é botão principal",
+  "em": "isento:não é botão principal",
+  "um ano antes": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar",
+  "Mortes violentas em": "isento:não é botão principal"
+ },
+ "src/telas/Suporte.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "Enviar": "isento:não é botão principal",
+  "Encerrar conversa": "isento:não é botão principal"
+ },
+ "src/telas/TelaChefe.tsx": {
+  "Tela só para acompanhar": "isento:linha de lista: abre a tela do chefe; o ? da peça telas-chefe no painel explica",
+  "Voltar ao painel": "isento:voltar"
+ },
+ "src/telas/TelaFixa.tsx": {
+  "aria:Página anterior": "isento:não é botão principal",
+  "aria:Próxima página": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal"
+ },
+ "src/telas/TimeEmCampo.tsx": {
+  "de com problema": "isento:não é botão principal",
+  "Ver tudo Ver tudo em tela cheia": "isento:não é botão principal",
+  "Voltar": "isento:voltar",
+  "dias": "isento:não é botão principal",
+  "Ver todos os formulários": "isento:volta a todos os formulários"
+ },
+ "src/telas/Visita.tsx": {
+  "Voltar ao meu painel": "isento:voltar"
+ },
+ "src/telas/banco/Abrir.tsx": {
+  "Voltar": "isento:voltar"
+ },
+ "src/telas/banco/Banco.tsx": {
+  "↺ Voltar ↻ Ver o verso": "isento:botão pequeno do cartão que vira para o verso; o texto já diz",
+  "Tirar": "isento:não é botão principal",
+  "Pôr na página": "isento:não é botão principal",
+  "✕": "isento:fechar",
+  "sem-texto": "isento:não é botão principal"
+ },
+ "src/telas/banco/botoes.tsx": {
+  "Fazendo… Confirmar": "grupo:g7-bk-acao",
+  "Cancelar": "isento:cancelar",
+  "→ Comando a partir de um dado": "isento:desligado sem alerta, o aviso diz por quê",
+  "Ciente Parar": "grupo:g7-bk-monitorar",
+  "⌂ Mandar vistoria agora": "grupo:g7-bk-vistoria",
+  "classe:bk-link": "grupo:g7-bk-fechar-dia",
+  "⇄ Fazer diferente": "grupo:g7-bk-apresentacao"
+ },
+ "src/telas/banco/cartoes.tsx": {
+  "sem-texto": "isento:linha que abre o próprio item",
+  "Ver tudo ( )": "isento:mostrar mais",
+  "Mostrar menos Ver mais ( )": "isento:mostrar mais ou menos",
+  "às": "isento:cartão que abre a própria reunião"
+ },
+ "src/telas/banco/central.tsx": {
+  "sem-texto": "isento:linha de lista que abre o item",
+  "Ver tudo ( )": "isento:mostrar tudo",
+  "Mostrar menos Ver mais ( )": "isento:mostrar mais/menos",
+  "Comece por": "isento:link que abre o projeto citado na frase",
+  "Ciente": "isento:botão curto da linha: dá ciente na mudança mostrada ao lado (Mudou: era …); nome completo no aria-label"
+ },
+ "src/telas/fone/Completa.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "Sair do Nosso Time": "isento:sai da conta; o texto já diz"
+ },
+ "src/telas/fone/Ensino.tsx": {
+  "Ver": "isento:não é botão principal",
+  "Já sei": "isento:não é botão principal",
+  "Entendi": "isento:entendi",
+  "Agora não": "isento:agora não"
+ },
+ "src/telas/fone/Escolha.tsx": {
+  "classe:es-abre": "isento:abre a escolha; cada opção tem o seu ?",
+  "aria:Fechar": "isento:fechar"
+ },
+ "src/telas/fone/Orbita.tsx": {
+  "Menos": "isento:mostrar mais/menos"
+ },
+ "src/telas/fone/Telas.tsx": {
+  "classe:orb-abre": "isento:cartão do centro que abre o próprio item",
+  "Cobrar": "isento:não é botão principal",
+  "classe:orb-bt cheio": "isento:não é botão principal",
+  "Abrir": "isento:não é botão principal",
+  "sem-texto": "isento:item de lista que abre o próprio item",
+  "Ver todos ( ) em Demandas": "isento:mostrar todos nas Demandas",
+  "já que vai ter mais espaço, melhore": "isento:linha de lista que abre o próprio item",
+  "A mais atrasada Mais perto do prazo": "isento:não é botão principal",
+  "·": "isento:linha de lista que abre a própria reunião"
+ },
+ "src/telas/fone/Timi.tsx": {
+  "Ver mais": "isento:mostrar mais",
+  "Sem Falta": "isento:não é botão principal",
+  "(treino) Um momento…": "isento:não é botão principal",
+  "Não": "isento:não / desistir",
+  "sem-texto": "isento:não é botão principal",
+  "aria:Apagar esta mensagem": "isento:não é botão principal",
+  "Apagar": "isento:sim de confirmação logo depois da pergunta \"Apagar com a resposta?\"",
+  "Voltar": "isento:voltar",
+  "O que eu sei fazer": "isento:não é botão principal",
+  "Ver a conversa": "isento:não é botão principal",
+  "Chat, sem ler Chat com a equipe": "isento:não é botão principal",
+  "sem resposta": "isento:não é botão principal",
+  "Ver mais antigas": "isento:não é botão principal",
+  "classe:tm-abrir": "isento:não é botão principal",
+  "Formulário": "isento:não é botão principal",
+  "Chat": "isento:não é botão principal",
+  "O que eu sei": "isento:não é botão principal",
+  "aria:Foto, arquivo ou formulário": "isento:não é botão principal",
+  "aria:Mandar ao Timi": "isento:não é botão principal"
+ },
+ "src/telas/fone/TimiVivo.tsx": {
+  "aria:Timi": "isento:figura do Timi; o toque só faz ele reagir"
+ },
+ "src/telas/inicio/Abertura.tsx": {
+  "sem-texto": "isento:não é botão principal"
+ },
+ "src/telas/inicio/ApresViva.tsx": {
+  "Fechar": "isento:fechar",
+  "translate( px, px)": "isento:pontos da apresentação (navegação)",
+  "Anterior": "isento:anterior",
+  "Próximo": "isento:próximo"
+ },
+ "src/telas/inicio/ArrumarBloco.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "Padrão": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "Página": "isento:não é botão principal",
+  "Para antes": "isento:não é botão principal",
+  "Para depois": "isento:não é botão principal",
+  "Tirar desta página": "isento:não é botão principal"
+ },
+ "src/telas/inicio/Barra.tsx": {
+  "aria:Menu": "grupo:g1-barra",
+  "Adicionar": "grupo:g1-barra",
+  "Banco": "grupo:g1-barra"
+ },
+ "src/telas/inicio/CenaDados.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "classe:cd-b": "isento:não é botão principal",
+  "classe:ini-bt cheio": "isento:não é botão principal",
+  "aria:Anterior": "isento:anterior",
+  "Próximo": "isento:próximo"
+ },
+ "src/telas/inicio/CenaMetas.tsx": {
+  "Voltar ao resumo": "isento:voltar"
+ },
+ "src/telas/inicio/Inicio.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar",
+  "Mais dias": "grupo:g1-prazo-salvar",
+  "Um convite de reunião espera você convites de reunião esperam você": "isento:não é botão principal",
+  "Você faz a ata de uma reunião Você faz atas": "isento:não é botão principal",
+  "Reuniões da Central": "isento:não é botão principal",
+  "Um pedido de outra secretaria": "isento:não é botão principal",
+  "Mais Mais fora da estrada": "isento:não é botão principal",
+  "Hoje tem mais . Ver a agenda": "isento:não é botão principal",
+  "% no prazo em 7 dias": "isento:não é botão principal",
+  "aria:Menu": "isento:menu do celular (ícone)",
+  "Nada": "isento:não é botão principal",
+  "classe:ini-li": "isento:não é botão principal",
+  "Mais": "isento:não é botão principal",
+  "%": "isento:não é botão principal",
+  "Ver Ver todos Abrir": "isento:não é botão principal",
+  "Cobrar": "isento:não é botão principal",
+  "Responder o pedido de prazo": "isento:não é botão principal",
+  "Mais prazo Dar mais prazo": "isento:não é botão principal",
+  "Abrir": "isento:não é botão principal",
+  "aria:Anterior": "isento:anterior",
+  "Próximo": "isento:próximo",
+  "classe:ini-prox": "isento:não é botão principal"
+ },
+ "src/telas/inicio/InicioEmCena.tsx": {
+  "Responder o pedido de prazo": "isento:não é botão principal",
+  "Dar mais prazo": "isento:não é botão principal",
+  "Abrir": "isento:não é botão principal",
+  "Pedir ao Timi": "isento:não é botão principal",
+  "Um convite de reunião convites de reunião": "isento:não é botão principal",
+  "Você faz a ata de uma reunião Você faz atas": "isento:não é botão principal",
+  "Reuniões da Central": "isento:não é botão principal",
+  "Um pedido de outra secretaria": "isento:não é botão principal",
+  "Agora pt-BR America/Maceio": "isento:não é botão principal",
+  "No prazo %": "isento:não é botão principal"
+ },
+ "src/telas/inicio/Palco.tsx": {
+  "Foco ligado: só o que pede ação. Sair do foco": "isento:o texto do botão já explica",
+  "Voltar": "isento:voltar",
+  "Ver todos": "isento:volta a mostrar todos os blocos",
+  "sem-texto": "isento:lista com os nomes dos blocos; cada um abre o seu",
+  "classe:ini-bt forte": "isento:não é botão principal",
+  "Adicionar outro bloco": "isento:não é botão principal",
+  "aria:Bloco anterior": "isento:seta",
+  "Próximo": "isento:próximo",
+  "classe:pal-traz": "isento:não é botão principal",
+  "aria:Ver grande": "isento:não é botão principal",
+  "aria:Cor, página, ordem e tirar": "isento:não é botão principal"
+ },
+ "src/telas/inicio/TopoCheio.tsx": {
+  "Voltar": "isento:voltar",
+  "aria:Menu": "grupo:g6-topo-cheio"
+ },
+ "src/ui.tsx": {
+  "sem-texto": "isento:cartão de lista que abre o próprio item",
+  "·": "isento:cartão de lista que abre o próprio item",
+  "×": "isento:✕ que tira da escolha",
+  "classe:pb-li": "isento:pessoa da lista de busca",
+  "Todo o setor": "isento:opção da lista de busca",
+  "+": "isento:pessoa da lista para escolher"
+ },
+ "src/telas/EscolhaAnexo.tsx": {
+  "sem-texto": "isento:clipe; explicado no \"?\" da barra onde ele fica",
+  "Álbum de fotos Fotos que já estão no aparelho": "isento:opção com explicação escrita embaixo",
+  "Documento PDF do aparelho ou da nuvem": "isento:opção com explicação escrita embaixo",
+  "Cancelar": "isento:fecha"
+ },
+ "src/telas/DataDaReuniao.tsx": {
+  "Iniciando… Iniciar hoje e avisar todos Iniciar hoje": "isento:a janela explica em texto o que acontece",
+  "Escolher outra data": "isento:a janela explica em texto o que acontece",
+  "Voltar": "isento:fecha"
+ },
+ "src/telas/CentralHistorico.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  ", . .": "isento:não é botão principal",
+  "Ver o mapa do ano": "isento:não é botão principal"
+ },
+ "src/telas/ConcluirMeta.tsx": {
+  "classe:gv-voltar": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "Guardar": "isento:não é botão principal",
+  "classe:cq-foto": "isento:não é botão principal",
+  "Antes Depois": "isento:não é botão principal",
+  "Ver as que parecem documento": "isento:não é botão principal",
+  "Usar": "isento:não é botão principal",
+  "Começar a fase": "isento:não é botão principal",
+  "Mudar o texto": "isento:não é botão principal",
+  "Separando as fotos… Trocar fotos Pôr fotos": "isento:não é botão principal",
+  "Trocar fotos": "isento:não é botão principal"
+ }
+}

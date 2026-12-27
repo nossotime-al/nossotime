@@ -5,6 +5,7 @@ import { nomeTipo } from '../lib/modelo'
 import { iniciais } from '../ui'
 import { FotoOu } from '../lib/fotoPerfil'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 
 /*
  * Equipe online (pedido do dono, 30/11/2026): no painel fica só um botão com quantas pessoas estão online.
@@ -18,7 +19,7 @@ export function EquipeOnline({ pessoas, ir }: { pessoas: Membro[]; ir: (h: strin
       <button type="button" className={'eo-botao' + (n ? '' : ' vazio')} onClick={() => (n ? setAberta(true) : ir('#chat'))} aria-haspopup="dialog">
         <span className="eo-ic"><Icone n="equipe" t={20} /></span>
         <span className="eo-txt"><b>{n}</b>{n === 1 ? 'pessoa online agora' : 'pessoas online agora'}</span>
-        <span className="eo-ver">{n ? 'Ver quem' : 'Abrir chat'}<Icone n="seta" t={16} /></span>
+        <span className="eo-ver">{n ? 'Ver quem' : 'Abrir chat'}<Icone n="seta" t={16} /><Ajuda chave="g6-online" /></span>
       </button>
       {aberta && <ListaOnline pessoas={pessoas} ir={ir} fechar={() => setAberta(false)} />}
     </>

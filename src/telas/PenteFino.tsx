@@ -6,6 +6,7 @@ import { useEspelho } from '../lib/espelho'
 import { atributos, chaveVisual, type Visual } from '../lib/diferente'
 import { FazerDiferente } from './FazerDiferente'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { BotaoCentral, nomeQuem, type BaseCentral } from './NaCentral'
 import { lerPente, temCentral } from '../lib/central'
 import { abrirComandoPreenchido } from '../lib/preComando'
@@ -492,7 +493,7 @@ function Portao({ abrir, erro, parado, soPasta }: { abrir: () => void; erro: str
           <li><Icone n="olho" t={16} />Abre com a sua senha de 6 dígitos.</li>
           <li><Icone n="relogio" t={16} />{parado ? 'Fechou porque ficou 12 minutos parado. Digite a senha para abrir de novo.' : 'Se você sair, tem 12 minutos para voltar ao mesmo ponto sem digitar a senha de novo.'}</li>
         </ul>
-        <button className="pf-btn p g" onClick={abrir}><Icone n="cadeado-aberto" t={18} />Abrir com a senha</button>
+        <button className="pf-btn p g" onClick={abrir}><Icone n="cadeado-aberto" t={18} />Abrir com a senha<Ajuda chave="g7-pf-senha" /></button>
         {erro && <p className="erro" role="alert">{erro}</p>}
       </div>
     </div>
@@ -942,7 +943,7 @@ function MaisExplicacao({ chave, titulo, link, base, dossie, nivel, valor }: { c
   const pedir = async () => { setOcupado(true); setErro(''); try { setE(await pedirExplicacao(chave)) } catch (x) { setErro((x as Error).message) } finally { setOcupado(false) } }
   if (!e) return (
     <div className="pf-mais">
-      <button className="pf-btn p" disabled={ocupado} onClick={() => void pedir()}><Icone n="busca" t={16} />{ocupado ? 'Abrindo…' : 'Mais explicação do Nosso Time'}</button>
+      <button className="pf-btn p" disabled={ocupado} onClick={() => void pedir()}><Icone n="busca" t={16} />{ocupado ? 'Abrindo…' : 'Mais explicação do Nosso Time'}<Ajuda chave="g7-pf-explicar" /></button>
       {erro && <p className="pf-sub pf-erro" role="alert">{erro}</p>}
     </div>
   )

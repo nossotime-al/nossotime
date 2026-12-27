@@ -1,5 +1,6 @@
 import { AltoDaJanela } from './fone/Completa'
 import { useEffect, useId, useState, type ReactNode } from 'react'
+import { Ajuda } from './Ajuda'
 import { createPortal } from 'react-dom'
 import { cobrancasPendentes, cobrar, responderPergunta, verPrevia } from '../lib/dados'
 import { euTopo, quemFaz, type Item, type Membro } from '../lib/modelo'
@@ -120,8 +121,8 @@ function Previa({ item, eu, resta, ir, fechar }: { item: Item; eu: Membro; resta
         : <p>Ninguém está como responsável por este projeto.</p>}
       {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="pp-fim">
-        {outros.length > 0 ? <button type="button" className="pp-pri" disabled={ocupado || !texto.trim()} aria-busy={ocupado} onClick={() => void fazer(() => cobrar(item, eu, texto))}><Icone n="enviar" t={20} />{ocupado ? 'Enviando…' : 'Enviar cobrança'}</button>
-          : <button type="button" className="pp-pri" disabled={ocupado} onClick={() => { ir(rotaItem(item)); void fazer() }}><Icone n="pessoa" t={20} />Definir o responsável</button>}
+        {outros.length > 0 ? <button type="button" className="pp-pri" disabled={ocupado || !texto.trim()} aria-busy={ocupado} onClick={() => void fazer(() => cobrar(item, eu, texto))}><Icone n="enviar" t={20} />{ocupado ? 'Enviando…' : 'Enviar cobrança'}<Ajuda chave="g2-pp-previa" /></button>
+          : <button type="button" className="pp-pri" disabled={ocupado} onClick={() => { ir(rotaItem(item)); void fazer() }}><Icone n="pessoa" t={20} />Definir o responsável<Ajuda chave="g2-pp-previa" /></button>}
         <div className="pp-dois">
           {outros.length > 0 && !mudando && <button type="button" disabled={ocupado} onClick={() => setMudando(true)}>Mudar o texto</button>}
           <button type="button" disabled={ocupado} onClick={() => void fazer()}>Só ciente</button>

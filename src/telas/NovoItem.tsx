@@ -267,10 +267,10 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
           </div>
         )}
         {!outraSec && (abertos.includes('arquivos') || arquivos.length > 0) && <div className="nv-arq" data-parte="arquivos" {...fita(arquivos.length > 0)}><EscolherArquivos arquivos={arquivos} mudar={setArquivos} /></div>}
-        <button type="button" className="fo-mais nv-mais" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button>
+        <button type="button" className="fo-mais nv-mais" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções<Ajuda chave="g2-novo-mais" /></button>
         <div className="md-enviar">
           {!outraSec && abertos.includes('modelo') && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
-          <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? (projeto ? 'obra' : 'Monitoramento de Obras') : formato === 'monitoramento' ? (projeto ? 'projeto' : 'Monitoramento') : nomeTipo}`}</button>
+          <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? (projeto ? 'obra' : 'Monitoramento de Obras') : formato === 'monitoramento' ? (projeto ? 'projeto' : 'Monitoramento') : nomeTipo}`}<Ajuda chave="g2-novo-enviar" /></button>
         </div>
         </div>
       </form>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ModeloComando } from '../lib/modelosComando'
+import { Ajuda } from './Ajuda'
 import './modelos.css'
 
 /*
@@ -47,7 +48,7 @@ export function SalvarModelo({ salvar, sugestao, pode }: { salvar: (nome: string
     salvar(nome.trim()).then(() => { setAberto(false); setEstado('feito') }, () => setEstado('erro'))
   }
   if (estado === 'feito') return <p className="md-feito" role="status"><IcModelo t={16} />Modelo guardado</p>
-  if (!aberto) return <button type="button" className="md-salvar" disabled={!pode} title={pode ? undefined : 'Preencha o título e escolha para quem vai'} onClick={() => { setEstado(''); setAberto(true) }}><IcModelo t={16} />Salvar como modelo</button>
+  if (!aberto) return <button type="button" className="md-salvar" disabled={!pode} title={pode ? undefined : 'Preencha o título e escolha para quem vai'} onClick={() => { setEstado(''); setAberto(true) }}><IcModelo t={16} />Salvar como modelo<Ajuda chave="g3-salvar-modelo" /></button>
   return (
     <div className="md-nome" role="group" aria-label="Nome do modelo">
       <input ref={campo} value={nome} maxLength={40} aria-label="Nome do modelo" onChange={(e) => setNome(e.target.value)} placeholder="Nome do modelo" onKeyDown={(e) => { if (e.key === 'Escape') setAberto(false); if (e.key === 'Enter') { e.preventDefault(); guardar() } }} />

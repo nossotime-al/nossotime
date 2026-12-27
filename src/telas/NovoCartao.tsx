@@ -5,6 +5,7 @@ import { no } from '../lib/firebase'
 import { useAcao } from '../ui'
 import { enviarVarios } from '../lib/dados'
 import { urlSegura, type Bloco } from './PainelEstilo'
+import { Ajuda } from './Ajuda'
 
 /*
  * "+ Novo cartão" do painel (item 01, opção 2): painel deslizante padrão, tamanho pequeno ou grande,
@@ -45,7 +46,7 @@ export function NovoCartao({ fechar }: { fechar: () => void }) {
             const anexos = arquivos.length ? await enviarVarios('cartoes', arquivos) : []
             await push(no('config', 'blocos'), { tipo: 'cartao', url: link.trim() ? urlSegura(link) : '', titulo: titulo.trim(), texto: texto.trim(), tamanho, anexos, quem, criado_em: Date.now() })
             fechar()
-          })}>Criar cartão</button>
+          })}>Criar cartão <Ajuda chave="g4-criar-cartao" /></button>
         </div>
       </aside>
     </div>

@@ -7,6 +7,7 @@ import { confirmarSenhaAtual, metodosDe, whatsDoLogin, type Metodos } from '../l
 import { useAcao } from '../ui'
 import { emEspelho } from '../lib/espelho'
 import { TelaCodigo } from './DuasEtapas'
+import { Ajuda } from './Ajuda'
 
 export function BlocoSenha() {
   const u = auth.currentUser
@@ -39,9 +40,9 @@ export function BlocoSenha() {
         const r = await confirmarSenhaAtual(u, atual)
         if (r) { setResolver(r); return }
         await updatePassword(u, nova); pronto()
-      })}>Trocar senha</button>
+      })}>Trocar senha <Ajuda chave="g7-trocar-senha" /></button>
       <p className="dica">Esqueceu a senha atual?</p>
-      <button className="largo" disabled={ocupado || !u.email} onClick={() => void executar(async () => { await redefinirSenha(u.email ?? ''); setAviso('Mandamos um link para ' + u.email + '.') })}>Receber link por e-mail</button>
+      <button className="largo" disabled={ocupado || !u.email} onClick={() => void executar(async () => { await redefinirSenha(u.email ?? ''); setAviso('Mandamos um link para ' + u.email + '.') })}>Receber link por e-mail <Ajuda chave="g7-link-senha" /></button>
     </>
   )
 }

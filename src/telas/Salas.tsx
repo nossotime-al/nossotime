@@ -12,6 +12,7 @@ import { BotaoLayoutDados, CenaDados, type ItemCena } from './inicio/CenaDados'
 import { criarFitas, porOnde, type Fitas } from './inicio/fitas'
 import './inicio/inicio.css'
 import './salas.css'
+import { Ajuda } from './Ajuda'
 
 /*
  * Videoconferência (dono 27/12 9h32 a 9h55): o botão exclusivo e a tela das salas acontecendo. Chefes e gabinetes veem todas, cada uma com o
@@ -33,7 +34,7 @@ export function SalasNoFone({ eu, ir }: Props) {
       <header className="orb-oi"><h1>Videoconferência</h1></header>
       {!s ? <>
         <Circulo trilho={14} partes={[]}><Icone n="video" t={52} /><b className="orb-tit">Nenhuma sala agora</b></Circulo>
-        <div className="orb-botoes"><button type="button" className="orb-bt cheio" onClick={() => novaSala(ir)}><Icone n="mais" t={20} />Nova sala</button></div>
+        <div className="orb-botoes"><button type="button" className="orb-bt cheio" onClick={() => novaSala(ir)}><Icone n="mais" t={20} />Nova sala<Ajuda chave="g6-salas-nova" /></button></div>
       </> : <>
         <Giro cores={volta.map(() => 'azul')} atual={atual} mudar={(j) => setK(volta[j].r.id)} nome="Salas acontecendo">
           <div className="sv-centro">{n > 1 && <><Grande t={String(n)} /><small>salas agora</small></>}<b className="orb-tit">{s.r.assunto}</b>{minha && <small>Você foi convidado</small>}</div>
@@ -41,7 +42,7 @@ export function SalasNoFone({ eu, ir }: Props) {
         <Rostos s={s} />
         <p className="orb-conta">{s.org_nome}<br />{pessoas(s)} · {tempoDaSala(s.r.quando, agora)}</p>
         <div className="orb-botoes">
-          <button type="button" className="orb-bt cheio" onClick={() => ir(portaDaSala(s, ORG))}><Icone n="video" t={20} />Entrar</button>
+          <button type="button" className="orb-bt cheio" onClick={() => ir(portaDaSala(s, ORG))}><Icone n="video" t={20} />Entrar<Ajuda chave="g6-salas-entrar" /></button>
           {n > 1 && <button type="button" className="orb-bt" onClick={() => setK(volta[(atual + 1) % volta.length].r.id)}>Próxima</button>}
         </div>
         <Mais nome={n > 1 ? 'Ver a lista' : 'Mais'}>
@@ -61,7 +62,7 @@ export function SalasNaTelaGrande({ eu, ir, voltar }: Props & { voltar: () => vo
     <div className="ini-barra sv-barra">
       <button type="button" className="ini-bt" onClick={voltar}><Icone n="voltar" t={19} /><span>Voltar</span></button>
       <Marca className="sv-marca" />
-      <div className="ini-botoes"><button type="button" className="ini-bt cheio" onClick={() => novaSala(ir)}><Icone n="mais" t={19} />Nova sala</button><BotaoLayoutDados layout={layout} /></div>
+      <div className="ini-botoes"><button type="button" className="ini-bt cheio" onClick={() => novaSala(ir)}><Icone n="mais" t={19} />Nova sala<Ajuda chave="g6-salas-nova" /></button><BotaoLayoutDados layout={layout} /></div>
     </div>)
   if (vista === 'nascente' || !salas.length) return <AsFitas {...{ eu, ir, salas, agora, barra }} />
   const cena = salas.map((s): ItemCena => ({ k: s.r.id, nome: s.r.assunto, valor: tempoDaSala(s.r.quando, agora), detalhe: `${s.org_nome} · ${pessoas(s)}`, tom: '', seta: '', acao: 'Entrar', lido: { u: 'n', prev: {}, frase: `${s.org_nome}. ${pessoas(s)}.` } }))

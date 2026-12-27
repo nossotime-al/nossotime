@@ -8,6 +8,7 @@
  *  - <BotoesLigar/>: os botões de voz e vídeo, para o suporte e para o chat.
  */
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent as KE, type PointerEvent as PE, type RefObject } from 'react'
+import { Ajuda } from '../telas/Ajuda'
 import {
   alternarCam, alternarMic, assinar, assinarToques, atender, destravarSom, ehSimulado, encerrar, estadoAtual, fecharResumo,
   ligar, limparAviso, minimizar, mostrarTela, pararTela, pedirTela, recusar, recusarPedidoTela, suporte, toquesAgora,
@@ -382,6 +383,7 @@ function Janela({ c, equipeAdm, ap }: { c: EstadoChamada; equipeAdm: boolean; ap
           <button type="button" className="ch-b ch-vermelho ch-encerrar" onClick={() => void encerrar()} aria-label={c.fase === 'chamando' ? 'Cancelar a chamada' : 'Encerrar a chamada'}>
             <span className="ch-b-ic"><Ic n="desligar" /></span><span className="ch-b-rot">{c.fase === 'chamando' ? 'Cancelar' : 'Encerrar'}</span>
           </button>
+          <Ajuda chave="g3-ch-controles" />
         </nav>
       ) : (
         <div className="ch-resumo">

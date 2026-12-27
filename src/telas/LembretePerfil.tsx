@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { lerMeuWhats, semArroba } from '../lib/perfil'
 import type { Membro } from '../lib/modelo'
+import { Ajuda } from './Ajuda'
 
 /** B2-20: quem entrou antes do @usuário e do WhatsApp vê um lembrete no topo até preencher (pode fechar até amanhã). */
 export function LembretePerfil({ eu, ir }: { eu: Membro; ir: (h: string) => void }) {
@@ -14,7 +15,7 @@ export function LembretePerfil({ eu, ir }: { eu: Membro; ir: (h: string) => void
   return (
     <div className="lembrete-perfil" role="status">
       <span>Complete o perfil: falta {falta}.</span>
-      <button className="primario" onClick={() => ir('#ajustes/perfil')}>Completar</button>
+      <button className="primario" onClick={() => ir('#ajustes/perfil')}>Completar <Ajuda chave="g4-completar-perfil" /></button>
       <button className="quieto" aria-label="Lembrar depois" onClick={() => { try { localStorage.setItem(chave, String(Date.now() + 864e5)) } catch { /* */ } setFechado(true) }}>Depois</button>
     </div>
   )

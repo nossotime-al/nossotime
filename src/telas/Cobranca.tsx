@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { cobrancasPendentes, verCobranca } from '../lib/dados'
 import type { Item, Membro } from '../lib/modelo'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import './cobranca.css'
 
 /*
@@ -57,9 +58,9 @@ export function JanelaCobranca({ eu, itens, ir }: { eu: Membro; itens: Item[]; i
             </div>
           </> : <div className="cb-escrever">
             <textarea autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: termino hoje às 16h, falta a pintura." />
-            <div className="cb-linha"><button className="cb-sec" onClick={() => setEscrever(false)}>Voltar</button><button className="cb-pri" disabled={ocupado || !texto.trim()} onClick={() => void responder(texto)}>Enviar resposta</button></div>
+            <div className="cb-linha"><button className="cb-sec" onClick={() => setEscrever(false)}>Voltar</button><button className="cb-pri" disabled={ocupado || !texto.trim()} onClick={() => void responder(texto)}>Enviar resposta <Ajuda chave="g7-cob-enviar" /></button></div>
           </div>}
-          {!escrever && <button className="cb-pri cb-vi" disabled={ocupado} onClick={() => void responder()}>Vi a cobrança</button>}
+          {!escrever && <button className="cb-pri cb-vi" disabled={ocupado} onClick={() => void responder()}>Vi a cobrança <Ajuda chave="vi-cobranca" /></button>}
           {erro && <p className="erro">{erro}</p>}
           <p className="cb-nota">A janela só sai quando você der retorno. {c.nome.split(' ')[0]} vê a hora em que você viu.</p>
         </div>

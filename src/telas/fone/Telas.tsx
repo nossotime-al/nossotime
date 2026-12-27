@@ -5,6 +5,7 @@ import { Avatar } from '../../ui'
 import { SeloCobrado } from '../SeloCobrado'
 import { BotaoVideo } from '../BotaoVideo'
 import { AnelPequeno, Circulo, ContaGiro, Giro, Grande, Mais, pedirCobranca, primeiroNome, tempoDoItem, type CorOrbita } from './Orbita'
+import { Ajuda } from '../Ajuda'
 
 const FUSO = 'America/Maceio'
 const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }).replace(/^0/, '')
@@ -155,7 +156,7 @@ export function ReuniaoEmOrbita({ lista, status, ir }: { lista: Reuniao[]; statu
     <Giro cores={voltas.map((x) => (x.status === 'ativa' ? 'bom' : 'azul'))} atual={atual} mudar={setK} nome="Reuniões marcadas">
       <button type="button" className="orb-abre" onClick={() => ir('#reuniao/' + r.id)}><small>{falta}</small><Grande t={hora(r.quando)} /><b className="orb-tit">{r.assunto}</b><small>{r.local || status(r)}</small></button>
     </Giro>
-    <div className="orb-botoes"><button type="button" className="orb-bt cheio" onClick={() => ir('#reuniao/' + r.id)}>Abrir a pauta</button></div>
+    <div className="orb-botoes"><button type="button" className="orb-bt cheio" onClick={() => ir('#reuniao/' + r.id)}>Abrir a pauta<Ajuda chave="g1-orb-pauta" /></button></div>
     <ContaGiro atual={atual} n={voltas.length} />
   </>
 }
@@ -183,7 +184,7 @@ export function NumerosEmOrbita({ lista }: { lista: NumeroOrbita[] }) {
   return <>
     <Circulo r={132} trilho={22} partes={n.v > 0 ? [{ de: 0, ate: Math.min(1, n.v), cor: n.cor, esp: 22, luz: false }] : []}><Grande t={n.mostra} cor={n.cor} /><p>{n.sub}</p></Circulo>
     <h3 className="orb-num-nome">{n.nome}</h3>
-    <div className="orb-botoes"><button type="button" className="orb-bt cheio" onClick={n.abrir}>Ver o número</button>{n.meta}</div>
+    <div className="orb-botoes"><button type="button" className="orb-bt cheio" onClick={n.abrir}>Ver o número<Ajuda chave="g1-orb-numero" /></button>{n.meta}</div>
     <div className="orb-num-outros">{lista.filter((x) => x.id !== n.id).map((x) => (
       <button key={x.id} type="button" onClick={() => { setId(x.id); scrollTo({ top: 0, behavior: 'smooth' }) }}><AnelPequeno t={104} esp={10} v={x.v} cor={x.cor}><b className={'orb-t-' + x.cor} data-tam={x.mostra.length > 6 ? 'p' : undefined}>{x.mostra}</b></AnelPequeno><span>{x.nome}</span></button>))}</div>
   </>
