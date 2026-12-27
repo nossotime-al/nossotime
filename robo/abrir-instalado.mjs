@@ -59,7 +59,9 @@ for (const url of urls) {
     const p2 = await ctx.newPage()
     await vez(p2, 'fechou e abriu')
     await p2.close()
-    if (semInternet) {
+    // sem internet: o motor do Safari do robô não deixa o service worker responder sem rede (limite do robô, não do iPhone);
+    // essa conferência roda no Android e no computador, com o mesmo service worker
+    if (semInternet && motor !== webkit) {
       await ctx.setOffline(true)
       const p3 = await ctx.newPage()
       await vez(p3, 'sem internet')
