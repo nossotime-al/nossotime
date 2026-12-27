@@ -1,11 +1,13 @@
 import type { Campo } from '../acoesTimi'
 import type { AcaoTimi, ComandoMontado, RespostaTimi } from '../dados'
 import { seloFerias } from '../ferias'
-import { atrasado, dia, doCampo, falta, fechado, nomesResponsaveis, paraCampo, quando, type Item, type Reuniao } from '../modelo'
+import { atrasado, dia, doCampo, ehGabinetePrefeito, type Tipo, falta, fechado, nomesResponsaveis, paraCampo, quando, type Item, type Reuniao } from '../modelo'
 import { minhasReunioes, papelNo, quemMandouNome, type VidaTimi } from '../timi'
+import { ehPergunta, MES_DITO, mesDito, metasComigo, quemConvidou, quemMandouDito, perguntaDaAgenda, perguntaDoQueMandaram, type PeriodoDaAgenda } from './agenda'
 import { CALMAS, QUEIXAS, SOCORRO, SOLTAS, calmo, contraGente, ehQueixa, pedeSocorro, xingaColega, falaDele, semOfensa, semSentido, temOfensa } from './calma'
-import { ensinar, explicar } from './explica'
+import { ensinar, explicar, explicarApp, explicarVideo } from './explica'
 import { DEPOIS, PRIMEIRO, outroJeito, semAbreviar } from './jeitos'
+import { doManual, indiceDoManual, textoDoManual } from './manual'
 import { arruma, base, diaDe, lerData, lerPessoas, lerUrgencia, maiuscula, palavras, peloAssunto, semTrechos, type Gente, type Pessoas, type Trecho } from './ler'
 
 /*
@@ -68,8 +70,15 @@ export function entender(dito: string, c0: Contexto): Entendido | null {
   if (temOfensa(dito) || (contraGente(dito) && lerPessoas(dito, gente(c0)).achadas.length > 0)) return comCalma(CALMAS, c0)
   if (!c0.pendente && /^(?:eu )?(?:nao quero falar com (?:um |uma )?(?:robo|maquina)|quero falar com (?:gente|uma pessoa|um humano|humano|um atendente|atendente|alguem)(?: de verdade)?)[\s.!]*$/.test(base(dito).trim())) return diz('Para falar com uma pessoa da equipe, abra o Chat.', [], 'chat')
   if (semSentido(dito, Boolean(c0.pendente || c0.comFicha))) return comCalma(SOLTAS, c0)
+  // "terça qual a minha agenda?": é pergunta, mesmo com um pedido no meio (dono 27/12 12h09)
+  const ag = perguntaDaAgenda(dito, c0.agora ?? Date.now(), c0.ultimaFala, !c0.pendente && !c0.comFicha && !c0.aviso?.length)
+  if (ag) { if (!ag.hoje) return agendaDe(c0, ag); const x = resumo(c0); return diz(x.texto, x.itens) }
+  const mandaram = perguntaDoQueMandaram(dito); if (mandaram) return oQueMandaram(c0, mandaram)
+  if (quemConvidou(dito)) return convites(c0)
+  if (metasComigo(dito)) return minhasMetas(c0)
+  const fora = quemMandouDito(dito); if (fora) { const r = deQuemNaoAchei(fora, dito, c0); if (r) return r }
   // duas falas soltas nunca se juntam num comando: a segunda só completa a primeira se trouxer quem, quando ou "da escola" (dono 27/12 11h37)
-  const c = c0.pendente?.solta && (QUERO.test(base(dito)) || palavras(dito).length > 4 || !completa(dito, c0)) ? { ...c0, pendente: undefined } : c0
+  const c = ehPergunta(dito) && c0.pendente ? { ...c0, pendente: undefined } : c0.pendente?.solta && (QUERO.test(base(dito)) || palavras(dito).length > 4 || !completa(dito, c0)) ? { ...c0, pendente: undefined } : c0
   const volta = c.pendente ?? c.anterior
   if (volta?.pergunta && VOLTA.test(base(dito).replace(/\s+/g, ' ').trim())) return diz(`Certo, vamos terminar isso. ${volta.pergunta}`, volta.candidatos ?? [], '', volta)
   const r = responderAoAviso(dito, c, false) ?? interpretar(dito, c) ?? (c.sozinho ? responderAoAviso(dito, c, true) : null)
@@ -103,9 +112,30 @@ function responderAoAviso(dito: string, c: Contexto, livre: boolean): Entendido 
 function interpretar(dito0: string, c: Contexto): Entendido | null {
   const dito = semAbreviar(dito0.normalize('NFC').replace(/\s+/g, ' ').trim()), t = semComeco(dito, EDUCADO).trim()
   if (/^quem\b.*\bmais\b.*\b(?:comandos?|tarefas?|demandas?|trabalho)\b/.test(base(t))) return perguntasSoltas(t, base(t), c)
+  // "tem como apagar mensagem?": pergunta de como é, não pedido
+  const duvida = /^(?:tem como|da (?:para|pra)|e possivel)\b/.test(base(t)) ? doManual(t) : null; if (duvida) return diz(textoDoManual(duvida, c.vida.eu.tipo))
   const antes = c.pendente ? null : outroJeito(t, PRIMEIRO), r = (antes && ler(antes, c)) || ler(dito, c); if (r || !t) return r
   const outro = outroJeito(t, DEPOIS)
-  return (outro && ler(outro, c)) || perguntasSoltas(t, base(t), c)
+  return (outro && ler(outro, c)) || nomeNoFim(t, c) || perguntasSoltas(t, base(t), c)
+}
+const LUGAR_NO_FIM = /^(?:vila|jardim|santa|santo|sao|bairro|rua|avenida|alto|cidade|conjunto|barra|praia|serra|boa|bom|ponta|pajucara|benedito|tabuleiro|cruz|centro|parque|residencial|loteamento|grota|favela|escola|hospital|posto|creche|secretaria|zona|lagoa|chao|feitosa|clima|rio|antares|petropolis|trapiche|vergel)\b/
+/** "Fazer urgente o plano da encosta, Paula Soares" (dono 27/12 12h21): o nome veio no fim. É o mesmo pedido com o nome na frente. */
+function nomeNoFim(t: string, c: Contexto): Entendido | null {
+  if (!c.cria || c.pendente || c.comFicha || /\?\s*$/.test(t) || ehPergunta(t)) return null
+  const infinitivo = /^(?!qualquer\b|mulher\b|lugar\b|popular\b|particular\b)[a-z]{2,}(?:ar|er|ir)\b/, todos = gente(c), limpo = t.replace(/[\s.!]+$/, '')
+  const soNome = (x: string) => { const p = lerPessoas(', ' + x, todos); return p.achadas.length > 0 && !palavras(semTrechos(', ' + x, p.achadas.map((y) => y.trecho))).length }
+  const partes = limpo.split(/\s*[,.;]\s+/); let nome = '', fora = '', resto = limpo
+  for (let k = partes.length - 1; k > 0 && !nome; k--) if (soNome(partes[k])) { nome = partes[k]; resto = partes.filter((_, n) => n !== k).join(', ') }
+  // nome que não está na lista (e não é bairro nem rua): monta o pedido e avisa quem não achou
+  const fim = partes[partes.length - 1]; if (!nome && partes.length > 1 && /^\p{Lu}\p{Ll}+(?: d[aeo]s?)?(?: \p{Lu}\p{Ll}+){1,3}$/u.test(fim) && !LUGAR_NO_FIM.test(base(fim))) { fora = fim; resto = partes.slice(0, -1).join(', ') }
+  // "... para a Ana Souza", "limpar o canal amanhã Marcos Dias"
+  if (!nome && !fora) { const solto = /^(.*\s)(\p{Lu}\p{Ll}+(?: \p{Lu}\p{Ll}+){1,2})$/u.exec(limpo); if (solto && soNome(solto[2]) && !/\s(?:com|para|pra|pro|d[aeo]|[oa]|n[oa]|em|e|ao|por|pel[oa])\s$/i.test(solto[1])) { nome = solto[2]; resto = solto[1].trim() } }
+  if (!nome && !fora) { const p = lerPessoas(limpo, todos).achadas, u = p[p.length - 1]; if (p.length === 1 && u.trecho[1] >= limpo.length) { const antes = limpo.slice(0, u.trecho[0]).trim(), pre = /\s(?:para|pra|pro)(?: [oa])?$/i.exec(antes); if (pre ? !/^(?:entreg|envi|mand|lev|pass|dar|repass|encaminh|comprar)/.test(base(limpo)) : !/\s(?:com|d[aeo]|[oa]|n[oa]|em|e|ao|por|pel[oa])$/i.test(antes)) { nome = limpo.slice(u.trecho[0]); resto = pre ? antes.slice(0, pre.index) : antes } } }
+  const verbo = infinitivo.test(base(resto)); if (palavras(resto).length < 2 || (!verbo && !((nome || fora) && palavras(resto).length > 2 && /^\p{Lu}/u.test(resto) && lerUrgencia(resto).nivel))) return null
+  if (nome) return ler(`${nome}, ${verbo ? '' : 'fazer '}${resto.charAt(0).toLowerCase()}${resto.slice(1)}`, c)
+  if (!c.sozinho || palavras(resto).length < 3 || lerPessoas(resto, todos).achadas.length) return null
+  const r = ler(`cria um comando para ${verbo ? '' : 'fazer '}${resto.charAt(0).toLowerCase()}${resto.slice(1)}`, c)
+  return r && fora && 'duvida' in r.j ? { ...r, j: { ...r.j, duvida: `Não achei ${fora} na sua lista. Escolha para quem vai.` } } : r
 }
 /** O que não cabe nas outras partes: quem respondeu, por que pediu prazo, substituto, e o que o Timi não faz. */
 function perguntasSoltas(t: string, b: string, c: Contexto): Entendido | null {
@@ -200,6 +230,8 @@ function ler(dito: string, c: Contexto): Entendido | null {
     const r = c.sozinho ? entender(t.slice(0, dois.index), c) : null
     return r && r.j.formato !== 'resposta' ? { ...r, antes: 'Faço um pedido de cada vez. Confira o primeiro e depois me peça o outro:' } : r
   }
+  // "não sei usar o app", "não consigo entrar na videoconferência": é para ensinar
+  if (/^(?:eu )?nao (?:sei|entendo|entendi|consigo|conheco)\b/.test(b)) { const r = aprender(t, b, c); if (r) return r }
   if (/^nao\b/.test(b) && !/^nao (?:me )?(?:deix|esquec)|^nao (?:vou|posso|poderei|vou poder|aceito|aprovo|autorizo)\b.*\b(?:reuniao|prazo|apoio)/.test(b)) return null
   return aprender(t, b, c) ?? navegar(b) ?? configurar(t, b, c) ?? agir(t, b, c) ?? criar(t, b, c, texto) ?? consultar(t, b, c) ?? conversar(t, b, c) ?? soONome(t, b, c)
 }
@@ -233,6 +265,8 @@ export function sobreQuem(dito: string, c: Contexto): Entendido | null {
 /** Ninguém entendeu e a IA da Meta está desligada: diz isso e mostra como pedir. */
 export function naoEntendi(c: Pick<Contexto, 'cria' | 'pendente'>, comArquivo = false, vezes = 0, dito = ''): Entendido {
   if (comArquivo) return diz('Não leio foto nem documento. Me diga para quem é, o que fazer e até quando: o arquivo vai junto.')
+  // pergunta não vira comando: diz o que sabe responder (dono 27/12 12h15)
+  if (ehPergunta(dito)) return vezes > 1 ? diz('Não consegui entender essa pergunta. Nas Demandas você acha tudo pelo nome.', [], 'demandas') : diz(vezes ? 'Ainda não entendi. Pergunte pelo nome da pessoa ou do assunto, por exemplo:\n"O que está com o Carlos?"\n"Como está o mutirão?"' : 'Não entendi. Sei responder perguntas assim:\n"Qual a minha agenda amanhã?"\n"Quem me mandou comando?"\n"O que está atrasado?"')
   // nunca a mesma resposta duas vezes: na segunda pergunta o que é, guardando a frase; depois oferece o formulário
   if (vezes && !c.cria) return diz('Ainda não entendi. Diga o nome do cartão e o que quer fazer com ele, ou abra as Demandas.', [], 'demandas')
   if (vezes > 1 || c.pendente) return diz('Não consegui entender. Pelo formulário você preenche do seu jeito.', [], 'formulario')
@@ -298,6 +332,7 @@ const campo0 = (campos: Campo[], v: Record<string, string>) => campos.find((c) =
 export function ajustarFicha(dito: string, campos: Campo[], v: Record<string, string>, agora = Date.now(), mais: { /** o cartão ou a reunião deste formulário */ titulo?: string; /** ninguém mais entendeu: a fala é o texto que falta */ resto?: boolean } = {}): { v: Record<string, string>; mudou: string; /** o que o Timi diz: serve mais de uma pessoa, ou qual linha preencheu */ pergunta?: string } | null {
   const { ofendeu, resto } = semOfensa(dito); if (ofendeu) return resto ? ajustarFicha(resto, campos, v, agora, mais) : null
   if (pedeSocorro(dito) || semSentido(dito, true) || temOfensa(dito) || contraGente(dito)) return null
+  if (perguntaDaAgenda(dito, agora) || perguntaDoQueMandaram(dito) || quemConvidou(dito) || metasComigo(dito)) return null
   const t = arruma(dito), b = base(t)
   // "a da merenda", com a reunião da merenda aberta: é essa mesma
   if (mais.titulo && /^(?:e |eh |nao[, ]+)?(?:[oa] )?(?:d?[oa]s? |ess[ea] )/.test(b) && !/\?/.test(b) && palavras(b).length && peloAssunto([mais.titulo], t.replace(/^\s*(?:é |não,? )/i, ''), (x) => x).length) return { v, mudou: '' }
@@ -361,7 +396,15 @@ function aprender(t: string, b: string, c: Contexto): Entendido | null {
   const tipo = c.vida.eu.tipo
   const dif = /^(?:qual (?:e )?a )?diferenca (?:entre|de) (.+?) (?:e|para|pra) (.+?)[?.!]*$|^o que (?:e|eh|sao) (?:um |uma |o |a )?([a-z]+) e (?:um |uma |o |a )?([a-z]+)[?.!]*$/.exec(b)
   if (dif) { const [x, y] = [dif[1] ?? dif[3], dif[2] ?? dif[4]], ex = explicar(x, tipo), ey = explicar(y, tipo); if (ex && ey) return diz(`${maiuscula(x.replace(/^(?:um|uma|o|a) /, ''))}: ${ex.split('\n')[0]}\n\n${maiuscula(y.replace(/^(?:um|uma|o|a) /, ''))}: ${ey.split('\n')[0]}`) }
-  let m = /^(?:e )?(?:o que (?:e|eh|sao|significa|quer dizer|faz)|oque e|para que serve[m]?|pra que serve[m]?|me explic[ae]|explic[ae]|qual a funcao d[oea]|como funciona[m]?|o que acontece (?:se|quando) (?:eu )?(?:toc|apert|clic)\w*(?: em| no| na)?)\s+/.exec(b)
+  // "o que o Nosso Time faz?", "como eu uso o app?", "não entendo esse sistema" (dono 27/12 12h27)
+  const usa = /^(?:(?:timi|oi|ola|e|me (?:ajuda|ajude|ensina|ensine|explica|explique|mostra|mostre)|explica|explique|nao (?:sei|entendo|entendi)|quero (?:entender|saber|aprender|conhecer)|preciso (?:entender|aprender)|a|para)[ ,]+)*(?:(?:como (?:e que )?(?:eu |se |a gente )?(?:uso|usa|usar|utilizo|utilizar|mexo|mexe|mexer|funciona|que funciona|comeco)|entender|conhecer|usar|mexer|(?:o )?que (?:e|eh|faz)|pr?a que serve|para que serve|fala sobre|sobre)\s+)?(?:n[oa] |n?est[ea] |n?ess[ea] |com |em )?(.+?)(?: (?:faz|serve|funciona))?[?.!]*$/.exec(b)
+  if (usa && !/^(?:tudo|aqui|isso|isto)/.test(usa[1]) && b.split(' ').length > (/^(?:o )?nosso time/.test(b) ? 1 : 2) && !/^(?:o )?(?:site|programa|sistema|plataforma|ferramenta|app|aplicativo)$/.test(b.replace(/[?.!]+$/, ''))) { const r = explicarApp(usa[1].replace(/^(?:o )?que /, ''), tipo); if (r) return diz(r) }
+  // a videoconferência: só a pergunta de como é; "videoconferência amanhã às 10h com a Ana" continua sendo pedido
+  if (/^(?:(?:e|timi|oi|ola)[ ,]+)*(?:como(?! (?:esta|estao|foi|ficou|vai))|(?:o )?que (?:e|eh|sao)|pr?a que|para que|onde|me (?:ensin|expli)\w*|expli\w*|ensin\w*|(?:quero|preciso) (?:aprender|entender|saber)|nao (?:sei|consigo))\b/.test(b) && b.split(' ').length <= 10) { const r = explicarVideo(t); if (r) return diz(r) }
+  // função por função (dono 27/12 12h28)
+  const todas = indiceDoManual(t, tipo); if (todas) return diz(todas)
+  const parte = doManual(t); if (parte) return diz(textoDoManual(parte, tipo))
+  let m = /^(?:e )?(?:o que (?:e|eh|sao|significa|quer dizer|faz)|oque e|para que serve[m]?|pra que serve[m]?|me expli(?:ca|que)(?: (?:sobre|como funciona))?|expli(?:ca|que)|qual a funcao d[oea]|como funciona[m]?|o que acontece (?:se|quando) (?:eu )?(?:toc|apert|clic)\w*(?: em| no| na)?)\s+/.exec(b)
   if (m && !/^(?:o que e|o que sao) (?:urgente|que)/.test(b)) { const r = explicar(t.slice(m[0].length), tipo); return r ? diz(r) : null }
   m = /^(?:como (?:e que )?(?:eu |se |a gente )?(?:faco|faz|fazer|posso|consigo|devo)?|me ensina(?: a| como)?|me ensine(?: a| como)?|ensina(?: a)?|quero aprender a|onde (?:eu |que eu |fica|ficam|vejo|esta o botao)?)\s*/.exec(b)
   if (!m || /^como (?:esta|estao|ta|anda|vai|ficou|foi|estou)\b/.test(b)) return null
@@ -749,7 +792,7 @@ function criarComando(t: string, b: string, c: Contexto, agora: number, texto0: 
 
 /* ------------------------------------------------------------------ Consultar */
 const ASSUNTO_CARTAO = /\b(?:comandos?|tarefas?|demandas?|cartao|cartoes|monitoramentos?|obras?|projetos?|atrasad[oa]s?|vencid[oa]s?|vence[m]?|vencendo|pendencias?|pendentes?|urgentes?|abert[oa]s?|em aberto|concluid[oa]s?|resolvid[oa]s?|fechad[oa]s?|sem ciencia)\b/
-const PERGUNTA = /^(?:e |me )?(?:quant[oa]s?|quais|qual|que|quem|onde|quando|cade|como|tem|tenho|ha|existe|mostr[ae]|mostrar|list[ae]|listar|ver|vejo|diz|diga|fal[ae]|cont[ae]|o que|oque|sera que|estou|algum|alguma|meus|minhas|minha|meu|os|as|comandos?|tarefas?|atrasad[oa]s?|proxima|lembretes|reunioes|cobrancas|ultim[oa]s?)\b/
+const PERGUNTA = /^(?:e |me )?(?:quant[oa]s?|quais|qual|que|quem|onde|quando|cade|como|tem|tenho|ha|existe|mostr[ae]|mostrar|list[ae]|listar|ver|vejo|diz|diga|fal[ae]|cont[ae]|o que|oque|sera que|estou|algum|alguma|meus|minhas|minha|meu|os|as|comandos?|tarefas?|demandas?|urgentes?|atrasad[oa]s?|proxima|lembretes|reunioes|cobrancas|ultim[oa]s?)\b/
 /** Palavras da pergunta que não são o assunto procurado. */
 const DA_PERGUNTA = /\b(?:quant[oa]s?|quais|qual|quem|onde|quando|cade|como|tenho|temos|existe|mostr\w*|list\w*|vejo|diz|diga|dizer|fal[ae]|cont[ae]|que|recebi|mandei|enviei|criei|mandaram|mandou|chegou|chegaram|comigo|mim|gente|equipe|time|secretaria|vence[mr]?|vencendo|vencid\w*|semana|mes|dias?|manha|amanha|hoje|ultim[oa]s?|concluid\w*|resolvid\w*|fechad\w*|feit[oa]s?|conclui|resolvi|entregues?|ciencia|viu|viram|deu|deram|pendencias?|acompanh\w*|monitor\w*|radar|prazo|perto|numero|total|estou|andam?|anda|vai|ficou|parad[oa]s?|cobrad[oa]s?|alguem|nao|proxim[oa]s?|agora|vermelho|dia|fazer|resolver|ainda|algo|foram|foi|fazendo|cuidando|devendo|atrasa|mais|concluiu|resolveu|fechou|terminou|fez|entregou|criou)\b/g
 
@@ -758,18 +801,40 @@ function consultar(t: string, b: string, c: Contexto): Entendido | null {
   // dados públicos, relatório e análise têm tela própria: não é daqui
   if (/\b(?:dados? publicos?|dados d[aoe]|ibge|analise|relatorio|fundeb|emendas?|repasses?|populacao|dengue|arrecadacao)\b/.test(b)) return !/relatorio|analise/.test(b) && !peloAssunto(v.itens, t, (i) => i.titulo).length && PERGUNTA.test(b) ? diz(c.cria ? 'Isso fica em Dados públicos, no menu do alto. Lá cada quadro tem os números e a análise do time.' : 'Os dados públicos são dos chefes e gabinetes.') : /^(?:(?:gera|gerar|quero|faz|me da|ver|abre|mostra)\b.*)?\brelatorio\b/.test(b) && palavras(b).length <= 4 ? diz(ensinar('relatorio', v.eu.tipo)!) : null
   if (/^(?:me atualiz\w+|(?:me )?(?:da|faz|de|mostra) (?:um |o )?resumo|resumo|novidades|alguma novidade|tem novidade|como (?:estou|esta (?:o )?meu dia|ta (?:o )?meu dia|estao as coisas)|(?:o )?que (?:eu )?(?:tenho|tem|ha)(?: (?:para|pra|de))?(?: (?:hoje|agora|fazer|resolver|pendente|mim|novo|importante|urgente))*|o que (?:esta|ta|e) (?:pendente|urgente|esperando)(?: (?:hoje|comigo|por mim))?|minhas? pendencias?|minha agenda(?: de hoje)?|meu dia|o que (?:eu )?(?:preciso|devo|falta) (?:fazer|resolver)(?: hoje| agora)?)[\s?.!]*$/.test(b)) { const r = resumo(c); return diz(r.texto, r.itens) }
-  const semana = /^(?:me )?(?:(?:da|faz|mostra) )?(?:um |o )?resumo da semana|^como (?:esta|ta) (?:a )?(?:minha|nossa) semana|^(?:o )?que (?:eu )?(?:tenho|tem) (?:n?essa|n?esta|para (?:essa|esta|a)) semana|^minha semana/.test(b), dd = lerData(t, agora, 23, true)
-  const noDia = !semana && dd.dia !== undefined && !dd.vaga && /^(?:o )?que (?:eu )?(?:tenho|tem)\b|^minha agenda\b|^como (?:esta|ta|e) (?:o )?meu\b/.test(b) && palavras(semTrechos(t, dd.trechos)).filter((w) => !['tenho', 'agenda', 'fazer', 'marcado', 'dia'].includes(w)).length === 0
-  if (semana || noDia) return agendaDe(c, semana ? diaDe(agora) : dd.dia!, semana ? diaDe(agora) + 6 - ((diaDe(agora) + 3) % 7) : dd.dia!, semana)
+  if (/^(?:me )?(?:(?:da|faz|mostra) )?(?:um |o )?resumo da semana/.test(b)) return agendaDe(c, perguntaDaAgenda('minha agenda da semana', agora)!)
   const r = consultaPessoas(b, c) ?? consultaReunioes(t, b, c, agora) ?? consultaAvulsas(b, c, agora); if (r) return r
   return consultaCartoes(t, b, c, agora, uid)
 }
 
-/** O que vence e as reuniões de um dia, ou desta semana. */
-function agendaDe(c: Contexto, de: number, ate: number, semana: boolean): Entendido {
+/** O que está em aberto com a pessoa, de quem é chefe ou de todo mundo. O cargo vem da equipe ou, se é de outra secretaria, da assinatura. */
+function oQueMandaram(c: Contexto, de: 'chefe' | 'topo' | 'todos'): Entendido {
+  const uid = c.vida.eu.id, meus = c.vida.itens.filter((i) => !fechado(i) && papelNo(i, uid) === 'recebeu').sort(porPrazo), quem = de === 'topo' ? 'gabinete' : 'chefe'
+  const l = de === 'todos' ? meus : meus.filter((i) => { const m = gente(c).find((x) => x.id === i.criador), alto = m ? ehGabinetePrefeito(m.tipo as Tipo) : /^(?:vice|prefeit|governador|gabinete d)/.test(base(i.criador_assinatura ?? '')); return alto || (de === 'chefe' && (m ? m.tipo === 'secretario' : /^secretari[oa]\b/.test(base(i.criador_assinatura ?? '')))) })
+  if (l.length) return diz(`${de === 'todos' ? 'Mandaram para você' : de === 'topo' ? 'O gabinete mandou' : 'O chefe mandou'} ${n1(l.length, 'que está em aberto', 'que estão em aberto')}.`, l.map((i) => i.id))
+  return diz(meus.length && de !== 'todos' ? `Nada do ${quem} em aberto com você. De outras pessoas, ${n1(meus.length, 'está em aberto', 'estão em aberto')}.` : 'Nada em aberto com você.', meus.map((i) => i.id))
+}
+/** Os projetos de meta em que a pessoa está. O nome da meta é a primeira linha do projeto (src/lib/plano.ts). */
+function minhasMetas(c: Contexto): Entendido {
+  const uid = c.vida.eu.id, l = c.vida.itens.filter((i) => !fechado(i) && i.plano && (i.responsavel === uid || /^(?:recebeu|acompanha)$/.test(papelNo(i, uid)))).sort(porPrazo), nomes = [...new Set(l.map((i) => /^Meta: (.+)$/m.exec(i.descricao ?? '')?.[1]).filter(Boolean))]
+  return diz(l.length ? `Você está em ${n1(l.length, 'projeto', 'projetos')} de ${n1(new Set(l.map((i) => i.plano!.pid)).size, 'meta', 'metas')}.${nomes.length ? `\n${nomes.slice(0, 4).join('\n')}` : ''}` : 'Nenhum projeto de meta está com você.', l.map((i) => i.id))
+}
+/** Os convites de reunião que a pessoa recebeu e ainda vão acontecer. */
+function convites(c: Contexto): Entendido {
+  const uid = c.vida.eu.id, agora = c.agora ?? Date.now(), l = minhasReunioes(c.vida.reunioes, uid).filter((r) => r.status !== 'encerrada' && r.criador !== uid && r.quando > agora - 2 * 3600e3 && r.participantes?.[uid]).sort((x, y) => x.quando - y.quando), falta = l.filter((r) => r.participantes![uid].status === 'convidado').length
+  return diz(l.length ? `${[...new Set(l.map((r) => r.criador_nome))].map((n) => `${n}: ${n1(l.filter((r) => r.criador_nome === n).length, 'reunião', 'reuniões')}`).join('\n')}${falta ? `\nFalta a sua resposta em ${falta}.` : ''}` : 'Nenhum convite de reunião pela frente.', l.map((r) => r.id))
+}
+/** O nome dito não é da equipe: procura em quem mandou os cartões e chamou as reuniões. */
+function deQuemNaoAchei(nome: string, dito: string, c: Contexto): Entendido | null {
+  const p = lerPessoas(dito, gente(c)), ps = palavras(nome); if (p.achadas.length || p.duvida || !ps.length || ps.length > 4) return null
+  const uid = c.vida.eu.id, dele = (n?: string) => ps.every((w) => palavras(n ?? '').includes(w)), it = c.vida.itens.filter((i) => !fechado(i) && papelNo(i, uid) === 'recebeu' && (dele(i.criador_nome) || dele(i.criador_assinatura))).sort(porPrazo), re = minhasReunioes(c.vida.reunioes, uid).filter((r) => r.status !== 'encerrada' && r.quando > (c.agora ?? Date.now()) && dele(r.criador_nome)), quem = ps.map(maiuscula).join(' ')
+  return diz(it.length || re.length ? `${quem} mandou ${[it.length ? n1(it.length, 'comando em aberto', 'comandos em aberto') : '', re.length ? n1(re.length, 'reunião', 'reuniões') : ''].filter(Boolean).join(' e ')}.` : `Não achei nada em aberto de ${quem} com você. Se é outro nome, me diga o nome completo.`, [...it.map((i) => i.id), ...re.map((r) => r.id)])
+}
+/** O que vence e as reuniões de um dia, da semana ou do mês. */
+function agendaDe(c: Contexto, { de, ate, nome }: PeriodoDaAgenda): Entendido {
   const { vida: v } = c, uid = v.eu.id, dentro = (n: number) => diaDe(n) >= de && diaDe(n) <= ate, it = v.itens.filter((i) => !fechado(i) && papelNo(i, uid) !== 'da equipe' && dentro(i.prazo)).sort(porPrazo), re = minhasReunioes(v.reunioes, uid).filter((r) => r.status !== 'encerrada' && dentro(r.quando)).sort((x, y) => x.quando - y.quando), le = v.abertos.filter((a) => !a.resolvido_em && dentro(a.data))
-  const l = [re.length ? `${n1(re.length, 'reunião', 'reuniões')}: ${re.slice(0, 4).map((r) => `${r.assunto}, ${quando(r.quando).replace(/\/\d{2,4},? /, ' às ')}`).join('; ')}.` : '', it.length ? `${n1(it.length, 'prazo vence', 'prazos vencem')}.` : '', le.length ? `${le.length === 1 ? 'Lembrete' : 'Lembretes'}: ${le.slice(0, 4).map((a) => a.titulo).join('; ')}.` : ''].filter(Boolean)
-  return diz(l.length ? l.join('\n') : `Nada marcado ${semana ? 'para esta semana' : 'para esse dia'}.`, [...re.map((r) => r.id), ...it.map((i) => i.id)])
+  // os cartões embaixo já dizem o nome e a hora: aqui só a conta (sem poluição)
+  const conta = lista([re.length ? n1(re.length, 'reunião', 'reuniões') : '', it.length ? n1(it.length, 'prazo', 'prazos') : '', le.length ? n1(le.length, 'lembrete', 'lembretes') : ''].filter(Boolean))
+  return diz(conta ? `${maiuscula(nome)}: ${conta}.${le.length ? `\n${le.length === 1 ? 'Lembrete' : 'Lembretes'}: ${le.slice(0, 4).map((a) => a.titulo).join('; ')}.` : ''}` : `Você não tem nada marcado ${/,/.test(nome) ? 'para ' : ''}${nome}.`, [...re.map((r) => r.id), ...it.map((i) => i.id)])
 }
 /** O dia da pessoa, do mais urgente para o menos: as mesmas contas da tela. */
 function resumo(c: Contexto): { texto: string; itens: string[] } {
@@ -834,7 +899,7 @@ function consultaAvulsas(b: string, c: Contexto, agora: number): Entendido | nul
   if (/\blembretes?\b/.test(b) && !poucas) { const l = v.abertos.filter((a) => !a.resolvido_em && (!/\bhoje\b/.test(b) || diaDe(a.data) <= diaDe(agora))).sort((x, y) => x.data - y.data); return diz(l.length ? l.slice(0, 6).map((a) => `${a.titulo}, ${dia(a.data)}`).join('\n') + (l.length > 6 ? `\nE mais ${l.length - 6}.` : '') : 'Você não tem lembrete aberto.') }
   if (/\bcobrancas?\b|\bme cobr(?:ou|aram)\b/.test(b) && poucas <= 1) { const l = v.itens.filter((i) => !fechado(i)).flatMap((i) => Object.values(i.cobrancas ?? {}).filter((x) => x.para?.[uid] && !x.vistas?.[uid]).map((x) => ({ i, x }))); return diz(l.length ? l.slice(0, 5).map(({ i, x }) => `${primeiro(x.nome)} cobrou "${i.titulo}".`).join('\n') : 'Nenhuma cobrança espera resposta sua.', [...new Set(l.map((x) => x.i.id))]) }
   if (/\bmensage(?:m|ns)\b/.test(b) && poucas <= 2) { const l = v.conversas.filter((x) => !x.lida); return diz(l.length ? `Mensagem nova de ${lista(l.slice(0, 6).map((x) => x.nome))}.` : 'Nenhuma mensagem nova.', [], l.length ? 'chat' : '') }
-  if (/^quem (?:me )?(?:mandou|pediu)(?: (?:comando|tarefa|algo|alguma coisa|coisa|trabalho)s?)?(?: (?:para|pra) mim)?[\s?]*$/.test(b)) {
+  if (/^(?:de )?quem (?:foi que |e que )?(?:me )?(?:mandou|pediu|enviou|passou|mandaram|enviaram|recebi)(?: (?:um |uma |os |as )?(?:comando|demanda|pedido|tarefa|algo|alguma coisa|coisa|trabalho)s?)?(?: (?:para|pra) mim)?[\s?]*$/.test(b)) {
     const l = v.itens.filter((i) => !fechado(i) && papelNo(i, uid) === 'recebeu').sort(porPrazo), n = new Map<string, number>(); for (const i of l) n.set(quemMandouNome(i, uid), (n.get(quemMandouNome(i, uid)) ?? 0) + 1)
     return diz(l.length ? [...n].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, q]) => `${k}: ${q}`).join('\n') : 'Nada em aberto mandado para você.', l.map((i) => i.id))
   }
@@ -869,13 +934,18 @@ function consultaCartoes(t: string, b: string, c: Contexto, agora: number, uid: 
   if (p.duvida) return qualPessoa(p.duvida, t)
   if (p.achadas.length > 1) return null
   if (/\b(?:ontem|passad[oa]|media|melhor|pior|mais rapido|porcentagem|por que|porque)\b/.test(b)) return null
-  const d = lerData(t, agora, 23, true); if (d.confuso || (d.vaga && !/semana/.test(b))) return null
+  const mes = mesDito(b, agora), d = lerData(mes ? t.normalize('NFC').replace(MES_DITO, ' ') : t, agora, 23, true); if (d.confuso || (d.vaga && !/semana/.test(b))) return null
   const fechou = /\b(?:concluid|resolvid|fechad|feit[oa]s|entregue|entregou|conclui(?:u)?\b|resolv(?:i|eu)\b|fechou\b|terminou\b|fez\b)/.test(b)
   let l = fechou ? v.itens.filter((i) => i.status === 'resolvido' && (i.fechamento?.em ?? 0) > agora - (/semana/.test(b) ? 7 : 30) * 864e5).sort((x, y) => (y.fechamento?.em ?? 0) - (x.fechamento?.em ?? 0)) : abertos, nome = fechou ? 'concluído' : 'em aberto', nomes = fechou ? 'concluídos' : 'em aberto'
   const so = (f: (i: Item) => boolean, s: string, pl: string) => { l = l.filter(f); nome = s; nomes = pl }
   if (/\batrasad|\bvencid|\bdevendo\b|\batrasa\b/.test(b)) so((i) => atrasado(i, agora), 'atrasado', 'atrasados')
   else if (/\bvence|\bprazo\b/.test(b) || d.dia !== undefined) {
-    if (d.dia !== undefined && !d.vaga) { const x = d.dia; so((i) => diaDe(i.prazo) === x && !atrasado(i, agora), 'vence nesse dia', 'vencem nesse dia') } else if (/semana/.test(b)) { const h = diaDe(agora), fim = h + 6 - ((h + 3) % 7), prox = /que vem|proxima/.test(b); so((i) => !atrasado(i, agora) && diaDe(i.prazo) <= fim + (prox ? 7 : 0) && (!prox || diaDe(i.prazo) > fim), 'vence na semana', 'vencem na semana') } else return null
+    if (d.dia !== undefined && !d.vaga) { const x = d.dia; const n = x - diaDe(agora), qd = n === 0 ? 'hoje' : n === 1 ? 'amanhã' : 'nesse dia'; so((i) => diaDe(i.prazo) === x && !atrasado(i, agora), `vence ${qd}`, `vencem ${qd}`) } else if (!mes && /semana/.test(b)) { const h = diaDe(agora), fim = h + 6 - ((h + 3) % 7), prox = /que vem|proxima/.test(b); so((i) => !atrasado(i, agora) && diaDe(i.prazo) <= fim + (prox ? 7 : 0) && (!prox || diaDe(i.prazo) > fim), 'vence na semana', 'vencem na semana') } else if (!mes) return null
+  }
+  // "quais as minhas demandas do mês?": só as que têm prazo no mês (dono 27/12 12h12)
+  if (!fechou && nome === 'em aberto') {
+    if (mes) so((i) => diaDe(i.prazo) >= mes.de && diaDe(i.prazo) <= mes.ate, `com prazo ${mes.nome}`, `com prazo ${mes.nome}`)
+    else if (/\bsemana\b/.test(b)) { const h = diaDe(agora), ini = h - ((h + 3) % 7); so((i) => diaDe(i.prazo) >= ini && diaDe(i.prazo) <= ini + 6, 'com prazo esta semana', 'com prazo esta semana') }
   }
   if (/\burgente/.test(b)) so((i) => i.nivel === 'urgente', 'urgente', 'urgentes')
   if (/\bciencia|nao viu|nao viram/.test(b)) { if (/\b(?:deu|deram) ciencia/.test(b) && !/\bnao\b|\bsem\b/.test(b)) return null; so((i) => (papelNo(i, uid) === 'mandou' ? !Object.keys(i.ciencias ?? {}).length : !i.ciencias?.[uid]), 'sem ciência', 'sem ciência') }
@@ -886,7 +956,7 @@ function consultaCartoes(t: string, b: string, c: Contexto, agora: number, uid: 
   const ct = /\bcomandos?\b/.test(b) !== /\btarefas?\b/.test(b) ? l.filter((i) => (/\bcomandos?\b/.test(b) ? i.tipo === 'comando' : i.tipo !== 'comando' && i.formato === 'simples')) : []
   if (ct.length) l = ct
   // o que sobrou da pergunta é o assunto: "comandos sobre vacina"
-  const sobra = base(semTrechos(t, [...d.trechos, ...p.achadas.map((x) => x.trecho)])).replace(DA_PERGUNTA, ' ')
+  const sobra = base(semTrechos(t, [...d.trechos, ...p.achadas.map((x) => x.trecho)])).replace(mes ? MES_DITO : /$^/, ' ').replace(/\b[dn]es[ts]a semana\b/g, ' ').replace(DA_PERGUNTA, ' ')
   if (palavras(sobra).length) { l = peloAssunto(l, sobra, (i) => i.titulo); if (!l.length) return null }
   const ids = (x: Item[]) => x.map((i) => i.id)
   // "quem está atrasado?": os nomes, do que tem mais para o que tem menos
@@ -899,6 +969,8 @@ function consultaCartoes(t: string, b: string, c: Contexto, agora: number, uid: 
   if (/\bmandei\b|\benviei\b|\bcriei\b|\bpedi\b/.test(b)) return diz(mandei.length ? `Você mandou ${n1(mandei.length, `que ${nomes === 'em aberto' ? 'está em aberto' : `está ${nome}`}`, `que estão ${nomes}`)}.`.replace('está vence', 'vence').replace('estão vencem', 'vencem') : `Nada ${nome} do que você mandou.`, ids(mandei))
   if (/\brecebi\b|\bcomigo\b|\bmim\b|\bme mandaram\b|\btenho\b.*\bfazer\b/.test(b)) return diz(recebi.length ? `Com você: ${n1(recebi.length, nome, nomes)}.` : `Nada ${nome} com você.`, ids(recebi))
   if (/\bacompanho\b|\bmonitoro\b|\bradar\b/.test(b)) return diz(acomp.length ? `Você acompanha ${n1(acomp.length, nome, nomes)}.` : `Nada ${nome} no seu radar.`, ids(acomp))
+  // "Este mês: 1 com você e 5 que você mandou."
+  if (nome.startsWith('com prazo ') && (recebi.length || mandei.length || acomp.length)) return diz(`${maiuscula(nome.slice(10))}: ${lista([recebi.length ? `${recebi.length} com você` : '', mandei.length ? `${mandei.length} que você mandou` : '', acomp.length ? `${acomp.length} que você acompanha` : ''].filter(Boolean))}.${equipe.length ? ` Na equipe, mais ${equipe.length}.` : ''}`, ids([...recebi, ...mandei, ...acomp]))
   const partes = [recebi.length ? `${n1(recebi.length, nome, nomes)} com você` : '', mandei.length ? `${n1(mandei.length, nome, nomes)} que você mandou` : '', acomp.length ? `${acomp.length} que você acompanha` : ''].filter(Boolean)
   if (!partes.length) return diz(equipe.length ? `Nada ${nome} com você. Na equipe: ${n1(equipe.length, nome, nomes)}.` : `Nada ${nome}.`, ids(equipe))
   return diz(`${maiuscula(lista(partes))}.${equipe.length ? ` Na equipe, mais ${equipe.length}.` : ''}`, ids([...recebi, ...mandei, ...acomp]))

@@ -1,7 +1,8 @@
 // Frases do dia a dia no agente de regras (dono 27/12): o que ele tem de entender sozinho, o que tem de passar para o Muse, e o que não pode errar.
 // Pessoas e cartões inventados; não toca no banco nem na internet. Rodar: node scripts/testar-agente.mjs (as travas também rodam).
 import { readFileSync, writeFileSync } from 'node:fs'
-import { acoes, ajustarFicha, entender, naoEntendi, sobreQuem, voltaAoAssunto } from './agente-carregar.mjs'
+import { acoes, ajustarFicha, doManual, entender, MANUAL, naoEntendi, sobreQuem, voltaAoAssunto } from './agente-carregar.mjs'
+import { conferirManual } from './testar-manual.mjs'
 import { conferirCalma } from './testar-calma.mjs'
 
 const D = 864e5, H = 3600e3
@@ -103,6 +104,19 @@ export const CASOS = [
   ['cria uma tarefa para a Ana revisar o arquivo', { formato: 'resposta', abrir: 'formulario' }, { cria: false }], ['me lembre de ligar na terça', { formato: 'resposta', abrir: 'formulario' }, { cria: false }], ['Ana, levantar o estoque até sexta', { formato: 'resposta', abrir: 'formulario' }, { cria: false }],
 ]
 /** Conversas de mais de uma volta: [falas da pessoa, o resultado da última]. */
+/** Fotos do dono de 27/12 12h08 a 12h12: agenda, chefe e demandas do mês. [fala, resposta, itens] */
+export const AGENDA = [
+  ...['Terça qual a minha agenda ?', 'agenda de terça', 'o que tem marcado pra mim na terça-feira', 'tô livre terça?', 'e na terça, o que tem?', 'dá uma olhada na minha agenda de terça'].map((f) => [f, /^Terça, 29\/12: 1 reunião e 1 prazo/, ['orcam', 'vacina']]),
+  ...['Qual a minha agenda hoje ?', 'Me conte meu dia hoje', 'me conta meu dia', 'O que preciso fazer hoje', 'agenda'].map((f) => [f, /^1 vence hoje/]),
+  ...['Amanhã tem o que pra mim', 'Amanhã vou fazer o que ?', 'quais meus compromissos de amanhã', 'tenho alguma coisa amanhã?', 'oq tenho amanhã', 'como vai ser meu dia amanhã', 'estou livre amanhã de manhã?'].map((f) => [f, /^Você não tem nada marcado amanhã\.$/]),
+  ['Essa semana', /^Esta semana: /], ['minha agenda da semana que vem', /^Na semana que vem: 2 reuniões/], ['minha agenda do mês', /^Este mês: 2 reuniões/], ['agenda de janeiro', /^Em janeiro:/, ['frota', 'creche']], ['minha agenda do mês que vem', /^No mês que vem:/, ['frota', 'creche']],
+  ...['O que vou fazer nos próximos 15 dias ?', 'minha agenda dos próximos quinze dias', 'o que tenho na próxima quinzena'].map((f) => [f, /^Nos próximos 15 dias: 2 reuniões/]), ['minhas demandas dos próximos 15 dias', /^Nos próximos 15 dias/, ['oficio', 'frota', 'vacina']], ['o que vence nas próximas duas semanas?', /^Nas próximas 2 semanas/, ['oficio', 'frota', 'vacina']], ['minha agenda dos próximos dias', /^Nos próximos 7 dias:/], ['Qual a pendência de hoje', /^1 vence hoje com você/, ['oficio']],
+  ...['Quais as minhas demandas do mês ?', 'demandas deste mês', 'o que vence este mês?'].map((f) => [f, /^Este mês: 1 com você e 3 que você mandou/, ['oficio', 'mutirao', 'telhado', 'vacina']]), ['demandas do mês que vem', /^No mês que vem/, ['frota', 'creche']], ['minhas tarefas desta semana', /^Esta semana/, ['oficio', 'mutirao', 'telhado']], ['quais minhas demandas', /em aberto/, ['oficio', 'frota', 'mutirao', 'telhado', 'vacina', 'creche']],
+  ...['O que é o chefe me mandou?', 'o que o chefe me mandou', 'chefe mandou o que', 'o que o prefeito quer de mim'].map((f) => [f, /^Nada do (?:chefe|gabinete) em aberto com você\. De outras pessoas, 2/]), ...['Quem me mandou convite de reuniões?', 'quem me chamou pra reunião'].map((f) => [f, /^Ana Souza: 1 reunião\nFalta a sua resposta em 1/, ['orcam']]), ...['Quem me enviou comando ?', 'quem me mandou comandos?', 'quem me pediu tarefa'].map((f) => [f, /^Ana Souza: 1\nRita Alves: 1/]), ['O que o Paulão me mandou ?', /^Não achei nada em aberto de Paulao com você/], ['o que a Ana me mandou?', /^Ana mandou 1/, ['oficio']],
+  ['o que me mandaram', /^Mandaram para você 2/, ['oficio', 'frota']],
+]
+/** Parecem agenda, mas não são: continuam pedido, ou assunto de outra regra. */
+export const NAO_E_AGENDA = ['agenda reunião com a Ana amanhã às 10h', 'Ana, montar a agenda da semana até sexta', 'Carlos, me manda o que o chefe pediu até sexta', 'que dia é hoje?', 'cancela minha agenda de amanhã', 'amanhã', 'qual a agenda do hospital amanhã']
 export const CONVERSAS = [
   [['Comigo é Nalva no gabinete as 15h no dia 27/01'], { formato: 'reuniao', local: 'Gabinete', prazo: em('27/1/2027', 15), duvida: /Não achei Nalva/ }], [['Ana e Carlos amanhã às 10h'], { formato: 'reuniao', pessoas: ['ana', 'carlos'], prazo: em('27/12', 10) }],
   // dono 27/12 1h51: depois da pergunta do Timi, a fala seguinte é a resposta dela. Nalva não está na lista de propósito
@@ -176,8 +190,23 @@ export const conferir = () => parado(() => {
   for (const [f, q] of AVISOS) { const c = { ...base, aviso: q.aviso }, r = entender(f, c) ?? entender(f, { ...c, sozinho: true }), e = errado(r, q.sai); if (e) falhas.push([`resposta ao aviso: ${f}`, e]) }
   { const f = 'a parada do gabinete dia 27/01 às 15h', c = { ...base, sozinho: true }, n = [0, 1, 2].map((k) => naoEntendi(base, false, k, f)), r = entender('reunião', { ...c, pendente: n[1].pendente }), l = entender('é um lembrete', { ...c, pendente: n[1].pendente })
     if (new Set(n.map((x) => x.j.resposta)).size < 3 || !r || r.j.formato === 'resposta' && !r.pendente) falhas.push(['não repetir a mesma resposta', r]); if (l?.j.formato !== 'lembrete') falhas.push(['escolheu lembrete', l]) }
+  for (const [f, q, itens] of AGENDA) { const x = conversa([f])[0]; if (!q.test(x.texto) || (itens && !igual(x.j?.itens, itens))) falhas.push([`agenda: ${f}`, `${x.texto} [${x.j?.itens}]`]) }
+  for (const f of NAO_E_AGENDA) { const x = conversa([f])[0]; if (/vence hoje|nada marcado|^(?:Terça|Quarta|Esta semana|Amanhã)|^Nada do chefe/.test(x.texto)) falhas.push([`não é agenda: ${f}`, x.texto]) }
+  { const x = conversa(['Qual a minha agenda hoje ?', 'e amanhã?', 'e terça?']), y = conversa(['marca uma reunião com a Ana', 'qual a minha agenda terça?']), k = conversa(['marca uma reunião com a Ana', 'amanhã']), w = conversa(['O que o chefe me mandou'], { vida: { ...vida, itens: itens.map((i) => (i.id === 'oficio' ? { ...i, criador: 'gov', criador_assinatura: 'Prefeito - José' } : i)) } })
+    if (!/nada marcado amanhã/.test(x[1].texto) || !/^Terça, 29/.test(x[2].texto)) falhas.push(['agenda que continua', x.map((r) => r.texto).join(' / ')]); if (!/^Terça, 29/.test(y[1].texto)) falhas.push(['agenda no meio de um pedido', y[1].texto]); if (k[1].titulo !== 'Nova reunião') falhas.push(['amanhã responde a pergunta', k[1].texto]); if (!/^O chefe mandou 1/.test(w[0].texto) || !igual(w[0].j.itens, ['oficio'])) falhas.push(['o que o chefe mandou', w[0].texto]) }
+  // pergunta que ele não sabe nunca vira comando, nem com a seguinte (dono 27/12 12h15)
+  for (const l of [['O que o vereador falou do canal ?', 'Quem me trouxe convite da festa?', 'Quem me enviou comando ?'], ['qual a cor do prédio?', 'quando chove?', 'quem ganhou o jogo?']]) { const x = conversa(l); if (x.some((r) => r.titulo || /É uma reunião, um comando/.test(r.texto)) || x[0].texto === x[1].texto) falhas.push([`pergunta virou comando: ${l.join(' / ')}`, x.map((r) => r.texto).join(' / ')]) }
+  { const com = { vida: { ...vida, itens: itens.map((i) => (i.id === 'frota' ? { ...i, plano: { pid: 'p1', programa: 'a', inicio: 0 }, descricao: 'Meta: Renovar a frota\nPrograma: a' } : i)) } }, x = conversa(['Em quais metas eu fui marcado?'], com)[0], y = conversa(['em que metas me colocaram'])[0]
+    if (!/^Você está em 1 projeto de 1 meta\.\nRenovar a frota/.test(x.texto) || !igual(x.j.itens, ['frota']) || !/^Nenhum projeto de meta/.test(y.texto)) falhas.push(['metas com a pessoa', `${x.texto} / ${y.texto}`]) }
+  // o período sozinho continua o assunto; sem assunto antes, segue sendo prazo (dono 27/12 12h18)
+  { const x = conversa(['O que está atrasado pra mim fazer hj', 'E amanhã?', 'Essa semana', 'e o mês que vem?', 'segunda'])
+    if (!/^Nada atrasado/.test(x[0].texto) || !/nada marcado amanhã/.test(x[1].texto) || !/^Esta semana: /.test(x[2].texto) || !/^No mês que vem: /.test(x[3].texto) || !/^Segunda, 28/.test(x[4].texto)) falhas.push(['período que continua o assunto', x.map((r) => r.texto).join(' / ')]) }
+  // o nome no fim que não está na lista: monta o comando e diz quem não achou (dono 27/12 12h21)
+  { const x = conversa(['me ajuda', 'Fazer urgente plano de contenção da encosta da favela da grota do arroz, Paula Soares.'])[1]
+    if (x.titulo !== 'Novo comando' || x.v.nivel !== 'urgente' || !/^Não achei Paula Soares/.test(x.j.duvida)) falhas.push(['nome no fim fora da lista', x.texto]) }
   const calma = conferirCalma({ base, entender, conversa }); falhas.push(...calma.falhas)
-  return { total: calma.total + Object.values(gravadas).reduce((n, l) => n + Object.keys(l).length, 0) + 2 + CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1, falhas }
+  const manual = conferirManual({ conversa, doManual, MANUAL }); falhas.push(...manual.falhas)
+  return { total: calma.total + manual.total + Object.values(gravadas).reduce((n, l) => n + Object.keys(l).length, 0) + 2 + CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1 + AGENDA.length + NAO_E_AGENDA.length + 9, falhas }
 })
 if (process.argv[1]?.endsWith('testar-agente.mjs')) {
   const g = process.argv.indexOf('--gravar')

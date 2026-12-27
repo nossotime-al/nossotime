@@ -160,7 +160,7 @@
    "1 vence na semana com você. [oficio]"
   ],
   "o que vence hoje?": [
-   "1 vence nesse dia com você. [oficio]"
+   "1 vence hoje com você. [oficio]"
   ],
   "qual o mais atrasado?": [
    "Mutirão de limpeza [mutirao]"
@@ -1007,7 +1007,7 @@
    "Editar | Consertar o telhado da escola | titulo=Consertar o telhado da escola; nivel=urgente"
   ],
   "o que tem pra amanhã?": [
-   "Nada marcado para esse dia."
+   "Você não tem nada marcado amanhã."
   ],
   "marca uma conversa com a Rita depois de amanhã às 14h": [
    "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-28T14:00; modo=presencial"
@@ -1034,7 +1034,7 @@
    "Convidar | Merenda escolar | pessoas=marcos"
   ],
   "essa semana tá puxada?": [
-   "1 prazo vence. [oficio]"
+   "Esta semana: 1 prazo e 1 lembrete. [oficio]"
   ],
   "aprova tudo": [
    "Aprovar novo prazo | Consertar o telhado da escola | "
@@ -1259,7 +1259,7 @@
    "Mensagem | Mensagem no chat | pessoa=rita; texto=Bom dia"
   ],
   "amanhã tem o quê?": [
-   "Nada marcado para esse dia."
+   "Você não tem nada marcado amanhã."
   ],
   "refaz a cobrança do Carlos": [
    "Cobrança | Mutirão de limpeza | texto=Preciso da posição de \"Mutirão de limpeza\" hoje."
@@ -1562,6 +1562,40 @@
   ],
   "você errou de novo": [
    "Desculpe se entendi errado. O que você q"
+  ],
+  "Essa semana|Fazer urgente plano de contenção da encosta da favela da grota do arroz, Ana Souza.": [
+   "Esta semana: 1 prazo e 1 lembrete. [oficio]",
+   "Comando | Novo comando | titulo=Fazer plano de contenção da encosta da favela da grota do arroz; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=urgente"
+  ],
+  "Fazer urgente plano de contenção da encosta da favela da grota do arroz, Paula Soares.": [
+   "Comando | Novo comando | titulo=Fazer plano de contenção da encosta da favela da grota do arroz; prazo=2026-12-28T18:00; nivel=urgente"
+  ],
+  "fazer o plano de contenção da encosta, Ana Souza": [
+   "Comando | Novo comando | titulo=Fazer o plano de contenção da encosta; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "Consertar o telhado da creche até sexta, Carlos": [
+   "Comando | Novo comando | titulo=Consertar o telhado da creche; pessoas=carlos; responsavel=carlos; prazo=2027-01-01T18:00; nivel=normal"
+  ],
+  "Consertar o telhado da creche, Carlos, até sexta": [
+   "Comando | Novo comando | titulo=Consertar o telhado da creche; pessoas=carlos; responsavel=carlos; prazo=2027-01-01T18:00; nivel=normal"
+  ],
+  "limpar o canal amanhã Marcos Dias": [
+   "Comando | Novo comando | titulo=Limpar o canal; pessoas=marcos; responsavel=marcos; prazo=2026-12-27T18:00; nivel=normal"
+  ],
+  "Levantar o estoque, Ana e Carlos": [
+   "Comando | Novo comando | titulo=Levantar o estoque; pessoas=ana,carlos; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "Plano de contenção da encosta urgente, Carlos Lima": [
+   "Comando | Novo comando | titulo=Fazer plano de contenção da encosta; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=urgente"
+  ],
+  "visitar a escola, a creche e o posto, Rita": [
+   "Comando | Novo comando | titulo=Visitar a escola, a creche e o posto; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "consertar a escola do bairro, Ponta Verde": [
+   "Comando | Novo comando | titulo=Consertar a escola do bairro, Ponta Verde; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "fazer urgente o plano de contenção da encosta": [
+   "Comando | Novo comando | titulo=Fazer o plano de contenção da encosta; prazo=2026-12-28T18:00; nivel=urgente"
   ]
  },
  "servidor": {
