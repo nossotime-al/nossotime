@@ -3415,6 +3415,8 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Reunião: o link curto acha a reunião só nas secretarias da pessoa, antes de escolher a secretaria',
     /export async function orgaoDaReuniao\(l: OrgaoNT\[\], id: string\)/.test(ac) && /instituicoes\/\$\{o\.inst\}\/orgaos\/\$\{o\.org\}\/reunioes\/\$\{id\}\/quando/.test(ac)
     && /await orgaoDaReuniao\(l, reuniaoDoLinkCurto\(location\.search, location\.hash\)\)\n\s+if \(!vivo\) return\n[\s\S]{0,400}escolherOrgao\(l\)/.test(app))
+}
+
 // Dono 27/12 18h10: o que vai dentro do anel cabe nele em qualquer aparelho, sem poluição (palavra proporcional, título em 2 linhas, 1 linha embaixo)
 {
   const css = ler('src/telas/fone/orbita.css')
