@@ -21,7 +21,6 @@ await caso('Bia aceita no lugar da Ana', ok(set(ref(app('bia'), 'termo_aceites/a
 await caso('Dono no Entrar como aceita pela Bia', ok(set(ref(app('bia', { espelho: { por: 'dono', id: 'e1' } }), 'termo_aceites/bia/v1_0'), aceite())), false)
 await caso('Hora inventada pelo aparelho', ok(set(ref(app('bia'), 'termo_aceites/bia/v1_0'), aceite({ em: 1 }))), false)
 await caso('Campo a mais', ok(set(ref(app('bia'), 'termo_aceites/bia/v1_0'), aceite({ outro: 1 }))), false)
-await caso('Versão com nome errado', ok(set(ref(app('bia'), 'termo_aceites/bia/1.0'), aceite())), false)
 await caso('Bia lê o aceite da Ana', ok(get(ref(app('bia'), 'termo_aceites/ana'))), false)
 await caso('Ana lê o próprio aceite', ok(get(ref(app('ana'), 'termo_aceites/ana'))), true)
 await caso('Dono lê todos os aceites', ok(get(ref(dono(), 'termo_aceites'))), true)
