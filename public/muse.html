@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nosso Time no Muse · Nosso Time</title><link rel="icon" href="favicon.svg">
+<style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:760px;margin:0 auto;padding:32px 20px 60px;color:#1b2433;line-height:1.6}h1{color:#1B3A8C;font-size:1.7rem}h2{color:#1B3A8C;font-size:1.15rem;margin-top:28px}.marca{font-weight:800;font-size:1.4rem;color:#1B3A8C}.marca span{font-weight:300}.marca i{color:#D9A637;font-style:normal}small{color:#667}</style>
+</head><body><div class="marca"><span>nosso</span>time<i>.</i></div>
+<h1>Nosso Time no Muse</h1>
+<p>Pergunte e peça ao Muse, da Meta, o que você faria no Nosso Time. Ele só vê e cria o que o seu cargo já permite.</p>
+<h2>Como ligar</h2>
+<ol><li>No Muse, abra Configurações, depois Conectores, e procure Nosso Time.</li><li>Toque em Conectar e entre com o seu login do Nosso Time.</li><li>Toque em Autorizar.</li></ol>
+<h2>O que pedir</h2>
+<ul><li>O que está atrasado no Nosso Time?</li><li>Quais reuniões eu tenho esta semana?</li><li>Peça para a Beatriz enviar o boletim da dengue até sexta.</li><li>Me lembre de revisar o orçamento na segunda.</li></ul>
+<h2>Como desligar</h2>
+<p>Em <a href="./#muse">nossotime.site/#muse</a> ou nos Conectores do Muse.</p>
+<p><a href="privacidade.html">Política de privacidade</a> · <a href="termos.html">Termos de uso</a></p>
+<hr>
+<div lang="en"><h1>Connector documentation</h1>
+<p>Nosso Time is a work management system for Brazilian city and state governments: assignments with deadlines, meetings and reminders. This connector lets a signed-in user read and create their own work from Muse. Tool names and results are in Brazilian Portuguese.</p>
+<h2>Connection</h2>
+<ul><li>Endpoint: <code style="overflow-wrap:anywhere">https://conectormuse-974918910584.us-central1.run.app/mcp</code>, our own server on Google Cloud Run.</li><li>Transport: MCP over Streamable HTTP, stateless, JSON responses.</li>
+<li>Sign-in: OAuth 2.1 authorization code with PKCE (S256) and dynamic client registration. Public client, no secret. Scope: <code>usar</code>.</li>
+<li>Access tokens last 1 hour. Refresh tokens last 60 days and rotate on every use.</li></ul>
+<h2>Tools</h2>
+<ul><li><b>Read:</b> <code>meu_resumo</code> (today's counts), <code>listar_comandos</code> and <code>ver_comando</code> (assignments), <code>listar_reunioes</code> and <code>ver_reuniao</code> (meetings and minutes), <code>listar_lembretes</code> (reminders), <code>procurar_pessoas</code> (colleagues the user may assign), <code>como_funciona</code> (help texts).</li>
+<li><b>Read, returns a link:</b> <code>preparar</code> opens a prefilled form in Nosso Time. The user sends it there.</li>
+<li><b>Draft:</b> <code>montar</code> returns a preview and a single-use code. It stores only that draft, for 10 minutes, and changes no work data.</li>
+<li><b>Sensitive write:</b> <code>enviar</code> creates the previewed item and notifies the people in it. It needs the code from <code>montar</code> and should ask the user every time.</li></ul>
+<p>There are no tools to delete, close, charge or pay.</p>
+<h2>Access and limits</h2>
+<ul><li>An active Nosso Time account, issued by the user's government organization, is required. There is no public sign-up and no payment.</li>
+<li>Every read and write runs under the user's own permissions. Staff-level users can read and get a prefilled form, but only managers and their offices can use <code>procurar_pessoas</code>, <code>montar</code> and <code>enviar</code>.</li>
+<li>40 calls per minute per connection, 6 sends per minute. Errors come back as tool results with a plain message.</li></ul>
+<h2>Disconnecting</h2>
+<p>The user can disconnect in Muse or at <a href="./#muse">nossotime.site/#muse</a>. Changing the password or deactivating the account also ends the connection.</p></div>
+</body></html>
