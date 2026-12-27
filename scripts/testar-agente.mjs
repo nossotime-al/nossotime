@@ -1,7 +1,7 @@
 // Frases do dia a dia no agente de regras (dono 27/12): o que ele tem de entender sozinho, o que tem de passar para o Muse, e o que não pode errar.
 // Pessoas e cartões inventados; não toca no banco nem na internet. Rodar: node scripts/testar-agente.mjs (as travas também rodam).
 import { readFileSync, writeFileSync } from 'node:fs'
-import { acoes, ajustarFicha, entender, naoEntendi, voltaAoAssunto } from './agente-carregar.mjs'
+import { acoes, ajustarFicha, entender, naoEntendi, sobreQuem, voltaAoAssunto } from './agente-carregar.mjs'
 
 const D = 864e5, H = 3600e3
 /** sábado, 26/12/2026, 10h em Maceió */
@@ -145,7 +145,7 @@ export function conversa(falas, mais = {}) {
     if (!aberta && !pendente && voltaAoAssunto(f) && deixada) { ficha = deixada; deixada = undefined; return sai('Certo, vamos terminar isso. Confira:') }
     const m = aberta && ajustarFicha(f, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), AGORA, { titulo: aberta.titulo }), poe = (x) => { ficha = { ...aberta, campos: aberta.campos.map((c) => ({ ...c, valor: x.v[c.k] ?? c.valor })) } }
     if (m) { poe(m); return sai(m.pergunta ?? (m.mudou ? `Mudei ${m.mudou}. Confira:` : 'É esse mesmo. Confira:')) }
-    const c = { ...c0, pendente, anterior, ultimos, comFicha: Boolean(aberta), daFicha: aberta?.acao }, r = entender(f, c) ?? entender(f, { ...c, sozinho: true }) ?? (aberta ? null : naoEntendi(c, false, perdido, f))
+    const c = { ...c0, pendente, anterior, ultimos, comFicha: Boolean(aberta), daFicha: aberta?.acao }, r = entender(f, c) ?? entender(f, { ...c, sozinho: true }) ?? (aberta ? null : sobreQuem(f, c) ?? naoEntendi(c, false, perdido, f))
     if (!r) { const x = ajustarFicha(f, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), AGORA, { resto: true }); if (x) { poe(x); return sai(x.pergunta) } ficha = aberta; return sai('Não entendi essa parte. O formulário continua aqui') }
     perdido = /^(?:Não entendi\. |Ainda não entendi)/.test(r.j.resposta ?? '') ? perdido + 1 : 0
     deixada = aberta || undefined; pendente = r.pendente; if (pendente) anterior = pendente; else if (r.j.formato !== 'resposta') anterior = undefined

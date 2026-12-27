@@ -12,7 +12,7 @@ const h = registerHooks({
   },
   load(u, c, n) { return u.startsWith('file:') && u.endsWith('.ts') ? { format: 'module', shortCircuit: true, source: stripTypeScriptTypes(readFileSync(fileURLToPath(u), 'utf8')) } : n(u, c) },
 })
-export const { entender, ajustarFicha, naoEntendi, voltaAoAssunto } = await import(new URL('../src/lib/agente/regras.ts', import.meta.url))
+export const { entender, ajustarFicha, naoEntendi, sobreQuem, voltaAoAssunto } = await import(new URL('../src/lib/agente/regras.ts', import.meta.url))
 export const modelo = await import(new URL('../src/lib/modelo.ts', import.meta.url))
 export const acoes = await import(new URL('../src/lib/acoesTimi.ts', import.meta.url))
 export const gestao = await import(new URL('../src/lib/agente/dados.ts', import.meta.url))

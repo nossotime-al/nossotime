@@ -999,6 +999,273 @@
    "Férias | Férias e substituto | ",
    "Férias | Férias e substituto | de=2027-01-05; ate=2027-01-20",
    "Férias | Férias e substituto | de=2027-01-05; ate=2027-01-20; pessoa=ana"
+  ],
+  "Marcos, compra tinta branca até segunda": [
+   "Comando | Novo comando | titulo=Comprar tinta branca; pessoas=marcos; responsavel=marcos; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "pede urgência no telhado": [
+   "Editar | Consertar o telhado da escola | titulo=Consertar o telhado da escola; nivel=urgente"
+  ],
+  "o que tem pra amanhã?": [
+   "Nada marcado para esse dia."
+  ],
+  "marca uma conversa com a Rita depois de amanhã às 14h": [
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-28T14:00"
+  ],
+  "qual a situação do Carlos?": [
+   "Achei 2 com esse nome: [mutirao,creche]"
+  ],
+  "manda o Carlos parar o mutirão": [
+   "Comando | Novo comando | titulo=Parar o mutirão; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "preciso do ofício pronto hoje": [
+   "Não dá para fazer isso agora. [oficio]"
+  ],
+  "me lembra da audiência dia 14 às 9h": [
+   "Lembrete | Novo lembrete | titulo=Audiência, às 09:00; dia=2027-01-14; nivel=normal"
+  ],
+  "avisa o Marcos que a reunião mudou": [
+   "Mensagem | Mensagem no chat | pessoa=marcos; texto=A reunião mudou"
+  ],
+  "quantos estão atrasados?": [
+   "2 atrasados que você mandou. [mutirao,telhado]"
+  ],
+  "põe o Marcos na reunião da merenda": [
+   "Convidar | Merenda escolar | pessoas=marcos"
+  ],
+  "essa semana tá puxada?": [
+   "1 prazo vence. [oficio]"
+  ],
+  "aprova tudo": [
+   "Aprovar novo prazo | Consertar o telhado da escola | "
+  ],
+  "Rita, quantos pratos faltam?": [
+   "Mensagem | Mensagem no chat | pessoa=rita; texto=Quantos pratos faltam?"
+  ],
+  "faz um comando pra equipe toda preencher o ponto": [
+   "Comando | Novo comando | titulo=Preencher o ponto; pessoas=ana,carlos,marcos,rita,joaos,joaop; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "quem não respondeu?": [
+   "Ainda sem ciência: Carlos, Marcos e Ana. [mutirao,telhado,vacina,creche]"
+  ],
+  "muda o responsável do mutirão para o Marcos": [
+   "Passar para outra pessoa | Mutirão de limpeza | pessoa=marcos"
+  ],
+  "o Marcos entregou o telhado?": [
+   "Está com Marcos Dias. [telhado]"
+  ],
+  "cancela o lembrete": [
+   "Lembrete | Ligar para o Conselho | "
+  ],
+  "marca reunião semana que vem com o Carlos": [
+   "Para que dia e hora?"
+  ],
+  "comanda a Ana ir no posto": [
+   "Comando | Novo comando | titulo=Ir no posto; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "deixa a vacina como normal": [
+   "Editar | Levantar o estoque de vacinas | titulo=Levantar o estoque de vacinas; nivel=normal"
+  ],
+  "bota pra tocar uma música": [
+   "Isso eu ainda não faço. Eu cuido dos seu"
+  ],
+  "a creche tá andando?": [
+   "Está com Carlos Lima. [creche]"
+  ],
+  "quero cobrar todo mundo": [
+   "Cobrança | 2 cartões | texto=Preciso da posição deste comando hoje."
+  ],
+  "Ana, veja com a farmácia o preço das seringas até terça": [
+   "Comando | Novo comando | titulo=Ver com a farmácia o preço das seringas; pessoas=ana; responsavel=ana; prazo=2026-12-29T18:00; nivel=normal"
+  ],
+  "quem cuida da vacina?": [
+   "Está com Ana Souza. Prazo: 29/12/2026, 1 [vacina]"
+  ],
+  "marca com a Ana e o Carlos dia 7 às 16h na secretaria": [
+   "Reunião | Nova reunião | titulo=Reunião com Ana e Carlos; pessoas=ana,carlos; prazo=2027-01-07T16:00; local=Secretaria"
+  ],
+  "o que eu preciso decidir?": [
+   "Esperando você: 1 pedido de mais prazo e [telhado,orcam]"
+  ],
+  "me lembra de ligar pra minha mãe domingo": [
+   "Lembrete | Novo lembrete | titulo=Ligar pra minha mãe; dia=2026-12-27; nivel=normal"
+  ],
+  "passa um comando pro Marcos: limpar o depósito": [
+   "Comando | Novo comando | titulo=Limpar o depósito; pessoas=marcos; responsavel=marcos; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "cobra o telhado com urgência": [
+   "Cobrança | Consertar o telhado da escola | texto=É urgente"
+  ],
+  "muda o prazo do mutirão para dia 3 de janeiro": [
+   "Novo prazo | Mutirão de limpeza | prazo=2027-01-03T18:00"
+  ],
+  "estou esperando o Carlos terminar o mutirão": [
+   "Está com Carlos Lima. [mutirao]"
+  ],
+  "a reunião da merenda foi confirmada?": [
+   "Quem chamou: Paulo Mendes. [merenda]"
+  ],
+  "marcar reunião de equipe segunda 8h": [
+   "Reunião | Nova reunião | titulo=Reunião da equipe; pessoas=ana,carlos,marcos,rita,joaos,joaop; prazo=2026-12-28T08:00"
+  ],
+  "Rita, bom trabalho hoje": [
+   "Mensagem | Mensagem no chat | pessoa=rita; texto=Bom trabalho hoje"
+  ],
+  "tem algo atrasado com o Marcos?": [
+   "Com Marcos: 1 atrasado. [telhado]"
+  ],
+  "fecha o mutirão, já foi feito": [
+   "Concluir | Mutirão de limpeza | texto=Já foi feito"
+  ],
+  "manda um lembrete pra Ana levar os papéis amanhã": [
+   "Comando | Novo comando | titulo=Levar os papéis; pessoas=ana; responsavel=ana; prazo=2026-12-27T18:00; nivel=normal"
+  ],
+  "quantos dias faltam para o ofício?": [
+   "Prazo: 26/12/2026, 14:00, faltam 4 h. [oficio]"
+  ],
+  "dispensa a reunião de orçamento": [
+   "Recusar reunião | Orçamento 2027 | "
+  ],
+  "o Marcos pode ajudar no mutirão?": [
+   "Comando | Novo comando | titulo=Ajudar no mutirão; pessoas=marcos; responsavel=marcos; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "coloca pra dia 2 o ofício": [
+   "Novo prazo | Responder ao ofício do Ministério Público | prazo=2027-01-02T18:00"
+  ],
+  "o que venceu ontem?": [
+   "2 atrasados que você mandou. [mutirao,telhado]"
+  ],
+  "diga ao Carlos para me ligar": [
+   "Mensagem | Mensagem no chat | pessoa=carlos; texto=Me ligue, por favor."
+  ],
+  "abre o mutirão": [
+   "Está com Carlos Lima. [mutirao]"
+  ],
+  "como está o time?": [
+   "6 em aberto, 2 atrasados. [mutirao,telhado]"
+  ],
+  "apaga a reunião da merenda": [
+   "Cancelar reunião | Merenda escolar | "
+  ],
+  "Lembrar de votar amanhã": [
+   "Lembrete | Novo lembrete | titulo=Votar; dia=2026-12-27; nivel=normal"
+  ],
+  "lembrar de pagar o condomínio dia 5": [
+   "Lembrete | Novo lembrete | titulo=Pagar o condomínio; dia=2027-01-05; nivel=normal"
+  ],
+  "Carlos, me manda as fotos da obra hoje": [
+   "Comando | Novo comando | titulo=Enviar as fotos da obra; pessoas=carlos; responsavel=carlos; prazo=2026-12-26T18:00; nivel=normal"
+  ],
+  "quero ver a Ana na quinta às 10": [
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-31T10:00"
+  ],
+  "tem reunião hoje?": [
+   "Você não tem reunião hoje."
+  ],
+  "aumenta a urgência da creche": [
+   "Editar | Reforma da creche Ana Maria | titulo=Reforma da creche Ana Maria; nivel=urgente"
+  ],
+  "o mutirão atrasou por quê?": [
+   "Está com Carlos Lima. [mutirao]"
+  ],
+  "quem eu tenho que cobrar?": [
+   "2 atrasados que você mandou. [mutirao,telhado]"
+  ],
+  "me lembra de assinar a folha na segunda de manhã": [
+   "Lembrete | Novo lembrete | titulo=Assinar a folha, às 09:00; dia=2026-12-28; nivel=normal"
+  ],
+  "pede pro Marcos e pra Rita conferirem a merenda até dia 8": [
+   "Comando | Novo comando | titulo=Conferir a merenda; pessoas=marcos,rita; responsavel=marcos; prazo=2027-01-08T18:00; nivel=normal"
+  ],
+  "a Ana aceitou o comando?": [
+   "Ana ainda não deu ciência em 1 cartão. [vacina]"
+  ],
+  "desiste da creche": [
+   "Encerrar sem resolver | Reforma da creche Ana Maria | "
+  ],
+  "manda aviso pro Carlos que o prazo acabou": [
+   "Mensagem | Mensagem no chat | pessoa=carlos; texto=O prazo acabou"
+  ],
+  "marca com todo mundo sexta às 9h no auditório sobre metas": [
+   "Reunião | Nova reunião | titulo=Metas; pessoas=ana,carlos,marcos,rita,joaos,joaop; prazo=2027-01-01T09:00; local=Auditório"
+  ],
+  "troca a Rita pelo Marcos na frota": [
+   "Passar para outra pessoa | Revisar a frota | pessoa=marcos"
+  ],
+  "qual comando vence primeiro?": [
+   "Responder ao ofício do Ministério Públic [oficio]"
+  ],
+  "fiz a frota": [
+   "Concluir | Revisar a frota | "
+  ],
+  "Rita, lista das escolas sem merendeira até amanhã 12h": [
+   "Comando | Novo comando | titulo=Enviar lista das escolas sem merendeira; pessoas=rita; responsavel=rita; prazo=2026-12-27T12:00; nivel=normal"
+  ],
+  "quando foi que mandei o mutirão?": [
+   "Mutirão de limpeza: criado por você em 1 [mutirao]"
+  ],
+  "cobra só o Carlos": [
+   "Cobrança | Mutirão de limpeza | texto=Preciso da posição de \"Mutirão de limpeza\" hoje."
+  ],
+  "quero saber se a Ana está trabalhando": [
+   "Ana está online agora."
+  ],
+  "marca o Carlos pra uma visita na obra terça 8h": [
+   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2026-12-29T08:00"
+  ],
+  "o ofício já saiu?": [
+   "Está com Paulo Mendes. [oficio]"
+  ],
+  "tô precisando falar com o Marcos urgente": [
+   "Mensagem | Mensagem no chat | pessoa=marcos"
+  ],
+  "não esquece da reunião com o prefeito dia 9": [
+   "Lembrete | Novo lembrete | titulo=Reunião com o prefeito; dia=2027-01-09; nivel=normal"
+  ],
+  "o Carlos tá enrolando no mutirão": [
+   "Não entendi tudo. É sobre \"Mutirão de li [mutirao]"
+  ],
+  "pode encerrar a vacina": [
+   "Encerrar sem resolver | Levantar o estoque de vacinas | "
+  ],
+  "quero que a Ana e o Carlos resolvam o problema da água hoje": [
+   "Comando | Novo comando | titulo=Resolver o problema da água; pessoas=ana,carlos; responsavel=ana; prazo=2026-12-26T18:00; nivel=normal"
+  ],
+  "quem mandou a frota?": [
+   "Quem mandou foi Rita Alves, em 17/12/202 [frota]"
+  ],
+  "joga o telhado pra semana que vem": [
+   "Novo prazo | Consertar o telhado da escola | prazo=2027-01-01T18:00"
+  ],
+  "a Rita vai na reunião?": [
+   "Não entendi tudo. É sobre Rita? Posso ma"
+  ],
+  "deixa a creche pra lá": [
+   "Encerrar sem resolver | Reforma da creche Ana Maria | "
+  ],
+  "qual o endereço da creche?": [
+   "Não entendi tudo. É sobre \"Reforma da cr [creche]"
+  ],
+  "fala pra todo mundo que amanhã é feriado": [
+   "Para todos de uma vez, use os Avisos, no"
+  ],
+  "comando novo: pintar o muro, Carlos, dia 12": [
+   "Comando | Novo comando | titulo=Pintar o muro; pessoas=carlos; responsavel=carlos; prazo=2027-01-12T18:00; nivel=normal"
+  ],
+  "vê aí quem tá online": [
+   "Online agora: Ana e Rita."
+  ],
+  "manda bom dia pra Rita": [
+   "Mensagem | Mensagem no chat | pessoa=rita; texto=Bom dia"
+  ],
+  "amanhã tem o quê?": [
+   "Nada marcado para esse dia."
+  ],
+  "refaz a cobrança do Carlos": [
+   "Cobrança | Mutirão de limpeza | texto=Preciso da posição de \"Mutirão de limpeza\" hoje."
+  ],
+  "bota lembrete de reunião às 15h": [
+   "Lembrete | Novo lembrete | titulo=Reunião, às 15:00; dia=2026-12-26; nivel=normal"
   ]
  },
  "servidor": {

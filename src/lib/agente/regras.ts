@@ -115,6 +115,13 @@ function perguntasSoltas(t: string, b: string, c: Contexto): Entendido | null {
   if (/^(?:nao consigo|cade o botao|nao acho|nao encontro|onde (?:esta|fica) o botao)\b/.test(b)) return diz('Me diga o que você quer fazer que eu preparo por aqui. Por exemplo: "manda mensagem para" e o nome.')
   // "Rita, quantos pratos faltam?": a pergunta é para ela
   const pv = lerPessoas(t, gente(c)).achadas[0]; if (pv?.trecho[0] === 0 && /^\s*,/.test(t.slice(pv.trecho[1])) && /\?\s*$/.test(t)) return { j: acao('mensagem', { pessoas: [pv.m.id], descricao: maiuscula(t.slice(pv.trecho[1]).replace(/^[\s,]+/, '')), resposta: 'É uma mensagem? Confira:' }) }
+  if (/^(?:o )?que (?:eu )?(?:preciso|tenho que|tenho para|devo|falta) (?:decidir|aprovar|responder|autorizar)\b|^(?:o )?que (?:esta )?esper(?:a|ando) (?:por )?mim\b/.test(b)) {
+    const pz = abertos.filter((i) => i.pedido_prazo && papelNo(i, uid) === 'mandou'), cv = v.reunioes.filter((r) => r.status !== 'encerrada' && r.quando > agora && r.participantes?.[uid]?.status === 'convidado'), l = [pz.length ? n1(pz.length, 'pedido de mais prazo', 'pedidos de mais prazo') : '', cv.length ? n1(cv.length, 'convite de reunião', 'convites de reunião') : ''].filter(Boolean)
+    return diz(l.length ? `Esperando você: ${lista(l)}.` : 'Nada esperando a sua decisão.', [...pz.map((i) => i.id), ...cv.map((r) => r.id)])
+  }
+  if (/\bvenc\w* (?:primeiro|antes|logo)\b|\bproxim[oa] (?:a vencer|vencimento|prazo)\b/.test(b)) { const i = abertos.find((x) => !atrasado(x, agora) && papelNo(x, uid) !== 'da equipe'); return diz(i ? `${i.titulo}\n${umCartao(i, 'quando vence', uid, agora)}` : 'Nada com prazo pela frente.', i ? [i.id] : []) }
+  const qm = /^quando (?:foi que )?(?:eu )?(?:mandei|criei|pedi|enviei|abri|recebi|chegou)\s+/.exec(b); if (qm) { const l = peloAssunto(v.itens, t.slice(qm[0].length), (i) => i.titulo); if (l.length === 1) return diz(`${l[0].titulo}: criado por ${l[0].criador === uid ? 'você' : primeiro(l[0].criador_nome)} em ${quando(l[0].criado_em)}.`, [l[0].id]) }
+  if (/^como (?:esta|ta|anda|vai) (?:o |a |meu |minha )?(?:time|equipe|turma|pessoal|secretaria)[\s?!.]*$/.test(b)) { const at = abertos.filter((i) => atrasado(i, agora)); return diz(abertos.length ? `${situacoes(abertos, agora)}.` : 'Nada em aberto.', at.map((i) => i.id)) }
   if (/^(?:repete|repita|repetir|nao entendi|como assim|o que|que|hein|e agora|e ai|explica melhor)[\s?!.]*$/.test(b)) return diz(c.anterior?.pergunta ?? `Me diga para quem é, o que fazer e até quando. ${c.cria ? 'Por exemplo: "Ana, levantar o estoque até sexta".' : 'Por exemplo: "O que eu tenho para hoje?"'}`)
   // "já liguei para o Conselho": era um lembrete
   const ja = /^(?:eu )?ja [a-z]+(?:ei|i|iz)\s+/.exec(b); if (ja) { const l = peloAssunto(v.abertos.filter((x) => !x.resolvido_em), t.slice(ja[0].length), (x) => x.titulo); if (l.length === 1) return { j: acao('lembrete_feito', { itens: [l[0].id], resposta: 'Confira:' }) } }
@@ -170,6 +177,16 @@ function soONome(t: string, b: string, c: Contexto): Entendido | null {
   const ps = palavras(b); if (!ps.length || ps.length > 5 || /^(?:por que|porque)\b/.test(b)) return null
   const l = peloAssunto(c.vida.itens, t, (i) => i.titulo), a = l.filter((i) => !fechado(i)), x = a.length ? a : l
   return !x.length ? null : x.length === 1 ? diz(umCartao(x[0], 'como', c.vida.eu.id, c.agora ?? Date.now()), [x[0].id]) : diz(`Achei ${x.length} com esse nome:`, x.map((i) => i.id))
+}
+/** Não entendeu o pedido inteiro, mas achou o cartão ou a pessoa: mostra e diz o que dá para fazer, em vez de "Não entendi". */
+export function sobreQuem(dito: string, c: Contexto): Entendido | null {
+  if (c.pendente || c.comFicha) return null
+  const t = arruma(dito), v = c.vida, agora = c.agora ?? Date.now(), p = lerPessoas(t, gente(c)), sem = semTrechos(t, p.achadas.map((x) => x.trecho))
+  const l = v.itens.filter((i) => !fechado(i) && palavras(base(sem)).some((w) => w.length > 4 && palavras(base(i.titulo)).includes(w)))
+  if (l.length && l.length <= 3) return diz(l.length === 1 ? `Não entendi tudo. É sobre "${l[0].titulo}"?\n${umCartao(l[0], 'como', v.eu.id, agora)}\nPosso cobrar, mudar o prazo, comentar ou concluir. É só dizer.` : 'Não entendi tudo. É sobre qual destes, e o que eu faço?', l.map((i) => i.id))
+  const q = p.achadas.length === 1 ? p.achadas[0].m : null; if (!q) return null
+  const dela = v.itens.filter((i) => !fechado(i) && estaCom(i, q.id)).sort(porPrazo)
+  return diz(`Não entendi tudo. É sobre ${primeiro(q.nome)}? ${c.cria ? 'Posso mandar uma mensagem, criar um comando, marcar uma reunião ou cobrar.' : 'Posso mandar uma mensagem.'} É só dizer.`, dela.slice(0, 5).map((i) => i.id))
 }
 /** Ninguém entendeu e a IA da Meta está desligada: diz isso e mostra como pedir. */
 export function naoEntendi(c: Pick<Contexto, 'cria' | 'pendente'>, comArquivo = false, vezes = 0, dito = ''): Entendido {
@@ -604,8 +621,10 @@ function criarReuniao(t: string, b: string, c: Contexto, agora: number): Entendi
   if (m.index === 0 && /^(?:reuniao|encontro)/.test(m[0]) && !/^\w+ (?:com|sobre|para|pra|dia|amanha|hoje|as)\b/.test(b)) return null
   if (!c.cria) return diz('Para marcar, toque em + Nova reunião.', [], 'reunioes')
   const d = lerData(t, agora, 9), u = lerUrgencia(t), ps = lerPessoas(t, gente(c), d.trechos); if (d.confuso) return null
+  // "na secretaria" é o lugar, não quem é da Secretaria de Educação
+  ps.achadas = ps.achadas.filter((p) => !(/^(?:na|no|em)$/.test(p.antes) && /^(?:secretaria|gabinete|escola|prefeitura|palacio|posto|unidade|hospital|sala)\b/.test(b.slice(p.trecho[0]))))
   // "com todo mundo": todos da equipe, para a pessoa conferir e tirar quem quiser
-  const tm = /\bcom (?:todo mundo|todos|(?:toda )?a equipe(?: toda| inteira)?|o time(?: todo)?)\b/.exec(b)
+  const tm = /\b(?:com (?:todo mundo|todos|(?:toda )?a equipe(?: toda| inteira)?|o time(?: todo)?)|(?:de|da) equipe)\b/.exec(b)
   if (tm && !ps.achadas.length) { const l = c.vida.membros.filter((x) => x.ativo && x.id !== c.vida.eu.id); if (l.length && l.length <= 30) ps.achadas.push(...l.map((x) => ({ m: x as Gente, trecho: [tm.index, tm.index + tm[0].length] as Trecho, antes: 'com' }))) }
   if (ps.duvida) return qualPessoa(ps.duvida, t)
   const link = /https:\/\/\S+/.exec(t), tr: Trecho[] = [...d.trechos, ...u.trechos, ...ps.achadas.map((p) => p.trecho)]
@@ -645,7 +664,7 @@ function criarComando(t: string, b: string, c: Contexto, agora: number, texto0: 
   // quem recebe: no começo, ou depois de para/com. "o relatório da Ana" não manda para a Ana
   const comPara = ps.achadas.some((p) => p.trecho[0] === 0 || ['para', 'pra', 'pro', 'ao'].includes(p.antes))
   let naoAchei = false
-  const recebe = ps.achadas.filter((p, k) => p.trecho[0] === 0 || /^\W*$/.test(corpo.slice(0, p.trecho[0])) || ['para', 'pra', 'pro', 'ao', 'aos', 'responsavel'].includes(p.antes) || (p.antes === 'com' && (!comPara || Boolean(mon) || formato !== 'simples')) || (k > 0 && ['e', ',', 'mais'].includes(p.antes) && corpo.slice(ps.achadas[k - 1].trecho[1], p.trecho[0]).trim().length <= 8))
+  const recebe = ps.achadas.filter((p, k) => p.trecho[0] === 0 || /^\W*$/.test(corpo.slice(0, p.trecho[0])) || (Boolean(intro) && /[,:]\s*(?:[oa] )?$/.test(corpo.slice(0, p.trecho[0])) && /^\s*(?:,|$)/.test(corpo.slice(p.trecho[1]))) || ['para', 'pra', 'pro', 'ao', 'aos', 'responsavel'].includes(p.antes) || (p.antes === 'com' && (!comPara || Boolean(mon) || formato !== 'simples')) || (k > 0 && ['e', ',', 'mais'].includes(p.antes) && corpo.slice(ps.achadas[k - 1].trecho[1], p.trecho[0]).trim().length <= 8))
   // "um comando pra equipe toda preencher o ponto"
   const te = /\b(?:para|pra|com|a) (?:(?:toda )?a? ?(?:equipe|turma)(?: toda| inteira)?|todo mundo|todos(?: da equipe)?|o time(?: todo)?)\b/.exec(br); if (te && !recebe.length && intro) { const l = c.possiveis.filter((x) => c.vida.membros.some((m) => m.id === x.id && m.ativo)); if (l.length && l.length <= 30) recebe.push(...l.map((x) => ({ m: x, trecho: [te.index, te.index + te[0].length] as Trecho, antes: 'para' }))) }
   // "quero um relatório da Ana sobre vacinas": quem faz é a Ana
@@ -656,7 +675,7 @@ function criarComando(t: string, b: string, c: Contexto, agora: number, texto0: 
     // "Ana, levantar o estoque": pessoa no começo e um verbo depois
     if (!recebe.length || corpo.slice(0, recebe[0].trecho[0]).replace(/\W/g, '').replace(/^(?:para|pra)$/i, '')) return null
     const u0 = recebe.filter((p, k) => k === 0 || corpo.slice(recebe[k - 1].trecho[1], p.trecho[0]).trim().length <= 1 || /^\s*,?\s*e\s*$/.test(corpo.slice(recebe[k - 1].trecho[1], p.trecho[0]))).at(-1)!
-    const depois = base(corpo.slice(u0.trecho[1])).replace(/^[\s,:.-]+/, '').replace(/^(?:e para |e pra |para |pra |precisa |(?:voce |vc )?(?:pode |poderia |consegue )|tem que |deve |favor |por favor )+/, '').split(' ')[0]
+    const depois = base(corpo.slice(u0.trecho[1])).replace(/^[\s,:.-]+/, '').replace(/^(?:e para |e pra |para |pra |me (?!lig|cham|procur|respond)|precisa |(?:voce |vc )?(?:pode |poderia |consegue )|tem que |deve |favor |por favor )+/, '').split(' ')[0]
     if (!INFINITIVO.test(depois) && depois !== 'preciso' && !(ORDEM.has(depois)) && !(CONJ[depois] && /^\s*[,:]/.test(corpo.slice(u0.trecho[1])))) return null
   }
   if (d.confuso && !c.sozinho) return null
