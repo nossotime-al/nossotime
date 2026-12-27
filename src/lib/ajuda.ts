@@ -71,8 +71,6 @@ export const AJUDA: Record<string, string> = {
   // Comando por voz (ComandoVoz.tsx)
   'g3-cv-falar': 'Microfone: segure e fale, ou toque para começar e parar.\nEscrever: abre o formulário.\nAnexar e Foto: juntam arquivo ou foto.\nPronto: o Nosso Time monta para você conferir.',
   'g3-cv-enviar': 'Manda para as pessoas escolhidas. Só sai quando você toca aqui.',
-  // Chamada (Chamada.tsx)
-  'g3-ch-controles': 'Microfone e Câmera: ligam ou desligam.\nVirar: troca a câmera.\nMostrar tela: você escolhe o que mostrar.\nPedir tela: pede para ver a tela do cliente.\nEncerrar: desliga.',
   // Etapas (Etapas.tsx)
   // Palco (inicio/Palco.tsx)
   // Mais prazo (MaisPrazo.tsx)
