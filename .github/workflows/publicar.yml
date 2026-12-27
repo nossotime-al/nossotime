@@ -48,6 +48,8 @@ jobs:
       - name: Trava da senha de 6 dígitos nas ações importantes (dono 14/12)
         id: travas_senha
         run: node scripts/trava-senha.mjs
+      - name: Trava da janela das fotos, Padrão e layouts (dono 27/12)
+        run: node scripts/trava-janela-foto.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
