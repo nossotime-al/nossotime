@@ -1,7 +1,7 @@
 // Trava do termo de uso (dono 27/12 17h52: "cada alteração no app se atualiza tudo tbm").
 // Barra a publicação quando entra no código uma permissão do aparelho, um serviço de fora, um dado guardado, uma tela ou uma função
-// do servidor que o termo de uso ainda não conta. Também barra quando o texto do termo muda sem versão nova (a versão nova faz
-// todo mundo aceitar de novo), quando o termo fala em "IA" e, nos apps que guardam cópia, quando a cópia ficou para trás.
+// do servidor que o termo de uso ainda não conta. Também barra quando o texto do termo muda sem versão nova (quem
+// aceitou uma vez não aceita de novo: dono 27/12 18h05), quando o termo fala em "IA" e, nos apps que guardam cópia, quando a cópia ficou para trás.
 //
 // O mesmo arquivo roda nos três apps; o que muda de um para o outro fica em termo-cobertura.json, na raiz de cada um.
 // Uso: node scripts/trava-termo.mjs            (confere; sai com erro se algo faltar)
@@ -9,7 +9,7 @@
 //
 // O que fazer quando ela barrar:
 //  1. Conte no termo (src/termo/termo.json, no nossotime) o que entrou: a função, o dado, a permissão ou o serviço.
-//  2. Suba "versao" no termo (1.0 → 1.1). Todos vão aceitar de novo.
+//  2. Suba "versao" no termo (1.0 → 1.1). Ninguém aceita de novo.
 //  3. Ponha o item novo em termo-cobertura.json, dizendo em qual parte do termo ele está.
 //  4. Rode com --registrar e, nos outros dois apps, copie src/termo/ do nossotime.
 import { createHash } from 'node:crypto'
@@ -39,7 +39,7 @@ const textoSecao = (id) => (id === 'regras' ? termo.regras.join(' ') : (secoes.f
 const tudo = JSON.stringify(termo)
 if (/\bIA\b|\bI\.A\.|intelig[eê]ncia artificial/i.test(tudo)) falha('O termo fala em "IA". O dono não quer: diga "análise automática do Nosso Time".')
 if (impressao(termoTxt) !== cob.termo_hash) {
-  if (termo.versao === cob.termo_versao) falha(`O texto do termo mudou e a versão continua ${termo.versao}. Suba a versão em src/termo/termo.json (todos aceitam de novo) e rode com --registrar.`)
+  if (termo.versao === cob.termo_versao) falha(`O texto do termo mudou e a versão continua ${termo.versao}. Suba a versão em src/termo/termo.json e rode com --registrar.`)
   else falha(`Termo na versão ${termo.versao}, mas ${COB} está na ${cob.termo_versao}. Rode: node scripts/trava-termo.mjs --registrar`)
 }
 for (const [k, p] of Object.entries(termo.permissoes)) if (!p.nome || !p.para || !p.quando || !Array.isArray(p.apps)) falha(`Permissão "${k}" sem nome, para quê, quando ou apps no termo.`)
@@ -63,6 +63,33 @@ if (cob.espelho_fecha) {
   const r = ler(cob.espelho_fecha.banco), st = ler(cob.espelho_fecha.arquivos)
   for (const k of cob.espelho_fecha.nos) { const m = new RegExp(`"${k}": \\{[^]*?"\\.read": "([^"]*)"`).exec(r); if (!m || !m[1].includes('auth.token.espelho == null')) falha(`O termo diz que no Entrar como ${k} fica fechado, mas a regra do banco deixa ler.`) }
   if (!/chats\/\{par\}\/\{arquivo\}[^}]*allow get:[^;]*espelho/.test(st)) falha('O termo diz que no Entrar como os anexos do chat ficam fechados, mas a regra dos arquivos deixa abrir.')
+}
+
+/* 1d. quem aceitou uma vez nunca mais vê o pedido (dono 27/12 18h05), nem por causa de internet lenta */
+{
+  // o app de verdade, com um banco de mentira: se ele tentar mostrar o termo, a tela (que aqui não existe) dá erro
+  const mod = await import(join(RAIZ, 'src/termo/termo-app.ts'))
+  const guarda = new Map(), antes = { fetch: globalThis.fetch, ls: Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), loc: Object.getOwnPropertyDescriptor(globalThis, 'location') }
+  globalThis.fetch = async () => { throw new Error('sem internet') }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => guarda.get(k) ?? null, setItem: (k, x) => guarda.set(k, x), removeItem: (k) => guarda.delete(k) } })
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: { search: '', hash: '' } })
+  const pede = async (banco, local) => {
+    guarda.clear(); if (local) guarda.set('termo-aceito-u', local)
+    let mostrou = false
+    Object.defineProperty(globalThis, 'document', { configurable: true, get() { mostrou = true; throw new Error('tela') } })
+    try { await mod.exigirAceite({ app: cob.app, uid: 'u', espelho: false, sair() {}, gravar: async () => {}, ler: async () => { if (banco === 'falhou') throw new Error('prazo'); return banco } }) } catch { /* mostrou a tela */ }
+    delete globalThis.document
+    return mostrou
+  }
+  const ac = (...l) => Object.fromEntries(l.map((x) => ['v' + x.replace('.', '_'), { versao: x, app: cob.app, aparelho: 'celular', leu_tudo: true }]))
+  const velha = '0.9'
+  for (const [nome, banco, local, espera] of [
+    ['quem nunca aceitou', null, null, true], ['quem aceitou uma versão antiga', ac(velha), null, false],
+    ['quem aceitou a versão atual', ac(velha, termo.versao), null, false], ['quem já aceitou, com a internet lenta', 'falhou', velha, false],
+    ['aparelho novo sem conseguir ler', 'falhou', null, true],
+  ]) if (await pede(banco, local) !== espera) falha(`Aceite do termo: ${nome} ${espera ? 'deveria ver o pedido e não viu' : 'viu o pedido de novo sem precisar'} (src/termo/termo-app.ts).`)
+  globalThis.fetch = antes.fetch
+  for (const [k, d] of [['localStorage', antes.ls], ['location', antes.loc]]) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]
 }
 
 /* 2. o código */

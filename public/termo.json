@@ -1,5 +1,5 @@
 {
-  "versao": "1.2",
+  "versao": "1.3",
   "data": "2026-12-27",
   "empresa": {
     "nome": "Nosso Time",
@@ -20,7 +20,7 @@
     "Não tire print nem copie o que está na tela. O app esconde a tela quando percebe a tentativa. Para mostrar um problema, use Mostrar esta tela ao suporte.",
     "O sistema só pede câmera, microfone, localização, notificações ou a sua tela quando você toca no botão que precisa deles, e explica antes para que serve.",
     "As análises automáticas do Nosso Time são sugestões. Confira antes de usar. A decisão é sempre de uma pessoa.",
-    "Quando o termo mudar, o app mostra a nova versão e pede o seu aceite de novo."
+    "Ao aceitar, você aceita também as mudanças que o termo tiver nas atualizações do app. O texto atual fica sempre no menu."
   ],
   "termo": [
     {
@@ -122,7 +122,7 @@
       "id": "mudancas",
       "titulo": "Mudanças neste termo",
       "blocos": [
-        "Toda vez que uma função, um dado guardado ou uma permissão do aparelho entra ou muda nos aplicativos, este termo é atualizado antes de a mudança ir para o ar, e ganha um número de versão novo. Quando a versão muda, o aplicativo mostra o termo de novo e pede o seu aceite antes de continuar.",
+        "Toda vez que uma função, um dado guardado ou uma permissão do aparelho entra ou muda nos aplicativos, este termo é atualizado antes de a mudança ir para o ar, e ganha um número de versão novo. Ao aceitar o termo uma vez, você aceita também as mudanças feitas nas atualizações, e o aplicativo não pede o aceite de novo. O texto atual, com a versão e a data, fica sempre no menu, em Termo de uso e privacidade.",
         "Cada aceite fica guardado com a versão, a data, a hora, o aplicativo e o tipo de aparelho.",
         "Vale a lei brasileira. Quando houver contrato com o órgão, o contrato prevalece sobre este termo no que for diferente."
       ]
@@ -200,7 +200,7 @@
         "- **GitHub**: guarda e entrega os arquivos dos aplicativos (as telas). Como qualquer site, recebe o endereço de rede de quem abre o aplicativo.",
         "- **Supabase**: só no Time ADM, quando a equipe do Nosso Time traz os dados do sistema antigo de vistorias da Saúde. Recebe o login desse sistema antigo, que não é guardado.",
         "- **Outros**: Google Fonts (letras do aplicativo), YouTube (vídeo posto num cartão do painel), BrasilAPI e Minha Receita (dados públicos de empresas no pente-fino).",
-        "- **Outros órgãos**: pela central de conexões, o Nosso Time só entrega números e nomes de unidades, nunca dados pessoais.",
+        "- **Outros órgãos**: pela central de conexões, o Nosso Time só entrega números e nomes de unidades, nunca dados pessoais. O que outro órgão manda para o Nosso Time fica guardado para o gabinete e a equipe do Nosso Time, e uma tabela curta aparece na página do painel escolhida no Time ADM, também para os chefes da secretaria marcada. Dessa tabela o sistema tira as colunas que identificam pessoas e esconde CPF e e-mail; um nome escrito no meio de um texto pode aparecer. Cada busca troca a anterior, e a tabela some quando a conexão é apagada.",
         "Alguns desses serviços guardam os dados em servidores fora do Brasil, principalmente nos Estados Unidos, com as garantias de proteção que a lei exige."
       ]
     },
@@ -421,6 +421,15 @@
       "exemplos": [
         "Quem é responsável pelos meus dados?",
         "Qual a base legal?"
+      ]
+    },
+    {
+      "se": "(?:aceit\\w+|pedi\\w*|ped\\w+|mostr\\w+|volt\\w+|aparec\\w+).*(?:termo|regras).*(?:de novo|outra vez|novamente|toda hora|sempre)|(?:termo|regras).*(?:volt\\w+|aparec\\w+|ped\\w+).*(?:de novo|outra vez|novamente|toda hora|sempre)|(?:de novo|outra vez|novamente).*aceit\\w+.*(?:termo|regras)",
+      "resposta": "O app pede o aceite uma vez só. Depois disso, as mudanças do termo nas atualizações já valem, e o texto atual fica no menu, em Termo de uso e privacidade. Se o pedido apareceu de novo, confira se o app está atualizado e avise o suporte.",
+      "abrir": "termo",
+      "exemplos": [
+        "Por que tenho que aceitar o termo de novo?",
+        "Por que as regras estão aparecendo de novo?"
       ]
     },
     {
