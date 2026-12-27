@@ -7,8 +7,8 @@ import { ehMinhaSala, portaDaSala, SALA_VALE, salasQueVejo, type SalaAoVivo } fr
 
 type Estado = { salas: SalaAoVivo[]; /** a sala em que a pessoa é esperada agora */ minha?: SalaAoVivo; porta: string }
 let atual: Estado = { salas: [], porta: '' }
-const ouvem = new Set<() => void>()
-export const useSalas = () => useSyncExternalStore((f) => { ouvem.add(f); return () => { ouvem.delete(f) } }, () => atual)
+const ouvintes = new Set<() => void>()
+export const useSalas = () => useSyncExternalStore((f) => { ouvintes.add(f); return () => { ouvintes.delete(f) } }, () => atual)
 
 export const SEM_SECS: { org: string; nome: string }[] = []
 /** outras: as secretarias que esta pessoa também vê (Prefeito, Governador, vices e gabinetes deles). */
@@ -28,7 +28,7 @@ export function useOuvirSalas(eu: Membro, reunioes: Reuniao[], nomeOrg: string, 
   const salas = useMemo(() => salasQueVejo([...reunioes.map((r) => ({ r, org: ORG, org_nome: nomeOrg })), ...Object.values(deFora).flat()], eu, agora), [reunioes, deFora, eu, agora, nomeOrg])
   useEffect(() => {
     const minha = salas.find((s) => ehMinhaSala(s.r, eu.id))
-    atual = { salas, minha, porta: minha ? portaDaSala(minha, ORG) : '#video' }; ouvem.forEach((f) => f())
+    atual = { salas, minha, porta: minha ? portaDaSala(minha, ORG) : '#video' }; ouvintes.forEach((f) => f())
   }, [salas, eu.id])
   return { salas, /** todas as secretarias já responderam */ chegou: fora.every((s) => s.org in deFora) }
 }
