@@ -3278,5 +3278,8 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   trava('Sala de vídeo: sair, fechar a página ou trocar de tela desliga a câmera e o microfone', /'pagehide'/.test(tv) && /removeEventListener\('pagehide', f\); limpar\(\)/.test(tv) && /await soltar\(\); await conf\?\.leave/.test(jt) && /if \(!vivo\(\)\) \{ await soltar\(\)/.test(jt))
 }
 
+// 27/12: uma trava passou a precisar do React e barrou a publicação das regras e das funções, porque só o site instalava as bibliotecas
+trava('Publicação: todo robô que roda as travas instala as bibliotecas do app antes', (await import('node:fs')).readdirSync(raiz + '.github/workflows').every((f) => ler('.github/workflows/' + f).split(/\n  [\w-]+:\n/).every((job) => { const t = job.search(/node scripts\/travas\.mjs/); return t < 0 || job.slice(0, t).includes('npm ci') })))
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
