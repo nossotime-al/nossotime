@@ -487,6 +487,9 @@
   "Acima da média AISP : · média no ano": "isento:não é botão principal",
   "sem mortes no ano": "isento:não é botão principal"
  },
+ "src/telas/DadosRecebidos.tsx": {
+  "Mostrar mais": "isento:mostrar mais"
+ },
  "src/telas/DadosTela.tsx": {
   "classe:ed-d": "isento:cartão de lista: abre aquele dado",
   "sem-texto": "isento:item de lista ou chip coberto pelo ? da fileira",
