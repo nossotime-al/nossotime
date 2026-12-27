@@ -6,11 +6,14 @@
  *    "Cortar" desliga na hora. Toda leitura fica contada em conexoes_registro/{id}/{dia}. Dados pessoais nunca saem.
  *  - ENTRADA: o Time ADM guarda a chave que um órgão deu ao Nosso Time (conexoes_segredos, ninguém lê pelo app)
  *    e o servidor busca os dados sozinho de tempos em tempos (conexoesBuscar, chamada pela rotina de hora em hora).
+ *    Dono 27/12: uma entrada vale para vários clientes, e cada cliente diz em qual página do painel o dado entra (destinos).
+ *    A resposta inteira fica em .../conexoes/{id} (só o Time ADM e o Gabinete leem). O quadro da página, sem dado pessoal,
+ *    vai para .../dados_recebidos/{cliente}/{id} (contas em conexoes-paginas.js). API pública, sem chave, também vale.
  *    Se o sistema deles recusar, o dono recebe aviso no WhatsApp e a conexão fica vermelha.
  *
  * Funções HTTP (São Paulo, para os sistemas do governo que só abrem do Brasil):
  *  - conexoesAdm    (crachá do Time ADM): criar, cortar, reativar, renovar, permissoes, novaChave, apagar,
- *                   guardarEntrada, trocarChaveEntrada, buscar, mudarEntrada.
+ *                   guardarEntrada, trocarChaveEntrada, buscar, mudarEntrada, paginas.
  *  - apiNossoTime   (pública, só com chave): GET ?dado=plano&cliente=semed-maceio. Sem dado: o que a chave pode ver.
  *  - conexoesBuscar (privada, só a conta do robô): busca as entradas que já estão na hora.
  * Banco: conexoes (dono e equipe leem; só o servidor grava), conexoes_registro e conexoes_eventos (idem),
@@ -22,6 +25,7 @@ const crypto = require('crypto')
 const dns = require('dns')
 const net = require('net')
 const https = require('https')
+const { NOVA, PAGINAS, paginasDe, temLugar, enderecoDe, montarQuadro, paraBanco } = require('./conexoes-paginas')
 
 const DONO = 'bene.jr84@gmail.com'
 const ORIGENS = ['https://timeadm.site', 'https://www.timeadm.site']
@@ -30,7 +34,9 @@ const NOME_TIPO = { plano: 'Plano da gestão', comandos: 'Comandos e prazos', vi
 const DIAS = [30, 90, 365]
 const LIMITES = [300, 500, 2000, 10000]
 const A_CADA = [1, 2, 6, 24]
-const CABECALHOS = ['Authorization', 'X-API-Key', 'apikey', 'chave-api-dados']
+const SEM_CHAVE = 'nenhum' // API pública (dono 27/12)
+const CABECALHOS = ['Authorization', 'X-API-Key', 'apikey', 'chave-api-dados', SEM_CHAVE]
+const MAX_DESTINOS = 40 // clientes por entrada
 const MAX_ITENS = 2000
 const MAX_RESPOSTA = 5 * 1024 * 1024 // 5 MB lidos do sistema deles
 const MAX_GUARDADO = 2 * 1024 * 1024 // 2 MB guardados no banco por conexão
@@ -217,6 +223,8 @@ async function apagar(db, u, id) {
   const velha = (await db.ref(`conexoes_privado/${id}/impressao`).get()).val()
   const mud = { [`conexoes/${id}`]: null, [`conexoes_privado/${id}`]: null, [`conexoes_segredos/${id}`]: null, [`conexoes_registro/${id}`]: null }
   if (velha) mud[`conexoes_chaves/${velha}`] = null
+  // apagou a entrada: o quadro sai das páginas e a resposta guardada também
+  if (c.sentido === 'entra') Object.assign(mud, tirarDe(id, Object.values(destinosDe(c)), []))
   await db.ref().update(mud)
   await evento(db, id, `Apagada por ${quem(u)}`)
   return { ok: true }
@@ -229,66 +237,157 @@ async function clienteDe(db, cid) {
   if (!c) throw erro(400, 'Esse cliente não existe mais.')
   return { ...c, id: cid }
 }
+/** Para onde vai: { cliente: { pagina, titulo, nome, inst } }. Entrada de antes de 27/12 tem um cliente só e nenhuma página. */
+function destinosDe(c) {
+  if (c.destinos) return Object.fromEntries(Object.entries(c.destinos).map(([cid, d]) => [cid, { ...d, cliente: cid }]))
+  return c.cliente ? { [c.cliente]: { cliente: c.cliente, nome: c.cliente_nome || '', pagina: '', inst: '' } } : {}
+}
+/** Confere cliente por cliente: existe, e a página escolhida é uma das que o painel dele tem (ou uma página nova). */
+async function conferirDestinos(db, p, traz) {
+  const l = Object.entries(p && typeof p === 'object' ? p : {})
+  if (!l.length) throw erro(400, 'Escolha pelo menos um cliente para receber o dado.')
+  if (l.length > MAX_DESTINOS) throw erro(400, `Escolha até ${MAX_DESTINOS} clientes por conexão.`)
+  const limpo = {}
+  for (const [cid, d] of l) {
+    const cli = await clienteDe(db, cid)
+    const pagina = String((d && d.pagina) || '')
+    if (!pagina) throw erro(400, `Escolha a página do painel de ${txt(cli.nome, 80)}.`)
+    if (pagina !== NOVA && !paginasDe(cli).includes(pagina)) throw erro(400, `O painel de ${txt(cli.nome, 80)} não tem essa página.`)
+    limpo[cid] = { pagina, nome: txt(cli.nome, 80), inst: instituicaoDe(cli), ...(pagina === NOVA ? { titulo: txt(d.titulo, 60) || txt(traz, 60) || 'Dados recebidos' } : {}) }
+  }
+  return limpo
+}
+/** O que sai do banco quando clientes deixam de receber (a resposta inteira só sai se ninguém mais da instituição recebe). */
+function tirarDe(id, saem, ficam) {
+  const m = {}
+  for (const d of saem) {
+    if (!d.inst) continue
+    m[`instituicoes_extensoes/${d.inst}/dados_recebidos/${d.cliente}/${id}`] = null
+    if (!ficam.some((x) => x.inst === d.inst)) m[`instituicoes_extensoes/${d.inst}/conexoes/${id}`] = null
+  }
+  return m
+}
+/** O primeiro cliente continua em cliente e cliente_nome (a tela de antes lê daí). */
+const primeiro = (destinos) => { const [cid, d] = Object.entries(destinos)[0]; return { cliente: cid, cliente_nome: d.nome } }
+/** Endereço com {ibge} ou {uf}: é conferido com um lugar de exemplo e guardado como foi escrito. */
+function conferirModelo(u) {
+  const x = String(u || '').trim()
+  if (temLugar(x)) return { host: conferirEndereco(enderecoDe(x, '2704302')).hostname, url: x }
+  const y = conferirEndereco(x)
+  return { host: y.hostname, url: y.href }
+}
+/** As páginas de cada cliente, para o Time ADM perguntar onde o dado entra. */
+async function paginas(db) {
+  const clientes = (await db.ref('timeadm/clientes').get()).val() || {}
+  return { paginas: PAGINAS.paginas.map(({ id, nome, assunto }) => ({ id, nome, assunto })), por_cliente: Object.fromEntries(Object.entries(clientes).map(([cid, c]) => [cid, paginasDe(c)])) }
+}
 async function guardarEntrada(db, u, b) {
   const orgao = txt(b.orgao, 80); const sub = txt(b.sub, 80); const traz = txt(b.traz, 80)
   if (orgao.length < 2) throw erro(400, 'Escreva o nome do órgão.')
-  const url = conferirEndereco(b.url)
+  const url = conferirModelo(b.url)
   const cab = CABECALHOS.includes(b.cabecalho) ? b.cabecalho : 'Authorization'
-  const chave = txt(b.chave, 2000)
-  if (!chave) throw erro(400, 'Cole a chave que o órgão te deu.')
+  const chave = cab === SEM_CHAVE ? '' : txt(b.chave, 2000)
+  if (!chave && cab !== SEM_CHAVE) throw erro(400, 'Cole a chave que o órgão te deu.')
   const aCada = Number(b.a_cada_h); if (!A_CADA.includes(aCada)) throw erro(400, 'Escolha de quanto em quanto tempo buscar.')
-  const cli = await clienteDe(db, b.cliente)
+  // o Time ADM de antes de 27/12 manda um cliente só, sem página
+  const destinos = b.destinos ? await conferirDestinos(db, b.destinos, traz) : null
+  const cli = destinos ? null : await clienteDe(db, b.cliente)
+  const dele = destinos ? { ...primeiro(destinos), destinos } : { cliente: cli.id, cliente_nome: txt(cli.nome, 80) }
   const id = db.ref('conexoes').push().key
   await db.ref().update({
-    [`conexoes/${id}`]: { sentido: 'entra', orgao, sub, traz: traz || 'Dados', estado: 'ativa', criado_em: Date.now(), criado_por: quem(u), host: url.hostname, cliente: cli.id, cliente_nome: txt(cli.nome, 80), a_cada_h: aCada, cabecalho: cab, proxima: 0 },
-    [`conexoes_segredos/${id}`]: { url: url.href, chave },
+    [`conexoes/${id}`]: { sentido: 'entra', orgao, sub, traz: traz || 'Dados', estado: 'ativa', criado_em: Date.now(), criado_por: quem(u), host: url.host, ...dele, a_cada_h: aCada, cabecalho: cab, proxima: 0 },
+    [`conexoes_segredos/${id}`]: { url: url.url, chave },
   })
-  await evento(db, id, `Chave do órgão guardada por ${quem(u)}`)
+  await evento(db, id, chave ? `Chave do órgão guardada por ${quem(u)}` : `Conexão sem chave criada por ${quem(u)}`)
   const r = await buscarEntrada(db, id, { manual: true })
   return { ok: true, id, ...r }
 }
 async function mudarEntrada(db, u, id, b) {
-  await lerConexao(db, id, 'entra')
-  const mud = {}; const seg = {}
-  if (b.url) { const x = conferirEndereco(b.url); seg.url = x.href; mud.host = x.hostname }
+  const c = await lerConexao(db, id, 'entra')
+  const mud = {}; const seg = {}; let tira = {}
+  if (b.url) { const x = conferirModelo(b.url); seg.url = x.url; mud.host = x.host }
   if (b.chave) seg.chave = txt(b.chave, 2000)
   if (b.cabecalho) { if (!CABECALHOS.includes(b.cabecalho)) throw erro(400, 'Forma de mandar a chave inválida.'); mud.cabecalho = b.cabecalho }
-  if (b.a_cada_h) { if (!A_CADA.includes(Number(b.a_cada_h))) throw erro(400, 'Intervalo inválido.'); mud.a_cada_h = Number(b.a_cada_h) }
-  if (b.cliente) { const cli = await clienteDe(db, b.cliente); mud.cliente = cli.id; mud.cliente_nome = txt(cli.nome, 80) }
+  if (b.a_cada_h) { if (!A_CADA.includes(Number(b.a_cada_h))) throw erro(400, 'Intervalo inválido.'); mud.a_cada_h = Number(b.a_cada_h); if (c.ultima_busca) mud.proxima = c.ultima_busca + mud.a_cada_h * 3600e3 }
+  if (b.destinos) {
+    const novos = await conferirDestinos(db, b.destinos, c.traz)
+    tira = tirarDe(id, Object.values(destinosDe(c)).filter((d) => !novos[d.cliente]), Object.values(novos))
+    Object.assign(mud, { destinos: novos }, primeiro(novos))
+  } else if (b.cliente) {
+    // tela antiga trocando o cliente: a escolha de páginas recomeça
+    const cli = await clienteDe(db, b.cliente); Object.assign(mud, { cliente: cli.id, cliente_nome: txt(cli.nome, 80), destinos: null })
+    tira = tirarDe(id, Object.values(destinosDe(c)), [])
+  }
   if (Object.keys(mud).length) await db.ref(`conexoes/${id}`).update(mud)
+  if (Object.keys(tira).length) await db.ref().update(tira)
   if (Object.keys(seg).length) await db.ref(`conexoes_segredos/${id}`).update(seg)
-  await evento(db, id, `${seg.chave ? 'Chave do órgão trocada' : 'Ajustes mudados'} por ${quem(u)}`)
-  return { ok: true, ...(seg.chave || seg.url ? await buscarEntrada(db, id, { manual: true }) : {}) }
+  await evento(db, id, `${seg.chave ? 'Chave do órgão trocada' : b.destinos ? 'Clientes e páginas mudados' : 'Ajustes mudados'} por ${quem(u)}`)
+  return { ok: true, ...(seg.chave || seg.url || b.destinos ? await buscarEntrada(db, id, { manual: true }) : {}) }
 }
-/** Busca agora uma entrada e guarda em instituicoes_extensoes/{inst}/conexoes/{id}. */
-async function buscarEntrada(db, id, { manual = false } = {}) {
+/** Uma ida ao sistema deles: a resposta já lida, ou o motivo escrito para gente. */
+async function buscarJson(url, c, chave) {
+  const semChave = c.cabecalho === SEM_CHAVE
+  const r = await buscarUrl(url, c.cabecalho || 'Authorization', semChave ? '' : chave)
+  if (r.status === 401 || r.status === 403) throw erro(r.status, semChave ? 'O sistema deles pede uma chave.' : 'O sistema deles recusou a chave.')
+  if (r.status === 429) throw erro(429, 'O sistema deles pediu para buscar com menos frequência.')
+  if (r.status < 200 || r.status >= 300) throw erro(502, `O sistema deles respondeu com erro ${r.status}.`)
+  try { return JSON.parse(r.corpo) } catch { throw erro(502, 'O sistema deles não mandou os dados no formato JSON.') }
+}
+const trazidos = (n) => `${n} ${n === 1 ? 'registro trazido' : 'registros trazidos'}`
+/** Busca agora uma entrada, guarda a resposta em cada instituição e o quadro na página de cada cliente. */
+async function buscarEntrada(db, id, { manual = false, buscar = buscarJson } = {}) {
   const c = await lerConexao(db, id, 'entra')
   if (c.estado !== 'ativa' && !manual) return { ok: false, pulou: true }
   const seg = (await db.ref(`conexoes_segredos/${id}`).get()).val()
   const agora = Date.now()
   const prox = agora + (c.a_cada_h || 6) * 3600e3
-  let ok = false; let msg = ''; let n = 0
-  try {
-    if (!seg || !seg.url) throw erro(400, 'Falta o endereço do sistema.')
-    const r = await buscarUrl(seg.url, c.cabecalho || 'Authorization', seg.chave)
-    if (r.status === 401 || r.status === 403) throw erro(r.status, 'O sistema deles recusou a chave.')
-    if (r.status === 429) throw erro(429, 'O sistema deles pediu para buscar com menos frequência.')
-    if (r.status < 200 || r.status >= 300) throw erro(502, `O sistema deles respondeu com erro ${r.status}.`)
-    let j
-    try { j = JSON.parse(r.corpo) } catch { throw erro(502, 'O sistema deles não mandou os dados no formato JSON.') }
-    n = contar(j)
-    const cli = await clienteDe(db, c.cliente)
-    const corpo = JSON.stringify(j)
-    const guardar = corpo.length <= MAX_GUARDADO ? j : null
-    await db.ref(`instituicoes_extensoes/${instituicaoDe(cli)}/conexoes/${id}`).set({ orgao: c.orgao, traz: c.traz || 'Dados', em: agora, registros: n, ...(guardar ? { dados: guardar } : { grande_demais: true }) })
-    ok = true; msg = `${n} ${n === 1 ? 'registro trazido' : 'registros trazidos'}`
-  } catch (e) {
-    msg = e.codigo ? e.message : 'Não deu para buscar agora.'
-    // o registro de erros só leva id e mensagem sem quebra de linha (alerta de log do GitHub, 22/12)
-    if (!e.codigo) console.error('conexoes busca falhou:', String(e.message).replace(/[\r\n]+/g, ' ').slice(0, 300))
+  // cada endereço é buscado uma vez só, mesmo que vários clientes recebam o mesmo dado
+  const idas = new Map()
+  const feitos = await Promise.all(Object.values(destinosDe(c)).map(async (d) => {
+    try {
+      if (!seg || !seg.url) throw erro(400, 'Falta o endereço do sistema.')
+      const cli = await clienteDe(db, d.cliente); const inst = instituicaoDe(cli)
+      const codigo = temLugar(seg.url) ? cli.ibge_codigo || ((await db.ref(`instituicoes_extensoes/${inst}/indicadores/lugar`).get()).val() || {}).codigo : ''
+      const url = enderecoDe(seg.url, codigo)
+      if (!url) throw erro(400, 'Falta o código IBGE no cadastro deste cliente.')
+      if (!idas.has(url)) idas.set(url, buscar(url, c, seg.chave))
+      const j = await idas.get(url)
+      return { ...d, inst, url, j, n: contar(j), ok: true }
+    } catch (e) {
+      // o registro de erros só leva id e mensagem sem quebra de linha (alerta de log do GitHub, 22/12)
+      if (!e.codigo) console.error('conexoes busca falhou:', String(e.message).replace(/[\r\n]+/g, ' ').slice(0, 300))
+      return { ...d, ok: false, motivo: e.codigo ? e.message : 'Não deu para buscar agora.' }
+    }
+  }))
+  // durante a busca a conexão pode ter sido apagada ou mudado de clientes: só grava para quem ainda recebe
+  const ja = (await db.ref(`conexoes/${id}`).get()).val()
+  if (!ja) return { ok: false, pulou: true, resultado: 'Essa conexão não existe mais.', registros: 0 }
+  const valem = destinosDe(ja); const m = {}; const guardadas = new Set()
+  for (const d of feitos) {
+    const v = valem[d.cliente]
+    if (!v) continue
+    if (ja.destinos) Object.assign(m, { [`conexoes/${id}/destinos/${d.cliente}/em`]: agora, [`conexoes/${id}/destinos/${d.cliente}/ok`]: d.ok, [`conexoes/${id}/destinos/${d.cliente}/resultado`]: d.ok ? trazidos(d.n) : d.motivo })
+    if (!d.ok) continue
+    const raiz = `instituicoes_extensoes/${d.inst}`; const base = { orgao: c.orgao, traz: c.traz || 'Dados', em: agora }
+    if (!guardadas.has(d.inst)) {
+      guardadas.add(d.inst)
+      const inteira = db.ref(`${raiz}/conexoes/${id}`); const cabe = JSON.stringify(d.j).length <= MAX_GUARDADO
+      // resposta que o banco não aceita (grupos dentro de grupos demais) fica sem a cópia inteira; o quadro da página segue
+      await inteira.set({ ...base, registros: d.n, ...(cabe ? { dados: paraBanco(d.j) } : { grande_demais: true }) }).catch(() => inteira.set({ ...base, registros: d.n, grande_demais: true }))
+    }
+    if (v.pagina) {
+      const q = montarQuadro(d.j)
+      m[`${raiz}/dados_recebidos/${d.cliente}/${id}`] = { ...base, a_cada_h: ja.a_cada_h || 6, pagina: v.pagina, ...(v.titulo ? { titulo: v.titulo } : {}), cliente_nome: v.nome, total: q.total, ...(q.colunas.length ? { colunas: q.colunas, linhas: q.linhas } : {}), ...(q.tirou ? { tirou: q.tirou } : {}) }
+    }
   }
+  const ruins = feitos.filter((d) => !d.ok); const ok = feitos.length > 0 && !ruins.length
+  const n = [...new Map(feitos.filter((d) => d.ok).map((d) => [d.url, d.n])).values()].reduce((a, b) => a + b, 0)
+  const msg = ok ? trazidos(n) : !feitos.length ? 'Escolha um cliente para receber o dado.'
+    : ruins.length === feitos.length && new Set(ruins.map((d) => d.motivo)).size === 1 ? ruins[0].motivo
+      : `Falhou em ${ruins.length} de ${feitos.length} clientes. ${ruins[0].nome || ruins[0].cliente}: ${ruins[0].motivo}`
+  if (Object.keys(m).length) await db.ref().update(m)
   const antes = c.busca_ok
-  await db.ref(`conexoes/${id}`).update({ ultima_busca: agora, busca_ok: ok, ultimo_resultado: msg, registros: ok ? n : (c.registros ?? 0), proxima: prox, ...(ok ? { erro_desde: null } : { erro_desde: c.erro_desde || agora }) })
+  await db.ref(`conexoes/${id}`).update({ ultima_busca: agora, busca_ok: ok, ultimo_resultado: msg, registros: feitos.some((d) => d.ok) ? n : (c.registros ?? 0), proxima: prox, ...(ok ? { erro_desde: null } : { erro_desde: c.erro_desde || agora }) })
   await db.ref(`conexoes_registro/${id}/${diaDe(agora)}/buscas`).transaction((x) => {
     const v = x || { n: 0, erros: 0 }
     return { n: v.n + 1, erros: v.erros + (ok ? 0 : 1), primeiro: v.primeiro || agora, ultimo: agora, ultimo_resultado: msg }
@@ -447,6 +546,7 @@ async function adm(req, res) {
       case 'apagar': return res.json(await apagar(db, u, b.id))
       case 'guardarEntrada': return res.json(await guardarEntrada(db, u, b))
       case 'mudarEntrada': return res.json(await mudarEntrada(db, u, b.id, b))
+      case 'paginas': return res.json(await paginas(db))
       case 'buscar': return res.json(await buscarEntrada(db, b.id, { manual: true }))
       default: return res.status(400).json({ erro: 'Pedido inválido.' })
     }
@@ -464,4 +564,4 @@ functions.http('conexoesAdm', adm)
 functions.http('apiNossoTime', api)
 functions.http('conexoesBuscar', buscarHttp)
 
-module.exports = { ipPrivado, conferirEndereco, chaveValida, novaChave, impressao, diaDe, contar, instituicaoDe, itemPublico, pctItem, MAPAS, TIPOS, buscarTodas, buscarEntrada }
+module.exports = { ipPrivado, conferirEndereco, chaveValida, novaChave, impressao, diaDe, contar, instituicaoDe, itemPublico, pctItem, MAPAS, TIPOS, buscarTodas, buscarEntrada, guardarEntrada, mudarEntrada, apagar, paginas }

@@ -960,6 +960,13 @@ const instituicoesExtensoes = {
     consumo_ia: { '.read': dono, '.write': dono },
     // Central de conexões (dono 22/12): dados que outro sistema mandou pela chave guardada no Time ADM. Só o servidor grava.
     conexoes: { '.read': ou(gabInst, dono), '.write': false },
+    // Dono 27/12: o quadro do dado recebido, na página escolhida no Time ADM, já sem dado pessoal. Cada secretaria lê só o que foi
+    // marcado para ela (os chefes e o gabinete dela, não o Servidor); o Gabinete do Prefeito ou Governador lê todos.
+    dados_recebidos: {
+      '.read': ou(gabInst, dono),
+      '.write': false,
+      $org: { '.read': e(logado, `${membroDe('$org')}.child('ativo').val() === true`, `${membroDe('$org')}.child('tipo').val() !== 'setor'`) },
+    },
     // B3-20: análises da IA dos Dados públicos (só o servidor grava). Tudo junto ("todas") só o Gabinete/dono lê;
     // a análise de uma área (educacao, saude...) qualquer membro logado lê (os chefes daquela secretaria).
     analises_ia: {
