@@ -3125,7 +3125,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   const css = ['completa.css', 'resto.css', 'sala-do-timi.css', 'timi.css', 'ensino.css'].map((f) => limpo('src/telas/fone/' + f)), tudo = css.join('\n'), comp = semComentario(ler('src/telas/fone/Completa.tsx'))
   const app = semComentario(ler('src/App.tsx')), aj = semComentario(ler('src/telas/Ajustes.tsx')), ef = semComentario(ler('src/lib/estiloFone.ts'))
   // cada regra solta destes arquivos só existe dentro do celular
-  const topo = css.flatMap((t) => { let n = 0; const l = []; for (const p of t.split(/(?<=[{}])/)) { if (p.includes('{')) { const sel = p.replace('{', '').trim(); if (n === 0 || (n === 1 && l.at(-1)?.startsWith('@media'))) l.push(sel); n++ } else if (p.includes('}')) n-- } return l })
+  const topo = css.flatMap((t) => { let n = 0; const l = []; for (const p of t.split(/(?<=[{}])/)) { if (p.includes('{')) { const sel = p.replaceAll('{', '').trim(); if (n === 0 || (n === 1 && l.at(-1)?.startsWith('@media'))) l.push(sel); n++ } else if (p.includes('}')) n-- } return l })
   trava('Celular completo: nada do celular chega na tela grande', topo.length >= 3 && topo.every((x) => x.startsWith('@') || x === 'to' || x.split(/,(?![^(]*\))/).every((y) => /^html:root\[data-fone=orbita\]|^(html\[data-tema-banco=claro\] )?\.marca-nt\b/.test(y.trim())))
     && /noCelularAgora && !espelho && !eu\.visita && <><PrimeiroUso/.test(app))
   trava('Celular completo: deitado continua celular, com a mesma tela de em pé', /if \(telaDeCelular\(\)\) return 'celular'/.test(ler('src/lib/bloqueio.ts')) && /pointer: coarse/.test(ler('src/lib/layoutInicio.ts')))
