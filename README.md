@@ -13,6 +13,10 @@ Fase 2 do ecossistema Nosso Time (Manual v17.2 TRAVADA): gestão estratégica, d
 - **Chat privado 1 a 1**, quem está online, alertas no aparelho (botão Ativar Alertas), painel premium no computador.
 - **3 modelos de layout**, escolhidos em Configurações (Modelo 1 é o padrão).
 
+## O Timi sabe tudo do app
+
+Toda atualização que cria, muda de nome ou tira uma função muda também o manual do Timi, no mesmo PR: `src/lib/agente/manual.ts` (o que é e como se usa) e, se for tela nova, a rota em `scripts/testar-manual.mjs`. As travas reprovam tela, item do menu, opção de Configurações ou botão ensinado que o Timi não saiba explicar.
+
 ## Firebase
 Usa o mesmo projeto do Time em Campo (`timeoperacao-eb6d2`). Os dados do Nosso Time ficam em
 `instituicoes/{instituição}/orgaos/{órgão}/…`; o Time em Campo continua em `orgaos/…`.
