@@ -344,17 +344,20 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
       setFalas((l) => [...l.map((x) => (x === dela && ouvido?.transcricao ? { ...x, texto: disse } : x)), { de: 'timi', texto, montou: true }]); setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nVocê respondeu: ${texto}`.slice(-3500))
     }
     if (volta) { reabre(volta, 'Certo, vamos terminar isso. Confira:'); return }
-    const semAnexo = !corpo.fotos.length && !corpo.documentos.length, muda = aberta && semAnexo ? ajustarFicha(disse, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor]))) : null
-    if (aberta && muda) { reabre({ ...aberta, aviso: /as pessoas/.test(muda.mudou) ? undefined : aberta.aviso, campos: aberta.campos.map((c) => ({ ...c, valor: muda.v[c.k] ?? c.valor })) }, `Mudei ${muda.mudou}. Confira:`); return }
+    const semAnexo = !corpo.fotos.length && !corpo.documentos.length, muda = aberta && semAnexo ? ajustarFicha(disse, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), undefined, { titulo: aberta.titulo }) : null
+    if (aberta && muda) { reabre({ ...aberta, aviso: /as pessoas/.test(muda.mudou) ? undefined : aberta.aviso, campos: aberta.campos.map((c) => ({ ...c, valor: muda.v[c.k] ?? c.valor })) }, muda.pergunta ?? (muda.mudou ? `Mudei ${muda.mudou}. Confira:` : 'É esse mesmo. Confira:')); return }
     // os avisos que ele acabou de contar esperam resposta: "aceito" é sobre eles
     const contou: Fala[] = []; for (const f of [...falas].reverse()) { if (f.de !== 'timi' || !f.aviso) break; contou.push(f) }
     let perdido = 0; for (const f of [...falas].reverse()) { if (f.de !== 'timi') continue; if (!/^(?:Não entendi\. |Ainda não entendi)/.test(f.texto)) break; perdido++ }
-    const com: Contexto = { aviso: contou.reverse().flatMap((f) => respostasDe(f.aviso!).map((r) => r.acao)), vida: v, possiveis, cria: timi!.cria, podeObra: nucleo, nomeTipo, cores: TEMAS, pode: (a, i) => podeFazer(a, i, age.eu, age.veTudo, age.adm), ultimos: [...falas].reverse().find((f) => f.de === 'timi' && f.itens?.length)?.itens ?? [], pendente, anterior: anterior.current, comFicha: tinhaFicha }
+    const com: Contexto = { aviso: contou.reverse().flatMap((f) => respostasDe(f.aviso!).map((r) => r.acao)), vida: v, possiveis, cria: timi!.cria, podeObra: nucleo, nomeTipo, cores: TEMAS, pode: (a, i) => podeFazer(a, i, age.eu, age.veTudo, age.adm), ultimos: [...falas].reverse().find((f) => f.de === 'timi' && f.itens?.length)?.itens ?? [], pendente, anterior: anterior.current, comFicha: tinhaFicha, daFicha: aberta ? aberta.acao : undefined }
     const comArquivo = corpo.fotos.length + corpo.documentos.length > 0
     let entendeu: Entendido | null = comArquivo ? null : entender(disse, com)
     const daMeta = entendeu ? null : await aoTimi({ texto: disse, audio: undefined }).catch(() => null)
     if (!entendeu && (!daMeta || daMeta.formato === 'desligado' || daMeta.formato === 'ouvi')) entendeu = entender(disse, { ...com, sozinho: true }) ?? (aberta && !comArquivo ? null : naoEntendi(com, comArquivo, perdido, disse))
-    if (!entendeu && aberta && (!daMeta || daMeta.formato === 'desligado' || daMeta.formato === 'ouvi')) { reabre(aberta, 'Não entendi essa parte. O formulário continua aqui: toque na linha que quer mudar.'); return }
+    if (!entendeu && aberta && (!daMeta || daMeta.formato === 'desligado' || daMeta.formato === 'ouvi')) {
+      const texto = semAnexo ? ajustarFicha(disse, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), undefined, { resto: true }) : null
+      if (texto) { reabre({ ...aberta, campos: aberta.campos.map((c) => ({ ...c, valor: texto.v[c.k] ?? c.valor })) }, texto.pergunta ?? 'Confira:'); return }
+      reabre(aberta, 'Não entendi essa parte. O formulário continua aqui: toque na linha que quer mudar.'); return }
     deixada.current = aberta || undefined
     const j = entendeu ? entendeu.j : (daMeta as Exclude<typeof daMeta, ParaOAgente | null>)
     setPendente(entendeu?.pendente)

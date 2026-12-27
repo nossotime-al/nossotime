@@ -29,7 +29,7 @@ const dataValida = (a: number, m: number, d: number) => { const x = new Date(Dat
 
 export type Data = { /** 0 = não disse */ quando: number; dia?: number; temDia: boolean; temHora: boolean; /** "semana que vem": serve de prazo, não de dia de reunião */ vaga: boolean; trechos: Trecho[]; confuso: boolean }
 const ANTES = '(?:\\b(?:com )?(?:prazo|vencimento|vence|vencendo)\\s*(?:e|:)?\\s*)?(?:\\b(?:ate|para|pra|pro|no|na|em|nesta|nessa|neste|nesse|esta|essa|este|esse|proximo|proxima|de|da|do|o|a|ao)\\s+){0,3}'
-const DEPOIS = '(?=\\s*(?:$|[,.;:!?)]|\\d|(?:as|a|de|pela|pelo|no|na|com|e|para|pra|pro|sobre|ate|em|que|ou|cedo|sem|meio|por|urgente|eu|tem|ta|esta)\\b))'
+const DEPOIS = '(?=\\s*(?:$|[,.;:!?)]|\\d|(?:as|a|ao|de|pela|pelo|no|na|com|e|para|pra|pro|sobre|ate|em|que|ou|cedo|sem|meio|por|urgente|eu|tem|ta|esta)\\b))'
 
 /** comDe: "a reunião de sexta" conta como dia (perguntas e reuniões); sem isso, "o relatório de sexta" é o nome do relatório. */
 export function lerData(texto: string, agora: number, horaPadrao = 18, comDe = false): Data {
