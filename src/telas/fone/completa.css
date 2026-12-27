@@ -40,7 +40,7 @@ html:root[data-fone=orbita][data-fone] {
   .detalhe .descricao { margin:16px 0 0; padding:0; border:0; background:none; font-size:17px; line-height:1.5; text-align:center; text-wrap:pretty }
   .it-a > .ok-bloco { order:1 } .it-a > .painel { order:3 } .it-agora { order:3; display:flex; gap:10px; margin:24px 0 0 } .it-agora > * { flex:1 1 0; min-width:0 } .it-agora .aj-par { display:flex; align-items:center; gap:10px } .it-agora .aj-par .orb-bt { flex:1 }
   .acoes-item > :is(.aj-par, .acao-unica, small) { order:3; margin:12px 0 0 } .acoes-item > .aj-par:first-child { margin-top:24px }
-  .it-responder { order:4; margin:12px 0 0 } .detalhe .comentar { order:4; margin:22px 0 0 } .detalhe > * > .fo-mais { order:5 }
+  .it-responder { order:4; margin:12px 0 0 } .detalhe .comentar { order:4; margin:22px 0 0 } .detalhe > * > .fo-mais { order:5 } .detalhe > * > .fo-mais.re-mais { order:0 }
   /* os botões de "Mais opções" aparecem no arco (Escolha.tsx, OpcoesDoItem), que lê e toca neles; aqui ficam guardados. A janela que um deles abre continua aparecendo */
   .it-abas > button, .it-lista > button, .detalhe .rodape > :is(button, .aj-par) > *, .detalhe .rodape > button, .detalhe .acoes-item[data-depois] > :is(.aj-par, .acao-unica, small) { display:none !important } .detalhe .rodape, .detalhe .it-lista { margin:0; padding:0; border:0; background:none; min-height:0 } .detalhe .rodape > .aj-par { display:contents }
   .detalhe .it-lista:has(> .lp) { order:4; display:block; padding:16px 0 0 } .it-lista:not(:has(> .lp)) { display:none !important }

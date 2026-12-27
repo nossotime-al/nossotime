@@ -210,7 +210,7 @@ export const MEMORIA: Record<string, Fato[]> = {
     ['Como saio da reunião online sem encerrar?', 'Toque em sair e em "Só eu sair, a reunião continua".'],
     ['Como coloco a reunião na agenda do celular?', 'Abra a reunião e toque em Pôr na minha agenda. Serve no Google e no iPhone, com aviso 30 minutos antes.', { ou: ['Dá para pôr a reunião no Google Agenda?'] }],
     ['O que é a pauta?', 'O que vai ser tratado. Você escreve ao marcar, e quem participa lê antes.', { ou: ['Onde escrevo a pauta?'] }],
-    ['Como começo a reunião agora?', 'Abra a reunião e toque em Iniciar agora.'],
+    ['Como começo a reunião agora?', 'Abra a reunião e toque em Iniciar agora. Se ela estava marcada para outro dia, o app avisa você e comunica todos da data nova.'],
     ['Como encerro uma reunião?', 'Escreva a ata e toque em Encerrar reunião. Sem ata não encerra.', { ou: ['Por que não consigo encerrar a reunião?'] }],
     ['O que é a ata?', 'O registro do que foi decidido. É obrigatória para encerrar a reunião.', { ou: ['A ata é obrigatória?'] }],
     ['Como faço a ata?', 'Abra a reunião, escreva ou fale o que foi decidido e toque em Salvar ata.', { ou: ['Onde escrevo a ata?'] }],
