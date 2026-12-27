@@ -2148,8 +2148,9 @@ await import('../src/chamada/trava.mjs')
   const { join } = await import('node:path')
   const andar = (d) => readdirSync(join(raiz, d)).flatMap((f) => { const p = d + '/' + f; return statSync(join(raiz, p)).isDirectory() ? andar(p) : f.endsWith('.tsx') ? [p] : [] })
   const janelas = [...new Set(andar('src').flatMap((f) => [...ler(f).matchAll(/<(?:div|section|form|aside|article)[^>]*(?:role="dialog"[^>]*className="([^" ]+)|className="([^" ]+)[^"]*"[^>]*role="dialog")/g)].map((m) => m[1] || m[2])))]
+  // es: escolha em tela inteira do celular, com fundo próprio (conferido na trava dos filtros de Demandas).
   // pu: apresentação da marca, com fundo próprio (conferido abaixo). pv: a visita escurece o app de propósito, e a fala dela é branca
-  const veus = /veu|fundo|overlay|^pf-show$|^dp-|^gs-janela$|^p[uv]$|^en$/, uso = ler('src/telas/primeiro-uso.css')
+  const veus = /veu|fundo|overlay|^pf-show$|^dp-|^gs-janela$|^p[uv]$|^en$|^es$/, uso = ler('src/telas/primeiro-uso.css')
   const fora = janelas.filter((c) => !veus.test(c) && !regra.includes('.' + c))
   trava('Janelas por cima da tela com fundo sólido nos três modelos' + (fora.length ? ' — sem fundo sólido: ' + fora.join(', ') : ''),
     ['aurora', 'cockpit', 'marca'].every(solida) && regra.length > 0 && fora.length === 0 && /background:#030a1f url\(/.test(uso) && /\.pv-fala \{ background:#fff;/.test(uso) && /--janela:var\(--tb-cartao\)/.test(ler('src/telas/banco/banco.css')))
@@ -3189,6 +3190,9 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     trava('Timi: notícia ruim, cara de preocupado; notícia boa, cara feliz; o nome do cartão não engana (dono 27/12 1h23)', av('COBRANÇA: x', 'cobranca') === 'ruim' && av('Prazo negado: x', 'outro') === 'ruim' && av('Resolvido: Mutirão atrasado', 'concluido') === 'bom' && av('Prazo aprovado: x', 'outro') === 'bom' && av('Retorno da cobrança: x', 'cobranca') === 'bom' && av('Novo Comando: Cobrança atrasada', 'marcacao') === 'neutro' && av('CAUC: tudo em dia', 'outro', '') === 'bom' && hr('Nada atrasado.') === 'bom' && hr('2 atrasados com você.') === 'ruim')
     trava('Timi: só a própria pessoa lê e grava a conversa dela', rg['.read'] === '(auth.uid === $uid)' || rg['.read'] === 'auth.uid === $uid', rg['.read'])
   }
+  // dono 27/12 1h45, sobre o menu cinza do iPhone nas Demandas: "Melhore isso, tem que ser foda! Cinematográfico"
+  { const cpt = ler('src/telas/fone/Completa.tsx'), esc = ler('src/telas/fone/Escolha.tsx')
+    trava('Demandas no celular: os filtros abrem na tela inteira com o arco de luz, todos eles, e nunca no menu do aparelho', !/<select/.test(cpt.slice(cpt.indexOf('function BuscaDemandas'), cpt.indexOf('function emVolta'))) && /opcoes=\{filtros\.map\(/.test(cpt) && /<Marca \/>/.test(esc) && /opcoes\.map\(\(o, k\) => <button/.test(esc) && !/opcoes\.(filter|slice)/.test(esc) && /\.es \{ position:fixed; inset:0;[^}]*, var\(--fo-3\); color/.test(ler('src/telas/fone/escolha.css'))) }
   trava('Celular: o Voltar do comando fica sempre no alto', /\.detalhe > \.voltar \{[^}]*order:-9 !important/.test(ler('src/telas/fone/completa.css')))
   // dono 26/12 23h45 e 23h47: "simplificar ao máximo, não mudar as configurações e as funções"
   { const itf = ler('src/telas/ItemTela.tsx'), nvf = ler('src/telas/NovoItem.tsx'), abf = ler('src/telas/Abertos.tsx'), cpf = ler('src/telas/fone/completa.css')
