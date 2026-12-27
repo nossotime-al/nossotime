@@ -18,7 +18,7 @@ import { linkDaReuniao, linkDaSala } from './salaVideo'
 import { casaDoProjeto } from './responsaveis'
 import { casas } from './casas'
 import { camposDaMudanca, dataPorExtenso, emOutroDia, mudouData, quemAvisar } from './reuniaoData'
-import { assinatura, chefeDoRadar, RESPOSTAS_AO_CHEFE, respondeComCredito, textoRespostasAcabaram, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
+import { assinatura, chefeDoRadar, JANELA_RESPOSTAS, RESPOSTAS_AO_CHEFE, respondeComCredito, textoRespostasAcabaram, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
 import { daCentral, quemFazAtaJaEsta } from './ata'
 
 /* ---------------------------------------------------------------- escutas */
@@ -725,18 +725,33 @@ export async function enviarAnexoChat(p: string, arquivo: Blob, nome: string, or
   await uploadBytes(r, arquivo, { contentType: tipo })
   return { url: enderecoSemChave(r.fullPath), nome, tipo } // sem chave: só as duas pessoas da conversa, pelo servidor
 }
-/** Dono 27/12 22h32: as respostas que restam a quem está abaixo nesta conversa (null: nenhuma ainda). */
-export const escutarRespostas = (p: string, uid: string, f: (n: number | null) => void, org?: string) => emEspelho() ? (f(null), () => undefined) :
-  onValue(noDe(org, 'chats', p, 'creditos', uid), (s) => f(typeof s.val() === 'number' ? s.val() : null), () => f(null))
+/** Dono 27/12 22h32 e 23h01: as respostas que restam a quem está abaixo nesta conversa e até quando valem (null: nenhuma aberta). */
+export type Respostas = { n: number; ate: number } | null
+const lerRespostas = (v: { creditos?: Record<string, unknown>; desde?: Record<string, unknown> } | null, uid: string): Respostas => {
+  const n = v?.creditos?.[uid], d = v?.desde?.[uid]
+  return typeof n === 'number' && typeof d === 'number' ? { n, ate: d + JANELA_RESPOSTAS } : null
+}
+export const escutarRespostas = (p: string, uid: string, f: (r: Respostas) => void, org?: string) => {
+  if (emEspelho()) { f(null); return () => undefined }
+  let c: unknown = null, d: unknown = null
+  const junta = () => f(lerRespostas({ creditos: { [uid]: c }, desde: { [uid]: d } }, uid))
+  const a = onValue(noDe(org, 'chats', p, 'creditos', uid), (s) => { c = s.val(); junta() }, () => { c = null; junta() })
+  const b = onValue(noDe(org, 'chats', p, 'desde', uid), (s) => { d = s.val(); junta() }, () => { d = null; junta() })
+  return () => { a(); b() }
+}
+/** Dá para responder agora? Tem resposta e as 24 horas não passaram. */
+export const respostaLiberada = (r: Respostas, agora = Date.now()) => Boolean(r && r.n >= 1 && agora < r.ate)
 /**
- * Dono 27/12 22h32: quem está abaixo gasta 1 das respostas que restam na mesma gravação (as regras do banco conferem);
- * quem está acima, ao mandar mensagem, abre 3 respostas para a outra pessoa (RESPOSTAS_AO_CHEFE). Sem o cargo do outro, nada muda aqui.
+ * Dono 27/12 22h32 e 23h01: quem está abaixo gasta 1 das respostas que restam na mesma gravação, dentro das 24 horas (as regras do banco
+ * conferem); quem está acima, ao mandar mensagem, abre 3 respostas por 24 horas para a outra pessoa, contadas na hora do servidor.
+ * Sem o cargo do outro, nada muda aqui.
  */
 export async function enviarMensagem(eu: Membro, outro: Pick<Membro, 'id' | 'nome'> & Partial<Pick<Membro, 'tipo' | 'prefeito'>>, texto: string, anexo?: Anexo, org?: string) {
   const comCargo = outro.tipo ? { tipo: outro.tipo, prefeito: outro.prefeito } : null
   const gasta = comCargo && respondeComCredito(eu, comCargo), abre = comCargo && !gasta && respondeComCredito(comCargo, eu)
-  const resta = gasta ? await get(noDe(org, 'chats', par(eu.id, outro.id), 'creditos', eu.id)).then((x) => x.val(), () => null) : null
-  if (gasta && !(Number(resta) >= 1)) throw new Error(textoRespostasAcabaram(outro.nome))
+  const conta = gasta ? await Promise.all(['creditos', 'desde'].map((k) => get(noDe(org, 'chats', par(eu.id, outro.id), k, eu.id)).then((x) => x.val(), () => null))) : null
+  const resta = conta ? lerRespostas({ creditos: { [eu.id]: conta[0] }, desde: { [eu.id]: conta[1] } }, eu.id) : null
+  if (gasta && !respostaLiberada(resta)) throw new Error(textoRespostasAcabaram(outro.nome))
   const p = par(eu.id, outro.id)
   const em = Date.now()
   const k = push(noDe(org, 'chats', p, 'msgs')).key!
@@ -745,8 +760,9 @@ export async function enviarMensagem(eu: Membro, outro: Pick<Membro, 'id' | 'nom
     [caminhoDe(org, 'chats', p, 'msgs', k)]: { de: eu.id, texto, em, anexo },
     [caminhoDe(org, 'conversas', eu.id, p)]: { outro: outro.id, nome: outro.nome, ultimo: curto, em, lida: true },
     [caminhoDe(org, 'conversas', outro.id, p)]: { outro: eu.id, nome: eu.nome, ultimo: curto, em, lida: false },
-    ...(gasta ? { [caminhoDe(org, 'chats', p, 'creditos', eu.id)]: Number(resta) - 1 } : {}),
-    ...(abre ? { [caminhoDe(org, 'chats', p, 'creditos', outro.id)]: RESPOSTAS_AO_CHEFE } : {}),
+    ...(gasta && resta ? { [caminhoDe(org, 'chats', p, 'creditos', eu.id)]: resta.n - 1 } : {}),
+    // a hora do servidor ({ '.sv': 'timestamp' }) passa inteira pelo limpo
+    ...(abre ? { [caminhoDe(org, 'chats', p, 'creditos', outro.id)]: RESPOSTAS_AO_CHEFE, [caminhoDe(org, 'chats', p, 'desde', outro.id)]: serverTimestamp() } : {}),
   }))
   // só contagem e horário (sem texto nem nomes), para a auditoria do Time ADM
   void update(noDe(org, 'chats_meta', p), { qtd: increment(1), em: serverTimestamp() }).catch(() => undefined)

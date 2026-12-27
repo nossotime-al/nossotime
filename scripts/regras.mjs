@@ -114,6 +114,7 @@ const podeIniciarChat = ou(chefeTopoEu, e(`!${chefeTopoAlvo(outroPar)}`, ou(`${a
 const veTelaDe = (uid) => `(${logado} && root.child('instituicoes').child($inst).child('acesso_telas').child(auth.uid).child(${uid}).exists())`
 // as respostas que restam a quem está abaixo, nesta conversa (dono 27/12 22h32)
 const CRED = (d) => `${d}.parent().parent().child('creditos').child(auth.uid)`
+const DESDE = (d) => `${d}.parent().parent().child('desde').child(auth.uid)`
 const noPar = ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`)
 
 // convite válido (lido do banco antes da gravação) e queimado na mesma gravação
@@ -685,14 +686,16 @@ const nossoTime = {
         chats: {
           $par: {
             '.read': e(ou(ativo, gabInst), noPar, foraDoEspelho),
-            // dono 27/12 22h32: ninguém começa conversa com quem está acima, nem responde à vontade. Quem pode começar grava tudo e,
-            // ao mandar mensagem, dá 3 respostas à outra pessoa (creditos/{uid}). Quem está abaixo só grava a própria mensagem nova,
+            // dono 27/12 22h32 e 23h01: ninguém começa conversa com quem está acima, nem responde à vontade. Quem pode começar grava tudo e,
+            // ao mandar mensagem, dá 3 respostas por 24 horas à outra pessoa (creditos/{uid} e desde/{uid}). Quem está abaixo só grava a própria mensagem nova,
             // gastando 1 resposta na mesma gravação; acabaram, só uma nova mensagem de quem está acima abre mais 3.
             '.write': e(ou(ativo, gabInst), noPar, ou(podeIniciarChat, dono), foraDoEspelho),
             msgs: {
               $k: {
                 '.write': e(ou(ativo, gabInst), noPar, foraDoEspelho, '!data.exists()', "newData.child('de').val() === auth.uid",
-                  `${CRED('data')}.isNumber()`, `${CRED('data')}.val() >= 1`, `${CRED('newData')}.val() === ${CRED('data')}.val() - 1`),
+                  `${CRED('data')}.isNumber()`, `${CRED('data')}.val() >= 1`, `${CRED('newData')}.val() === ${CRED('data')}.val() - 1`,
+                  // dono 27/12 23h01: as respostas valem 24 horas, contadas da última mensagem do chefe (hora do servidor)
+                  `${DESDE('data')}.isNumber()`, `now < ${DESDE('data')}.val() + 86400000`),
               },
             },
             creditos: {
@@ -701,6 +704,8 @@ const nossoTime = {
                 '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() <= 3',
               },
             },
+            // quando o chefe mandou a última mensagem: só a hora do servidor, gravada por quem pode começar conversa (a regra do $par)
+            desde: { $uid: { '.validate': 'newData.isNumber() && newData.val() === now' } },
           },
         },
         conversas: {

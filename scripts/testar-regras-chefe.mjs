@@ -2,7 +2,7 @@
 // só responde depois que o chefe manda mensagem, até 3 vezes por mensagem dele. Testa no emulador (mesmo preparo de testar-regras-marcar.mjs).
 import { readFileSync } from 'node:fs'
 import { initializeApp } from 'firebase/app'
-import { getDatabase, connectDatabaseEmulator, ref, set, update } from 'firebase/database'
+import { getDatabase, connectDatabaseEmulator, ref, serverTimestamp, update } from 'firebase/database'
 const ns = 't'
 const app = (n, sub) => { const a = initializeApp({ databaseURL: `http://localhost:9000?ns=${ns}`, projectId: 'x' }, n); const d = getDatabase(a); connectDatabaseEmulator(d, 'localhost', 9000, { mockUserToken: { sub, email: sub + '@x' } }); return d }
 // as regras de verdade (geradas por scripts/regras.mjs) entram no banco de teste antes de tudo
@@ -20,13 +20,15 @@ async function caso(nome, quem, valores, esperado) {
   const certo = ok === esperado; if (!certo) falhas++
   console.log(certo ? 'OK ' : 'ERRO', nome, '→', ok ? 'gravou' : 'negado')
 }
-const msg = (org, de, para, cred = {}) => { n++; const p = par(de, para); return { [`${org}chats/${p}/msgs/m${n}`]: { de, texto: 'oi', em: 1 }, ...Object.fromEntries(Object.entries(cred).map(([u, v]) => [`${org}chats/${p}/creditos/${u}`, v])) } }
+// cred: { uid: respostas }; abre: o chefe abre a janela de 24 horas (desde = hora do servidor)
+const msg = (org, de, para, cred = {}, abre = false, desde = serverTimestamp()) => { n++; const p = par(de, para); return { [`${org}chats/${p}/msgs/m${n}`]: { de, texto: 'oi', em: 1 }, ...Object.fromEntries(Object.entries(cred).map(([u, v]) => [`${org}chats/${p}/creditos/${u}`, v])), ...(abre ? Object.fromEntries(Object.keys(cred).map((u) => [`${org}chats/${p}/desde/${u}`, desde])) : {}) } }
+const dono = (caminho, valor) => fetch(`http://localhost:9000/${caminho}.json?ns=${ns}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify(valor) })
 const reu = (criador, convidados) => { n++; return { [`${S}reunioes/r${n}`]: { assunto: 'a', criador, quando: 9e12, status: 'agendada', participantes: Object.fromEntries(convidados.map((u) => [u, { nome: u, status: 'convidado' }])) } } }
 
 // chat
 await caso('servidor não começa conversa com o secretário', 'serv', msg(S, 'serv', 'sec'), false)
 await caso('servidor não se dá respostas sozinho', 'serv', msg(S, 'serv', 'sec', { serv: 3 }), false)
-await caso('secretário manda mensagem e abre 3 respostas', 'sec', msg(S, 'sec', 'serv', { serv: 3 }), true)
+await caso('secretário manda mensagem e abre 3 respostas por 24 horas', 'sec', msg(S, 'sec', 'serv', { serv: 3 }, true), true)
 await caso('servidor responde gastando 1 (sobram 2)', 'serv', msg(S, 'serv', 'sec', { serv: 2 }), true)
 await caso('servidor não responde sem gastar', 'serv', msg(S, 'serv', 'sec'), false)
 await caso('servidor não gasta 2 de uma vez', 'serv', msg(S, 'serv', 'sec', { serv: 0 }), false)
@@ -34,11 +36,18 @@ await caso('servidor não aumenta as próprias respostas', 'serv', { [`${S}chats
 await caso('servidor responde de novo (sobra 1)', 'serv', msg(S, 'serv', 'sec', { serv: 1 }), true)
 await caso('servidor usa a terceira resposta', 'serv', msg(S, 'serv', 'sec', { serv: 0 }), true)
 await caso('acabaram: a quarta resposta é negada', 'serv', msg(S, 'serv', 'sec', { serv: -1 }), false)
-await caso('nova mensagem do secretário abre mais 3', 'sec', msg(S, 'sec', 'serv', { serv: 3 }), true)
+await caso('nova mensagem do secretário abre mais 3', 'sec', msg(S, 'sec', 'serv', { serv: 3 }, true), true)
 await caso('servidor volta a responder', 'serv', msg(S, 'serv', 'sec', { serv: 2 }), true)
+// dono 27/12 23h01: 24 horas, contadas da última mensagem do chefe
+await caso('secretário não põe a janela no passado', 'sec', msg(S, 'sec', 'serv', { serv: 3 }, true, 5), false)
+await caso('servidor não mexe na hora da janela', 'serv', { [`${S}chats/${par('serv', 'sec')}/desde/serv`]: serverTimestamp() }, false)
+await dono(`${S}chats/${par('serv', 'sec')}/desde/serv`, Date.now() - 86400000 - 60000)
+await caso('passaram as 24 horas: a resposta que sobrou não vale mais', 'serv', msg(S, 'serv', 'sec', { serv: 1 }), false)
+await caso('nova mensagem do chefe recomeça as 24 horas com 3', 'sec', msg(S, 'sec', 'serv', { serv: 3 }, true), true)
+await caso('servidor responde de novo dentro das 24 horas', 'serv', msg(S, 'serv', 'sec', { serv: 2 }), true)
 await caso('servidor conversa à vontade com servidor', 'serv', msg(S, 'serv', 'serv2'), true)
 await caso('gabinete do prefeito não começa com o prefeito', 'gp', msg(G, 'gp', 'pref'), false)
-await caso('prefeito abre respostas para o gabinete dele', 'pref', msg(G, 'pref', 'gp', { gp: 3 }), true)
+await caso('prefeito abre respostas para o gabinete dele', 'pref', msg(G, 'pref', 'gp', { gp: 3 }, true), true)
 await caso('gabinete do prefeito responde ao prefeito gastando 1', 'gp', msg(G, 'gp', 'pref', { gp: 2 }), true)
 // reunião: quem marca é o chefe para o subordinado
 await caso('servidor não convida o secretário para reunião', 'serv', reu('serv', ['sec']), false)

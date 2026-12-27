@@ -92,15 +92,24 @@ export const textoAcima = (nome: string) => `Não é possível enviar demandas p
 export const acimaDe = <T extends Pick<Membro, 'id' | 'ativo' | 'tipo'> & { dono?: boolean }>(lista: T[], eu: Pick<Membro, 'id'>, pode: (m: T) => boolean, ja: { id: string }[] = []) =>
   lista.filter((m) => m.ativo && !m.dono && m.id !== eu.id && !pode(m) && !ja.some((x) => x.id === m.id))
 /**
- * Chat (dono 27/12 22h32): ninguém começa conversa com quem está acima. Quando o chefe manda mensagem, a pessoa ganha 3 respostas;
- * acabaram, só uma nova mensagem do chefe abre mais 3. Fica em chats/{par}/creditos/{uid}; as regras do banco contam igual.
+ * Chat (dono 27/12 22h32 e 23h01): ninguém começa conversa com quem está acima. Quando o chefe manda mensagem, a pessoa ganha 3 respostas
+ * por 24 horas; acabaram ou passou o prazo, só uma nova mensagem do chefe abre mais 3. Fica em chats/{par}/creditos/{uid} e
+ * chats/{par}/desde/{uid} (hora do servidor da última mensagem do chefe); as regras do banco contam igual.
  */
 export const RESPOSTAS_AO_CHEFE = 3
 /** Na conversa, quem precisa de crédito para responder: quem não pode começar conversa com o outro, mas o outro pode com ele. */
 export const respondeComCredito = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, outro: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => !podeIniciarChat(eu, outro)
 export const textoChatFechado = (nome: string) => `Não é possível iniciar conversa com ${nome} por aqui. Essa pessoa coordena sua área, e as conversas partem dela.`
-export const textoRespostasAcabaram = (nome: string) => `As respostas para ${nome} acabaram. Quando essa pessoa enviar uma nova mensagem, você poderá responder mais 3 vezes.`
-export const textoRespostasRestam = (n: number) => n === 1 ? 'Você pode enviar mais 1 resposta nesta conversa.' : `Você pode enviar mais ${n} respostas nesta conversa.`
+export const textoRespostasAcabaram = (nome: string) => `Não há respostas liberadas para ${nome} agora. Quando essa pessoa enviar uma nova mensagem, você terá 3 respostas nas 24 horas seguintes.`
+/** Dono 27/12 23h01: as 3 respostas valem por 24 horas, contadas da última mensagem do chefe; uma nova mensagem dele recomeça as 24 horas e o saldo volta a 3, sem somar. */
+export const JANELA_RESPOSTAS = 24 * 3600e3
+/** "hoje às 19:55", "amanhã às 19:55" */
+export const quandoAte = (ate: number, agora = Date.now()) => {
+  const d = new Date(ate), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), dia = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const dif = Math.round((dia(d) - dia(new Date(agora))) / 864e5)
+  return `${dif <= 0 ? 'hoje' : dif === 1 ? 'amanhã' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${h}`
+}
+export const textoRespostasRestam = (n: number, ate: number) => `Você pode enviar mais ${n} ${n === 1 ? 'resposta' : 'respostas'} até ${quandoAte(ate)}.`
 export const ehChefe = (t?: Tipo) => t === 'secretario' || t === 'prefeito' || t === 'vice_prefeito'
 /** Quem tem a Central de monitoramento (a mesma regra do painel): dono, prefeito, vice, gabinetes e secretários. */
 export const temCentral = (eu: { dono?: unknown; tipo?: string } | null | undefined) => Boolean(eu) && (Boolean(eu!.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu!.tipo ?? ''))

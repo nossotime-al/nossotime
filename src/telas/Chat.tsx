@@ -1,6 +1,6 @@
 import { acharPessoas } from '../lib/achaPessoa'
 import { useEffect, useRef, useState } from 'react'
-import { enviarAnexoChat, enviarMensagem, escutarConversas, escutarMensagens, escutarPessoasDe, escutarRespostas, marcarLida, type Conversa as ConversaT, type Msg, type SecretarioInst } from '../lib/dados'
+import { enviarAnexoChat, enviarMensagem, escutarConversas, escutarMensagens, escutarPessoasDe, escutarRespostas, marcarLida, respostaLiberada, type Respostas, type Conversa as ConversaT, type Msg, type SecretarioInst } from '../lib/dados'
 import { assinatura, chefeMaior, ehNucleo, nomeTipo, par, podeIniciarChat, quando, respondeComCredito, textoChatFechado, textoRespostasAcabaram, textoRespostasRestam, type Membro } from '../lib/modelo'
 import { Anexos, Avatar, FileiraSecretarios, Titulo, useAcao } from '../ui'
 import { Icone } from '../icones'
@@ -99,9 +99,11 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }) }, [msgs.length])
   const nucleo = ehNucleo(eu.tipo)
   // dono 27/12 22h32: com quem está acima, só se responde depois que essa pessoa manda mensagem, e até 3 vezes por mensagem dela
-  const comCredito = respondeComCredito(eu, outro), [respostas, setRespostas] = useState<number | null>(null)
+  // dono 27/12 23h01: as 3 respostas valem 24 horas, contadas da última mensagem do chefe; passou o prazo, a caixa fecha sozinha
+  const comCredito = respondeComCredito(eu, outro), [respostas, setRespostas] = useState<Respostas>(null), [agora, setAgora] = useState(Date.now())
   useEffect(() => (comCredito ? escutarRespostas(p, eu.id, setRespostas, org) : undefined), [comCredito, p, eu.id, org])
-  const fechado = comCredito && !(Number(respostas) >= 1)
+  useEffect(() => { if (!respostas || respostas.ate <= Date.now()) return; const t = setTimeout(() => setAgora(Date.now()), Math.min(respostas.ate - Date.now() + 500, 2 ** 31 - 1)); return () => clearTimeout(t) }, [respostas])
+  const fechado = comCredito && !respostaLiberada(respostas, Math.max(agora, Date.now()))
 
   const mandar = (t: string) => { const x = t.trim(); if (x) void executar(async () => { await enviarMensagem(eu, outro, x, undefined, org); setTexto(''); setRapidas(false) }) }
   const anexar = (f?: File) => { if (f) void executar(async () => { if (fechado) throw new Error(textoRespostasAcabaram(outro.nome)); await enviarMensagem(eu, outro, '', await enviarAnexoChat(p, f, f.name, org), org) }) }
@@ -147,8 +149,8 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
         <div ref={fim} />
       </div>
       <Mensagens />
-      {fechado ? <p className="dica chat-fechado-aviso" role="status">{respostas === 0 || msgs.some((m) => m.de === outro.id) ? textoRespostasAcabaram(outro.nome) : textoChatFechado(outro.nome)}</p> : <>
-      {comCredito && <p className="dica chat-respostas" role="status">{textoRespostasRestam(Number(respostas))}</p>}
+      {fechado ? <p className="dica chat-fechado-aviso" role="status">{respostas || msgs.some((m) => m.de === outro.id) ? textoRespostasAcabaram(outro.nome) : textoChatFechado(outro.nome)}</p> : <>
+      {comCredito && <p className="dica chat-respostas" role="status">{respostas && textoRespostasRestam(respostas.n, respostas.ate)}</p>}
       {rapidas && <div className="rapidas">{RAPIDAS.map((r) => <button key={r} className="pilula" disabled={ocupado} onClick={() => mandar(r)}>{r}</button>)}</div>}
       <form className="enviar" onSubmit={(e) => { e.preventDefault(); mandar(texto) }}>
         <button type="button" className={'quieto icone' + (rapidas ? ' on' : '')} title="Respostas rápidas" aria-label="Respostas rápidas" aria-pressed={rapidas} onClick={() => setRapidas(!rapidas)}><IcoRaio /></button>

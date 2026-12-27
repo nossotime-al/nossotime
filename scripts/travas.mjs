@@ -3750,6 +3750,10 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Chat: ninguém começa conversa com quem está acima, e quem está abaixo só responde gastando uma das 3 respostas', /'\.write': e\(ou\(ativo, gabInst\), noPar, ou\(podeIniciarChat, dono\), foraDoEspelho\)/.test(banco)
     && !/ou\('data\.exists\(\)', podeIniciarChat, dono\)/.test(banco) && /\$\{CRED\('newData'\)\}\.val\(\) === \$\{CRED\('data'\)\}\.val\(\) - 1/.test(banco) && /newData\.val\(\) >= 0 && newData\.val\(\) <= 3/.test(banco)
     && /export const RESPOSTAS_AO_CHEFE = 3/.test(mo) && /\[caminhoDe\(org, 'chats', p, 'creditos', outro\.id\)\]: RESPOSTAS_AO_CHEFE/.test(ler('src/lib/dados.ts')) && /fechado \? <p className="dica chat-fechado-aviso"/.test(sc('src/telas/Chat.tsx')))
+  // dono 27/12 23h01: as 3 respostas valem 24 horas, contadas da última mensagem do chefe; nova mensagem recomeça com 3, sem somar
+  trava('Chat: as respostas ao chefe valem 24 horas desde a última mensagem dele, na hora do servidor', /`now < \$\{DESDE\('data'\)\}\.val\(\) \+ 86400000`/.test(banco) && /desde: \{ \$uid: \{ '\.validate': 'newData\.isNumber\(\) && newData\.val\(\) === now' \} \}/.test(banco)
+    && /export const JANELA_RESPOSTAS = 24 \* 3600e3/.test(mo) && /\[caminhoDe\(org, 'chats', p, 'desde', outro\.id\)\]: serverTimestamp\(\)/.test(ler('src/lib/dados.ts')) && /respostaLiberada\(respostas, /.test(sc('src/telas/Chat.tsx'))
+    && /Não há respostas liberadas para \$\{nome\} agora\. Quando essa pessoa enviar uma nova mensagem, você terá 3 respostas nas 24 horas seguintes\./.test(mo) && /passaram as 24 horas/.test(ler('scripts/testar-regras-chefe.mjs')))
   trava('Chefe acima e chat: o robô testa as regras num banco de teste antes de publicar', /testar-regras-chefe\.mjs/.test(wf))
   const ach = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/achaPessoa.ts').replaceAll('export ', '')) + '\nreturn { acimaNoTexto }')())
   const P = [{ id: 'p', nome: 'Paula Soares' }, { id: 'r', nome: 'Roberto Lima', usuario: 'rlima' }]
