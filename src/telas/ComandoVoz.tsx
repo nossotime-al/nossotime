@@ -19,7 +19,7 @@ import { buscarFalas, gravarFalas, juntarFalas, lembrarGravadas, POR_VEZ, type G
 import { humorDoAviso } from '../lib/humor'
 import { novoId } from '../lib/meuPainel'
 import { marcarNotifLida, type Notificacao } from '../lib/notificacoes'
-import { ajustarFicha, voltaAoAssunto, entender, naoEntendi, type Contexto, type Entendido, type Pendente, perguntaOQueSei } from '../lib/agente/regras'
+import { ajustarFicha, sobreQuem, voltaAoAssunto, entender, naoEntendi, type Contexto, type Entendido, type Pendente, perguntaOQueSei } from '../lib/agente/regras'
 import { TEMAS } from '../lib/banco'
 import { fichaDaAcao, fichaDeCriar, podeFazer, esperaResposta, respostasDoAviso, textoDasConfiguracoes, type ComQuemAge, type Ficha } from '../lib/acoesTimi'
 import { useMeuPainel } from '../lib/meuPainel'
@@ -353,7 +353,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     const comArquivo = corpo.fotos.length + corpo.documentos.length > 0
     let entendeu: Entendido | null = comArquivo ? null : entender(disse, com)
     const daMeta = entendeu ? null : await aoTimi({ texto: disse, audio: undefined }).catch(() => null)
-    if (!entendeu && (!daMeta || daMeta.formato === 'desligado' || daMeta.formato === 'ouvi')) entendeu = entender(disse, { ...com, sozinho: true }) ?? (aberta && !comArquivo ? null : naoEntendi(com, comArquivo, perdido, disse))
+    if (!entendeu && (!daMeta || daMeta.formato === 'desligado' || daMeta.formato === 'ouvi')) entendeu = entender(disse, { ...com, sozinho: true }) ?? (aberta && !comArquivo ? null : (!comArquivo && sobreQuem(disse, com)) || naoEntendi(com, comArquivo, perdido, disse))
     if (!entendeu && aberta && (!daMeta || daMeta.formato === 'desligado' || daMeta.formato === 'ouvi')) {
       const texto = semAnexo ? ajustarFicha(disse, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), undefined, { resto: true }) : null
       if (texto) { reabre({ ...aberta, campos: aberta.campos.map((c) => ({ ...c, valor: texto.v[c.k] ?? c.valor })) }, texto.pergunta ?? 'Confira:'); return }
