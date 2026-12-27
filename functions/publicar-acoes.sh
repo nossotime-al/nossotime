@@ -35,6 +35,17 @@ if [ "$1" = sentinela ]; then
   evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
   exit 0
 fi
+# Opção "anexo" (dono 27/12): a função que entrega anexo só para quem pode ver (mesmo cliente, secretaria, conversa).
+anexo_seguro() {
+  gcloud functions deploy anexoSeguro $base --entry-point=anexoSeguro --memory=512Mi --cpu=1 --concurrency=40 --max-instances=10 --timeout=60s \
+    --trigger-http --allow-unauthenticated >/dev/null
+  echo "OK anexoSeguro"
+}
+if [ "$1" = anexo ]; then
+  anexo_seguro
+  echo PUBLICADO_OK
+  exit 0
+fi
 # Opção "apagar" (11/12, Time em Campo): publica só a função de apagar vistoria com a senha de 6 dígitos.
 apagar_vistoria() {
   gcloud functions deploy apagarVistoria $base --entry-point=apagarVistoria --memory=256Mi --max-instances=5 --timeout=30s \
@@ -208,6 +219,7 @@ apagar_vistoria
 senha_seis
 passe_video
 pente_fino
+anexo_seguro
 entrar_como
 demo_cliente
 conexoes

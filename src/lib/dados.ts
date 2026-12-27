@@ -3,8 +3,9 @@ import type { Local } from './posicao'
 import {
   equalTo, get, increment, orderByChild, query, onChildAdded, onDisconnect, onValue, push, ref, remove, serverTimestamp, set, update, type Unsubscribe,
 } from 'firebase/database'
-import { deleteObject, getDownloadURL, ref as sref, uploadBytes, uploadBytesResumable } from 'firebase/storage'
+import { deleteObject, ref as sref, uploadBytes, uploadBytesResumable } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './firebase'
+import { enderecoSemChave } from './anexoSeguro'
 import { emEspelho } from './espelho'
 import { AVISO_VIDEO, ehVideo } from './semVideo'
 import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
@@ -82,7 +83,7 @@ export async function enviarArquivo(pasta: string, arquivo: File): Promise<Anexo
   const nome = `${Date.now()}-${arquivo.name.replace(/[^\w.-]+/g, '_').slice(-60)}`
   const r = sref(storage, `nossotime/${INST}/${ORG}/${pasta}/${nome}`)
   await uploadBytes(r, arquivo, { contentType: arquivo.type })
-  return { url: await getDownloadURL(r), nome: arquivo.name, tipo: arquivo.type }
+  return { url: enderecoSemChave(r.fullPath), nome: arquivo.name, tipo: arquivo.type } // sem chave: só abre pelo servidor (anexoSeguro)
 }
 export const enviarVarios = (pasta: string, arqs: File[]) => Promise.all(arqs.map((a) => enviarArquivo(pasta, a)))
 
@@ -722,7 +723,7 @@ export async function enviarAnexoChat(p: string, arquivo: Blob, nome: string, or
   if (!/^(image|audio)\//.test(tipo) && tipo !== 'application/pdf') throw new Error('Envie foto, PDF ou áudio.')
   const r = sref(storage, `nossotime/${INST}/${org || ORG}/chats/${p}/${Date.now()}-${nome.replace(/[^\w.-]+/g, '_').slice(-60)}`)
   await uploadBytes(r, arquivo, { contentType: tipo })
-  return { url: await getDownloadURL(r), nome, tipo }
+  return { url: enderecoSemChave(r.fullPath), nome, tipo } // sem chave: só as duas pessoas da conversa, pelo servidor
 }
 export async function enviarMensagem(eu: Membro, outro: Pick<Membro, 'id' | 'nome'>, texto: string, anexo?: Anexo, org?: string) {
   const p = par(eu.id, outro.id)
