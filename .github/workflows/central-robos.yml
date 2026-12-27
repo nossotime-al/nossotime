@@ -70,6 +70,9 @@ jobs:
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-assuntos.mjs"
       - name: Cartões antigos leves, robô e regras num banco de teste (sugestão 10, 14/12)
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-arquivo.js && node scripts/testar-regras-arquivo.mjs"
+      - name: Só os chefes criam meta, regras num banco de teste (dono 27/12)
+        # Secretário, Governador/Prefeito, Vice e a super secretaria criam; gabinetes, assessoria e servidor não
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-quem-cria-meta.mjs"
       - name: Monitoramento virou meta, regras num banco de teste (dono 27/12)
         # ninguém sem Central cria monitoramento ou obra; o formato não muda depois; os que já existem seguem andando
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-sem-monitoramento.mjs"

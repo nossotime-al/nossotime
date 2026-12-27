@@ -314,7 +314,7 @@ export const MEMORIA: Record<string, Fato[]> = {
     ['O que é a Central de monitoramento?', 'Onde você acompanha as metas, os projetos e as obras, com o que vai bem e o que preocupa.', { equipe: SO_CHEFE, ou: ['Para que serve a Central?'] }],
     ['Quem vê a Central?', 'Prefeito(a) ou Governador(a), Vices, Secretário(a) e os gabinetes deles.'],
     ['Onde fica a Central?', 'No painel do computador. Lá ela cabe inteira na tela.', { equipe: SO_CHEFE }],
-    ['Como crio uma meta?', 'Na Central, no computador, toque em Nova meta. Escolha um dado público, um número do app, uma obra ou escreva a sua.', { equipe: SO_CHEFE, ou: ['Como cadastro uma meta?', 'Como faço uma meta?'] }],
+    ['Como crio uma meta?', 'Quem cria meta são os chefes e a super secretaria: na Central, no computador, toque em Nova meta. Escolha um dado público, um número do app, uma obra ou escreva a sua.', { equipe: 'Quem cria meta são os chefes e a super secretaria, na Central.', ou: ['Como cadastro uma meta?', 'Como faço uma meta?'] }],
     ['Que tipos de meta posso criar?', 'Quatro: por dado público, por número do app, por obra ou escrita por você.', { equipe: SO_CHEFE }],
     ['Como crio um projeto para a meta?', 'Abra a meta e escolha um projeto sugerido ou monte o seu, com responsáveis e etapas.', { equipe: SO_CHEFE, ou: ['O que é um projeto da meta?'] }],
     ['O que é bom, regular e péssimo na Central?', 'Verde é bom, amarelo é regular e vermelho é péssimo: precisa de você.', { equipe: SO_CHEFE, ou: ['O que é o vermelho na Central?'] }],

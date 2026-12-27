@@ -21,7 +21,7 @@ import { FaixaVisita } from './telas/Visita'
 import { escolherOrgao, linkTimeOperacao, meusOrgaos, orgaoDaReuniao, type OrgaoNT } from './lib/acesso'
 import { type Conversa, escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, definirCriaMeta, podeCriarMeta, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
 import { LoginTV } from './telas/LoginTV'
@@ -226,6 +226,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => escutarOrgGabinete(setGabOrg), [])
   const governanca = Boolean(govOrg) && perfilGovernanca(eu.tipo) && !eu.dono && (eu.visita ? eu.visita === govOrg : ORG === govOrg)
   definirGovernanca(governanca)
+  definirCriaMeta(podeCriarMeta(eu))
   definirPasta(nomeOrg)
   const doGabinete = ehGabinetePrefeito(eu.tipo) || governanca
   const adm = Boolean(eu.adm || eu.dono)
@@ -242,7 +243,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const areaDados = (doGabinete && !naSecretaria) || admNoTopo ? null : areaDaPasta(nomeOrg, ORG)
   // Sugestão 22: metas nos Dados. Gabinete do Prefeito, super secretaria e o dono põem as de todas as pastas; o Secretário,
   // só as da área dele (igual à regra de instituicoes_extensoes/{inst}/metas); os outros só olham.
-  const podeMetas = doGabinete || admNoTopo ? 'todas' as const : eu.tipo === 'secretario' && areaDados ? 'pasta' as const : null
+  // dono 27/12: só os chefes e a super secretaria põem meta (o Gabinete do Prefeito deixou de pôr)
+  const podeMetas = (doGabinete && podeCriarMeta(eu)) || admNoTopo ? 'todas' as const : eu.tipo === 'secretario' && areaDados ? 'pasta' as const : null
   // (o núcleo da secretaria, o gabinete e o Time ADM, o mesmo da regra planos/ do banco)
   // Modo Prefeitura: o Gabinete da prefeitura (marcado pelo dono) vê todas as secretarias
   const [marcadoGab, setGabinete] = useState(false)

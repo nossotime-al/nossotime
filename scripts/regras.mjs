@@ -87,6 +87,12 @@ const fazAta = `(${ativo} && ${B}.child('reunioes').child($id).child('ata_de').c
 const chefeConclui = `(${secretario} || ${chefeTopoEu})`
 /** Quem cria projeto de meta na Central (a mesma lista de temCentral no app): secretário, gabinete, o topo e o dono. */
 const criaProjeto = `((${ativo} && (${tipoEu} === 'secretario' || ${tipoEu} === 'gabinete' || ${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || ${tipoEu} === 'gabinete_prefeito')) || ${doGabinete} || ${dono})`
+/**
+ * Dono 27/12: "Só quem coloca meta é os chefes" / "Só chefes criam, com exceção das super secretárias". Põe meta: Secretário,
+ * Prefeito/Governador e Vice (na pasta ou no Gabinete), a super secretaria (Secretário e Gabinete dela) e o dono. Gabinete do
+ * Prefeito, gabinete da secretaria, assessoria e servidor não põem. A mesma lista de podeCriarMeta (src/lib/modelo.ts).
+ */
+const chefeTopoFixo = `(${logado} && ${temGabOrg} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito'))`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 // dono 27/12 17h09 ("tentei colocar mais de uma pessoa como responsável e não foi"): no projeto da Central o topo junta pessoas de
@@ -99,6 +105,8 @@ const estaNo = (p, uid) => `(${p}.child('criador').val() === ${uid} || ${p}.chil
 const alvoFora = (uid) => membroDe("newData.child('org').val()", uid)
 const chamaDeFora = (uid) => `((${topoEu} || ${dono}) && ${idOk("newData.child('org')")} && ${alvoFora(uid)}.child('ativo').val() === true && ((${alvoFora(uid)}.child('tipo').val() !== 'prefeito' && ${alvoFora(uid)}.child('tipo').val() !== 'vice_prefeito' && !${chefeTopoAlvo(uid)}) || (${souPrefeito} && ${alvoFora(uid)}.child('tipo').val() === 'vice_prefeito')))`
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
+const criaMetaInst = ou(chefeTopoFixo, daGovernanca, dono)
+const criaMeta = ou(secretario, `${ativo} && ${eu}.child('prefeito').val() === true`, criaMetaInst)
 // dono 27/12 19h06: no "Entrar como" (marca espelho na entrada) o chat e a conversa com o Timi da pessoa ficam fechados
 const foraDoEspelho = 'auth.token.espelho == null'
 const podeIniciarChat = ou(chefeTopoEu, e(`!${chefeTopoAlvo(outroPar)}`, ou(`${alvoM(outroPar)}.child('tipo').val() !== 'secretario'`, topoEu)))
@@ -264,7 +272,8 @@ const nossoTime = {
           '.read': ou(nucleo, veTudo, doGabinete, gabInst),
           $pid: {
             // dono 27/12: só o chefe conclui a meta, muda como ela terminou ou reabre
-            '.write': e(ou(nucleo, doGabinete, gabInst), ou(`data.child('estado').val() !== 'concluida'`, chefeConclui), ou(`newData.child('estado').val() !== 'concluida'`, `newData.child('conclusao').child('res').isString()`), ou(`!data.child('fases').exists()`, `newData.child('fases').exists()`, chefeConclui)),
+            // dono 27/12: meta NOVA só dos chefes e da super secretaria; a equipe da meta segue montando o que já existe
+            '.write': e(ou(nucleo, doGabinete, gabInst), ou('data.exists()', criaMeta), ou(`data.child('estado').val() !== 'concluida'`, chefeConclui), ou(`newData.child('estado').val() !== 'concluida'`, `newData.child('conclusao').child('res').isString()`), ou(`!data.child('fases').exists()`, `newData.child('fases').exists()`, chefeConclui)),
             '.validate': e(`newData.child('objetivo').isString()`, `newData.child('objetivo').val().length >= 8`, `newData.child('objetivo').val().length <= 300`, `newData.child('prazo').isNumber()`),
             estado: { '.validate': `newData.val() === 'montando' || newData.val() === 'proposta' || newData.val() === 'valendo' || newData.val() === 'erro' || newData.val() === 'arquivado' || (newData.val() === 'concluida' && ${chefeConclui} && newData.parent().child('conclusao').child('res').isString())` },
             conclusao: {
@@ -917,12 +926,12 @@ const instituicoesExtensoes = {
       quem: { '.validate': 'newData.isString() && newData.val().length <= 120' }, org: { '.validate': 'newData.isString() && newData.val().length <= 80' }, encerrada_em: { '.validate': 'newData.isNumber()' }, $outro: { '.validate': false } } } },
     cobrancas_resultado: { $uid: { '.read': 'auth != null && auth.uid === $uid' } },
     // Sugestão 22 (dono 14/12): metas da Prefeitura em cima dos dados públicos, uma por indicador. Todos que veem os Dados leem.
-    // Prefeito, Vice, Gabinete do Prefeito, super secretaria e o dono põem metas de todas as pastas; o Secretário só da pasta
+    // Prefeito, Vice, super secretaria e o dono põem metas de todas as pastas (dono 27/12: o Gabinete do Prefeito deixou de pôr); o Secretário só da pasta
     // dele (org = a secretaria dele, em nucleos/{uid}/org) e não mexe na meta de outra pasta. Nunca se apaga: "tirar" grava tirada_em.
     metas: {
       '.read': logado,
       $id: {
-        '.write': `newData.exists() && $id.matches(/^[a-z0-9_]{1,60}$/) && (${ou(doGabineteFixo, daGovernanca, gabInst, dono)} || (${logado} && ${NI}.isString() && ${NI}.val().length <= 80 && ${NI}.val().matches(/^[A-Za-z0-9_-]+$/) && ${membroDe(`${NI}.val()`)}.child('ativo').val() === true && ${membroDe(`${NI}.val()`)}.child('tipo').val() === 'secretario' && newData.child('org').val() === ${NI}.val() && (!data.exists() || data.child('org').val() === ${NI}.val())))`,
+        '.write': `newData.exists() && $id.matches(/^[a-z0-9_]{1,60}$/) && (${criaMetaInst} || (${logado} && ${NI}.isString() && ${NI}.val().length <= 80 && ${NI}.val().matches(/^[A-Za-z0-9_-]+$/) && ${membroDe(`${NI}.val()`)}.child('ativo').val() === true && ${membroDe(`${NI}.val()`)}.child('tipo').val() === 'secretario' && newData.child('org').val() === ${NI}.val() && (!data.exists() || data.child('org').val() === ${NI}.val())))`,
         '.validate': "newData.hasChildren(['meta', 'ate', 'base', 'desde', 'por', 'em']) && newData.child('meta').isNumber() && newData.child('base').isNumber() && newData.child('ate').isNumber() && newData.child('ate').val() >= 2024 && newData.child('ate').val() <= 2040 && newData.child('desde').isNumber() && newData.child('em').isNumber() && newData.child('por').val() === auth.uid && (!newData.child('org').exists() || (newData.child('org').isString() && newData.child('org').val().length <= 80)) && (!newData.child('tirada_em').exists() || newData.child('tirada_em').isNumber())",
         $outro: { '.validate': "$outro === 'meta' || $outro === 'ate' || $outro === 'base' || $outro === 'desde' || $outro === 'por' || $outro === 'em' || $outro === 'org' || $outro === 'tirada_em'" },
       },

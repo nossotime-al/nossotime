@@ -720,7 +720,7 @@
   "Depois": "isento:agora não"
  },
  "src/telas/LevarParaCentral.tsx": {
-  "Criar uma meta Você diz aonde quer chegar e até quando. Aonde quer chegar, os pr": "grupo:g2-central-levar",
+  "Criar uma meta Aonde quer chegar, os projetos, quem cuida e as reuniões.": "grupo:g2-central-levar",
   "Ver na Central Você já acompanha este número.": "grupo:g2-central-levar",
   "Parar de acompanhar Ele sai da aba Acompanho.": "grupo:g2-central-levar",
   "Só acompanhar Fica na aba Acompanho e avisa quando mudar.": "grupo:g2-central-levar",
