@@ -229,7 +229,8 @@
  "src/telas/Cauc.tsx": {
   "sem-texto": "isento:não é botão principal",
   "aria:Fechar": "isento:fechar",
-  "requisitos em dia toque para ver cada um, por grupo": "isento:não é botão principal"
+  "requisitos em dia toque para ver cada um, por grupo": "isento:não é botão principal",
+  "em dia toque para ver cada um, por grupo": "isento:não é botão principal"
  },
  "src/telas/Celular.tsx": {
   "sem-texto": "grupo:cel-acoes",
@@ -337,7 +338,9 @@
   "Fazer agora Fazer as duas": "isento:não é botão principal",
   "Montar a gestão": "isento:não é botão principal",
   "Projeto": "isento:não é botão principal",
-  "Ver o que muda": "isento:não é botão principal"
+  "Ver o que muda": "isento:não é botão principal",
+  "Ver a fase": "isento:não é botão principal",
+  "Esta é a fase . Ver a fase": "isento:não é botão principal"
  },
  "src/telas/CentralLado.tsx": {
   "Pôr": "isento:não é botão principal",
@@ -423,7 +426,8 @@
   "aria:Abertura da unidade": "isento:não é botão principal",
   "aria:Próxima foto": "isento:seta próxima",
   "aria:Fechar a lista": "isento:fechar",
-  "Mostrar os dados": "isento:não é botão principal"
+  "Mostrar os dados": "isento:não é botão principal",
+  "aria:Abertura": "isento:não é botão principal"
  },
  "src/telas/Cobranca.tsx": {
   "classe:cb-abrir": "isento:título que só abre o item",
@@ -654,7 +658,8 @@
   "Mudar a resposta Definir a resposta": "isento:não é botão principal",
   "Abrir o projeto": "isento:não é botão principal",
   "Cancelar": "isento:cancelar",
-  "Foto de · sem foto há dias atrasa dias": "isento:não é botão principal"
+  "Foto de · sem foto há dias atrasa dias": "isento:não é botão principal",
+  "Concluir a meta": "isento:o aviso ao lado explica em texto"
  },
  "src/telas/GuardaMunicipal.tsx": {
   "Mostrar menos Ver as cidades": "isento:mostrar mais ou menos"
@@ -1365,5 +1370,28 @@
   "Álbum de fotos Fotos que já estão no aparelho": "isento:opção com explicação escrita embaixo",
   "Documento PDF do aparelho ou da nuvem": "isento:opção com explicação escrita embaixo",
   "Cancelar": "isento:fecha"
+ },
+ "src/telas/DataDaReuniao.tsx": {
+  "Iniciando… Iniciar hoje e avisar todos Iniciar hoje": "isento:a janela explica em texto o que acontece",
+  "Escolher outra data": "isento:a janela explica em texto o que acontece",
+  "Voltar": "isento:fecha"
+ },
+ "src/telas/CentralHistorico.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  ", . .": "isento:não é botão principal",
+  "Ver o mapa do ano": "isento:não é botão principal"
+ },
+ "src/telas/ConcluirMeta.tsx": {
+  "classe:gv-voltar": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "Guardar": "isento:não é botão principal",
+  "classe:cq-foto": "isento:não é botão principal",
+  "Antes Depois": "isento:não é botão principal",
+  "Ver as que parecem documento": "isento:não é botão principal",
+  "Usar": "isento:não é botão principal",
+  "Começar a fase": "isento:não é botão principal",
+  "Mudar o texto": "isento:não é botão principal",
+  "Separando as fotos… Trocar fotos Pôr fotos": "isento:não é botão principal",
+  "Trocar fotos": "isento:não é botão principal"
  }
 }

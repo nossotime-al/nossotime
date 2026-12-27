@@ -1,3 +1,4 @@
+import { abrirNaFoto, filmeDosAnexos, noToque } from '../lib/filmeFotos'
 import { CenaDaReuniao, tempoDaReuniao } from './CenaDoItem'
 import { Ajuda } from './Ajuda'
 import { TopoDaAta, TopoDaReuniao } from './fone/Completa'
@@ -9,7 +10,7 @@ import { OpcoesDoItem } from './fone/Escolha'
 import { maiuscula } from '../lib/inicio'
 import { ReuniaoEmOrbita, ReunioesEmLista } from './fone/Telas'
 import { Mais, useOrbita } from './fone/Orbita'
-import { criarReuniao, excluirReuniao, mudarReuniao, responderReuniao } from '../lib/dados'
+import { criarReuniao, excluirReuniao, iniciarReuniao, mudarReuniao, remarcarReuniao, responderReuniao } from '../lib/dados'
 import { OndeReuniao } from './OndeReuniao'
 import { veioDeNovaSala } from '../lib/salasAoVivo'
 import { abreLink, ehLinkDaSala, linkDaReuniao, linkDaSala, modoDe, temSala } from '../lib/salaVideo'
@@ -27,6 +28,8 @@ import type { PreReuniao } from './ComandoVoz'
 import { NaAgendaA } from './NaAgenda'
 import { LinkDaReuniao } from './LinkDaReuniao'
 import { deReuniao } from '../lib/naAgenda'
+import { emOutroDia } from '../lib/reuniaoData'
+import { DataMudou, IniciarOutroDia } from './DataDaReuniao'
 
 /** Reunião falada no botão Criar (Por voz, 14/12): chega pronta e abre o formulário preenchido. */
 function lerPreReuniao(): PreReuniao | undefined {
@@ -94,7 +97,7 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre, comSala }: { eu: M
           const q = doCampo(data)
           const dados = { assunto: assunto.trim(), pauta: pauta.trim() || undefined, quando: q, modo, local: modo === 'online' ? undefined : local.trim() || undefined, link: link.trim() || undefined }
           // null apaga o que saiu: quem trocou para presencial não pode ficar com o link antigo
-          if (editar) await mudarReuniao(editar.id, { ...dados, pauta: dados.pauta ?? null, local: dados.local ?? null, link: linkDaReuniao(modo, dados.link, linkDaSala(INST, ORG, editar.id)) ?? null })
+          if (editar) await remarcarReuniao(editar, eu, q, { ...dados, pauta: dados.pauta ?? null, local: dados.local ?? null, link: linkDaReuniao(modo, dados.link, linkDaSala(INST, ORG, editar.id)) ?? null })
           else { if (!conv.length) throw new Error('Escolha quem participa.'); await criarReuniao(eu, dados, membros.filter((m) => conv.includes(m.id))) }
           fim()
         })
@@ -118,6 +121,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
   const [ata, setAta] = useState(r?.ata?.texto ?? '')
   const [ataLink, setAtaLink] = useState(r?.ata?.link ?? '')
   const [mais, setMais] = useState<string[]>([])
+  const [outroDia, setOutroDia] = useState(false)
   const [convidar, setConvidar] = useState(false), [erroDoAnexo, setErroDoAnexo] = useState('')
   // na tela grande, a ata, quem vai e os anexos ficam do lado, um de cada vez
   const [lado, setLado] = useState(''), [opcoes, setOpcoes] = useState(false)
@@ -125,6 +129,8 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
   if (!r) return <p className="dica">Carregando…</p>
   if (editar) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setEditar(false)} editar={r} />
   const dono = r.criador === eu.id || adm
+  // dono 27/12: em outro dia, primeiro a observação de que a data muda e de quem vai ser avisado
+  const iniciar = () => { if (emOutroDia(r, Date.now())) setOutroDia(true); else void executar(() => iniciarReuniao(r, eu)) }
   const meu = r.participantes?.[eu.id], fazAta = r.ata_de?.id === eu.id && r.status !== 'encerrada'
   const ps = Object.entries(r.participantes ?? {})
   const pedidos = ps.filter(([, p]) => p.status === 'pedido')
@@ -145,13 +151,17 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
         <CenaDaReuniao r={r} marcas={marcas} botoes={<>
           {r.link && r.status !== 'encerrada' && <a className="orb-bt cheio" {...abreLink(r.link)}><Icone n="video" t={20} /> Entrar na reunião online</a>}
           {r.link && r.status !== 'encerrada' && <LinkDaReuniao r={r} />}
-          {dono && r.status === 'agendada' && <button type="button" className={'orb-bt' + (r.link ? '' : ' cheio')} disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { status: 'ativa' }))}>Iniciar agora</button>}
+          {dono && r.status === 'agendada' && <button type="button" className={'orb-bt' + (r.link ? '' : ' cheio')} disabled={ocupado} onClick={iniciar}>Iniciar agora</button>}
           {r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}
           {comRodape && <button type="button" className="orb-bt" aria-haspopup="dialog" onClick={() => setOpcoes(true)}>Mais opções</button>}
         </>} /></>}
+      {outroDia && <IniciarOutroDia r={r} eu={eu} ocupado={ocupado} iniciar={() => void executar(() => iniciarReuniao(r, eu)).then(() => setOutroDia(false))} outraData={() => { setOutroDia(false); setEditar(true) }} fechar={() => setOutroDia(false)} />}
       {opcoes && <OpcoesDoItem fechar={() => setOpcoes(false)} />}
       {/* sugestão 11 (14/12, desenho A): pôr na agenda do celular, ao lado do link da reunião online */}
       {(orbita ? !agendaDepois : Boolean(r.link) && r.status === 'encerrada') && agenda}
+      {/* 27/12: no celular o rodapé fica guardado; sem este botão não havia como iniciar, editar nem excluir a reunião por lá */}
+      {orbita && comRodape && <button type="button" className="fo-mais re-mais" aria-haspopup="dialog" onClick={() => setOpcoes(true)}>Mais opções</button>}
+      {orbita && meu?.status !== 'convidado' && <DataMudou r={r} />}
       {r.pauta && <p className="descricao">{r.pauta}</p>}
       <Mensagens />
       {orbita && fazAta && <FazerAta r={r} eu={eu} membros={membros} />}
@@ -193,7 +203,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
 
       <section className="bloco" data-lado="anexos"><h2>Fotos e anexos</h2>
         <p className="dica">Foto ou PDF. Aparece para quem está na reunião.</p>
-        {(r.anexos ?? []).map((a) => /^image\//.test(a.tipo) ? <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.nome} style={{ maxWidth: '100%' }} /></a> : <div key={a.url}><a className="nta-doc" href={a.url} target="_blank" rel="noopener noreferrer"><i><Icone n="documento" t={22} /></i><span>{a.nome}</span></a>{!orbita && <iframe src={a.url} title={a.nome} style={{ width: '100%', height: 420, border: 0 }} />}</div>)}
+        {(r.anexos ?? []).map((a) => /^image\//.test(a.tipo) ? <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" title="Ver em tela cheia" onClick={noToque(() => abrirNaFoto('Fotos da reunião', [filmeDosAnexos(r.anexos ?? [], { nome: r.assunto })], a.url))}><img src={a.url} alt={a.nome} style={{ maxWidth: '100%' }} /></a> : <div key={a.url}><a className="nta-doc" href={a.url} target="_blank" rel="noopener noreferrer"><i><Icone n="documento" t={22} /></i><span>{a.nome}</span></a>{!orbita && <iframe src={a.url} title={a.nome} style={{ width: '100%', height: 420, border: 0 }} />}</div>)}
         {/* dono 25/12: só vê o botão quem consegue gravar (quem chamou, o ADM e quem faz a ata); erro aparece, não some calado */}
         {erroDoAnexo && <p className="erro" role="alert">{erroDoAnexo}</p>}
         {dono && <label className="btn re-anexar"><Icone n="clipe" t={17} /> Anexar foto ou PDF<input type="file" multiple accept="image/*,application/pdf" onChange={(e) => { const arqs = Array.from(e.target.files ?? []); if (!arqs.length) return; void enviarVarios('reunioes', arqs).then((novos) => dbSet(no('reunioes', r.id, 'anexos'), [...(r.anexos ?? []), ...novos])).then(() => setErroDoAnexo(''), (x: Error) => setErroDoAnexo(/foto ou PDF/i.test(x.message) ? x.message : 'Não deu para guardar o arquivo agora. Tente de novo.')) }} /></label>}
@@ -219,7 +229,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
 
       {comRodape && (
         <div className="linha-botoes rodape">
-          {dono && r.status !== 'encerrada' && r.status === 'agendada' && <button disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { status: 'ativa' }))}><Icone n="play" t={17} /> Iniciar agora</button>}
+          {dono && r.status !== 'encerrada' && r.status === 'agendada' && <button disabled={ocupado} onClick={iniciar}><Icone n="play" t={17} /> Iniciar agora</button>}
           {dono && r.status !== 'encerrada' && <button onClick={() => setEditar(true)}><Icone n="lapis" t={17} /> Editar</button>}
           {dono && r.status !== 'encerrada' && <button className="perigo quieto" onClick={() => void pedirSenha('Excluir esta reunião. Ela vai para a lixeira e o ADM pode restaurar em até 30 dias.').then((ok) => { if (ok) void executar(async () => { await excluirReuniao(r.id); ir('#reunioes') }) })}>Excluir</button>}
           {temCentral(eu) && <BotaoCentral onde="reuniao" quem={nomeQuem(eu.nome)} ler={() => lerReuniao(r)} base={{ tipo: 'reuniao', ref: r.id, nome: r.assunto, origem: `Reunião de ${new Date(r.quando).toLocaleDateString('pt-BR')}` }} />}

@@ -7,6 +7,9 @@
 .cin[data-tom=verm], .cin .verm { --t:var(--c-verm) } .cin[data-tom=ouro], .cin .ouro { --t:var(--c-ouro) } .cin[data-tom=verde], .cin .verde { --t:var(--c-verde) } .cin .azul { --t:var(--c-azul) }
 .cin button { font:inherit; color:inherit; cursor:pointer } .cin button:focus-visible { outline:3px solid var(--c-azul); outline-offset:2px }
 
+/* a foto tocada dentro do relatório abre por cima dele */
+body.com-relatorio .cin { z-index:9001 }
+
 /* a foto: enche a tela; em pé, aparece inteira do lado direito, com a luz dela em volta */
 .cin-palco { position:absolute; inset:0 }
 .cin-q { position:absolute; inset:0; margin:0; opacity:0; transition:opacity 1.1s ease; pointer-events:none; overflow:hidden } .cin-q[data-pos="0"] { opacity:1; pointer-events:auto; cursor:zoom-in }

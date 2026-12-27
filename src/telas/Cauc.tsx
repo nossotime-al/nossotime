@@ -57,11 +57,16 @@ export function fraseItem(i: ItemCauc, pesquisa?: string): string {
   return 'sem informação'
 }
 
-export function statusCauc(d: CaucDados | null | undefined) {
+/** Dono 27/12: a secretaria vê só os requisitos da área dela; os chefes e a pasta das contas ('org:...'), todos. */
+export const itensDaPasta = (itens: ItemCauc[], area: string | null) => (area && !area.startsWith('org:') ? itens.filter((i) => i.area === area) : itens)
+export function statusCauc(d: CaucDados | null | undefined, area: string | null) {
   if (d === undefined) return 'carregando'
   if (!d || !d.itens?.length) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
-  if (d.pendentes) return `${d.pendentes} ${d.pendentes === 1 ? 'pendência' : 'pendências'}`
-  return d.vence_logo ? `liberado · ${d.vence_logo} vence logo` : 'liberado'
+  const l = itensDaPasta(d.itens, area), soPasta = l.length < d.itens.length
+  const pendentes = soPasta ? l.filter(problema).length : d.pendentes, vence = soPasta ? l.filter((i) => i.situacao === 'vence_logo').length : d.vence_logo
+  if (pendentes) return `${pendentes} ${pendentes === 1 ? 'pendência' : 'pendências'}`
+  const bem = soPasta ? 'em dia' : 'liberado'
+  return vence ? `${bem} · ${vence} vence logo` : bem
 }
 
 function Linha({ i, abrir, pesquisa }: { i: ItemCauc; abrir: (i: ItemCauc) => void; pesquisa?: string }) {
@@ -113,7 +118,7 @@ export function PainelCauc({ d, local, area }: { d: CaucDados | null | undefined
   const [aberto, setAberto] = useState<ItemCauc | null>(null)
   const [verDia, setVerDia] = useState(false)
   if (d === undefined) return null
-  const itens = d?.itens ?? []
+  const itens = itensDaPasta(d?.itens ?? [], area), soPasta = itens.length < (d?.itens?.length ?? 0)
   if (!d || !itens.length) {
     return (
       <section className="bloco dp-card dp-pagina">
@@ -123,32 +128,26 @@ export function PainelCauc({ d, local, area }: { d: CaucDados | null | undefined
     )
   }
   const ente = d.ente || local
-  const daArea = area ? itens.filter((i) => i.area === area) : []
-  const resto = itens.filter((i) => !daArea.includes(i))
-  const pend = resto.filter(problema).sort((a, b) => (b.dias_pendente ?? 0) - (a.dias_pendente ?? 0))
-  const logo = resto.filter((i) => i.situacao === 'vence_logo').sort((a, b) => (a.dias ?? 0) - (b.dias ?? 0))
-  const emDia = resto.filter((i) => i.situacao === 'em_dia')
+  const pend = itens.filter(problema).sort((a, b) => (b.dias_pendente ?? 0) - (a.dias_pendente ?? 0))
+  const logo = itens.filter((i) => i.situacao === 'vence_logo').sort((a, b) => (a.dias ?? 0) - (b.dias ?? 0))
+  const emDia = itens.filter((i) => i.situacao === 'em_dia')
   const fora = itens.filter((i) => i.situacao === 'desabilitado' || i.situacao === 'sem_info')
   const grupos = [...new Set(emDia.map((i) => i.grupo))]
   const n = itens.filter(problema).length
   const nDia = itens.filter((i) => i.situacao === 'em_dia').length, nLogo = itens.filter((i) => i.situacao === 'vence_logo').length
   return (
     <section className="bloco dp-card dp-pagina ca-a">
-      <div className="dp-tit"><b>Situação no CAUC</b><small>requisitos do Tesouro para receber convênio e transferência voluntária da União</small></div>
+      <div className="dp-tit"><b>Situação no CAUC</b><small>{soPasta ? `só os requisitos da área ${NOME_AREA[area!] ?? 'da sua pasta'}` : 'requisitos do Tesouro para receber convênio e transferência voluntária da União'}</small></div>
       <div className="ca-grid">
         <div>
           <div className={'ca-heroi' + (n ? ' ruim' : '')}>
             <small>Pesquisa do Tesouro de {br(d.data_pesquisa)}</small>
-            <span className="ca-heroi-l"><Icone n={n ? 'cadeado' : 'cadeado-aberto'} t={30} /><b>{n ? `${n} ${n === 1 ? 'pendência' : 'pendências'}` : 'Liberado'}</b></span>
-            <span>{n ? `${ente} não pode receber convênio nem transferência voluntária da União até resolver.` : `${ente} está em dia em todos os requisitos cobrados hoje.`}</span>
+            <span className="ca-heroi-l"><Icone n={n ? 'cadeado' : 'cadeado-aberto'} t={30} /><b>{n ? `${n} ${n === 1 ? 'pendência' : 'pendências'}` : soPasta ? 'Em dia' : 'Liberado'}</b></span>
+            <span>{n ? `${ente} não pode receber convênio nem transferência voluntária da União até resolver.` : soPasta ? 'Sua pasta está em dia em todos os requisitos dela cobrados hoje.' : `${ente} está em dia em todos os requisitos cobrados hoje.`}</span>
             <span className="em-a-dois"><em><i className="ca-bola bom" />{nDia} em dia</em>{nLogo > 0 && <em><i className="ca-bola atencao" />{nLogo} vence{nLogo === 1 ? '' : 'm'} logo</em>}{n > 0 && <em><i className="ca-bola ruim" />{n} pendente{n === 1 ? '' : 's'}</em>}</span>
           </div>
-          {daArea.length > 0 && <>
-            <p className="dp-sec">DA SUA ÁREA · {(NOME_AREA[area!] ?? area!).toUpperCase()}</p>
-            <div className="em-lista">{daArea.map((i) => <Linha key={i.codigo} i={i} abrir={setAberto} pesquisa={d.data_pesquisa} />)}</div>
-          </>}
           {pend.length > 0 && <>
-            <p className="dp-sec">{daArea.length ? 'OUTRAS PENDÊNCIAS' : 'PENDÊNCIAS'} · TOQUE PARA VER O QUE FAZER</p>
+            <p className="dp-sec">PENDÊNCIAS · TOQUE PARA VER O QUE FAZER</p>
             <div className="em-lista">{pend.map((i) => <Linha key={i.codigo} i={i} abrir={setAberto} pesquisa={d.data_pesquisa} />)}</div>
           </>}
           {logo.length > 0 && <>
@@ -158,7 +157,7 @@ export function PainelCauc({ d, local, area }: { d: CaucDados | null | undefined
         </div>
         <div>
           <button type="button" className="em-a-ano" onClick={() => setVerDia(!verDia)} aria-expanded={verDia}>
-            <span><b>{emDia.length} {daArea.length ? 'outros ' : ''}requisitos em dia</b><small>{verDia ? 'toque para fechar' : 'toque para ver cada um, por grupo'}</small></span><Icone n="seta" t={16} />
+            <span><b>{emDia.length} {emDia.length === 1 ? 'requisito' : 'requisitos'} em dia</b><small>{verDia ? 'toque para fechar' : 'toque para ver cada um, por grupo'}</small></span><Icone n="seta" t={16} />
           </button>
           {verDia && grupos.map((g) => (
             <div key={g}>

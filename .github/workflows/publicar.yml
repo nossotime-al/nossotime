@@ -36,6 +36,8 @@ jobs:
         id: travas_termo
         # função, dado, permissão ou serviço novo sem estar no termo de uso: nada vai para o ar
         run: node scripts/trava-termo.mjs
+      - name: Reunião em outro dia pergunta antes e avisa todos (dono 27/12)
+        run: node scripts/testar-reuniao-data.mjs
       - name: Trava do "?" nos botões principais (dono 27/12)
         id: travas_ajuda
         run: node scripts/trava-ajuda.mjs

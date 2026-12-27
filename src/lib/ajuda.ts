@@ -4,6 +4,10 @@
  */
 export const AJUDA: Record<string, string> = {
   // "?" dos botões principais de cada tela (dono 27/12, "coloca nos principais")
+  'g8-concluir-meta': 'Abre a conclusão da meta: o resultado, as fotos de antes e depois e o que foi feito. Você confere e conclui.',
+  'g8-continuar-fase': 'Pede a senha, guarda o que foi feito até aqui como uma fase e começa a próxima, com nova meta e novo prazo. Pode marcar uma reunião.',
+  'g8-seguir-medindo': 'Deixa a meta aberta por enquanto. Ela continua sendo medida e você conclui depois.',
+  'g8-reabrir-meta': 'Pede a senha e reabre a meta concluída, que volta a ficar aberta para a equipe.',
   // botões soltos
   'g1-video': 'Abre as videoconferências. Fica verde quando uma reunião sua está acontecendo: toque para entrar na sala.',
   'g1-visualizei': 'Marca que você leu este aviso. O visto fica registrado e o app volta a ficar livre para usar.',

@@ -1169,8 +1169,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 // Item 1 da varredura de dados públicos (dono aprovou 16/12): situação no CAUC do Tesouro.
 {
   const ca = ler('src/telas/Cauc.tsx'), dt = ler('src/telas/DadosTela.tsx'), cj = ler('functions/cauc.js'), al = ler('functions/alertas.js')
-  trava('CAUC: quadro para todos, página do painel, status, análise e alertas na própria página',
-    /\{ id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto', assunto: 'Contas e compras' \}/.test(dt) && /if \(id === 'cauc'\) return statusCauc\(ca\)/.test(dt)
+  trava('CAUC: quadro, página do painel, status, análise e alertas na própria página',
+    /\{ id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto', assunto: 'Contas e compras' \}/.test(dt) && /if \(id === 'cauc'\) return statusCauc\(ca, area\)/.test(dt)
     && /\{atual === 'cauc' && <PainelCauc d=\{ca\} area=\{area\}/.test(dt) && /useNo<CaucDados>\(`\$\{base\}\/cauc`\)/.test(dt)
     && /QUADROS\.cauc = \['cauc'\]/.test(ler('functions/ia.js')) && /cauc: \['cauc'\]/.test(ler('src/telas/Painel.tsx')))
   const links = [...ca.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
@@ -1283,7 +1283,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   // dono 23/12, 19h55: "tira os principais, deixe só por assunto" (vale nas páginas e na lista); Saúde e Educação abrem
   trava('Dados por assunto: para o chefe não há grupo "Principais"; a ordem é a dos assuntos, com Saúde e Educação primeiro',
     blocos[0] === 'Saúde' && blocos[1] === 'Educação' && /if \(area == null\) return \[\.\.\.lista\]/.test(ler('src/lib/ordemDados.ts'))
-    && (dt.match(/ordenarDados<Fonte>\(FONTES\.filter/g) ?? []).length === 2)
+    && /const quadrosDe = [^\n]*=> ordenarDados<Fonte>\(l\.filter/.test(dt) && (dt.match(/= quadrosDe\(FONTES, area\)|=> quadrosDe\(FONTES\.filter/g) ?? []).length === 2)
   trava('Faixas da barra (dono 20/12): só 4 botões, 4 a 28, 29 a 62, 63 a 96 e 97 a 130, e a lista separada por assunto',
     /FAIXAS_DADOS[^=]*= \[\[PAGINAS \+ 1, 28\], \[29, 62\], \[63, 96\], \[97, 999\]\]/.test(me) && /faixas\.map\(\(\[ini, fim\], fx\) =>/.test(me)
     && /paginasDados!\.slice\(ini - PAGINAS - 1, fim - PAGINAS\)/.test(me) && /className="livro-assunto"/.test(me))
@@ -1873,7 +1873,7 @@ await import('../src/chamada/trava.mjs')
 // Dono 23/12 ("O que você recomendar pode fazer", Modelo A): a Central pergunta à equipe do projeto parado e avisa o chefe
 // antes do atraso. O robô decide (functions/pergunta-projeto.js); a tela responde com um toque (src/telas/PerguntaProjeto.tsx).
 {
-  const rob = carregarFuncao('functions/pergunta-projeto.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id } })
+  const rob = carregarFuncao('functions/pergunta-projeto.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id }, './conclusao-meta': {} })
   const D = 864e5, H = Date.UTC(2026, 11, 16, 12), pl = ler('src/lib/plano.ts'), tela = ler('src/telas/PerguntaProjeto.tsx'), dados = ler('src/lib/dados.ts'), app = ler('src/App.tsx')
   const lib = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/pergunta.ts').replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '')) + '\nreturn { perguntasPara, previasPara, quandoFica, diaAs18, resumoPergunta }')())
   const app2 = tentar(() => new Function(stripTypeScriptTypes(['previsto', 'atrasoPrevisto'].map((n) => trecho('src/lib/plano.ts', `export function ${n}`, '\n}').replace('export ', '')).join('\n')).replace(/^/, 'const DIA = 864e5\n') + '\nreturn { previsto, atrasoPrevisto }')())
@@ -1999,7 +1999,7 @@ await import('../src/chamada/trava.mjs')
   const app = ler('src/App.tsx'), pa = ler('src/telas/Painel.tsx'), ia = ler('functions/ia.js')
   const fn = tentar(() => new Function(stripTypeScriptTypes("const sem = (t) => t.normalize('NFD').replace(/\\p{Diacritic}/gu, '').toLowerCase()\n" + trecho('src/telas/DadosTela.tsx', 'export function areaDoOrgao', '\n}').replace('export ', '') + '\n' + trecho('src/telas/DadosTela.tsx', 'export function areaDaPasta', '\n}').replace('export ', '')) + '\nreturn areaDaPasta')())
   trava('Secretaria só com a própria pasta (nome sem área não vê o lugar inteiro)', Boolean(fn) && fn('Secretaria de Estado de Governança', 'gov') === 'org:gov' && fn('SEMED Maceió', 'semed') === 'educacao'
-    && /const areaDados = doGabinete \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
+    && /const areaDados = \(doGabinete && !naSecretaria\) \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
     && /\? null : areaDaPasta\(nomeOrg \?\? '', ORG\)/.test(pa) && /const areaOrg = areaCentral\n  const dadosTodos = areaOrg == null/.test(pa)
     && /: \(areaOrg \|\| require\('\.\/pncp'\)\.areaDoOrgao\(nome\) \|\| `org:\$\{org\}`\)/.test(ia))
 }
@@ -2334,13 +2334,27 @@ await import('../src/chamada/trava.mjs')
   // cada quadro de dados: quem não é do topo vê só os da área dele (ou os que recortam pela pasta)
   const fontes = [...dt.matchAll(/\{ id: '([a-z0-9]+)', nome: '[^']*', icone: '[^']*'(, areas: \[[^\]]*\])?/g)].map((m) => ({ id: m[1], areas: m[2] ? [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]) : null }))
   const porArea = (dt.match(/const POR_AREA = \[([^\]]*)\]/) || [, ''])[1].match(/'([^']+)'/g)?.map((x) => x.slice(1, -1)) ?? []
-  const vazam = fontes.filter((f) => f.id !== 'metas' && !f.areas && !porArea.includes(f.id))
-  const pastas = ['saude', 'educacao', 'assistencia-social', 'cultura', 'urbanismo', 'org:secretaria-qualquer']
-  const vePara = (f, area) => area == null || porArea.includes(f.id) || (f.areas ?? []).includes(area)
-  const outras = pastas.flatMap((a) => fontes.filter((f) => f.id !== 'metas' && vePara(f, a) && f.areas && !f.areas.includes(a) && !porArea.includes(f.id)).map((f) => a + ':' + f.id))
-  trava('Dados públicos: cada pasta vê só os quadros dela (quadro sem área é só do topo: ' + vazam.length + ')',
-    /const vePara = \(f: Fonte, area: string \| null\) => area == null \|\| POR_AREA\.includes\(f\.id\) \|\| \('areas' in f && \(f\.areas as readonly string\[\]\)\.includes\(area\)\)/.test(dt)
-    && fontes.length > 50 && outras.length === 0)
+  // dono 27/12 ("as secretarias não só têm assuntos dela, nos dados públicos aparecem os assuntos de todos"): roda a regra de verdade
+  const um = (de) => (dt.match(new RegExp('const ' + de + ' = \\[[^\\]]*\\]')) || [''])[0]
+  const regra = tentar(() => new Function('cuidaDasContas', stripTypeScriptTypes([um('POR_AREA'), um('CAUC_DE'), um('DAS_CONTAS'), dt.slice(dt.indexOf('export const vePara = '), dt.indexOf('/** O que abre pelo endereço')).replace('export ', '')].join('\n')) + '\nreturn vePara'))
+  const ve = (area, contas = false) => (regra ? fontes.filter((f) => f.id !== 'metas' && regra(() => contas)(f, area)).map((f) => f.id) : [])
+  const GERAIS = ['emendas', 'emendaspix', 'repasses', 'siconfi', 'compras', 'obras'], donos = (id) => fontes.find((f) => f.id === id)?.areas ?? []
+  const pastas = [...new Set(fontes.flatMap((f) => f.areas ?? []))]
+  const deFora = pastas.flatMap((a) => ve(a).filter((id) => !donos(id).includes(a) && !GERAIS.includes(id) && !(id === 'cauc' && ['saude', 'educacao'].includes(a))).map((id) => a + ':' + id))
+  trava('Dados públicos: cada pasta vê só os quadros dela; o topo vê todos', fontes.length > 50 && pastas.length >= 10 && porArea.join() === GERAIS.join()
+    && ve(null).length === fontes.filter((f) => f.id !== 'metas').length && deFora.length === 0
+    && !ve('saude').some((x) => ['beneficios', 'ibge', 'cvli', 'educacao'].includes(x)) && !ve('cultura').some((x) => ['transferencias', 'convenios', 'cauc', 'beneficios'].includes(x)), deFora.join(' '))
+  trava('Dados públicos: secretaria sem área conhecida não vê os quadros gerais; Fazenda e Planejamento seguem com dinheiro e contas',
+    Boolean(regra) && ve('org:comunicacao').length === 0 && ['siconfi', 'cauc', 'repasses', 'transferencias'].every((x) => ve('org:fazenda', true).includes(x)) && !ve('org:fazenda', true).includes('beneficios') && /definirPasta\(nomeOrg\)/.test(app))
+  trava('Dados públicos: página de outra pasta não abre pelo endereço, e o CAUC da secretaria é só a parte dela',
+    /const lista = !fonte \|\| !FONTES\.some\(\(f\) => f\.id === fonte && !\('breve' in f\) && abrePara\(f, area\)\)/.test(dt) && /const itens = itensDaPasta\(d\?\.itens \?\? \[\], area\)/.test(ler('src/telas/Cauc.tsx'))
+    && /\{!area && <PainelPerfil/.test(dt))
+  trava('Time ADM: a entrada fica na secretaria clicada, mesmo com a conta do dono cadastrada em outro órgão',
+    /const pelaAdm = marcaVisitaAdm\(await user\.getIdTokenResult\(\)/.test(app) && /if \(!emVisita && !pelaAdm\) escolherOrgao\(l\)/.test(app))
+  trava('Dados públicos: dentro de uma secretaria, até o chefe em visita vê só os dela', /const naSecretaria = Boolean\(gabOrg\) && ORG !== gabOrg && ORG !== govOrg && \(Boolean\(eu\.visita\) \|\| areaDoOrgao\(nomeOrg\) != null\)/.test(app))
+  const bc = ler('src/telas/banco/cartoes.tsx')
+  trava('Banco do painel: "Dinheiro que chegou" só com a parte da secretaria, e a comparação de cidades só para o topo',
+    /const rep = !doAno \? undefined : !area \? doAno\.total/.test(bc) && /const conv = area \? r\?\.convenios\?\.por_area\?\.\[area\]\?\.total/.test(bc) && /C\('dados', 'vizinhos',[^\n]*\{ areas: \[\] \}\)/.test(ler('src/lib/banco.ts')))
 }
 
 // Dono 22/12: "se o número tem 61 cidades, ao clicar tem que aparecer os nomes das cidades, a gente precisa saber os dados sem exceção".
@@ -2460,7 +2474,7 @@ await import('../src/chamada/trava.mjs')
 {
   const app = ler('src/App.tsx'), pa = ler('src/telas/Painel.tsx'), ia = ler('functions/ia.js'), pf = ler('functions/pente-fino.js')
   trava('Time ADM numa secretaria vê só a pasta dela (topo só no gabinete ou na super secretaria), no app e no servidor',
-    /const admNoTopo = Boolean\(eu\.dono\) && \(ORG === gabOrg \|\| ORG === govOrg\)/.test(app) && /const areaDados = doGabinete \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
+    /const admNoTopo = Boolean\(eu\.dono\) && \(ORG === gabOrg \|\| ORG === govOrg\)/.test(app) && /const areaDados = \(doGabinete && !naSecretaria\) \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
     && (app.match(/<Painel [^\n>]*area=\{areaDados\}/g) || []).length === (app.match(/<Painel /g) || []).length && /const areaCentral = area !== undefined \? area :/.test(pa) && !/const areaCentral = [^\n]*eu\.dono/.test(pa)
     && /async function ehTopoDados\(u, inst, org\) \{\n  const db = admin\.database\(\)\n[^\n]*\n  const adm = await admNoCliente\(db, u, inst, org\)\n  if \(adm != null\) return adm\n  if \(u\.email === DONO/.test(ia)
     && /return org === gab\.val\(\) \|\| org === gov\.val\(\)/.test(ia) && /const adm = await require\('\.\/ia'\)\.admNoCliente\(db, u, inst, org\)\n  if \(adm === true\) return \{ quem: 'topo', area: null \}\n  if \(adm === false\)/.test(pf))
@@ -3007,6 +3021,14 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Vistoria em tela cheia: o ambiente aparece em toda foto', /<h2>\{c\.ambiente\}<\/h2>/.test(tela) && /createPortal\(/.test(tela))
 }
 
+// 27/12 (dono): "colocar o modelo das fotos dos relatórios que se vê do Time em Campo no Nosso Time, com o modelo do layout escolhido".
+{
+  const usa = (f, re) => re.test(ler('src/' + f)), foto = /noToque\(\(\) => abrirNaFoto\(|fotoClicavel\([^\n]*abrirNaFoto\(/
+  trava('Fotos do Nosso Time abrem no modelo do Time em Campo: comando, etapa, projeto, reunião, chamado e relatório', ['ui.tsx', 'telas/Etapas.tsx', 'telas/CentralLado.tsx', 'telas/CentralProjeto.tsx', 'telas/CentralArvore.tsx', 'telas/Reunioes.tsx', 'telas/Prefeitura.tsx', 'telas/Sala.tsx', 'telas/banco/cartoes.tsx', 'telas/Relatorio.tsx'].every((f) => usa(f, foto))
+    && (ler('src/telas/ItemTela.tsx').match(/<Anexos lista=\{[^}]+\} filme=/g) ?? []).length === (ler('src/telas/ItemTela.tsx').match(/<Anexos /g) ?? []).length)
+  trava('Relatório da inspeção leva as fotos, numeradas, com o ambiente e a situação, as péssimas primeiro', usa('telas/InspecaoResumo.tsx', /fotos: fotosDasVistorias\(/) && usa('telas/Relatorio.tsx', /Foto \{numero\.get\(f\)\}/) && usa('telas/Relatorio.tsx', /\['verm', 'ouro', 'verde', 'azul'\]/) && usa('telas/cinema-vistoria.css', /body\.com-relatorio \.cin \{ z-index:9001 \}/))
+}
+
 // 24/12 11h56 e 13h53 (dono): todo cartão do banco acompanha o layout escolhido, por dentro também; no Cockpit e no celular é o de sempre.
 {
   const css = ler('src/cartoes-no-estilo.css'), corpo = css.replace(/\/\*[\s\S]*?\*\//g, '')
@@ -3396,6 +3418,40 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     && /setPainel\('encerrar'\)/.test(tv) && /abre\('encerrar'\)/.test(tv) && /disabled=\{ocupado \|\| !ata\.trim\(\)\}[^\n]*status: 'encerrada'/.test(tv) && /salaAberta\(aSala\.r, Date\.now\(\)\) \? aSala : undefined/.test(ler('src/App.tsx'))
     && Boolean(v) && !v.salaAberta({ link: v.linkDaSala('i', 'o', 'r'), modo: 'online', status: 'encerrada', quando: T }, T) && v.salaAberta({ link: v.linkDaSala('i', 'o', 'r'), modo: 'online', status: 'ativa', quando: T }, T))
   trava('Sala de vídeo: sair, fechar a página ou trocar de tela desliga a câmera e o microfone', /'pagehide'/.test(tv) && /removeEventListener\('pagehide', f\); limpar\(\)/.test(tv) && /await soltar\(\); await conf\?\.leave/.test(jt) && /if \(!vivo\(\)\) \{ await soltar\(\)/.test(jt))
+}
+
+// 27/12 13h (dono): "Definir como uma meta vai ser concluída! E ter um histórico das metas, ter por ano um mapa disso". Escolheu "O Nosso Time
+// avisa e o chefe confirma" e o modelo "A, com o antes e depois do B". Contas em src/lib/conclusao.ts; o aviso em functions/conclusao-meta.js.
+{
+  const c = await import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(ler('src/lib/conclusao.ts')).replace(/^import .*$/gm, ''))).catch(() => null)
+  const rb = carregarFuncao('functions/conclusao-meta.js', {}), D = 864e5, H = new Date(2026, 11, 27, 12).getTime()
+  const m = (x) => ({ alcancada: false, prazo: H + 9 * D, rumo: 0, de: 'mao', ...x })
+  trava('Concluir a meta: pergunta ao bater o número, terminar os projetos ou vencer o prazo; "seguir medindo" cala por 30 dias', Boolean(c) && c.motivoDeConcluir(m({ alcancada: true }), [], H) === 'alcancou' && c.motivoDeConcluir(m(), ['resolvido', 'resolvido'], H) === 'projetos'
+    && c.motivoDeConcluir(m(), ['resolvido', 'andamento'], H) === null && c.motivoDeConcluir(m({ prazo: H - D }), [], H) === 'prazo' && !c.pedeConclusao('prazo', { em: H - 5 * D, motivo: 'prazo' }, H) && c.pedeConclusao('alcancou', { em: H - 5 * D, motivo: 'prazo' }, H) && c.pedeConclusao('prazo', { em: H - 31 * D, motivo: 'prazo' }, H))
+  const pl = (x) => ({ prazo: H + 9 * D, ...x }), mao = { de: 'mao', base: 90, meta: 30 }, pj = { programas: { a: { itens: { i: true, j: true } } } }
+  trava('Concluir a meta: o robô do aviso decide igual à tela', Boolean(rb) && rb.motivoDe(pl({ meta: { ...mao, atual: 28 } }), {}, H) === 'alcancou' && rb.motivoDe(pl({ meta: { ...mao, atual: 60 } }), {}, H) === null && rb.motivoDe(pl(pj), { i: { status: 'resolvido' }, j: { status: 'resolvido' } }, H) === 'projetos'
+    && rb.motivoDe(pl(pj), { i: { status: 'resolvido' }, j: { status: 'andamento' } }, H) === null && rb.motivoDe(pl({ prazo: H - D }), {}, H) === 'prazo' && rb.jaSabe({ adiada: { em: H - 5 * D, motivo: 'prazo' } }, 'prazo', H) && !rb.jaSabe({ adiada: { em: H - 31 * D, motivo: 'prazo' }, aviso_conclusao: { em: H - 40 * D, motivo: 'prazo' } }, 'prazo', H)
+    && rb.chefesDa({ por: 'g' }, { g: { ativo: true, tipo: 'gabinete' }, s: { ativo: true, tipo: 'secretario' } }).join() === 's' && /planejarConclusoes\(\{ base, planos/.test(ler('functions/pergunta-projeto.js')))
+  const px = (r, g, b) => Array.from({ length: 64 }, () => [r, g, b, 255]).flat()
+  trava('Fotos da meta: documento não entra junto com as fotos', Boolean(c) && c.nomeDeDocumento({ nome: 'laudo.pdf', tipo: 'application/pdf' }) && c.nomeDeDocumento({ nome: 'Ofício 12.jpg', tipo: 'image/jpeg' }) && c.nomeDeDocumento({ nome: 'nota_fiscal.png', tipo: 'image/png' }) && !c.nomeDeDocumento({ nome: 'IMG_2031.jpg', tipo: 'image/jpeg' })
+    && c.pareceDocumento(px(240, 238, 230)) && !c.pareceDocumento(px(90, 140, 60)) && !c.pareceDocumento(px(120, 190, 250)))
+  const fs = Array.from({ length: 20 }, (_, k) => ({ url: 'u' + k, em: k })), e = c && c.escolherFotos([...fs].reverse())
+  trava('Fotos da meta: a mais antiga é o antes, a mais nova é o depois, e no máximo 8', Boolean(e) && e.antes.url === 'u0' && e.depois.url === 'u19' && e.fotos.length === 8 && !c.escolherFotos([fs[0]]).antes)
+  const ciclos = [{ id: 'a', uid: 'x', nome: 'A', inicio: new Date(2025, 0, 1).getTime(), fim: new Date(2026, 6, 31).getTime() }, { id: 'b', uid: 'y', nome: 'B', inicio: new Date(2026, 7, 1).getTime() }]
+  const mt = (id, q, res, faixa = 'Saúde') => ({ id, titulo: 'Meta ' + id, faixa, quando: q.getTime(), res, valor: '1' }), l = [mt('1', new Date(2026, 2, 1), 'cumprida'), mt('2', new Date(2026, 9, 1), 'nao'), mt('3', new Date(2025, 5, 1), 'cumprida')]
+  trava('Histórico: cada chefe abre no ciclo dele e só vê o que é do período; sem ciclo, a pasta inteira', Boolean(c) && c.cicloDeQuem(ciclos, 'x', H).id === 'a' && c.cicloDeQuem(ciclos, 'z', H).id === 'b' && c.anosDe([], ciclos[0], H).join() === '2025,2026' && c.anosDe(l.map((x) => x.quando), undefined, H).join() === '2025,2026'
+    && c.noPeriodo(l, c.recortar(c.doAno(2026), ciclos[1])).map((x) => x.id).join() === '2' && c.noPeriodo(l, c.recortar(c.doAno(2026), ciclos[0])).map((x) => x.id).join() === '1' && c.noPeriodo(l, c.periodoInteiro(l.map((x) => x.quando), undefined, H)).length === 3)
+  trava('Histórico: a frase do ano diz a conta certa', Boolean(c) && c.fraseDoAno(l.slice(0, 2), 'Em 2026') === 'Em 2026, uma de duas metas foi cumprida.' && c.fraseDoAno([], 'Em 2026') === 'Em 2026, nenhuma meta foi concluída ainda.')
+  const ps = c && c.arrumarFaixa([80, 120, 160, 200, 900, 995].map((x) => ({ x, texto: 'Reforma da UBS do Jacintinho' })), 1000)
+  trava('Histórico: na estrada, nenhum nome passa por cima de outro nem sai da tela', Boolean(ps) && ps.every((a, i) => !a.lado || (a.ini >= 0 && a.ini + a.larg <= 1000 && ps.slice(i + 1).every((b) => b.lado !== a.lado || a.ini + a.larg <= b.ini || b.ini + b.larg <= a.ini))) && ps.filter((x) => x.lado).length >= 4)
+  trava('Meta concluída dos Dados públicos não volta para a lista, até ser refeita', Boolean(c) && c.jaConcluida([{ estado: 'concluida', indicador: 'k', conclusao: { em: 5 } }], 'k', 4) && !c.jaConcluida([{ estado: 'concluida', indicador: 'k', conclusao: { em: 5 } }], 'k', 6) && ['Gestao', 'gestaoTimi'].every((f) => /!jaConcluida\(/.test(ler(`src/telas/${f}.ts${f === 'Gestao' ? 'x' : ''}`))))
+  const nf = c && c.novaFase({ prazo: H, meta: { ...mao, u: '', casas: 0, sentido: 'descer', atual: 28, leituras: { a: {} } }, programas: { a: { itens: { i: true, j: true } } }, fases: { f1: { n: 1 } } }, { res: 'cumprida', numero: { base: 90, fim: 28 } }, { meta: 15, prazo: H + 9 * D }, H, ['i'])
+  trava('Fase nova da meta: parte de onde a outra terminou, guarda o que passou e só tira o projeto já entregue', Boolean(nf) && nf['fases/f2'].n === 2 && nf.meta.base === 28 && nf.meta.meta === 15 && nf.meta.atual === 28 && nf.meta.desde === H && !nf.meta.leituras && nf['programas/a/itens/i'] === null && !('programas/a/itens/j' in nf)
+    && c.metaSugerida({ u: '%', casas: 0, base: 50, meta: 90, fim: 95 }, true) === 100 && c.metaSugerida({ u: '', casas: 0, base: 90, meta: 30, fim: 60 }, false) === 30)
+  const cm = ler('src/telas/ConcluirMeta.tsx'), ge = ler('src/telas/Gestao.tsx')
+  trava('Concluir a meta: só o chefe, com a senha de 6 dígitos, e reabrir ou mudar também pede', /await pedirSenha\(`Concluir a meta/.test(cm) && /if \(!\(await pedirSenha\(motivo\)\)\) return/.test(cm) && (cm.match(/concluirMeta\(|reabrirMeta\(|mudarConclusao\(|abrirFase\(/g) ?? []).length === 4 && /await pedirSenha\(`Começar a fase/.test(cm) && /end\.concluir && aberta && chefe/.test(ge)
+    && /testar-regras-conclusao\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  trava('Concluir a meta e Histórico: sem a palavra "IA" e o Histórico em cena nos outros layouts', !/\bIA\b/.test(semComentario(cm + ler('src/telas/CentralHistorico.tsx'))) && /useCenaDaAba\(\)/.test(ler('src/telas/CentralHistorico.tsx')) && ge.includes("{ k: 'historico', nome: 'Histórico' }"))
 }
 
 // 27/12: uma trava passou a precisar do React e barrou a publicação das regras e das funções, porque só o site instalava as bibliotecas

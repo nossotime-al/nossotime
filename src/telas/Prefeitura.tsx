@@ -1,3 +1,4 @@
+import { abrirNaFoto, filmeDoChamado, fotoClicavel } from '../lib/filmeFotos'
 import { tomDoPrazo } from '../lib/tomDoNumero'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { SeloCobrado } from './SeloCobrado'
@@ -138,7 +139,7 @@ export function Secretaria({ s, itens, voltar, unidades: rotU = 'Unidades' }: { 
     <a key={c.id} className="sc-linha" href={LINK_CHAMADOS} target="_blank" rel="noopener noreferrer">
       <em className={c.prioridade === 'Urgente' && abertoCh(c) ? 'verm' : abertoCh(c) ? (c.prazo < agora ? 'ouro' : '') : 'verde'} />
       <span><b>{c.unidade_nome} · {c.ambiente ?? ''}</b><small>{c.categoria_problema ?? ''} · {c.prioridade} · {abertoCh(c) ? (c.prazo < agora ? 'atrasado' : 'prazo ' + quando(c.prazo)) : 'resolvido ' + quando(c.resolvido_em)}{c.responsavel_nome ? ' · ' + c.responsavel_nome : ''}{c.descricao ? ' · ' + c.descricao : ''}</small></span>
-      {(c.foto_antes || c.foto_depois) && <span className="sc-fotos">{[c.foto_antes?.url, c.foto_depois?.url].filter(Boolean).map((u, k) => <img key={k} src={u} alt={k ? 'Depois' : 'Antes'} loading="lazy" />)}</span>}
+      {(c.foto_antes || c.foto_depois) && <span className="sc-fotos" {...fotoClicavel('Ver o antes e o depois', () => abrirNaFoto('Antes e depois', [filmeDoChamado(c)]))}>{[c.foto_antes?.url, c.foto_depois?.url].filter(Boolean).map((u, k) => <img key={k} src={u} alt={k ? 'Depois' : 'Antes'} loading="lazy" />)}</span>}
     </a>
   )
   const vazio = (t: string, a?: Aba) => <button className="sc-vazio" onClick={() => a && setAba(a)}>{t}</button>

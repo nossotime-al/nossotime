@@ -46,5 +46,17 @@ const ver = (nome, ok) => { console.log(`${ok ? 'ok   ' : 'FALHA'} ${nome}`); if
   await db.ref('instituicoes/i').set(longe('edu'))
   await rodar(quarta)
   ver('secretaria comum não alcança projeto de outra', !(await ler('instituicoes/i/orgaos/saude/itens/longe')).pergunta)
+  // dono 27/12: a meta que terminou avisa o chefe uma vez por motivo; "seguir medindo" cala por 30 dias
+  const meta = (x) => ({ estado: 'valendo', por: 'ajuda', objetivo: 'Meta', prazo: quarta + 90 * D, ...x })
+  await db.ref('instituicoes/i').set({ config: { orgaos: { o: true } }, orgaos: { o: { membros: { chefe: { ativo: true, nome: 'Ana', tipo: 'secretario' }, ajuda: { ativo: true, nome: 'Bia', tipo: 'gabinete' } }, itens: { fim: item('Fim', { status: 'resolvido' }) }, planos: {
+    bateu: meta({ objetivo: 'Bateu', meta: { de: 'mao', base: 90, meta: 30, atual: 28 } }), feitos: meta({ objetivo: 'Feitos', programas: { p1: { itens: { fim: true } } } }), venceu: meta({ objetivo: 'Venceu', prazo: quarta - D }),
+    segue: meta({ objetivo: 'Segue', prazo: quarta - D, adiada: { em: quarta - 5 * D, motivo: 'prazo' } }), anda: meta({ objetivo: 'Anda' }), ja: meta({ objetivo: 'Ja', prazo: quarta - D, estado: 'concluida' }) } } } })
+  const avs = async (u) => Object.values(await ler(`${base}/avisos/${u}`) || {}).map((x) => `${x.titulo}: ${x.texto.split('.')[0]}`).sort().join('|')
+  await rodar(quarta)
+  ver('meta que terminou: avisa quem conclui (o chefe, não a equipe), com o motivo', (await avs('chefe')) === 'Bateu: Meta alcançada|Feitos: Projetos terminados|Venceu: Prazo encerrado' && !(await avs('ajuda')))
+  await rodar(quarta + D)
+  ver('meta que terminou: não repete no dia seguinte', (await avs('chefe')).split('|').length === 3)
+  await rodar(quarta + 26 * D)
+  ver('"seguir medindo": volta a avisar só depois de 30 dias', (await avs('chefe')).includes('Segue: Prazo encerrado') && (await avs('chefe')).split('|').length === 4)
   console.log(falhas.length ? `\n${falhas.length} falha(s)` : '\nTudo certo'); process.exit(falhas.length ? 1 : 0)
 })().catch((e) => { console.error(e); process.exit(1) })

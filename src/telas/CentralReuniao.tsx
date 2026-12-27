@@ -14,7 +14,7 @@ import { Icone } from '../icones'
 import { INST, ORG } from '../lib/firebase'
 import { situacaoAta } from '../lib/ata'
 import { QuemFazAta, querMarcar } from './Ata'
-import { criarItem, criarReuniao, mudarReuniao, escolherQuemFazAta, escutarComandosFora, escutarSecretarias, escutarSecretariosDe, type SecretarioInst } from '../lib/dados'
+import { criarItem, criarReuniao, mudarReuniao, remarcarReuniao, escolherQuemFazAta, escutarComandosFora, escutarSecretarias, escutarSecretariosDe, type SecretarioInst } from '../lib/dados'
 import { doCampo, paraCampo, type AssuntoPauta, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { DIA, riscosDe, type ProjetoG } from '../lib/gestao'
 import { cobrancaPronta, diasSemNovidade, ehMonitoramento, lerDecisao, montarPauta, porQue, SEM_OBJETIVO, separarDecisoes, situacaoProjeto } from '../lib/arvore'
@@ -156,7 +156,7 @@ function Marcar({ eu, metas, reunioes, membros, muda, fechar }: { eu: Membro; me
     setOcupado(true)
     try {
       const quemAta = membros.find((y) => y.id === ataDe)
-      if (muda) { await mudarReuniao(muda.id, { quando: q, modo, link: linkDaReuniao(modo, muda.link, linkDaSala(INST, ORG, muda.id)) ?? null }); if (ataDe !== (muda.ata_de?.id ?? '')) await escolherQuemFazAta({ ...muda, quando: q }, eu, quemAta ?? null) }
+      if (muda) { await remarcarReuniao(muda, eu, q, { modo, link: linkDaReuniao(modo, muda.link, linkDaSala(INST, ORG, muda.id)) ?? null }); if (ataDe !== (muda.ata_de?.id ?? '')) await escolherQuemFazAta({ ...muda, quando: q }, eu, quemAta ?? null) }
       else for (const [i, d] of datas.entries()) await criarReuniao(eu, { assunto: (m ? `Reunião de monitoramento: ${m.m.titulo}` : 'Reunião de monitoramento dos projetos').slice(0, 140), pauta: '', quando: d, modo, local: '', link: '', ...(m ? { meta: m.o.p.id } : {}), ...(quemAta ? { ata_de: { id: quemAta.id, nome: quemAta.nome } } : {}) }, m && chamar ? cuidam : [], i > 0)
       fechar()
     } catch (e) { setErro((e as Error).message || 'Não deu para marcar agora.'); setOcupado(false) }

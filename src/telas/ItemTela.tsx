@@ -1,3 +1,4 @@
+import { filmeDoComando } from '../lib/filmeFotos'
 import { Ajuda } from './Ajuda'
 import { AJUDA } from '../lib/ajuda'
 import { BotaoCentral, nomeQuem } from './NaCentral'
@@ -239,7 +240,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       {i.formato === 'obra' && (fotos.length > 0 || ultimaPosicao(regs)) && (() => {
         // dono 21/12: quem atualiza a obra manda a localização do aparelho; ela vai para o mapa do Plano da gestão
         const u = ultimaPosicao(regs)
-        return <section className="bloco"><h2>Fotos da obra</h2>{fotos.length > 0 && <Anexos lista={fotos} />}
+        return <section className="bloco"><h2>Fotos da obra</h2>{fotos.length > 0 && <Anexos lista={fotos} filme={() => filmeDoComando(i)} titulo="Fotos da obra" />}
           {u && <p className="dica ob-local">Última localização: enviada por {u.nome.split(' ')[0]} em {quando(u.local.em)} (precisão de {u.local.prec} m). Ela marca a obra no mapa da Central.</p>}</section>
       })()}
 
@@ -252,7 +253,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <h2>Validar o avanço</h2>
           {pendentes.map((r) => (
             <div key={r.id} className="registro">
-              <b>{r.nome}</b> informou um avanço{r.texto ? `: ${r.texto}` : ''}<Anexos lista={r.anexos} />
+              <b>{r.nome}</b> informou um avanço{r.texto ? `: ${r.texto}` : ''}<Anexos lista={r.anexos} filme={() => filmeDoComando(i)} titulo={i.tipo === 'comando' ? 'Fotos do comando' : 'Fotos da tarefa'} />
               {validar?.id === r.id ? (
                 <>
                   <textarea placeholder="Justificativa da validação" value={validar.texto} onChange={(e) => setValidar({ id: r.id!, texto: e.target.value })} />
@@ -396,7 +397,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         </section>
       )}
 
-      {i.fechamento && i.status === 'resolvido' && <section className="bloco ok-bloco"><h2>Resolvido por {i.fechamento.nome}</h2><p>{i.fechamento.texto}</p><Anexos lista={i.fechamento.anexos} /></section>}
+      {i.fechamento && i.status === 'resolvido' && <section className="bloco ok-bloco"><h2>Resolvido por {i.fechamento.nome}</h2><p>{i.fechamento.texto}</p><Anexos lista={i.fechamento.anexos} filme={() => filmeDoComando(i)} titulo={i.tipo === 'comando' ? 'Fotos do comando' : 'Fotos da tarefa'} /></section>}
       {i.rejeicao && i.status === 'rejeitado' && <section className="bloco"><h2>Rejeitado por {i.rejeicao.nome}</h2><p>{i.rejeicao.texto}</p></section>}
       {i.cancelamento && i.status === 'cancelado' && <section className="bloco"><h2>Cancelado por {i.cancelamento.nome} · {quando(i.cancelamento.em)}</h2><p>{i.cancelamento.texto}</p></section>}
 
@@ -409,7 +410,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <div key={r.id} className={'registro ' + r.tipo}>
             <small>{quando(r.em)} · <b>{r.nome}</b></small>
             <p>{rotuloFone(r.tipo)} {r.de && r.para && r.tipo.startsWith('prazo_') && r.tipo !== 'prazo_retirado' ? <b>{dia(r.de)} → {dia(r.para)} (+{rotuloDias(diasEntre(r.de, r.para))}) </b> : null}<ComArroba texto={r.texto} />{r.pendente ? ' (aguardando validação)' : ''}{r.validado_por ? ` (validado por ${r.validado_por})` : ''}</p>
-            <Anexos lista={r.anexos} />
+            <Anexos lista={r.anexos} filme={() => filmeDoComando(i)} titulo={i.tipo === 'comando' ? 'Fotos do comando' : 'Fotos da tarefa'} />
           </div>
         ))}
         {i.arquivado && !guardado.has(i.id) ? <p className="dica" role="status" aria-live="polite">Buscando o histórico guardado…</p>

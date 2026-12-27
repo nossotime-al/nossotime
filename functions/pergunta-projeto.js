@@ -10,6 +10,7 @@
  */
 const admin = require('firebase-admin')
 const { instituicaoDe } = require('./coleta')
+const { planejarConclusoes } = require('./conclusao-meta')
 
 const DIA = 864e5, FUSO = 3 * 3600e3
 const PARADO = 7, ATRASO_MIN = 3, MAX_PERGUNTAS = 2, MAX_AVISOS = 3
@@ -134,7 +135,7 @@ async function rodar(agora = Date.now()) {
     const topo = [gab, (await db.ref(`instituicoes/${inst}/config/governanca_org`).get()).val()].filter(Boolean)
     for (const org of orgs) {
       const base = `instituicoes/${inst}/orgaos/${org}`
-      const planos = semBuraco((await db.ref(`${base}/planos`).get()).val()).filter((p) => p.estado === 'valendo')
+      const planos = Object.entries((await db.ref(`${base}/planos`).get()).val() || {}).filter(([, p]) => p && p.estado === 'valendo').map(([id, p]) => ({ ...p, id }))
       const chefeDe = {}, foraDe = {}
       for (const p of planos) for (const pr of semBuraco(p.programas)) for (const id of Object.keys(pr.itens || {})) {
         chefeDe[id] = p.aprovado_por || p.por
@@ -142,7 +143,7 @@ async function rodar(agora = Date.now()) {
         if (o && topo.includes(org) && orgs.includes(o)) foraDe[id] = o
       }
       const ids = Object.keys(chefeDe)
-      if (!ids.length) continue
+      if (!planos.length) continue
       // uma rodada por dia: a primeira hora que chega pega o dia (duas rodadas juntas: só uma segue)
       const vez = await db.ref(`${base}/perguntas_dia`).transaction((v) => (v === m.dia ? undefined : m.dia))
       if (!vez.committed) continue
@@ -151,6 +152,8 @@ async function rodar(agora = Date.now()) {
       for (const [id, o] of Object.entries(foraDe)) onde[id] = { base: `instituicoes/${inst}/orgaos/${o}`, membros: (Object.keys(onde).map((k) => onde[k]).find((x) => x.base.endsWith(`/${o}`)) || {}).membros || (await db.ref(`instituicoes/${inst}/orgaos/${o}/membros`).get()).val() || {} }
       const itens = Object.fromEntries(ids.map((id, k) => [id, lidos[k].val()]))
       const { mud, conta } = planejar({ base, itens, chefeDe, membros: membros.val() || {}, agora, onde, chave: () => db.ref().push().key })
+      // dono 27/12: a meta que terminou espera o chefe concluir
+      Object.assign(mud, planejarConclusoes({ base, planos, itens, membros: membros.val() || {}, agora, chave: () => db.ref().push().key }))
       if (Object.keys(mud).length) await db.ref().update(mud)
       total.perguntas += conta.perguntas; total.avisos += conta.avisos
     }

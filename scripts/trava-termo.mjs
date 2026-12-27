@@ -165,6 +165,22 @@ if (cob.paginas) {
   for (const [c, html] of Object.entries(gerarPaginas(termo))) if (!existsSync(join(RAIZ, c)) || ler(c) !== html) falha(`${c} está velho: rode node ${cob.paginas}`)
 }
 
+/* tela do termo não pode prender a pessoa (dono 27/12 19h24: "Ele travou o app na tela dele").
+   A camada cobre a tela toda; se ela não tiver a altura da tela e os miolos não puderem encolher (min-height:0) e rolar,
+   o texto não desce e o botão de aceitar fica fora da tela, em qualquer aparelho. */
+{
+  const app = existsSync(join(RAIZ, 'src/termo/termo-app.ts')) ? ler('src/termo/termo-app.ts') : ''
+  const exige = [
+    [' position:fixed;inset:0;height:100vh;height:100dvh;overflow:hidden;', null, 'a camada do termo tem que ter a altura da tela visível e não vazar dela (height:100dvh; overflow:hidden)'],
+    ['.tu-corpo,.tu-ler,.tu-palco,.tu-etapa,.tu-texto-cx,.tu-trilho{min-height:0}', null, 'os miolos do termo têm que poder encolher (min-height:0)'],
+    ['.tu-ler,.tu-etapa,.tu-texto-cx,.tu-trilho,.tu-a{overflow-y:auto;-webkit-overflow-scrolling:touch', null, 'o texto do termo tem que rolar no toque'],
+    ['.tu-barra,.tu-rodape,.tu-chips,.tu-mini{flex:none}', null, 'a barra do aceite não pode ser espremida para fora da tela'],
+  ]
+  for (const [trecho, , msg] of exige) {
+    if (!app.includes(trecho)) falha(`Tela do termo pode prender a pessoa: ${msg} (src/termo/termo-app.ts).`)
+  }
+}
+
 if (falhas.length) {
   console.error(`\nTrava do termo de uso: ${falhas.length} problema(s). A publicação parou para o termo não ficar para trás.\n`)
   for (const f of falhas) console.error(' - ' + f)

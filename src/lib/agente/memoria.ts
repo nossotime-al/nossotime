@@ -195,7 +195,7 @@ export const MEMORIA: Record<string, Fato[]> = {
   'Reunião': [
     ['Como marco uma reunião?', 'Me diga o assunto, o dia, a hora e quem participa. Ou em Reuniões, toque em + Nova reunião.', { equipe: 'Em Reuniões, toque em + Nova reunião.', abrir: REU, ou: ['Como crio uma reunião?', 'Como agendo uma reunião?', 'Como faço uma reunião?'] }],
     ['Como convido mais gente para a reunião?', 'Abra a reunião e toque em + Convidar mais. Ou me diga: "chama a Rita para a reunião da merenda".', { ou: ['Como adiciono uma pessoa na reunião?'] }],
-    ['Como mudo o horário da reunião?', 'Me diga a reunião e a hora nova. Ou abra e toque em Editar.', { ou: ['Como remarco uma reunião?', 'Como mudo o dia da reunião?'] }],
+    ['Como mudo o horário da reunião?', 'Me diga a reunião e a hora nova. Ou abra e toque em Editar. Todos são avisados e respondem de novo.', { ou: ['Como remarco uma reunião?', 'Como mudo o dia da reunião?'] }],
     ['Como cancelo uma reunião?', 'Me diga qual é. Ou abra a reunião e toque em Excluir. Pede a senha de 6 dígitos.', { ou: ['Como desmarco uma reunião?', 'Como apago uma reunião?'] }],
     ['Como aceito uma reunião?', 'Abra a reunião e toque em Aceitar. Ou me diga: "aceita a reunião".', { ou: ['Como confirmo presença na reunião?', 'Como respondo a um convite?'] }],
     ['Como recuso uma reunião?', 'Abra, toque em Recusar e escreva a justificativa.'],
@@ -210,7 +210,7 @@ export const MEMORIA: Record<string, Fato[]> = {
     ['Como saio da reunião online sem encerrar?', 'Toque em sair e em "Só eu sair, a reunião continua".'],
     ['Como coloco a reunião na agenda do celular?', 'Abra a reunião e toque em Pôr na minha agenda. Serve no Google e no iPhone, com aviso 30 minutos antes.', { ou: ['Dá para pôr a reunião no Google Agenda?'] }],
     ['O que é a pauta?', 'O que vai ser tratado. Você escreve ao marcar, e quem participa lê antes.', { ou: ['Onde escrevo a pauta?'] }],
-    ['Como começo a reunião agora?', 'Abra a reunião e toque em Iniciar agora.'],
+    ['Como começo a reunião agora?', 'Abra a reunião e toque em Iniciar agora. Se ela estava marcada para outro dia, o app avisa você e comunica todos da data nova.'],
     ['Como encerro uma reunião?', 'Escreva a ata e toque em Encerrar reunião. Sem ata não encerra.', { ou: ['Por que não consigo encerrar a reunião?'] }],
     ['O que é a ata?', 'O registro do que foi decidido. É obrigatória para encerrar a reunião.', { ou: ['A ata é obrigatória?'] }],
     ['Como faço a ata?', 'Abra a reunião, escreva ou fale o que foi decidido e toque em Salvar ata.', { ou: ['Onde escrevo a ata?'] }],
