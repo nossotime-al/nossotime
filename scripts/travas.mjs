@@ -1877,7 +1877,7 @@ await import('../src/chamada/trava.mjs')
 {
   const app = ler('src/App.tsx'), css = ler('src/estilo.css')
   const dock = (app.match(/<nav className=\{'dock'[\s\S]*?<\/nav>/) ?? [''])[0]
-  trava('Gabinete do Governador/Prefeito com Demandas e Secretarias na barra', /\{aba\('caixa', 'demandas', 'Demandas', cartoesNovos\)\}/.test(dock)
+  trava('Gabinete do Governador/Prefeito com Demandas e Secretarias na barra', /\{!soEstaTela && aba\('caixa', 'demandas', 'Demandas', cartoesNovos\)\}/.test(dock)
     && !/\? aba\('prefeitura', 'secretarias', 'Secretarias'\) : aba\('caixa'/.test(dock) && /modoPrefeitura && aba\('prefeitura', 'secretarias', 'Secretarias'\)/.test(dock)
     && /\.dock\.seis a:not\(\.central\)/.test(css))
 }
@@ -2817,7 +2817,8 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Blocos: o botão de mudar a cor fica na cor do bloco, sem arco-íris', /button\.pal-arruma > i \{[^}]*background:none/.test(ler('src/telas/inicio/palco.css')) && !/conic-gradient/.test(ler('src/telas/inicio/palco.css') + ler('src/cartoes.css')))
   trava('Estilos novos: toda tela na tela cheia; as barras ficam só no Cockpit', /const emCena = estilo !== 'cockpit' && !telaDeCelular\(\)/.test(app) && /\{!dadoNaTelaToda && !emCena && <header className="topo">/.test(app) && /\{!dadoNaTelaToda && !emCena && <nav className=\{'dock'/.test(app) && /const cheiaDeVerdade = [^\n]*\|\| emCena/.test(app))
   trava('Estilos novos: a linha do alto leva a todas as telas, com Voltar, Timi, Layout, avisos, Atualizar e menu', ['tc-voltar', '#painel', 'telas.map', '<BotaoTimi', 'BotaoLayoutPaginas', '{sino}', 'BotaoAtualizar', 'onClick={menu}'].every((k) => tc.includes(k)))
-  trava('Novo Comando na tela grande: só o formulário, sem Painel, Demandas, Secretarias, Reuniões e Chat, e com o Voltar', /const soOFormulario = rota === 'novo' && !noCelularAgora/.test(app) && /telas=\{soOFormulario \? \[\] :/.test(app) && /\{telas\.length > 0 && <nav className="tc-telas"/.test(tc) && (app.match(/\{!soOFormulario && [^\n]*aba\('(?:painel|caixa|prefeitura|reunioes|chat)'/g) ?? []).length === 5 && /soOFormulario && <a href="#painel" className="dock-voltar"/.test(app))
+  trava('Novo Comando e Configurações na tela grande: só a própria tela, sem Painel, Demandas, Secretarias, Reuniões e Chat, e com o Voltar', /const soEstaTela = \['novo', 'ajustes'\]\.includes\(rota\) && !noCelularAgora/.test(app) && /telas=\{soEstaTela \? \[\] :/.test(app) && /\{telas\.length > 0 && <nav className="tc-telas"/.test(tc) && (app.match(/\{!soEstaTela && [^\n]*aba\('(?:painel|caixa|prefeitura|reunioes|chat)'/g) ?? []).length === 5 && /soEstaTela && <a href="#painel" className="dock-voltar"/.test(app))
+  trava('Menu da tela grande: sem Demandas, Reuniões e Chat, que o Timi abre quando a pessoa pede', !/<a href="#(?:caixa|reunioes|chat)" className="menu-item"/.test(app) && /'abre o chat', \{ formato: 'resposta', abrir: 'chat' \}/.test(ler('scripts/testar-agente.mjs')))
   trava('Celular: nenhum layout nem estilo novo entra, nem com o aparelho deitado', (lay.match(/return telaDeCelular\(\) \? '(?:cartoes|pagina|padrao)' : l/g) ?? []).length === 5 && /L\.telaDeCelular\(\) \? 'cockpit'/.test(es) && /if \(telaDeCelular\(\)\) return null/.test(ini) && /@media \(min-width:700px\) \{/.test(nit) && !/barrasNoInicio|comBarras/.test(app + ini + mesa))
   // dono 24/12 10h52: "entrou mais 2, quero que replique em todas as outras páginas... coloque 8, crie mais 2"
   const oito = ler('src/estilos-oito.css')
