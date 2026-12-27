@@ -280,6 +280,17 @@ export function responsaveisDe(i: Pick<Item, 'responsavel' | 'responsavel_nome' 
 export const encerraProjeto = (i: Pick<Item, 'criador'>, eu: Pick<Membro, 'id' | 'tipo' | 'adm' | 'dono'>, chefe = false) => chefe || i.criador === eu.id || ehChefe(eu.tipo) || Boolean(eu.adm || eu.dono)
 export const ehResponsavel = (i: Item, uid: string) => Boolean(responsaveisDe(i)[uid])
 export const temResponsavel = (i: Item) => Object.keys(responsaveisDe(i)).length > 0
+/** Dono 27/12: "quando eu mando um comando para a pessoa, a responsabilidade é dela". No comando, quem fecha é quem recebeu: com responsável, só ele;
+ *  sem responsável, quem foi marcado (quem só acompanha, não). Quem mandou só fecha o comando que ficou com ele mesmo (sem ninguém marcado); senão cobra ou comenta.
+ *  A mesma regra está nas regras do banco (scripts/regras.mjs), para não ter outro caminho. */
+export function fechaOComando(i: Item, uid: string): boolean {
+  if (temResponsavel(i)) return ehResponsavel(i, uid)
+  const p = i.participantes?.[uid]
+  if (p) return p.papel !== 'acompanha'
+  return i.criador === uid && !Object.keys(i.participantes ?? {}).length
+}
+/** Cobrar: quando venceu ou vence hoje (dono 27/12: no dia do prazo, quem mandou vê Cobrar ou Comentar). */
+export const hojeOuAtrasado = (i: Pick<Item, 'prazo'>, agora = Date.now()) => i.prazo < agora || dia(i.prazo) === dia(agora)
 export const nomesResponsaveis = (i: Item) => Object.values(responsaveisDe(i)).filter(Boolean).join(', ')
 /** Monitoramento/Obra sem porcentagem: andamento por entregas. */
 export const semPct = (i: Pick<Item, 'formato' | 'medida'>) => i.formato !== 'simples' && i.medida === 'entrega'

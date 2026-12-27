@@ -885,7 +885,7 @@
    "Aprovar novo prazo | Consertar o telhado da escola | "
   ],
   "fecha o telhado": [
-   "Fechar como resolvido | Consertar o telhado da escola | "
+   "Não dá para fazer isso agora. [telhado]"
   ],
   "devolve o ofício": [
    "Passar para quem?"
@@ -1115,7 +1115,7 @@
    "Com Marcos: 1 atrasado. [telhado]"
   ],
   "fecha o mutirão, já foi feito": [
-   "Fechar como resolvido | Mutirão de limpeza | texto=Já foi feito"
+   "Não dá para fazer isso agora. [mutirao]"
   ],
   "manda um lembrete pra Ana levar os papéis amanhã": [
    "Comando | Novo comando | titulo=Levar os papéis; pessoas=ana; responsavel=ana; prazo=2026-12-27T18:00; nivel=normal"

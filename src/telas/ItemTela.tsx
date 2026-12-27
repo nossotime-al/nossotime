@@ -14,7 +14,7 @@ import { CHAVE_COBRAR, primeiroNome, useOrbita, veioCobrar, Sinal } from './fone
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, pedirIA, encerrarDiligencia, escutarDiligencia, enviarVarios, excluirItem, fecharItem, reabrirItem, rejeitarItem, validarProgresso, registrarEntrega,
 } from '../lib/dados'
-import { apagaProjeto, assinatura, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, euTopo, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
+import { apagaProjeto, assinatura, fechaOComando, hojeOuAtrasado, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, euTopo, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
 import { Anexos, Avatar, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { BotaoRelatorio, relatorioAuditoria, relatorioItem } from './Relatorio'
@@ -113,7 +113,8 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
   // celular (dono 26/12 23h45, "simplificar ao máximo"): um botão, o do momento; os outros continuam em "Mais opções"
   // dono 27/12: o colega marcado vê quem é o responsável e cobra dele o fechamento quando atrasar (a cobrança vai só para o responsável)
   const colegaCobra = aberto && souPart && !soAcompanha(i, eu.id) && !souCriador && (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i) && !ehResponsavel(i, eu.id) && atrasado(i)
-  const podeCobrarJa = aberto && pode && ((veTudo && (atrasado(i) || Boolean(eu.visita))) || colegaCobra)
+  // dono 27/12: quem mandou não fecha; no dia do prazo e depois, cobra (o chefe, ou quem mandou sendo do núcleo, que o banco deixa cobrar)
+  const podeCobrarJa = aberto && pode && ((veTudo && (atrasado(i) || Boolean(eu.visita))) || (souCriador && (veTudo || ehNucleo(eu.tipo)) && hojeOuAtrasado(i)) || colegaCobra)
   const abrir = (x: Painel) => {
     fechar(); setPainel(x)
     if (x === 'editar') setEd({ titulo: i.titulo, descricao: i.descricao ?? '', nivel: i.nivel, prazo: new Date(i.prazo - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) })
@@ -142,7 +143,7 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
   const descer = (onde: string) => document.querySelector('.detalhe ' + onde)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   // B2-25: comando com responsável: só o responsável e quem criou fecham; os outros concluem a parte
   const comResp = (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i)
-  const principal = pode && !soChefe && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador) && !faltamEtapas
+  const principal = pode && !soChefe && (i.formato === 'simples' ? fechaOComando(i, eu.id) : comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador) && !faltamEtapas
   // na tela grande, quando nada pede a vez, o botão do alto é o de fechar
   const fechaAqui = !orbita && aberto && principal && !agora
   // dono 27/12: meta e projeto do Plano não se fecham pelo Timi (é gestão, na tela grande): o balão não oferece fechar
