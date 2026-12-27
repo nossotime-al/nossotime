@@ -1,0 +1,122 @@
+// Frases do dia a dia no agente de regras (dono 27/12): o que ele tem de entender sozinho, o que tem de passar para o Muse, e o que não pode errar.
+// Pessoas e cartões inventados; não toca no banco nem na internet. Rodar: node scripts/testar-agente.mjs (as travas também rodam).
+import { entender } from './agente-carregar.mjs'
+
+const D = 864e5, H = 3600e3
+/** sábado, 26/12/2026, 10h em Maceió */
+export const AGORA = Date.UTC(2026, 11, 26, 13)
+const em = (dia, h = 18, m = 0) => { const [d, mm, a] = dia.split('/').map(Number); return Date.UTC(a ?? 2026, mm - 1, d, h + 3, m) }
+const p = (id, nome, mais = {}) => ({ id, nome, tipo: 'setor', ativo: true, setor_nome: '', ...mais })
+const eu = p('eu', 'Paulo Mendes', { tipo: 'secretario' })
+const membros = [eu, p('ana', 'Ana Souza', { setor_nome: 'Vigilância' }), p('carlos', 'Carlos Lima', { setor_nome: 'Obras' }), p('marcos', 'Marcos Dias', { setor_nome: 'Almoxarifado', usuario: 'marcosd' }), p('rita', 'Rita Alves', { setor_nome: 'Merenda' }), p('joaos', 'João Silva', { setor_nome: 'Frota' }), p('joaop', 'João Pedro Rocha', { setor_nome: 'Compras' })]
+const possiveis = [...membros.slice(1), p('edu', 'Helena Costa', { tipo: 'secretario', org: 'o2', org_nome: 'Secretaria de Educação' })]
+const item = (id, titulo, prazo, criador, com, mais = {}) => ({ id, titulo, prazo, criador, criador_nome: membros.find((m) => m.id === criador).nome, criador_assinatura: '', criado_em: AGORA - 9 * D, tipo: 'comando', formato: 'simples', nivel: 'normal', status: 'aberto', responsavel: com, responsavel_nome: membros.find((m) => m.id === com).nome, participantes: { [com]: { nome: membros.find((m) => m.id === com).nome, papel: 'destino', em: 0, adicionado_por: criador } }, ...mais })
+const itens = [
+  item('mutirao', 'Mutirão de limpeza', AGORA - 2 * D, 'eu', 'carlos'), item('vacina', 'Levantar o estoque de vacinas', AGORA + 3 * D, 'eu', 'ana', { nivel: 'urgente' }),
+  item('telhado', 'Consertar o telhado da escola', AGORA - D, 'eu', 'marcos', { pedido_prazo: { uid: 'marcos', nome: 'Marcos', para: AGORA + 5 * D, em: AGORA, texto: 'chuva' } }), item('creche', 'Reforma da creche Ana Maria', AGORA + 20 * D, 'eu', 'carlos', { formato: 'monitoramento' }),
+  item('oficio', 'Responder ao ofício do Ministério Público', AGORA + 4 * H, 'ana', 'eu'), item('frota', 'Revisar a frota', AGORA + 6 * D, 'rita', 'eu', { ciencias: { eu: { nome: 'Paulo', em: 1 } } }),
+  item('cadeiras', 'Comprar cadeiras', AGORA - 3 * D, 'eu', 'rita', { status: 'resolvido', fechamento: { uid: 'rita', nome: 'Rita Alves', em: AGORA - 2 * D, texto: 'Entregues 40 cadeiras' } }),
+]
+const reuniao = (id, assunto, quando, criador, parts, mais = {}) => ({ id, assunto, quando, criador, criador_nome: membros.find((m) => m.id === criador).nome, criador_tipo: 'setor', criada_em: 0, status: 'agendada', participantes: Object.fromEntries(parts.map(([k, s]) => [k, { nome: k, status: s }])), ...mais })
+const reunioes = [reuniao('merenda', 'Merenda escolar', em('28/12', 9), 'eu', [['rita', 'aceito']]), reuniao('orcam', 'Orçamento 2027', em('29/12', 14), 'ana', [['eu', 'convidado']], { local: 'Sala 2' })]
+const vida = { eu, itens, reunioes, membros, online: new Set(['ana', 'rita']), abertos: [{ id: 'l1', titulo: 'Ligar para o Conselho', prioridade: 'normal', data: AGORA, criado_em: 0 }], conversas: [{ par: 'x', outro: 'ana', nome: 'Ana Souza', em: AGORA, lida: false }], avisos: [], fixados: [], ferias: {} }
+const cores = [['marinho', 'Meia-noite e ouro (padrão)'], ['vinho', 'Vinho e areia'], ['mata', 'Verde mata e dourado']].map(([id, titulo]) => ({ id, titulo }))
+const fechado = (i) => i.status === 'resolvido'
+/** o mesmo sentido das regras de src/lib/acoesTimi.ts, resumido */
+const pode = (a, i) => a === 'reabrir' ? fechado(i) : a === 'excluir' ? i.criador === 'eu' : fechado(i) ? false : a === 'cobrar' ? i.prazo < AGORA && i.criador === 'eu' : a === 'ciencia' ? Boolean(i.participantes.eu) && !i.ciencias?.eu : a === 'iniciar' ? Boolean(i.participantes.eu) : /_prazo$/.test(a) ? Boolean(i.pedido_prazo) : a === 'registrar' ? i.formato !== 'simples' : /_apoio$/.test(a) ? false : true
+export const base = { vida, possiveis, cria: true, podeObra: true, nomeTipo: 'Comando', cores, pode, ultimos: [], agora: AGORA }
+
+const MUSE = null
+/** [frase, o que tem de sair, contexto a mais]. Só os campos escritos são conferidos; /regex/ confere o texto. */
+export const CASOS = [
+  // das rodadas de conferência de 27/12, com frases que ele nunca tinha visto
+  ['Ana, você pode ver o estoque de soro até terça?', { formato: 'simples', pessoas: ['ana'], titulo: 'Ver o estoque de soro' }],
+  ['quero um relatório da Ana sobre vacinas até sexta', { formato: 'simples', pessoas: ['ana'], titulo: 'Enviar um relatório sobre vacinas', prazo: em('1/1/2027') }],
+  ['quero falar com a Ana amanhã', { formato: 'reuniao', pessoas: ['ana'] }],
+  ['agenda reunião geral com Carlos e Marcos terça 9 horas no gabinete', { formato: 'reuniao', pessoas: ['carlos', 'marcos'] }],
+  ['não me deixa esquecer da consulta dia 3', { formato: 'lembrete', titulo: 'Consulta' }],
+  ['cobra todo mundo que está atrasado', { formato: 'acao', acao: 'cobrar', itens: ['mutirao', 'telhado'], descricao: '' }],
+  ['dou ciência em tudo', { formato: 'acao', acao: 'ciencia', itens: ['oficio'] }],
+  ['não aceito o prazo do telhado', { formato: 'acao', acao: 'negar_prazo', itens: ['telhado'] }],
+  ['ofício resolvido', { formato: 'acao', acao: 'concluir', itens: ['oficio'] }],
+  ['fala com a Rita que a merenda chegou', { formato: 'acao', acao: 'mensagem', pessoas: ['rita'] }],
+  ['o Carlos já concluiu o mutirão?', { formato: 'resposta', itens: ['mutirao'] }],
+  ['como faço uma reunião?', { formato: 'resposta' }],
+  // criar comando
+  ['Ana, levantar o estoque de vacinas até sexta', { formato: 'simples', pessoas: ['ana'], titulo: 'Levantar o estoque de vacinas', prazo: em('1/1/2027') }],
+  ['Pede para a Ana levantar o estoque de vacinas dos postos até sexta-feira às 18 horas, é urgente.', { formato: 'simples', pessoas: ['ana'], titulo: 'Levantar o estoque de vacinas dos postos', nivel: 'urgente', prazo: em('1/1/2027') }],
+  ['manda o Carlos resolver o mutirão do Benedito Bentes amanhã', { formato: 'simples', pessoas: ['carlos'], titulo: 'Resolver o mutirão do Benedito Bentes', prazo: em('27/12') }],
+  ['cria um comando para o Carlos e a Ana visitar as escolas até dia 30', { formato: 'simples', pessoas: ['carlos', 'ana'], titulo: 'Visitar as escolas', prazo: em('30/12') }],
+  ['cria um comando para levantar os contratos vencidos em 5 dias', { formato: 'simples', pessoas: [], titulo: 'Levantar os contratos vencidos', prazo: em('31/12') }],
+  ['quero que o Marcos faça o inventário do almoxarifado em 3 dias úteis', { formato: 'simples', pessoas: ['marcos'], titulo: 'Fazer o inventário do almoxarifado', prazo: em('30/12') }],
+  ['@marcosd, entregar as chaves hoje', { formato: 'simples', pessoas: ['marcos'], titulo: 'Entregar as chaves', prazo: em('26/12') }],
+  ['pede ao secretário de Educação para enviar a lista de alunos até 10/01', { formato: 'simples', pessoas: ['edu'], titulo: 'Enviar a lista de alunos', prazo: em('10/1/2027') }],
+  ['pede pro chefe do almoxarifado contar as cadeiras até segunda', { formato: 'simples', pessoas: ['marcos'], titulo: 'Contar as cadeiras', prazo: em('28/12') }],
+  ['Carlos precisa entregar o relatório da Ana até quarta', { formato: 'simples', pessoas: ['carlos'], titulo: 'Entregar o relatório da Ana', prazo: em('30/12') }],
+  ['bom dia Timi, pede pra Rita revisar o cardápio de sexta até quinta', { formato: 'simples', pessoas: ['rita'], titulo: 'Revisar o cardápio de sexta', prazo: em('31/12') }],
+  ['pede pro João ver os carros', { formato: 'resposta', resposta: /João Silva[\s\S]*João Pedro/ }], ['pede pro João Pedro ver as notas', { formato: 'simples', pessoas: ['joaop'], titulo: 'Ver as notas' }],
+  ['novo comando', { formato: 'resposta', resposta: /Para quem/ }],
+  // monitoramento e obra
+  ['monitorar a pintura do posto central, com o Carlos, até dia 30', { formato: 'monitoramento', pessoas: ['carlos'], titulo: 'Pintura do posto central', prazo: em('30/12') }],
+  ['cria um monitoramento da vacinação nas escolas com a Ana até março', { formato: 'monitoramento', pessoas: ['ana'], titulo: 'Vacinação nas escolas', prazo: em('31/3/2027') }],
+  ['obra da praça do Jacintinho, com o Carlos, até 15 de março', { formato: 'obra', pessoas: ['carlos'], titulo: 'Praça do Jacintinho', prazo: em('15/3/2027') }],
+  // reunião
+  ['Marca uma reunião com a Rita amanhã às 10h sobre a merenda', { formato: 'reuniao', pessoas: ['rita'], titulo: 'A merenda', prazo: em('27/12', 10) }],
+  ['marca reunião com Ana e Carlos na quinta às 3 da tarde na sala 2 sobre volta às aulas', { formato: 'reuniao', pessoas: ['ana', 'carlos'], titulo: 'Volta às aulas', prazo: em('31/12', 15), local: 'Sala 2' }],
+  ['agenda uma reunião com a Ana', { formato: 'resposta', resposta: /Para que dia/ }], ['reunião com o Zé amanhã às 9h', MUSE],
+  // lembrete
+  ['me lembre de ligar para o Conselho na terça', { formato: 'lembrete', titulo: 'Ligar para o Conselho', prazo: em('29/12', 9) }], ['me lembra de assinar o contrato amanhã às 15h', { formato: 'lembrete', titulo: 'Assinar o contrato, às 15:00' }],
+  ['não me deixe esquecer de pagar a conta', { formato: 'lembrete', titulo: 'Pagar a conta' }],
+  // agir no que existe
+  ['cobra o Carlos', { formato: 'acao', acao: 'cobrar', itens: ['mutirao'] }], ['cobra o Carlos do mutirão', { formato: 'acao', acao: 'cobrar', itens: ['mutirao'] }], ['cobra todos os atrasados', { formato: 'acao', acao: 'cobrar', itens: ['mutirao', 'telhado'] }],
+  ['cobra', { formato: 'resposta', resposta: /Qual deles/, itens: ['mutirao', 'telhado'] }], ['cobra a Ana', { formato: 'resposta', resposta: /não tem nada atrasado/ }],
+  ['dá ciência em tudo que chegou', { formato: 'acao', acao: 'ciencia', itens: ['oficio'] }], ['conclui o ofício do Ministério Público: resposta enviada', { formato: 'acao', acao: 'concluir', itens: ['oficio'], descricao: 'Resposta enviada' }],
+  ['cancela o mutirão porque choveu muito', { formato: 'acao', acao: 'encerrar', itens: ['mutirao'], descricao: 'Choveu muito' }], ['começa a frota', { formato: 'acao', acao: 'iniciar', itens: ['frota'] }],
+  ['comenta no mutirão que o caminhão já chegou', { formato: 'acao', acao: 'comentar', itens: ['mutirao'], descricao: 'O caminhão já chegou' }], ['registra na reforma da creche que o piso ficou pronto', { formato: 'acao', acao: 'registrar', itens: ['creche'], descricao: 'O piso ficou pronto' }],
+  ['passa o telhado para a Rita', { formato: 'acao', acao: 'passar', itens: ['telhado'], pessoas: ['rita'] }], ['pede ajuda da Rita no mutirão', { formato: 'acao', acao: 'apoio', itens: ['mutirao'], pessoas: ['rita'] }],
+  ['muda o prazo do mutirão para sexta', { formato: 'acao', acao: 'prazo', itens: ['mutirao'], prazo: em('1/1/2027') }], ['dá mais 5 dias para o telhado', { formato: 'acao', acao: 'prazo', itens: ['telhado'], prazo: AGORA + 5 * D }], ['pede mais prazo no ofício até quarta porque falta documento', { formato: 'acao', acao: 'prazo', itens: ['oficio'], prazo: em('30/12'), descricao: 'Falta documento' }],
+  ['aprova o prazo do telhado', { formato: 'acao', acao: 'aprovar_prazo', itens: ['telhado'] }], ['nega o prazo do telhado porque já atrasou', { formato: 'acao', acao: 'negar_prazo', itens: ['telhado'], descricao: 'Já atrasou' }],
+  ['coloca o mutirão como urgente', { formato: 'acao', acao: 'editar', itens: ['mutirao'], valor: 'nivel', nivel: 'urgente' }], ['muda o assunto do mutirão para Limpeza geral', { formato: 'acao', acao: 'editar', itens: ['mutirao'], titulo: 'Limpeza geral' }],
+  ['monitora o mutirão', { formato: 'acao', acao: 'monitorar', itens: ['mutirao'] }], ['para de monitorar o mutirão', { formato: 'acao', acao: 'nao_monitorar', itens: ['mutirao'] }], ['reabre as cadeiras', { formato: 'acao', acao: 'reabrir', itens: ['cadeiras'] }], ['apaga o mutirão', { formato: 'acao', acao: 'excluir', itens: ['mutirao'] }],
+  ['aceita o apoio', { formato: 'resposta', resposta: /Não há pedido de apoio/ }], ['aceita o apoio do mutirão', { formato: 'acao', acao: 'aceitar_apoio', itens: ['mutirao'] }], ['recusa o apoio do mutirão porque estou de férias', { formato: 'acao', acao: 'recusar_apoio', itens: ['mutirao'], descricao: 'Estou de férias' }],
+  ['responde a cobrança dizendo que termino hoje', { formato: 'acao', acao: 'responder_cobranca', descricao: 'Termino hoje' }], ['cobra esse', { formato: 'acao', acao: 'cobrar', itens: ['telhado'] }, { ultimos: ['telhado'] }],
+  ['manda mensagem para a Ana avisando que a reunião mudou', { formato: 'acao', acao: 'mensagem', pessoas: ['ana'], descricao: 'A reunião mudou' }], ['avisa o Marcos que o caminhão chega amanhã', { formato: 'acao', acao: 'mensagem', pessoas: ['marcos'], descricao: 'O caminhão chega amanhã' }],
+  ['aceita a reunião do orçamento', { formato: 'acao', acao: 'reuniao_aceitar', itens: ['orcam'] }], ['recusa a reunião da Ana porque estarei viajando', { formato: 'acao', acao: 'reuniao_recusar', itens: ['orcam'], descricao: 'Estarei viajando' }],
+  ['muda a reunião da merenda para quarta às 10h', { formato: 'acao', acao: 'reuniao_mudar', itens: ['merenda'], prazo: em('30/12', 10) }], ['muda a reunião da merenda para as 11h', { formato: 'acao', acao: 'reuniao_mudar', itens: ['merenda'], prazo: em('28/12', 11) }],
+  ['cancela a reunião de segunda', { formato: 'acao', acao: 'reuniao_cancelar', itens: ['merenda'] }], ['convida o Carlos para a reunião da merenda', { formato: 'acao', acao: 'reuniao_convidar', itens: ['merenda'], pessoas: ['carlos'] }],
+  ['marca o lembrete do Conselho como feito', { formato: 'acao', acao: 'lembrete_feito', itens: ['l1'] }], ['apaga o lembrete do Conselho', { formato: 'acao', acao: 'lembrete_apagar', itens: ['l1'] }],
+  ['muda a cor para vinho', { formato: 'acao', acao: 'configurar', valor: 'cor:vinho' }], ['desliga o som', { formato: 'acao', valor: 'som:nao' }], ['liga as notificações', { formato: 'acao', valor: 'notificacoes' }], ['quero trocar minha senha', { formato: 'acao', valor: 'abrir:senha' }],
+  ['vou entrar de férias de 5 a 20 de janeiro, a Ana fica no meu lugar', { formato: 'acao', valor: 'ferias:2027-01-05:2027-01-20', pessoas: ['ana'] }],
+  // responder sobre os dados da pessoa
+  ['o que está atrasado?', { formato: 'resposta', resposta: /2 atrasados que você mandou/, itens: ['mutirao', 'telhado'] }], ['quantos comandos eu tenho?', { formato: 'resposta', resposta: /2 em aberto com você e 4 em aberto que você mandou/ }], ['o que está com o Carlos?', { formato: 'resposta', resposta: /Com Carlos: 2 em aberto, 1 atrasado/, itens: ['mutirao', 'creche'] }],
+  ['como está o mutirão?', { formato: 'resposta', resposta: /Está com Carlos Lima[\s\S]*atrasado/, itens: ['mutirao'] }], ['com quem está o telhado?', { formato: 'resposta', resposta: /Está com Marcos Dias/ }], ['quando vence o estoque de vacinas?', { formato: 'resposta', resposta: /Prazo: 29\/12/ }], ['cadê as cadeiras?', { formato: 'resposta', resposta: /Resolvido em 24\/12\/2026 por Rita: Entregues/ }],
+  ['o que eu tenho para hoje?', { formato: 'resposta', resposta: /1 vence hoje/ }], ['me atualiza', { formato: 'resposta', resposta: /ciência/ }], ['quais são minhas reuniões?', { formato: 'resposta', resposta: /2 reuniões/, itens: ['merenda', 'orcam'] }], ['tenho reunião amanhã?', { formato: 'resposta', resposta: /não tem reunião amanhã/ }], ['qual minha próxima reunião?', { formato: 'resposta', resposta: /Merenda escolar/, itens: ['merenda'] }],
+  ['quem está online?', { formato: 'resposta', resposta: /Ana e Rita/ }], ['meus lembretes', { formato: 'resposta', resposta: /Conselho/ }], ['quem me mandou comando?', { formato: 'resposta', resposta: /Ana Souza: 1/ }], ['o que vence essa semana?', { formato: 'resposta', itens: ['oficio'] }], ['tem comando sobre vacina?', { formato: 'resposta', itens: ['vacina'] }], ['tem mensagem nova?', { formato: 'resposta', resposta: /Ana Souza/ }], ['quais comandos urgentes?', { formato: 'resposta', itens: ['vacina'] }], ['o que foi concluído esta semana?', { formato: 'resposta', itens: ['cadeiras'] }],
+  // explicar e ensinar
+  ['o que é ciência?', { formato: 'resposta', resposta: /você viu o comando/ }], ['o que é um monitoramento?', { formato: 'resposta', resposta: /etapas/ }], ['para que serve o radar?', { formato: 'resposta', resposta: /acompanhar de perto/ }], ['como eu mando um comando?', { formato: 'resposta', resposta: /1\. Me diga para quem/ }], ['como faço para cobrar alguém?', { formato: 'resposta', resposta: /cobra o Carlos/ }], ['como marco uma reunião?', { formato: 'resposta', resposta: /Me diga o assunto/ }], ['como gero um relatório?', { formato: 'resposta', resposta: /Gerar relatório/ }], ['como peço mais prazo?', { formato: 'resposta', resposta: /data nova/ }],
+  ['abre o chat', { formato: 'resposta', abrir: 'chat' }], ['oi', { formato: 'resposta', resposta: /Oi, Paulo/ }], ['o que você faz?', { formato: 'resposta', resposta: /assessor/ }],
+  // o Muse entra: solto, comprido, dois pedidos, gente que não achei, sentido em dúvida
+  ['não cobra o Carlos', MUSE], ['cobra o Carlos e marca uma reunião com a Ana', MUSE], ['pede para o Zé da oficina arrumar o carro', MUSE], ['acho que o pessoal está cansado, o que você sugere?', MUSE], ['toda segunda pede para a Ana mandar o balanço', MUSE], ['por que o Carlos atrasa tanto?', MUSE], ['qual a população de Maceió?', { formato: 'resposta', resposta: /Dados públicos/ }], ['escreve um discurso para a inauguração', MUSE], ['Ana mandou bem hoje', MUSE], ['o Carlos já resolveu o problema da chuva?', MUSE], ['como resolver a falta de médicos?', MUSE], ['cancela o contrato da empresa de lixo', MUSE], ['pede para a escola mandar a lista', MUSE], ['muda para quinta', MUSE, { comFicha: true }],
+  // Servidor(a) cria pelo formulário
+  ['cria uma tarefa para a Ana revisar o arquivo', { formato: 'resposta', abrir: 'formulario' }, { cria: false }], ['me lembre de ligar na terça', { formato: 'resposta', abrir: 'formulario' }, { cria: false }], ['Ana, levantar o estoque até sexta', { formato: 'resposta', abrir: 'formulario' }, { cria: false }],
+]
+/** Conversas de mais de uma volta: [falas da pessoa, o resultado da última]. */
+export const CONVERSAS = [
+  [['agenda uma reunião com a Ana', 'sexta às 10h'], { formato: 'reuniao', pessoas: ['ana'], prazo: em('1/1/2027', 10) }], [['marca reunião amanhã às 9h sobre merenda', 'Ana e Rita'], { formato: 'reuniao', pessoas: ['ana', 'rita'], titulo: 'Merenda', prazo: em('27/12', 9) }],
+  [['cobra', 'o do telhado'], { formato: 'acao', acao: 'cobrar', itens: ['telhado'] }], [['cobra', 'todos'], { formato: 'acao', acao: 'cobrar', itens: ['mutirao', 'telhado'] }], [['cobra', 'o segundo'], { formato: 'acao', itens: ['telhado'] }], [['cobra', 'deixa pra lá'], { formato: 'resposta', resposta: /não fiz nada/ }],
+  [['pede pro João ver os carros até sexta', 'Silva'], { formato: 'simples', pessoas: ['joaos'], titulo: 'Ver os carros' }], [['novo comando', 'para a Ana, revisar os contratos até sexta'], { formato: 'simples', pessoas: ['ana'], titulo: 'Revisar os contratos', prazo: em('1/1/2027') }],
+]
+const igual = (a, q) => q instanceof RegExp ? q.test(String(a)) : JSON.stringify(a) === JSON.stringify(q)
+const errado = (r, q) => (q === null ? (r ? r.j : '') : !r ? 'passou para o Muse' : Object.entries(q).some(([k, v]) => !igual(r.j[k], v)) ? r.j : '')
+export function conferir() {
+  const falhas = []
+  for (const [f, q, mais] of CASOS) { const r = entender(f, { ...base, ...mais }), e = errado(r, q); if (e) falhas.push([f, e]) }
+  for (const [l, q] of CONVERSAS) { let r = null, pendente; for (const f of l) { r = entender(f, { ...base, pendente }); pendente = r?.pendente } const e = errado(r, q); if (e) falhas.push([l.join(' / '), e]) }
+  return { total: CASOS.length + CONVERSAS.length, falhas }
+}
+if (process.argv[1]?.endsWith('testar-agente.mjs')) {
+  const { total, falhas } = conferir()
+  for (const [f, e] of falhas) console.log(`ERRO  ${f}\n      ${typeof e === 'string' ? e : JSON.stringify(e, (k, v) => (v === '' || (Array.isArray(v) && !v.length) ? undefined : k === 'prazo' && v ? new Date(v - 3 * H).toISOString().slice(0, 16) : v))}`)
+  console.log(`${total - falhas.length} de ${total} certas`)
+  process.exit(falhas.length ? 1 : 0)
+}

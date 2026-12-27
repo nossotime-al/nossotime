@@ -2,9 +2,9 @@
  * A tela do Timi (dono 26/12, modelos 8-3 e 8-4; 22h54: "simplificar o máximo"). Abre com o Timi, uma frase e onde falar.
  * O que ele sabe fazer, foto, arquivo e formulário ficam a um toque. Depois do primeiro pedido vira conversa.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icone } from '../../icones'
-import { faltaNaFicha, type Campo, type Ficha } from '../../lib/acoesTimi'
+import { esperaResposta, faltaNaFicha, type Campo, type Ficha } from '../../lib/acoesTimi'
 import type { AcaoTimi } from '../../lib/dados'
 import { EscolherPessoas } from '../../ui'
 import { doCampo, quando, type Item, type Reuniao } from '../../lib/modelo'
@@ -49,38 +49,52 @@ function FichaTimi({ ficha, confirmar, desistir, ocupado, online, treino }: { fi
   )
 }
 
-export function ConversaTimi({ tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, recomecar, explicar }: {
+export function ConversaTimi({ tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas }: {
   tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
   texto: string; setTexto: (t: string) => void; mandar: () => void; pensa: boolean; grava: boolean; segundos: number; mic: ReactNode
-  /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; /** botões de um aviso que chegou */ respostas: (f: Fala) => { nome: string; acao: AcaoTimi }[]; responder: (a: AcaoTimi) => void; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; recomecar: () => void; /** tocou em um da lista: a explicação já está no app, sai na hora */ explicar: (c: Conceito) => void
+  /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; /** botões de um aviso que chegou */ respostas: (f: Fala) => { nome: string; acao: AcaoTimi }[]; responder: (a: AcaoTimi) => void; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; /** ainda buscando o histórico */ abrindo: boolean; /** há falas mais antigas */ antigas?: () => void;
 }) {
-  const [mais, setMais] = useState(false), [sabe, setSabe] = useState(false), [todos, setTodos] = useState(-1)
-  const fim = useRef<HTMLDivElement>(null), n = falas.length
-  useEffect(() => { if (n) fim.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [n, pensa])
+  const [mais, setMais] = useState(false), [sabe, setSabe] = useState(false), [sobre, setSobre] = useState<Conceito | null>(null), [todos, setTodos] = useState(-1)
+  const fim = useRef<HTMLDivElement>(null), lista = useRef<HTMLDivElement>(null), abriu = useRef(false), n = falas.length, ultimoId = falas[n - 1]?.id
+  // os avisos que ainda esperam a pessoa: um toque leva ao mais antigo (dono 27/12: "pode responder quando puder")
+  const visto = new Set<string>(), esperam = falas.filter((f) => { const a = f.aviso?.item ?? f.aviso?.reuniao; if (!a || visto.has(a) || !esperaResposta(respostas(f))) return false; visto.add(a); return true })
+  // a tela inicial do Timi continua existindo com a conversa única (dono 27/12 1h12): abre nela quando nada espera resposta e a conversa esfriou.
+  // Ver o que ele sabe fazer é só leitura: não entra na conversa, e Voltar cai na tela inicial
+  const [casa, setCasa] = useState<boolean | null>(null), frio = useRef(Date.now() - 10 * 60e3), conhecido = useRef<string | undefined>(undefined)
+  const noInicio = !abrindo && !ficha && (!n || (casa ?? (!esperam.length && (falas[n - 1].em ?? 0) < frio.current)))
+  useEffect(() => { if (abrindo) return; if (conhecido.current !== undefined && ultimoId !== conhecido.current) { setCasa(false); setSobre(null); setSabe(false) } conhecido.current = ultimoId ?? '' }, [ultimoId, abrindo])
+  // ao abrir, já no fim; depois, a cada fala nova. Buscar as antigas não tira a pessoa do lugar
+  useEffect(() => { if (n && !noInicio) { fim.current?.scrollIntoView({ block: 'end', behavior: abriu.current ? 'smooth' : 'auto' }); abriu.current = true } }, [ultimoId, pensa, noInicio])
+  const irAo = (id?: string) => lista.current?.querySelector(`[data-fala="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  const oDia = (em?: number) => { if (!em) return ''; const d = (x: number) => new Date(x).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }), h = Date.now(); return d(em) === d(h) ? 'Hoje' : d(em) === d(h - 864e5) ? 'Ontem' : d(em) }
+  const oQueSei = <ul className="tm-lista">{conceitosDe(tipo).map((c) => <li key={c.nome}><button type="button" onClick={() => setSobre(c)}><Icone n={ICONE[c.nome] ?? 'demandas'} t={22} /><span><b>{c.nome}</b><small>{c.frase}</small></span></button></li>)}</ul>
   const rosto = grava ? ouvindo : pensa ? pensando : pronto, ultima = n - 1
   return (
     <div className="tm">
-      {!n ? <section className="tm-inicio">
-        <img className="tm-corpo" src={timi} alt="Timi" />
+      {noInicio ? <section className="tm-inicio">
+        {!sobre && <img className="tm-corpo" src={timi} alt="Timi" />}
+        {sobre && !grava ? <div className="tm-sobre"><Icone n={ICONE[sobre.nome] ?? 'demandas'} t={34} /><h1>{sobre.nome}</h1><p>{sobre.frase} {sobre.detalhes.join(' ')}</p><p className="ex">Por exemplo: {sobre.exemplo}</p><button type="button" className="tm-sei" onClick={() => { setSobre(null); setSabe(false) }}>Voltar</button></div> : <>
         <h1>{grava ? <>Estou <em>ouvindo.</em></> : treino ? <>Vamos <em>treinar.</em></> : <>Fale. <em>O Timi resolve.</em></>}</h1>
         {treino ? <p>Ninguém recebe nada. Toque em enviar.</p> : <button type="button" className="tm-sei" aria-expanded={sabe} onClick={() => setSabe(!sabe)}>O que eu sei fazer</button>}
-        {sabe && !treino && <ul className="tm-lista">{conceitosDe(tipo).map((c) => <li key={c.nome}><button type="button" onClick={() => { setSabe(false); explicar(c) }}><Icone n={ICONE[c.nome] ?? 'demandas'} t={22} /><span><b>{c.nome}</b><small>{c.frase}</small></span></button></li>)}</ul>}
+        {sabe && !treino && oQueSei}
+        {n > 0 && !sabe && !treino && <button type="button" className="tm-sei" onClick={() => setCasa(false)}>Ver a conversa</button>}</>}
       </section> : <>
-        <header className="tm-cab"><img src={rosto} alt="" /><h1>Timi</h1><button type="button" onClick={recomecar}>Nova conversa</button></header>
-        <div className="tm-falas" role="log" aria-live="polite">
+        <header className="tm-cab"><img src={rosto} alt="" /><h1>Timi</h1>{esperam.length > 0 && <button type="button" onClick={() => irAo(esperam[0].id)}>{esperam.length} sem resposta</button>}</header>
+        <div ref={lista} className="tm-falas" role="log" aria-live="polite">
+          {antigas && <button type="button" className="tm-antigas" onClick={antigas}>Ver mais antigas</button>}
           {falas.map((f, k) => {
             const achados = (f.itens ?? []).flatMap((id) => {
               const i = itens.find((x) => x.id === id), r = i ? undefined : reunioes.find((x) => x.id === id)
               if (i) { const t = tempoDoItem(i); return [{ id, titulo: i.titulo, lado: t.grande, cor: t.cor as string, abre: i.org && i.org !== ORG ? `#fora/${i.org}/${id}` : `#item/${id}` }] }
               return r ? [{ id, titulo: r.assunto, lado: quando(r.quando).replace(/\/\d{4}, /, ' às ').replace(/\/\d{2}, /, ' às '), cor: 'azul', abre: `#reuniao/${id}` }] : []
             }), vejo = todos === k ? achados : achados.slice(0, 4)
-            return <div key={k} className={'tm-f ' + f.de}>
+            return <Fragment key={f.id ?? k}>{oDia(f.em) !== oDia(falas[k - 1]?.em) && <small className="tm-dia">{oDia(f.em)}</small>}<div data-fala={f.id} className={'tm-f ' + f.de}>
               <p>{f.feito && <Icone n="ok" t={20} />}{f.texto}</p>
               {achados.length > 0 && <div className="tm-achados">{vejo.map((a) => <button key={a.id} type="button" onClick={() => ir(a.abre)}><span>{a.titulo}</span><b className={'c-' + a.cor}>{a.lado}</b></button>)}{vejo.length < achados.length && <button type="button" onClick={() => setTodos(k)}><span>Ver mais {achados.length - vejo.length}</span></button>}</div>}
               {f.abrir && TELAS_TIMI[f.abrir] && <button type="button" className="tm-abrir" onClick={() => (f.abrir === 'formulario' ? formulario() : ir(TELAS_TIMI[f.abrir!][1]))}>{TELAS_TIMI[f.abrir][0]}</button>}
               {f.aviso && !ficha && respostas(f).length > 0 && <span className="tm-resp">{respostas(f).map((r) => <button key={r.nome} type="button" disabled={pensa} onClick={() => responder(r.acao)}>{r.nome}</button>)}</span>}
               {f.montou && k === ultima && ficha && <FichaTimi ficha={ficha} confirmar={confirmar} desistir={desistir} ocupado={pensa} online={online} treino={treino} />}
-            </div>
+            </div></Fragment>
           })}
           {pensa && !ficha && <div className="tm-f timi tm-pensa" role="status" aria-label="O Timi está pensando"><i /><i /><i /></div>}
         </div>
@@ -88,7 +102,7 @@ export function ConversaTimi({ tipo, falas, itens, reunioes, ir, formulario, tex
       <div ref={fim} className="tm-fim" />
       <div className="tm-barra">
         {avisos}{miniaturas}
-        {mais && <div className="tm-extras" onClick={() => setMais(false)}>{extras}<button type="button" onClick={formulario}><Icone n="lapis" />Formulário</button></div>}
+        {mais && <div className="tm-extras" onClick={() => setMais(false)}>{extras}<button type="button" onClick={formulario}><Icone n="lapis" />Formulário</button>{!noInicio && !ficha && !treino && <button type="button" onClick={() => { setCasa(true); setSobre(null); setSabe(true) }}><Icone n="livro" />O que eu sei</button>}</div>}
         <form className={'tm-campo' + (grava ? ' on' : '')} onSubmit={(e) => { e.preventDefault(); setMais(false); mandar() }}>
           <button type="button" className="tm-mais" aria-label="Foto, arquivo ou formulário" aria-expanded={mais} onClick={() => setMais(!mais)}><Icone n={mais ? 'fechar' : 'mais'} t={22} /></button>
           {grava ? <span className="tm-gravando" role="status">Ouvindo {segundos}s. Toque para enviar</span> : <textarea className="tm-escreve" rows={Math.min(4, Math.max(1, Math.ceil(texto.length / 26)))} value={texto} maxLength={3000} placeholder="Escreva ou fale" aria-label="Escreva ao Timi" onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); mandar() } }} />}
