@@ -49,13 +49,27 @@ export function tocar(urgente = false) {
 }
 
 /** Mostra o alerta do sistema (se permitido), vibra e toca. */
-export async function alertar(titulo: string, corpo: string, urgente = false, url = './') {
+export async function alertar(titulo: string, corpo: string, urgente = false, url = './', tag = titulo + corpo) {
   vibrar(urgente); tocar(urgente)
   if (!ativos()) return
   try {
     const reg = await navigator.serviceWorker.ready
-    await reg.showNotification(titulo, { body: corpo, icon: './icones/icone-192.png', badge: './icones/aviso-badge.png', tag: titulo + corpo, data: { url }, requireInteraction: false } as NotificationOptions)
+    await reg.showNotification(titulo, { body: corpo, icon: './icones/icone-192.png', badge: './icones/aviso-badge.png', tag, data: { url }, requireInteraction: false } as NotificationOptions)
   } catch { /* segue sem alerta do sistema */ }
+}
+
+/*
+ * Dono 27/12 (avisos repetidos): com o Nosso Time aberto em várias abas ou janelas, só a primeira avisa.
+ * Guarda no aparelho os últimos avisos já mostrados.
+ */
+const CHAVE_VISTOS = 'nt-avisos-vistos'
+export function primeiraVezNoAparelho(id: string): boolean {
+  try {
+    const l: string[] = JSON.parse(localStorage.getItem(CHAVE_VISTOS) || '[]')
+    if (l.includes(id)) return false
+    localStorage.setItem(CHAVE_VISTOS, JSON.stringify([...l, id].slice(-100)))
+    return true
+  } catch { return true }
 }
 
 /* ---------------------------------------------------------------- instalar como aplicativo */

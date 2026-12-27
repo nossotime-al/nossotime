@@ -10,6 +10,7 @@ const admin = require('firebase-admin')
 const { semIngles, semInglesDados, semInglesWhats } = require('./sem-ingles')
 const { tokensDe } = require('./aparelhos')
 const { textoNivel } = require('./niveis')
+const { umaVezPorEvento, primeiraVez, tokensUnicos } = require('./aviso-uma-vez') // dono 27/12: cada aviso sai uma vez só
 admin.initializeApp({ databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
 
 /** B2-03: monta a mensagem completa do aviso (cartão, nível, prazo, descrição) e manda pelo WhatsApp. */
@@ -48,16 +49,18 @@ functions.cloudEvent('avisoPush', async (ev) => {
   const p = caminho.split('/') // instituicoes / inst / orgaos / org / avisos / uid / k
   const uid = p[5]
   if (!uid || !aviso || !aviso.titulo) return
+  // dono 27/12: o mesmo aviso (ou o mesmo texto em 2 minutos) não sai de novo, nem no aparelho nem no WhatsApp
+  if (!(await primeiraVez(admin.database(), p[1], p[3], uid, p[6], aviso))) return // também cobre o evento entregue duas vezes
   // B2-03 (dono): toda notificação da pessoa vai também para o WhatsApp dela, com todos os detalhes.
   // Desligado até a finalização (WHATSAPP_LIGADO=1 e o modelo aviso_pessoa aprovado na Meta).
   await whatsappDoAviso(p[1], p[3], uid, aviso).catch((e) => console.error('whatsapp aviso', e.message))
-  const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op')
+  const lista = tokensUnicos(Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op'))
   if (!lista.length) return
   const url = aviso.item ? `./#item/${aviso.item}` : aviso.reuniao ? `./#reuniao/${aviso.reuniao}` : './'
   const texto = String(aviso.texto || '')
   const r = await admin.messaging().sendEachForMulticast({
     tokens: lista.map(([, t]) => t.token),
-    data: semInglesDados({ titulo: String(aviso.titulo), texto, url, urgente: aviso.urgente ? '1' : '', tag: String(aviso.titulo) + texto }),
+    data: semInglesDados({ titulo: String(aviso.titulo), texto, url, urgente: aviso.urgente ? '1' : '', tag: 'aviso-' + p[6] }), // a mesma etiqueta do app aberto: um alerta por aparelho
     webpush: { headers: { Urgency: 'high', TTL: '86400' } },
   })
   // aparelho que desinstalou ou tirou a permissão: apaga o registro
@@ -81,7 +84,7 @@ const caminhoDe = (ev) => String(ev.ref || ev.subject || '').replace(/^refs\//, 
 async function enviarOp(uids, msg) {
   const alvo = [...new Set(uids.filter(Boolean))]
   for (const uid of alvo) {
-    const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app === 'op')
+    const lista = tokensUnicos(Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app === 'op'))
     if (!lista.length) continue
     const r = await admin.messaging().sendEachForMulticast({
       tokens: lista.map(([, t]) => t.token),
@@ -134,6 +137,7 @@ functions.cloudEvent('opInspecao', async (ev) => {
   const comecou = !antes && Date.now() - Date.parse(agora.created_at || agora.updated_at || '') < 5 * 60e3
   const concluiu = antes && antes.status !== 'completed' && agora.status === 'completed'
   if (!comecou && !concluiu) return
+  if (!(await umaVezPorEvento(db(), ev))) return // dono 27/12: o mesmo evento não avisa duas vezes
   const escola = (await db().ref(`orgaos/${org}/unidades/${agora.unit_id}/name`).get()).val() || 'Escola'
   const quem = (await usuariosOp(org, (u) => u.role === 'adm_operacao')).filter((u) => u !== agora.owner)
   await enviarOp(quem, comecou
@@ -174,10 +178,11 @@ functions.cloudEvent('fixadoPush', async (ev) => {
   const p = caminhoDe(ev).split('/') // instituicoes / inst / orgaos / org / fixados / id
   const inst = p[1]; const org = p[3]
   if (!inst || !org || !a || !a.titulo) return
+  if (!(await umaVezPorEvento(db(), ev))) return // dono 27/12: o mesmo evento não avisa duas vezes
   const ms = await db().ref(`instituicoes/${inst}/orgaos/${org}/membros`).get()
   const uids = Object.entries(ms.val() || {}).filter(([, m]) => m && m.ativo === true).map(([uid]) => uid)
   for (const uid of uids) {
-    const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op')
+    const lista = tokensUnicos(Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op'))
     if (!lista.length) continue
     const r = await admin.messaging().sendEachForMulticast({
       tokens: lista.map(([, t]) => t.token),
