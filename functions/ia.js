@@ -64,10 +64,11 @@ const PARTES_IA = ['vistoria', 'analise', 'reuniao', 'auditoria']
  *  - O microfone do celular grava em formato que o Muse não aceita: o Gemini passa a fala para texto e o Muse monta.
  *  - NUNCA usar os modelos "-contributor": são mais baratos porque a Meta treina com o que o cliente manda.
  */
-const MUSE_MODELO = /contributor/i.test(process.env.MUSE_MODELO || '') ? 'muse-spark-1.3' : process.env.MUSE_MODELO || 'muse-spark-1.3'
-const MUSE_ENTRADA = Number(process.env.MUSE_PRECO_ENTRADA || 1.25) // dólar por 1 milhão de tokens (Muse Spark 1.3, padrão)
-const MUSE_SAIDA = Number(process.env.MUSE_PRECO_SAIDA || 4.25)
-const MUSE_REPETIDO = Number(process.env.MUSE_PRECO_REPETIDO || 0.15) // o trecho que a Meta já tinha lido há pouco (cache) custa menos
+// dono 27/12 0h28: "se tiver configurado no mais caro, tem que botar no mais barato". O Ember é o mais barato da Meta que não treina com os dados.
+// Preço em dólar por 1 milhão de tokens: novo, repetido (o que a Meta já tinha lido há pouco) e saída.
+const MUSE_PRECOS = { 'muse-ember-1.1': [0.07, 0.002, 0.35], 'muse-spark-1.3': [1.25, 0.15, 4.25] }
+const MUSE_MODELO = MUSE_PRECOS[process.env.MUSE_MODELO] ? process.env.MUSE_MODELO : 'muse-ember-1.1'
+const [MUSE_ENTRADA, MUSE_REPETIDO, MUSE_SAIDA] = MUSE_PRECOS[MUSE_MODELO]
 const MUSE_ESPERA_MS = 60000
 /* Dono 27/12 0h17: "eu quero configurado conforme a minha conta, tudo certinho". O gasto do Muse sai em dólar, igual à conta da Meta,
  * e vira real pelo dólar oficial do dia (dolar.js guarda na coleta das 6h) mais o IOF do cartão no exterior. Sem cotação guardada, vale DOLAR. */

@@ -57,12 +57,12 @@ console.error = () => undefined
   assert.strictEqual(ordem, 'muse', 'o Criar deixou de usar o Muse')
   assert.deepStrictEqual(r.pessoas, ['p1'], 'o Muse escolheu gente fora da lista')
   const c = pedidos[0].corpo
-  assert.strictEqual(c.model, 'muse-spark-1.3', 'modelo que treina com os dados do cliente')
+  assert.strictEqual(c.model, 'muse-ember-1.1', 'modelo que treina com os dados do cliente, ou mais caro que o combinado (dono 27/12: o mais barato)')
   assert.strictEqual(pedidos[0].op.headers.Authorization, 'Bearer m')
   assert.ok(c.response_format.json_schema.strict && c.max_tokens > 2500, 'resposta sem formato fixo ou sem folga para o raciocínio')
   const mes = [...banco.entries()].find(([k]) => /^instituicoes_extensoes\/maceio\/consumo_ia\/meses\/[\d-]+$/.test(k))[1]
   // dono 27/12: "conforme a minha conta": 600 novos, 400 repetidos e 100 de saída, no dólar do dia (5) com o IOF
-  assert.ok(Math.abs(mes.timi.dolares - 0.001235) < 1e-9 && Math.abs(mes.timi.reais - 0.0064) < 1e-9, 'o gasto do Timi não bate com a conta da Meta: ' + JSON.stringify(mes.timi))
+  assert.ok(Math.abs(mes.timi.dolares - 0.000078) < 1e-9 && Math.abs(mes.timi.reais - 0.000403) < 1e-9, 'o gasto do Timi não bate com a conta da Meta: ' + JSON.stringify(mes.timi))
   assert.ok(mes.por_ia.muse.chamadas === 1 && mes.reais > 0 && mes.orgs.o1.muse > 0, 'o gasto do Muse não entrou no limite do cliente')
 
   ;[r, ordem] = await criar({ audio: { mime: 'audio/webm', b64: 'AAAA' }, fotos: [{ mime: 'image/jpeg', b64: 'BBBB' }], documentos: [{ mime: 'application/pdf', b64: 'CCCC', nome: 'oficio.pdf' }] })
