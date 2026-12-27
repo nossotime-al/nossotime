@@ -1,3 +1,4 @@
+import { BotaoTimi } from '../Assessor'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Icone } from '../../icones'
 import type { LayoutPaginas } from '../../lib/layoutInicio'
@@ -23,7 +24,7 @@ export function TopoCheio({ rota, hash, telas, sino, menu, ir, layout }: { rota:
         {telas.map(([r, nome, novos]) => <a key={r} href={'#' + r} className={rota === r ? 'on' : ''} aria-current={rota === r ? 'page' : undefined}>{nome}{novos > 0 && <i>{novos}</i>}</a>)}
       </nav>
       <div className="tc-botoes">
-        {rota !== 'novo' && <a href="#novo" data-visita="criar" className="ini-bt tc-criar"><Icone n="mais" t={19} /><span>Criar</span></a>}
+        <BotaoTimi classe="ini-bt tc-criar" />
         <BotaoVideo />
         <BotaoLayoutPaginas layout={layout} />
         {sino}

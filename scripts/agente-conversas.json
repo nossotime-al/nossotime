@@ -1471,6 +1471,44 @@
    "O que Ana precisa fazer, e até quando?",
    "Comando | Novo comando | titulo=Visitar a família da rua B; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal",
    "Comando | Novo comando | titulo=Visitar a família da rua B; pessoas=ana; responsavel=ana; prazo=2026-12-27T18:00; nivel=normal"
+  ],
+  "como está o mutirão?|Como está a segurança em Alagoas|Como está o índice da vacinação|Como está os dados do data sus hoje e o que está mais grave": [
+   "Está com Carlos Lima. [mutirao]",
+   "Não achei nenhum comando sobre \"seguranç",
+   "Não achei nenhum comando sobre \"índice d",
+   "Isso fica em Dados públicos, no menu do "
+  ],
+  "Vou entrar de férias|Reforma|Vamos fazer a reforma da escola|Comando": [
+   "Férias | Férias e substituto | ",
+   "Está com Carlos Lima. [creche]",
+   "Obra | Nova obra | titulo=Reforma da escola; prazo=2026-12-28T18:00; nivel=normal",
+   "Para quem é o comando, o que precisa ser"
+  ],
+  "blablabla|Vamos fazer a reforma da escola|Comando": [
+   "O que você quer sobre \"blablabla\"? Diga ",
+   "Obra | Nova obra | titulo=Reforma da escola; prazo=2026-12-28T18:00; nivel=normal",
+   "Para quem é o comando, o que precisa ser"
+  ],
+  "como está o mutirão?|e como está?": [
+   "Está com Carlos Lima. [mutirao]",
+   "Está com Carlos Lima. [mutirao]"
+  ],
+  "Reforma da escola municipal Pompeu Sarmento": [
+   "Obra | Nova obra | titulo=Reforma da escola municipal Pompeu Sarmento; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "Vamos construir a creche nova do Benedito Bentes": [
+   "Obra | Nova obra | titulo=Construir a creche nova do Benedito Bentes; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "Quero comprar 30 computadores": [
+   "Comando | Novo comando | titulo=Comprar 30 computadores; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "precisamos contratar motoristas": [
+   "Comando | Novo comando | titulo=Contratar motoristas; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "Vamos ampliar o posto|Carlos|30 de abril": [
+   "Obra | Nova obra | titulo=Ampliar o posto; prazo=2026-12-28T18:00; nivel=normal",
+   "Obra | Nova obra | titulo=Ampliar o posto; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal",
+   "Obra | Nova obra | titulo=Ampliar o posto; pessoas=carlos; responsavel=carlos; prazo=2027-04-30T18:00; nivel=normal"
   ]
  },
  "servidor": {

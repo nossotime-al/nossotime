@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
 import { FatosDoItem, TopoDoItem } from './fone/Telas'
 import { AbasDoItem, type AbaItem } from './fone/Completa'
 import { OpcoesDoItem } from './fone/Escolha'
-import { primeiroNome, useOrbita, veioCobrar, Sinal } from './fone/Orbita'
+import { CHAVE_COBRAR, primeiroNome, useOrbita, veioCobrar, Sinal } from './fone/Orbita'
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, pedirIA, encerrarDiligencia, escutarDiligencia, enviarVarios, excluirItem, fecharItem, reabrirItem, rejeitarItem, validarProgresso, registrarEntrega,
 } from '../lib/dados'
@@ -52,8 +52,9 @@ const rotuloFone = (t: Registro['tipo']) => SO_FIGURA[t] ?? (ROTULO[t] ?? '').re
 export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
   const [painel, setPainel] = useState<Painel>(''), orbita = useOrbita(), idCarregado = item?.id
   // celular: "Cobrar" no Painel já chega na cobrança escrita, e o que se abre numa tela comprida vem para a vista
-  useEffect(() => { if (idCarregado && veioCobrar(idCarregado)) setPainel('cobrar') }, [idCarregado])
-  useEffect(() => { if (painel && orbita) document.querySelector('.detalhe .painel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [painel, orbita])
+  // o Timi também manda cobrar com o comando já aberto
+  useEffect(() => { const f = () => { if (idCarregado && veioCobrar(idCarregado)) setPainel('cobrar') }; f(); addEventListener(CHAVE_COBRAR, f); return () => removeEventListener(CHAVE_COBRAR, f) }, [idCarregado])
+  useEffect(() => { if (painel && (orbita || painel === 'cobrar')) document.querySelector('.detalhe .painel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [painel, orbita])
   const ferias = useFeriasOrgao()
   const todosAssuntos = useAssuntos()
   // sugestão 10: cartão fechado há mais de 90 dias, enquanto o histórico guardado não chega

@@ -1,5 +1,5 @@
 /* O Timi no celular (dono 26/12). Só no celular; cores só das variáveis do app. */
-html:root[data-fone=orbita][data-fone] {
+html:root[data-fone=orbita][data-fone], html .timi-lado.timi-lado {
   .dock .central.com-timi { width:74px; height:auto; background:none; color:var(--texto); display:grid; justify-items:center; gap:3px; margin-top:-24px; overflow:visible } .dock .central.com-timi i { width:62px; height:62px; padding:0; border-radius:50%; background:none; display:block }
   .dock .central.com-timi span { font-size:12.5px; font-weight:700; color:var(--texto) }
 
