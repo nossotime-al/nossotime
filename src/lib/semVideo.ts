@@ -29,7 +29,7 @@ export function avisarSemVideo() {
   aberto.textContent = AVISO_VIDEO
   if (!aberto.isConnected) document.body.appendChild(aberto)
   clearTimeout(tempo)
-  tempo = setTimeout(() => { aberto?.remove() }, 5000)
+  tempo = setTimeout(() => { aberto?.parentNode?.removeChild(aberto) }, 5000)
 }
 
 /** separa os vídeos de uma lista; avisa se tirou algum */
@@ -44,11 +44,11 @@ export function semVideo<T extends { type?: string; name?: string }>(lista: Arra
 export function ligarSemVideo() {
   if (typeof document === 'undefined' || (window as { __ntSemVideo?: boolean }).__ntSemVideo) return
   ;(window as { __ntSemVideo?: boolean }).__ntSemVideo = true
-  const barrados = new WeakSet<HTMLInputElement>()
+  let barrado: HTMLInputElement | undefined // campo que só tinha vídeo: o "change" seguinte também não chega à tela
   const conferir = (e: Event) => {
     const c = e.target
     if (!(c instanceof HTMLInputElement) || c.type !== 'file') return
-    if (!c.files?.length) { if (barrados.has(c)) { barrados.delete(c); e.stopImmediatePropagation() } return }
+    if (!c.files?.length) { if (barrado === c) { barrado = undefined; e.stopImmediatePropagation() } return }
     const todos = Array.from(c.files)
     const bons = todos.filter((f) => !ehVideo(f))
     if (bons.length === todos.length) return
@@ -60,7 +60,7 @@ export function ligarSemVideo() {
     if (!trocou) { // só vídeo, ou aparelho sem como trocar a lista: a tela não recebe nada e a pessoa escolhe de novo
       e.stopImmediatePropagation()
       c.value = ''
-      if (e.type === 'input') barrados.add(c) // o "change" que vem logo depois também não chega à tela
+      if (e.type === 'input') barrado = c
     }
   }
   document.addEventListener('change', conferir, true)
