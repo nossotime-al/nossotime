@@ -3149,6 +3149,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     && /b\.click\(\)/.test(tela) && /navigator\.webdriver/.test(tela) && /'contatos', id, 'ensino'/.test(en) && /<LicaoDoDia eu=\{eu\} \/>/.test(ler('src/telas/Celular.tsx')))
   trava('Timi: nada sai sem a pessoa tocar em Enviar, treino não manda nada, Servidor(a) cria pelo formulário', /enviar: treino \? fimTreino : mandar/.test(cv) && !/fimTreino = [^\n]*(mandar|enviar)\(/.test(cv) && /comTimi = orbita && !comIa/.test(ler('src/telas/NovoItem.tsx'))
     && /if \(timi && \(!cria \|\| j\.formato === 'resposta'\)\) return/.test(ler('functions/comandoVoz.js')) && /Perguntar ao Timi/.test(ler('src/telas/Ajuda.tsx')))
+  trava('Celular: o Voltar do comando fica sempre no alto', /\.detalhe > \.voltar \{[^}]*order:-9 !important/.test(ler('src/telas/fone/completa.css')))
   trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && /<Mais nome=\{`Ver a lista/.test(ler('src/telas/Caixa.tsx')) && /<Mais>/.test(ler('src/telas/Reunioes.tsx')) && /'Mais opções'/.test(ler('src/telas/ItemTela.tsx'))
     && /if \(!orbita\) return <>\{children\}<\/>/.test(ler('src/telas/fone/Orbita.tsx')))
 }

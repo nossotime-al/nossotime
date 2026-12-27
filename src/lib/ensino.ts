@@ -50,10 +50,10 @@ export const botaoNovo = (nome: string) => BOTOES.find(([k, re]) => re.test(nome
 type Estado = { ligado: boolean; licoes: Record<string, number>; botoes: Record<string, number> }
 const VAZIO: Estado = { ligado: false, licoes: {}, botoes: {} }
 let estado = VAZIO, uid = ''
-const ouvem = new Set<() => void>()
+const ouvintes = new Set<() => void>()
 const chave = () => 'nt_ensino:' + uid
-const por = (e: Estado) => { estado = e; try { localStorage.setItem(chave(), JSON.stringify({ licoes: e.licoes, botoes: e.botoes })) } catch { /* sem armazenamento */ } ouvem.forEach((f) => f()) }
-export const useEnsino = () => useSyncExternalStore((f) => { ouvem.add(f); return () => { ouvem.delete(f) } }, () => estado)
+const por = (e: Estado) => { estado = e; try { localStorage.setItem(chave(), JSON.stringify({ licoes: e.licoes, botoes: e.botoes })) } catch { /* sem armazenamento */ } ouvintes.forEach((f) => f()) }
+export const useEnsino = () => useSyncExternalStore((f) => { ouvintes.add(f); return () => { ouvintes.delete(f) } }, () => estado)
 const ler = (v: unknown): Pick<Estado, 'licoes' | 'botoes'> => { const x = (v ?? {}) as Partial<Estado>; return { licoes: x.licoes ?? {}, botoes: x.botoes ?? {} } }
 /** Liga o ensino para esta pessoa. Sem resposta do banco, vale o que está no aparelho. */
 export async function ligarEnsino(id: string) {
@@ -65,7 +65,7 @@ export async function ligarEnsino(id: string) {
   const conta = ler(s?.val())
   por({ ligado: true, licoes: { ...aqui.licoes, ...conta.licoes }, botoes: { ...aqui.botoes, ...conta.botoes } })
 }
-export const desligarEnsino = () => { uid = ''; estado = VAZIO; ouvem.forEach((f) => f()) }
+export const desligarEnsino = () => { uid = ''; estado = VAZIO; ouvintes.forEach((f) => f()) }
 function marcar(onde: 'licoes' | 'botoes', k: string) {
   const em = Date.now()
   por({ ...estado, [onde]: { ...estado[onde], [k]: em } })

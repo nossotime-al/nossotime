@@ -12,7 +12,7 @@ const ha = (ms: number) => { const m = Math.max(1, Math.round((Date.now() - ms) 
 
 // ---------- Painel ----------
 export type AcaoOrbita = { k: string; cor: 'verm' | 'ouro' | 'azul'; titulo: string; sub: string; botao: string; agir: () => void | Promise<void>; abrir: () => void; item?: Item; reuniao?: Reuniao; tipo: string }
-export function PainelOrbita({ data, nome, acoes, outros, abrirItem, ocupado, fazer, podeCobrar, ir, mensagens, resumo, numeros, alertas, ajuda, verTxt, licao }: {
+export function PainelOrbita({ nome, acoes, outros, abrirItem, ocupado, fazer, podeCobrar, ir, mensagens, resumo, numeros, alertas, ajuda, verTxt, licao }: {
   data: string; nome: string; acoes: AcaoOrbita[]; /** os que estão em dia, para completar a volta */ outros: Item[]; abrirItem: (i: Item) => void; ocupado: boolean; fazer: (f: () => void | Promise<void>) => void
   podeCobrar: boolean; ir: (h: string) => void; mensagens: ReactNode; resumo: string; numeros: { nome: string; valor: number; de?: number; cor: CorOrbita; ir: () => void }[]; alertas: ReactNode; ajuda: ReactNode; verTxt: string; /** a lição do dia do Timi */ licao?: ReactNode
 }) {

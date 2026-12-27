@@ -16,6 +16,9 @@
 .orb-anel { position:relative; display:grid; place-items:center; flex:none } .orb-anel svg { position:absolute; inset:0; width:100%; height:100% } .orb-anel b { position:relative; font-size:23px; letter-spacing:-.03em; font-variant-numeric:tabular-nums } .orb-anel b[data-tam=p] { font-size:17px }
 @media (prefers-reduced-motion: reduce) { .orb-circulo .orb-luz { animation:none } .orb-roda { transition:none } }
 
+/* celular baixo: o círculo diminui para os botões caberem na primeira tela */
+@media (orientation:portrait) and (max-height:740px) { html:root[data-fone=orbita] .orb-circulo { width:min(100%, 40svh) } html:root[data-fone=orbita] .orb-circulo .orb-grande:not([data-tam]) { font-size:48px } html:root[data-fone=orbita] .orb-circulo .orb-tit { font-size:17px } }
+
 html:root[data-fone=orbita][data-fone] {
   --fo-1:color-mix(in srgb, var(--acento) 34%, var(--fundo)); --fo-2:color-mix(in srgb, var(--acento) 13%, var(--fundo)); --fo-3:var(--fundo); --fo-tinta:var(--tb-sobre-acento, #04102a);
   --fo-risco:color-mix(in srgb, var(--acento) 30%, transparent); --fo-borda:color-mix(in srgb, var(--acento) 52%, var(--fundo)); --fo-sub:color-mix(in srgb, var(--suave) 60%, var(--texto));

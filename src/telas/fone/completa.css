@@ -31,7 +31,7 @@ html:root[data-fone=orbita][data-fone] {
   .cfg-voltar { min-height:44px; padding:0 14px 0 0; border:0; background:none; box-shadow:none; color:var(--texto); font-size:16px }
 
   /* comando aberto: abas, e as ações em círculos */
-  .detalhe { display:flex; flex-direction:column } .detalhe > :is(.it-a, .it-b) { display:contents } .detalhe > .voltar { align-self:flex-start }
+  .detalhe { display:flex; flex-direction:column } .detalhe > :is(.it-a, .it-b) { display:contents } .detalhe > .voltar { align-self:flex-start; order:-9 !important }
   .it-abas { display:flex; gap:22px; margin:20px 0 8px; border-bottom:1px solid var(--fo-risco) } .it-abas button { min-height:46px; margin:0 0 -1px; padding:0; border:0; border-bottom:3px solid transparent; border-radius:0; background:none; box-shadow:none; color:var(--fo-sub); font:inherit; font-size:17px; font-weight:600 } .it-abas button[aria-selected=true] { border-color:var(--acento); color:var(--texto) } .it-abas span { margin-left:6px; font-variant-numeric:tabular-nums }
   .orb-fatos { margin-top:0 }
   .detalhe[data-aba=pedido] .it-equipe, .detalhe[data-aba=historico] .it-equipe, .detalhe[data-aba=equipe] .it-hist { display:none }
