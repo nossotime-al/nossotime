@@ -12,7 +12,8 @@ import { useEstiloFone } from '../../lib/estiloFone'
 import { atrasado, fechado, nomesResponsaveis, rotuloItem, type Item } from '../../lib/modelo'
 import { SeloCobrado } from '../SeloCobrado'
 import { Ajuda } from '../Ajuda'
-import { Circulo, Giro, Grande, pedirCobranca, primeiroNome, tempoDoItem, useOrbita } from './Orbita'
+import { Circulo, Giro, Grande, pedirCobranca, primeiroNome, tempoDoItem, useOrbita, type CorOrbita } from './Orbita'
+import { Escolha } from './Escolha'
 import './completa.css'
 import './resto.css'
 import './sala-do-timi.css'
@@ -54,13 +55,15 @@ export function DemandasEmOrbita({ lista, atual, mudar, ir, podeCobrar }: { list
 /** Nada esperando: o círculo cheio, uma frase e pronto. */
 export const EmDia = ({ texto }: { texto: string }) => <section className="dem-orbita"><Circulo partes={[{ de: 0, ate: 1, cor: 'bom', esp: 16 }]}><Grande t="Em dia" cor="bom" /><small>{texto}</small></Circulo></section>
 
+const COR_DO_FILTRO: Record<string, CorOrbita> = { atrasados: 'ruim', urgentes: 'atencao', fechados: 'bom' }
 /** Achar um comando no celular: uma busca e uma escolha, no lugar das fileiras de botões. */
 export function BuscaDemandas({ busca, buscar, filtro, filtros, filtrar, assunto, assuntos, porAssunto }: { busca: string; buscar: (t: string) => void; filtro: string; filtros: [string, string, number][]; filtrar: (f: string) => void; assunto: string; assuntos: [string, string][]; porAssunto: (id: string) => void }) {
   return (
     <div className="dem-achar">
       <label className="dem-busca"><Icone n="busca" t={18} /><input className="busca" type="search" placeholder="Buscar" aria-label="Buscar" value={busca} onChange={(e) => buscar(e.target.value)} /></label>
-      <select aria-label="Mostrar" value={filtro} onChange={(e) => filtrar(e.target.value)}>{filtros.map(([f, t, n]) => <option key={f} value={f}>{t} ({n})</option>)}</select>
-      {assuntos.length > 0 && <select aria-label="Assunto" value={assunto} onChange={(e) => porAssunto(e.target.value)}><option value="">Todos os assuntos</option>{assuntos.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>}
+      {/* dono 27/12 1h45: no lugar do menu cinza do aparelho, a tela inteira com o arco de luz */}
+      <Escolha nome="Mostrar" valor={filtro} escolher={filtrar} opcoes={filtros.map(([id, nome, n]) => ({ id, nome, n, cor: COR_DO_FILTRO[id] }))} />
+      {assuntos.length > 0 && <Escolha nome="Assunto" valor={assunto} escolher={porAssunto} opcoes={[{ id: '', nome: 'Todos os assuntos' }, ...assuntos.map(([id, nome]) => ({ id, nome }))]} />}
     </div>
   )
 }
