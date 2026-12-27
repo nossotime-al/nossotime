@@ -3477,5 +3477,29 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Demandas no celular: sem o anel grande, direto na lista com busca e filtro em cima', !/DemandasEmOrbita|<EmDia |<Mais /.test(cx) && /<BuscaDemandas /.test(cx) && /<CartaoItem key=\{i\.id\}/.test(cx))
 }
 
+
+
+// Dono 27/12 18h25: "Eu não aceito vídeo no nosso time". Nenhum anexo aceita vídeo, em nenhum campo e em nenhum aparelho.
+{
+  const sv = ler('src/lib/semVideo.ts'), mn = ler('src/main.tsx'), dd = ler('src/lib/dados.ts'), st = ler('firebase/storage.rules')
+  const iLiga = mn.indexOf('\nligarSemVideo()'), iRaiz = mn.indexOf('createRoot(')
+  trava('Sem vídeo: o vigia liga antes da tela e confere todo campo de arquivo na captura', iLiga > 0 && iRaiz > iLiga && /import \{ ligarSemVideo \} from '\.\/lib\/semVideo'/.test(mn)
+    && /document\.addEventListener\('change', conferir, true\)/.test(sv) && /document\.addEventListener\('input', conferir, true\)/.test(sv) && /e\.stopImmediatePropagation\(\)/.test(sv))
+  trava('Sem vídeo: o envio recusa vídeo (anexos e chat) com o aviso em português', /export async function enviarArquivo\([^)]*\): Promise<Anexo> \{\n  if \(ehVideo\(arquivo\)\) throw new Error\(AVISO_VIDEO\)/.test(dd)
+    && /export async function enviarAnexoChat\([^)]*\): Promise<Anexo> \{\n[^\n]*\n  if \(ehVideo\(\{ type: arquivo\.type, name: nome \}\)\) throw new Error\(AVISO_VIDEO\)/.test(dd)
+    && /AVISO_VIDEO = 'O Nosso Time não aceita vídeo\. Envie foto ou PDF\.'/.test(sv))
+  trava('Sem vídeo: as regras do Storage não aceitam vídeo em pasta nenhuma', st.length > 0 && !/video/i.test(st) && !/contentType\.matches\('\.\*'\)/.test(st))
+  const fontes = []
+  const anda = (d) => { for (const n of readdirSync(raiz + d, { withFileTypes: true })) { const p = `${d}/${n.name}`; if (n.isDirectory()) anda(p); else if (/\.(tsx?|html)$/.test(n.name)) fontes.push(p) } }
+  anda('src'); fontes.push('index.html')
+  const comVideo = fontes.filter((f) => /accept=\{?['"`][^'"`]*(video|\*\/\*)/i.test(ler(f)) || /accept=\{[^}]*(video|\*\/\*)/i.test(ler(f)))
+  trava('Sem vídeo: nenhum campo de arquivo pede vídeo no "accept"', comVideo.length === 0)
+  const m = await import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(sv))).catch(() => null)
+  const f = (type, name) => ({ type, name })
+  trava('Sem vídeo: reconhece vídeo de iPhone, Android e computador, e deixa passar foto, PDF e áudio', Boolean(m)
+    && m.ehVideo(f('video/quicktime', 'IMG_1.MOV')) && m.ehVideo(f('video/mp4', 'a.mp4')) && m.ehVideo(f('video/3gpp', 'b.3gp')) && m.ehVideo(f('', 'VID_2.MP4')) && m.ehVideo(f('', 'c.webm'))
+    && !m.ehVideo(f('image/heic', 'IMG_2.HEIC')) && !m.ehVideo(f('image/jpeg', 'd.jpg')) && !m.ehVideo(f('application/pdf', 'e.pdf')) && !m.ehVideo(f('audio/mp4', 'f.m4a')) && !m.ehVideo(f('audio/x-m4a', 'g.m4a'))
+    && m.semVideo([f('image/jpeg', 'a.jpg'), f('video/quicktime', 'b.mov'), f('application/pdf', 'c.pdf')]).map((x) => x.name).join() === 'a.jpg,c.pdf')
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
