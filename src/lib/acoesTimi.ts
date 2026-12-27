@@ -12,7 +12,7 @@ import { ESTILOS_FONE, escolherEstiloFone, lerEstiloFone, type EstiloFone } from
 import { fimDia, inicioDia } from './ferias'
 import { MODELOS_AVISO, guardarModeloAviso, lerModeloAviso, type ModeloAviso } from './fixados'
 import { ORG } from './firebase'
-import { apagaProjeto, atrasado, cartao, doCampo, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, fechado, NIVEIS, paraCampo, podeIniciarChat, podeMarcar, quando, soAcompanha, temResponsavel, type Formato, type Item, type Membro, type Nivel } from './modelo'
+import { apagaProjeto, atrasado, cartao, fechaOComando, hojeOuAtrasado, doCampo, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, fechado, NIVEIS, paraCampo, podeIniciarChat, podeMarcar, quando, soAcompanha, temResponsavel, type Formato, type Item, type Membro, type Nivel } from './modelo'
 import { contaEtapas } from './etapas'
 import { etapasDoTexto, lerPedidas } from './pedirEtapas'
 import { reverPrimeiroUso } from './primeiroUso'
@@ -43,7 +43,7 @@ export function direitos(i: Item, eu: Membro, veTudo: boolean, adm: boolean) {
   const soVe = soAcompanha(i, eu.id), souPart = Boolean(i.participantes?.[eu.id]) && !soVe, souCriador = i.criador === eu.id, aberto = !fechado(i)
   const pode = souPart || souCriador || veTudo || adm, podeGerir = souCriador || (veTudo && !eu.visita) || adm, fora = Boolean(i.org && i.org !== ORG)
   const soChefe = i.formato !== 'simples' && !encerraProjeto(i, eu, veTudo || adm), comResp = (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i)
-  const fecha = aberto && pode && !soChefe && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador) && (podeGerir || !etapasQueFaltam(i))
+  const fecha = aberto && pode && !soChefe && (i.formato === 'simples' ? fechaOComando(i, eu.id) : comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador) && (podeGerir || !etapasQueFaltam(i))
   return { soVe, souPart, souCriador, aberto, pode, podeGerir, fora, fecha,
     parte: aberto && pode && i.formato === 'simples' && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu,
     encerra: aberto && !soChefe && (podeGerir || (pode && (souPart || souCriador))) && (!i.plano || apagaProjeto(i, eu.id)) }
@@ -55,13 +55,13 @@ function impede(acao: string, i: Item, d: Direitos, eu: Membro, veTudo: boolean)
   if (acao === 'excluir' && i.plano) return NO_PLANO
   if (acao === 'excluir') return d.fora ? 'está em outra secretaria' : d.souCriador || (eu.dono && veTudo) ? '' : 'só quem criou exclui'
   if (!d.aberto && acao !== 'comentar') return 'já está fechado'
-  if (acao === 'cobrar') return d.fora ? (d.souCriador ? '' : 'só quem mandou cobra') : !(d.pode && veTudo) ? 'cobrar é só do chefe' : atrasado(i) || eu.visita ? '' : 'ainda está no prazo'
+  if (acao === 'cobrar') return d.fora ? (d.souCriador ? '' : 'só quem mandou cobra') : !((d.pode && veTudo) || (d.souCriador && ehNucleo(eu.tipo))) ? 'cobrar é só do chefe ou de quem mandou' : atrasado(i) || (d.souCriador && hojeOuAtrasado(i)) || eu.visita ? '' : 'ainda está no prazo'
   if (acao === 'comentar') return (d.fora ? d.souCriador : d.pode || d.soVe) ? '' : 'você não está nele'
   if (d.fora) return 'está em outra secretaria: abra o cartão'
   if (acao === 'prazo') return d.podeGerir || (d.souPart && !i.pedido_prazo) ? '' : d.souPart ? 'já tem um pedido de prazo esperando resposta' : 'você não está nele'
   if (acao === 'editar') return d.podeGerir ? '' : 'só quem mandou ou o chefe edita'
   if (['concluir', 'encerrar', 'excluir'].includes(acao) && i.plano) return NO_PLANO
-  if (acao === 'concluir') return d.fecha || d.parte ? '' : d.souPart && !d.podeGerir && etapasQueFaltam(i) ? 'ainda tem etapa para fazer: abra o cartão e conclua cada uma' : 'quem fecha é o responsável ou o chefe'
+  if (acao === 'concluir') return d.fecha || d.parte ? '' : d.souPart && !d.podeGerir && etapasQueFaltam(i) ? 'ainda tem etapa para fazer: abra o cartão e conclua cada uma' : i.formato === 'simples' ? 'quem fecha é quem recebeu o comando; você pode cobrar ou comentar' : 'quem fecha é o responsável ou o chefe'
   if (acao === 'encerrar') return d.encerra ? '' : 'só quem mandou ou o chefe encerra'
   if (acao === 'ciencia') return !d.souPart || d.souCriador ? 'não foi mandado para você' : i.ciencias?.[eu.id] ? 'você já deu ciência' : ''
   if (acao === 'iniciar') return !d.souPart ? 'não está com você' : i.iniciado_em || i.status !== 'aberto' ? 'já começou' : ''
@@ -207,7 +207,7 @@ export function respostasDoAviso(n: { item?: string; reuniao?: string; /** "o pr
   if (pode('aprovar_prazo')) return [faz('Aprovar prazo', 'aprovar_prazo', i.id), faz('Negar', 'negar_prazo', i.id)]
   if (pode('aprovar_etapas')) return [faz('Aprovar', 'aprovar_etapas', i.id), faz('Negar', 'negar_etapas', i.id)]
   // dono 27/12: no aviso de prazo, o que fecha de verdade (como a tela) e o pedido de mais prazo; meta e Plano só avisam
-  if (n.prazo && d.aberto) return [...(pode('concluir') ? [faz(d.fecha ? (i.formato === 'simples' ? 'Fechar agora' : 'Concluir agora') : 'Concluir minha parte', 'concluir', i.id)] : []), ...(pode('prazo') && !d.podeGerir ? [faz('Pedir mais prazo', 'prazo', i.id)] : []), ...(pode('comentar') ? [faz('Comentar', 'comentar', i.id)] : [])]
+  if (n.prazo && d.aberto) return [...(!pode('concluir') && pode('cobrar') ? [faz('Cobrar', 'cobrar', i.id)] : []), ...(pode('concluir') ? [faz(d.fecha ? (i.formato === 'simples' ? 'Fechar agora' : 'Concluir agora') : 'Concluir minha parte', 'concluir', i.id)] : []), ...(pode('prazo') && !d.podeGerir ? [faz('Pedir mais prazo', 'prazo', i.id)] : []), ...(pode('comentar') ? [faz('Comentar', 'comentar', i.id)] : [])]
   return [...(pode('ciencia') ? [faz('Dar ciência', 'ciencia', i.id)] : []), ...(d.aberto && pode('comentar') ? [faz('Responder', 'comentar', i.id)] : [])]
 }
 

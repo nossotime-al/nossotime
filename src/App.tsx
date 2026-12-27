@@ -20,7 +20,7 @@ import { auth, db, INST, lerVisita, no, noInst, ORG, sairDaVisita, usarOrgao } f
 import { FaixaVisita } from './telas/Visita'
 import { escolherOrgao, linkTimeOperacao, meusOrgaos, orgaoDaReuniao, type OrgaoNT } from './lib/acesso'
 import { type Conversa, escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
-import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
+import { alertar, ativos, suportado, ativarAlertas, vibrar, primeiraVezNoAparelho } from './lib/alertas'
 import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, definirCriaMeta, podeCriarMeta, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
@@ -74,7 +74,7 @@ import { Sala } from './telas/Sala'
 import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
 import { aplicarMarcaDoCliente, nomeDaMarca } from './lib/marcaApp'
-import { registrarPush } from './lib/push'
+import { registrarPush, pushNesteAparelho } from './lib/push'
 import { useAceiteDoTermo } from './termo/ligar'
 import { lerLateral } from './lib/lateral'
 import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
@@ -306,7 +306,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => { if (alertasOk) void registrarPush(eu.id) }, [eu.id, alertasOk])
   useEffect(() => escutarAvisos(eu.id, (a) => {
     setToast(a)
-    void alertar(a.titulo, a.texto, a.urgente, a.item ? './#item/' + a.item : a.reuniao ? './#reuniao/' + a.reuniao : './')
+    // dono 27/12: um alerta só por aviso. Se o servidor já manda para este aparelho, o app não repete; em várias abas, só a primeira avisa.
+    if (!pushNesteAparelho(eu.id) && primeiraVezNoAparelho(a.id)) void alertar(a.titulo, a.texto, a.urgente, a.item ? './#item/' + a.item : a.reuniao ? './#reuniao/' + a.reuniao : './', 'aviso-' + a.id)
     setTimeout(() => setToast((t) => (t?.id === a.id ? null : t)), 6000)
   }), [eu.id])
 

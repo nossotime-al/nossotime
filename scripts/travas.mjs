@@ -3335,6 +3335,13 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     // dono 27/12 16h35: "na tela grande a conversa do timi tá abrindo cortada" (o campo de escrever cobria a última fala)
     { const tm = ler('src/telas/fone/Timi.tsx')
       trava('Conversa do Timi abre no fim de verdade: a última fala inteira acima do campo, no celular e na tela grande', /const lado = el\.closest<HTMLElement>\('\.timi-lado'\); if \(lado\) return lado/.test(tm) && /c\.scrollTo\(\{ top: c\.scrollHeight/.test(tm) && /paraOFim\(fim\.current, abriu\.current\)/.test(tm) && /new ResizeObserver\(\(\) => \{ if \(noFim\.current\) paraOFim\(el, false\) \}\)/.test(tm) && !/fim\.current\?\.scrollIntoView/.test(tm)) }
+    // dono 27/12 21h45 ("a última mensagem... não está responsiva"): na tela grande a regra do celular (campo 94px acima, por causa da barra de baixo)
+    // ganhava pela ordem dos arquivos e o campo subia por cima da última fala. A distância do campo ao pé vem só de variáveis: a janela do lado diz 14px
+    { const tc = ler('src/telas/fone/timi.css'), ac = ler('src/telas/assessor.css').replace(/\/\*[\s\S]*?\*\//g, '')
+      trava('Conversa do Timi na tela grande: o campo de escrever nunca sobe por cima da última fala (qualquer tela, zoom e navegador)',
+        /\.tm-barra \{ position:sticky; bottom:var\(--tm-barra-pe, calc\(94px \+ env\(safe-area-inset-bottom\)\)\)/.test(tc) && /\.tm-fim \{ scroll-margin-bottom:var\(--tm-fim-margem, 190px\) \}/.test(tc)
+        && /\.timi-lado \{ --tm-barra-pe:14px; --tm-fim-margem:110px \}/.test(ac) && !/\.tm-barra[^{]*\{[^}]*\bbottom:/.test(ac) && /\.timi-lado \.tm-falas \{ padding-bottom:14px \}/.test(ac)
+        && (tc.match(/\.tm-barra[^{]*\{[^}]*\bbottom:/g) ?? []).length === 1) }
     trava('Balão do Timi na demanda: Fechar agora e Pedir mais prazo abrem o passo na tela, e só o que a pessoa pode', /if \(b\.fazer\) \{ if \(arg\) pedirFazer\(arg, b\.fazer\)/.test(as) && /const timiFecha = aberto && principal && !i\.plano/.test(ler('src/telas/ItemTela.tsx')) && /registrarPodeAqui\(\{ id: i\.id, fechar: timiFecha, prazo: podePedirPrazo \}\)/.test(ler('src/telas/ItemTela.tsx')) && /abrirJa=\{pedirPrazoJa\}/.test(ler('src/telas/ItemTela.tsx')) && /if \(x\.abrirJa && !x\.pedido && x\.podePedir\) abrir\(\)/.test(ler('src/telas/MaisPrazo.tsx')))
     trava('Timi na tela grande: grande no meio ao abrir, no lugar do Criar depois, sem passar na frente de janela e calado no espelho', /fala\?\.abertura\) && !celular/.test(as) && /if \(temJanela\(\)\)/.test(as) && /if \(calado \|\|/.test(as) && /calado=\{espelho\}/.test(ler('src/App.tsx')) && /<NovoItem doLado=\{fechar\}/.test(ler('src/App.tsx'))) }
   trava('Timi: nada sai sem a pessoa tocar em Enviar, treino não manda nada, Servidor(a) cria pelo formulário', /if \(treino\) \{ setTreino\(false\); acaba\([^\n]*; return \}\s*enviando\.current = true/.test(cv) && /comTimi = orbita && !comIa/.test(ler('src/telas/NovoItem.tsx'))
@@ -3523,8 +3530,8 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && /faltaResponsavel\(ficha, v\) && <p className="tm-falta">/.test(tm) && /responsavel: p\.pessoas\.length === 1 \? p\.pessoas\[0\] : ''/.test(rg) && /pessoas, responsavel: pessoas\.length === 1 \? pessoas\[0\] : '',/.test(rg) && /novo\.responsavel = l\.length === 1 \? l\[0\] : ''/.test(rg) && /novo\.responsavel = id; tr\.push/.test(rg))
   // dono 27/12: no formulário do Timi, o campo do texto do comando se chama Descrição, como na tela de comando (não "Pedido")
   trava('Timi: o campo do texto do comando se chama Descrição', /texto\('Descrição', j\.descricao, true\)\]/.test(at) && !/texto\('Pedido', j\.descricao/.test(at))
-  // c) só o responsável (e quem mandou) fecha; os outros veem quem é e, no atraso, cobram só dele
-  trava('Responsável: os outros marcados veem quem fecha e, no atraso, cobram só o responsável', /const principal = pode && !soChefe && \(comResp \? souCriador \|\| ehResponsavel\(i, eu\.id\) \|\| veTudo/.test(it)
+  // c) só o responsável fecha o comando (dono 27/12: quem mandou não fecha, cobra); os outros veem quem é e, no atraso, cobram só dele
+  trava('Responsável: os outros marcados veem quem fecha e, no atraso, cobram só o responsável', /const principal = pode && !soChefe && \(i\.formato === 'simples' \? fechaOComando\(i, eu\.id\) : comResp \? souCriador \|\| ehResponsavel\(i, eu\.id\) \|\| veTudo/.test(it)
     && /const colegaCobra = aberto && souPart && !soAcompanha\(i, eu\.id\) && !souCriador && [^\n]*temResponsavel\(i\) && !ehResponsavel\(i, eu\.id\) && atrasado\(i\)/.test(it) && /\|\| colegaCobra\)/.test(it)
     && /' · quem fecha' : ''/.test(it) && /'responde e fecha'/.test(ler('src/telas/CenaDoItem.tsx'))
     && /for \(const \[id, nome\] of cobradosPor\(item, eu\.id, quemFaz\(item\)\)\) para\[id\] = nome/.test(ler('src/lib/dados.ts')) && /const colega = comResp && Boolean\(item\.participantes\?\.\[uid\]\) && item\.criador !== uid && !resp\.some/.test(ler('src/lib/dados.ts')))
@@ -3710,6 +3717,19 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     /ou\('data\.exists\(\)', criaMeta\)/.test(banco) && /\(\$\{criaMetaInst\} \|\| \(\$\{logado\} && \$\{NI\}/.test(banco) && !/chefeTopoFixo = [^\n]*gabinete_prefeito/.test(banco)
     && /testar-regras-quem-cria-meta\.mjs/.test(ler('.github/workflows/central-robos.yml')))
   trava('Quem cria meta: o servidor só monta meta nova para chefe e super secretaria', /if \(!antes && !\(await podeCriarMeta\(u, inst, org\)\)\) throw/.test(srv) && !/CHEFES = [^\n]*gabinete/.test(srv))
+}
+// Dono 27/12: "algumas notificações vêm duplicadas, 2, 3 vezes". Cada aviso sai uma vez só, em todos os aparelhos.
+// O teste de verdade (no banco de teste) é functions/testar-avisos-uma-vez.js, que roda antes de publicar.
+{
+  const ind = ler('functions/index.js'), app = ler('src/App.tsx'), ui = ler('src/ui.tsx'), uma = ler('functions/aviso-uma-vez.js')
+  const iP = ind.indexOf("functions.cloudEvent('avisoPush'"), iW = ind.indexOf('await whatsappDoAviso(p[1]', iP), iT = ind.indexOf('primeiraVez(admin.database()', iP)
+  trava('Avisos repetidos: o servidor confere a primeira vez antes do alerta e do WhatsApp', iP >= 0 && iT > iP && iT < iW)
+  trava('Avisos repetidos: o mesmo aparelho gravado duas vezes recebe um alerta só', (ind.match(/tokensUnicos\(Object\.entries\(await tokensDe\(uid\)\)/g) || []).length >= 3 && /function tokensUnicos/.test(uma))
+  trava('Avisos repetidos: alerta do servidor com a etiqueta do aviso (igual à do app aberto)', /tag: 'aviso-' \+ p\[6\]/.test(ind))
+  trava('Avisos repetidos: app aberto não repete o alerta que o servidor já manda, e só uma aba avisa', /if \(!pushNesteAparelho\(eu\.id\) && primeiraVezNoAparelho\(a\.id\)\) void alertar\([^\n]*'aviso-' \+ a\.id\)/.test(app))
+  trava('Avisos repetidos: Salvar trava já no primeiro toque (não grava duas vezes)', /if \(rodando\.current\) return\s+rodando\.current = true/.test(ui))
+  trava('Avisos repetidos: o teste no banco de teste existe', existsSync(raiz + 'functions/testar-avisos-uma-vez.js'))
+  trava('Avisos repetidos: o mesmo evento do banco não avisa duas vezes (inspeção, aviso fixado)', (ind.match(/umaVezPorEvento\(db\(\), ev\)/g) || []).length >= 2)
 }
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

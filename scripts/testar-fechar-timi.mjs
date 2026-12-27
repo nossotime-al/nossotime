@@ -29,6 +29,22 @@ confere('aviso de prazo comigo: Fechar agora, Pedir mais prazo e Comentar', nome
 confere('aviso de prazo, colega: Concluir minha parte', nomes({ item: 'p', prazo: true }).startsWith('Concluir minha parte:concluir'), nomes({ item: 'p', prazo: true }))
 confere('aviso de prazo do Plano: não oferece fechar', !/concluir/.test(nomes({ item: 'ps', prazo: true })), nomes({ item: 'ps', prazo: true }))
 confere('outro aviso continua como era: ciência e Responder', nomes({ item: 'c' }) === 'Dar ciência:ciencia,Responder:comentar', nomes({ item: 'c' }))
+// dono 27/12 18h44: "quando eu mando um comando para a pessoa, a responsabilidade é dela": quem mandou cobra ou comenta, não fecha
+const chefe = { id: 'gab', nome: 'Gabi', tipo: 'gabinete', ativo: true }
+// 'md' vence daqui a um minuto: é hoje, a qualquer hora que o teste rode
+const mandado = item('md', { criador: 'gab', criador_nome: 'Gabi', prazo: AGORA + 6e4 }), semResp = item('sr', { criador: 'gab', responsavel: undefined, responsaveis: undefined }), meu = item('mm', { criador: 'gab', participantes: undefined, responsavel: undefined, responsaveis: undefined })
+const vidaC = { ...vida, eu: chefe, itens: [mandado, semResp, meu], membros: [eu, chefe] }, ageC = { ...age, eu: chefe, vida: vidaC }
+const { fechaOComando, hojeOuAtrasado } = (await import('./agente-carregar.mjs')).modelo
+const M = Date.UTC(2026, 11, 27, 15)
+confere('cobrar no dia do prazo e depois, não antes', hojeOuAtrasado({ prazo: M + 3 * 36e5 }, M) && hojeOuAtrasado({ prazo: M - 864e5 }, M) && !hojeOuAtrasado({ prazo: M + 864e5 }, M))
+confere('quem mandou não fecha o comando do responsável', !fechaOComando(mandado, 'gab') && fechaOComando(mandado, 'jp'))
+confere('sem responsável: fecha quem foi marcado, não quem mandou', !fechaOComando(semResp, 'gab') && fechaOComando(semResp, 'jp'))
+confere('o comando que ficou com quem mandou ele mesmo fecha', fechaOComando(meu, 'gab'))
+confere('quem só acompanha não fecha', !fechaOComando(item('ac', { responsavel: undefined, responsaveis: undefined, participantes: { jp: { nome: 'J', papel: 'acompanha', em: 0 } } }), 'jp'))
+for (const quem of [ageC, { ...ageC, veTudo: true, adm: true }]) { const x = ficha('concluir', 'md', quem); confere(`Timi: quem mandou não fecha${quem.veTudo ? ' (nem sendo chefe ou ADM)' : ''}`, typeof x === 'string' && /quem fecha é quem recebeu o comando; você pode cobrar ou comentar/.test(x), x) }
+const nomesC = (n) => acoes.respostasDoAviso(n, vidaC, false, false).map((r) => `${r.nome}:${r.acao.acao}`).join()
+confere('aviso de prazo para quem mandou: Cobrar e Comentar, sem Fechar', nomesC({ item: 'md', prazo: true }) === 'Cobrar:cobrar,Comentar:comentar', nomesC({ item: 'md', prazo: true }))
+confere('na tela do comando: quem fecha segue fechaOComando, e o banco tem a mesma regra', /i\.formato === 'simples' \? fechaOComando\(i, eu\.id\)/.test(ler('src/telas/ItemTela.tsx')) && /i\.formato === 'simples' \? fechaOComando\(i, eu\.id\)/.test(ler('src/lib/acoesTimi.ts')) && /Nem chefe nem ADM fecham o comando de outra pessoa/.test(ler('scripts/regras.mjs')) && /testar-regras-responsavel\.mjs/.test(ler('.github/workflows/central-robos.yml')))
 // o anexo escolhido no formulário vai junto ao fechar, e a tela mostra o campo
 const at = ler('src/lib/acoesTimi.ts'), cv = ler('src/telas/ComandoVoz.tsx'), tm = ler('src/telas/fone/Timi.tsx')
 confere('o anexo do formulário chega no fechamento', /fazer: async \(v, arquivos\) => \{ const cc = arquivos \? \{ \.\.\.c, arquivos \} : c;/.test(at) && /await def\.faz\(x\.i, v, x\.d, cc\)/.test(at) && /fi\.fazer\(v, arquivos\)/.test(cv))

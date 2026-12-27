@@ -364,8 +364,17 @@ const nossoTime = {
             // fechar como resolvido exige texto; rejeitar exige justificativa
             status: { '.validate': e(
               `newData.val() !== 'resolvido' || (${naoVazio("newData.parent().child('fechamento').child('texto')")})`,
-              // B2-25 (dono, 06/12): comando com responsável só é fechado como resolvido pelo responsável ou por quem criou
-              ou(`newData.val() !== 'resolvido'`, `data.val() === 'resolvido'`, `(newData.parent().child('formato').val() !== 'simples' && newData.parent().child('pct_parte').val() !== true)`,
+              // dono 27/12 ("quando eu mando um comando para a pessoa, a responsabilidade é dela"): o comando é fechado por quem recebeu.
+              // Com responsável, só ele; sem responsável, quem foi marcado (não quem só acompanha); quem mandou, só o que ficou com ele mesmo.
+              // Mesma regra de fechaOComando (src/lib/modelo.ts). Nem chefe nem ADM fecham o comando de outra pessoa.
+              ou(`newData.val() !== 'resolvido'`, `data.val() === 'resolvido'`, `newData.parent().child('formato').val() !== 'simples'`,
+                e(ou(`newData.parent().child('responsaveis').exists()`, `newData.parent().child('responsavel').isString()`),
+                  ou(`newData.parent().child('responsaveis').child(auth.uid).exists()`, e(`!newData.parent().child('responsaveis').exists()`, `newData.parent().child('responsavel').val() === auth.uid`))),
+                e(`!newData.parent().child('responsaveis').exists()`, `!newData.parent().child('responsavel').isString()`,
+                  ou(e(`newData.parent().child('participantes').child(auth.uid).exists()`, `newData.parent().child('participantes').child(auth.uid).child('papel').val() !== 'acompanha'`),
+                    e(`newData.parent().child('criador').val() === auth.uid`, `!newData.parent().child('participantes').exists()`)))),
+              // B2-25 (dono, 06/12): monitoramento com % por parte e responsável só é fechado pelo responsável ou por quem criou
+              ou(`newData.val() !== 'resolvido'`, `data.val() === 'resolvido'`, `newData.parent().child('formato').val() === 'simples'`, `newData.parent().child('pct_parte').val() !== true`,
                 `!newData.parent().child('responsaveis').exists()`, `newData.parent().child('responsaveis').child(auth.uid).exists()`,
                 `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
               // dono 23/12: projeto e obra (monitoramento) só quem criou ou o chefe encerra ou cancela; a equipe trabalha nas etapas
