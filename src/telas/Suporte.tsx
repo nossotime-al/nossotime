@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { encerrarSuporte, mandarSuporte, ouvirMeuChamado, ouvirMinhasMensagens, type Chamado, type Msg } from '../lib/suporte'
 import { useAcao } from '../ui'
 import { Icone } from '../icones'
-import { BotoesLigar } from '../chamada/Chamada'
 
 export function Suporte({ fechar, nome, app, orgao }: { fechar: () => void; nome: string; app: string; orgao: string }) {
   const [chamado, setChamado] = useState<Chamado | null>(null)
@@ -26,8 +25,6 @@ export function Suporte({ fechar, nome, app, orgao }: { fechar: () => void; nome
       <div className="suporte-painel" role="dialog" aria-label="Suporte" onClick={(e) => e.stopPropagation()}>
         <div className="suporte-topo">
           <div><b>Suporte</b><small>Fale com o Time ADM. Uma conversa só, sempre a mesma.</small></div>
-          {/* dono 13/12: chamada de voz e de vídeo com o Time ADM, com a tela compartilhada se a pessoa quiser */}
-          <BotoesLigar className="ch-no-topo" destino={{ origem: 'suporte', para: 'suporte', app, orgao }} />
           <button className="quieto" aria-label="Fechar" onClick={fechar}><Icone n="fechar" t={18} /></button>
         </div>
         <div className="suporte-msgs">

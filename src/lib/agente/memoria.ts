@@ -73,7 +73,7 @@ export const MEMORIA: Record<string, Fato[]> = {
     ['Você funciona sem internet?', 'Não. O Nosso Time precisa de internet. Quem funciona sem ela é o Time em Campo.', { ou: ['O Nosso Time funciona sem internet?'] }],
     ['Você sabe a previsão do tempo?', 'Previsão do tempo eu não tenho. Chuva e defesa civil ficam em Dados públicos.', { equipe: 'Previsão do tempo eu não tenho.', ou: ['Vai chover hoje?'] }],
     ['Você escreve ofício?', 'Ofício eu não escrevo. Monto comandos, reuniões e lembretes.', { equipe: 'Ofício eu não escrevo. Ajudo com o que está no app.' }],
-    ['Você pode fazer uma ligação?', 'Não ligo por você. No Chat, abra a conversa da pessoa e toque em ligar.', { abrir: 'chat' }],
+    ['Você pode fazer uma ligação?', 'Não. O app não faz ligação. Mande mensagem no Chat ou marque uma reunião Online.', { abrir: 'chat' }],
   ],
   'Criar comando': [
     ['O que é um comando?', 'Uma entrega com prazo e responsável. A pessoa recebe na hora, avisa que viu, e o app acompanha até resolver.', { equipe: 'É o pedido do chefe, com prazo. Dê ciência para mostrar que viu e conclua quando terminar.' }],
@@ -225,7 +225,7 @@ export const MEMORIA: Record<string, Fato[]> = {
   'Chat': [
     ['Como mando mensagem para alguém?', 'Me diga: "manda mensagem para a Ana avisando que a reunião atrasou". Ou abra o Chat.', { abrir: 'chat', ou: ['Como converso com uma pessoa?', 'Como começo uma conversa?'] }],
     ['Quem lê as minhas mensagens do Chat?', 'Só vocês dois. Nem o chefe nem o ADM leem.', { ou: ['O Chat é privado?', 'Quem vê o meu Chat?', 'Meu chefe lê o meu Chat?'] }],
-    ['Como ligo para alguém pelo app?', 'No Chat, abra a conversa e toque em ligar, por voz ou por vídeo. Precisa já ter mensagem na conversa.', { abrir: 'chat', ou: ['Dá para fazer chamada de vídeo?', 'Como faço uma chamada?'] }],
+    ['Como ligo para alguém pelo app?', 'O app não faz ligação. Mande mensagem ou áudio no Chat, ou marque uma reunião Online.', { abrir: 'chat', ou: ['Dá para fazer chamada de vídeo?', 'Como faço uma chamada?'] }],
     ['Posso mandar foto no Chat?', 'Pode, foto ou PDF. Toque no clipe da conversa.', { abrir: 'chat' }],
     ['Posso mandar áudio no Chat?', 'Pode. Toque no microfone da conversa.', { abrir: 'chat' }],
     ['Dá para fazer grupo no Chat?', 'Não. A conversa é de um para um. Para várias pessoas, use os comentários do comando ou uma reunião.', { ou: ['Como crio um grupo?'] }],

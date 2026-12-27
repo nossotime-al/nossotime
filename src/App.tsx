@@ -63,10 +63,7 @@ import { Marca } from './telas/fone/Completa'
 import { EnsinoDoTimi } from './telas/fone/Ensino'
 import { PrimeiroUso } from './telas/PrimeiroUso'
 import { reverPrimeiroUso } from './lib/primeiroUso'
-import { CamadaChamada } from './chamada/Chamada'
-import { ligarChamadas } from './chamada/app'
 import { ProtecaoTela, pedirMostrarAoSuporte } from './telas/ProtecaoTela'
-import './chamada/chamada.css'
 import { Prefeitura, Secretaria } from './telas/Prefeitura'
 import { Icone, unidadesDe } from './icones'
 import { emModoCheio, entrarCheia, sairCheia, useTelaCheia } from './lib/telaCheia'
@@ -219,8 +216,6 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const estilo = useEstilo()
   useEffect(() => { void registrarMeuEmail(eu.id, auth.currentUser?.email) }, [eu.id])
   useEffect(() => escutarConversas(eu.id, (c) => setChatsSemLer(c.filter((x) => !x.lida))), [eu.id])
-  // dono 13/12: chamadas de voz e vídeo (suporte e chat) tocam em qualquer tela do app
-  useEffect(() => ligarChamadas(eu), [eu.id])
   // Prefeito e Vice veem tudo do Gabinete do Prefeito; o Secretário, tudo da secretaria dele
   const veTudo = ehChefe(eu.tipo) || Boolean(eu.dono) || Boolean(eu.visita)
   // Super secretaria (dono, 08/12): o Secretário e o Gabinete da secretaria marcada no Time ADM como governança têm os
@@ -473,11 +468,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const protecao = <ProtecaoTela dono={Boolean(eu.dono)} nome={eu.nome} orgao={ORG} />
   // dono 22/12 ("Aplica a A", proposta Trilho lateral): "Isso tem que abrir a tela toda, não tem que aparecer outras configurações do
   // app nem barras". O Pente-fino abre sem o menu lateral e sem a barra do topo do app; só o trilho dele, com "← Nosso Time".
-  // Ficam a proteção de tela, a janela da senha, as chamadas, a faixa de quem está dentro de outra secretaria e a faixa do Time ADM
+  // Ficam a proteção de tela, a janela da senha, a faixa de quem está dentro de outra secretaria e a faixa do Time ADM
   // (montada à parte, em src/telas/FaixaEspelho.tsx). Trava em scripts/travas.mjs.
-  if (rota === 'pentefino' && veDados) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} soPasta={areaDados != null} eu={eu} /></ProtecaoBloco></>
-  if (naSala) return <>{protecao}<JanelaSenha /><CamadaChamada /><ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalaDeVideo key={naSala.r.id} r={naSala.r} org={naSala.org} orgNome={naSala.org_nome} minhaOrg={nomeOrg} eu={eu} membros={membrosAtivos} online={online} podeConvidar={naSala.org === ORG && (naSala.r.criador === eu.id || adm)} tituloDe={(id) => itens.find((i) => i.id === id)?.titulo} inst={INST} celular={noCelularAgora} voltar={() => ir(salasVivas.salas.length ? '#video' : antesDasSalas.current)} /></div></ProtecaoBloco></>
-  if (salasNaTelaToda) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalasNaTelaGrande eu={eu} ir={ir} voltar={() => ir(antesDasSalas.current)} /></div></ProtecaoBloco></>
+  if (rota === 'pentefino' && veDados) return <>{protecao}<JanelaSenha />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} soPasta={areaDados != null} eu={eu} /></ProtecaoBloco></>
+  if (naSala) return <>{protecao}<JanelaSenha /><ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalaDeVideo key={naSala.r.id} r={naSala.r} org={naSala.org} orgNome={naSala.org_nome} minhaOrg={nomeOrg} eu={eu} membros={membrosAtivos} online={online} podeConvidar={naSala.org === ORG && (naSala.r.criador === eu.id || adm)} tituloDe={(id) => itens.find((i) => i.id === id)?.titulo} inst={INST} celular={noCelularAgora} voltar={() => ir(salasVivas.salas.length ? '#video' : antesDasSalas.current)} /></div></ProtecaoBloco></>
+  if (salasNaTelaToda) return <>{protecao}<JanelaSenha />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalasNaTelaGrande eu={eu} ir={ir} voltar={() => ir(antesDasSalas.current)} /></div></ProtecaoBloco></>
   if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} eu={eu} area={areaDados} reunioes={reunioes} itens={itens} membros={membros} nomeOrg={nomeOrg} gabinete={gabinete || admNoTopo} todas={modoPrefeitura} />{rota === 'sala' && <FaixaVoltaAnalise rota={rota} ir={ir} />}<CinemaVistoria /></>
   return (
     <div className={'app' + (dadoNaTelaToda && !inicioNaTelaToda ? ' app-dado' : '') + (emCena && !dadoNaTelaToda ? ' sem-barras' : '')} data-lateral={dadoNaTelaToda ? undefined : lateral}>
@@ -494,7 +489,6 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {!espelho && !eu.visita && <><PrimeiroUso eu={eu} ir={ir} sozinho={!eu.dono} /><EnsinoDoTimi eu={eu} itens={itens} ir={ir} /></>}
       {bloqueioAberto && <BloqueioTela fechar={() => setBloqueioAberto(false)} />}
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
-      <CamadaChamada />
       {/* só aparece se a tela do dado ainda não abriu ou falhou: nunca ficar preso sem Voltar nem Sair */}
       {dadoNaTelaToda && !inicioNaTelaToda && (centralNaTelaToda
         ? <button className="btn dado-saida" onClick={() => ir(veioDe.current.startsWith('#painel/central') ? '#painel' : veioDe.current)}><Icone n="voltar" t={18} />Voltar</button>

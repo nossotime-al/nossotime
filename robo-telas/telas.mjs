@@ -432,7 +432,7 @@ async function rodar(browser, s, c) {
   }
 }
 
-// câmera e microfone de mentira (dono 13/12): o robô liga a chamada simulada do cliente de teste sem pedir permissão
+// câmera e microfone de mentira: o robô toca no microfone e na câmera do cliente de teste sem pedir permissão
 const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
 for (const s of SITES) for (const c of CONTAS) await rodar(browser, s, c)
 await rodarDemo(browser)

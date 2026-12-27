@@ -37,8 +37,6 @@ jobs:
           ANTHROPIC_CHAVE: ${{ secrets.ANTHROPIC_CHAVE }}
           MUSE_CHAVE: ${{ secrets.MUSE_CHAVE }}
           GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
-          CF_TURN_KEY_ID: ${{ secrets.CF_TURN_KEY_ID }}
-          CF_TURN_TOKEN: ${{ secrets.CF_TURN_TOKEN }}
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
           WHATSAPP_LIGADO: ${{ secrets.WHATSAPP_LIGADO }}
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}

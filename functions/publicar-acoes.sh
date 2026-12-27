@@ -31,6 +31,21 @@ if [ "$1" = junto ]; then
   echo PUBLICADO_OK
   exit 0
 fi
+# dono 27/12: a ligação de voz e vídeo saiu dos apps ("isso aí não funcionou, eu quero tirar"). As três funções dela
+# saem do Google também (só as funções; nada do banco é apagado). Se já não existem, segue. Opção "sem-ligacao" faz só isso.
+tirar_ligacao() {
+  for f in chamadaPush chamadaUso chamadaServidores; do
+    if gcloud functions describe "$f" --region=us-central1 --gen2 >/dev/null 2>&1; then
+      gcloud functions delete "$f" --region=us-central1 --gen2 --quiet >/dev/null
+    fi
+    echo "OK sem $f"
+  done
+}
+if [ "$1" = sem-ligacao ]; then
+  tirar_ligacao
+  echo PUBLICADO_OK
+  exit 0
+fi
 # Opção "sentinela" (11/12): publica só o vigia de erros dos apps.
 if [ "$1" = sentinela ]; then
   evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
@@ -190,8 +205,6 @@ evento vigiaApagadoInspecao vigiaApagado deleted '/orgaos/{org}/inspecoes/{id}' 
 evento vigiaApagadoItem vigiaApagado deleted '/instituicoes/{inst}/orgaos/{org}/itens/{id}' 3
 evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
 apagar_junto
-evento chamadaPush chamadaPush created '/chamadas_para/{uid}/{id}'
-evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}' 3
 evento feriasCaixa feriasCaixa created '/instituicoes/{inst}/orgaos/{org}/caixa/{uid}/{id}'
 
 # botão "Atualizar agora" da tela Dados públicos
@@ -233,9 +246,5 @@ echo "OK ia"
 gcloud functions deploy assistenteAdm $base --entry-point=assistenteAdm --memory=512Mi --max-instances=2 --timeout=300s \
   --trigger-http --allow-unauthenticated --update-env-vars="ANTHROPIC_CHAVE=${ANTHROPIC_CHAVE:-},GEMINI_CHAVE=${GEMINI_CHAVE:-},GEMINI_MODELO=${GEMINI_MODELO:-gemini-3.5-flash-lite}" >/dev/null
 echo "OK assistenteAdm"
-# Chamada de voz e vídeo (13/12): acesso ao servidor da Cloudflare, com teto do mês. Sem CF_TURN_KEY_ID e CF_TURN_TOKEN,
-# a função responde vazio e a chamada segue só pela ligação direta.
-gcloud functions deploy chamadaServidores $base --entry-point=chamadaServidores --memory=256Mi --max-instances=5 --timeout=20s \
-  --trigger-http --allow-unauthenticated --update-env-vars="CF_TURN_KEY_ID=${CF_TURN_KEY_ID:-},CF_TURN_TOKEN=${CF_TURN_TOKEN:-}" >/dev/null
-echo "OK chamadaServidores"
+tirar_ligacao
 echo PUBLICADO_OK
