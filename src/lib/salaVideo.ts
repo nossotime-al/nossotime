@@ -17,6 +17,18 @@ export const temSala = (m?: ModoReuniao) => m === 'online' || m === 'dois'
 export const modoDe = (r: Pick<Reuniao, 'modo' | 'link' | 'local'>): ModoReuniao => r.modo ?? (r.link ? (r.local ? 'dois' : 'online') : 'presencial')
 export const linkDaSala = (inst: string, org: string, id: string) => `${SITE}?inst=${encodeURIComponent(inst)}&org=${encodeURIComponent(org)}#video/${encodeURIComponent(id)}`
 export const ehLinkDaSala = (l?: string) => Boolean(l?.startsWith(SITE) && l.includes('#video/'))
+/*
+ * Dono 27/12 ("Tá muito grande esse link"): o link que se manda é o curto, só o site e a reunião, sem o cliente nem a secretaria.
+ * Quem abre entra com o login de sempre; o app acha sozinho em qual secretaria da pessoa a reunião está (orgaoDaReuniao em lib/acesso.ts),
+ * e quem não pode entrar continua vendo o motivo. Link de fora (Meet, Zoom) vai como está. Trava: scripts/travas.mjs.
+ */
+export const linkCurto = (id: string) => `${SITE}#video/${encodeURIComponent(id)}`
+export const linkParaMandar = (r: Pick<Reuniao, 'id' | 'link'>) => (ehLinkDaSala(r.link) ? linkCurto(r.id) : r.link)
+/** A reunião que um link curto pede (#video/{id}, sem ?inst=&org=). */
+export const reuniaoDoLinkCurto = (busca: string, hash: string) => {
+  const q = new URLSearchParams(busca), m = /^#video\/([^/]{1,80})$/.exec(hash)
+  return q.has('inst') || q.has('org') || !m ? '' : decodeURIComponent(m[1])
+}
 /** O link que a reunião guarda: o da sala, se for online; o de fora que já existia continua; presencial não tem link. */
 export const linkDaReuniao = (modo: ModoReuniao | undefined, link: string | undefined, sala: string) => (temSala(modo) ? link?.trim() || sala : modo ? undefined : link?.trim() || undefined)
 /** Dentro do app o link da sala abre aqui mesmo; link de fora abre em outra aba. */

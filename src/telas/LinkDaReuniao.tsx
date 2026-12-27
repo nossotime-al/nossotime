@@ -7,18 +7,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icone } from '../icones'
 import type { Reuniao } from '../lib/modelo'
+import { linkParaMandar } from '../lib/salaVideo'
 
 const quandoTxt = (q: number) => new Date(q).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 /** O texto que vai junto do link quando a pessoa manda pelo celular. */
 export const textoDoConvite = (r: Pick<Reuniao, 'assunto' | 'quando'>) => `Reunião: ${r.assunto} · ${quandoTxt(r.quando)}`
 
-export function LinkDaReuniao({ r, className = 'na-bt' }: { r: Pick<Reuniao, 'assunto' | 'quando' | 'link'>; className?: string }) {
+export function LinkDaReuniao({ r, className = 'na-bt' }: { r: Pick<Reuniao, 'id' | 'assunto' | 'quando' | 'link'>; className?: string }) {
   const [feito, setFeito] = useState(false), [manual, setManual] = useState(false)
   const campo = useRef<HTMLInputElement>(null)
   const espera = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(espera.current), [])
   useEffect(() => { if (manual) campo.current?.select() }, [manual])
-  const link = r.link
+  const link = linkParaMandar(r) // dono 27/12: o curto, sem o cliente nem a secretaria
   if (!link) return null
   const celular = typeof navigator !== 'undefined' && typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches
   const pronto = () => { setFeito(true); clearTimeout(espera.current); espera.current = setTimeout(() => setFeito(false), 2500) }
