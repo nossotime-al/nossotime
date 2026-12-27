@@ -3383,7 +3383,9 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Anel do celular mostra que gira: pontos, número e dica "Deslize para girar"', /export function ContaGiro/.test(orb) && /className="orb-dica"/.test(orb) && /Deslize para girar/.test(orb)
     && /const \{ dica, girou \} = useDica\(cores\.length\), mudar = \(k: number\) => \{ girou\(\); mudarAqui\(k\) \}/.test(orb)
     && (tel.match(/<ContaGiro /g) || []).length === 2 && /<ContaGiro atual=\{k\} n=\{volta\.length\} total=\{lista\.length\} \/>/.test(com)
-    && !/className="orb-conta">\{/.test(tel + com) && /\.orb-pontos i\.on/.test(css) && /prefers-reduced-motion[^\n]*\.orb-dica \{ animation:none \}/.test(css))
+    && !/className="orb-conta">\{/.test(tel + com) && /\.orb-pontos i\.on/.test(css) && /prefers-reduced-motion[^\n]*\.orb-dica \{ animation:none \}/.test(css)
+    // 18h01: a contagem fica discreta e no eixo do anel: a linha inteira centra, sem caixa (a margem do celular zerava o centro)
+    && /\.orb-pontos \{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:0; border:0/.test(css) && !/\.orb-pontos \{[^}]*border:1px/.test(css))
   // embaixo da logo vai o cliente ("Alagoas", "Maceió"), nunca o local da pessoa; o nome do cliente não sai do local
   trava('Topo: embaixo da logo só o cliente, nunca o local da pessoa', /const marca = marcaNome \|\| marcaDoOrgao \|\| nomeDaMarca\(nomeInst\)/.test(ap) && !/nomeDaMarca\(nomeOrg\)/.test(ap)
     && !/<small>\{nomeOrg\}<\/small>/.test(ap) && !/<span>\{nomeOrg\}<\/span>/.test(ap) && (ap.match(/<span><b>Nosso Time<\/b>\{marca && <small>\{marca\}<\/small>\}<\/span>/g) || []).length === 2)

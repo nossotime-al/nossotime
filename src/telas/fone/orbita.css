@@ -147,11 +147,10 @@ html:root[data-fone=orbita][data-fone] {
 }
 @keyframes orb-gira { to { transform:rotate(370deg) } }
 
-/* Dono 27/12 (opção B): o anel mostra que gira. Pontos embaixo (o atual comprido) e, até o primeiro giro, a dica no anel. */
-.orb-pontos { display:flex; align-items:center; justify-content:center; gap:10px; width:max-content; max-width:100%; margin-inline:auto; padding:6px 14px; border:1px solid var(--fo-risco, color-mix(in srgb, var(--acento) 30%, transparent)); border-radius:999px; font-weight:600; font-variant-numeric:tabular-nums }
-.orb-pontos > span { display:inline-flex; align-items:center; gap:6px }
-.orb-pontos i { display:block; width:8px; height:8px; border-radius:4px; background:var(--fo-borda, color-mix(in srgb, var(--acento) 52%, var(--fundo))); transition:width .3s, background-color .3s }
-.orb-pontos i.on { width:22px; background:var(--acento) }
-.orb-dica { position:absolute; left:50%; bottom:4%; display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; background:var(--acento); color:var(--fo-tinta, var(--fundo)); font-size:13px; font-weight:700; white-space:nowrap; pointer-events:none; translate:-50% 0; animation:orb-dica 1.8s ease-in-out infinite }
-@keyframes orb-dica { 0% { transform:translateX(26px); opacity:0 } 20% { opacity:1 } 70% { transform:translateX(-26px); opacity:1 } 100% { transform:translateX(-26px); opacity:0 } }
+/* Dono 27/12 (opção B): o anel mostra que gira. Pontos embaixo (o atual comprido) e, até o primeiro giro, a dica no anel.
+   18h01: "a contagem pode ser mais tímida ou alinhada": sem caixa, menor e no eixo do anel (a linha inteira centra, sem depender da margem) */
+.orb-pontos { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:0; border:0; background:none; font-size:13px; font-weight:500; line-height:1; letter-spacing:.01em; font-variant-numeric:tabular-nums; opacity:.85 }
+.orb-pontos > span { display:inline-flex; align-items:center; gap:5px }
+.orb-pontos i { display:block; width:6px; height:6px; border-radius:3px; background:var(--fo-borda, color-mix(in srgb, var(--acento) 52%, var(--fundo))); opacity:.7; transition:width .3s, background-color .3s, opacity .3s }
+.orb-pontos i.on { width:16px; background:var(--acento); opacity:1 }
 @media (prefers-reduced-motion: reduce) { .orb-pontos i { transition:none } .orb-dica { animation:none } }
