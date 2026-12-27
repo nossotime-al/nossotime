@@ -104,7 +104,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     setDestinos(m.destinos.filter((d) => ids.has(d))); setPrazo(prazoDoModelo(m, Date.now())); setLocal(m.local ?? '')
   }
   // celular (dono 26/12 23h47, "simplificar ao máximo"): o que, para quem e até quando. O resto fica em "Mais opções"; o que já foi preenchido nunca se esconde
-  // dono 27/12 1h59: "Mais opções" é o arco de luz, e cada parada traz só o campo dela para a tela
+  // dono 27/12 1h59: "Mais opções" é uma lista que abre de baixo (9h20), e cada linha traz só o campo dela para a tela
   const [mais, setMais] = useState(false), [abertos, setAbertos] = useState<string[]>([])
   const guarda = (vazio: boolean, parte = '') => (orbita && vazio && !abertos.includes(parte) ? ' nv-guardado' : '')
   const fita = (cheio: boolean) => (orbita ? { 'data-fita': cheio ? 'cheio' : 'vazio' } : {})
