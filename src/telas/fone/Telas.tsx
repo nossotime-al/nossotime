@@ -60,15 +60,14 @@ export function PainelOrbita({ nome, acoes, outros, abrirItem, ocupado, fazer, p
 }
 const MAX_VOLTA = 12
 
-// ---------- Demandas: uma linha, com o tempo no anel ----------
+// ---------- Demandas: uma linha. Dono 27/12 18h12 (lista A): sem repetir o anel; o prazo vem na frente, grande e na cor dele ----------
 export function LinhaDoItem({ i, abrir, marcas, novidade, pe }: { i: Item; abrir: () => void; marcas: ReactNode; novidade?: string; pe: ReactNode }) {
   const t = tempoDoItem(i), urg = i.nivel === 'urgente' && !fechado(i)
   return (
     <button className={'orb-item' + (novidade ? ' com-novidade' : '')} onClick={abrir}>
-      <AnelPequeno v={t.v} cor={t.cor} />
+      <span className="orb-item-prazo"><b className={'orb-t-' + t.cor}>{t.grande}</b>{t.sub && <small>{t.sub}</small>}</span>
       <span className="orb-item-t"><strong>{i.titulo}</strong><small>{nomesResponsaveis(i) || i.criador_assinatura}</small>
         <span className="orb-marcas">{urg && <em className="orb-t-ruim">Urgente</em>}{marcas}<SeloCobrado i={i} /></span>{pe}</span>
-      <b className={'orb-item-d orb-t-' + t.cor}>{t.grande}</b>
     </button>
   )
 }
