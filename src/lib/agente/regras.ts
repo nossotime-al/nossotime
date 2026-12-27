@@ -140,6 +140,8 @@ function novaTarefa(dito: string, c: Contexto): Entendido | null {
   const [titulo, descricao] = tituloEPedido(p.titulo)
   return { j: montado(p.monitora ? 'monitoramento' : 'simples', { titulo, descricao, pessoas: p.pessoas, responsavel: p.pessoas[0] ?? '', prazo: p.prazo, nivel: p.nivel, duvida: p.pessoas.length ? '' : 'Escolha para quem vai.' }) }
 }
+/** "não, cinco", "melhor dez dias" */
+const OUTRA_CONTA = '(?:nao|na verdade|melhor|alias)[, ]+(?:melhor |sao |mais |bota |coloca )*(\\d{1,2}|uma?|dois|duas|tres|quatro|cinco|seis|sete|oito|dez|quinze)(?: (dias?|semanas?))?[.!]?$'
 const LUGAR_NO_FIM = /^(?:vila|jardim|santa|santo|sao|bairro|rua|avenida|alto|cidade|conjunto|barra|praia|serra|boa|bom|ponta|pajucara|benedito|tabuleiro|cruz|centro|parque|residencial|loteamento|grota|favela|escola|hospital|posto|creche|secretaria|zona|lagoa|chao|feitosa|clima|rio|antares|petropolis|trapiche|vergel)\b/
 /** "Fazer urgente o plano da encosta, Paula Soares" (dono 27/12 12h21): o nome veio no fim. É o mesmo pedido com o nome na frente. */
 function nomeNoFim(t: string, c: Contexto): Entendido | null {
@@ -235,6 +237,10 @@ function ler(dito: string, c: Contexto): Entendido | null {
   // formulário na tela: "muda para quinta" é sobre ele, e quem guarda a conversa inteira é o Muse
   // "não, o mutirão", com a cobrança do telhado aberta: troca o cartão
   const tc = c.daFicha?.itens.length && !/reuniao|lembrete/.test(c.daFicha.acao) && /^(?:nao|na verdade|errei|alias)[, ]+(?:(?:e|eh|era|foi) )?(?:[oa]s? |d[oa]s? |n[oa]s? )/.exec(b); if (tc) { const r = comAlvo({ ...c.daFicha!, itens: [] }, t.slice(tc[0].length), c, 'Troquei. Confira:', ''); if (r?.j.formato === 'acao') return r }
+  // "não, cinco", com "mais três dias" na tela: conta de novo a partir do prazo que o cartão tem
+  const nq = c.daFicha?.acao === 'prazo' && c.daFicha.itens.length === 1 && new RegExp(`^${OUTRA_CONTA}`).exec(b), iq = nq && c.vida.itens.find((x) => x.id === c.daFicha!.itens[0]); if (nq && iq) return doPrazo(`dá mais ${nq[1]} ${nq[2] ?? 'dias'} para ${iq.titulo}`, base(`dá mais ${nq[1]} ${nq[2] ?? 'dias'} para ${iq.titulo}`), c, c.agora ?? Date.now())
+  // "ele já respondeu?", com a cobrança aberta: é sobre aquele cartão
+  const jr = c.daFicha?.itens.length === 1 && /^(?:e )?(?:ele|ela|eles|elas|alguem)(?: ja)? (?:respondeu|responderam|viu|viram|fez|fizeram|terminou|entregou)[\s?.!]*$/.test(b) && c.vida.itens.find((x) => x.id === c.daFicha!.itens[0]); if (jr) return diz(umCartao(jr, 'como', c.vida.eu.id, c.agora ?? Date.now()), [jr.id])
   if (c.comFicha && !/^nao[, ]+(?:deixa|cancela|esquece|quero mais)/.test(b) && /^(?:mud|troc|alter|corrig|poe|coloc|bot|tir|inclu|acrescent|adicion|na verdade|nao[, ]|o prazo|para |pra |com )/.test(b)) return null
   if (c.pendente) { const r = continuar(texto, b, c, c.pendente); if (r) return r }
   if (/^(?:(?:muito )?(?:obrigad[oa]|brigad[oa])|valeu|ok|certo|beleza|perfeito|show|otimo|entendi|ta bom|esta bom|ta|tudo bem|legal|blz|k{2,}|(?:ha){2,})(?:[, ]+(?:timi|viu|entao|mesmo))?[\s.!]*$/.test(b)) return diz('Estou aqui. É só pedir.')
@@ -341,7 +347,9 @@ function continuar(texto: string, b: string, c: Contexto, p: Pendente): Entendid
   const { pendente: _, anterior: _a, ...sem } = c
   // "Comigo é Nalva", "eu e a Ana", "pode ser dia 27": quem pede já está na reunião, e o começo de conversa não é nome
   const limpo = semRodeio(texto)
-  const bl = base(limpo), falta = p.gente && !/^(?:com|para|pra)\b/.test(bl) ? 'com ' : ''
+  // "Passar para quem?" / "Marcos"
+  const bl = base(limpo), passa = /^(?:repass|pass|transf)\w* ./.test(base(p.texto)) && lerPessoas(', ' + limpo, gente(c)).achadas.length > 0
+  const falta = /^(?:com|para|pra|pro|ao)\b/.test(bl) ? '' : p.gente ? 'com ' : passa ? 'para ' : ''
   const junto = `${p.texto}${falta || /^(?:com|para|pra|as|dia|em|no|na|ate)\b/.test(bl) ? ' ' : ', '}${falta}${limpo}`
   return entender(junto, { ...sem, respondendo: true }) ?? entender(junto, { ...sem, sozinho: true, respondendo: true })
 }
@@ -359,6 +367,7 @@ export function ajustarFicha(dito: string, campos: Campo[], v: Record<string, st
   // "a da merenda", com a reunião da merenda aberta: é essa mesma
   if (mais.titulo && /^(?:e |eh |nao[, ]+)?(?:[oa] )?(?:d?[oa]s? |ess[ea] )/.test(b) && !/\?/.test(b) && palavras(b).length && peloAssunto([mais.titulo], t.replace(/^\s*(?:é |não,? )/i, ''), (x) => x).length) return { v, mudou: '' }
   if (/^(?:entao |pode |melhor )*(?:aprov|neg|recus|autoriz|aceit)\w*(?: (?:o|a|esse|ele|ela|pedido|prazo|entao))*[.!]?$/.test(b)) return null
+  if (campos.some((x) => x.k === 'prazo') && !campos.some((x) => x.k === 'titulo') && new RegExp(`^${OUTRA_CONTA}`).test(b)) return null
   if (mais.resto) { const vazio = campo0(campos, v); return vazio && palavras(t).length && !new RegExp(`^(?:${VERBO_FORTE}|(?:nao[, ]+)?(?:deixa|cancela|esquece))\\b`).test(b) ? { v: { ...v, [vazio.k]: maiuscula(dito.trim()) }, mudou: vazio.nome.toLowerCase(), pergunta: preenchi(vazio) } : null }
   // "oi, tudo bem?", com a mensagem ainda vazia: é a mensagem
   const vz = campo0(campos, v); if (vz && /^(?:oi|ola|bom dia|boa tarde|boa noite|parabens|obrigad[oa])\b/.test(b)) return { v: { ...v, [vz.k]: maiuscula(dito.trim()) }, mudou: vz.nome.toLowerCase(), pergunta: preenchi(vz) }
@@ -656,15 +665,17 @@ function doLembrete(t: string, b: string, c: Contexto): Entendido | null {
 }
 
 function doPrazo(t: string, b: string, c: Contexto, agora: number): Entendido | null {
-  const m = /^(?:(?:mud|alter|prorrog|estend|aument|troc|adi|ped|pec|preciso d|quero|d|coloc|poe|bot)\w*\s+)(?:o |um |de )?(?:mais |novo )?(?:prazo|tempo)\b|^(?:prorrog|adi|remarc|remarqu)(?:a|ar|ue|e)\b|^mais (?:prazo|tempo)\b|^(?:da|de|dar|pede|pedir|peca)\s+mais\s+(?=\d+ dias|uma? |dois |tres |cinco |dez |quinze )/.exec(b); if (!m || /\breuniao\b/.test(b)) return null
+  const m = /^(?:(?:mud|alter|prorrog|estend|aument|troc|adi|ped|pec|preciso d|quero|d|coloc|poe|bot)\w*\s+)(?:o |um |de )?(?:mais |novo )?(?:prazo|tempo)\b|^(?:prorrog|adi|remarc|remarqu)(?:a|ar|ue|e)\b|^mais (?:prazo|tempo)\b|^(?:da|de|dar|pede|pedir|peca)\s+mais\s+(?=\d+ (?:dias|semanas)|uma? |dois |duas |tres |quatro |cinco |seis |sete |oito |dez |quinze )|^(?:antecip|adiant)\w*\s+(?=.*\b(?:dias?|semanas?)\b)/.exec(b); if (!m || /\breuniao\b/.test(b)) return null
   let [ped, motivo] = recado(t.slice(m[0].length), MOTIVO); const vi = !motivo && /^([^,]{3,}),\s*((?!(?:para|pra|ate|dia|amanha|hoje|mais|por)\b)[a-z].{8,})$/.exec(base(ped)); if (vi) { motivo = maiuscula(arruma(ped.slice(ped.length - vi[2].length))); ped = ped.slice(0, vi[1].length) }
-  const n = /\b(?:mais |em |por |de )?(\d{1,2}|uma?|dois|duas|tres|cinco|dez|quinze) (dias?|semanas?)\b/.exec(base(ped))
+  const n = /\b(?:mais |em |por |de )?(\d{1,2}|uma?|dois|duas|tres|quatro|cinco|seis|sete|oito|dez|quinze) (dias?|semanas?)\b/.exec(base(ped))
   const a = acao('prazo', { descricao: motivo })
   if (n) { // "mais 5 dias" conta do prazo que o cartão tem hoje
-    const q = ({ um: 1, uma: 1, dois: 2, duas: 2, tres: 3, cinco: 5, dez: 10, quinze: 15 } as Record<string, number>)[n[1]] ?? Number(n[1]), r = comAlvo(a, ped.slice(0, n.index) + ' ' + ped.slice(n.index + n[0].length), c, 'Confira o novo prazo:', 'Não há comando aberto para mudar o prazo.')
+    const q = ({ um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, dez: 10, quinze: 15 } as Record<string, number>)[n[1]] ?? Number(n[1]), r = comAlvo(a, ped.slice(0, n.index) + ' ' + ped.slice(n.index + n[0].length), c, 'Confira o novo prazo:', 'Não há comando aberto para mudar o prazo.')
     if (!r || r.j.formato !== 'acao' || r.j.itens.length !== 1) return r && r.pendente ? null : r
     const i = c.vida.itens.find((x) => x.id === (r.j as AcaoTimi).itens[0])!
-    return { j: { ...r.j, prazo: (/\bde \d|^de /.test(n[0]) ? agora : Math.max(i.prazo, agora)) + q * (n[2].startsWith('s') ? 7 : 1) * 864e5 } }
+    const antes = /^(?:antecip|adiant)/.test(b), dias = q * (n[2].startsWith('s') ? 7 : 1) * 864e5
+    if (antes) return { j: i.prazo - dias > agora ? { ...r.j, prazo: i.prazo - dias } : { ...r.j, resposta: 'Assim o prazo já teria passado. Escolha o novo prazo:' } }
+    return { j: { ...r.j, prazo: (/\bde \d|^de /.test(n[0]) ? agora : Math.max(i.prazo, agora)) + dias } }
   }
   const d = lerData(ped, agora); if (d.confuso) return null
   return comAlvo({ ...a, prazo: d.quando }, semTrechos(ped, d.trechos), c, 'Confira o novo prazo:', 'Não há comando aberto para mudar o prazo.')
@@ -679,6 +690,7 @@ function passarOuApoio(t: string, b: string, c: Contexto): Entendido | null {
   // "passa para o Carlos: limpar o canal" é pedido novo
   if (/^passa\w* (?:para |pra |pro |ao )[^:]{2,40}:/.test(b)) return null
   const ap = /^(?:ped(?:e|ir)|peca|cham(?:a|e|ar)|quero)\s+(?:um )?(?:apoio|ajuda)\b/.exec(b), pa = /^(?:repass(?:a|e|ar)|pass(?:a|e|ar)|transfer(?:e|ir)|transfira)\b/.exec(b), m = ap ?? pa; if (!m) return null
+  if (pa && /^\w+ (?:isso |esse |essa |ele |ela )?(?:para|pra|pro) (?:outr[oa](?: pessoa| colega)?|alguem)[.!]?$/.test(b)) return diz('Passar qual comando, e para quem?', [], '', { texto: 'passa' })
   const [ped, motivo] = recado(t.slice(m[0].length), MOTIVO), p = lerPessoas(ped, gente(c)); if (p.duvida) return qualPessoa(p.duvida, t)
   if (pa && /^passa\w* (?:para|pra|pro|ao)\b/.test(b) && lerData(ped, c.agora ?? Date.now()).temDia) return null
   const q = p.achadas.filter((x) => (ap ? true : ['para', 'pra', 'pro', 'ao'].includes(x.antes))); if (!q.length) return !ped.trim() || !acharAlvos(ped, c.vida.itens.filter((i) => !fechado(i)), c).length ? null : diz(ap ? 'Pedir apoio a quem?' : 'Passar para quem?', [], '', { texto: t })

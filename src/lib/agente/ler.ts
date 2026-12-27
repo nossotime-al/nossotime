@@ -24,6 +24,9 @@ const SEMANA = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sab
 const DIA = 864e5, FUSO = 3 * 3600e3
 /** Dia (número de dias desde 1970) em Maceió. */
 export const diaDe = (ms: number) => Math.floor((ms - FUSO) / DIA)
+/** Domingo de Páscoa (conta de Meeus); o carnaval é 47 dias antes. */
+const pascoa = (a: number) => { const g = a % 19, s = Math.floor(a / 100), r = a % 100, h = (19 * g + s - Math.floor(s / 4) - Math.floor((s - Math.floor((s + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (s % 4) + 2 * Math.floor(r / 4) - h - (r % 4)) % 7, k = h + l - 7 * Math.floor((g + 11 * h + 22 * l) / 451) + 114; return Date.UTC(a, Math.floor(k / 31) - 1, (k % 31) + 1) / DIA }
+const FESTA: Record<string, (a: number) => number> = { 'sao joao': (a) => Date.UTC(a, 5, 24) / DIA, natal: (a) => Date.UTC(a, 11, 25) / DIA, 'ano novo': (a) => Date.UTC(a, 0, 1) / DIA }
 const doDia = (d: number, h: number, m = 0) => d * DIA + FUSO + h * 3600e3 + m * 60e3
 const dataValida = (a: number, m: number, d: number) => { const x = new Date(Date.UTC(a, m - 1, d)); return x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? x.getTime() / DIA : null }
 
@@ -78,6 +81,11 @@ export function lerData(texto: string, agora: number, horaPadrao = 18, comDe = f
   acha('(?:fim|final) do mes\\b', () => dataValida(ano + (mes === 12 ? 1 : 0), (mes % 12) + 1, 1)! - 1)
   acha('(?:fim|final) do ano\\b', () => dataValida(ano, 12, 31))
   acha(`\\bate (?:o (?:fim|final) de )?(${MES})\\b`, (m) => { const mm = MESES.indexOf(m[2]) + 1, a = ano + (mm < mes ? 1 : 0); return dataValida(a + (mm === 12 ? 1 : 0), (mm % 12) + 1, 1)! - 1 })
+  // "depois do carnaval", "até o Natal": só com essas palavras na frente; "a decoração de Natal" é assunto
+  acha('\\b(antes|depois|ate)(?: d?[oea])? (carnaval|pascoa|sao joao|natal|ano novo)\\b', (m) => {
+    const passo = m[2] === 'antes' ? -1 : m[2] === 'depois' ? 1 : 0, em = (a: number) => (FESTA[m[3]]?.(a) ?? pascoa(a) - (m[3] === 'carnaval' ? 47 : 0)) + passo
+    return em(ano) >= hoje ? em(ano) : em(ano + 1)
+  })
   acha('(?:semana que vem|proxima semana)\\b', () => { vaga = true; return hoje - ((hoje + 3) % 7) + 11 })
   acha('(?:fim|final) da semana\\b', () => { vaga = true; const s = (hoje + 3) % 7; return hoje + (s <= 4 ? 4 - s : 11 - s) })
 
