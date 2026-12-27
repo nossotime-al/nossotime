@@ -85,6 +85,14 @@ const chefeTopoEu = `((${logado} && ${temGabOrg} && ${MG}.child('ativo').val() =
 const fazAta = `(${ativo} && ${B}.child('reunioes').child($id).child('ata_de').child('id').val() === auth.uid && ${B}.child('reunioes').child($id).child('status').val() !== 'encerrada')`
 // dono 27/12: quem conclui uma meta: o Secretário na pasta dele, o Prefeito/Governador e os Vices
 const chefeConclui = `(${secretario} || ${chefeTopoEu})`
+/** Quem cria projeto de meta na Central (a mesma lista de temCentral no app): secretário, gabinete, o topo e o dono. */
+const criaProjeto = `((${ativo} && (${tipoEu} === 'secretario' || ${tipoEu} === 'gabinete' || ${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || ${tipoEu} === 'gabinete_prefeito')) || ${doGabinete} || ${dono})`
+/**
+ * Dono 27/12: "Só quem coloca meta é os chefes" / "Só chefes criam, com exceção das super secretárias". Põe meta: Secretário,
+ * Prefeito/Governador e Vice (na pasta ou no Gabinete), a super secretaria (Secretário e Gabinete dela) e o dono. Gabinete do
+ * Prefeito, gabinete da secretaria, assessoria e servidor não põem. A mesma lista de podeCriarMeta (src/lib/modelo.ts).
+ */
+const chefeTopoFixo = `(${logado} && ${temGabOrg} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito'))`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 // dono 27/12 17h09 ("tentei colocar mais de uma pessoa como responsável e não foi"): no projeto da Central o topo junta pessoas de
@@ -97,6 +105,8 @@ const estaNo = (p, uid) => `(${p}.child('criador').val() === ${uid} || ${p}.chil
 const alvoFora = (uid) => membroDe("newData.child('org').val()", uid)
 const chamaDeFora = (uid) => `((${topoEu} || ${dono}) && ${idOk("newData.child('org')")} && ${alvoFora(uid)}.child('ativo').val() === true && ((${alvoFora(uid)}.child('tipo').val() !== 'prefeito' && ${alvoFora(uid)}.child('tipo').val() !== 'vice_prefeito' && !${chefeTopoAlvo(uid)}) || (${souPrefeito} && ${alvoFora(uid)}.child('tipo').val() === 'vice_prefeito')))`
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
+const criaMetaInst = ou(chefeTopoFixo, daGovernanca, dono)
+const criaMeta = ou(secretario, `${ativo} && ${eu}.child('prefeito').val() === true`, criaMetaInst)
 // dono 27/12 19h06: no "Entrar como" (marca espelho na entrada) o chat e a conversa com o Timi da pessoa ficam fechados
 const foraDoEspelho = 'auth.token.espelho == null'
 const podeIniciarChat = ou(chefeTopoEu, e(`!${chefeTopoAlvo(outroPar)}`, ou(`${alvoM(outroPar)}.child('tipo').val() !== 'secretario'`, topoEu)))
@@ -262,7 +272,8 @@ const nossoTime = {
           '.read': ou(nucleo, veTudo, doGabinete, gabInst),
           $pid: {
             // dono 27/12: só o chefe conclui a meta, muda como ela terminou ou reabre
-            '.write': e(ou(nucleo, doGabinete, gabInst), ou(`data.child('estado').val() !== 'concluida'`, chefeConclui), ou(`newData.child('estado').val() !== 'concluida'`, `newData.child('conclusao').child('res').isString()`), ou(`!data.child('fases').exists()`, `newData.child('fases').exists()`, chefeConclui)),
+            // dono 27/12: meta NOVA só dos chefes e da super secretaria; a equipe da meta segue montando o que já existe
+            '.write': e(ou(nucleo, doGabinete, gabInst), ou('data.exists()', criaMeta), ou(`data.child('estado').val() !== 'concluida'`, chefeConclui), ou(`newData.child('estado').val() !== 'concluida'`, `newData.child('conclusao').child('res').isString()`), ou(`!data.child('fases').exists()`, `newData.child('fases').exists()`, chefeConclui)),
             '.validate': e(`newData.child('objetivo').isString()`, `newData.child('objetivo').val().length >= 8`, `newData.child('objetivo').val().length <= 300`, `newData.child('prazo').isNumber()`),
             estado: { '.validate': `newData.val() === 'montando' || newData.val() === 'proposta' || newData.val() === 'valendo' || newData.val() === 'erro' || newData.val() === 'arquivado' || (newData.val() === 'concluida' && ${chefeConclui} && newData.parent().child('conclusao').child('res').isString())` },
             conclusao: {
@@ -334,6 +345,9 @@ const nossoTime = {
               e(ativo, 'data.exists()', '!newData.exists()', ou(`data.child('criador').val() === auth.uid`, dono)),
             ),
             '.validate': e(`newData.hasChildren(['titulo', 'tipo', 'nivel', 'formato', 'criador', 'prazo', 'status'])`,
+              // dono 27/12: "retire a função criar monitoramento ... Essa função virou meta". Monitoramento e obra novos só nascem
+              // como projeto de uma meta, pela Central de quem tem Central (secretário, gabinete, topo e dono). Restaurar da lixeira segue valendo.
+              ou('data.exists()', `newData.child('formato').val() === 'simples'`, criaProjeto, `${B}.child('lixeira').child('item_' + $id).exists()`),
               // sugestão 6: o pedido de mais prazo só sai por quem pediu (retirar) ou por quem decide
               ou(`!data.child('pedido_prazo').exists()`, `newData.child('pedido_prazo').exists()`, `data.child('pedido_prazo').child('uid').val() === auth.uid`,
                 `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
@@ -344,7 +358,8 @@ const nossoTime = {
                 `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete)),
             tipo: { '.validate': `newData.val() === 'comando' || newData.val() === 'chamado'` },
             nivel: { '.validate': `newData.val() === 'normal' || newData.val() === 'media' || newData.val() === 'urgente'` },
-            formato: { '.validate': `newData.val() === 'simples' || newData.val() === 'monitoramento' || newData.val() === 'obra'` },
+            // dono 27/12: o formato não muda depois de criado (um comando não vira monitoramento por fora)
+            formato: { '.validate': `(newData.val() === 'simples' || newData.val() === 'monitoramento' || newData.val() === 'obra') && (!data.exists() || newData.val() === data.val())` },
             criador: { '.validate': 'newData.val() === data.val() || !data.exists()' },
             // fechar como resolvido exige texto; rejeitar exige justificativa
             status: { '.validate': e(
@@ -838,92 +853,6 @@ const suporteMensagens = {
   },
 }
 const txt = (n) => ({ '.validate': `newData.isString() && newData.val().length <= ${n}` })
-// Chamada de voz e vídeo (dono, 13/12): suporte (cliente ↔ Time ADM) e chat do Nosso Time. O áudio e o vídeo vão
-// direto de um aparelho ao outro; aqui fica só o "toque" e a combinação da conexão, que é apagada no fim da chamada.
-//  - chamadas/{id}: só as duas pessoas leem e mexem. O Time ADM lê as do suporte (nunca as do chat, que é privado).
-//    Quem liga cria; a chamada do cliente vai para "suporte" e a primeira pessoa da equipe que atende fica com ela.
-//    No chat só dá para ligar para quem já está nas suas conversas. O Time ADM só liga para quem tem conversa no suporte.
-//  - chamadas_para/{uid}: o aviso de que está tocando. Só a pessoa lê; só quem ligou cria (para a chamada dele).
-//  - suporte_chamando/{uid}: a chamada do cliente tocando para a equipe do Time ADM.
-const CH = (campo) => `root.child('chamadas').child(${campo})`
-const souDaChamada = `(${logado} && (data.child('de').val() === auth.uid || data.child('para').val() === auth.uid))`
-const ligacaoChat = e(
-  `newData.child('origem').val() === 'chat'`, idOk("newData.child('para')"), idOk("newData.child('inst')"), idOk("newData.child('org')"), idOk("newData.child('par')"),
-  `newData.child('para').val() !== auth.uid`,
-  `root.child('instituicoes').child(newData.child('inst').val()).child('orgaos').child(newData.child('org').val()).child('conversas').child(auth.uid).child(newData.child('par').val()).child('outro').val() === newData.child('para').val()`,
-)
-const ligacaoSuporte = e(`newData.child('origem').val() === 'suporte'`, ou(
-  `newData.child('para').val() === 'suporte'`,
-  e(dono, idOk("newData.child('para')"), `root.child('suporte').child(newData.child('para').val()).exists()`),
-))
-const atendeSuporte = e(dono, `data.child('origem').val() === 'suporte'`, `data.child('para').val() === 'suporte'`, `newData.child('para').val() === auth.uid`, `data.child('status').val() === 'chamando'`)
-const sdp = { '.validate': "newData.hasChildren(['type', 'sdp', 'n']) && newData.child('sdp').isString() && newData.child('sdp').val().length <= 20000 && newData.child('n').isNumber()", type: txt(10), sdp: { '.validate': 'newData.isString()' }, n: { '.validate': 'newData.isNumber()' }, $outro: { '.validate': false } }
-const candidatos = { $k: { '.validate': "newData.hasChildren(['c']) && newData.child('c').isString() && newData.child('c').val().length <= 1500" } }
-const chamadas = {
-  '.indexOn': ['criada_em'],
-  $id: {
-    '.read': ou(souDaChamada, e(dono, `data.child('origem').val() === 'suporte'`)),
-    '.write': ou(
-      e(logado, '!data.exists()', `newData.child('de').val() === auth.uid`, `newData.child('status').val() === 'chamando'`, ou(ligacaoChat, ligacaoSuporte)),
-      e('data.exists()', 'newData.exists()', `newData.child('de').val() === data.child('de').val()`, `newData.child('origem').val() === data.child('origem').val()`,
-        ou(e(souDaChamada, `newData.child('para').val() === data.child('para').val()`), atendeSuporte)),
-    ),
-    '.validate': "newData.hasChildren(['de', 'para', 'origem', 'tipo', 'status', 'criada_em'])",
-    de: txt(128), para: txt(128), de_nome: txt(120), para_nome: txt(120),
-    de_app: { '.validate': "newData.val() === 'NT' || newData.val() === 'OP' || newData.val() === 'ADM'" },
-    origem: { '.validate': "newData.val() === 'suporte' || newData.val() === 'chat'" },
-    tipo: { '.validate': "newData.val() === 'voz' || newData.val() === 'video'" },
-    status: { '.validate': "newData.val() === 'chamando' || newData.val() === 'atendida' || newData.val() === 'recusada' || newData.val() === 'ocupado' || newData.val() === 'perdida' || newData.val() === 'encerrada'" },
-    criada_em: { '.validate': 'newData.isNumber()' }, atendida_em: { '.validate': 'newData.isNumber()' }, fim_em: { '.validate': 'newData.isNumber()' },
-    fim_motivo: txt(20), aparelho: txt(20), inst: txt(80), org: txt(80), par: txt(160),
-    oferta: sdp, resposta: sdp, ice_de: candidatos, ice_para: candidatos,
-    $outro: { '.validate': false },
-  },
-}
-const idChamada = "newData.child('chamada')"
-const chamadasPara = {
-  $uid: {
-    '.read': `${logado} && auth.uid === $uid`,
-    $id: {
-      '.write': ou(
-        e(`${logado} && auth.uid === $uid`, '!newData.exists()'),
-        e(logado, `${CH('$id')}.child('de').val() === auth.uid`, `${CH('$id')}.child('para').val() === $uid`, ou('!newData.exists()', `newData.child('de').val() === auth.uid`)),
-      ),
-      '.validate': "newData.hasChildren(['de', 'de_nome', 'tipo', 'origem', 'em']) && newData.child('em').isNumber() && newData.child('de_nome').isString() && newData.child('de_nome').val().length <= 120 && (newData.child('tipo').val() === 'voz' || newData.child('tipo').val() === 'video') && (newData.child('origem').val() === 'suporte' || newData.child('origem').val() === 'chat')",
-    },
-  },
-}
-const suporteChamando = {
-  '.read': dono,
-  $uid: {
-    '.read': ou(dono, `${logado} && auth.uid === $uid`),
-    '.write': ou(
-      e(dono, '!newData.exists()'),
-      e(`${logado} && auth.uid === $uid`, ou('!newData.exists()', e(idOk(idChamada), `${CH(idChamada + '.val()')}.child('de').val() === auth.uid`, `${CH(idChamada + '.val()')}.child('para').val() === 'suporte'`))),
-    ),
-    '.validate': "newData.hasChildren(['chamada', 'tipo', 'de_nome', 'em']) && newData.child('em').isNumber() && newData.child('de_nome').isString() && newData.child('de_nome').val().length <= 120 && (newData.child('tipo').val() === 'voz' || newData.child('tipo').val() === 'video') && (!newData.child('app').exists() || (newData.child('app').isString() && newData.child('app').val().length <= 40)) && (!newData.child('orgao').exists() || (newData.child('orgao').isString() && newData.child('orgao').val().length <= 80))",
-  },
-}
-// Contador de gastos das chamadas (dono, 13/12): ao encerrar, cada aparelho anota quanto passou pelo servidor da
-// Cloudflare (só quando a rede não deixou ligar direto). Só o dono lê; ninguém muda nem apaga o que foi anotado.
-// A soma do mês (chamadas_uso_total) e o teto (chamadas_config) são do servidor e do dono.
-const chamadasUso = {
-  '.read': dono,
-  $mes: {
-    $k: {
-      '.write': e(logado, '!data.exists()', "$k.beginsWith(auth.uid + '_')", "$mes.matches(/^20[0-9][0-9]-[01][0-9]$/)"),
-      '.validate': "newData.hasChildren(['b', 'em', 'app']) && newData.child('b').isNumber() && newData.child('b').val() >= 0 && newData.child('b').val() <= 20000000000 && newData.child('em').val() === now && (newData.child('app').val() === 'NT' || newData.child('app').val() === 'OP' || newData.child('app').val() === 'ADM')",
-      b: { '.validate': true }, em: { '.validate': true }, app: { '.validate': true },
-      $outro: { '.validate': false },
-    },
-  },
-}
-const chamadasConfig = {
-  '.read': dono,
-  '.write': dono,
-  limite_gb: { '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000' },
-  $outro: { '.validate': false },
-}
 // Equipe do Time ADM. Convite: só o dono cria, revoga ou apaga; quem recebe só marca como usado ao entrar.
 const convAdm = (k) => `root.child('timeadm_convites').child(newData.child('convite').val() + '').child('${k}')`
 const timeadmAdmins = {
@@ -997,12 +926,12 @@ const instituicoesExtensoes = {
       quem: { '.validate': 'newData.isString() && newData.val().length <= 120' }, org: { '.validate': 'newData.isString() && newData.val().length <= 80' }, encerrada_em: { '.validate': 'newData.isNumber()' }, $outro: { '.validate': false } } } },
     cobrancas_resultado: { $uid: { '.read': 'auth != null && auth.uid === $uid' } },
     // Sugestão 22 (dono 14/12): metas da Prefeitura em cima dos dados públicos, uma por indicador. Todos que veem os Dados leem.
-    // Prefeito, Vice, Gabinete do Prefeito, super secretaria e o dono põem metas de todas as pastas; o Secretário só da pasta
+    // Prefeito, Vice, super secretaria e o dono põem metas de todas as pastas (dono 27/12: o Gabinete do Prefeito deixou de pôr); o Secretário só da pasta
     // dele (org = a secretaria dele, em nucleos/{uid}/org) e não mexe na meta de outra pasta. Nunca se apaga: "tirar" grava tirada_em.
     metas: {
       '.read': logado,
       $id: {
-        '.write': `newData.exists() && $id.matches(/^[a-z0-9_]{1,60}$/) && (${ou(doGabineteFixo, daGovernanca, gabInst, dono)} || (${logado} && ${NI}.isString() && ${NI}.val().length <= 80 && ${NI}.val().matches(/^[A-Za-z0-9_-]+$/) && ${membroDe(`${NI}.val()`)}.child('ativo').val() === true && ${membroDe(`${NI}.val()`)}.child('tipo').val() === 'secretario' && newData.child('org').val() === ${NI}.val() && (!data.exists() || data.child('org').val() === ${NI}.val())))`,
+        '.write': `newData.exists() && $id.matches(/^[a-z0-9_]{1,60}$/) && (${criaMetaInst} || (${logado} && ${NI}.isString() && ${NI}.val().length <= 80 && ${NI}.val().matches(/^[A-Za-z0-9_-]+$/) && ${membroDe(`${NI}.val()`)}.child('ativo').val() === true && ${membroDe(`${NI}.val()`)}.child('tipo').val() === 'secretario' && newData.child('org').val() === ${NI}.val() && (!data.exists() || data.child('org').val() === ${NI}.val())))`,
         '.validate': "newData.hasChildren(['meta', 'ate', 'base', 'desde', 'por', 'em']) && newData.child('meta').isNumber() && newData.child('base').isNumber() && newData.child('ate').isNumber() && newData.child('ate').val() >= 2024 && newData.child('ate').val() <= 2040 && newData.child('desde').isNumber() && newData.child('em').isNumber() && newData.child('por').val() === auth.uid && (!newData.child('org').exists() || (newData.child('org').isString() && newData.child('org').val().length <= 80)) && (!newData.child('tirada_em').exists() || newData.child('tirada_em').isNumber())",
         $outro: { '.validate': "$outro === 'meta' || $outro === 'ate' || $outro === 'base' || $outro === 'desde' || $outro === 'por' || $outro === 'em' || $outro === 'org' || $outro === 'tirada_em'" },
       },
@@ -1081,6 +1010,6 @@ const termoPermissoes = {
     },
   },
 }
-const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, fotos, paineis, modelos_comando: modelosComando, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono, robo_avisados: soDono, dono_avisos: donoAvisos, chamadas, chamadas_para: chamadasPara, suporte_chamando: suporteChamando, chamadas_uso: chamadasUso, chamadas_uso_total: soDono, chamadas_config: chamadasConfig, conexoes: { '.read': dono, '.write': false, '.indexOn': ['sentido'] }, conexoes_registro: soDono, conexoes_eventos: soDono, conexoes_barradas: soDono, conexoes_chaves: nada, conexoes_privado: nada, conexoes_segredos: nada, termo_aceites: termoAceites, termo_permissoes: termoPermissoes } }
+const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, fotos, paineis, modelos_comando: modelosComando, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono, robo_avisados: soDono, dono_avisos: donoAvisos, conexoes: { '.read': dono, '.write': false, '.indexOn': ['sentido'] }, conexoes_registro: soDono, conexoes_eventos: soDono, conexoes_barradas: soDono, conexoes_chaves: nada, conexoes_privado: nada, conexoes_segredos: nada, termo_aceites: termoAceites, termo_permissoes: termoPermissoes } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time em Campo + Nosso Time).')

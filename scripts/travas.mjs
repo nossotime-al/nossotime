@@ -57,7 +57,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const fs = await import('node:fs')
   const funcoes = fs.readdirSync(raiz + 'functions').filter((f) => f.endsWith('.js') && !/^testar-/.test(f))
   const envios = funcoes.map((f) => [f, ler('functions/' + f)]).filter(([, t]) => /sendEachForMulticast\(/.test(t))
-  trava('Notificações sem inglês: todo envio ao aparelho passa pelo filtro (título e texto)', envios.length >= 6 && envios.every(([, t]) => (t.match(/sendEachForMulticast\(/g) || []).length === (t.match(/data: semInglesDados\(/g) || []).length))
+  // 27/12: eram 6 arquivos que mandam ao aparelho; o da ligação de voz e vídeo saiu (dono pediu para tirar)
+  trava('Notificações sem inglês: todo envio ao aparelho passa pelo filtro (título e texto)', envios.length >= 5 && envios.every(([, t]) => (t.match(/sendEachForMulticast\(/g) || []).length === (t.match(/data: semInglesDados\(/g) || []).length))
   const metas = funcoes.filter((f) => /graph\.facebook\.com\/v\d+\.\d+\/\$\{[A-Z_]+\}\/messages/.test(ler('functions/' + f))).sort().join()
   trava('Notificações sem inglês: toda mensagem do WhatsApp passa pelo filtro (modelo da Meta igual)', metas === 'alertas.js,codigoWhats.js,dono-aviso.js,whatsapp.js'
     && /text: semIngles\(String\(text\)\)/.test(ler('functions/alertas.js')) && /\[titulo, detalhes\]\.map\(\(text\) => \(\{ type: 'text', text: semIngles\(text\) \}\)\)/.test(ler('functions/dono-aviso.js'))
@@ -83,8 +84,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 //    entra nos estilos sem acompanhar a cor escolhida.
 {
   const camada = ler('src/cores-escolhidas.css')
+  // 27/12: as cores da janela da ligação saíram com ela (eram mais de 1.400 regras, ficaram perto de 1.380)
   trava('Cores escolhidas: a camada de cores segue ligada no app todo', /import '\.\/cores-escolhidas\.css'/.test(ler('src/main.tsx'))
-    && /^html:root\[data-tema-banco\] \{/m.test(camada) && (camada.match(/\[data-tema-banco\]/g) ?? []).length > 1400
+    && /^html:root\[data-tema-banco\] \{/m.test(camada) && (camada.match(/\[data-tema-banco\]/g) ?? []).length > 1300
     && /from '\.\.\/\.\.\/lib\/corLegivel'/.test(ler('src/telas/banco/Banco.tsx')) && /'--tb-sobre-acento': textoSobre\(/.test(ler('src/telas/banco/Banco.tsx')))
   const cor = await import(raiz + 'src/lib/corLegivel.ts').catch(() => null)
   const temas = tentar(() => new Function(stripTypeScriptTypes(trecho('src/lib/banco.ts', 'export const TEMAS').replace('export ', '')) + '\nreturn TEMAS')()) || []
@@ -307,16 +309,6 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && (b2e.match(/await desligar\(/g) ?? []).length === 1 && (b2e.match(/await segredoDoApp\(/g) ?? []).length === 1)
 }
 
-// chamada de voz e vídeo (dono 13/12): travas próprias, iguais nos três apps
-// Chamada (13/12): o celular só toca com o app fechado se a chamada existe, é para a pessoa e ainda está tocando;
-// a notificação vale 45 s e não leva nada da conversa.
-{
-  const f = readFileSync(new URL('../functions/chamadas.js', import.meta.url), 'utf8')
-  trava('chamada: aviso no celular confere a chamada antes de tocar', /c\.para !== uid \|\| c\.status !== 'chamando'/.test(f) && /TTL: String\(TEMPO\)/.test(f) && /const TEMPO = 45/.test(f))
-  trava('chamada: servidor da Cloudflare só para quem está logado e para no teto do mês', /await admin\.auth\(\)\.verifyIdToken\(tk\)/.test(f) && /if \(\(Number\(tot\.val\(\)\) \|\| 0\) >= teto\) return res\.json\(\{ iceServers: \[\], motivo: 'teto' \}\)/.test(f) && /const GRATIS_GB = 1000/.test(f))
-  trava('chamada: servidor e contador publicados', /gcloud functions deploy chamadaServidores/.test(readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8')) && readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8').includes("evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}'"))
-  trava('chamada: aviso no celular está publicado junto com as funções', readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8').includes("evento chamadaPush chamadaPush created '/chamadas_para/{uid}/{id}'"))
-}
 // 14/12 (dono, prints do iPhone): o microfone do Por voz funciona igual ao botão Falar do Time em Campo.
 // O toque pede o "Permitir?" do aparelho direto (contexto de áudio nascido no toque, nada esperado antes), sem checagem
 // de permissão, sem "negado" guardado e sem cartão "O microfone está bloqueado" (o dono não quer esse cartão).
@@ -840,8 +832,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /: <BotaoTimi classe="central/.test(app) && ['Inicio', 'InicioEmCena', 'TopoCheio', 'Palco'].every((f) => { const t = semComentario(ler(`src/telas/inicio/${f}.tsx`)); return /<BotaoTimi classe=/.test(t) && !/>\s*Criar\s*</.test(t) })
     && !/nucleo \? 'Comando' : 'Tarefa'|Novo Comando|Nova Tarefa/.test(central))
   // dono 21/12 (item 9, "sim"): a obra deixou de ser um botão à parte; é a opção "É uma obra" dentro do Monitoramento
-  trava('Opções do Criar com os nomes originais (Criar Monitoramento, Lembrete; obra é opção dentro do Monitoramento)',
-    /\/> Criar Monitoramento<\/button>/.test(novo) && !/Criar Monitoramento de Obra/.test(novo) && /\/> É uma obra<\/label>/.test(novo) && /\/> Lembrete<\/button>/.test(novo)
+  // dono 27/12: "Criar Monitoramento" saiu (virou meta); a obra segue como opção dentro do projeto da Central
+  trava('Opções do Criar com os nomes originais (Lembrete; obra é opção dentro do projeto da Central)',
+    !/Criar Monitoramento/.test(novo) && /\/> É uma obra<\/label>/.test(novo) && /\/> Lembrete<\/button>/.test(novo)
     && !/>\s*Acompanhar( obra)?\s*<|Comando aberto<\/button>/.test(novo))
 }
 // 16) Atualizar (#218 a #221, #225, #228): animação de tela inteira em cada aparência, termina com o nome nossotime.
@@ -1067,8 +1060,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     /const FONTES = \[\n[^\n]*\n  \{ id: 'metas', nome: 'Metas', icone: 'alvo' \}/.test(dt) && /f\.id !== 'metas' && vePara\(f, area\)/.test(dt)
     && /\['transferencias', 'convenios', 'beneficios'\]\.includes\(atual\) && <BotoesAnalise/.test(dt) && /\{atual === 'metas' && <PainelMetas /.test(dt)
     && /if \(id === 'metas'\) return statusMetas\(/.test(dt) && /alvo: 'M/.test(ler('src/icones.tsx')))
-  trava('Metas: Gabinete põe de todas as pastas, Secretário só da dele, os outros só olham',
-    /const podeMetas = doGabinete \|\| admNoTopo \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
+  // dono 27/12: "Só chefes criam, com exceção das super secretárias": o Gabinete do Prefeito deixou de pôr
+  trava('Metas: chefes do topo e super secretaria põem de todas as pastas, Secretário só da dele, os outros só olham',
+    /const podeMetas = \(doGabinete && podeCriarMeta\(eu\)\) \|\| admNoTopo \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
     && /area=\{areaDados\} podeMetas=\{podeMetas\} \/>/.test(app)
     && /pode === 'pasta' \? ind\.filter\(\(i\) => !metas\?\.\[i\.id\] \|\| metas\[i\.id\]\.org === ORG\)/.test(mt)
     && /if \(pasta\) await anotarNucleo\(uid\)/.test(mt) && /daPasta = [^\n]*area == null \|\| i\.area === area/.test(mt) && /filter\(\(i\) => daPasta\(i, area\)\)/.test(mt))
@@ -1552,7 +1546,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Cliente de demonstração: coleta, conferência da coleta, cobranças e conferência de páginas pulam a demonstração',
     robos.every((f) => (ler(f).match(/c\.status !== 'suspenso'/g) ?? []).length === (ler(f).match(/c\.status !== 'suspenso' && !c\.demo/g) ?? []).length && /!c\.demo/.test(ler(f))))
 }
-await import('../src/chamada/trava.mjs')
+// dono 27/12: a ligação de voz e vídeo saiu dos apps e não pode voltar
+await import('./trava-sem-ligacao.mjs')
 // Item 5 da varredura de dados públicos (dono aprovou 16/12): Criança Alfabetizada, SAEB e estrutura das escolas.
 {
   const ap = ler('src/telas/Aprendizagem.tsx'), dt = ler('src/telas/DadosTela.tsx'), ej = ler('functions/educacao-aprendizagem.js'), ij = ler('functions/inep.js')
@@ -2798,7 +2793,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const so = f && f.semObjetivo([{ id: 'p', estado: 'valendo', programas: { g: { itens: { a: true } } } }, { id: 'q', estado: 'proposta', programas: { g: { itens: { b: true } } } }], [it('a', 'monitoramento'), it('b', 'monitoramento'), it('c', 'obra'), it('d', 'simples'), it('e', 'obra', 'resolvido', H - 90 * D), it('h', 'obra', 'cancelado', H)], H)
   trava('Central: todo monitoramento e obra aparece sozinho, e o que não tem objetivo fica no grupo "Sem objetivo"', Boolean(so) && so.id === '_sem_objetivo' && Object.values(so.programas).map((p) => p.nome + ':' + Object.keys(p.itens)).join() === 'Monitoramentos:b,Obras:c' && f.semObjetivo([], [it('d', 'simples')], H) === null && /semObjetivo\(/.test(g) && /semObjetivo\(planos, usados\)/.test(ler('src/telas/gestaoViva.ts')))
   trava('Painel, Caixa e Meus comandos: só comandos para quem tem a Central; quem executa e não tem continua vendo os projetos', /temCentral\(eu\) \? todosItens\.filter\(\(i\) => !monitorado\(i\)/.test(pa) && /: todosItens\), \[todosItens/.test(pa) && /comCentral && monitorado\(i\) && filtroDe !== 'fechados'/.test(ler('src/telas/Caixa.tsx')) && /!\(temCentral\(eu\) && monitorado\(i\)\)/.test(ler('src/telas/ChefeMandou.tsx')) && /<SalaGestao [^>]*itens=\{todosItens\}/.test(pa))
-  trava('Criar: quem tem a Central vê comando e lembrete; projeto nasce no "Novo" da Central', /\{!comCentral && <button[^\n]*Criar Monitoramento/.test(ler('src/telas/NovoItem.tsx')) && /comCentral && location\.hash === '#novo\/projeto'/.test(ler('src/telas/NovoItem.tsx')))
+  trava('Criar: quem tem a Central vê comando e lembrete; projeto nasce no "Novo" da Central', !/Criar Monitoramento/.test(ler('src/telas/NovoItem.tsx')) && /comCentral && location\.hash === '#novo\/projeto'/.test(ler('src/telas/NovoItem.tsx')))
   trava('Central: as metas têm aba própria e o Acompanho não repete os projetos', /\{ k: 'metas', nome: 'Metas' \}/.test(g) && /FolhaMeta/.test(ler('src/telas/CentralMetas.tsx')) && /itens\.filter\(\(i\) => !monitorado\(i\)\)/.test(ler('src/telas/CentralAcompanho.tsx')) && !/QuadroProjetos/.test(g + tela + ler('src/telas/Plano.tsx')))
 }
 
@@ -3648,6 +3643,13 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   const p = conferirFecharEdicao(raiz)
   trava('Editar: X, Cancelar e Esc fecham a janela' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
 }
+// Dono 27/12 ("Publicar e corrigir"): anexo de um cliente não abre para outro (scripts/trava-anexo.mjs).
+{
+  const { conferirAnexo } = await import('./trava-anexo.mjs')
+  const p = conferirAnexo(raiz, { modulo: 'src/lib/anexoSeguro.ts', mains: ['src/main.tsx'], permitidos: ['src/lib/fotoPerfil.tsx', 'src/telas/CinemaVistoria.tsx'],
+    regras: 'firebase/storage.rules', testeServidor: 'functions/testar-anexo.js' })
+  trava('Anexo só abre para quem pode ver (outro cliente é barrado)' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
+}
 // Dono 27/12 21h33: "o servidor pode tbm usar as funções que o timi oferece sem exceção agora". O botão de voz saiu; pelo Timi o Servidor(a)
 // monta tarefa, reunião e lembrete (obra, monitoramento, cobrar, dados públicos e metas continuam dos chefes, pelas regras de cada tela).
 // O teste de verdade de cada função como Servidor(a) está em scripts/testar-agente.mjs (SERVIDOR) e functions/testar-muse.js.
@@ -3657,6 +3659,41 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Timi do Servidor(a): o servidor deixa quem é do órgão montar pelo Timi', /cria = \(await podeCriar\(u, inst, org\)\) \|\| Boolean\(timi && \(await ehDoOrgao\(u, inst, org\)\)\)/.test(voz))
   trava('Timi do Servidor(a): o que é só de chefe segue o perfil, não o criar', /lembrar\(dito, chefia\(c\), ninguem\)/.test(reg) && /const chefia = \(c: Pick<Contexto, 'vida'>\) => ehNucleo\(c\.vida\.eu\.tipo\)/.test(reg))
   trava('Timi do Servidor(a): o robô conversa como Servidor(a) de verdade', /export const SERVIDOR = \{ cria: true, podeObra: false, nomeTipo: 'Tarefa'/.test(ler('scripts/testar-agente.mjs')))
+}
+// Dono 27/12: "retire a função criar monitoramento do app para todos os perfis! Essa função virou meta !!".
+// Nenhum caminho cria monitoramento ou obra solto: Criar, Por voz, Timi (app e servidor), conector, repetição e o banco.
+// Projeto e obra só nascem dentro de uma meta, pelo Novo da Central (#novo/projeto) e pelo Plano.
+{
+  const sc = (f) => semComentario(ler(f))
+  const novo = sc('src/telas/NovoItem.tsx'), voz = sc('src/telas/ComandoVoz.tsx'), timi = sc('src/lib/acoesTimi.ts'), reg = sc('src/lib/agente/regras.ts')
+  const cv = sc('functions/comandoVoz.js'), muse = sc('functions/muse-criar.js'), rep = sc('functions/repeticoes.js'), banco = ler('scripts/regras.mjs')
+  trava('Monitoramento virou meta: o Criar não tem mais "Criar Monitoramento" (todos os perfis)', !/Criar Monitoramento/.test(novo) && !/setFormato\('monitoramento'\)/.test(novo))
+  trava('Monitoramento virou meta: o Criar só manda monitoramento ou obra no projeto da Central', /if \(e\.formato !== 'simples' && !projeto\) throw new Error\(virouMeta\(eu\)\)/.test(novo) && /const projeto = comCentral && /.test(novo))
+  trava('Monitoramento virou meta: o Por voz só monta comando ou tarefa', !/\['monitoramento', 'Monitoramento'\]|\['obra', 'Obras'\]/.test(voz) && /setFormato\('simples'\)/.test(voz) && !/setFormato\(\(\['monitoramento'/.test(voz))
+  trava('Monitoramento virou meta: a ficha de criar do Timi só faz comando ou tarefa', /const formato: Formato = 'simples'/.test(timi) && !/\['monitoramento', 'obra'\]\.includes\(j\.formato\)/.test(timi))
+  trava('Monitoramento virou meta: o Timi explica em vez de montar monitoramento ou obra', !/montado\((?:p\.monitora|formato)\b/.test(reg) && (reg.match(/diz\(virouMeta\(c\.vida\.eu\)\)/g) ?? []).length >= 2)
+  trava('Monitoramento virou meta: o servidor do Por voz e do Timi não monta monitoramento nem obra', /const FORMATOS = \['simples', 'reuniao', 'lembrete'\]/.test(cv) && !/simples\|monitoramento/.test(cv))
+  trava('Monitoramento virou meta: o conector não monta nem envia monitoramento ou obra', !/monitoramento:\s*'Monitoramento'|obra:\s*'Monitoramento de obra'/.test(muse) && /const formato = 'simples'/.test(muse) && /Object\.hasOwn\(NOMES, a\.o_que\)/.test(muse))
+  trava('Monitoramento virou meta: monitoramento que se repetia não gera outro', /if \(item\.formato !== 'simples'\) return null/.test(rep))
+  trava('Monitoramento virou meta: o banco recusa monitoramento ou obra novo de quem não tem Central, e o formato não muda depois',
+    /ou\('data\.exists\(\)', `newData\.child\('formato'\)\.val\(\) === 'simples'`, criaProjeto/.test(banco) && /\(!data\.exists\(\) \|\| newData\.val\(\) === data\.val\(\)\)/.test(banco) && !/criaProjeto = [^\n]*'(?:assessoria|setor)'/.test(banco)
+    && /testar-regras-sem-monitoramento\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+}
+// Dono 27/12: "Só quem coloca meta é os chefes e na página específica" e "Só chefes criam, com exceção das super secretárias".
+// Cria meta: Secretário, Prefeito/Governador, Vice, a super secretaria e o dono. Só na página Nova meta da Central e nas Metas dos Dados.
+{
+  const sc = (f) => semComentario(ler(f))
+  const mod = sc('src/lib/modelo.ts'), ges = sc('src/telas/Gestao.tsx'), pl = sc('src/telas/Plano.tsx'), lev = sc('src/telas/LevarParaCentral.tsx'), novo = sc('src/telas/NovoItem.tsx')
+  const banco = ler('scripts/regras.mjs'), srv = sc('functions/plano.js')
+  trava('Quem cria meta: só chefes e super secretaria (a regra do app)', /export const podeCriarMeta = [^\n]*ehChefe\(eu!\.tipo\) \|\| \(GOVERNANCA && perfilGovernanca\(eu!\.tipo\)\)/.test(mod) && /definirCriaMeta\(podeCriarMeta\(eu\)\)/.test(sc('src/App.tsx')))
+  trava('Quem cria meta: a Central só mostra "Nova meta" para quem cria', /criaMeta && <button[^\n]*Nova meta/.test(ges) && /nova=\{criaMeta \? \(\) => irNova\(\) : undefined\}/.test(ges) && /if \(!criaMeta\) return/.test(ges))
+  trava('Quem cria meta: a página Nova meta recusa quem não cria', /if \(!podeCriarMeta\(eu\)\) \{ setErro\(SO_CHEFES\); return \}/.test(pl) && /passo === 0 && !podeCriarMeta\(eu\)/.test(pl))
+  trava('Quem cria meta: os Dados públicos não criam meta fora da página (nem no celular)', !/guardarMetaNova|MetaNoCelular/.test(lev) && /const cria = euCriaMeta\(\)/.test(lev) && /cria && !celular && <button/.test(lev))
+  trava('Quem cria meta: o Novo da Central não cria meta da obra', !/NOVA_META|metaDaObra/.test(novo) && !/export async function metaDaObra/.test(sc('src/lib/plano.ts')))
+  trava('Quem cria meta: o banco só deixa chefe e super secretaria criar (planos e Metas dos Dados)',
+    /ou\('data\.exists\(\)', criaMeta\)/.test(banco) && /\(\$\{criaMetaInst\} \|\| \(\$\{logado\} && \$\{NI\}/.test(banco) && !/chefeTopoFixo = [^\n]*gabinete_prefeito/.test(banco)
+    && /testar-regras-quem-cria-meta\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  trava('Quem cria meta: o servidor só monta meta nova para chefe e super secretaria', /if \(!antes && !\(await podeCriarMeta\(u, inst, org\)\)\) throw/.test(srv) && !/CHEFES = [^\n]*gabinete/.test(srv))
 }
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

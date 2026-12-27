@@ -5,8 +5,6 @@ import { assinatura, chefeMaior, ehNucleo, nomeTipo, par, podeIniciarChat, quand
 import { Anexos, Avatar, FileiraSecretarios, Titulo, useAcao } from '../ui'
 import { Icone } from '../icones'
 import { Ajuda } from './Ajuda'
-import { INST, ORG } from '../lib/firebase'
-import { BotoesLigar } from '../chamada/Chamada'
 import { PessoasEmOrbita } from './fone/Telas'
 import { useOrbita } from './fone/Orbita'
 import { useEspelho } from '../lib/espelho'
@@ -131,9 +129,7 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
 
   return (
     <div className="chat">
-      <div className="chat-topo"><button className="quieto chat-voltar" aria-label="Voltar" onClick={() => history.back()}><Icone n="voltar" t={20} /></button><Avatar nome={outro.nome} uid={outro.id} on={on} /><span><strong>{outro.nome}</strong><small>{sub ?? assinatura(outro)}{on ? ' · online' : ''}</small></span>
-        {/* dono 13/12: chamada de voz e de vídeo no chat (depois da primeira mensagem, quando a conversa existe) */}
-        <BotoesLigar className="ch-no-topo" destino={{ origem: 'chat', para: outro.id, nome: outro.nome, inst: INST, org: org || ORG, par: p }} desativado={!msgs.length} /></div>
+      <div className="chat-topo"><button className="quieto chat-voltar" aria-label="Voltar" onClick={() => history.back()}><Icone n="voltar" t={20} /></button><Avatar nome={outro.nome} uid={outro.id} on={on} /><span><strong>{outro.nome}</strong><small>{sub ?? assinatura(outro)}{on ? ' · online' : ''}</small></span></div>
       <div className="msgs">
         {msgs.map((m) => (
           <div key={m.id} className={'msg' + (m.de === eu.id ? ' minha' : '')}>

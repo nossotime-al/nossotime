@@ -1,7 +1,7 @@
 /*
  * Timi, o assessor da pessoa dentro do app (dono 26/12): no celular ele fica no lugar do Criar. Entende o pedido e devolve UMA de duas coisas:
- *  - o que montar (comando, monitoramento, obra, reunião, lembrete): o mesmo caminho do comando por voz. Dono 27/12 21h33: qualquer perfil,
- *    o Servidor(a) também, com as regras do formulário de cada um (obra só de chefe; meta nunca: só os chefes, na página do Plano);
+ *  - o que montar (comando, reunião, lembrete; dono 27/12: monitoramento e obra viraram meta): o mesmo caminho do comando por voz. Dono 27/12 21h33: qualquer perfil,
+ *    o Servidor(a) também, com as regras do formulário de cada um (meta nunca: só os chefes, na página do Plano);
  *  - uma resposta sobre o app ou sobre o que está no nome de alguém (qualquer perfil).
  * Dono 26/12 23h24: ele responde NA CONVERSA, com números, nomes e datas da vida da pessoa no app, em vez de mandar para outra tela.
  * As contas vêm prontas do app (FATOS), para o número falado ser o mesmo da tela.

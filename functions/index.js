@@ -156,6 +156,7 @@ require('./senha') // dono 14/12: senha de 6 dígitos criada, trocada e conferid
 require('./salaVideo') // dono 27/12: passe da sala de vídeo, só para quem pode entrar na reunião (função passeVideo)
 require('./pente-fino') // dono 21/12: página exclusiva Pente-fino dos contratos (função penteFino, depois da senha e do cargo)
 require('./demo') // dono 20/12 (sugestão 46): cliente de demonstração para vendas (função demoCliente)
+require('./anexo') // dono 27/12: anexo só para quem pode ver (função anexoSeguro)
 require('./espelho') // dono 13/12: entrar como qualquer cliente ou usuário pelo Time ADM (função entrarComo)
 require('./assistenteAdm') // assistente do dono no Time ADM (Claude)
 require('./conexoes') // dono 22/12: Central de conexões do Time ADM (conexoesAdm, apiNossoTime, conexoesBuscar)
@@ -194,17 +195,6 @@ functions.cloudEvent('fixadoPush', async (ev) => {
  */
 const { registrarFechamento } = require('./fechamento-indices.js')
 functions.http('fecharIndices', registrarFechamento())
-
-/* ------------------------------------------------------------------ Chamada de voz e vídeo (13/12)
- * O celular toca com o app fechado. Ver chamadas.js.
- */
-const chamadas = require('./chamadas')
-functions.cloudEvent('chamadaPush', async (ev) => {
-  await chamadas.chamadaPush(ev)
-  await chamadas.limparAntigas().catch((e) => console.error('limpar chamadas', e.message))
-})
-functions.http('chamadaServidores', chamadas.chamadaServidores)
-functions.cloudEvent('chamadaUso', chamadas.chamadaUso)
 
 /* ------------------------------------------------------------------ Substituto nas férias (sugestão 7, 14/12)
  * O que entra na caixa de quem está de férias entra também na caixa do substituto. Ver ferias.js.

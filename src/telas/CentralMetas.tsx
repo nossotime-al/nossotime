@@ -23,12 +23,12 @@ export type MetaNaTela = { o: Objetivo; m: LeituraMeta }
 const ORDEM = { pes: 0, reg: 1, bom: 2 }
 export const ordenarMetas = (l: MetaNaTela[]) => [...l].sort((a, b) => ORDEM[a.m.e] - ORDEM[b.m.e] || ((b.m.chega ?? 0) - b.m.prazo) - ((a.m.chega ?? 0) - a.m.prazo))
 
-export function CentralMetas({ metas, soltos, abrir, nova, irSoltos }: { metas: MetaNaTela[]; /** projetos que ainda não ajudam nenhuma meta */ soltos: number; abrir: (id: string, em?: { x: number; y: number }) => void; nova: () => void; irSoltos: () => void }) {
+export function CentralMetas({ metas, soltos, abrir, nova, irSoltos }: { metas: MetaNaTela[]; /** projetos que ainda não ajudam nenhuma meta */ soltos: number; abrir: (id: string, em?: { x: number; y: number }) => void; /** só chefes e super secretaria (dono 27/12) */ nova?: () => void; irSoltos: () => void }) {
   const agora = Date.now(), l = ordenarMetas(metas)
   if (!l.length) return (
     <div className="gv-primeira">
-      <b>Escreva aonde quer chegar.</b><p>Pode ser um número dos dados públicos, um número do aplicativo, uma obra ou qualquer coisa que você queira mudar. Depois vêm os projetos, quem cuida e as reuniões.</p>
-      <button type="button" className="gs-prim" onClick={nova}>Criar a primeira meta <Ajuda chave="g4-primeira-meta" /></button>
+      {nova ? <><b>Escreva aonde quer chegar.</b><p>Pode ser um número dos dados públicos, um número do aplicativo, uma obra ou qualquer coisa que você queira mudar. Depois vêm os projetos, quem cuida e as reuniões.</p>
+      <button type="button" className="gs-prim" onClick={nova}>Criar a primeira meta <Ajuda chave="g4-primeira-meta" /></button></> : <><b>Ainda não há meta.</b><p>Quem cria meta são os chefes e a super secretaria.</p></>}
       {soltos > 0 && <button type="button" className="gs-link" onClick={irSoltos}>{soltos === 1 ? 'Um projeto ainda não tem meta' : `${soltos} projetos ainda não têm meta`} <Ajuda chave="g4-projetos-soltos" /></button>}
     </div>
   )

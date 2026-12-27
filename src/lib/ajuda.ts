@@ -71,8 +71,6 @@ export const AJUDA: Record<string, string> = {
   // Comando por voz (ComandoVoz.tsx)
   'g3-cv-falar': 'Microfone: segure e fale, ou toque para começar e parar.\nEscrever: abre o formulário.\nAnexar e Foto: juntam arquivo ou foto.\nPronto: o Nosso Time monta para você conferir.',
   'g3-cv-enviar': 'Manda para as pessoas escolhidas. Só sai quando você toca aqui.',
-  // Chamada (Chamada.tsx)
-  'g3-ch-controles': 'Microfone e Câmera: ligam ou desligam.\nVirar: troca a câmera.\nMostrar tela: você escolhe o que mostrar.\nPedir tela: pede para ver a tela do cliente.\nEncerrar: desliga.',
   // Etapas (Etapas.tsx)
   // Palco (inicio/Palco.tsx)
   // Mais prazo (MaisPrazo.tsx)
@@ -217,7 +215,8 @@ export const AJUDA: Record<string, string> = {
   complementos: 'Coloque blocos extras no painel do órgão (avisos, links, números).',
   // comando, tarefa e monitoramento
   novo: 'Crie um pedido para alguém. Comando é ordem de chefe, com prazo e responsável. Tarefa é o trabalho do dia a dia.',
-  formato: 'Comando: uma entrega com prazo. Monitoramento: um trabalho dividido em etapas; quem recebe conclui cada uma com uma foto ou uma frase. Obra: um monitoramento com local e fotos. Lembrete: uma anotação de trabalho só sua, sem ninguém marcado.',
+  // dono 27/12: monitoramento virou meta (o chefe cria na Central)
+  formato: 'Comando: uma entrega com prazo. Lembrete: uma anotação de trabalho só sua, sem ninguém marcado. Monitoramento agora é meta: quem cria são os chefes, na Central.',
   responsavel: 'O responsável é quem responde pela entrega e quem pode concluir. Os outros marcados ajudam e informam a parte deles.',
   urgencia: 'Diz a pressa. Urgente fica em vermelho no topo da lista de quem recebe.',
   arroba: 'Escreva @ e o nome para chamar alguém no texto. A pessoa recebe um aviso e passa a fazer parte.',

@@ -20,6 +20,8 @@ export function testarPedidos() {
     }
     for (const [area, l] of Object.entries(OUTROS)) for (const [frase, q] of l) {
       const { texto, j, v } = conversa([frase])[0], acao = typeof q === 'string' || q instanceof RegExp
+      // dono 27/12: o que virou meta tem de sair como resposta, sem montar nada
+      if (q.resposta) { conta(area, frase, (!j || j.formato === 'resposta') && q.resposta.test(texto) ? true : `${j?.acao ?? j?.formato} | ${texto.split('\n')[0]}`, `resposta | ${q.resposta}`); continue }
       const ok = v && (acao ? casa(j.acao ?? '', q) : j.formato === q.formato && (!q.titulo || casa(v.titulo ?? '', q.titulo)))
       conta(area, frase, ok ? true : v ? `${j.acao ?? j.formato} | ${v.titulo ?? ''}` : `não montou: ${texto.split('\n')[0]}`, acao ? String(q) : `${q.formato} | ${q.titulo}`)
     }
