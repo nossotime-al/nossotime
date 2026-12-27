@@ -1290,6 +1290,15 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     /document\.addEventListener\('visibilitychange', visib\)/.test(pt) && /addEventListener\('blur', blur\)/.test(pt)
     && /e\.key === 'PrintScreen'\) \{ e\.preventDefault\(\); tentouPrint\(\)/.test(pt) && /apagarAreaDeTransferencia\(\); aoPrint\(\)/.test(pt)
     && /\(k === 'p' \|\| k === 's'\)/.test(pt) && /addEventListener\('contextmenu', bloquear, true\)/.test(pt) && /addEventListener\('copy', copiar, true\)/.test(pt))
+  // 27/12 (dono: tela branca "em tudo que é anexo"): abrir o seletor de foto/vídeo/arquivo não deixa a tela branca;
+  // sair do app de verdade (página escondida) continua deixando branca
+  trava('Anexos: abrir Fototeca, câmera ou Arquivos não deixa a tela branca (não volta)',
+    /setTimeout\(\(\) => \{ if \(escolhendoAnexo \|\| /.test(pt)
+    && /const visib = \(\) => \(document\.visibilityState === 'hidden' \? sair\(\) : voltar\(\)\)/.test(pt)
+    && /document\.addEventListener\('click', tocouAnexo, true\)/.test(pt) && /document\.addEventListener\('change', anexoTerminou, true\)/.test(pt)
+    && /document\.addEventListener\('cancel', anexoTerminou, true\)/.test(pt)
+    && /proto\.click = function/.test(pt) && /showPicker = function/.test(pt) && /embrulharSeletor\(\)/.test(pt)
+    && /rotulo\.control \?\? rotulo\.querySelector\('input\[type="file"\]'\)/.test(pt))
   // 21/12 (dono: "tire a marca d'água dos painéis... de todos os perfis"): nenhuma marca d'água por cima das telas
   trava('Telas sem marca d\'água em todos os perfis (não volta)', !/marca-dagua|fundoMarcaDagua/.test(comp) && !/\.nt-marca-dagua/.test(css) && !/nt-marca-dagua/.test(app))
   trava('Prints: pergunta do suporte e proteção em todas as telas (menos o dono)',
