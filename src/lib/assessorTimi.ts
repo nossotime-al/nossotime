@@ -9,9 +9,9 @@ import { atrasado, cobrado, dia, encerraProjeto, fechado, responsaveisDe, type I
 import type { Notificacao } from './notificacoes'
 import { minhasReunioes, papelNo } from './timi'
 
-export type BotaoDaFala = { nome: string; /** vai para esta tela */ ir?: string; /** abre a cobrança deste comando */ cobrar?: string; /** leva a pergunta para a conversa */ pergunta?: string }
+export type BotaoDaFala = { nome: string; /** vai para esta tela */ ir?: string; /** abre a cobrança deste comando */ cobrar?: string; /** leva a pergunta para a conversa */ pergunta?: string; /** a lição do dia: mostrar onde fica, ou dizer que já sabe */ licao?: 'ver' | 'sei' }
 export type FalaDoTimi = { /** a mesma situação não se repete */ id: string; titulo: string; texto: string; humor: Humor; /** a fala do dia, ao abrir */ abertura?: boolean; botoes: BotaoDaFala[] }
-export type Situacao = { eu: Membro; itens: Item[]; reunioes: Reuniao[]; /** os que chegaram com o app aberto e ainda não foram lidos */ avisos?: Notificacao[]; rota: string; arg?: string; agora?: number; /** acabou de abrir o app */ abriu?: boolean }
+export type Situacao = { eu: Membro; itens: Item[]; reunioes: Reuniao[]; /** os que chegaram com o app aberto e ainda não foram lidos */ avisos?: Notificacao[]; rota: string; arg?: string; agora?: number; /** acabou de abrir o app */ abriu?: boolean; /** a lição de hoje, só na tela grande: no celular ela já está no Painel */ licao?: { id: string; nome: string } }
 
 const DIA = 864e5, HORA = 36e5
 const primeiro = (n?: string) => (n ?? '').trim().split(/\s+/)[0] || 'A pessoa'
@@ -89,9 +89,12 @@ function naLista(s: Situacao, agora: number): FalaDoTimi | null {
   return { id: `acumulo-${u}-${x.l.length}-${dia(agora)}`, titulo: `${primeiro(x.nome)} está segurando ${extenso(x.l.length, 'f')} demandas.`, texto: `A mais antiga é ${velha.titulo}, ${quantoAtrasou(velha, agora)} de atraso.`, humor: 'ruim', botoes: [{ nome: `Cobrar ${primeiro(x.nome)}`, cobrar: velha.id }] }
 }
 
+/** Sem nada urgente para dizer, ele oferece a lição do dia. */
+const aLicao = (s: Situacao, agora: number): FalaDoTimi | null => s.licao && (!s.rota || s.rota === 'painel') ? { id: `licao-${s.licao.id}-${dia(agora)}`, titulo: 'Posso ensinar uma coisa?', texto: `${s.licao.nome}. Leva 10 segundos.`, humor: 'bom', botoes: [{ nome: 'Mostrar', licao: 'ver' }, { nome: 'Já sei', licao: 'sei' }] } : null
+
 /** O que o Timi tem a dizer agora. Uma coisa só, a mais importante; null é ficar calado. */
 export function falaDoTimi(s: Situacao, ditas: ReadonlySet<string>): FalaDoTimi | null {
   const agora = s.agora ?? Date.now()
-  const l = [reuniaoPerto(s, agora), avisoNovo(s), s.rota === 'item' ? naDemanda(s, agora) : null, naLista(s, agora), s.abriu ? aoAbrir(s, agora) : null]
+  const l = [reuniaoPerto(s, agora), avisoNovo(s), s.rota === 'item' ? naDemanda(s, agora) : null, naLista(s, agora), s.abriu ? aoAbrir(s, agora) : null, aLicao(s, agora)]
   return l.find((f): f is FalaDoTimi => Boolean(f && !ditas.has(f.id))) ?? null
 }

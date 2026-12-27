@@ -3121,6 +3121,8 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   trava('Primeiro uso: os botões da visita continuam marcados em todas as barras', ['criar', 'menu', 'sino', 'layout', 'atualizar'].every(marcado) && /className="ini-seq"/.test(ler('src/telas/inicio/Barra.tsx')) && /, \.ini-seq'/.test(pu) && /caixa: 'demandas'/.test(app)
     && todas.slice(4).every((t) => !/#novo/.test(t) || /data-visita="criar"/.test(t)))
   trava('Primeiro uso: dá para pular, sair com Esc e rever no menu, e fica guardado na conta', />Pular</.test(tela) && /Já conheço, entrar direto/.test(tela) && /'Escape'/.test(tela) && /reverPrimeiroUso\(\)/.test(app) && /Conhecer o app/.test(app) && /'conheceu_app'/.test(pu))
+  { const jg = ler('src/telas/janelas-grandes.css'), as = ler('src/telas/Assessor.tsx'), en = ler('src/lib/ensino.ts')
+    trava('Tela grande: primeiro uso, lição do dia e janelas de aviso com o Timi, como no celular', /\{!espelho && !eu\.visita && <><PrimeiroUso/.test(app) && /<EnsinoDoTimi eu=/.test(app) && /licaoDeHoje\(eu\.tipo, ensino, Date\.now\(\), true\)/.test(as) && /verLicao\(licao\)/.test(as) && /aprendeuLicao\(licao\.id\)/.test(as) && /em: 'grande'/.test(en) && ['.ci-jan', '.cb-jan', '.fx-jan', '.pp-folha', '.en-cx', '.jan-timi'].every((c) => jg.includes(c)) && /import '\.\.\/janelas-grandes\.css'/.test(ler('src/telas/fone/Ensino.tsx'))) }
 }
 
 // Dono 26/12 22h31 a 22h45: nenhuma tela do celular no modelo anterior, marca forte em todas, "?" em cada opção, janela nunca transparente,
@@ -3132,10 +3134,10 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   // cada regra solta destes arquivos só existe dentro do celular, ou dentro da conversa com o Timi na tela grande (dono 27/12)
   const topo = css.flatMap((t) => { let n = 0; const l = []; for (const p of t.split(/(?<=[{}])/)) { if (p.includes('{')) { const sel = p.replaceAll('{', '').trim(); if (n === 0 || (n === 1 && l.at(-1)?.startsWith('@media'))) l.push(sel); n++ } else if (p.includes('}')) n-- } return l })
   trava('Celular completo: nada do celular chega na tela grande', topo.length >= 3 && topo.every((x) => x.startsWith('@') || x === 'to' || x.split(/,(?![^(]*\))/).every((y) => /^html:root\[data-fone=orbita\]|^html \.timi-lado|^(html\[data-tema-banco=claro\] )?\.marca-nt\b/.test(y.trim())))
-    && /noCelularAgora && !espelho && !eu\.visita && <><PrimeiroUso/.test(app))
+)
   trava('Celular completo: deitado continua celular, com a mesma tela de em pé', /if \(telaDeCelular\(\)\) return 'celular'/.test(ler('src/lib/bloqueio.ts')) && /pointer: coarse/.test(ler('src/lib/layoutInicio.ts')))
   const janelas = [['Ciencia', 'ci-jan'], ['Cobranca', 'cb-jan'], ['AvisosFixados', 'fx-jan'], ['PerguntaProjeto', 'pp-folha']]
-  trava('Celular completo: janela de aviso com fundo cheio, a marca e o Timi, nunca transparente', janelas.every(([f, c]) => ler(`src/telas/${f}.tsx`).replace('<AltoDaJanela gesto="preocupado" />', '<AltoDaJanela />').includes(`className="${c}">{orbita && <AltoDaJanela />}`))
+  trava('Celular completo: janela de aviso com fundo cheio, a marca e o Timi, nunca transparente', janelas.every(([f, c]) => ler(`src/telas/${f}.tsx`).replace('<AltoDaJanela gesto="preocupado" />', '<AltoDaJanela />').includes(`className="${c}"><AltoDaJanela />`))
     && /:is\(\.ci-veu, \.cb-veu, \.fx-veu, \.pp-veu\) \{[^}]*background:var\(--fo-3\)/.test(css[0]) && /:is\(\.ci-jan, \.cb-jan, \.fx-jan, \.pp-folha\) \{[^}]*background:radial-gradient\([^;}]*var\(--fo-3\)/.test(css[0]))
   trava('Celular completo: a marca Nosso Time no alto também das telas sem a barra de cima', ['MinhasCobrancas', 'Sala', 'Complementos', 'DadosTela', 'PenteFino'].every((f) => ler(`src/telas/${f}.tsx`).includes('<MarcaNoAlto />')) && /marca-fone/.test(app))
   trava('Celular completo: Configurações em volta do Timi, com todas as opções e o "?" de cada uma', /GRUPOS\.flatMap/.test(aj) && /<ConfigEmOrbita/.test(aj) && /<Ajuda texto=\{o\.ajuda\} \/>/.test(comp) && /Sair do Nosso Time/.test(comp))

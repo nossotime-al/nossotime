@@ -467,8 +467,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {!espelho && <JanelaCobranca eu={eu} itens={itens} ir={ir} />}
       {!espelho && <JanelaPergunta eu={eu} itens={itens} ir={ir} />}
       <CinemaVistoria />
-      {/* dono 26/12: no primeiro uso o Timi explica cada coisa e cada botão; dá para rever em Menu > Conhecer o app. Só no celular: a tela grande não muda sem perguntar (22h45) */}
-      {noCelularAgora && !espelho && !eu.visita && <><PrimeiroUso eu={eu} ir={ir} sozinho={!eu.dono} /><EnsinoDoTimi eu={eu} itens={itens} ir={ir} /></>}
+      {/* dono 26/12: no primeiro uso o Timi explica cada coisa e cada botão; dá para rever em Menu > Conhecer o app. Em todos os aparelhos (dono 27/12 9h57) */}
+      {!espelho && !eu.visita && <><PrimeiroUso eu={eu} ir={ir} sozinho={!eu.dono} /><EnsinoDoTimi eu={eu} itens={itens} ir={ir} /></>}
       {bloqueioAberto && <BloqueioTela fechar={() => setBloqueioAberto(false)} />}
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <CamadaChamada />
@@ -511,7 +511,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               </>}
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
-              {noCelular && !espelho && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app</button>}
+              {!espelho && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app</button>}
               <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}><Icone n="suporte" t={20} />Suporte</button>
               {!eu.dono && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte</button>}
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}

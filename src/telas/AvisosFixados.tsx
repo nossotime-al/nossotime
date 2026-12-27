@@ -1,5 +1,4 @@
 import { AltoDaJanela } from './fone/Completa'
-import { useOrbita } from './fone/Orbita'
 import { useEffect, useState } from 'react'
 import { INST } from '../lib/firebase'
 import {
@@ -41,7 +40,6 @@ const Anexo = ({ a }: { a: Fixado }) => a.anexo ? <a className="fx-anexo" href={
  * "Depois" (só no B) esconde até a próxima vez que o app abrir; só "Fechar aviso" grava que a pessoa fechou.
  */
 export function AvisosNaTela({ eu, lista, modelo, rota, marca, nomeOrg, logo }: { eu: Membro; lista: Fixado[]; modelo: ModeloAviso; rota: string; marca: string; nomeOrg: string; logo: string }) {
-  const orbita = useOrbita()
   const [adiados, setAdiados] = useState<Set<string>>(new Set())
   const pend = pendentesPara(lista, eu.id).filter((a) => !adiados.has(a.id))
   if (!pend.length) return null
@@ -80,7 +78,7 @@ export function AvisosNaTela({ eu, lista, modelo, rota, marca, nomeOrg, logo }: 
   )
   return (
     <div className="fx-veu" role="dialog" aria-modal="true" aria-label="Aviso">
-      <div className="fx-jan">{orbita && <AltoDaJanela />}
+      <div className="fx-jan"><AltoDaJanela />
         <div className="pos"><span>AVISO {pos} DE {total}</span><span className="pts">{Array.from({ length: Math.min(total, 6) }, (_, i) => <i key={i} className={i === pos - 1 ? 'on' : ''} />)}</span></div>
         <div className="de"><i><Ic d={IC.meg} /></i><div><b>{a.por_cargo}</b><small>{a.por_nome} · {quando(a.em)}</small></div>{a.urgente && <span className="fx-urg">Urgente</span>}</div>
         <h2>{a.titulo}</h2>
