@@ -158,11 +158,11 @@ html:root[data-fone=orbita][data-fone] {
 /* Dono 27/12 18h10: "quero o conteúdo dentro [do anel] responsivo e sem muita poluição". O que vai no centro cabe sempre no
    quadrado de dentro do anel e cresce ou diminui com ele (cqw = largura do anel), em qualquer aparelho:
    palavra grande proporcional, título em até 2 linhas e uma linha só embaixo, sem encostar no anel. */
-html:root[data-fone][data-fone=orbita] .orb-giro { container-type:inline-size }
-html:root[data-fone][data-fone=orbita] .orb-giro .orb-centro { inset:22% 20%; gap:2px }
-html:root[data-fone][data-fone=orbita] .orb-giro .orb-abre { gap:2px; width:100%; max-width:100% }
-html:root[data-fone][data-fone=orbita] .orb-giro .orb-grande { max-width:100%; overflow:hidden; font-size:clamp(26px, 14cqw, 54px) }
-html:root[data-fone][data-fone=orbita] .orb-giro .orb-grande[data-tam=m] { font-size:clamp(22px, 11cqw, 42px) }
-html:root[data-fone][data-fone=orbita] .orb-giro .orb-grande[data-tam=p] { font-size:clamp(18px, 8.4cqw, 31px) }
-html:root[data-fone][data-fone=orbita] .orb-giro .orb-tit { -webkit-line-clamp:2; max-width:100%; font-size:clamp(14px, 5.2cqw, 18px) }
-html:root[data-fone][data-fone=orbita] .orb-giro .orb-abre small { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; max-width:100%; font-size:clamp(12px, 4cqw, 14px) }
+html:root[data-fone=orbita][data-fone] .orb-giro { container-type:inline-size }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-centro { inset:22% 20%; gap:2px }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-abre { gap:2px; width:100%; max-width:100% }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-grande { max-width:100%; overflow:hidden; font-size:clamp(26px, 14cqw, 54px) }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-grande[data-tam=m] { font-size:clamp(22px, 11cqw, 42px) }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-grande[data-tam=p] { font-size:clamp(18px, 8.4cqw, 31px) }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-tit { -webkit-line-clamp:2; max-width:100%; font-size:clamp(14px, 5.2cqw, 18px) }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-abre small { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; max-width:100%; font-size:clamp(12px, 4cqw, 14px) }
