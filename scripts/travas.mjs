@@ -3343,6 +3343,9 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     // dono 27/12 15h47: "tem que ser fechado com anexo e comentário... o Timi só pede pra escrever"; 15h48: "metas não se fecha pelo timi"
     let ok3 = true, saiu3 = ''; try { saiu3 = execFileSync(process.execPath, ['scripts/testar-fechar-timi.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { ok3 = false; saiu3 = String(e.stdout || e.message) }
     trava('Timi fecha como a tela (texto e anexo), aviso de prazo com Fechar e Pedir prazo na hora certa, e meta e Plano ele não fecha', ok3, saiu3)
+    // dono 27/12 20h25: "demandas já resolvidas... não tem que mandar para o chefe cobrar... o caso fecha e não fica mostrando para ninguém"
+    let ok4 = true, saiu4 = ''; try { saiu4 = execFileSync(process.execPath, ['scripts/testar-resolvida-nao-cobra.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { ok4 = false; saiu4 = String(e.stdout || e.message) }
+    trava('Demanda resolvida não cobra mais: some das cobranças e dos avisos, o Timi para de lembrar e o servidor não manda no celular nem no WhatsApp', ok4, saiu4)
     // dono 27/12 16h35: "na tela grande a conversa do timi tá abrindo cortada" (o campo de escrever cobria a última fala)
     { const tm = ler('src/telas/fone/Timi.tsx')
       trava('Conversa do Timi abre no fim de verdade: a última fala inteira acima do campo, no celular e na tela grande', /const lado = el\.closest<HTMLElement>\('\.timi-lado'\); if \(lado\) return lado/.test(tm) && /c\.scrollTo\(\{ top: c\.scrollHeight/.test(tm) && /paraOFim\(fim\.current, abriu\.current\)/.test(tm) && /new ResizeObserver\(\(\) => \{ if \(noFim\.current\) paraOFim\(el, false\) \}\)/.test(tm) && !/fim\.current\?\.scrollIntoView/.test(tm)) }

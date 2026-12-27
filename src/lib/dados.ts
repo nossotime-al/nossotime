@@ -18,7 +18,7 @@ import { linkDaReuniao, linkDaSala } from './salaVideo'
 import { casaDoProjeto } from './responsaveis'
 import { casas } from './casas'
 import { camposDaMudanca, dataPorExtenso, emOutroDia, mudouData, quemAvisar } from './reuniaoData'
-import { assinatura, chefeDoRadar, JANELA_RESPOSTAS, RESPOSTAS_AO_CHEFE, respondeComCredito, textoRespostasAcabaram, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
+import { assinatura, fechado, chefeDoRadar, JANELA_RESPOSTAS, RESPOSTAS_AO_CHEFE, respondeComCredito, textoRespostasAcabaram, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
 import { daCentral, quemFazAtaJaEsta } from './ata'
 
 /* ---------------------------------------------------------------- escutas */
@@ -383,6 +383,8 @@ export function cobradosPor(item: Pick<Item, 'participantes' | 'criador' | 'form
 }
 export async function cobrar(item: Item, eu: Membro, texto: string, org: string | undefined = item.org) {
   if (!texto.trim()) throw new Error('Escreva a cobrança.')
+  // dono 27/12: demanda já resolvida não se cobra mais (o servidor também barra o aviso)
+  if (fechado(item)) throw new Error('Isso já foi resolvido: não precisa mais cobrar.')
   // Cobrança séria (dono, 06/12): fica no item com para quem foi; cada um vê uma janela vermelha até dar retorno,
   // e quem cobrou vê a hora em que cada um viu. O celular recebe com prioridade alta e o servidor reenvia em 2 horas.
   const para: Record<string, string> = {}
@@ -406,7 +408,7 @@ export async function verCobranca(item: Item, cid: string, eu: Membro, resposta?
 /** Cobranças que esperam retorno meu, mais antigas primeiro. */
 export function cobrancasPendentes(itens: Item[], uid: string) {
   const l: { item: Item; cid: string; c: Cobranca }[] = []
-  for (const i of itens) for (const [cid, c] of Object.entries(i.cobrancas ?? {})) if (c.para?.[uid] && !c.vistas?.[uid] && i.status !== 'resolvido' && i.status !== 'cancelado') l.push({ item: i, cid, c })
+  for (const i of itens) for (const [cid, c] of Object.entries(i.cobrancas ?? {})) if (c.para?.[uid] && !c.vistas?.[uid] && !fechado(i)) l.push({ item: i, cid, c })
   return l.sort((a, b) => a.c.em - b.c.em)
 }
 /* Cancelar, Editar e Repassar (Diretriz V15): só antes da conclusão, sempre com autor, data e motivo no histórico. */

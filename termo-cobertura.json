@@ -542,6 +542,7 @@
         "functions/convivencia.js": "revisado",
         "functions/credito-rural.js": "revisado",
         "functions/cvli-bairros.js": "revisado",
+        "functions/demanda-fechada.js": "revisado",
         "functions/demo-estado.js": "revisado",
         "functions/demo.js": "revisado",
         "functions/dengue-bairros.js": "revisado",

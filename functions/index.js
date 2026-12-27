@@ -11,6 +11,7 @@ const { semIngles, semInglesDados, semInglesWhats } = require('./sem-ingles')
 const { tokensDe } = require('./aparelhos')
 const { textoNivel } = require('./niveis')
 const { umaVezPorEvento, primeiraVez, tokensUnicos } = require('./aviso-uma-vez') // dono 27/12: cada aviso sai uma vez só
+const { cobraDemandaFechada } = require('./demanda-fechada') // dono 27/12: resolvida não cobra mais
 admin.initializeApp({ databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
 
 /** B2-03: monta a mensagem completa do aviso (cartão, nível, prazo, descrição) e manda pelo WhatsApp. */
@@ -51,6 +52,9 @@ functions.cloudEvent('avisoPush', async (ev) => {
   if (!uid || !aviso || !aviso.titulo) return
   // dono 27/12: o mesmo aviso (ou o mesmo texto em 2 minutos) não sai de novo, nem no aparelho nem no WhatsApp
   if (!(await primeiraVez(admin.database(), p[1], p[3], uid, p[6], aviso))) return // também cobre o evento entregue duas vezes
+  // dono 27/12: demanda já resolvida não cobra mais. Cobrança ou prazo de cartão fechado não sai no celular nem no
+  // WhatsApp, e o aviso fica como lido (o app também tira da lista). A notícia do fechamento continua saindo.
+  if (await cobraDemandaFechada(admin.database(), p[1], p[3], aviso)) { await admin.database().ref(caminho).update({ lido: true }).catch(() => undefined); return }
   // B2-03 (dono): toda notificação da pessoa vai também para o WhatsApp dela, com todos os detalhes.
   // Desligado até a finalização (WHATSAPP_LIGADO=1 e o modelo aviso_pessoa aprovado na Meta).
   await whatsappDoAviso(p[1], p[3], uid, aviso).catch((e) => console.error('whatsapp aviso', e.message))

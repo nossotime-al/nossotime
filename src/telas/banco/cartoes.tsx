@@ -572,7 +572,7 @@ function Diretorias(): Saida {
 function MeCobrou(): Saida {
   const { its, todosMembros, eu, ir } = useComandos()
   const topo = new Set(todosMembros.filter((m) => m.tipo === 'prefeito' || m.tipo === 'vice_prefeito' || m.tipo === 'gabinete_prefeito').map((m) => m.id))
-  const l = its.flatMap((i) => Object.values(i.cobrancas ?? {}).filter((c) => c.para?.[eu.id] && (topo.has(c.uid) || /prefeit|governad/i.test(c.assinatura ?? ''))).map((c) => ({ i, c }))).sort((a, b) => b.c.em - a.c.em)
+  const l = its.filter((i) => !fechado(i)).flatMap((i) => Object.values(i.cobrancas ?? {}).filter((c) => c.para?.[eu.id] && (topo.has(c.uid) || /prefeit|governad/i.test(c.assinatura ?? ''))).map((c) => ({ i, c }))).sort((a, b) => b.c.em - a.c.em)
   return { corpo: <Lista abrir={abrirItem(ir)} vazio={`Nenhuma cobrança do(a) ${cargoChefe()} para você.`} l={l.map(({ i, c }) => ({ t: curto(i.titulo), s: `"${curto(c.texto, 40)}"`, d: c.vistas?.[eu.id] ? 'vista' : 'não vista', c: c.vistas?.[eu.id] ? 'azul' : 'verm', id: i.id }))} />, alerta: l.some(({ c }) => !c.vistas?.[eu.id]) }
 }
 

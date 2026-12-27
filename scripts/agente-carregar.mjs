@@ -20,4 +20,6 @@ export const acoes = await import(new URL('../src/lib/acoesTimi.ts', import.meta
 export const gestao = await import(new URL('../src/lib/agente/dados.ts', import.meta.url))
 export const assessor = await import(new URL('../src/lib/assessorTimi.ts', import.meta.url))
 export const memoria = await import(new URL('../src/lib/agente/memoria.ts', import.meta.url))
+export const notificacoes = await import(new URL('../src/lib/notificacoes.ts', import.meta.url))
+export const dadosApp = await import(new URL('../src/lib/dados.ts', import.meta.url))
 h.deregister()
