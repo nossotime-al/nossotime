@@ -183,7 +183,7 @@ export const MEMORIA: Record<string, Fato[]> = {
     ['O que é uma tarefa?', 'O trabalho do dia a dia, com prazo e responsável.'],
     ['Como crio uma tarefa?', 'Toque em mim, no botão + e em Formulário. Escolha para quem é, escreva o assunto e ponha o prazo.', { abrir: FORM, ou: ['Como faço uma tarefa?', 'Como mando uma tarefa?'] }],
     ['Para quem posso mandar uma tarefa?', 'Para as pessoas da sua lista que são de setor. Chefe não recebe tarefa.'],
-    ['O que é um lembrete?', 'Uma anotação de trabalho só sua. Ninguém é marcado e só você vê.'],
+    ['O que é um lembrete?', 'Algo para você lembrar num dia. Ninguém é marcado e só você vê. Para só guardar um texto, sem dia, use Minhas anotações.'],
     ['Como crio um lembrete?', 'Me diga: "me lembre de ligar para o Conselho na terça".', { ou: ['Como faço um lembrete?'] }],
     ['Quem vê os meus lembretes?', 'Só você.', { ou: ['Meu chefe vê os meus lembretes?'] }],
     ['Onde ficam os meus lembretes?', 'Em Demandas, toque em Mais e em Meus lembretes.', { abrir: DEM, ou: ['Onde vejo os meus lembretes?'] }],
@@ -191,6 +191,17 @@ export const MEMORIA: Record<string, Fato[]> = {
     ['Como apago um lembrete?', 'Abra em Meus lembretes, toque em Mais opções e em Apagar.', { ou: ['Como excluo um lembrete?'] }],
     ['Posso marcar alguém num lembrete?', 'Não, lembrete é só seu. Para outra pessoa, crie um comando ou uma tarefa.', { equipe: 'Não, lembrete é só seu. Para outra pessoa, crie uma tarefa.' }],
     ['Qual a diferença entre lembrete e tarefa?', 'Lembrete é só seu e ninguém vê. Tarefa vai para alguém e tem responsável.'],
+  ],
+  // dono 27/12 22h20: Minhas anotações, separadas dos lembretes
+  'Minhas anotações': [
+    ['O que é Minhas anotações?', 'É onde eu guardo o que você me pede para anotar, por dia e hora. Só você vê. Lembrete tem dia para lembrar; anotação é só para guardar.', { abrir: 'anotacoes', ou: ['Como funciona minhas anotações?', 'Para que serve minhas anotações?'] }],
+    ['Como eu anoto?', 'Me diga "anota que..." e o que guardar. Eu mostro como vai ficar e você toca em Guardar.', { ou: ['Como faço uma anotação?', 'Como guardo uma anotação?', 'Como crio uma anotação?'] }],
+    ['Como vejo as minhas anotações?', 'Me pergunte "quais as minhas últimas anotações?" ou abra Minhas anotações, nas Demandas. Na tela grande elas abrem com a sua senha.', { abrir: 'anotacoes', ou: ['Onde ficam as minhas anotações?', 'Onde vejo as minhas anotações?'] }],
+    ['Quem vê as minhas anotações?', 'Só você. Nem o seu chefe, nem o órgão, nem o dono da plataforma abrem.', { ou: ['Meu chefe vê as minhas anotações?'] }],
+    ['Por que pede senha nas anotações?', 'Na tela grande, para ninguém ler as suas anotações no seu computador. Depois de 2 minutos sem uso elas trancam de novo. No celular abrem direto.', { ou: ['Por que as anotações pedem senha?'] }],
+    ['Qual a diferença entre lembrete e anotação?', 'Lembrete tem dia e eu aviso. Anotação é só para guardar: você pede e eu leio de volta quando quiser.', { ou: ['Anotação é lembrete?'] }],
+    ['Como apago uma anotação?', 'Abra Minhas anotações, toque na anotação e em Apagar. Ela sai do sistema.', { abrir: 'anotacoes', ou: ['Como excluo uma anotação?'] }],
+    ['Como mudo uma anotação?', 'Abra Minhas anotações, toque na anotação e em Mudar.', { abrir: 'anotacoes', ou: ['Como corrijo uma anotação?'] }],
   ],
   'Reunião': [
     ['Como marco uma reunião?', 'Me diga o assunto, o dia, a hora e quem participa. Ou em Reuniões, toque em + Nova reunião.', { equipe: 'Em Reuniões, toque em + Nova reunião.', abrir: REU, ou: ['Como crio uma reunião?', 'Como agendo uma reunião?', 'Como faço uma reunião?'] }],

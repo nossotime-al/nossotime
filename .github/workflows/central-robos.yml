@@ -75,6 +75,9 @@ jobs:
       - name: Só os chefes criam meta, regras num banco de teste (dono 27/12)
         # Secretário, Governador/Prefeito, Vice e a super secretaria criam; gabinetes, assessoria e servidor não
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-quem-cria-meta.mjs"
+      - name: Minhas anotações, regras num banco de teste (dono 27/12)
+        # só a própria pessoa lê e grava; colega, chefe, dono e Entrar como não abrem
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-anotacoes.mjs"
       - name: Monitoramento virou meta, regras num banco de teste (dono 27/12)
         # ninguém sem Central cria monitoramento ou obra; o formato não muda depois; os que já existem seguem andando
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-sem-monitoramento.mjs"

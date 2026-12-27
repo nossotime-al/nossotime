@@ -37,6 +37,7 @@ import { ProtecaoBloco } from './ProtecaoBloco'
 import { Ajuda } from './telas/Ajuda'
 import { registrarMeuEmail } from './lib/perfil'
 import { Caixa } from './telas/Caixa'
+import { Anotacoes } from './telas/Anotacoes'
 import { SinoNotificacoes, useNotificacoes } from './telas/Notificacoes'
 import { JanelaCiencia } from './telas/Ciencia'
 import { JanelaCobranca } from './telas/Cobranca'
@@ -412,6 +413,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   let tela
   if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
   else if (rota === 'criar-tela') tela = <CriarTela eu={eu} />
+  // Minhas anotações (dono 27/12): só da pessoa; na tela grande abre com a senha, no celular direto
+  else if (rota === 'anotacoes') tela = <Anotacoes eu={eu} />
   else if (rota === 'arquivo-telas') tela = <ArquivoTelas eu={eu} />
   else if (rota === 'ranking') tela = <RankingMes eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
   else if (rota === 'historico') tela = <HistoricoTrimestre eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />

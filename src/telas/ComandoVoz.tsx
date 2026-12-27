@@ -418,6 +418,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     }
     if (j.pergunta) { responde({ texto: j.pergunta }, j.pergunta); return }
     setFicha(fichaDeCriar(j, age))
+    if (j.formato === 'anotacao') { responde({ texto: entendeu?.antes ?? 'Vou guardar assim:', montou: true }, `preparei a anotação "${j.descricao || j.titulo}" para a pessoa guardar`); return }
     responde({ texto: entendeu?.antes ?? 'Montei para você conferir:', montou: true }, `montei ${j.formato} "${j.titulo}", prazo ${quando(j.prazo)}, para ${possiveis.filter((m) => j.pessoas.includes(m.id)).map((m) => m.nome).join(', ') || 'ninguém ainda'}. ${j.descricao}`)
   }
   /** Apagar o que escreveu (dono 27/12 12h02). O pedido que ficou no ar vai junto; o que já foi enviado não muda. */

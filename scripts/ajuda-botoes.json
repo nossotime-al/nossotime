@@ -1432,5 +1432,14 @@
   "Desistir do pedido": "isento:não é botão principal",
   "Passar para Passar Pedir a": "isento:não é botão principal",
   "Manter": "isento:não é botão principal"
+ },
+ "src/telas/Anotacoes.tsx": {
+  "Salvar": "isento:salva a anotação que está sendo mudada",
+  "Cancelar": "isento:cancelar",
+  "ditada ao Timi · mudada": "isento:item de lista; abre as opções da anotação",
+  "Tirar do topo Fixar": "isento:opção de uma fileira da anotação aberta",
+  "Mudar": "isento:opção de uma fileira da anotação aberta",
+  "Virar lembrete": "isento:opção de uma fileira da anotação aberta",
+  "Apagar": "isento:opção de uma fileira; pede a senha"
  }
 }

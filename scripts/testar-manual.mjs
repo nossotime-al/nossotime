@@ -27,7 +27,7 @@ export function conferirManual({ conversa, doManual, MANUAL }) {
  * ensinado que nascer ou mudar de nome tem que ter resposta no Timi: explique em src/lib/agente/manual.ts e, se for tela nova, ponha a rota aqui.
  */
 const ROTAS = {
-  adm: 'o ADM', ajustes: 'as configurações', antessala: 'a antessala', apresentacoes: 'as apresentações salvas', avisos: 'os avisos', caixa: 'as demandas', campo: 'o Time em Campo', chat: 'o chat', cobrancas: 'minhas cobranças', dados: 'dados públicos', historico: 'o histórico', item: 'o comando', novo: 'o comando',
+  adm: 'o ADM', ajustes: 'as configurações', anotacoes: 'minhas anotações', antessala: 'a antessala', apresentacoes: 'as apresentações salvas', avisos: 'os avisos', caixa: 'as demandas', campo: 'o Time em Campo', chat: 'o chat', cobrancas: 'minhas cobranças', dados: 'dados públicos', historico: 'o histórico', item: 'o comando', novo: 'o comando',
   painel: 'o painel', painel2: 'as páginas do painel', pentefino: 'o pente-fino', plano: 'a central', prefeitura: 'as secretarias', ranking: 'o ranking', 'relatorio-semanal': 'o relatório', reuniao: 'a reunião', reunioes: 'a reunião', sala: 'a sala de comando', telao: 'o telão', 'tela-chefe': 'as telas de chefe', video: 'a videoconferência',
   // endereços internos, sem botão para a pessoa
   'arquivo-telas': '', complementos: '', 'criar-tela': '', fora: '', premium: '',
