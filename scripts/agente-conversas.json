@@ -1266,6 +1266,211 @@
   ],
   "bota lembrete de reunião às 15h": [
    "Lembrete | Novo lembrete | titulo=Reunião, às 15:00; dia=2026-12-26; nivel=normal"
+  ],
+  "Carlos precisa tampa os buraco da ladeira ate quinta": [
+   "Comando | Novo comando | titulo=Tampar os buraco da ladeira; pessoas=carlos; responsavel=carlos; prazo=2026-12-31T18:00; nivel=normal"
+  ],
+  "manda a Rita fazer a conta do gás dessa semana": [
+   "Comando | Novo comando | titulo=Fazer a conta do gás dessa semana; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "quero o Marcos separando os uniformes até dia 6": [
+   "Comando | Novo comando | titulo=Separar os uniformes; pessoas=marcos; responsavel=marcos; prazo=2027-01-06T18:00; nivel=normal"
+  ],
+  "bota aí pra Ana: conferir a geladeira das vacinas todo santo dia": [
+   "Comando | Novo comando | titulo=Conferir a geladeira das vacinas todo santo dia; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "Ana e Marcos, buscar os colchões na segunda às 7h": [
+   "Comando | Novo comando | titulo=Buscar os colchões; pessoas=ana,marcos; responsavel=ana; prazo=2026-12-28T07:00; nivel=normal"
+  ],
+  "solicitar ao Carlos orçamento do muro até 15 de janeiro": [
+   "Comando | Novo comando | titulo=Orçamento do muro; pessoas=carlos; responsavel=carlos; prazo=2027-01-15T18:00; nivel=normal"
+  ],
+  "gostaria que a Rita enviasse o cardápio das creches": [
+   "Comando | Novo comando | titulo=Enviar o cardápio das creches; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "pro Marcos: trocar a fechadura do depósito, urgente": [
+   "Comando | Novo comando | titulo=Trocar a fechadura do depósito; pessoas=marcos; responsavel=marcos; prazo=2026-12-28T18:00; nivel=urgente"
+  ],
+  "faz um pedido pro Carlos podar a mangueira da escola": [
+   "Comando | Novo comando | titulo=Podar a mangueira da escola; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "preciso da Ana no posto do Jacintinho amanhã 8h": [
+   "Comando | Novo comando | titulo=Estar no posto do Jacintinho; pessoas=ana; responsavel=ana; prazo=2026-12-27T08:00; nivel=normal"
+  ],
+  "Carlos tem q resolver o esgoto da rua 7 hj": [
+   "Comando | Novo comando | titulo=Resolver o esgoto da rua 7; pessoas=carlos; responsavel=carlos; prazo=2026-12-26T18:00; nivel=normal"
+  ],
+  "ve se a Rita consegue o contrato do leite até amanhã": [
+   "Comando | Novo comando | titulo=Conseguir o contrato do leite; pessoas=rita; responsavel=rita; prazo=2026-12-27T18:00; nivel=normal"
+  ],
+  "comando pra Ana e Rita juntas fazerem o inventário até o fim do mês": [
+   "Comando | Novo comando | titulo=Fazer o inventário; pessoas=ana,rita; responsavel=ana; prazo=2026-12-31T18:00; nivel=normal"
+  ],
+  "anota um comando: Marcos vai buscar as chaves no cartório": [
+   "Comando | Novo comando | titulo=Buscar as chaves no cartório; pessoas=marcos; responsavel=marcos; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "fala pra Rita não esquecer de mandar a nota fiscal até quarta": [
+   "Comando | Novo comando | titulo=Mandar a nota fiscal; pessoas=rita; responsavel=rita; prazo=2026-12-30T18:00; nivel=normal"
+  ],
+  "que tal o Carlos limpar o terreno baldio até sábado": [
+   "Comando | Novo comando | titulo=Limpar o terreno baldio; pessoas=carlos; responsavel=carlos; prazo=2027-01-02T18:00; nivel=normal"
+  ],
+  "preciso q alguém veja a lâmpada do corredor": [
+   "Comando | Novo comando | titulo=Ver a lâmpada do corredor; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "cria tarefa pro João Silva lavar os carros sexta": [
+   "Comando | Novo comando | titulo=Lavar os carros; pessoas=joaos; responsavel=joaos; prazo=2027-01-01T18:00; nivel=normal"
+  ],
+  "põe a Ana responsável por organizar o mutirão de vacina dia 9": [
+   "Comando | Novo comando | titulo=Organizar o mutirão de vacina; pessoas=ana; responsavel=ana; prazo=2027-01-09T18:00; nivel=normal"
+  ],
+  "Marcos, urgentíssimo, levar água pro abrigo": [
+   "Comando | Novo comando | titulo=Levar água pro abrigo; pessoas=marcos; responsavel=marcos; prazo=2026-12-28T18:00; nivel=urgente"
+  ],
+  "quero acompanhar a entrega dos kits escolares até março": [
+   "Monitoramento | Novo monitoramento | titulo=Entrega dos kits escolares; prazo=2027-03-31T18:00; nivel=normal"
+  ],
+  "cria um monitoramento pra reforma do ginásio com o Carlos": [
+   "Monitoramento | Novo monitoramento | titulo=Reforma do ginásio; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "monitorar o estoque de insulina com a Ana até 20/02": [
+   "Monitoramento | Novo monitoramento | titulo=Estoque de insulina; pessoas=ana; responsavel=ana; prazo=2027-02-20T18:00; nivel=normal"
+  ],
+  "novo monitoramento: matrículas 2027, responsável Rita, até 10 de fevereiro": [
+   "Monitoramento | Novo monitoramento | titulo=Matrículas 2027; pessoas=rita; responsavel=rita; prazo=2027-02-10T18:00; nivel=normal"
+  ],
+  "acompanhar de perto a compra dos ônibus": [
+   "Monitoramento | Novo monitoramento | titulo=Compra dos ônibus; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "começa um monitoramento sobre evasão escolar": [
+   "Monitoramento | Novo monitoramento | titulo=Evasão escolar; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "abre obra da quadra do Vergel com o Carlos, prazo 30 de abril": [
+   "Obra | Nova obra | titulo=Quadra do Vergel; pessoas=carlos; responsavel=carlos; prazo=2027-04-30T18:00; nivel=normal"
+  ],
+  "nova obra pavimentação da rua das Flores": [
+   "Obra | Nova obra | titulo=Pavimentação da rua das Flores; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "cadastra a obra da ponte com o Carlos até junho": [
+   "Obra | Nova obra | titulo=Ponte; pessoas=carlos; responsavel=carlos; prazo=2027-06-30T18:00; nivel=normal"
+  ],
+  "quero registrar uma obra no mercado velho": [
+   "Obra | Nova obra | titulo=Obra no mercado velho; prazo=2026-12-28T18:00; nivel=normal; local=Mercado velho"
+  ],
+  "marca reunião com a Ana hj 16h30": [
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-26T16:30"
+  ],
+  "reuniao c/ Rita e Marcos amanha 9 e meia": [
+   "Reunião | Nova reunião | titulo=Reunião com Rita e Marcos; pessoas=rita,marcos; prazo=2026-12-27T09:30"
+  ],
+  "preciso sentar com o Carlos segunda às 15h pra ver o cronograma": [
+   "Reunião | Nova reunião | titulo=Cronograma; pessoas=carlos; prazo=2026-12-28T15:00"
+  ],
+  "agenda aí uma reunião de 1 hora com a Rita quarta 14h": [
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-30T14:00"
+  ],
+  "marca reuniao no teams com o Marcos quinta as 10": [
+   "Reunião | Nova reunião | titulo=Reunião com Marcos; pessoas=marcos; prazo=2026-12-31T10:00; local=Teams"
+  ],
+  "bora fazer uma reunião com o Carlos amanhã 11h no meu gabinete": [
+   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2026-12-27T11:00; local=Gabinete"
+  ],
+  "reunião extraordinária com todos hoje às 18h": [
+   "Reunião | Nova reunião | titulo=Reunião da equipe; pessoas=ana,carlos,marcos,rita,joaos,joaop; prazo=2026-12-26T18:00"
+  ],
+  "convoca a Ana e a Rita pra reunião dia 8 às 9h, assunto volta às aulas": [
+   "Reunião | Nova reunião | titulo=Volta às aulas; pessoas=ana,rita; prazo=2027-01-08T09:00"
+  ],
+  "marca com a Rita pra terça de tarde": [
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-29T15:00"
+  ],
+  "encontro com Ana Souza dia 30/12 13h na escola Dom Pedro": [
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-30T13:00; local=Escola Dom Pedro"
+  ],
+  "me lembra q tenho dentista dia 11 às 15h": [
+   "Lembrete | Novo lembrete | titulo=Tenho dentista, às 15:00; dia=2027-01-11; nivel=normal"
+  ],
+  "lembrete pagar iptu dia 10": [
+   "Lembrete | Novo lembrete | titulo=Pagar iptu; dia=2027-01-10; nivel=normal"
+  ],
+  "n deixa eu esquecer do aniversário da Rita dia 22": [
+   "Lembrete | Novo lembrete | titulo=Aniversário da Rita; dia=2027-01-22; nivel=normal"
+  ],
+  "anota pra mim: comprar ração na sexta": [
+   "Lembrete | Novo lembrete | titulo=Comprar ração; dia=2027-01-01; nivel=normal"
+  ],
+  "me avisa amanhã de levar o guarda-chuva": [
+   "Lembrete | Novo lembrete | titulo=Levar o guarda-chuva; dia=2026-12-27; nivel=normal"
+  ],
+  "criar lembrete urgente renovar o seguro até dia 28": [
+   "Lembrete | Novo lembrete | titulo=Renovar o seguro; dia=2026-12-28; nivel=urgente"
+  ],
+  "lembrar a tarde de ligar pro contador": [
+   "Lembrete | Novo lembrete | titulo=Ligar pro contador, às 15:00; dia=2026-12-26; nivel=normal"
+  ],
+  "põe um lembrete pra segunda: ver as férias da equipe": [
+   "Lembrete | Novo lembrete | titulo=Ver as férias da equipe; dia=2026-12-28; nivel=normal"
+  ],
+  "quero ser lembrado de tomar a vacina dia 13": [
+   "Lembrete | Novo lembrete | titulo=Tomar a vacina; dia=2027-01-13; nivel=normal"
+  ],
+  "lembrete para mim revisar o discurso amanhã": [
+   "Lembrete | Novo lembrete | titulo=Revisar o discurso; dia=2026-12-27; nivel=normal"
+  ],
+  "cria um comando|Rita|comprar talheres|dia 7 às 10h": [
+   "Para quem é o comando, o que precisa ser",
+   "O que Rita precisa fazer, e até quando?",
+   "Comando | Novo comando | titulo=Comprar talheres; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Comprar talheres; pessoas=rita; responsavel=rita; prazo=2027-01-07T10:00; nivel=normal"
+  ],
+  "marca reunião|com Carlos e Marcos|quinta às 9|sobre o almoxarifado": [
+   "Para que dia e hora, e com quem?",
+   "Para que dia e hora?",
+   "Reunião | Nova reunião | titulo=Reunião com Carlos e Marcos; pessoas=carlos,marcos; prazo=2026-12-31T09:00",
+   "Reunião | Nova reunião | titulo=Almoxarifado; pessoas=carlos,marcos; prazo=2026-12-31T09:00"
+  ],
+  "novo monitoramento|merenda do ano|com a Rita|até novembro": [
+   "Para quem é o monitoramento, o que preci",
+   "Monitoramento | Novo monitoramento | titulo=Merenda do ano; prazo=2026-12-28T18:00; nivel=normal",
+   "Monitoramento | Novo monitoramento | titulo=Merenda do ano; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal",
+   "Monitoramento | Novo monitoramento | titulo=Merenda do ano; pessoas=rita; responsavel=rita; prazo=2027-11-30T18:00; nivel=normal"
+  ],
+  "nova obra|cobertura da quadra|Carlos|na escola Pompeu|31/03": [
+   "Para quem é a obra, o que precisa ser fe",
+   "Obra | Nova obra | titulo=Cobertura da quadra; prazo=2026-12-28T18:00; nivel=normal",
+   "Obra | Nova obra | titulo=Cobertura da quadra; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal",
+   "Obra | Nova obra | titulo=Cobertura da quadra; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal; local=Escola Pompeu",
+   "Obra | Nova obra | titulo=Cobertura da quadra; pessoas=carlos; responsavel=carlos; prazo=2027-03-31T18:00; nivel=normal; local=Escola Pompeu"
+  ],
+  "lembrete|comprar bolo|dia 22|muda pra dia 21": [
+   "Lembrar de quê, e em que dia?",
+   "Lembrete | Novo lembrete | titulo=Comprar bolo; dia=2026-12-26; nivel=normal",
+   "Lembrete | Novo lembrete | titulo=Comprar bolo; dia=2027-01-22; nivel=normal",
+   "Lembrete | Novo lembrete | titulo=Comprar bolo; dia=2027-01-21; nivel=normal"
+  ],
+  "Marcos, contar as cadeiras até sexta|não, segunda|e bota urgente": [
+   "Comando | Novo comando | titulo=Contar as cadeiras; pessoas=marcos; responsavel=marcos; prazo=2027-01-01T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Contar as cadeiras; pessoas=marcos; responsavel=marcos; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Contar as cadeiras; pessoas=marcos; responsavel=marcos; prazo=2026-12-28T18:00; nivel=urgente"
+  ],
+  "marca reunião com a Ana amanhã às 10h|cancela|marca com a Rita então amanhã às 10h": [
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T10:00",
+   "Tudo bem.",
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-27T10:00"
+  ],
+  "Carlos, pintar a faixa|o assunto é pintar a faixa de pedestre|até dia 4 ao meio dia": [
+   "Comando | Novo comando | titulo=Pintar a faixa; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Pintar a faixa de pedestre; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Pintar a faixa de pedestre; pessoas=carlos; responsavel=carlos; prazo=2027-01-04T12:00; nivel=normal"
+  ],
+  "me lembra de comprar café|não, comprar açúcar": [
+   "Lembrete | Novo lembrete | titulo=Comprar café; dia=2026-12-26; nivel=normal",
+   "Lembrete | Novo lembrete | titulo=Comprar açúcar; dia=2026-12-26; nivel=normal"
+  ],
+  "quero um comando pra Ana|visitar a família da rua B|amanhã": [
+   "O que Ana precisa fazer, e até quando?",
+   "Comando | Novo comando | titulo=Visitar a família da rua B; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Visitar a família da rua B; pessoas=ana; responsavel=ana; prazo=2026-12-27T18:00; nivel=normal"
   ]
  },
  "servidor": {

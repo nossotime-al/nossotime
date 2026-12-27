@@ -30,7 +30,7 @@ const lista = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).jo
 /** Tira do começo, olhando sem acento. */
 const semComeco = (t: string, re: RegExp) => { const m = re.exec(base(t)); return m && m.index === 0 ? t.slice(m[0].length) : t }
 const EDUCADO = /^\s*(?:(?:oi|ola|ei|opa|timi|bom dia|boa tarde|boa noite|por favor|por gentileza|entao|ai|agora|tambem|tudo bem|tudo bom)\b[\s,.!:?]*)+/
-const QUERO = /^\s*(?:eu )?(?:quero|queria|gostaria de|preciso(?: de)?|vamos|pode|poderia|consegue|da para|tem como|voce pode|voce consegue)(?: que voce)?\s+(?!que\b)/
+const QUERO = /^\s*(?:eu )?(?:quero|queria|gostaria de|preciso(?: de)?|vamos|bora|vamo|pode|poderia|consegue|da para|tem como|voce pode|voce consegue)(?: que voce)?\s+(?!que\b)/
 const VERBO_FORTE = 'cobr(?:a|e|ar)|marc(?:a|ar)|marque|agend(?:a|ar|e)|mand(?:a|e|ar)|cri(?:a|e|ar)|pec?(?:a)|pede|pedir|avis(?:a|e|ar)|cancel(?:a|e|ar)|conclu(?:i|a|ir)|apag(?:a|ar)|remarc(?:a|ar)|lembr(?:a|e)'
 
 /* ------------------------------------------------------------------ Entrada */
@@ -268,6 +268,8 @@ export function ajustarFicha(dito: string, campos: Campo[], v: Record<string, st
   if (tx) { const c = campo(/assunto|titulo|nome/.test(tx[1]) ? 'titulo' : /local|lugar/.test(tx[1]) ? 'local' : 'texto'); if (!c) return null; novo[c.k] = maiuscula(arruma(t.slice(tx[0].length))); disse.push(c.k === 'local' ? 'o local' : c.k === 'titulo' ? 'o assunto' : 'o texto'); return pronto() }
   // "diz que preciso disso hoje": é o texto da mensagem que está na tela
   const fa = /^(?:e )?(?:diz|diga|fal[ae]|escrev[ae]|avisa|coloca|bota|poe)(?: (?:para|pra) (?:ele|ela|eles))? que\s+(?=\S)/.exec(b), ft = campo('texto'); if (fa && ft) { novo.texto = maiuscula(arruma(t.slice(fa[0].length))); disse.push('o texto'); return pronto() }
+  // "sobre o almoxarifado", na reunião aberta; "não, comprar açúcar", no lembrete ou no comando
+  const nv = campo('titulo') && (/^(?:e |vai ser |e )?(?:sobre|para falar (?:d[eoa]s?|sobre)|para tratar (?:d[eoa]s?|sobre))\s+(?=\S)/.exec(b) ?? /^(?:nao|na verdade|errei|alias)[, ]+(?:(?:e|eh|era) )?(?=[a-z]{2,}(?:ar|er|ir)\b)/.exec(b)); if (nv && !lerData(t, agora).temDia && !new RegExp(`^${MUDAR}\\b`).test(b.slice(nv[0].length))) { novo.titulo = maiuscula(arruma(t.slice(nv[0].length)).replace(/^(?:os|as|o|a)\s+/i, '')); disse.push('o assunto'); return pronto() }
   // "em 2 horas", "mais 3 dias": empurra a data que está no formulário
   const em = /^(?:em |por |mais |para mais |da mais )+(\d{1,2}|uma?) (hora|dia|semana)s?[.!]?$/.exec(b), dt = campos.find((c) => c.tipo === 'data'); if (em && dt && doCampo(v[dt.k]) > 0) { novo[dt.k] = paraCampo(doCampo(v[dt.k]) + (/^um/.test(em[1]) ? 1 : Number(em[1])) * { hora: 3600e3, dia: 864e5, semana: 7 * 864e5 }[em[2] as 'hora']); disse.push(/prazo/i.test(dt.nome) ? 'o prazo' : 'a data'); return pronto() }
   if (campo('nivel') && /^(?:tir|remov|sem|nao e)\w* (?:a |mais )?urgen(?:cia|te)[.!]?$/.test(b)) { novo.nivel = 'normal'; disse.push('a urgência'); return pronto() }
