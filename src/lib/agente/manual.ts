@@ -10,14 +10,14 @@ import { base } from './ler'
  */
 export type Funcao = { /** como a pessoa chama: vai nas perguntas do teste */ nome: string; grupo: string; se: RegExp; texto: string; /** só chefes e gabinetes têm */ so?: 'chefe' }
 /** "Como peço mais prazo?", "como marco férias?": o passo a passo está em comoFazer.ts e responde melhor. Aqui só o que é. */
-const TEM_PASSOS = /^(?:pedir mais prazo|férias|obras|relatório|cores do app|instalar o app|lixeira)$/
+const TEM_PASSOS = /^(?:nova reunião|pedir mais prazo|férias|obras|relatório|cores do app|instalar o app|lixeira)$/
 const f = (grupo: string, nome: string, se: RegExp, texto: string, so?: 'chefe'): Funcao => ({ grupo, nome, se, texto, so })
 const PC = ' Fica na tela do computador.'
 
 /** A ordem importa: o nome mais comprido vem antes do mais curto. */
 export const MANUAL: Funcao[] = [
   // comando, tarefa e monitoramento
-  f('Comandos', 'comando que se repete', /(?:comandos?|tarefas?) (?:que (?:se )?repet\w+(?: tod[ao] (?:semana|mes))?|repetid\w+|semana(?:l|is)|mensa(?:l|is)|recorrentes?|automatic\w+)|\brepet(?:ir|icao|icoes|o|e)\b(?: (?:o |a |um |uma )?(?:comando|tarefa))?|toda semana|todo mes/, 'Um comando pode voltar sozinho toda semana ou todo mês. No formulário, embaixo do prazo, toque em Repetir, escolha e toque em Pronto. Se quiser, diga até quando.'),
+  f('Comandos', 'comando que se repete', /(?:comandos?|tarefas?) (?:que (?:se )?repet\w+(?: tod[ao] (?:semana|mes))?|repetid\w+|semana(?:l|is)|mensa(?:l|is)|recorrentes?|automatic\w+)|\brepet(?:ir|icao|icoes|o|e)\b(?: (?:o |a |um |uma )?(?:comando|tarefa))?|toda semana|todo mes/, 'Ainda não dá para criar comando que volta sozinho toda semana ou todo mês. Para ganhar tempo, preencha o formulário e toque em Salvar como modelo: na próxima vez ele já vem preenchido.'),
   f('Comandos', 'modelo de comando', /modelos? (?:de |do )?(?:comandos?|tarefas?)|(?:salv\w+|guard\w+) (?:como |um )?modelo|modelos? pront\w+/, 'Guarda um pedido que você faz sempre. No formulário, preencha e toque em Salvar como modelo. Na próxima vez, toque no modelo e ele já vem preenchido. Você muda o que quiser antes de enviar.'),
   f('Comandos', 'etapas', /\b(?:etapas?|fases?)\b(?: d[oe] (?:um )?(?:monitoramento|projeto|obra))?/, 'As partes de um monitoramento ou de uma obra. Cada etapa tem quem cuida e um prazo. Quem recebe conclui com uma foto ou uma frase, e o chefe vê o que andou.'),
   f('Comandos', 'pedir mais prazo', /(?:pedidos? de )?mais prazo|prorrog\w+|adia(?:r|mento)(?: (?:d?o )?prazo)?/, 'Quem recebeu abre o comando, toca em Pedir mais prazo, escolhe a nova data e conta o motivo. Quem mandou aprova ou nega. Tudo fica no histórico.'),
@@ -34,7 +34,8 @@ export const MANUAL: Funcao[] = [
   f('Demandas', 'busca', /\b(?:busca|filtros?|filtrar)\b(?: (?:d[aeo]s?|n[ao]s?) (?:demandas|comandos?))?/, 'Em Demandas, toque em Mais. Ali ficam a busca e a escolha: abertos, atrasados, urgentes e fechados. Ou me pergunte pelo nome.'),
   f('Demandas', 'meus lembretes', /meus lembretes/, 'A lista das suas anotações, abertas e resolvidas. Só você vê. Fica em Demandas, Mais, Meus lembretes.'),
   // reuniões
-  f('Reuniões', 'mostrar a tela', /\b(?:mostr\w+|compartilh\w+|divid\w+|espelh\w+) (?:a |minha )*tela\b/, 'Na videoconferência, toque em Mais e em Mostrar a tela. Funciona no computador. Todos na sala veem até você parar de mostrar.'),
+  f('Reuniões', 'mostrar a tela', /\b(?:mostr\w+|compartilh\w+|divid\w+|espelh\w+) (?:a |minha )*tela\b(?! (?:a?o|para o) suporte)/, 'Na videoconferência, toque em Mais e em Mostrar a tela. Funciona no computador. Todos na sala veem até você parar de mostrar.'),
+  f('Reuniões', 'nova reunião', /\bnova reuniao\b/, 'Em Reuniões, toque em + Nova reunião. Ponha o assunto, o dia, a hora, quem participa e se é presencial, online ou os dois. Ou me diga tudo numa frase e eu preparo.'),
   f('Reuniões', 'pauta', /\bpautas?\b/, 'Os assuntos da reunião. Você escreve ao marcar, e todos os convidados veem antes. Na videoconferência, a pauta também abre dentro da sala.'),
   f('Reuniões', 'quem faz a ata', /quem (?:faz|fez|escreve|preenche) a ata|ata por outr\w+/, 'Quem marca a reunião pode escolher outra pessoa para fazer a ata. Ela fala ou escreve, põe fotos, confere e envia. Quem chamou recebe a ata pronta.'),
   f('Reuniões', 'ata', /\batas?\b(?: d[ae] reuniao)?/, 'Guarda o que foi decidido na reunião. Abra a reunião, escreva ou fale a ata e toque em Salvar ata. Uma decisão pode virar comando ali mesmo.'),
@@ -93,6 +94,8 @@ export const MANUAL: Funcao[] = [
   f('Telas', 'avisos para todos', /\bavisos?\b(?: (?:fixados?|para todos))?/, AJUDA.avisos + ' No menu do alto, abra Avisos e toque em Novo aviso. Só quem tem permissão envia.'),
   f('Telas', 'sino', /\bsino\b|\bnotificac(?:ao|oes)\b/, AJUDA.sino + ' Toque em um aviso para abrir. Para receber no celular com o app fechado, ligue em Configurações, Notificações.'),
   f('Telas', 'relatório', /\brelatorios?\b|\bplanilha\b|\bexcel\b/, AJUDA.relatorio + ' Dá para salvar em PDF, baixar em planilha ou mandar o resumo pelo WhatsApp. Em Demandas: Mais, Gerar relatório.'),
+  f('Telas', 'mostrar esta tela ao suporte', /mostr\w+ (?:est[ae] |a |minha )*tela (?:a?o|para o) suporte/, 'Tira uma foto da tela em que você está e manda só para o suporte. Serve para mostrar um problema. Fica no menu do alto.'),
+  f('Telas', 'Conhecer o app', /\bconhecer o app\b|(?:visita|apresentacao) d[oe] app/, 'Repete a visita do primeiro uso: o que é cada coisa e onde fica cada botão. Fica no menu do alto.'),
   f('Telas', 'suporte', /\bsuporte\b/, 'Uma conversa com o Time ADM, que cuida do app. No menu do alto, toque em Suporte e escreva. Também dá para ligar.'),
   f('Telas', 'print da tela', /\bprints?\b|foto da tela|captura/, 'Print não é permitido, para proteger as informações. Se quiser mostrar um problema, abra o menu do alto e toque em Mostrar esta tela ao suporte. Só o suporte vê.'),
   f('Telas', 'botão de ajuda', /ponto de interrogacao|botao de ajuda/, 'Ficou em dúvida em um botão? Toque no "?" ao lado dele e leia o que ele faz.'),

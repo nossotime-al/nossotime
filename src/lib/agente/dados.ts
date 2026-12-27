@@ -26,20 +26,27 @@ export type PenteLido = {
   curva?: { itens: { nome: string; orgao: string; valor: number; nivel: string; explica: string }[] } | null; filtro?: { absurdos: { titulo: string; orgao: string; valor?: number; detalhe: string; nivel?: string }[] }
 }
 
-const PENTE = /\bpente ?-?fino\b|\bgastos? absurdos?\b|\babsurdos\b|\bfora da curva\b|\bindicios?\b|\b(?:contratos?|compras?|gastos?|pagamentos?|empresas?|fornecedor(?:es)?) (?:mais )?(?:suspeit|grave|estranh|irregular|errad|com alerta|de olho|com problema)/
+const PENTE = /\bpente ?-?fino\b|\bgastos? absurdos?\b|\babsurdos\b|\bfora da curva\b|\bindicios?\b|\bsem licitac(?:ao|oes)\b|\b(?:contratos?|compras?|gastos?|pagamentos?|empresas?|fornecedor(?:es)?) (?:mais )?(?:suspeit|grave|estranh|irregular|errad|com alerta|de olho|com problema)/
 const METAS = /\bmetas?\b/, DADOS = /\b(?:dados? publicos?|dados d[aoe]s?|indicador(?:es)?|numeros d[aoe]s?|estatisticas?)\b/
 const PERGUNTA = /^(?:e |me |timi |entao )*(?:quant[oa]s?|quais|qual|que|quem|onde|quando|cade|como|tem|temos|ha|houve|existe|mostr\w*|list\w*|ver|vejo|diz|diga|dizer|fal[ae]|cont[ae]|o que|oque|sera que|resumo|resuma|a quantas|atualiz\w*|explic\w*|quero (?:ver|saber)|queria (?:ver|saber)|preciso (?:ver|saber)|sabe|analis\w*|(?:me )?(?:da|de) (?:um |o |os |a |as )?(?:resumo|dados|numeros?|situacao|panorama))\b|\?\s*$/
 /** Conversa sobre o próprio trabalho no app: comando, reunião, equipe. Não é dado público. */
-const DO_APP = /\b(?:comandos?|tarefas?|demandas?|reunia\w*|reunioes|lembretes?|cobr\w+|prazos?|pendencias?|ciencia|online|ferias|chat|mensagens?|conversas?|avisos?|comigo|equipe|agenda|formulario|configurac\w*|senha|perfil|botao|monitoramentos?|criar|cria|marcar|mandar|enviar|convid\w+|participantes?|atas?)\b/
+const DO_APP = /\b(?:comandos?|tarefas?|demandas?|reunia\w*|reunioes|lembretes?|cobr\w+|prazos?|pendencias?|ciencia|online|ferias|chat|mensagens?|conversas?|avisos?|comigo|equipe|agenda|formulario|configurac\w*|senha|perfil|botao|monitoramentos?|vence[mr]?|vencendo|recebi|mandei|conclui|resolvi|concluid[oa]s?|criar|cria|marcar|mandar|enviar|convid\w+|participantes?|atas?)\b/
 const COMO_USA = /^(?:o que (?:e|sao|significa|quer dizer)|para que serve|pra que serve|como (?:funciona|uso|usar|abro|abrir|entro|entrar|vejo|ver|acesso|crio|criar|faco|fazer))\b/
+/** "O que tem atrasado pra mim?" (dono 27/12 12h46: respondeu com o tratamento de câncer que começou atrasado). Sem dizer de que dado fala, atraso,
+ *  pendência e urgência são os da pessoa. "Que eu mandei" e "eu devo" também. */
+const DO_TRABALHO = /^(?:atras\w*|venc\w*|pendent\w*|urgent\w*|parad\w*|aberto|abertos|aberta|abertas|novo|novos|nova|novas|novidades?|resolv\w*|faz\w*|fez|fiz|fizeram|devo|devendo|falta|faltam|faltando|tras|esperando|espera|chegou|conclu\w*|termin\w*|entreg\w*|mand\w*|receb\w*|obras?|projetos?|importantes?|prioridades?|primeiro|dias?|nao|servico|trabalho|sobrou|restou|estou|minhas|meus|deix\w*|perd\w*|esquec\w*|ficou)$/
+const PESSOAL = /\b(?:eu (?:devo|mandei|pedi|fiz|esqueci|perdi)|(?:que|ja) mandei|me (?:mandaram|pediram|enviaram|cobraram|passaram))\b/
+const doMeuTrabalho = (b: string) => PESSOAL.test(b) || !uteis(b).filter((w) => !DO_TRABALHO.test(w)).length && palavras(b).some((w) => DO_TRABALHO.test(w))
 /** Palavras da pergunta que não dizem qual é o dado. */
 const VAZIAS = new Set(('a o as os e de da do das dos em no na nos nas um uma uns umas para pra pro por com sem que qual quais quanto quanta quantos quantas quem onde quando como cade esta ta estao tao foi foram sao ser e era tem temos ha houve existe '
   + 'me mim eu nos nosso nossa nossos nossas meu minha seu sua mostra mostre mostrar mostrai lista liste listar ver vejo diz diga dizer fala fale falar conta conte contar saber quero queria preciso sabe sobre hoje agora atual atuais atualmente atualizado atualizada atualizados '
   + 'dados dado publicos publico publica numeros numero indicador indicadores estatistica estatisticas situacao resumo resuma panorama tudo todos todas toda todo geral valor total cidade municipio estado prefeitura governo maceio alagoas al ai la aqui isso esse essa este ano mes semana dia timi '
   + 'oi ola bom boa tarde noite favor anda andam vai vao andando indo ficou ficaram fica ficam subiu subiram caiu cairam aumentou aumentaram diminuiu diminuiram melhorou melhoraram piorou pioraram mudou mudaram mais menos muito muita bem mal ruim ruins melhor pior piores melhores ja ainda ultimo ultima ultimos ultimas taxa indice casos caso gente pessoas '
-  + 'explica explique explicar analisa analise da de dar ate so se ou ao aos pelo pela entao tambem quantas tenho recebemos recebeu gastou gastamos gasta gastando gastos gasto gastar temos pagou pagamos feito feita recebe recebem recebeu chega chegam chegou chegaram veio vieram achou acharam encontrou apontou algo alguma algum coisa nada meta metas esteve mostrou nivel quadro').split(' '))
+  + 'explica explique explicar analisa analise da de dar ate so se ou ao aos pelo pela entao tambem quantas tenho recebemos recebeu gastou gastamos gasta gastando gastos gasto gastar temos pagou pagamos feito feita recebe recebem recebeu chega chegam chegou chegaram veio vieram achou acharam encontrou apontou algo alguma algum coisa nada meta metas esteve mostrou nivel quadro tivemos teve tiveram houveram aconteceu aconteceram usam vivem moram passam leva estamos nota').split(' '))
 const raiz = (w: string) => { const x = w.replace(/(?:oes|aes|ao)$/, 'a').replace(/ais$/, 'al').replace(/eis$/, 'el').replace(/ns$/, 'm').replace(/([rz])es$/, '$1').replace(/s$/, ''); return x.length > 3 ? x : w }
-const limpa = (t: string) => base(t).replace(/[^a-z0-9%]+/g, ' ').trim()
+/** "O prefeito quer saber da dengue, o que eu digo?" é a pergunta da dengue. */
+const RECADO = /^(?:(?:o|a) )?(?:prefeit|governador|secretari|chefe|vice)\w* (?:quer|pediu|perguntou|precisa|vai perguntar)(?: para| pra)?(?: saber| ver)?(?: sobre| como esta)? | (?:o )?que (?:eu )?(?:digo|falo|respondo)$/g
+const limpa = (t: string) => base(t).replace(/[^a-z0-9%]+/g, ' ').trim().replace(RECADO, ' ').trim()
 const palavras = (t: string) => limpa(t).split(' ').filter(Boolean)
 const uteis = (t: string) => palavras(t).filter((w) => !VAZIAS.has(w) && w.length > 1 && !/^\d+$/.test(w))
 /** O jeito de falar de quem pergunta → as palavras que os dados usam. */
@@ -50,11 +57,12 @@ const IGUAIS: Record<string, string> = {
   pobreza: 'pobreza cadastro', pobres: 'pobreza', cras: 'cras suas', esgoto: 'esgoto', transito: 'transito', acidente: 'acidentes', onibus: 'frota', carros: 'veiculos', motos: 'motos', chuvas: 'chuva', impostos: 'impostos arrecadacao iptu iss', imposto: 'impostos arrecadacao', iptu: 'arrecadacao iptu', iss: 'arrecadacao iss', icms: 'icms',
   receita: 'receita arrecadacao', receitas: 'receita arrecadacao', arrecadamos: 'arrecadacao', emenda: 'emendas', parlamentar: 'emendas', parlamentares: 'emendas', deputado: 'emendas', deputados: 'emendas', divida: 'divida', dividas: 'divida', turistas: 'turismo', praia: 'praias', remedio: 'remedios estoque', medicamento: 'remedios', medicamentos: 'remedios',
   gravidas: 'natal gestante', gestantes: 'natal gestante', bebes: 'bebes', infantil: 'bebes', fome: 'fome alimentar', moradores: 'populacao', habitantes: 'populacao', casas: 'moradia', habitacao: 'moradia habitacao', presos: 'presos presidios', cadeia: 'presidios', reclamacoes: 'ouvidoria', reclamacao: 'ouvidoria', bolsa: 'bolsa', recursos: 'dinheiro transferencias', verba: 'dinheiro transferencias', verbas: 'dinheiro transferencias', repasse: 'repasses', convenio: 'convenios',
+  repassou: 'repasses', transferiu: 'transferencias', uniao: 'transferencias federais', desmatado: 'desmatamento', desmatou: 'desmatamento', abriram: 'abertas', fecharam: 'fechadas', exportamos: 'exportacoes', importamos: 'importacoes', movimenta: 'pix', produziu: 'producao agropecuaria', agropecuaria: 'producao agro', alfabetizadas: 'alfabetizacao alfabetizada', alfabetizados: 'alfabetizacao alfabetizada', saeb: 'saeb aprendizagem', falta: 'estoque', escolar: 'escolas educacao',
 }
 /** Nome falado → as áreas (o "assunto" de cada página). */
 const AREAS: [RegExp, string][] = [[/^saude(?: publica)?$/, 'Saúde'], [/^(?:educacao|ensino)$/, 'Educação'], [/^(?:assistencia|social|assistencia social)$/, 'Assistência social'], [/^(?:seguranca|violencia|criminalidade|seguranca publica)$/, 'Segurança'], [/^(?:dinheiro|recursos|verbas?|recurso federal|recursos federais)$/, 'Dinheiro que chega'],
   [/^(?:contas|financas|fiscal|orcamento|contas publicas)$/, 'Contas e compras'], [/^(?:obras|infraestrutura|meio ambiente|defesa civil)$/, 'Obras e cidade'], [/^(?:mobilidade|transito|transporte)$/, 'Mobilidade'], [/^(?:habitacao|moradia)$/, 'Habitação'], [/^(?:saneamento|agua esgoto)$/, 'Saneamento'],
-  [/^(?:cultura|esporte|cultura esporte)$/, 'Cultura e esporte'], [/^(?:agricultura|agro|campo)$/, 'Agricultura'], [/^(?:economia|populacao)$/, 'Economia e população']]
+  [/^(?:cultura|esporte|cultura esporte)$/, 'Cultura e esporte'], [/^(?:agricultura|agro|campo)$/, 'Agricultura'], [/^economia$/, 'Economia e população']]
 
 const reais = (v: number) => { const f = (x: number, c: number) => x.toLocaleString('pt-BR', { maximumFractionDigits: c }); return v >= 1e9 ? `R$ ${f(v / 1e9, 2)} bi` : v >= 1e6 ? `R$ ${f(v / 1e6, 1)} mi` : v >= 1e3 ? `R$ ${f(v / 1e3, 0)} mil` : `R$ ${f(Math.round(v), 0)}` }
 const n = (v: number, um: string, varios: string) => `${v.toLocaleString('pt-BR')} ${v === 1 ? um : varios}`
@@ -80,9 +88,9 @@ export function assuntoDe(dito: string, antes?: Assunto): { assunto: Assunto; cl
   if (doManual(dito)) return null
   if (PENTE.test(b) && (pergunta || curta)) return { assunto: 'pente', claro: true, pergunta }
   if (COMO_USA.test(b) || metasComigo(dito)) return null
-  if (METAS.test(b) && (pergunta || curta) && !DO_APP.test(b)) return { assunto: 'metas', claro: true, pergunta }
+  if (METAS.test(b) && (pergunta || curta) && !DO_APP.test(b.replace(/ n?o prazo\b| em dia\b/, ''))) return { assunto: 'metas', claro: true, pergunta }
   if (DADOS.test(b) && (pergunta || curta)) return { assunto: 'dados', claro: true, pergunta }
-  if (DO_APP.test(b)) return null
+  if (DO_APP.test(b) || doMeuTrabalho(b)) return null
   if (antes && qtd <= 7 && /^(?:e |quais|qual|quanto|quem|mais|so )/.test(b)) return { assunto: antes, claro: false, pergunta }
   return (pergunta || curta) && uteis(b).length ? { assunto: 'dados', claro: false, pergunta } : null
 }
@@ -126,8 +134,13 @@ function resumoDosDados(d: DadosLidos): RespostaGestao {
 }
 /** A palavra como a pessoa escreveu, com o acento. */
 const palavraDita = (dito: string, p: string) => dito.split(/[^\p{L}\d]+/u).find((w) => limpa(w) === p) ?? p
+/** O nome falado aparece em várias páginas, mas a pessoa quer esta: "população" não é "população com rede de esgoto". */
+const DONA: [RegExp, string][] = [[/^(?:(?:e|qual|quanto|como|esta|a|o|total|tamanho|da|de) )*populacao(?: (?:da|do|de|em|na|no|aqui|hoje|atual|total|cidade|municipio|estado|maceio|alagoas))*$|\bquant[oa]s (?:habitantes|moradores)\b/, 'ibge'], [/^(?!.*\bemendas?\b).*\bpix\b/, 'pix'],
+  [/^(?!.*\bpublicos?\b).*\bempregos?\b/, 'emprego'], [/^(?!.*\b(?:propostas?|estado|estaduais)\b).*\bconvenios?\b/, 'convenios'], [/^(?!.*\bbairros?\b).*\bmort\w+ (?:n[oa] )?transito\b/, 'transito']]
 /** null = nada bate com a pergunta (e ela não disse "dados públicos"): quem chamou responde de outro jeito. */
 export function responderDados(dito: string, d: DadosLidos, claro: boolean): RespostaGestao | null {
+  const dona = d.fontes.length > 1 && DONA.find(([re]) => re.test(limpa(dito)))?.[1]
+  if (dona && d.leituras[dona]) { const r = responderDados(dito, { ...d, fontes: d.fontes.filter((f) => f.id === dona), leituras: { [dona]: d.leituras[dona] } }, false); if (r) return r }
   // "data sus", "datasus" e "SUS" são a área da Saúde; "mais grave" pede os piores números, mas "casos graves de dengue" é um dado
   const b = limpa(dito).replace(/\b(?:data ?sus|sus)\b/g, 'saude').replace(/\bcad ?unico\b/g, 'cadastro unico').replace(/\b(?:(?:mais|muito|esta|estao|ta|e) )graves?\b/g, 'pior'), ps = [...new Set(uteis(b))]
   const ruins = /\b(?:ruim|ruins|pior|piores|piorou|pioraram|problemas?|preocupa\w*|alertas?|atencao|critic\w+|urgente)\b/.test(b), bons = /\b(?:melhor|melhores|melhorou|melhoraram|bom|bons|positivo)\b/.test(b) && !ruins
@@ -160,7 +173,7 @@ export function responderDados(dito: string, d: DadosLidos, claro: boolean): Res
   const faltou = chave.filter((p) => !top.some((a) => procurar({ ...d, leituras: { [a.q]: a.l } }, [p]).length)), um = top.length === 1 ? top[0].n : null
   const aviso = faltou.length ? `Não achei "${faltou.join(' ')}" nos números; o detalhe fica na página. ` : '', abrir = `dados:${top[0].pagina}`
   if (!um) return mostra({ titulo: maiuscula(d.fontes.find((f) => f.id === top[0].pagina && chave.some((p) => casa(palavras(f.nome), p)))?.nome ?? chave.map((p) => palavraDita(dito, p)).join(' ')), linhas: top.map(linhaDe), rodape: aviso + fontesDe(top) }, abrir)
-  const x = linhaDe(top[0]), prev = um.prev?.mostra && um.prev.quando ? `No ritmo de hoje, ${um.prev.mostra} em ${um.prev.quando}` : '', comp = um.compara ? `${um.compara.forte}${um.compara.resto}` : ''
+  const x = linhaDe(top[0]), prev = um.prev?.mostra && um.prev.quando ? `No ritmo de hoje, ${um.prev.mostra} em ${um.prev.quando.replace(/^em /, '')}` : '', comp = um.compara ? `${um.compara.forte}${um.compara.resto}` : ''
   return mostra({ grande: x.valor, titulo: x.nome, apoio: [x.detalhe, comp, prev].filter(Boolean).map((t) => ponto(maiuscula(t))).join(' '), linhas: [], rodape: aviso + fontesDe(top) }, abrir)
 }
 

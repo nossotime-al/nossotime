@@ -1596,6 +1596,45 @@
   ],
   "fazer urgente o plano de contenção da encosta": [
    "Comando | Novo comando | titulo=Fazer o plano de contenção da encosta; prazo=2026-12-28T18:00; nivel=urgente"
+  ],
+  "O que tem atrasado pra mim ?": [
+   "Nada atrasado com você."
+  ],
+  "o que chegou pra mim": [
+   "Com você: 2 em aberto. [oficio,frota]"
+  ],
+  "o que chegou hoje": [
+   "Hoje: nada novo nos seus comandos."
+  ],
+  "o que foi concluído hoje": [
+   "Hoje: nada concluído."
+  ],
+  "quem não fez": [
+   "Carlos Lima: 1 atrasado [mutirao,telhado]"
+  ],
+  "quem não entregou": [
+   "Carlos Lima: 1 atrasado [mutirao,telhado]"
+  ],
+  "o que mandei e não fizeram": [
+   "Você mandou 2 que estão atrasados. [mutirao,telhado]"
+  ],
+  "o que está vencendo": [
+   "1 vence na semana com você. [oficio]"
+  ],
+  "o que eu devo": [
+   "Com você: 2 em aberto. [oficio,frota]"
+  ],
+  "tem algo pra eu resolver": [
+   "Com você: 2 em aberto. [oficio,frota]"
+  ],
+  "o que ficou pra trás": [
+   "2 atrasados que você mandou. [mutirao,telhado]"
+  ],
+  "o que mandei": [
+   "Você mandou 4 que estão em aberto. [mutirao,telhado,vacina,creche]"
+  ],
+  "o mais antigo": [
+   "Mutirão de limpeza [mutirao]"
   ]
  },
  "servidor": {
