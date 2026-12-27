@@ -544,7 +544,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('só quem recebeu pede; só quem gerencia decide', /podePedirEtapas = aberto && souPart && !podeGerir && i\.formato === 'simples'/.test(tela) && /podeDecidir=\{podeGerir\} souQuemPediu=\{i\.pedido_etapas/.test(tela))
   ver('negar pede motivo e o prazo não muda', /!aprovar && t\.length < 5\) throw new Error\('Escreva o motivo para negar\.'\)\s*const n = lerPedidas/.test(dados) && !/mud\.prazo/.test(dados))
   ver('quem mandou é avisado do pedido e de cada etapa; quem pediu, da resposta', /`Pedido de etapas: /.test(dados) && /'Etapa concluída'/.test(dados) && /'Etapas aprovadas'/.test(dados))
-  ver('quem recebeu só fecha com todas feitas, na tela, na gravação e no Timi', /!soChefe && !faltamEtapas &&/.test(tela) && /if \(faltam && !chefe && item\.criador !== eu\.id\) throw/.test(dados) && /podeGerir \|\| !etapasQueFaltam\(i\)/.test(timi))
+  ver('quem recebeu só fecha com todas feitas, na tela, na gravação e no Timi', /const principal = [^\n]*souPart \|\| souCriador\) && !faltamEtapas\b/.test(tela) && /if \(faltam && !chefe && item\.criador !== eu\.id\) throw/.test(dados) && /podeGerir \|\| !etapasQueFaltam\(i\)/.test(timi))
   // dono 27/12 13h14: "Tem que ter as duas opções, tela padrão e timi para tudo"; "o timi é o assessor e avisa tudo"
   const at = ler('src/lib/acoesTimi.ts'), rt = ler('src/lib/agente/regras.ts')
   ver('no Timi ninguém aprova sem ver a lista (a ação sem campo faz na hora)', /aprovar_etapas: \{[^\n]*campos: \(a\) => \[texto\('Recado'/.test(at) && /const pedidas = /.test(at) && /\.tm-falta \{[^}]*white-space:pre-line/.test(ler('src/telas/fone/timi.css')))
