@@ -49,6 +49,7 @@ async function gemini(prompt, maxSaida = 1200, json = false) {
  * Escolha em orgaos/{org}/config/ia_modelo/{parte} = 'gemini' | 'claude' (sem valor = Gemini). Partes: vistoria, analise,
  * reuniao, auditoria. O áudio vira texto sempre pelo Gemini (o Claude não ouve áudio). O limite do cliente soma as duas IAs.
  * Gasto por órgão e por IA em consumo_ia/meses/{AAAA-MM}/orgs/{org} e .../por_ia/{gemini|claude}.
+ * Gasto do Timi (dono 26/12, painel do Time ADM): .../timi = { reais, chamadas, dias/{dDD}, pessoas/{uid}, orgs/{org} }, cada um com { reais, chamadas }.
  */
 const CLAUDE_MODELO = process.env.CLAUDE_MODELO || 'claude-opus-5-5'
 const CLAUDE_ENTRADA = Number(process.env.CLAUDE_PRECO_ENTRADA || 4) // dólar por 1 milhão de tokens (Claude Opus 5.5)
@@ -108,7 +109,11 @@ async function audioEmTexto(partes, gastos) {
 }
 
 async function iaEscolhida(org, parte) {
-  if (PARTES_MUSE.includes(parte)) return process.env.MUSE_CHAVE ? 'muse' : 'gemini'
+  if (PARTES_MUSE.includes(parte)) {
+    // conexão com o Muse por cliente (dono 26/12 23h28, chave no Time ADM); sem valor = ligada
+    if (!process.env.MUSE_CHAVE) return 'gemini'
+    return idOk(org) && (await admin.database().ref(`orgaos/${org}/config/ia_modelo/timi`).get()).val() === 'gemini' ? 'gemini' : 'muse'
+  }
   if (!idOk(org) || !PARTES_IA.includes(parte)) return 'gemini'
   const v = (await admin.database().ref(`orgaos/${org}/config/ia_modelo/${parte}`).get().catch(() => null))?.val()
   return v === 'claude' && process.env.ANTHROPIC_CHAVE ? 'claude' : 'gemini'
@@ -154,6 +159,15 @@ async function comLimite(inst, prompt, maxSaida, json = false, onde = {}) {
     return r
   }
   return comLimiteReal(inst, prompt, maxSaida, json, onde)
+}
+/** O gasto do Timi por dia, por pessoa e por órgão, para o quadro do Time ADM. */
+function somaTimi(t, reais, onde, agora = Date.now()) {
+  const mais = (x) => ({ reais: Math.round(((x?.reais || 0) + reais) * 1e4) / 1e4, chamadas: (x?.chamadas || 0) + 1 })
+  const dia = new Date(agora).toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' }).slice(8)
+  const n = { ...(t || {}), ...mais(t), dias: { ...(t?.dias || {}), ['d' + dia]: mais(t?.dias?.['d' + dia]) } }
+  if (idOk(onde.uid)) n.pessoas = { ...(t?.pessoas || {}), [onde.uid]: { ...mais(t?.pessoas?.[onde.uid]), ...(idOk(onde.org) ? { org: onde.org } : {}) } }
+  if (idOk(onde.org)) n.orgs = { ...(t?.orgs || {}), [onde.org]: mais(t?.orgs?.[onde.org]) }
+  return n
 }
 async function comLimiteReal(inst, prompt, maxSaida, json = false, onde = {}) {
   const base = admin.database().ref(`instituicoes_extensoes/${inst}/consumo_ia`)
@@ -203,6 +217,7 @@ async function comLimiteReal(inst, prompt, maxSaida, json = false, onde = {}) {
       orgs[onde.org] = { ...o, reais: r4((o.reais || 0) + reais), chamadas: (o.chamadas || 0) + 1, [qual]: r4((o[qual] || 0) + reais) }
       n.orgs = orgs
     }
+    if (PARTES_MUSE.includes(onde.parte)) n.timi = somaTimi(v?.timi, reais, onde)
     return n
   })
   return { texto: g.texto, modelo }

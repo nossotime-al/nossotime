@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import marcaClara from '../../assets/nosso-time.svg'
 import marcaEscura from '../../assets/nosso-time-escuro.svg'
 import timi from '../../assets/timi/timi.webp'
+import { Icone } from '../../icones'
 import { useEstiloFone } from '../../lib/estiloFone'
 import { atrasado, fechado, nomesResponsaveis, rotuloItem, type Item } from '../../lib/modelo'
 import { SeloCobrado } from '../SeloCobrado'
@@ -49,6 +50,20 @@ export function DemandasEmOrbita({ lista, atual, mudar, ir, podeCobrar }: { list
   )
 }
 
+/** Nada esperando: o círculo cheio, uma frase e pronto. */
+export const EmDia = ({ texto }: { texto: string }) => <section className="dem-orbita"><Circulo partes={[{ de: 0, ate: 1, cor: 'bom', esp: 16 }]}><Grande t="Em dia" cor="bom" /><small>{texto}</small></Circulo></section>
+
+/** Achar um comando no celular: uma busca e uma escolha, no lugar das fileiras de botões. */
+export function BuscaDemandas({ busca, buscar, filtro, filtros, filtrar, assunto, assuntos, porAssunto }: { busca: string; buscar: (t: string) => void; filtro: string; filtros: [string, string, number][]; filtrar: (f: string) => void; assunto: string; assuntos: [string, string][]; porAssunto: (id: string) => void }) {
+  return (
+    <div className="dem-achar">
+      <label className="dem-busca"><Icone n="busca" t={18} /><input className="busca" type="search" placeholder="Buscar" aria-label="Buscar" value={busca} onChange={(e) => buscar(e.target.value)} /></label>
+      <select aria-label="Mostrar" value={filtro} onChange={(e) => filtrar(e.target.value)}>{filtros.map(([f, t, n]) => <option key={f} value={f}>{t} ({n})</option>)}</select>
+      {assuntos.length > 0 && <select aria-label="Assunto" value={assunto} onChange={(e) => porAssunto(e.target.value)}><option value="">Todos os assuntos</option>{assuntos.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>}
+    </div>
+  )
+}
+
 /** Pontos na mesma distância um do outro em volta de uma elipse, em % do quadro. */
 export function emVolta(n: number, rx: number, ry: number): { x: number; y: number }[] {
   const P = 720, pts = Array.from({ length: P + 1 }, (_, k) => { const a = (k / P) * 2 * Math.PI; return { x: Math.sin(a) * rx, y: -Math.cos(a) * ry } })
@@ -78,10 +93,11 @@ export function ConfigEmOrbita({ nome, cargo, opcoes, sair }: { nome: string; ca
   </>
 }
 
-export type AbaItem = 'pedido' | 'equipe' | 'historico'
-export function AbasDoItem({ aba, mudar, equipe, historico }: { aba: AbaItem; mudar: (a: AbaItem) => void; equipe: number; historico: number }) {
-  const l: [AbaItem, string, number][] = [['pedido', 'Pedido', 0], ['equipe', 'Equipe', equipe], ['historico', 'Histórico', historico]]
-  return <div className="it-abas" role="tablist" aria-label="Partes deste cartão">{l.map(([id, t, n]) => <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => mudar(id)}>{t}{n > 0 && <span>{n}</span>}</button>)}</div>
+/** O que o cartão tem para ver. '' é tudo fechado; abre um de cada vez, no lugar. */
+export type AbaItem = '' | 'comentar' | 'pedido' | 'etapas' | 'equipe' | 'historico'
+export function AbasDoItem({ aba, mudar, etapas, equipe, historico }: { aba: AbaItem; mudar: (a: AbaItem) => void; etapas: boolean; equipe: number; historico: number }) {
+  const l: [AbaItem, string, number][] = [['pedido', 'Datas e prazo', 0], ['etapas', 'Etapas', 0], ['equipe', 'Equipe', equipe], ['historico', 'Histórico', historico]]
+  return <div className="it-abas">{l.filter(([id]) => id !== 'etapas' || etapas).map(([id, t, n]) => <button key={id} type="button" data-parte={id} aria-expanded={aba === id} onClick={() => mudar(aba === id ? '' : id)}>{t}{n > 0 && <span>{n}</span>}</button>)}</div>
 }
 
 /** Reunião aberta: a hora no círculo, o assunto e quem marcou, como no comando. */

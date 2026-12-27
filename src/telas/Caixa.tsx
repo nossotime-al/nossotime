@@ -1,7 +1,8 @@
 import { semAcento } from '../lib/achaPessoa'
 import { useState } from 'react'
 import { Mais, useOrbita } from './fone/Orbita'
-import { DemandasEmOrbita } from './fone/Completa'
+import { BuscaDemandas, DemandasEmOrbita, EmDia } from './fone/Completa'
+import { Icone } from '../icones'
 import { VigiarNoCartao } from './NaCentral'
 import { temCentral } from '../lib/central'
 import { dispositivoAgora } from '../lib/bloqueio'
@@ -72,21 +73,27 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
     return <>{daEquipe && <span className="tag equipe">Do servidor</span>}{mon && <span className="tag mon">Monitorando</span>}</>
   }
   const nomeLista = meus ? 'Meus comandos' : 'Minhas tarefas'
-  const relatorio = <BotaoRelatorio gerar={(d) => relatorioItens(lista, d, nomeLista, `${filtros.find((x) => x.f === f)?.t}${nomeAssunto ? ` · assunto: ${nomeAssunto}` : ''}${b ? ` · busca: ${busca}` : ''}`, todosAssuntos)} />
+  const relatorio = <BotaoRelatorio rotulo={orbita ? <><Icone n="documento" t={17} /> Gerar relatório</> : undefined} gerar={(d) => relatorioItens(lista, d, nomeLista, `${filtros.find((x) => x.f === f)?.t}${nomeAssunto ? ` · assunto: ${nomeAssunto}` : ''}${b ? ` · busca: ${busca}` : ''}`, todosAssuntos)} />
+  // dono 26/12 23h29: no celular os lembretes têm a vez deles, sem dividir a tela com os comandos
+  if (orbita && filtro === 'meus' && comLembrete && eu) return <div className="dem"><MeusAbertos eu={eu} lista={abertos} /><button type="button" className="fo-mais fo-ir" onClick={() => ir('#caixa')}>Ver os comandos</button></div>
   return (
     <div className="dem">
       {comLembrete && eu && (filtro === 'meus' || !filtro) && !orbita && <><Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO' : 'MINHAS DEMANDAS'} titulo="Demandas" /><MeusAbertos eu={eu} lista={abertos} /></>}
-      {comLembrete && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus lembretes · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
+      {!orbita && comLembrete && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus lembretes · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
       <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo={nomeLista}>{!orbita && relatorio}</Titulo>
       {orbita && <DemandasEmOrbita key={f + asF + b} lista={[...comNovidade, ...semNovidade]} atual={vez} mudar={setVez} ir={ir} podeCobrar={veTudo} />}
-      <Mais nome={`Ver a lista (${lista.length})`} aberto={!lista.length || Boolean(filtro && filtro !== 'abertos')}>
+      {orbita && !lista.length && <EmDia texto={b ? 'Nada com esse nome.' : f === 'abertos' ? 'Nenhum comando esperando.' : 'Nada aqui.'} />}
+      {/* dono 26/12 23h29: "simplificar ao máximo". No celular, um comando por vez; a busca, um só campo de escolha e a lista ficam em "Mais" */}
+      <Mais aberto={Boolean(filtro && filtro !== 'abertos')}>
+      {orbita ? <BuscaDemandas busca={busca} buscar={(x) => { setVez(0); setBusca(x) }} filtro={f} filtros={[...filtros.map((x): [string, string, number] => [x.f, x.t, conta(x.f)]), ...(comLembrete ? [['meus', 'Meus lembretes', abertos.filter((a) => !a.resolvido_em).length] as [string, string, number]] : [])]} filtrar={(x) => { setVez(0); ir('#caixa/' + x) }}
+        assunto={asF} assuntos={[...todosAssuntos.filter((a) => contaAssuntos.get(a.id)?.total || a.id === asF).map((a): [string, string] => [a.id, a.nome]), ...((contaAssuntos.get('')?.total && todosAssuntos.length) || asF === '-' ? [['-', 'Sem assunto'] as [string, string]] : [])]} porAssunto={mudarAssunto} /> : <>
       <div className="filtros dem-filtros" role="group" aria-label="Filtrar">{filtros.map((x) => <button key={x.f} type="button" aria-pressed={x.f === f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => { setVez(0); ir(x.f === 'monitorados' && dispositivoAgora() !== 'celular' ? '#painel/central' : '#caixa/' + x.f) }}>{x.t}<span className="dem-conta">{conta(x.f)}</span></button>)}</div>
       <FiltroA assuntos={todosAssuntos} conta={contaAssuntos} ativo={asF} mudar={mudarAssunto} />
       <label className="dem-busca">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input className="busca" type="search" placeholder="Buscar" aria-label="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
-      </label>
-      {!lista.length && <p className="dica">Nada aqui.</p>}
+      </label></>}
+      {!orbita && !lista.length && <p className="dica">Nada aqui.</p>}
       <div className={'dem-grupos' + (comNovidade.length && semNovidade.length ? ' dois' : '')}>
         {/* B2-03: cartões com novidade sobem para o topo, com o motivo */}
         {comNovidade.length > 0 && <section className="dem-grupo novidade">
@@ -98,8 +105,6 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
           {semNovidade.map((i) => <CartaoItem key={i.id} i={i} vigiar={<VigiarNoCartao eu={eu} i={i} />} tags={tags(i)} abrir={() => ir('#item/' + i.id)} />)}
         </section>}
       </div>
-      {/* celular em Órbita: os comandos primeiro, os lembretes embaixo */}
-      {orbita && comLembrete && eu && (filtro === 'meus' || !filtro) && <MeusAbertos eu={eu} lista={abertos} />}
       {orbita && relatorio}
       </Mais>
     </div>

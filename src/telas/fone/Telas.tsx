@@ -72,18 +72,17 @@ export function LinhaDoItem({ i, abrir, marcas, novidade, pe }: { i: Item; abrir
 }
 
 // ---------- Abrir um comando ----------
-export function TopoDoItem({ i, cobrar, prazo }: { i: Item; cobrar?: () => void; prazo?: () => void }) {
+export function TopoDoItem({ i }: { i: Item }) {
   const t = tempoDoItem(i), agora = Date.now()
   const no = atrasado(i, agora) && i.criado_em ? Math.max(0.2, Math.min(0.85, (i.prazo - i.criado_em) / Math.max(1, agora - i.criado_em))) : 0
   // atrasado: o azul foi o prazo, o vermelho é o que passou dele. Em dia: quanto do prazo já andou
   const partes = no ? [{ de: 0.02, ate: no - 0.02, cor: 'azul' as const, esp: 18 }, { de: no + 0.02, ate: 0.98, cor: 'ruim' as const, esp: 26 }] : [{ de: 0, ate: t.v, cor: t.cor, esp: 20 }]
   return (
     <section className="orb-topo-item">
-      <Circulo r={136} partes={partes} trilho={no ? undefined : 20}><Grande t={t.grande} cor={t.cor} />{t.sub && <p>{t.sub}</p>}</Circulo>
+      <Circulo r={104} partes={partes} trilho={no ? undefined : 20}><Grande t={t.grande} cor={t.cor} />{t.sub && <p>{t.sub}</p>}</Circulo>
       <h1>{i.titulo}</h1>
       <p className="orb-quem">{nomesResponsaveis(i) ? `${nomesResponsaveis(i)} ${Object.keys(i.responsaveis ?? {}).length > 1 ? 'respondem' : 'responde'}` : i.criador_assinatura}</p>
       <SeloCobrado i={i} />
-      {(cobrar || prazo) && <div className="orb-botoes">{cobrar && <button type="button" className="orb-bt cheio" onClick={cobrar}>Cobrar {primeiroNome(i.responsavel_nome)}</button>}{prazo && <button type="button" className="orb-bt" onClick={prazo}>Dar prazo</button>}</div>}
     </section>
   )
 }

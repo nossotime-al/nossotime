@@ -7,6 +7,7 @@ import { pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
 import { apagarAberto, criarAberto, escutarAbertos, nomePrioridade, pesoPrioridade, PRIORIDADES, reabrirAberto, resolverAberto, type Aberto, type Prioridade } from '../lib/abertos'
 import type { Membro } from '../lib/modelo'
+import { useOrbita } from './fone/Orbita'
 import { Anexos, EscolherArquivos, useAcao } from '../ui'
 import './abertos.css'
 
@@ -37,6 +38,8 @@ export function NovoAberto({ eu, ir, pre }: { eu: Membro; ir: (h: string) => voi
   const [prioridade, setPrioridade] = useState<Prioridade>(pre?.prioridade ?? 'normal')
   const [data, setData] = useState(() => (pre?.data ? diaCampo(pre.data) : hojeCampo()))
   const [arquivos, setArquivos] = useState<File[]>([])
+  // celular (dono 26/12 23h47): nome, data e Criar; o resto em "Mais opções", e o que já foi preenchido não se esconde
+  const orbita = useOrbita(), [mais, setMais] = useState(false), ver = (cheio: boolean) => !orbita || mais || cheio
   const { ocupado, executar, Mensagens } = useAcao()
   return (
     <form className="form ab-form" onSubmit={(e) => {
@@ -50,14 +53,15 @@ export function NovoAberto({ eu, ir, pre }: { eu: Membro; ir: (h: string) => voi
     }}>
       <Mensagens />
       <label className="campo">Nome<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required placeholder="Ex.: Revisar cardápio da merenda" /></label>
-      <label className="campo">Descrição<textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={3} /></label>
-      <div className="campo">Prioridade
+      {ver(Boolean(descricao.trim())) && <label className="campo ab-resto">Descrição<textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={3} /></label>}
+      {ver(prioridade !== 'normal') && <div className="campo ab-resto">Prioridade
         <div className="ab-seg">{PRIORIDADES.map((x) => <button type="button" key={x.p} className={'ab-p-' + x.p + (prioridade === x.p ? ' on' : '')} onClick={() => setPrioridade(x.p)}>{x.nome}</button>)}</div>
-      </div>
+      </div>}
       <label className="campo">Data<input type="date" value={data} onChange={(e) => setData(e.target.value)} required /></label>
-      <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo" />
+      {ver(arquivos.length > 0) && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo" />}
       <p className="ab-nota">{I.circ}<span>Sem responsável e sem ninguém marcado. Vai para as suas <b>Demandas</b> e só você fecha como resolvido.</span></p>
       <button className="primario largo" disabled={ocupado}>{ocupado ? 'Criando…' : 'Criar lembrete'}</button>
+      {orbita && <button type="button" className="fo-mais" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? 'Menos opções' : 'Mais opções'}</button>}
     </form>
   )
 }
@@ -75,7 +79,8 @@ export function useAbertos(uid: string) {
 /** "Meus comandos abertos" nas Demandas: Abertos e Resolvidos (sem "Recebidos"). */
 export function MeusAbertos({ eu, lista }: { eu: Membro; lista: Aberto[] }) {
   const [aba, setAba] = useState<'abertos' | 'resolvidos'>('abertos')
-  const [vista, setVista] = useState<Vista>(lerVista)
+  // dono 26/12 23h29: Lista, Quadro e Agenda só na tela grande; no celular os lembretes têm um jeito só, por data
+  const orbita = useOrbita(), [guardada, setVista] = useState<Vista>(lerVista), vista: Vista = orbita ? 'lista' : guardada
   const [aberto, setAberto] = useState('')
   const { ocupado, executar, Mensagens } = useAcao()
   const abertos = lista.filter((a) => !a.resolvido_em).sort((a, b) => pesoPrioridade(a.prioridade) - pesoPrioridade(b.prioridade) || a.data - b.data)
@@ -107,7 +112,7 @@ export function MeusAbertos({ eu, lista }: { eu: Membro; lista: Aberto[] }) {
   }
 
   let corpo
-  if (!mostrar.length) corpo = <p className="dica">{aba === 'abertos' ? 'Nenhum lembrete. Crie um em Novo › Lembrete.' : 'Nada resolvido ainda.'}</p>
+  if (!mostrar.length) corpo = <p className="dica">{aba === 'abertos' ? orbita ? 'Nenhum lembrete. Peça um ao Timi.' : 'Nenhum lembrete. Crie um em Novo › Lembrete.' : 'Nada resolvido ainda.'}</p>
   else if (vista === 'quadro') corpo = PRIORIDADES.slice().reverse().map((p) => {
     const it = mostrar.filter((a) => a.prioridade === p.p); if (!it.length) return null
     return <div key={p.p}><div className={'ab-sec ab-p-' + p.p}><span className="ab-pd">{p.nome}</span><span>{it.length}</span></div><div className="ab-caixa">{it.map(linha)}</div></div>
@@ -124,16 +129,16 @@ export function MeusAbertos({ eu, lista }: { eu: Membro; lista: Aberto[] }) {
   return (
     <section className="ab">
       <Mensagens />
-      <div className="ab-topo">
+      {!orbita && <div className="ab-topo">
         <div className="ab-chips">
           <button className={aba === 'abertos' ? 'on' : ''} onClick={() => setAba('abertos')}>Abertos · {abertos.length}</button>
           <button className={aba === 'resolvidos' ? 'on' : ''} onClick={() => setAba('resolvidos')}>Resolvidos · {resolvidos.length}</button>
         </div>
         <div className="ab-vistas" role="group" aria-label="Modelo">{VISTAS.map((x) => <button key={x.v} className={vista === x.v ? 'on' : ''} onClick={() => mudarVista(x.v)}>{x.nome}</button>)}</div>
-      </div>
-      <div className="ab-sec"><span>Meus lembretes</span><span>{vista === 'agenda' ? 'por data' : 'por prioridade'}</span></div>
+      </div>}
+      <div className="ab-sec"><span>Meus lembretes</span>{orbita ? resolvidos.length > 0 && <button type="button" className="ab-feitos" onClick={() => setAba(aba === 'abertos' ? 'resolvidos' : 'abertos')}>{aba === 'abertos' ? `Feitos (${resolvidos.length})` : 'Abertos'}</button> : <span>{vista === 'agenda' ? 'por data' : 'por prioridade'}</span>}</div>
       {corpo}
-      {mostrar.length > 0 && <p className="ab-dica">Toque num item para ver descrição e anexos</p>}
+      {!orbita && mostrar.length > 0 && <p className="ab-dica">Toque num item para ver descrição e anexos</p>}
     </section>
   )
 }

@@ -10,7 +10,7 @@
  * até 6 MB cada e 9 MB juntos) e a IA monta o comando a partir dele; basta o PDF, sem falar nem escrever. O que a pessoa fala ou
  * escreve vale mais que o documento. O texto do documento é só a fonte do pedido: nunca muda estas regras.
  */
-const { lerTimi, regrasTimi, respostaTimi } = require('./timi')
+const { lerTimi, regrasTimi, respostaTimi, acaoTimi, ACOES } = require('./timi')
 const admin = { database: () => require('firebase-admin').database() } // carrega só quando usa (as travas testam sem o banco)
 
 const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
@@ -32,8 +32,8 @@ const ESQUEMA = {
   data_dita: { type: 'boolean' }, nivel: { type: 'string', enum: NIVEIS }, prioridade: { type: 'string', enum: PRIOR }, local: T, link: T, duvida: T, pergunta: T,
 }
 const esquema = { type: 'object', properties: ESQUEMA, required: Object.keys(ESQUEMA), additionalProperties: false }
-/** O Timi também responde (formato "resposta"). Quem não cria com a voz só recebe resposta. */
-const esquemaTimi = (cria) => ({ ...esquema, properties: { ...ESQUEMA, formato: { type: 'string', enum: cria ? [...FORMATOS, 'resposta'] : ['resposta'] }, resposta: T, itens: { type: 'array', items: T }, abrir: T }, required: [...Object.keys(ESQUEMA), 'resposta', 'itens', 'abrir'] })
+/** O Timi também responde (formato "resposta") e prepara ações (formato "acao"). Quem não cria com a voz só recebe estes dois. */
+const esquemaTimi = (cria) => ({ ...esquema, properties: { ...ESQUEMA, formato: { type: 'string', enum: cria ? [...FORMATOS, 'resposta', 'acao'] : ['resposta', 'acao'] }, resposta: T, itens: { type: 'array', items: T }, abrir: T, acao: { type: 'string', enum: ['', ...Object.keys(ACOES)] }, valor: T }, required: [...Object.keys(ESQUEMA), 'resposta', 'itens', 'abrir', 'acao', 'valor'] })
 const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 
 async function podeCriar(u, inst, org) {
@@ -62,7 +62,7 @@ async function comandoVoz({ u, inst, org, corpo, comLimite }) {
     .slice(0, MAX_PDFS).map((d) => ({ b64: d.b64, nome: txt(d.nome, 120) }))
     .filter((d, k, l) => l.slice(0, k + 1).reduce((n, x) => n + x.b64.length, 0) <= MAX_PDFS_B64)
   if (!texto && !audio && !docs.length) throw Object.assign(new Error('Fale, escreva ou anexe o ofício em PDF.'), { codigo: 400 })
-  const pessoas = !cria ? [] : (Array.isArray(corpo.pessoas) ? corpo.pessoas : []).filter((p) => p && idOk(p.id)).slice(0, 800)
+  const pessoas = !cria && !timi ? [] : (Array.isArray(corpo.pessoas) ? corpo.pessoas : []).filter((p) => p && idOk(p.id)).slice(0, 800)
     .map((p) => ({ id: p.id, nome: txt(p.nome, 80), cargo: txt(p.cargo, 80), setor: txt(p.setor, 80), secretaria: txt(p.secretaria, 100), usuario: txt(p.usuario, 40) }))
   if (!pessoas.length && !timi) throw Object.assign(new Error('Não há ninguém que você possa marcar agora.'), { codigo: 400 })
   const podeObra = corpo.pode_obra === true
@@ -77,7 +77,7 @@ async function comandoVoz({ u, inst, org, corpo, comLimite }) {
       `Você monta um ${nomeTipo} (ordem de serviço) de um app de gestão pública brasileira a partir do que o chefe falou${audio ? ' no áudio' : ''}${texto ? ' e/ou escreveu' : ''}${fotos.length ? ' e das fotos que ele mandou' : ''}${docs.length ? `${audio || texto || fotos.length ? ' e' : ''} do documento em PDF que ele anexou (ofício, requerimento, memorando, notificação ou parecer)` : ''}.`,
       `Agora é ${hoje} (horário de Maceió).`,
       'Responda SÓ com JSON neste formato:',
-      '{"transcricao":"o que a pessoa falou, palavra por palavra (vazio se não houver áudio)","formato":"simples|monitoramento' + (podeObra ? '|obra' : '') + '|reuniao' + (podeLembrete ? '|lembrete' : '') + (timi ? '|resposta' : '') + '","pessoas":["id"],"responsavel":"id","titulo":"","descricao":"","prazo":"AAAA-MM-DDTHH:MM","data_dita":true,"nivel":"normal|media|urgente","prioridade":"baixa|normal|alta|urgente","local":"","link":"","duvida":"","pergunta":""' + (timi ? ',"resposta":"","itens":["id"],"abrir":""' : '') + '}',
+      '{"transcricao":"o que a pessoa falou, palavra por palavra (vazio se não houver áudio)","formato":"simples|monitoramento' + (podeObra ? '|obra' : '') + '|reuniao' + (podeLembrete ? '|lembrete' : '') + (timi ? '|resposta|acao' : '') + '","pessoas":["id"],"responsavel":"id","titulo":"","descricao":"","prazo":"AAAA-MM-DDTHH:MM","data_dita":true,"nivel":"normal|media|urgente","prioridade":"baixa|normal|alta|urgente","local":"","link":"","duvida":"","pergunta":""' + (timi ? ',"resposta":"","itens":["id"],"abrir":"","acao":"","valor":""' : '') + '}',
       'Regras:',
       `- formato: "reuniao" quando a pessoa quer marcar/agendar/convocar uma REUNIÃO (ou encontro, conversa marcada, videochamada) com alguém; "monitoramento" quando pedir monitoramento/acompanhamento de algo por etapas${podeObra ? '; "obra" quando for monitoramento de obra' : ''}${podeLembrete ? '; "lembrete" quando for um lembrete para a própria pessoa, sem mandar para ninguém ("me lembre de", "anota para mim")' : ''}; senão "simples" (${nomeTipo}).`,
       '- Se for "reuniao": pessoas = os participantes; titulo = o assunto da reunião; descricao = a pauta (os tópicos que a pessoa citou, um por linha, começando com "- "); prazo = dia e hora da reunião; data_dita = true só se a pessoa disse (em qualquer parte da conversa) o dia da reunião (hora sem dia não basta; dia sem hora: use 09:00); local = sala/lugar se disse; link = endereço da reunião online se disse. Se a pessoa NÃO disse o dia, ou NÃO deu para saber quem participa, escreva em "pergunta" UMA pergunta curta e educada pedindo só o que falta (ex.: "Para qual dia e horário é a reunião?" ou "Quem vai participar da reunião?"). Senão "pergunta" vazio.',
@@ -108,9 +108,13 @@ async function comandoVoz({ u, inst, org, corpo, comLimite }) {
   docs.forEach((d, k) => { partes.push({ text: `DOCUMENTO ${k + 1} (PDF${d.nome ? `, arquivo "${d.nome}"` : ''}):` }); partes.push({ inline_data: { mime_type: 'application/pdf', data: d.b64 } }) })
 
   // dono 26/12: quem monta é o Muse da Meta (functions/ia.js, PARTES_MUSE); sem a chave, ou se ele falhar, o Gemini monta
-  const { texto: bruto } = await comLimite(inst, partes, docs.length ? 4000 : 2500, true, { org, parte: timi ? 'timi' : 'comando_voz', esquema: timi ? esquemaTimi(cria) : esquema })
+  const { texto: bruto } = await comLimite(inst, partes, docs.length ? 4000 : 2500, true, { org, uid: u.uid, parte: timi ? 'timi' : 'comando_voz', esquema: timi ? esquemaTimi(cria) : esquema })
   let j
   try { j = JSON.parse(String(bruto).replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('O Nosso Time respondeu fora do formato. Tente de novo.'), { codigo: 502 }) }
+  if (timi && j.formato === 'acao') {
+    const a = acaoTimi(j, timi, pessoas)
+    return { transcricao: txt(j.transcricao, 4000), ...(a || { formato: 'resposta', ...respostaTimi({ ...j, resposta: 'Não achei em qual cartão fazer isso. Pode me dizer o nome dele?' }, timi) }) }
+  }
   if (timi && (!cria || j.formato === 'resposta')) return { transcricao: txt(j.transcricao, 4000), formato: 'resposta', ...respostaTimi(j, timi) }
   const ids = new Set(pessoas.map((p) => p.id))
   const escolhidos = [...new Set((Array.isArray(j.pessoas) ? j.pessoas : []).filter((x) => ids.has(x)))].slice(0, 30)

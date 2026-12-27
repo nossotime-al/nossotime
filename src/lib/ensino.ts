@@ -19,10 +19,10 @@ export const LICOES: Licao[] = [
   { id: 'girar', nome: 'Girar o círculo', texto: 'Deslize o dedo no círculo para ver o próximo assunto.', rota: '#painel', alvo: CENTRO },
   { id: 'cobrar', nome: 'Cobrar um atraso', texto: AJUDA.cobrar, rota: 'item', alvo: /^Cobrar/, so: 'chefe', botao: 'cobrar' },
   { id: 'ciencia', nome: 'Dar ciência', texto: AJUDA.ciencia, rota: '#painel', alvo: /^Dar ciência$/, so: 'equipe', botao: 'ciencia' },
-  { id: 'prazo', nome: 'Mudar um prazo', texto: AJUDA.prazo, rota: 'item', alvo: /^Dar prazo$/, so: 'chefe', botao: 'prazo' },
+  { id: 'prazo', nome: 'Mudar um prazo', texto: AJUDA.prazo, rota: 'item', alvo: /^Dar prazo/, so: 'chefe', botao: 'prazo' },
   { id: 'concluir', nome: 'Concluir um trabalho', texto: AJUDA.concluir, rota: 'item', alvo: /^(Fechar como resolvido|Concluir o monitoramento)$/, so: 'equipe', botao: 'concluir' },
-  { id: 'comentar', nome: 'Comentar', texto: AJUDA.comentar, rota: 'item', alvo: '.comentar' },
-  { id: 'lista', nome: 'Achar um comando antigo', texto: 'Em Demandas, toque em Ver a lista. Lá ficam os filtros e a busca.', rota: '#caixa/abertos', alvo: '.dem .fo-mais' },
+  { id: 'comentar', nome: 'Comentar', texto: AJUDA.comentar, rota: 'item', alvo: '.it-responder' },
+  { id: 'lista', nome: 'Achar um comando antigo', texto: 'Em Demandas, toque em Mais. Lá ficam a busca e a lista. Ou pergunte ao Timi.', rota: '#caixa/abertos', alvo: '.dem .fo-mais' },
   { id: 'quem', nome: 'Saber o que está com alguém', texto: 'Pergunte ao Timi: o que está com o Marcos? Ele mostra a lista.', rota: '#painel', alvo: '.dock .central' },
   { id: 'reuniao', nome: 'Marcar uma reunião', texto: AJUDA.reunioes, rota: '#reunioes', alvo: /Nova reunião$/, botao: 'reuniao' },
   { id: 'historico', nome: 'Ver o que já aconteceu', texto: 'O Histórico mostra cada passo, com o nome e a hora.', rota: 'item', alvo: /^Histórico/ },
@@ -40,7 +40,7 @@ export const licoesDe = (t?: Tipo) => LICOES.filter((l) => !l.so || (l.so === 'c
 
 /** Os botões que o Timi explica na primeira vez, pelo nome que aparece neles. O texto é o do "?". */
 export const BOTOES: [string, RegExp, string, string][] = [
-  ['cobrar', /^Cobrar/, 'Cobrar', AJUDA.cobrar], ['prazo', /^Dar prazo$/, 'Dar prazo', AJUDA.prazo], ['ciencia', /^Dar ciência$/, 'Dar ciência', AJUDA.ciencia],
+  ['cobrar', /^Cobrar/, 'Cobrar', AJUDA.cobrar], ['prazo', /^Dar prazo/, 'Dar prazo', AJUDA.prazo], ['ciencia', /^Dar ciência$/, 'Dar ciência', AJUDA.ciencia],
   ['concluir', /^(Fechar como resolvido|Concluir o monitoramento)$/, 'Concluir', AJUDA.concluir], ['parte', /^Concluí minha parte$/, 'Concluí minha parte', AJUDA['minha-parte']],
   ['gente', /^Passar ou pedir apoio$/, 'Passar ou pedir apoio', AJUDA.gente], ['monitorar', /^Quero monitorar$/, 'Quero monitorar', AJUDA.monitorar],
   ['encerrar', /^Encerrar sem resolver$/, 'Encerrar sem resolver', AJUDA.encerrar], ['reuniao', /^\+ Nova reunião$/, 'Nova reunião', AJUDA.reunioes], ['relatorio', /^Gerar relatório$/, 'Gerar relatório', AJUDA.relatorio],
@@ -89,6 +89,7 @@ export function rotaDaLicao(l: Licao, itens: Item[]): string {
 }
 export function acharDaLicao(l: Licao): HTMLElement | null {
   const todos = typeof l.alvo === 'string' ? document.querySelectorAll<HTMLElement>(l.alvo) : [...document.querySelectorAll<HTMLElement>('.app button, .app a')].filter((b) => (l.alvo as RegExp).test(nomeDoBotao(b)))
-  return [...todos].find((b) => b.getBoundingClientRect().width > 4) ?? null
+  // no comando aberto do celular o botão pode estar guardado: o Timi mostra primeiro onde fica
+  return [...todos].find((b) => b.getBoundingClientRect().width > 4) ?? (l.rota === 'item' ? document.querySelector<HTMLElement>('.detalhe .fo-mais[aria-expanded=false]') : null)
 }
 export const nomeDoBotao = (b: HTMLElement) => (b.innerText || b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim()
