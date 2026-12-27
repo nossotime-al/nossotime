@@ -12,7 +12,7 @@ import { arruma, base, diaDe, lerData, lerPessoas, lerUrgencia, maiuscula, palav
  * diante o caminho é um só: formulário na conversa e nada sai sem o toque da pessoa (src/lib/acoesTimi.ts).
  * Não entendeu, ou ficou em dúvida do sentido: devolve null e o Muse entra (src/telas/ComandoVoz.tsx). Errar custa mais do que perguntar ao Muse.
  */
-export type Pendente = { /** o que o Timi perguntou, para perguntar de novo sem perder o pedido */ pergunta?: string; /** já perguntou de novo uma vez */ denovo?: boolean; /** o pedido até aqui: a resposta da pessoa completa este texto */ texto: string; /** faltou quem participa: "Ana e Carlos" vira "com Ana e Carlos" */ gente?: boolean; /** "qual deles?" */ acao?: AcaoTimi; candidatos?: string[]; /** "qual Ana?": onde está o nome no texto */ troca?: { de: number; ate: number; opcoes: Gente[] } }
+export type Pendente = { /** o que o Timi perguntou, para perguntar de novo sem perder o pedido */ pergunta?: string; /** "é uma reunião, um comando ou um lembrete?" */ tipo?: boolean; /** já perguntou de novo uma vez */ denovo?: boolean; /** o pedido até aqui: a resposta da pessoa completa este texto */ texto: string; /** faltou quem participa: "Ana e Carlos" vira "com Ana e Carlos" */ gente?: boolean; /** "qual deles?" */ acao?: AcaoTimi; candidatos?: string[]; /** "qual Ana?": onde está o nome no texto */ troca?: { de: number; ate: number; opcoes: Gente[] } }
 export type Contexto = {
   vida: VidaTimi; possiveis: Gente[]; /** gabinete ou chefe: cria pela conversa */ cria: boolean; podeObra: boolean; nomeTipo: string; cores: { id: string; titulo: string }[]
   /** a mesma regra dos botões: esta pessoa pode fazer isto neste cartão? */ pode: (acao: string, i: Item) => boolean
@@ -44,6 +44,12 @@ export function entender(dito: string, c: Contexto): Entendido | null {
   if (volta?.pergunta && VOLTA.test(base(dito).replace(/\s+/g, ' ').trim())) return diz(`Certo, vamos terminar isso. ${volta.pergunta}`, volta.candidatos ?? [], '', volta)
   const r = responderAoAviso(dito, c, false) ?? interpretar(dito, c) ?? (c.sozinho ? responderAoAviso(dito, c, true) : null)
   if (r?.pendente && r.j.formato === 'resposta' && !r.pendente.pergunta) return { ...r, pendente: { ...r.pendente, pergunta: r.j.resposta } }
+  // "Comigo e a Ana no gabinete às 15h do dia 27": gente, dia e hora, sem verbo, é reunião
+  if (!r && c.sozinho && !c.pendente && c.cria && !/\?\s*$/.test(dito)) {
+    const x = semRodeio(arruma(dito)), d = lerData(x, c.agora ?? Date.now(), 9)
+    const z = d.temDia && d.temHora && (/^com\b/.test(base(x)) || lerPessoas(x, gente(c), d.trechos).achadas[0]?.trecho[0] === 0) ? interpretar(`marca uma reunião ${/^com\b/.test(base(x)) ? '' : 'com '}${x}`, c) : null
+    if (z?.j.formato === 'reuniao') return z
+  }
   if (r || !c.pendente?.pergunta || !c.sozinho || c.pendente.denovo) return r
   return diz(`Não entendi essa parte. ${c.pendente.pergunta}`, c.pendente.candidatos ?? [], '', { ...c.pendente, denovo: true })
 }
@@ -107,8 +113,12 @@ function soONome(t: string, b: string, c: Contexto): Entendido | null {
   return !x.length ? null : x.length === 1 ? diz(umCartao(x[0], 'como', c.vida.eu.id, c.agora ?? Date.now()), [x[0].id]) : diz(`Achei ${x.length} com esse nome:`, x.map((i) => i.id))
 }
 /** Ninguém entendeu e a IA da Meta está desligada: diz isso e mostra como pedir. */
-export function naoEntendi(c: Pick<Contexto, 'cria'>, comArquivo = false): Entendido {
+export function naoEntendi(c: Pick<Contexto, 'cria' | 'pendente'>, comArquivo = false, vezes = 0, dito = ''): Entendido {
   if (comArquivo) return diz('Não leio foto nem documento. Me diga para quem é, o que fazer e até quando: o arquivo vai junto.')
+  // nunca a mesma resposta duas vezes: na segunda pergunta o que é, guardando a frase; depois oferece o formulário
+  if (vezes && !c.cria) return diz('Ainda não entendi. Diga o nome do cartão e o que quer fazer com ele, ou abra as Demandas.', [], 'demandas')
+  if (vezes > 1 || c.pendente) return diz('Não consegui entender. Pelo formulário você preenche do seu jeito.', [], 'formulario')
+  if (vezes) return diz('Ainda não entendi. É uma reunião, um comando ou um lembrete?', [], '', { texto: dito, tipo: true, pergunta: 'É uma reunião, um comando ou um lembrete?' })
   return diz(c.cria ? 'Não entendi. Me diga de outro jeito, por exemplo:\n"Ana, levantar o estoque até sexta"\n"Cobra o Carlos do mutirão"\n"O que está atrasado?"' : 'Não entendi. Me diga de outro jeito, por exemplo:\n"O que eu tenho para hoje?"\n"Conclui o relatório"\n"Como peço mais prazo?"')
 }
 
@@ -124,9 +134,17 @@ const capacidades = (c: Contexto) => (c.cria
   : 'Me peça como você falaria com um colega:\n"O que eu tenho para hoje?"\n"Dá ciência em tudo"\n"Pede mais prazo no mutirão até sexta"\n"Quais são minhas reuniões?"\n"O que é ciência?"')
 
 /* ------------------------------------------------------------------ Continuação: "qual deles?", "para que dia?" */
+const semRodeio = (texto: string) => texto.replace(/^(?:(?:pode ser|que tal|vai ser|seria|[ée]|bota|coloca|p[õo]e|ent[ãa]o|t[áa] bom|t[áa]|ok|certo|beleza|sim|claro|isso|bom|olha|veja|ah|hum)\b[\s,.:!]+)+/i, '').replace(/^(?:s[óo] )?(?:comigo|eu)(?:\s+mesm[oa])?\s*(?:(?:e|é|mais|com)\s+|,\s*)(?:com\s+)?/i, 'com ').replace(/\s+(?:e|mais)\s+(?:comigo|eu)\b/gi, '').replace(/ é (?=[A-ZÀ-Ý])/g, ' e ')
 function continuar(texto: string, b: string, c: Contexto, p: Pendente): Entendido | null {
   if (/^(?:nao|nada|deixa|deixa pra la|cancela|esquece|nenhum|nenhuma)[\s.!]*$/.test(b)) return diz('Tudo bem, não fiz nada.')
   if (/^(?:ainda )?nao (?:sei|decidi|defini|tenho)\b|^(?:depois|mais tarde|daqui a pouco) (?:eu )?(?:te |lhe )?(?:vejo|digo|falo|respondo|aviso)\b/.test(b)) return diz(`Tudo bem. Quando souber, me diga aqui. ${p.pergunta ?? ''}`.trim(), [], '', p)
+  if (p.tipo) {
+    const k = /\breuniao\b|\bencontro\b/.test(b) ? 'marca uma reunião' : /\blembrete\b|\blembrar\b/.test(b) ? 'me lembra de' : /\b(?:comando|tarefa|pedido)\b/.test(b) ? 'cria um comando' : ''
+    if (!k) return null
+    const { pendente: _p, anterior: _q, ...s } = { ...c, sozinho: true }
+    const fala = semRodeio(p.texto), sobre = k.startsWith('marca') && !/^com\b/.test(base(fala)) && lerPessoas(fala, gente(c)).achadas[0]?.trecho[0] !== 0 ? 'sobre ' : ''
+    return entender(`${k} ${sobre}${fala}`, { ...s, respondendo: true }) ?? entender(k, s)
+  }
   if (p.acao && p.candidatos) {
     const l = p.candidatos, sai = (ids: string[]): Entendido => ({ j: { ...p.acao!, itens: ids } })
     if (/^(?:em |o |a )?(?:todos|todas|tudo|os dois|as duas|ambos|ambas)\b/.test(b)) return sai(l)
@@ -144,7 +162,7 @@ function continuar(texto: string, b: string, c: Contexto, p: Pendente): Entendid
   if (new RegExp(`^(?:${VERBO_FORTE})\\b|^(?:o que|qual|quais|quant|quem|como|onde)\\b|\\?$`).test(b)) return null
   const { pendente: _, anterior: _a, ...sem } = c
   // "Comigo é Nalva", "eu e a Ana", "pode ser dia 27": quem pede já está na reunião, e o começo de conversa não é nome
-  const limpo = texto.replace(/^(?:(?:pode ser|que tal|vai ser|seria|[ée]|bota|coloca|p[õo]e|ent[ãa]o|t[áa] bom|t[áa]|ok|certo|beleza|sim|claro|isso|bom|olha|veja|ah|hum)\b[\s,.:!]+)+/i, '').replace(/^(?:s[óo] )?(?:comigo|eu)(?:\s+mesm[oa])?\s*(?:(?:e|é|mais|com)\s+|,\s*)(?:com\s+)?/i, 'com ').replace(/\s+(?:e|mais)\s+(?:comigo|eu)\b/gi, '').replace(/ é (?=[A-ZÀ-Ý])/g, ' e ')
+  const limpo = semRodeio(texto)
   const bl = base(limpo), falta = p.gente && !/^(?:com|para|pra)\b/.test(bl) ? 'com ' : ''
   const junto = `${p.texto}${falta || /^(?:com|para|pra|as|dia|em|no|na|ate)\b/.test(bl) ? ' ' : ', '}${falta}${limpo}`
   return entender(junto, { ...sem, respondendo: true }) ?? entender(junto, { ...sem, sozinho: true, respondendo: true })

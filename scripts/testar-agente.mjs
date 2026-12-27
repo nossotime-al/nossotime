@@ -1,6 +1,6 @@
 // Frases do dia a dia no agente de regras (dono 27/12): o que ele tem de entender sozinho, o que tem de passar para o Muse, e o que não pode errar.
 // Pessoas e cartões inventados; não toca no banco nem na internet. Rodar: node scripts/testar-agente.mjs (as travas também rodam).
-import { ajustarFicha, entender } from './agente-carregar.mjs'
+import { ajustarFicha, entender, naoEntendi } from './agente-carregar.mjs'
 
 const D = 864e5, H = 3600e3
 /** sábado, 26/12/2026, 10h em Maceió */
@@ -102,6 +102,7 @@ export const CASOS = [
 ]
 /** Conversas de mais de uma volta: [falas da pessoa, o resultado da última]. */
 export const CONVERSAS = [
+  [['Comigo é Nalva no gabinete as 15h no dia 27/01'], { formato: 'reuniao', local: 'Gabinete', prazo: em('27/1/2027', 15), duvida: /Não achei Nalva/ }], [['Ana e Carlos amanhã às 10h'], { formato: 'reuniao', pessoas: ['ana', 'carlos'], prazo: em('27/12', 10) }],
   // dono 27/12 1h51: depois da pergunta do Timi, a fala seguinte é a resposta dela. Nalva não está na lista de propósito
   [['Crie uma reunião', 'Comigo é Nalva no gabinete as 15h no dia 27/01'], { formato: 'reuniao', pessoas: [], local: 'Gabinete', prazo: em('27/1/2027', 15), duvida: /Não achei Nalva/ }],
   [['Crie uma reunião', 'Comigo é Rita no gabinete as 15h no dia 27/01'], { formato: 'reuniao', pessoas: ['rita'], local: 'Gabinete', prazo: em('27/1/2027', 15), titulo: 'Reunião com Rita' }],
@@ -143,7 +144,9 @@ export function conferir() {
   for (const [f, q] of FORMULARIO) { const r = ajustarFicha(f, reuniaoAberta, valores, AGORA), e = q === null ? (r ? r.v : '') : !r ? 'não mexeu' : Object.entries(q).some(([k, v]) => r.v[k] !== v) ? r.v : ''; if (e) falhas.push([`formulário aberto: ${f}`, e]) }
   { const m = ajustarFicha('que a reunião atrasou', [{ k: 'pessoa', nome: 'Para', tipo: 'pessoa', valor: 'ana', pessoas: possiveis }, { k: 'texto', nome: 'Mensagem', tipo: 'longo', valor: '' }], { pessoa: 'ana', texto: '' }, AGORA); if (m?.v.texto !== 'A reunião atrasou') falhas.push(['mensagem que faltava', m]) }
   for (const [f, q] of AVISOS) { const c = { ...base, aviso: q.aviso }, r = entender(f, c) ?? entender(f, { ...c, sozinho: true }), e = errado(r, q.sai); if (e) falhas.push([`resposta ao aviso: ${f}`, e]) }
-  return { total: CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1, falhas }
+  { const f = 'a parada do gabinete dia 27/01 às 15h', c = { ...base, sozinho: true }, n = [0, 1, 2].map((k) => naoEntendi(base, false, k, f)), r = entender('reunião', { ...c, pendente: n[1].pendente }), l = entender('é um lembrete', { ...c, pendente: n[1].pendente })
+    if (new Set(n.map((x) => x.j.resposta)).size < 3 || !r || r.j.formato === 'resposta' && !r.pendente) falhas.push(['não repetir a mesma resposta', r]); if (l?.j.formato !== 'lembrete') falhas.push(['escolheu lembrete', l]) }
+  return { total: 2 + CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1, falhas }
 }
 if (process.argv[1]?.endsWith('testar-agente.mjs')) {
   const { total, falhas } = conferir()
