@@ -1169,8 +1169,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 // Item 1 da varredura de dados públicos (dono aprovou 16/12): situação no CAUC do Tesouro.
 {
   const ca = ler('src/telas/Cauc.tsx'), dt = ler('src/telas/DadosTela.tsx'), cj = ler('functions/cauc.js'), al = ler('functions/alertas.js')
-  trava('CAUC: quadro para todos, página do painel, status, análise e alertas na própria página',
-    /\{ id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto', assunto: 'Contas e compras' \}/.test(dt) && /if \(id === 'cauc'\) return statusCauc\(ca\)/.test(dt)
+  trava('CAUC: quadro, página do painel, status, análise e alertas na própria página',
+    /\{ id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto', assunto: 'Contas e compras' \}/.test(dt) && /if \(id === 'cauc'\) return statusCauc\(ca, area\)/.test(dt)
     && /\{atual === 'cauc' && <PainelCauc d=\{ca\} area=\{area\}/.test(dt) && /useNo<CaucDados>\(`\$\{base\}\/cauc`\)/.test(dt)
     && /QUADROS\.cauc = \['cauc'\]/.test(ler('functions/ia.js')) && /cauc: \['cauc'\]/.test(ler('src/telas/Painel.tsx')))
   const links = [...ca.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
@@ -1283,7 +1283,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   // dono 23/12, 19h55: "tira os principais, deixe só por assunto" (vale nas páginas e na lista); Saúde e Educação abrem
   trava('Dados por assunto: para o chefe não há grupo "Principais"; a ordem é a dos assuntos, com Saúde e Educação primeiro',
     blocos[0] === 'Saúde' && blocos[1] === 'Educação' && /if \(area == null\) return \[\.\.\.lista\]/.test(ler('src/lib/ordemDados.ts'))
-    && (dt.match(/ordenarDados<Fonte>\(FONTES\.filter/g) ?? []).length === 2)
+    && /const quadrosDe = [^\n]*=> ordenarDados<Fonte>\(l\.filter/.test(dt) && (dt.match(/= quadrosDe\(FONTES, area\)|=> quadrosDe\(FONTES\.filter/g) ?? []).length === 2)
   trava('Faixas da barra (dono 20/12): só 4 botões, 4 a 28, 29 a 62, 63 a 96 e 97 a 130, e a lista separada por assunto',
     /FAIXAS_DADOS[^=]*= \[\[PAGINAS \+ 1, 28\], \[29, 62\], \[63, 96\], \[97, 999\]\]/.test(me) && /faixas\.map\(\(\[ini, fim\], fx\) =>/.test(me)
     && /paginasDados!\.slice\(ini - PAGINAS - 1, fim - PAGINAS\)/.test(me) && /className="livro-assunto"/.test(me))
@@ -1999,7 +1999,7 @@ await import('../src/chamada/trava.mjs')
   const app = ler('src/App.tsx'), pa = ler('src/telas/Painel.tsx'), ia = ler('functions/ia.js')
   const fn = tentar(() => new Function(stripTypeScriptTypes("const sem = (t) => t.normalize('NFD').replace(/\\p{Diacritic}/gu, '').toLowerCase()\n" + trecho('src/telas/DadosTela.tsx', 'export function areaDoOrgao', '\n}').replace('export ', '') + '\n' + trecho('src/telas/DadosTela.tsx', 'export function areaDaPasta', '\n}').replace('export ', '')) + '\nreturn areaDaPasta')())
   trava('Secretaria só com a própria pasta (nome sem área não vê o lugar inteiro)', Boolean(fn) && fn('Secretaria de Estado de Governança', 'gov') === 'org:gov' && fn('SEMED Maceió', 'semed') === 'educacao'
-    && /const areaDados = doGabinete \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
+    && /const areaDados = \(doGabinete && !naSecretaria\) \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
     && /\? null : areaDaPasta\(nomeOrg \?\? '', ORG\)/.test(pa) && /const areaOrg = areaCentral\n  const dadosTodos = areaOrg == null/.test(pa)
     && /: \(areaOrg \|\| require\('\.\/pncp'\)\.areaDoOrgao\(nome\) \|\| `org:\$\{org\}`\)/.test(ia))
 }
@@ -2334,13 +2334,27 @@ await import('../src/chamada/trava.mjs')
   // cada quadro de dados: quem não é do topo vê só os da área dele (ou os que recortam pela pasta)
   const fontes = [...dt.matchAll(/\{ id: '([a-z0-9]+)', nome: '[^']*', icone: '[^']*'(, areas: \[[^\]]*\])?/g)].map((m) => ({ id: m[1], areas: m[2] ? [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]) : null }))
   const porArea = (dt.match(/const POR_AREA = \[([^\]]*)\]/) || [, ''])[1].match(/'([^']+)'/g)?.map((x) => x.slice(1, -1)) ?? []
-  const vazam = fontes.filter((f) => f.id !== 'metas' && !f.areas && !porArea.includes(f.id))
-  const pastas = ['saude', 'educacao', 'assistencia-social', 'cultura', 'urbanismo', 'org:secretaria-qualquer']
-  const vePara = (f, area) => area == null || porArea.includes(f.id) || (f.areas ?? []).includes(area)
-  const outras = pastas.flatMap((a) => fontes.filter((f) => f.id !== 'metas' && vePara(f, a) && f.areas && !f.areas.includes(a) && !porArea.includes(f.id)).map((f) => a + ':' + f.id))
-  trava('Dados públicos: cada pasta vê só os quadros dela (quadro sem área é só do topo: ' + vazam.length + ')',
-    /const vePara = \(f: Fonte, area: string \| null\) => area == null \|\| POR_AREA\.includes\(f\.id\) \|\| \('areas' in f && \(f\.areas as readonly string\[\]\)\.includes\(area\)\)/.test(dt)
-    && fontes.length > 50 && outras.length === 0)
+  // dono 27/12 ("as secretarias não só têm assuntos dela, nos dados públicos aparecem os assuntos de todos"): roda a regra de verdade
+  const um = (de) => (dt.match(new RegExp('const ' + de + ' = \\[[^\\]]*\\]')) || [''])[0]
+  const regra = tentar(() => new Function('cuidaDasContas', stripTypeScriptTypes([um('POR_AREA'), um('CAUC_DE'), um('DAS_CONTAS'), dt.slice(dt.indexOf('export const vePara = '), dt.indexOf('/** O que abre pelo endereço')).replace('export ', '')].join('\n')) + '\nreturn vePara'))
+  const ve = (area, contas = false) => (regra ? fontes.filter((f) => f.id !== 'metas' && regra(() => contas)(f, area)).map((f) => f.id) : [])
+  const GERAIS = ['emendas', 'emendaspix', 'repasses', 'siconfi', 'compras', 'obras'], donos = (id) => fontes.find((f) => f.id === id)?.areas ?? []
+  const pastas = [...new Set(fontes.flatMap((f) => f.areas ?? []))]
+  const deFora = pastas.flatMap((a) => ve(a).filter((id) => !donos(id).includes(a) && !GERAIS.includes(id) && !(id === 'cauc' && ['saude', 'educacao'].includes(a))).map((id) => a + ':' + id))
+  trava('Dados públicos: cada pasta vê só os quadros dela; o topo vê todos', fontes.length > 50 && pastas.length >= 10 && porArea.join() === GERAIS.join()
+    && ve(null).length === fontes.filter((f) => f.id !== 'metas').length && deFora.length === 0
+    && !ve('saude').some((x) => ['beneficios', 'ibge', 'cvli', 'educacao'].includes(x)) && !ve('cultura').some((x) => ['transferencias', 'convenios', 'cauc', 'beneficios'].includes(x)), deFora.join(' '))
+  trava('Dados públicos: secretaria sem área conhecida não vê os quadros gerais; Fazenda e Planejamento seguem com dinheiro e contas',
+    Boolean(regra) && ve('org:comunicacao').length === 0 && ['siconfi', 'cauc', 'repasses', 'transferencias'].every((x) => ve('org:fazenda', true).includes(x)) && !ve('org:fazenda', true).includes('beneficios') && /definirPasta\(nomeOrg\)/.test(app))
+  trava('Dados públicos: página de outra pasta não abre pelo endereço, e o CAUC da secretaria é só a parte dela',
+    /const lista = !fonte \|\| !FONTES\.some\(\(f\) => f\.id === fonte && !\('breve' in f\) && abrePara\(f, area\)\)/.test(dt) && /const itens = itensDaPasta\(d\?\.itens \?\? \[\], area\)/.test(ler('src/telas/Cauc.tsx'))
+    && /\{!area && <PainelPerfil/.test(dt))
+  trava('Time ADM: a entrada fica na secretaria clicada, mesmo com a conta do dono cadastrada em outro órgão',
+    /const pelaAdm = marcaVisitaAdm\(await user\.getIdTokenResult\(\)/.test(app) && /if \(!emVisita && !pelaAdm\) escolherOrgao\(l\)/.test(app))
+  trava('Dados públicos: dentro de uma secretaria, até o chefe em visita vê só os dela', /const naSecretaria = Boolean\(gabOrg\) && ORG !== gabOrg && ORG !== govOrg && \(Boolean\(eu\.visita\) \|\| areaDoOrgao\(nomeOrg\) != null\)/.test(app))
+  const bc = ler('src/telas/banco/cartoes.tsx')
+  trava('Banco do painel: "Dinheiro que chegou" só com a parte da secretaria, e a comparação de cidades só para o topo',
+    /const rep = !doAno \? undefined : !area \? doAno\.total/.test(bc) && /const conv = area \? r\?\.convenios\?\.por_area\?\.\[area\]\?\.total/.test(bc) && /C\('dados', 'vizinhos',[^\n]*\{ areas: \[\] \}\)/.test(ler('src/lib/banco.ts')))
 }
 
 // Dono 22/12: "se o número tem 61 cidades, ao clicar tem que aparecer os nomes das cidades, a gente precisa saber os dados sem exceção".
@@ -2460,7 +2474,7 @@ await import('../src/chamada/trava.mjs')
 {
   const app = ler('src/App.tsx'), pa = ler('src/telas/Painel.tsx'), ia = ler('functions/ia.js'), pf = ler('functions/pente-fino.js')
   trava('Time ADM numa secretaria vê só a pasta dela (topo só no gabinete ou na super secretaria), no app e no servidor',
-    /const admNoTopo = Boolean\(eu\.dono\) && \(ORG === gabOrg \|\| ORG === govOrg\)/.test(app) && /const areaDados = doGabinete \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
+    /const admNoTopo = Boolean\(eu\.dono\) && \(ORG === gabOrg \|\| ORG === govOrg\)/.test(app) && /const areaDados = \(doGabinete && !naSecretaria\) \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
     && (app.match(/<Painel [^\n>]*area=\{areaDados\}/g) || []).length === (app.match(/<Painel /g) || []).length && /const areaCentral = area !== undefined \? area :/.test(pa) && !/const areaCentral = [^\n]*eu\.dono/.test(pa)
     && /async function ehTopoDados\(u, inst, org\) \{\n  const db = admin\.database\(\)\n[^\n]*\n  const adm = await admNoCliente\(db, u, inst, org\)\n  if \(adm != null\) return adm\n  if \(u\.email === DONO/.test(ia)
     && /return org === gab\.val\(\) \|\| org === gov\.val\(\)/.test(ia) && /const adm = await require\('\.\/ia'\)\.admNoCliente\(db, u, inst, org\)\n  if \(adm === true\) return \{ quem: 'topo', area: null \}\n  if \(adm === false\)/.test(pf))

@@ -83,6 +83,7 @@ import { lerLateral } from './lib/lateral'
 import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
 import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
 import { abrirComPasse } from './lib/passe'
+import { definirPasta } from './lib/donoDoAssunto'
 import { marcaVisitaAdm, useEspelho } from './lib/espelho'
 import { sair } from './lib/acesso'
 import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
@@ -137,13 +138,16 @@ export default function App() {
     let fim = () => {}
     let vivo = true
     void meusOrgaos(user.uid).then(async (l) => {
+      // dono 27/12: a entrada pelo Time ADM fica na secretaria clicada. Antes, se a conta do dono tinha cadastro em outro órgão
+      // (o Gabinete, por exemplo), o app trocava para ele sozinho e mostrava os dados de lá, com os assuntos de todos.
+      const pelaAdm = marcaVisitaAdm(await user.getIdTokenResult().then((t) => t.claims as Record<string, unknown>).catch(() => undefined), INST, ORG)
       if (!vivo) return
       // link curto da reunião (dono 27/12): leva para a secretaria da pessoa onde a reunião está
       await orgaoDaReuniao(l, reuniaoDoLinkCurto(location.search, location.hash))
       if (!vivo) return
       const vis = lerVisita()
       const emVisita = Boolean(vis && vis.inst === INST && vis.org === ORG && !l.some((o) => o.inst === INST && o.org === ORG))
-      if (!emVisita) escolherOrgao(l)
+      if (!emVisita && !pelaAdm) escolherOrgao(l)
       setOrgaos(l)
       // B2-16: chefe do topo visitando uma secretaria entra com o perfil do Gabinete (Prefeito/Governador, Vice, Gabinete deles)
       const comoTopo = async (): Promise<Membro | null> => {
@@ -226,6 +230,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => escutarOrgGabinete(setGabOrg), [])
   const governanca = Boolean(govOrg) && perfilGovernanca(eu.tipo) && !eu.dono && (eu.visita ? eu.visita === govOrg : ORG === govOrg)
   definirGovernanca(governanca)
+  definirPasta(nomeOrg)
   const doGabinete = ehGabinetePrefeito(eu.tipo) || governanca
   const adm = Boolean(eu.adm || eu.dono)
   // Dados públicos (regra do dono, SEMPRE): Prefeito/Governador, Vice, Gabinete deles, super secretaria e o dono veem o lugar
@@ -235,7 +240,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Dono 22/12: o Time ADM entrando numa secretaria vê o que a secretaria vê (só a pasta); o lugar inteiro, só no
   // Gabinete do Governador/Prefeito ou na super secretaria. Antes a conta do dono contava como topo em qualquer secretaria.
   const admNoTopo = Boolean(eu.dono) && (ORG === gabOrg || ORG === govOrg)
-  const areaDados = doGabinete || admNoTopo ? null : areaDaPasta(nomeOrg, ORG)
+  // dono 27/12: dentro de uma secretaria, os dados são os dela também para o chefe que a visita e para quem tem perfil de topo
+  // cadastrado nela. O lugar inteiro fica no Gabinete e na super secretaria.
+  const naSecretaria = Boolean(gabOrg) && ORG !== gabOrg && ORG !== govOrg && (Boolean(eu.visita) || areaDoOrgao(nomeOrg) != null)
+  const areaDados = (doGabinete && !naSecretaria) || admNoTopo ? null : areaDaPasta(nomeOrg, ORG)
   // Sugestão 22: metas nos Dados. Gabinete do Prefeito, super secretaria e o dono põem as de todas as pastas; o Secretário,
   // só as da área dele (igual à regra de instituicoes_extensoes/{inst}/metas); os outros só olham.
   const podeMetas = doGabinete || admNoTopo ? 'todas' as const : eu.tipo === 'secretario' && areaDados ? 'pasta' as const : null

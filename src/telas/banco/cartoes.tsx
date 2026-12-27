@@ -337,7 +337,7 @@ function Fora(): Saida {
 /* ---------------- Dados públicos ---------------- */
 type Pni = { valor: number; ano: number }
 type Minimos = { minimos?: { saude?: { aplicado: number } | null; educacao?: { aplicado: number } | null } }
-type Rep = { anos?: number[]; por_ano?: Record<string, { total: number }>; municipios?: { municipio: string; total: number }[]; convenios?: { total?: number } }
+type Rep = { anos?: number[]; por_ano?: Record<string, { total: number; saude_minimo?: number; educacao_minimo?: number; fundeb?: number }>; municipios?: { municipio: string; total: number }[]; convenios?: { total?: number; por_area?: Record<string, { total: number }> } }
 type Emd = { total?: { empenhado: number; pago: number }; areas?: Record<string, { nome: string; empenhado: number; pago: number }> }
 type Sinan = { acima?: string[]; doencas?: Record<string, { nome: string; acima?: boolean; total_ano?: number; media_ano_anterior?: number | null }> }
 type ForaDaMedia = { fora_da_media?: string[]; causas_acima?: string[]; acima?: string[] }
@@ -397,7 +397,12 @@ function Dinheiro(): Saida {
   if (!r && !em) return { corpo: <Aguarda /> }
   const ano = r?.anos?.[0]
   const emd = area ? em?.areas?.[area] : em?.total
-  return { corpo: <Nums l={[...(ano && r?.por_ano?.[ano] ? [{ v: reais(r.por_ano[ano].total), r: `repasses ${ano}`, c: 'verde', q: `O que o Estado repassou em ${ano}: a parte dos impostos que é da cidade.` }] : []), ...(emd ? [{ v: reais(emd.pago), r: 'emendas pagas', c: 'verde', q: `Emendas parlamentares já pagas. O total reservado (empenhado) é ${reais(emd.empenhado)}.` }] : []), ...(r?.convenios?.total ? [{ v: reais(r.convenios.total), r: 'convênios', c: 'azul', q: 'Total dos convênios com o Estado.' }] : [])]} /> }
+  // dono 27/12: a secretaria vê só a parte dela; imposto repassado só tem parte por área na Saúde e na Educação
+  const doAno = ano ? r?.por_ano?.[ano] : undefined
+  const rep = !doAno ? undefined : !area ? doAno.total : area === 'saude' ? doAno.saude_minimo : area === 'educacao' ? (doAno.educacao_minimo ?? 0) + (doAno.fundeb ?? 0) : undefined
+  const conv = area ? r?.convenios?.por_area?.[area]?.total : r?.convenios?.total
+  if (area && !rep && !emd && !conv) return { corpo: <p className="bk-vazio">Nenhum repasse, emenda ou convênio desta secretaria na última coleta.</p> }
+  return { corpo: <Nums l={[...(rep ? [{ v: reais(rep), r: `repasses ${ano}`, c: 'verde', q: area ? `Do que o Estado repassou em ${ano}, a parte que a lei separa para esta área.` : `O que o Estado repassou em ${ano}: a parte dos impostos que é da cidade.` }] : []), ...(emd ? [{ v: reais(emd.pago), r: 'emendas pagas', c: 'verde', q: `Emendas parlamentares já pagas. O total reservado (empenhado) é ${reais(emd.empenhado)}.` }] : []), ...(conv ? [{ v: reais(conv), r: 'convênios', c: 'azul', q: area ? 'Convênios com o Estado desta área.' : 'Total dos convênios com o Estado.' }] : [])]} /> }
 }
 function Parados(): Saida {
   const em = useIndicador<Emd>('emendas')

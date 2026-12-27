@@ -35,6 +35,7 @@ import { PainelCompras, statusCompras, type ComprasPncp } from './ComprasContrat
 import { PainelEducMerenda, statusEducMerenda, type EducacaoGasto } from './EducacaoMerenda'
 import { PainelEmprego, statusEmprego, type EmpregoCaged } from './EmpregoFormal'
 import { PainelSeguranca, statusSeguranca, type SegurancaSinesp } from './SegurancaPublica'
+import { cuidaDasContas } from '../lib/donoDoAssunto'
 import { PainelCauc, statusCauc, type CaucDados } from './Cauc'
 import { PainelObras, statusObras, type ObrasFederais } from './ObrasFederais'
 import { PainelEmendasPix, statusPix, type EmendasPix } from './EmendasPix'
@@ -320,13 +321,25 @@ const FONTES = [
 ] as const
 type Fonte = (typeof FONTES)[number]
 /** Quadros que já recortam pela pasta (o dinheiro, as contas e as compras só da área de quem vê): toda secretaria vê, só a parte dela. */
-const POR_AREA = ['emendas', 'emendaspix', 'convenios', 'transferencias', 'repasses', 'siconfi', 'compras', 'cauc', 'obras', 'beneficios']
+const POR_AREA = ['emendas', 'emendaspix', 'repasses', 'siconfi', 'compras', 'obras']
+/** O CAUC só tem requisito com dono na Saúde e na Educação; o resto é das contas do governo inteiro. */
+const CAUC_DE = ['saude', 'educacao']
+/** Fazenda, Finanças e Planejamento cuidam do dinheiro do governo inteiro: ficam com as páginas de dinheiro e contas. */
+const DAS_CONTAS = ['emendas', 'emendaspix', 'transferencias', 'convenios', 'repasses', 'siconfi', 'cauc', 'compras']
 /** Quadro só da área (dono 22/12, pacotão item 10: "cada cliente so ver os dados publicos referente a eles"): Prefeito, Governador,
  *  gabinetes e supersecretaria (area null) veem todos; a secretaria vê só os quadros da área dela e a parte dela dos quadros que
- *  recortam pela pasta. Antes, quadro sem área marcada aparecia para todas as secretarias. */
-const vePara = (f: Fonte, area: string | null) => area == null || POR_AREA.includes(f.id) || ('areas' in f && (f.areas as readonly string[]).includes(area))
+ *  recortam pela pasta. Antes, quadro sem área marcada aparecia para todas as secretarias.
+ *  Dono 27/12: transferências, convênios, benefícios e CAUC só para as áreas que têm número neles; secretaria sem área conhecida
+ *  ('org:...') não tem recorte, então não vê os quadros gerais (menos a que cuida das contas). */
+export const vePara = (f: { id: string; areas?: readonly string[] }, area: string | null) => area == null || Boolean(f.areas?.includes(area))
+  || (area.startsWith('org:') ? cuidaDasContas() && DAS_CONTAS.includes(f.id) : POR_AREA.includes(f.id) || (f.id === 'cauc' && CAUC_DE.includes(area)))
+/** O que abre pelo endereço: o que a pessoa vê, e a alfabetização (página do IBGE) para a Educação, que tem meta dela. */
+const abrePara = (f: { id: string; areas?: readonly string[] }, area: string | null) => vePara(f, area) || (f.id === 'ibge' && area === 'educacao')
+/** Os quadros que a pasta vê, no assunto dela: o benefício da Educação (Pé-de-Meia) ou da Agricultura não abre o assunto "Assistência social". */
+const quadrosDe = (l: readonly Fonte[], area: string | null) => ordenarDados<Fonte>(l.filter((f) => vePara(f, area))
+  .map((f) => (f.id === 'beneficios' && area && area !== 'assistencia-social' ? { ...f, assunto: 'Dinheiro que chega' } as unknown as Fonte : f)), area)
 /** Páginas de dados do painel (dono 08/12: uma página para cada dado, 4, 5, 6...): só as fontes que a pessoa vê, sem as "em breve". */
-export const fontesDados = (area: string | null) => ordenarDados<Fonte>(FONTES.filter((f) => !('breve' in f) && f.id !== 'metas' && vePara(f, area)), area).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string, assunto: ('assunto' in f ? f.assunto : '') as string }))
+export const fontesDados = (area: string | null) => quadrosDe(FONTES.filter((f) => !('breve' in f) && f.id !== 'metas' && vePara(f, area)), area).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string, assunto: ('assunto' in f ? f.assunto : '') as string }))
 
 const num1 = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const pct = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -364,7 +377,8 @@ function useNo<T>(caminho: string) {
 
 export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, podeMetas = null, quem }: { /** Modelo A (dono 23/12): quem usa, para a cobrança pronta */ quem: Omit<QuemUsa, 'areaDoOrgao'>; /** sem fonte: a lista de todos os dados */ fonte?: string; /** alertas da página, logo abaixo do topo */ avisos?: ReactNode; /** dono 22/12: volta para a tela de onde veio */ voltar: () => void; /** dono 22/12: sai direto para o painel */ sair: () => void; ir: (h: string) => void; area: string | null; nomeOrg: string; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null }) {
   // dono 22/12: a lista (#dados) mostra só os quadros; escolheu um, ele abre sozinho na tela toda
-  const lista = !fonte
+  // dono 27/12: página que não é da pasta não abre (antes caía nos Dados do IBGE do lugar inteiro); fica a lista
+  const lista = !fonte || !FONTES.some((f) => f.id === fonte && !('breve' in f) && abrePara(f, area))
   const base = `instituicoes_extensoes/${INST}/indicadores`
   const lugar = useNo<Lugar>(`${base}/lugar`)
   const alfa = useNo<Indicador>(`${base}/alfabetizacao`)
@@ -491,7 +505,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const [itemSaude, setItemSaude] = useState<string | null>(() => numeroPedido(fonte)?.abre ?? saudeParaReabrir())
   // B2-19: o relatório leva o quadro aberto, do jeito que está na tela
   const quadroRef = useRef<HTMLDivElement>(null)
-  const atual: string = fonte && FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
+  const atual: string = fonte && !lista ? fonte : 'ibge'
   const nomeFonte = FONTES.find((f) => f.id === atual)?.nome ?? ''
   const saude = atual === 'datasus' || atual === 'datasus2'
   // dono 23/12: vindo de "Precisa de você hoje", abre o cartão da Saúde e o número certos
@@ -529,6 +543,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       const a = rp.por_ano?.[String(rp.anos?.[0])]
       if (rp.municipios) return `${rp.municipios.length} municípios`
       if (!a) return ''
+      // imposto repassado só tem parte por área na Saúde e na Educação; as outras pastas veem os convênios delas
+      if (area && area !== 'saude' && area !== 'educacao' && !area.startsWith('org:')) { const c = rp.convenios?.por_area?.[area]; return c ? `${reais(c.total)} em convênios` : 'nenhum convênio' }
       return reais(area === 'saude' ? a.saude_minimo : area === 'educacao' ? a.educacao_minimo + a.fundeb : a.total) + ` em ${rp.anos?.[0]}`
     }
     if (id === 'transferencias') return statusTransferencias(tf, area)
@@ -538,7 +554,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     if (id === 'educmerenda') return statusEducMerenda(eg)
     if (id === 'emprego') return statusEmprego(ec)
     if (id === 'seguranca') return statusSeguranca(sg)
-    if (id === 'cauc') return statusCauc(ca)
+    if (id === 'cauc') return statusCauc(ca, area)
     if (id === 'obras') return statusObras(ob, area)
     if (id === 'emendaspix') return statusPix(px, area)
     if (id === 'aprendizagem') return statusAprendizagem(ap)
@@ -654,7 +670,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   }
   // dono 23/12: o que abre no toque, a cobrança e a pergunta usam o mesmo nome de quadro da análise do time
   const quadroLido = saude && itemSaude ? 'datasus_' + itemSaude : atual
-  const fontesDaLista = ordenarDados<Fonte>(FONTES.filter((f) => vePara(f, area)), area)
+  const fontesDaLista = quadrosDe(FONTES, area)
   const inteligente = !lista && atual !== 'metas' && quem.eu
   const fonteAtual = FONTES.find((f) => f.id === atual)
   const doTopo = { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, areaQuadro: (fonteAtual && 'areas' in fonteAtual ? fonteAtual.areas[0] : null) as string | null, area, quem: { ...quem, areaDoOrgao }, ir,
@@ -725,7 +741,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const daFolha = lista && folha && folha !== 'todos' ? fontesDaLista.filter((f) => 'assunto' in f && f.assunto === folha) : fontesDaLista
   const assuntos = [...new Set(fontesDaLista.flatMap((f) => ('assunto' in f && f.assunto ? [f.assunto as string] : [])))]
   const quantos = (x: string) => fontesDaLista.filter((f) => 'assunto' in f && f.assunto === x).length
-  const grade = <div className={emCena ? 'ed-dados' + (daFolha.length > 24 ? ' muitos' : '') : 'dp-grade'}>
+  const grade = !fontesDaLista.length ? <p className="dica">Ainda não há dado público só desta secretaria. Quando houver, ele aparece aqui.</p> : <div className={emCena ? 'ed-dados' + (daFolha.length > 24 ? ' muitos' : '') : 'dp-grade'}>
     {daFolha.map((f) => {
       const breve = 'breve' in f, nome = f.id === 'metas' ? (lugar?.tipo === 'estado' ? 'Metas do Governo' : 'Metas da Prefeitura') : f.nome, st = statusDe(f.id), cor = (breve ? '' : tomDaFonte(f.id, f.nome, st)) || undefined
       if (emCena) return (
@@ -781,7 +797,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
         <nav className="ed-assuntos" aria-label="Assuntos">{[...assuntos, 'todos'].map((x) => <button key={x} type="button" className={x === folha ? 'on' : ''} aria-pressed={x === folha} onClick={() => setFolha(x)}><b>{x === 'todos' ? 'Todos' : x}</b><i>{x === 'todos' ? fontesDaLista.length : quantos(x)}</i></button>)}</nav>{grade}</div>}
       {!lista && <><div ref={folhaRef} tabIndex={emCena ? -1 : undefined} className={'dp-folha' + (emCena ? ' guarda' : '') + (folha ? ' on' : '')} inert={emCena && !folha}>{cabFolha}<div ref={quadroRef} className="dp-conteudo">
       {atual === 'metas' && <PainelMetas dados={dadosMetas} area={area} pode={podeMetas} governo={lugar?.tipo === 'estado'} abrir={(p) => ir('#dados/' + p)} />}
-      {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
+      {atual === 'ibge' && <>{!area && <PainelPerfil pf={pf} lugar={lugar} />}<PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
       {saude && !itemSaude && ASSUNTOS_SAUDE.filter((a) => a.pagina === atual).map((a) => (
         <section key={a.assunto} className="dp-assunto" aria-label={a.assunto}>
@@ -1096,15 +1112,18 @@ function PainelRepasses({ rp, area, local }: { rp: Repasses | null | undefined; 
   const [ano, setAno] = useState<number | null>(null)
   if (rp === undefined) return null
   const a = anos.length ? rp?.por_ano?.[String(ano ?? anos[0])] : undefined
+  // dono 27/12: a secretaria do Estado vê, em cada município, só a parte da área dela
+  const parte = !area || area.startsWith('org:') ? (m: { total: number }) => m.total : area === 'saude' ? (m: { saude_minimo: number }) => m.saude_minimo : area === 'educacao' ? (m: { educacao_minimo: number }) => m.educacao_minimo : null
+  const doMunicipio = parte ? (rp?.municipios ?? []).map((m) => ({ municipio: m.municipio, valor: parte(m) || 0 })).sort((x, y) => y.valor - x.valor) : []
   const aviso = rp?.aviso_area && <p className="dp-aviso"><Icone n="alerta" t={15} /><span>{rp.aviso_area}</span></p>
   const anosBotoes = anos.length > 1 && rp?.por_ano && <div className="dp-chips">{anos.map((x) => <button key={x} className={(ano ?? anos[0]) === x ? 'on' : ''} onClick={() => setAno(x)}>{x}</button>)}</div>
   return (
     <section className="bloco dp-card dp-pagina">
       <p className="dp-sec">REPASSES DO ESTADO DE ALAGOAS</p>
-      <div className="dp-tit"><b>{rp?.municipios ? 'Repasses aos municípios' : area === 'saude' ? 'Parte da Saúde nos repasses' : area === 'educacao' ? 'Parte da Educação nos repasses' : `Repasses para ${local}`}</b><small>impostos que o Estado repassa (ICMS, IPVA e outros)</small></div>
+      <div className="dp-tit"><b>{rp?.municipios && (!area || area.startsWith('org:')) ? 'Repasses aos municípios' : area === 'saude' ? 'Parte da Saúde nos repasses' : area === 'educacao' ? 'Parte da Educação nos repasses' : `Repasses para ${local}`}</b><small>impostos que o Estado repassa (ICMS, IPVA e outros)</small></div>
       {!rp && <p className="dica">Os repasses aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
-      {rp?.municipios && <>
-        <VerTodos lista={rp.municipios} primeiros={30} nome="municípios">{(vis) => <Barras u="" max={rp.municipios![0]?.total || 1} linhas={vis.map((m) => ({ nome: m.municipio, valor: m.total, texto: reais(m.total) }))} />}</VerTodos>
+      {doMunicipio.length > 0 && <>
+        <VerTodos lista={doMunicipio} primeiros={30} nome="municípios">{(vis) => <Barras u="" max={doMunicipio[0].valor || 1} linhas={vis.map((m) => ({ nome: m.municipio, valor: m.valor, texto: reais(m.valor) }))} />}</VerTodos>
       </>}
       {anosBotoes}
       {a && !area && <>
