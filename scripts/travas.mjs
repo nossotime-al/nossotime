@@ -3319,7 +3319,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     // dono 27/12 1h59, sobre o Novo Comando: "Cinematográfico"
     trava('Novo Comando no celular: fita de luz, prazo grande e "Mais opções" com todos os campos guardados', ['tipo', 'sec', 'urgencia', 'descricao', 'arquivos', 'modelos', 'modelo'].every((x) => nvf.includes(`id: '${x}'`) && (nvf.includes(`, '${x}')`) || nvf.includes(`abertos.includes('${x}')`))) && ['formato', 'urgencia', 'arroba'].every((x) => nvf.includes(`AJUDA.${x}`)) && [nvf, abf].every((x) => /<FitaDoFormulario \/>/.test(x) && /className="nv-dia"/.test(x)))
     trava('iPhone: campo de data não passa da borda da tela', /input\[type=datetime-local\], input\[type=date\]\) \{ -webkit-appearance:none; appearance:none;[^}]*max-width:100%/.test(cpf)) }
-  trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && /<Mais aberto=/.test(ler('src/telas/Caixa.tsx')) && /<BuscaDemandas /.test(ler('src/telas/Caixa.tsx')) && /!orbita && <div className="ab-topo">/.test(ler('src/telas/Abertos.tsx')) && /<Mais>/.test(ler('src/telas/Reunioes.tsx')) && /className="fo-mais"[^\n]*>Mais opções</.test(ler('src/telas/ItemTela.tsx'))
+  trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && !/<Mais /.test(ler('src/telas/Caixa.tsx')) && /<BuscaDemandas /.test(ler('src/telas/Caixa.tsx')) && /!orbita && <div className="ab-topo">/.test(ler('src/telas/Abertos.tsx')) && /<Mais>/.test(ler('src/telas/Reunioes.tsx')) && /className="fo-mais"[^\n]*>Mais opções</.test(ler('src/telas/ItemTela.tsx'))
     && /if \(!orbita\) return <>\{children\}<\/>/.test(ler('src/telas/fone/Orbita.tsx')))
 }
 
@@ -3410,7 +3410,7 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   // o anel gira: pontos com o número nos três lugares (Painel, Demandas, Reuniões) e a dica até o primeiro giro
   trava('Anel do celular mostra que gira: pontos, número e dica "Deslize para girar"', /export function ContaGiro/.test(orb) && /className="orb-dica"/.test(orb) && /Deslize para girar/.test(orb)
     && /const \{ dica, girou \} = useDica\(cores\.length\), mudar = \(k: number\) => \{ girou\(\); mudarAqui\(k\) \}/.test(orb)
-    && (tel.match(/<ContaGiro /g) || []).length === 2 && /<ContaGiro atual=\{k\} n=\{volta\.length\} total=\{lista\.length\} \/>/.test(com)
+    && (tel.match(/<ContaGiro /g) || []).length === 2
     && !/className="orb-conta">\{/.test(tel + com) && /\.orb-pontos i\.on/.test(css) && /prefers-reduced-motion[^\n]*\.orb-dica \{ animation:none \}/.test(css)
     // 18h01: a contagem fica discreta e no eixo do anel: a linha inteira centra, sem caixa (a margem do celular zerava o centro)
     && /\.orb-pontos \{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:0; border:0/.test(css) && !/\.orb-pontos \{[^}]*border:1px/.test(css))
@@ -3443,6 +3443,12 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   const linha = tel.slice(tel.indexOf('export function LinhaDoItem'), tel.indexOf('// ---------- Abrir um comando'))
   trava('Lista das Demandas: sem o anel repetido, prazo na frente', linha.length > 0 && !/<AnelPequeno/.test(linha) && /<span className="orb-item-prazo"><b className=\{'orb-t-' \+ t\.cor\}>\{t\.grande\}<\/b>/.test(linha)
     && linha.indexOf('orb-item-prazo') < linha.indexOf('orb-item-t') && /\.orb-item-prazo \{ flex:none/.test(css))
+}
+
+// Dono 27/12 18h21: "Tirar o anel" das Demandas. O anel grande fica só no Painel; Demandas no celular abre direto na lista, sem "Mais"
+{
+  const cx = ler('src/telas/Caixa.tsx')
+  trava('Demandas no celular: sem o anel grande, direto na lista com busca e filtro em cima', !/DemandasEmOrbita|<EmDia |<Mais /.test(cx) && /<BuscaDemandas /.test(cx) && /<CartaoItem key=\{i\.id\}/.test(cx))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

@@ -170,5 +170,5 @@ html:root[data-fone=orbita][data-fone] .orb-giro .orb-abre small { display:-webk
 /* Dono 27/12 18h12 (lista A): a linha da lista não repete o anel. O prazo é a primeira coluna, grande e na cor dele; o nome ao lado. */
 html:root[data-fone=orbita][data-fone] .orb-item { gap:14px }
 html:root[data-fone=orbita][data-fone] .orb-item-prazo { flex:none; width:clamp(72px, 22vw, 92px); display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0 }
-html:root[data-fone=orbita][data-fone] .orb-item-prazo b { max-width:100%; font-size:clamp(20px, 6.4vw, 26px); font-weight:700; line-height:1; letter-spacing:-.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums }
+html:root[data-fone=orbita][data-fone] .orb-item-prazo b { max-width:100%; font-size:clamp(20px, 6.4vw, 26px); font-weight:700; line-height:1.05; letter-spacing:-.03em; overflow-wrap:normal; font-variant-numeric:tabular-nums }
 html:root[data-fone=orbita][data-fone] .orb-item-prazo small { font-size:12px; line-height:1.2; color:var(--fo-sub) }
