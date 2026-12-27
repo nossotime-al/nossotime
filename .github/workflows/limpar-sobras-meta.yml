@@ -1,0 +1,21 @@
+name: Limpar sobras de metas e projetos apagados (uma vez)
+# Dono 27/12: o que era da meta ou do projeto apagado sai junto (functions/limpar-sobras-meta.js). Registro só com contagens.
+on:
+  push:
+    branches: [limpar-sobras-meta]
+permissions:
+  contents: read
+jobs:
+  limpar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
+        working-directory: functions
+      - run: node limpar-sobras-meta.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
