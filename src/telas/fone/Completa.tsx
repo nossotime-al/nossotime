@@ -76,19 +76,19 @@ export function emVolta(n: number, rx: number, ry: number): { x: number; y: numb
   return Array.from({ length: n }, (_, j) => { const alvo = (soma[P] * j) / n; return pts[Math.max(0, soma.findIndex((s) => s >= alvo))] })
 }
 
-export type OpcaoEmVolta = { id: string; nome: string; estado: string; icone: ReactNode; ajuda: string; abrir: () => void }
+export type OpcaoEmVolta = { id: string; nome: string; estado: string; icone: ReactNode; ajuda: string; abrir: () => void; /** a que está aberta do lado, na tela grande */ aberta?: boolean }
 /** Configurações: o Timi e a pessoa no centro, cada opção em volta, com a situação de agora e o "?" dela. */
-export function ConfigEmOrbita({ nome, cargo, opcoes, sair }: { nome: string; cargo: string; opcoes: OpcaoEmVolta[]; sair: () => void }) {
-  const sala = useEstiloFone() === 'sala', L = 353, A = Math.max(520, 420 + opcoes.length * 22) + (sala ? 70 : 0), rx = 128, ry = A / 2 - 68, volta = emVolta(opcoes.length, rx, ry)
+export function ConfigEmOrbita({ nome, cargo, opcoes, sair, grande = false }: { grande?: boolean; nome: string; cargo: string; opcoes: OpcaoEmVolta[]; sair: () => void }) {
+  const sala = useEstiloFone() === 'sala' && !grande, L = grande ? 720 : 353, A = grande ? 610 : Math.max(520, 420 + opcoes.length * 22) + (sala ? 70 : 0), rx = grande ? 285 : 128, ry = A / 2 - 68, volta = emVolta(opcoes.length, rx, ry)
   // Sala do Timi: as opções dos dois lados dele, em pares, de cima para baixo
   const p = sala ? opcoes.map((_, k) => ({ x: k === opcoes.length - 1 && k % 2 === 0 ? 0 : k % 2 ? 128 : -128, y: -A / 2 + 100 + Math.floor(k / 2) * 134 })) : volta
   return <>
-    <nav className="cfg-orbita" style={{ aspectRatio: `${L} / ${A}` }} aria-label="Configurações">
+    <nav className="cfg-orbita" data-grande={grande || undefined} style={{ aspectRatio: `${L} / ${A}` }} aria-label="Configurações">
       <svg viewBox={`0 0 ${L} ${A}`} aria-hidden="true"><ellipse cx={L / 2} cy={A / 2 - 22} rx={rx} ry={ry} /></svg>
       <div className="cfg-centro"><i><img src={timi} alt="" /></i><b>{nome}</b><small>{cargo}</small></div>
       {opcoes.map((o, k) => (
         <div key={o.id} className="cfg-no" style={{ left: `${50 + (p[k].x / L) * 100}%`, top: `${((A / 2 - 22 + p[k].y) / A) * 100}%` }}>
-          <button type="button" onClick={o.abrir}><i aria-hidden="true">{o.icone}</i><b>{o.nome}</b><small>{o.estado}</small></button>
+          <button type="button" aria-current={o.aberta ? 'true' : undefined} onClick={o.abrir}><i aria-hidden="true">{o.icone}</i><b>{o.nome}</b><small>{o.estado}</small></button>
           <Ajuda texto={o.ajuda} />
         </div>
       ))}

@@ -4,9 +4,10 @@
  */
 import type { CSSProperties, ReactNode } from 'react'
 import { useEstiloDaqui } from '../lib/estilo'
-import { atrasado, cobrado, fechado, nomesResponsaveis, type Item } from '../lib/modelo'
+import { atrasado, cobrado, fechado, nomesResponsaveis, type Item, type Reuniao } from '../lib/modelo'
 import { primeiroNome, tempoDoItem } from './fone/Orbita'
 import './cena-do-item.css'
+import './telas-grandes.css'
 
 const DIA = 864e5, FUSO = 'America/Maceio'
 const diaMes = (t: number) => new Date(t).toLocaleDateString('pt-BR', { timeZone: FUSO, day: 'numeric', month: 'short' }).replace(/ de |\./g, ' ').trim()
@@ -52,20 +53,55 @@ function Desenho({ cara, atr, corte, cor, dias, passou }: { cara: string; atr: b
   return null
 }
 
-export function CenaDoItem({ i, marcas, botoes }: { i: Item; marcas: ReactNode; botoes: ReactNode }) {
-  const cara = useEstiloDaqui(), agora = Date.now(), t = tempoDoItem(i, agora), atr = atrasado(i, agora), quem = nomesResponsaveis(i), varios = Object.keys(i.responsaveis ?? {}).length > 1
-  const corte = atr ? Math.max(0.2, Math.min(0.86, (i.prazo - i.criado_em) / Math.max(1, agora - i.criado_em))) : t.v
+type Cena = { marcas: ReactNode; titulo: string; grande: string; sub: string; cor: string; quem: ReactNode; botoes: ReactNode; atr?: boolean; corte: number; dias?: number; passou?: number; passos: Marco[]; nome: string }
+/** A cena de uma coisa aberta: o tempo enorme, o assunto, um botão e o caminho. Vale para o comando, a reunião e o que está sendo escrito. */
+export function Cena({ marcas, titulo, grande, sub, cor, quem, botoes, atr = false, corte, dias = 1, passou = 0, passos, nome }: Cena) {
+  const cara = useEstiloDaqui()
   return (
     <header className="ce" data-cara={cara} data-atr={atr || undefined}>
       <div className="ce-diz">
         <div className="l1">{marcas}</div>
-        <h1 data-longo={i.titulo.length > 48 || undefined}>{i.titulo}</h1>
-        <p className="ce-tempo"><strong className={'ce-t-' + t.cor} data-tam={t.grande.length > 7 ? 'm' : undefined}>{t.grande}</strong>{t.sub && <span>{t.sub}</span>}</p>
-        <p className="ce-quem">{quem ? <><b>{quem}</b> {varios ? 'respondem' : 'responde'}</> : i.criador_assinatura}</p>
+        <h1 data-longo={titulo.length > 48 || undefined}>{titulo}</h1>
+        <p className="ce-tempo"><strong className={'ce-t-' + cor} data-tam={grande.length > 7 ? 'm' : undefined}>{grande}</strong>{sub && <span>{sub}</span>}</p>
+        <p className="ce-quem">{quem}</p>
         <div className="ce-botoes">{botoes}</div>
       </div>
-      <Desenho cara={cara} atr={atr} corte={corte} cor={t.cor} dias={Math.max(1, Math.round((agora - i.criado_em) / DIA))} passou={atr ? Math.max(1, Math.round((agora - i.prazo) / DIA)) : 0} />
-      <ol className="ce-caminho" aria-label="O caminho do comando">{caminho(i, agora).map((m, k) => <li key={k} className={'ce-' + m.cor} data-feito={m.feito || undefined}><b>{m.nome}</b><small>{m.valor}</small></li>)}</ol>
+      <Desenho cara={cara} atr={atr} corte={corte} cor={cor} dias={dias} passou={passou} />
+      <ol className="ce-caminho" aria-label={nome}>{passos.map((m, k) => <li key={k} className={'ce-' + m.cor} data-feito={m.feito || undefined}><b>{m.nome}</b><small>{m.valor}</small></li>)}</ol>
     </header>
   )
+}
+
+const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }).replace(/^0/, '')
+const doDia = (t: number) => new Date(t).toLocaleDateString('pt-BR', { timeZone: FUSO })
+/** A hora da reunião e quando é, em palavras curtas. */
+export function tempoDaReuniao(r: Pick<Reuniao, 'quando' | 'status'>, agora = Date.now()): { grande: string; sub: string; cor: string } {
+  const min = Math.round((r.quando - agora) / 6e4), hoje = doDia(r.quando) === doDia(agora)
+  if (r.status === 'encerrada') return { grande: 'Encerrada', sub: diaMes(r.quando), cor: 'apagada' }
+  return { grande: hora(r.quando), cor: r.status === 'ativa' ? 'bom' : min >= 0 && min <= 60 ? 'atencao' : 'azul', sub: r.status === 'ativa' ? 'acontecendo agora' : hoje ? (min > 0 ? `hoje, daqui a ${min < 60 ? `${min} min` : `${Math.round(min / 60)} h`}` : 'hoje') : doDia(r.quando) === doDia(agora + DIA) ? 'amanhã' : diaMes(r.quando) }
+}
+export function CenaDaReuniao({ r, marcas, botoes }: { r: Reuniao; marcas: ReactNode; botoes: ReactNode }) {
+  const t = tempoDaReuniao(r), ps = Object.values(r.participantes ?? {}), foram = ps.filter((p) => p.status !== 'convidado' && p.status !== 'pedido' && p.status !== 'recusado').length, fim = r.status === 'encerrada', perto = (r.quando - Date.now()) / (7 * DIA)
+  return <Cena nome="O caminho da reunião" marcas={marcas} titulo={r.assunto} {...t} quem={<><b>{r.criador_nome}</b> marcou{r.local ? ` · ${r.local}` : ''}</>} botoes={botoes} corte={fim || r.status === 'ativa' ? 1 : Math.max(0.12, Math.min(0.95, 1 - perto))} dias={7} passos={[
+    { nome: 'Convidados', valor: `${ps.length} ${ps.length === 1 ? 'pessoa' : 'pessoas'}`, cor: 'azul', feito: true },
+    { nome: 'Confirmaram', valor: `${foram} de ${ps.length}`, cor: foram ? 'azul' : 'apagada', feito: foram > 0 },
+    { nome: 'Reunião', valor: `${diaMes(r.quando)}, ${hora(r.quando)}`, cor: r.status === 'agendada' ? 'azul' : 'bom', feito: r.status !== 'agendada' },
+    { nome: 'Ata', valor: r.ata ? 'registrada' : 'falta fazer', cor: r.ata ? 'bom' : 'apagada', feito: Boolean(r.ata) },
+  ]} />
+}
+/** O que está sendo escrito, do jeito que vai chegar para quem recebe. */
+export function PreviaDoComando({ titulo, prazo, quem, urgente, marcas }: { titulo: string; prazo: number; quem: string[]; urgente: boolean; marcas: ReactNode }) {
+  const agora = Date.now(), t = tempoDoItem({ id: '', titulo, status: 'aberto', formato: 'simples', prazo, criado_em: agora } as Item, agora)
+  return <Cena nome="O que falta preencher" marcas={<>{urgente && <span className="tag u">URGENTE</span>}{marcas}</>} titulo={titulo.trim() || 'O que precisa ser feito'} grande={t.grande} sub={t.sub} cor={t.cor} quem={quem.length ? <><b>{quem.join(', ')}</b> {quem.length > 1 ? 'respondem' : 'responde'}</> : 'Escolha para quem vai'} botoes={null} corte={0.3} dias={Math.max(1, Math.round((prazo - agora) / DIA))} passos={[
+    { nome: 'O que', valor: titulo.trim() ? 'pronto' : 'falta', cor: titulo.trim() ? 'bom' : 'apagada', feito: Boolean(titulo.trim()) },
+    { nome: 'Para quem', valor: quem.length ? (quem.length > 1 ? `${quem.length} pessoas` : quem[0]) : 'falta', cor: quem.length ? 'bom' : 'apagada', feito: quem.length > 0 },
+    { nome: 'Prazo', valor: prazo ? diaMes(prazo) : 'falta', cor: prazo ? 'bom' : 'apagada', feito: prazo > 0 },
+  ]} />
+}
+
+export function CenaDoItem({ i, marcas, botoes }: { i: Item; marcas: ReactNode; botoes: ReactNode }) {
+  const agora = Date.now(), t = tempoDoItem(i, agora), atr = atrasado(i, agora), quem = nomesResponsaveis(i), varios = Object.keys(i.responsaveis ?? {}).length > 1
+  const corte = atr ? Math.max(0.2, Math.min(0.86, (i.prazo - i.criado_em) / Math.max(1, agora - i.criado_em))) : t.v
+  return <Cena nome="O caminho do comando" marcas={marcas} titulo={i.titulo} grande={t.grande} sub={t.sub} cor={t.cor} quem={quem ? <><b>{quem}</b> {varios ? 'respondem' : 'responde'}</> : i.criador_assinatura} botoes={botoes} atr={atr} corte={corte}
+    dias={Math.max(1, Math.round((agora - i.criado_em) / DIA))} passou={atr ? Math.max(1, Math.round((agora - i.prazo) / DIA)) : 0} passos={caminho(i, agora)} />
 }
