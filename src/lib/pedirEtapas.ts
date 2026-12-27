@@ -26,6 +26,8 @@ export function erroEtapas(l: EtapaPedida[], prazo: number, agora = Date.now()):
   if (v.some((e) => e.prazo && e.prazo > prazo)) return 'Uma etapa passa do prazo do comando. Para ir além, peça mais prazo.'
   return ''
 }
+/** No Timi as etapas vêm num texto só: uma por linha, ou separadas por ponto e vírgula. O número da frente sai. */
+export const etapasDoTexto = (t: string): EtapaPedida[] => t.split(/\n|;/).map((l) => ({ texto: l.replace(/^\s*(?:\d{1,2}\s*[.)ºª-]|[-•*])\s*/, '').trim() })).filter((e) => e.texto)
 /** A lista vira o que se guarda: e1, e2… na ordem em que foi escrita. */
 export const guardarPedidas = (l: EtapaPedida[]): PedidoEtapas['etapas'] =>
   Object.fromEntries(limparPedidas(l).map((e, k) => ['e' + (k + 1), { ...e, ordem: k + 1 }]))

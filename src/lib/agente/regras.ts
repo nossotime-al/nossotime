@@ -528,6 +528,7 @@ const COM_CARTAO: { re: RegExp; acao: string; frase: string; vazio: string; cort
   { re: /^(?:da|dar|de|dou) (?:a )?(?:minha )?ciencia(?: em| no| na| do| da| de)?\b|^(?:estou )?ciente\b(?: em| do| da| de)?/, acao: 'ciencia', frase: 'Confira e dê a ciência:', vazio: 'Você já deu ciência em tudo que chegou.' },
   { re: /^(?:aprov(?:a|e|ar|o)|aceit(?:a|e|ar|o)|autoriz(?:a|e|ar|o)|liber(?:a|e|ar)) (?:o |a )?(?:pedido de )?(?:mais |novo )?prazo\b/, acao: 'aprovar_prazo', frase: 'Confira o pedido de prazo:', vazio: 'Não há pedido de prazo esperando você.' },
   { re: /^(?:neg(?:a|ue|ar)|recus(?:a|e|ar)|nao (?:aceito|aprovo|autorizo)) (?:o |a )?(?:pedido de )?(?:mais |novo )?prazo\b/, acao: 'negar_prazo', frase: 'Diga o motivo e confirme:', vazio: 'Não há pedido de prazo esperando você.', corta: MOTIVO },
+  { re: /^(?:ped(?:e|ir|i)|quero(?: pedir)?|solicit(?:a|ar|e)) (?:para |pra )?(?:fazer |dividir )?(?:em )?etapas\b|^(?:fazer|dividir) em etapas\b|^(?:quero |ped(?:e|ir|i) (?:para |pra )?)?(?:fazer|dividir)(?= .{3,60} em etapas$)/, acao: 'pedir_etapas', frase: 'Escreva uma etapa em cada linha e envie:', vazio: 'Não há comando com você para pedir em etapas.', corta: /\s*:\s*/ },
   { re: /^(?:aprov(?:a|e|ar|o)|aceit(?:a|e|ar|o)|autoriz(?:a|e|ar|o)|liber(?:a|e|ar)) (?:o |a |as )?(?:pedido (?:de |das )?)?etapas\b/, acao: 'aprovar_etapas', frase: 'Confira as etapas pedidas:', vazio: 'Não há pedido de etapas esperando você.' },
   { re: /^(?:neg(?:a|ue|ar)|recus(?:a|e|ar)|nao (?:aceito|aprovo|autorizo)) (?:o |a |as )?(?:pedido (?:de |das )?)?etapas\b/, acao: 'negar_etapas', frase: 'Diga o motivo e confirme:', vazio: 'Não há pedido de etapas esperando você.', corta: MOTIVO },
   { re: /^(?:aceit(?:a|e|ar)|confirm(?:a|e|ar)) (?:o |a )?(?:pedido de )?(?:apoio|ajuda)\b/, acao: 'aceitar_apoio', frase: 'Confira:', vazio: 'Não há pedido de apoio esperando você.' },
@@ -576,7 +577,7 @@ function agir(t: string, b: string, c: Contexto): Entendido | null {
       return diz(l.length ? `${primeiro(q.nome)} não tem nada atrasado que você possa cobrar. Está com ${n1(l.length, 'cartão no prazo', 'cartões no prazo')}:` : `${primeiro(q.nome)} não tem nada em aberto que você veja.`, l.map((i) => i.id))
     }
   }
-  return comAlvo(acao(d.acao, { descricao: dito }), alvo, c, d.frase, d.vazio)
+  return comAlvo(acao(d.acao, { descricao: dito }), d.acao === 'pedir_etapas' ? alvo.replace(/\s+em etapas\W*$/i, '') : alvo, c, d.frase, d.vazio)
 }
 /** Duas pessoas com o mesmo nome: a resposta ("a Lima") entra no lugar do nome dito e o pedido segue. */
 const qualPessoa = (d: NonNullable<Pessoas['duvida']>, t: string): Entendido => {

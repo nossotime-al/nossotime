@@ -500,7 +500,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 // 27/12: "No comando, quem recebe o comando pode pedir pra fazer em etapas também, o chefe aprova ou não."
 {
   const erros = [], ver = (nome, ok) => { if (!ok) erros.push(nome) }
-  const mp = ler('src/lib/maisPrazo.ts'), m = tentar(() => new Function(stripTypeScriptTypes((mp + ler('src/lib/pedirEtapas.ts')).replace(/^import [^\n]*\n/gm, '').replace(/^export /gm, '')) + '\nreturn { erroEtapas, guardarPedidas, lerPedidas, cartaoAprovado, ultimaNegada }')())
+  const mp = ler('src/lib/maisPrazo.ts'), m = tentar(() => new Function(stripTypeScriptTypes((mp + ler('src/lib/pedirEtapas.ts')).replace(/^import [^\n]*\n/gm, '').replace(/^export /gm, '')) + '\nreturn { etapasDoTexto, erroEtapas, guardarPedidas, lerPedidas, cartaoAprovado, ultimaNegada }')())
   if (!m) erros.push('arquivos')
   else {
     const D = 864e5, agora = Date.UTC(2026, 11, 27, 15), P = agora + 5 * D, a = { texto: 'Medir a quadra' }, b = { texto: 'Comprar o piso', prazo: P }
@@ -508,6 +508,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     ver('uma etapa só, treze, data passada ou depois do prazo não vão', [[a], Array(13).fill(a), [a, { ...b, prazo: agora - 2 * D }], [a, { ...b, prazo: P + D }], [a, b, { texto: '', prazo: P }]].every((l) => m.erroEtapas(l, P, agora) !== ''))
     const p = { uid: 'pedro', nome: 'Pedro', em: agora, etapas: m.guardarPedidas([a, { texto: '' }, b]) }, c = m.cartaoAprovado(p)
     ver('aprovado entra na ordem, com o dia e quem pediu', c.etapas.e1.texto === a.texto && c.etapas.e2.prazo === P && c.etapas.e2.criado_por === 'pedro' && !('prazo' in c.etapas.e1) && !c.etapas.e3)
+    ver('no Timi, uma etapa por linha, sem o número', JSON.stringify(m.etapasDoTexto('1. Medir\n2) Comprar;- Pintar\n\n3 salas limpas').map((x) => x.texto)) === JSON.stringify(['Medir', 'Comprar', 'Pintar', '3 salas limpas']))
     ver('a resposta "não" some quando há pedido novo', m.ultimaNegada([{ tipo: 'etapas_pedidas', em: 1 }, { tipo: 'etapas_negadas', em: 2 }])?.em === 2 && !m.ultimaNegada([{ tipo: 'etapas_negadas', em: 2 }, { tipo: 'etapas_pedidas', em: 3 }]))
   }
   const dados = semComentario(ler('src/lib/dados.ts')), tela = semComentario(ler('src/telas/ItemTela.tsx')), timi = ler('src/lib/acoesTimi.ts')
