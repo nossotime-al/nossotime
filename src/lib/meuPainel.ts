@@ -51,6 +51,8 @@ export type ConfigPainel = {
   foco?: boolean
   /** estilo do aplicativo e o layout de cada tela (src/lib/estilo.ts) */
   estilo?: { id: string; telas: Record<string, string>; /** layout da Central, à parte */ central?: string; v?: number }
+  /** a janela das fotos: 'padrao' ou um layout do app (src/telas/CinemaVistoria.tsx) */
+  janela_foto?: string
   /** onde a arrumação fica travada (true = travado) */
   bloqueio?: Partial<Record<'celular' | 'tablet' | 'computador', boolean>>
 }
