@@ -26,6 +26,12 @@ const FILTROS_CENTRAL = [
   { f: 'abertos', t: 'Em aberto' }, { f: 'atrasados', t: 'Atrasados' }, { f: 'urgentes', t: 'Urgentes' }, { f: 'fechados', t: 'Fechados' }, { f: 'todos', t: 'Todos' }, { f: 'monitorados', t: 'Projetos e obras' },
 ] as const
 
+/** O nome da tela de Demandas de quem manda (dono 27/12): diz o que a lista mostra, nunca "Meus comandos". */
+export const NOME_DA_LISTA: Record<string, string> = {
+  abertos: 'Demandas em aberto', atrasados: 'Demandas atrasadas', urgentes: 'Demandas urgentes', monitoramento: 'Monitoramentos',
+  obras: 'Obras', fechados: 'Demandas fechadas', todos: 'Todas as demandas', monitorados: 'Projetos e obras',
+}
+
 export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { itens: Item[]; filtro: string; ir: (h: string) => void; veTudo: boolean; eu?: Membro; notificacoes?: Notificacao[] }) {
   const novidades = novidadesPorCartao(notificacoes), orbita = useOrbita()
   // Lembretes (dono 14/12): todo perfil que cria lembrete vê a própria lista, inclusive Servidor(a)
@@ -73,7 +79,8 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
     const mon = Boolean(i.monitores?.[eu.id]) && i.criador !== eu.id
     return <>{daEquipe && <span className="tag equipe">Do servidor</span>}{mon && <span className="tag mon">Monitorando</span>}</>
   }
-  const nomeLista = meus ? 'Meus comandos' : 'Minhas tarefas'
+  // dono 27/12: a lista junta comandos, tarefas da equipe e o que a pessoa acompanha, então o nome diz o que ela mostra, pelo filtro
+  const nomeLista = meus ? NOME_DA_LISTA[f] ?? 'Demandas em aberto' : 'Minhas tarefas'
   const relatorio = <BotaoRelatorio rotulo={orbita ? <><Icone n="documento" t={17} /> Gerar relatório</> : undefined} gerar={(d) => relatorioItens(lista, d, nomeLista, `${filtros.find((x) => x.f === f)?.t}${nomeAssunto ? ` · assunto: ${nomeAssunto}` : ''}${b ? ` · busca: ${busca}` : ''}`, todosAssuntos)} />
   // dono 26/12 23h29: no celular os lembretes têm a vez deles, sem dividir a tela com os comandos
   if (orbita && filtro === 'meus' && comLembrete && eu) return <div className="dem"><MeusAbertos eu={eu} lista={abertos} /><button type="button" className="fo-mais fo-ir" onClick={() => ir('#caixa')}>Ver os comandos</button></div>

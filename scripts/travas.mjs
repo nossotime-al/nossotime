@@ -3373,6 +3373,22 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && /for \(const \[id, nome\] of cobradosPor\(item, eu\.id, quemFaz\(item\)\)\) para\[id\] = nome/.test(ler('src/lib/dados.ts')) && /const colega = comResp && Boolean\(item\.participantes\?\.\[uid\]\) && item\.criador !== uid && !resp\.some/.test(ler('src/lib/dados.ts')))
 }
 
+// Dono 27/12: nome da tela de Demandas, sinal de que o anel gira e o cliente embaixo da logo
+{
+  const cx = ler('src/telas/Caixa.tsx'), orb = ler('src/telas/fone/Orbita.tsx'), tel = ler('src/telas/fone/Telas.tsx'), com = ler('src/telas/fone/Completa.tsx'), css = ler('src/telas/fone/orbita.css'), ap = ler('src/App.tsx')
+  // a lista junta comandos, tarefas da equipe e o que se acompanha: o nome não pode voltar a ser "Meus comandos"
+  trava('Demandas: o nome da tela diz o que a lista mostra (não "Meus comandos")', !/nomeLista = [^\n]*'Meus comandos'/.test(cx) && /nomeLista = meus \? NOME_DA_LISTA\[f\] \?\? 'Demandas em aberto'/.test(cx)
+    && /abertos: 'Demandas em aberto'/.test(cx) && /\^Demandas\( em aberto/.test(ler('src/ui.tsx')))
+  // o anel gira: pontos com o número nos três lugares (Painel, Demandas, Reuniões) e a dica até o primeiro giro
+  trava('Anel do celular mostra que gira: pontos, número e dica "Deslize para girar"', /export function ContaGiro/.test(orb) && /className="orb-dica"/.test(orb) && /Deslize para girar/.test(orb)
+    && /const \{ dica, girou \} = useDica\(cores\.length\), mudar = \(k: number\) => \{ girou\(\); mudarAqui\(k\) \}/.test(orb)
+    && (tel.match(/<ContaGiro /g) || []).length === 2 && /<ContaGiro atual=\{k\} n=\{volta\.length\} total=\{lista\.length\} \/>/.test(com)
+    && !/className="orb-conta">\{/.test(tel + com) && /\.orb-pontos i\.on/.test(css) && /prefers-reduced-motion[^\n]*\.orb-dica \{ animation:none \}/.test(css))
+  // embaixo da logo vai o cliente ("Alagoas", "Maceió"), nunca o local da pessoa; o nome do cliente não sai do local
+  trava('Topo: embaixo da logo só o cliente, nunca o local da pessoa', /const marca = marcaNome \|\| marcaDoOrgao \|\| nomeDaMarca\(nomeInst\)/.test(ap) && !/nomeDaMarca\(nomeOrg\)/.test(ap)
+    && !/<small>\{nomeOrg\}<\/small>/.test(ap) && !/<span>\{nomeOrg\}<\/span>/.test(ap) && (ap.match(/<span><b>Nosso Time<\/b>\{marca && <small>\{marca\}<\/small>\}<\/span>/g) || []).length === 2)
+}
+
 // dono 27/12: "nas reuniões eu não vi o link... só aparece a opção de já entrar na reunião"
 // a reunião marcada (online ou os dois) mostra o botão de copiar/mandar o link ao lado de Entrar, no celular e na tela grande
 {

@@ -4,7 +4,7 @@ import { atrasado, fechado, nomesResponsaveis, quando, rotuloItem, type Item, ty
 import { Avatar } from '../../ui'
 import { SeloCobrado } from '../SeloCobrado'
 import { BotaoVideo } from '../BotaoVideo'
-import { AnelPequeno, Circulo, Giro, Grande, Mais, pedirCobranca, primeiroNome, tempoDoItem, type CorOrbita } from './Orbita'
+import { AnelPequeno, Circulo, ContaGiro, Giro, Grande, Mais, pedirCobranca, primeiroNome, tempoDoItem, type CorOrbita } from './Orbita'
 
 const FUSO = 'America/Maceio'
 const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }).replace(/^0/, '')
@@ -43,7 +43,7 @@ export function PainelOrbita({ nome, acoes, outros, abrirItem, ocupado, fazer, p
             : x.a && !['Ver', 'Abrir'].includes(x.a.botao) && <button type="button" className="orb-bt cheio" disabled={ocupado} onClick={() => fazer(x.a!.agir)}>{x.a.botao}</button>}
           <button type="button" className={'orb-bt' + (cobrar || (x.a && !['Ver', 'Abrir'].includes(x.a.botao)) ? '' : ' cheio')} onClick={abrirX}>Abrir</button>
         </div>
-        {n > 1 && <p className="orb-conta">{atual + 1} de {n}</p>}
+        <ContaGiro atual={atual} n={n} />
       </>}
       <div className="sv-no-painel"><BotaoVideo classe="orb-bt" nome="Videoconferência" /></div>
       {licao}
@@ -111,7 +111,7 @@ export function ReuniaoEmOrbita({ lista, status, ir }: { lista: Reuniao[]; statu
       <button type="button" className="orb-abre" onClick={() => ir('#reuniao/' + r.id)}><small>{falta}</small><Grande t={hora(r.quando)} /><b className="orb-tit">{r.assunto}</b><small>{r.local || status(r)}</small></button>
     </Giro>
     <div className="orb-botoes"><button type="button" className="orb-bt cheio" onClick={() => ir('#reuniao/' + r.id)}>Abrir a pauta</button></div>
-    {voltas.length > 1 && <p className="orb-conta">{atual + 1} de {voltas.length}</p>}
+    <ContaGiro atual={atual} n={voltas.length} />
   </>
 }
 /** Todas as marcadas, em lista: ficam atrás do "Mais". */
