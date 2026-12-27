@@ -3441,7 +3441,7 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
 {
   const tel = ler('src/telas/fone/Telas.tsx'), css = ler('src/telas/fone/orbita.css')
   const linha = tel.slice(tel.indexOf('export function LinhaDoItem'), tel.indexOf('// ---------- Abrir um comando'))
-  trava('Lista das Demandas: sem o anel repetido, prazo na frente', linha.length > 0 && !/<AnelPequeno/.test(linha) && /<span className="orb-item-prazo"><b className=\{'orb-t-' \+ t\.cor\}>\{t\.grande\}<\/b>/.test(linha)
+  trava('Lista das Demandas: sem o anel repetido, prazo na frente', linha.length > 0 && !/<AnelPequeno/.test(linha) && /<span className=\{'orb-item-prazo orb-t-' \+ t\.cor\}><b>\{num \?\? t\.grande\}<\/b>/.test(linha)
     && linha.indexOf('orb-item-prazo') < linha.indexOf('orb-item-t') && /\.orb-item-prazo \{ flex:none/.test(css))
 }
 
