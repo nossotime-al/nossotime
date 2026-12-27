@@ -12,3 +12,4 @@ html .conteudo .dem[data-grande] .it-tempo .it-sub { margin:2px 0 0; font-size:1
   .dem-linha { flex:1 1 220px; display:flex; align-items:center; gap:14px; min-width:0 } .dem-linha .dem-busca { flex:1; min-width:160px; margin:0 }
 }
 html[data-cara=cockpit] .conteudo .dem[data-grande] .dem-grupo { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:14px } html[data-cara=cockpit] .conteudo .dem[data-grande] .dem-grupo > * { margin:0 }
+html[data-cara=cockpit] .conteudo .dem[data-grande] .item.it-tempo { border-left-color:var(--c) }
