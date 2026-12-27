@@ -91,6 +91,6 @@ export function Mais({ nome = 'Mais', aberto: jaAberto = false, children }: { no
 }
 export const primeiroNome = (n?: string) => (n || '').trim().split(/\s+/)[0] || ''
 /** Do Painel, "Cobrar" abre o comando já na cobrança escrita. */
-const CHAVE_COBRAR = 'nt-abrir-cobranca'
-export const pedirCobranca = (id: string) => { try { sessionStorage.setItem(CHAVE_COBRAR, id) } catch { /* abre o comando do mesmo jeito */ } }
+export const CHAVE_COBRAR = 'nt-abrir-cobranca'
+export const pedirCobranca = (id: string) => { try { sessionStorage.setItem(CHAVE_COBRAR, id) } catch { /* abre o comando do mesmo jeito */ } dispatchEvent(new Event(CHAVE_COBRAR)) }
 export const veioCobrar = (id: string) => { try { if (sessionStorage.getItem(CHAVE_COBRAR) !== id) return false; sessionStorage.removeItem(CHAVE_COBRAR); return true } catch { return false } }

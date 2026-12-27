@@ -1,6 +1,6 @@
 /* O Timi na tela (dono 27/12): a nuvenzinha dele, no celular e na tela grande, e a conversa do lado. Cores só das variáveis do app. */
 .as-fala { --as-tom:var(--acento); --as-pt:26px; position:fixed; z-index:70; width:min(400px, calc(100vw - 32px)) } .as-fala[data-humor=ruim] { --as-tom:var(--alerta) } .as-fala[data-humor=bom] { --as-tom:var(--ok) }
-.as-nuvem { position:relative; padding:18px 20px 18px; border-radius:26px; background:var(--texto); color:var(--fundo); box-shadow:0 0 0 2.5px var(--as-tom), 0 0 44px -6px var(--as-tom), 0 22px 50px -18px #000 }
+.as-nuvem { position:relative; padding:18px 20px 18px; border-radius:26px; background:var(--texto); color:var(--fundo); box-shadow:0 0 0 2.5px var(--as-tom), 0 0 44px -6px var(--as-tom), 0 22px 50px -18px var(--fundo) }
 .as-nuvem > b { display:block; padding-right:38px; font-size:20px; font-weight:800; line-height:1.18; letter-spacing:-.02em; text-wrap:balance } .as-nuvem > p { margin:7px 0 0; font-size:16.5px; line-height:1.42; color:inherit; text-wrap:pretty }
 /* as duas bolinhas que levam a nuvem até ele */
 .as-nuvem::before, .as-nuvem::after { content:''; position:absolute; border-radius:50%; background:var(--texto); box-shadow:0 0 0 2.5px var(--as-tom) }
@@ -8,17 +8,16 @@
 html .as-x.as-x { position:absolute; top:6px; right:6px; display:grid; place-items:center; width:44px; min-height:44px; margin:0; padding:0; border:0; border-radius:50%; background:none; box-shadow:none; color:inherit; opacity:.7 } html .as-x.as-x:hover { opacity:1 }
 .as-botoes { display:flex; flex-wrap:wrap; gap:9px; margin-top:14px }
 html .as-botoes.as-botoes button { flex:1 1 auto; min-height:46px; margin:0; padding:0 18px; border:1.5px solid var(--fundo); border-radius:23px; background:none; box-shadow:none; color:var(--fundo); font:inherit; font-size:16px; font-weight:700 } html .as-botoes.as-botoes button:first-child { background:var(--fundo); color:var(--texto) }
-:is(.as-nuvem, .timi-lado) button:focus-visible, .as-corpo:focus-visible { outline:3px solid var(--acento); outline-offset:3px }
+:is(.as-nuvem, .timi-lado) button:focus-visible { outline:3px solid var(--acento); outline-offset:3px }
 
 /* celular: sai do rosto dele, na barra de baixo */
 .as-fala[data-lugar=celular] { left:16px; right:16px; bottom:calc(118px + env(safe-area-inset-bottom)); width:auto }
 .as-fala[data-lugar=celular] .as-nuvem::before { left:calc(50% - 9px); bottom:-13px } .as-fala[data-lugar=celular] .as-nuvem::after { left:calc(50% - 3px); bottom:-22px }
-/* tela grande, no lugar do Criar: desce do botão (a posição vem do próprio botão) */
-.as-fala[data-lugar=botao] { left:var(--as-x, auto); top:var(--as-y, 84px) } .as-fala[data-lugar=botao] .as-nuvem::before { left:var(--as-p, 40px); top:-14px } .as-fala[data-lugar=botao] .as-nuvem::after { left:calc(var(--as-p, 40px) + 5px); top:-24px }
-.as-fala[data-lugar=botao][data-lado] .as-nuvem::before { left:-13px; top:26px } .as-fala[data-lugar=botao][data-lado] .as-nuvem::after { left:-23px; top:30px }
-/* de pé no canto */
-html .as-corpo.as-corpo { position:fixed; right:26px; bottom:14px; z-index:69; height:min(27vh, 250px); width:auto; cursor:pointer }
-.as-fala[data-lugar=canto] { right:calc(min(27vh, 250px) * .64 + 52px); bottom:min(16vh, 150px) } .as-fala[data-lugar=canto] .as-nuvem::before { right:-13px; bottom:30px } .as-fala[data-lugar=canto] .as-nuvem::after { right:-24px; bottom:26px }
+/* tela grande, no lugar do Criar: a posição vem do próprio botão */
+.as-fala[data-lado=baixo] .as-nuvem::before { left:var(--as-p); top:-14px } .as-fala[data-lado=baixo] .as-nuvem::after { left:calc(var(--as-p) + 5px); top:-24px }
+.as-fala[data-lado=cima] .as-nuvem::before { left:var(--as-p); bottom:-13px } .as-fala[data-lado=cima] .as-nuvem::after { left:calc(var(--as-p) + 5px); bottom:-23px }
+.as-fala[data-lado=direita] .as-nuvem::before { left:-13px; top:26px } .as-fala[data-lado=direita] .as-nuvem::after { left:-23px; top:30px }
+.as-fala[data-lado=solta] .as-nuvem::before, .as-fala[data-lado=solta] .as-nuvem::after { content:none }
 /* em cena: ele vem para o meio e a tela apaga atrás */
 .as-fala[data-lugar=cena] { inset:0; width:auto; display:flex; align-items:center; justify-content:center; gap:clamp(34px, 4vw, 80px); padding:4vh 6vw; background:radial-gradient(60% 70% at 34% 55%, color-mix(in srgb, var(--as-tom) 26%, transparent), transparent 70%), color-mix(in srgb, var(--fundo) 88%, transparent) }
 .as-ator { height:min(64vh, 660px) } .as-fala[data-lugar=cena] .as-nuvem { width:min(600px, 46vw); padding:34px 38px } .as-fala[data-lugar=cena] .as-nuvem > b { font-size:clamp(32px, 3.1vw, 52px); letter-spacing:-.035em; line-height:1.06 } .as-fala[data-lugar=cena] .as-nuvem > p { margin-top:14px; font-size:clamp(19px, 1.5vw, 25px) } .as-fala[data-lugar=cena] .as-botoes { margin-top:24px } html .as-fala[data-lugar=cena] .as-botoes button { min-height:56px; font-size:18px; border-radius:28px }
@@ -28,10 +27,17 @@ html .as-corpo.as-corpo { position:fixed; right:26px; bottom:14px; z-index:69; h
 html .as-botao.as-botao { gap:10px; font-weight:700 } html .as-botao.as-botao .tv-rosto { flex:none; width:36px; height:36px; border-width:2px }
 
 /* a conversa, do lado */
-.timi-lado { --fo-1:color-mix(in srgb, var(--acento) 34%, var(--fundo)); --fo-2:color-mix(in srgb, var(--acento) 13%, var(--fundo)); --fo-3:var(--fundo); --fo-tinta:var(--tb-sobre-acento, #04102a); --fo-risco:color-mix(in srgb, var(--acento) 30%, transparent); --fo-borda:color-mix(in srgb, var(--acento) 52%, var(--fundo)); --fo-sub:color-mix(in srgb, var(--suave) 60%, var(--texto));
-  position:fixed; z-index:71; top:0; right:0; bottom:0; width:min(460px, 100vw); box-sizing:border-box; padding:16px 20px 18px; overflow-y:auto; color:var(--texto); background:radial-gradient(120% 420px at 50% 0, var(--fo-1), var(--fo-2) 45%, transparent) no-repeat, var(--fo-3); box-shadow:-1px 0 0 var(--fo-borda), -40px 0 90px -30px #000 }
+.timi-lado { --fo-1:color-mix(in srgb, var(--acento) 34%, var(--fundo)); --fo-2:color-mix(in srgb, var(--acento) 13%, var(--fundo)); --fo-3:var(--fundo); --fo-tinta:var(--tb-sobre-acento, var(--fundo)); --fo-risco:color-mix(in srgb, var(--acento) 30%, transparent); --fo-borda:color-mix(in srgb, var(--acento) 52%, var(--fundo)); --fo-sub:color-mix(in srgb, var(--suave) 60%, var(--texto));
+  position:fixed; z-index:71; top:0; right:0; bottom:0; width:min(460px, 100vw); box-sizing:border-box; padding:16px 20px 18px; overflow-y:auto; color:var(--texto); background:radial-gradient(120% 420px at 50% 0, var(--fo-1), var(--fo-2) 45%, transparent) no-repeat, var(--fo-3); box-shadow:-1px 0 0 var(--fo-borda), -40px 0 90px -30px var(--fundo) }
 .timi-lado > .as-x.as-x { position:fixed; top:14px; right:14px; z-index:4; color:var(--texto) }
 @media (prefers-reduced-motion:no-preference) { .as-nuvem { animation:as-chega .45s cubic-bezier(.2, .9, .3, 1.15) } @keyframes as-chega { from { opacity:0; transform:translateY(12px) scale(.94) } } .timi-lado { animation:as-lado .3s ease-out } @keyframes as-lado { from { transform:translateX(60px); opacity:0 } } }
-html .timi-lado.timi-lado .tm { min-height:100% } html .timi-lado .tm-corpo { height:min(34vh, 300px) } html .timi-lado.timi-lado .tm-inicio h1 { font-size:44px }
+html .timi-lado.timi-lado.timi-lado .tm { min-height:100% } html .timi-lado .tm-corpo { height:min(34vh, 300px) } html .timi-lado.timi-lado .tm-inicio h1 { font-size:44px }
 html[data-timi-humor=ruim] :is(.as-botao, .dock .central) .tv-olhos { --cara:7 !important; animation:none !important } html[data-timi-humor=bom] :is(.as-botao, .dock .central) .tv-olhos { --cara:4 !important; animation:none !important }
 html .as-botao.as-botao .tv-rosto { background:var(--fundo) }
+html .as-botao.as-botao .as-conta { display:grid; place-items:center; min-width:22px; height:22px; padding:0 5px; border-radius:11px; background:var(--alerta); color:var(--fundo); font-size:13px; font-weight:800 }
+.timi-lado:focus { outline:0 }
+/* o que ele está dizendo não precisa de uma segunda faixa dizendo a mesma coisa */
+body:has(.as-fala) .toast.toast { display:none }
+
+/* sem a barra do celular embaixo: a escrita encosta no pé da janela e não cobre o Enviar */
+html .timi-lado.timi-lado.timi-lado .tm-barra { bottom:14px; margin-top:auto } html .timi-lado.timi-lado.timi-lado .tm-fim { scroll-margin-bottom:110px }

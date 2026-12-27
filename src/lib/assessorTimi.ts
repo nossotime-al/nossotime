@@ -3,19 +3,21 @@
  * demanda atrasada, vai falar o que está atrasado, vai criar preocupação... um verdadeiro assessor de inteligência".
  * Só regras, sem custo: olha o que é da própria pessoa e a tela em que ela está, e diz uma coisa por vez. Nada para dizer, fica calado.
  */
-import type { Humor } from './humor'
+import { humorDoAviso, type Humor } from './humor'
 import { extenso, maiuscula } from './inicio'
 import { atrasado, cobrado, dia, encerraProjeto, fechado, responsaveisDe, type Item, type Membro, type Reuniao } from './modelo'
+import type { Notificacao } from './notificacoes'
 import { minhasReunioes, papelNo } from './timi'
 
 export type BotaoDaFala = { nome: string; /** vai para esta tela */ ir?: string; /** abre a cobrança deste comando */ cobrar?: string; /** leva a pergunta para a conversa */ pergunta?: string }
-export type FalaDoTimi = { /** a mesma situação não se repete */ id: string; titulo: string; texto: string; humor: Humor; botoes: BotaoDaFala[] }
-export type Situacao = { eu: Membro; itens: Item[]; reunioes: Reuniao[]; rota: string; arg?: string; agora?: number; /** acabou de abrir o app */ abriu?: boolean }
+export type FalaDoTimi = { /** a mesma situação não se repete */ id: string; titulo: string; texto: string; humor: Humor; /** a fala do dia, ao abrir */ abertura?: boolean; botoes: BotaoDaFala[] }
+export type Situacao = { eu: Membro; itens: Item[]; reunioes: Reuniao[]; /** os que chegaram com o app aberto e ainda não foram lidos */ avisos?: Notificacao[]; rota: string; arg?: string; agora?: number; /** acabou de abrir o app */ abriu?: boolean }
 
 const DIA = 864e5, HORA = 36e5
 const primeiro = (n?: string) => (n ?? '').trim().split(/\s+/)[0] || 'A pessoa'
 const hora = (n: number) => new Date(n).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: 'numeric', minute: '2-digit' })
-const cumprimento = (n: number) => { const h = Number(new Date(n).toLocaleString('en-US', { timeZone: 'America/Maceio', hour: 'numeric', hourCycle: 'h23' })); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite' }
+const horaDoDia = (n: number) => Number(new Date(n).toLocaleString('en-US', { timeZone: 'America/Maceio', hour: 'numeric', hourCycle: 'h23' }))
+const cumprimento = (n: number) => { const h = horaDoDia(n); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite' }
 const lista = (l: string[]) => (l.length < 2 ? l[0] ?? '' : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`)
 export const quantoAtrasou = (i: Pick<Item, 'prazo'>, agora: number) => { const p = agora - i.prazo; if (p < DIA) { const h = Math.max(1, Math.round(p / HORA)); return `${h} ${h === 1 ? 'hora' : 'horas'}` } const d = Math.round(p / DIA); return `${d} ${d === 1 ? 'dia' : 'dias'}` }
 
@@ -35,7 +37,8 @@ function aoAbrir(s: Situacao, agora: number): FalaDoTimi {
   if (pior) botoes.push({ nome: atrs.length > 1 ? 'Ver as atrasadas' : 'Ver a atrasada', ir: atrs.length > 1 ? '#caixa/atrasados' : '#item/' + pior.id })
   else if (vencem.length) botoes.push({ nome: 'Ver o que vence', ir: vencem.length > 1 ? '#caixa/abertos' : '#item/' + vencem[0].id })
   if (reu.length) botoes.push({ nome: 'Ver a reunião', ir: '#reuniao/' + reu[0].id })
-  return { id: `abrir-${dia(agora)}`, titulo: `${cumprimento(agora)}, ${primeiro(s.eu.nome)}.`, texto: partes.join(' '), humor: pior ? 'ruim' : vencem.length || reu.length ? 'neutro' : 'bom', botoes }
+  // de manhã, de tarde e de noite: quem abre o app três vezes na mesma manhã ouve o dia uma vez só
+  return { abertura: true, id: `abrir-${dia(agora)}-${cumprimento(agora)}`, titulo: `${cumprimento(agora)}, ${primeiro(s.eu.nome)}.`, texto: partes.join(' '), humor: pior ? 'ruim' : vencem.length || reu.length ? 'neutro' : 'bom', botoes }
 }
 
 /** Entrou em uma demanda: atrasada preocupa, perto do prazo avisa, resolvida alegra. */
@@ -63,6 +66,13 @@ function reuniaoPerto(s: Situacao, agora: number): FalaDoTimi | null {
   return { id: `reuniao-${r.id}-${r.quando}`, titulo: `Sua reunião começa em ${m} ${m === 1 ? 'minuto' : 'minutos'}.`, texto: `${r.assunto}${r.local ? `, ${r.local}` : ''}.`, humor: 'neutro', botoes: [{ nome: 'Abrir a reunião', ir: '#reuniao/' + r.id }] }
 }
 
+/** Chegou aviso com o app aberto: ele conta na hora, com a cara da notícia. */
+function avisoNovo(s: Situacao): FalaDoTimi | null {
+  const n = (s.avisos ?? []).filter((a) => !a.prazo && !(s.rota === 'item' && a.item === s.arg) && !(s.rota === 'reuniao' && a.reuniao === s.arg)).sort((a, b) => b.em - a.em)[0]; if (!n) return null
+  const humor = humorDoAviso(n), alvo = n.item ? '#item/' + n.item : n.reuniao ? '#reuniao/' + n.reuniao : ''
+  return { id: `aviso-${n.id}`, titulo: humor === 'ruim' ? 'Olhe isto.' : humor === 'bom' ? 'Notícia boa.' : 'Chegou agora.', texto: `${n.frase}.`, humor, botoes: alvo ? [{ nome: 'Ver', ir: alvo }] : [] }
+}
+
 /** Nas listas: o que pede a pessoa ali. */
 function naLista(s: Situacao, agora: number): FalaDoTimi | null {
   if (s.rota === 'reunioes') {
@@ -82,6 +92,6 @@ function naLista(s: Situacao, agora: number): FalaDoTimi | null {
 /** O que o Timi tem a dizer agora. Uma coisa só, a mais importante; null é ficar calado. */
 export function falaDoTimi(s: Situacao, ditas: ReadonlySet<string>): FalaDoTimi | null {
   const agora = s.agora ?? Date.now()
-  const l = [reuniaoPerto(s, agora), s.rota === 'item' ? naDemanda(s, agora) : null, naLista(s, agora), s.abriu ? aoAbrir(s, agora) : null]
+  const l = [reuniaoPerto(s, agora), avisoNovo(s), s.rota === 'item' ? naDemanda(s, agora) : null, naLista(s, agora), s.abriu ? aoAbrir(s, agora) : null]
   return l.find((f): f is FalaDoTimi => Boolean(f && !ditas.has(f.id))) ?? null
 }

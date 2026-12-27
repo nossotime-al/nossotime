@@ -1,4 +1,4 @@
-import { BotaoTimi } from '../Assessor'
+import { abrirTimi, BotaoTimi } from '../Assessor'
 import { useEffect, useMemo, useState } from 'react'
 import { Icone } from '../../icones'
 import { temCentral } from '../../lib/central'
@@ -62,7 +62,7 @@ export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, po
           <BotaoLayout layout={quadro.layout} />
         </BarraDaCena>}
         pe={<nav className="cd-assuntos" aria-label="Também hoje">
-          {!itens.length && <button type="button" onClick={() => ir('#novo')}>Criar {palavra.g === 'f' ? 'a primeira' : 'o primeiro'}</button>}
+          {!itens.length && <button type="button" onClick={abrirTimi}>Pedir ao Timi</button>}
           {convites > 0 && <button type="button" onClick={() => ir('#reunioes')}>{convites === 1 ? 'Um convite de reunião' : `${I.maiuscula(I.extenso(convites))} convites de reunião`}</button>}
           {atas > 0 && <button type="button" onClick={() => ir('#reuniao/' + paraFazer[0].id)}>{atas === 1 ? 'Você faz a ata de uma reunião' : `Você faz ${atas} atas`}</button>}
           {central && <button type="button" onClick={() => dispatchEvent(new CustomEvent('nt-ver-bloco', { detail: 'reunioes-central' }))}>Reuniões da Central</button>}

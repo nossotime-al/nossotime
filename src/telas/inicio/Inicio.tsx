@@ -1,4 +1,4 @@
-import { BotaoTimi } from '../Assessor'
+import { abrirTimi, BotaoTimi } from '../Assessor'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { onValue } from 'firebase/database'
@@ -303,7 +303,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
             </button>
           )
         })}
-        {!itens.length && <button type="button" className="ini-bt forte ini-primeiro" onClick={() => ir('#novo')}><Icone n="mais" t={20} />Criar {palavra.g === 'f' ? 'a primeira' : 'o primeiro'}</button>}
+        {!itens.length && <button type="button" className="ini-bt forte ini-primeiro" data-visita="criar" onClick={() => (celular ? ir('#novo') : abrirTimi())}>Pedir ao Timi</button>}
         <footer className="ini-pe ini-pe-estrada">{celular ? <>{barra}<div className="ini-linha">{reuniao}{avisos && <button type="button" className="ini-link" onClick={() => setVerAvisos(true)}>Avisos</button>}</div></> : <>{ritmo}{reuniao}{barra}</>}</footer>
       </section>
 
@@ -362,7 +362,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
             <div className="ini-prox z">{reuniao}</div>
             {!celular && <div className="ini-prox v">{ritmo}</div>}
           </footer>
-        </> : <div className="ini-vazio"><h1>{frase.t}</h1><button type="button" className="ini-bt forte cheio" onClick={() => ir('#novo')}><Icone n="mais" t={20} />Criar</button></div>}
+        </> : <div className="ini-vazio"><h1>{frase.t}</h1><button type="button" className="ini-bt forte cheio" data-visita="criar" onClick={() => (celular ? ir('#novo') : abrirTimi())}>Pedir ao Timi</button></div>}
       </section>
 
       {agir && <JanelaAgir a={agir} eu={eu} agora={agora} fechar={(t) => { setAgir(null); if (t) setFeito(t) }} />}
