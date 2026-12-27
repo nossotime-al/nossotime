@@ -524,7 +524,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         {/* pacotão item 3 (dono 21/12): o gabinete do Governador/Prefeito tem Demandas e Secretarias, um não tira o outro */}
         {aba('caixa', 'demandas', 'Demandas', cartoesNovos)}
         {ehGabinetePrefeito(eu.tipo) && !noCelularAgora && modoPrefeitura && aba('prefeitura', 'secretarias', 'Secretarias')}
-        <a href="#novo" className={'central' + (noCelularAgora ? ' com-timi' : '') + (novosParaMim ? ' pisca-central' : '')} data-visita="criar" aria-label={noCelularAgora ? 'Timi, seu assessor' : 'Criar'}>{noCelularAgora ? avisosNovos > 0 && <b className="contador-central" title="Avisos novos">{avisosNovos > 9 ? '9+' : avisosNovos}</b> : novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>{noCelularAgora ? <RostoTimi /> : <Icone n="mais" t={26} />}</i><span>{noCelularAgora ? 'Timi' : 'Criar'}</span></a>
+        <a href="#novo" className={'central' + (noCelularAgora ? ' com-timi' : '') + (novosParaMim ? ' pisca-central' : '')} data-visita="criar" aria-label={noCelularAgora ? 'Timi, seu assessor' : 'Criar'}>{noCelularAgora ? avisosNovos > 0 && <b className="contador-central" title="Avisos novos">{avisosNovos > 9 ? '9+' : avisosNovos}</b> : novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>{noCelularAgora ? <RostoTimi avisos={notificacoes.filter((n) => !n.lido)} /> : <Icone n="mais" t={26} />}</i><span>{noCelularAgora ? 'Timi' : 'Criar'}</span></a>
         {aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
         {aba('chat', 'chat', 'Chat', chatsNovos)}
         <div id="lateral-slot" className="lateral-slot so-lateral" data-lateral-slot />

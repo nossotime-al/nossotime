@@ -13,14 +13,13 @@ import { conceitosDe, type Conceito } from '../../lib/primeiroUso'
 import { TELAS_TIMI, type Fala } from '../../lib/timi'
 import type { Tipo } from '../../lib/modelo'
 import { tempoDoItem } from './Orbita'
-import timi from '../../assets/timi/timi.webp'
-import pronto from '../../assets/timi/rosto-pronto.webp'
-import pensando from '../../assets/timi/rosto-pensando.webp'
-import ouvindo from '../../assets/timi/rosto-ouvindo.webp'
+import { humorDe } from '../../lib/humor'
+import type { Notificacao } from '../../lib/notificacoes'
+import { gestoDoHumor, RostoVivo, TimiVivo, useGesto } from './TimiVivo'
 import './timi.css'
 
-/** O rosto no botão do meio da barra de baixo. */
-export const RostoTimi = () => <img className="tm-rosto" src={pronto} alt="" />
+/** O rosto no botão do meio da barra de baixo: com aviso novo, ele chama com a cara da notícia. */
+export const RostoTimi = ({ avisos }: { avisos: Notificacao[] }) => <RostoVivo gesto={avisos.length ? gestoDoHumor(humorDe(avisos), 'aviso') : 'parado'} />
 
 const ICONE: Record<string, string> = { Comando: 'enviar', Tarefa: 'enviar', Monitoramento: 'grafico', Obra: 'obra', 'Reunião': 'reunioes', Lembrete: 'relogio' }
 
@@ -49,8 +48,8 @@ function FichaTimi({ ficha, confirmar, desistir, ocupado, online, treino }: { fi
   )
 }
 
-export function ConversaTimi({ tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas }: {
-  tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
+export function ConversaTimi({ explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas }: {
+  /** perguntou o que ele sabe fazer */ explica: number; tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
   texto: string; setTexto: (t: string) => void; mandar: () => void; pensa: boolean; grava: boolean; segundos: number; mic: ReactNode
   /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; /** botões de um aviso que chegou */ respostas: (f: Fala) => { nome: string; acao: AcaoTimi }[]; responder: (a: AcaoTimi) => void; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; /** ainda buscando o histórico */ abrindo: boolean; /** há falas mais antigas */ antigas?: () => void;
 }) {
@@ -62,24 +61,25 @@ export function ConversaTimi({ tipo, falas, itens, reunioes, ir, formulario, tex
   // Ver o que ele sabe fazer é só leitura: não entra na conversa, e Voltar cai na tela inicial
   const [casa, setCasa] = useState<boolean | null>(null), frio = useRef(Date.now() - 10 * 60e3), conhecido = useRef<string | undefined>(undefined)
   const noInicio = !abrindo && !ficha && (!n || (casa ?? (!esperam.length && (falas[n - 1].em ?? 0) < frio.current)))
-  useEffect(() => { if (abrindo) return; if (conhecido.current !== undefined && ultimoId !== conhecido.current) { setCasa(false); setSobre(null); setSabe(false) } conhecido.current = ultimoId ?? '' }, [ultimoId, abrindo])
+  useEffect(() => { if (abrindo) return; if (conhecido.current !== undefined && ultimoId !== conhecido.current && !((sabe || sobre) && falas[n - 1]?.aviso)) { setCasa(false); setSobre(null); setSabe(false) } conhecido.current = ultimoId ?? '' }, [ultimoId, abrindo])
+  useEffect(() => { if (explica) { setCasa(true); setSobre(null); setSabe(true) } }, [explica])
   // ao abrir, já no fim; depois, a cada fala nova. Buscar as antigas não tira a pessoa do lugar
   useEffect(() => { if (n && !noInicio) { fim.current?.scrollIntoView({ block: 'end', behavior: abriu.current ? 'smooth' : 'auto' }); abriu.current = true } }, [ultimoId, pensa, noInicio])
   const irAo = (id?: string) => lista.current?.querySelector(`[data-fala="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   const oDia = (em?: number) => { if (!em) return ''; const d = (x: number) => new Date(x).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }), h = Date.now(); return d(em) === d(h) ? 'Hoje' : d(em) === d(h - 864e5) ? 'Ontem' : d(em) }
-  const oQueSei = <ul className="tm-lista">{conceitosDe(tipo).map((c) => <li key={c.nome}><button type="button" onClick={() => setSobre(c)}><Icone n={ICONE[c.nome] ?? 'demandas'} t={22} /><span><b>{c.nome}</b><small>{c.frase}</small></span></button></li>)}</ul>
-  const rosto = grava ? ouvindo : pensa ? pensando : pronto, ultima = n - 1
+  const lendo = Boolean(sabe || sobre) && !grava && !treino, ultima = n - 1, [gesto, setGesto] = useGesto({ grava, pensa, texto, ultima: falas[ultima], abrindo })
+  const oQueSei = <ul className="tm-lista">{conceitosDe(tipo).map((c) => <li key={c.nome}><button type="button" onClick={() => { setSobre(c); setGesto('fala'); scrollTo(0, 0) }}><Icone n={ICONE[c.nome] ?? 'demandas'} t={22} /><span><b>{c.nome}</b><small>{c.frase}</small></span></button></li>)}</ul>
   return (
     <div className="tm">
-      {noInicio ? <section className="tm-inicio">
-        {!sobre && <img className="tm-corpo" src={timi} alt="Timi" />}
-        {sobre && !grava ? <div className="tm-sobre"><Icone n={ICONE[sobre.nome] ?? 'demandas'} t={34} /><h1>{sobre.nome}</h1><p>{sobre.frase} {sobre.detalhes.join(' ')}</p><p className="ex">Por exemplo: {sobre.exemplo}</p><button type="button" className="tm-sei" onClick={() => { setSobre(null); setSabe(false) }}>Voltar</button></div> : <>
+      {noInicio ? <section className={'tm-inicio' + (lendo ? ' tm-lendo' : '')}>
+        {/* o Timi é o protagonista (dono 27/12 1h32): fica na tela também enquanto explica, com o Voltar sempre à mostra */}
+        <div className="tm-palco"><TimiVivo className="tm-corpo" gesto={gesto} tocar={() => setGesto(gesto === 'oi' ? 'feito' : 'oi')} />{lendo && <button type="button" className="tm-volta" onClick={() => { setSobre(null); setSabe(false); scrollTo(0, 0) }}><Icone n="voltar" t={20} />Voltar</button>}</div>
+        {sobre && !grava ? <div className="tm-sobre"><h1>{sobre.nome}</h1><p>{sobre.frase} {sobre.detalhes.join(' ')}</p><p className="ex">Por exemplo: {sobre.exemplo}</p></div> : lendo ? <><h1>O que eu <em>sei fazer.</em></h1>{oQueSei}</> : <>
         <h1>{grava ? <>Estou <em>ouvindo.</em></> : treino ? <>Vamos <em>treinar.</em></> : <>Fale. <em>O Timi resolve.</em></>}</h1>
-        {treino ? <p>Ninguém recebe nada. Toque em enviar.</p> : <button type="button" className="tm-sei" aria-expanded={sabe} onClick={() => setSabe(!sabe)}>O que eu sei fazer</button>}
-        {sabe && !treino && oQueSei}
-        {n > 0 && !sabe && !treino && <button type="button" className="tm-sei" onClick={() => setCasa(false)}>Ver a conversa</button>}</>}
+        {treino ? <p>Ninguém recebe nada. Toque em enviar.</p> : <button type="button" className="tm-sei" onClick={() => setSabe(true)}>O que eu sei fazer</button>}
+        {n > 0 && !treino && <button type="button" className="tm-sei" onClick={() => setCasa(false)}>Ver a conversa</button>}</>}
       </section> : <>
-        <header className="tm-cab"><img src={rosto} alt="" /><h1>Timi</h1>{esperam.length > 0 && <button type="button" onClick={() => irAo(esperam[0].id)}>{esperam.length} sem resposta</button>}</header>
+        <header className="tm-cab"><RostoVivo gesto={gesto} /><h1>Timi</h1>{esperam.length > 0 && <button type="button" onClick={() => irAo(esperam[0].id)}>{esperam.length} sem resposta</button>}</header>
         <div ref={lista} className="tm-falas" role="log" aria-live="polite">
           {antigas && <button type="button" className="tm-antigas" onClick={antigas}>Ver mais antigas</button>}
           {falas.map((f, k) => {

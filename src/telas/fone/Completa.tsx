@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react'
 import marcaClara from '../../assets/nosso-time.svg'
 import marcaEscura from '../../assets/nosso-time-escuro.svg'
+import { TimiVivo, type Gesto } from './TimiVivo'
 import timi from '../../assets/timi/timi.webp'
 import { Icone } from '../../icones'
 import { useEstiloFone } from '../../lib/estiloFone'
@@ -23,7 +24,7 @@ export const Marca = ({ className = '' }: { className?: string }) => <span class
 export const MarcaNoAlto = () => (useOrbita() ? <div className="marca-alto"><Marca /></div> : null)
 
 /** O alto das janelas de aviso: a marca e o Timi, para a pessoa saber quem está falando. */
-export const AltoDaJanela = () => <div className="jan-alto" aria-hidden="true"><Marca /><img src={timi} alt="" className="jan-timi" /></div>
+export const AltoDaJanela = ({ gesto = 'aviso' }: { gesto?: Gesto }) => <div className="jan-alto" aria-hidden="true"><Marca /><TimiVivo gesto={gesto} className="jan-timi" /></div>
 
 const MAX = 12
 /** Demandas: o que está na lista, um de cada vez no círculo. Vale para o filtro escolhido. */

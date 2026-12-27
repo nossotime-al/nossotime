@@ -85,6 +85,8 @@ function cumprimento(b: string, c: Contexto): Entendido {
   const r = resumo(c)
   return diz(`${oi}, ${primeiro(c.vida.eu.nome)}. ${r.texto}`, r.itens)
 }
+/** Perguntou o que o Timi sabe fazer: a tela abre a explicação e nada entra na conversa (dono 27/12 1h30). */
+export const perguntaOQueSei = (t: string) => /^(?:timi[, ]+)?(?:me (?:diz|diga|fala|mostra|explica) )?o que (?:e que )?(?:(?:voce|vc|tu|o timi) (?:faz|sabe(?: fazer)?|pode fazer|consegue fazer)|eu (?:sei fazer|posso (?:te )?pedir))[\s?!.]*$/.test(base(t.trim()))
 const capacidades = (c: Contexto) => (c.cria
   ? 'Me peça como você falaria com um assessor:\n"Ana, levantar o estoque de vacinas até sexta"\n"Cobra o Carlos"\n"Marca reunião com a Ana amanhã às 10h sobre a merenda"\n"O que está atrasado?"\n"O que é ciência?"'
   : 'Me peça como você falaria com um colega:\n"O que eu tenho para hoje?"\n"Dá ciência em tudo"\n"Pede mais prazo no mutirão até sexta"\n"Quais são minhas reuniões?"\n"O que é ciência?"')
