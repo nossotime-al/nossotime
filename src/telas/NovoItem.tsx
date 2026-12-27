@@ -2,7 +2,7 @@ import { PreviaDoComando } from './CenaDoItem'
 import { useOrbita } from './fone/Orbita'
 import { FitaDoFormulario, irAoCampo, OpcoesDoFormulario, type OpcaoDaEscolha } from './fone/Escolha'
 import { AJUDA } from '../lib/ajuda'
-import { abrirCaminhoEm, destinosNoPlano, escutarPlanos, ligarAoPlano, metaDaObra, porDadoNoPlano, type FonteDado, type Plano } from '../lib/plano'
+import { abrirCaminhoEm, destinosNoPlano, escutarPlanos, ligarAoPlano, porDadoNoPlano, type FonteDado, type Plano } from '../lib/plano'
 import { SEM_OBJETIVO } from '../lib/arvore'
 import { chaveLigada } from '../lib/caminho'
 import { Ajuda } from './Ajuda'
@@ -26,9 +26,7 @@ import { ModelosFaixa, SalvarModelo } from './Modelos'
 import { apagarModelo, guardarModelo, modeloDe, prazoDoModelo, useModelos, usouModelo, type ModeloComando } from '../lib/modelosComando'
 
 /** Núcleo (Secretário, Gabinete, Assessoria) envia Comando para todos. Setor envia Chamado só para setores. */
-const NOVA_META = 'nova'
 const horaGrande = (ms: number) => { const d = Math.ceil((ms - Date.now()) / 864e5), h = new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' }); return d > 0 ? `às ${h}, ${d === 1 ? 'em 1 dia' : `em ${d} dias`}` : `às ${h}, já passou` }
-const lerValor = (t: string) => { const v = Number(t.replace(/\s|R\$/g, '').replace(/\./g, '').replace(',', '.')); return t.trim() && Number.isFinite(v) ? v : undefined }
 
 export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = [], reunioes = [], avisos = [], doLado, gestao, chat }: { /** tela grande: a porta do Chat na conversa do lado, com quantas estão sem ler */ chat?: number; /** chefes e gabinetes: o Timi responde sobre dados públicos, metas e pente-fino */ gestao?: GestaoTimi; /** a conversa com o Timi do lado da tela grande */ doLado?: () => void; /** avisos da pessoa: o Timi conta os novos */ avisos?: Notificacao[]; reunioes?: Reuniao[]; /** os cartões que a pessoa vê: o Timi consulta estes */ itens?: Item[]; eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
   const nucleo = ehNucleo(eu.tipo)
@@ -63,7 +61,6 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
   const [prazo, setPrazo] = useState(pre.prazo ?? paraCampo(Date.now() + 2 * 864e5))
   const [destinos, setDestinos] = useState<string[]>(pre.destino ? [pre.destino] : [])
   const [local, setLocal] = useState('')
-  const [dinheiro, setDinheiro] = useState('')
   // dono 21/12 (item 9): o monitoramento pode entrar num objetivo do Plano da gestão já na criação (ou fica solto)
   const [planos, setPlanos] = useState<Plano[]>([])
   const [noPlano, setNoPlano] = useState('')
@@ -143,9 +140,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
       // sugestão 5 (14/12): todo monitoramento, de qualquer assunto, ganha cartões e etapas da IA (roda no servidor; falha não desfaz o item)
       if (e.formato !== 'simples' && !daCentral) void gerarEtapas(novo, o || undefined).catch(() => undefined)
     }
-    // dono 23/12 22h04: a obra também é uma meta; se não entrar numa que já existe, ganha a dela
-    if (id && e.formato === 'obra' && nucleo && noPlano === NOVA_META && modo === 'manual') await metaDaObra({ id, criado_em: Date.now(), prazo: e.prazo }, e.titulo, e.local, lerValor(dinheiro)).catch(() => undefined)
-    else if (id && e.formato !== 'simples' && noPlano && noPlano !== NOVA_META && modo === 'manual') { const [pid, pr] = noPlano.split('|'); await ligarAoPlano({ id, criado_em: Date.now(), prazo: e.prazo }, pid, pr).catch(() => undefined)
+    // dono 27/12: a obra não ganha mais meta própria aqui; entra numa meta que já existe ou fica em "Sem meta"
+    if (id && e.formato !== 'simples' && noPlano && modo === 'manual') { const [pid, pr] = noPlano.split('|'); await ligarAoPlano({ id, criado_em: Date.now(), prazo: e.prazo }, pid, pr).catch(() => undefined)
       if (pre.ligar) { const { resumo, ...fonte } = pre.ligar; await porDadoNoPlano(pid, fonte, resumo).catch(() => undefined) } }
     if (modeloAtivo && modo === 'manual') void usouModelo(eu.id, modeloAtivo).catch(() => undefined)
     // dono 21/12: veio do "Virar comando" da análise/reunião: marca a linha e mantém o "Voltar" no comando criado
@@ -153,7 +149,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     if (fica) return id
     // cobrança de um número (dono 23/12): enviou, volta para o número, que já mostra a cobrança feita
     if (lerVolta() && (pre.dado || !id)) { voltar(ir); return id }
-    if (projeto) { abrirCaminhoEm((id && noPlano !== NOVA_META && noPlano.split('|')[0]) || (noPlano === NOVA_META ? '' : SEM_OBJETIVO)); return id } // já está na Central, no objetivo escolhido ou em "Sem objetivo"
+    if (projeto) { abrirCaminhoEm((id && noPlano.split('|')[0]) || SEM_OBJETIVO); return id } // já está na Central, no objetivo escolhido ou em "Sem objetivo"
     ir(id ? '#item/' + id : '#painel')
     return id
   }
@@ -238,17 +234,16 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
         {/* dono 21/12 (item 9): obra deixou de ser um botão à parte; é um tipo de monitoramento */}
         {formato !== 'simples' && !outraSec && nucleo && (
           <div className="ob-tipo" {...fita(formato === 'obra')}>
-            <label className="troca"><input type="checkbox" checked={formato === 'obra'} onChange={(e) => { setFormato(e.target.checked ? 'obra' : 'monitoramento'); setNoPlano(e.target.checked ? noPlano || NOVA_META : noPlano === NOVA_META ? '' : noPlano) }} /> É uma obra</label>
+            <label className="troca"><input type="checkbox" checked={formato === 'obra'} onChange={(e) => { setFormato(e.target.checked ? 'obra' : 'monitoramento') }} /> É uma obra</label>
             {formato === 'obra' && <small className="dica">Quem for marcado atualiza a obra no painel dele, com fotos e a localização do aparelho na hora. A obra aparece no mapa da Central.</small>}
           </div>
         )}
         {formato === 'obra' && <label className="campo" {...fita(Boolean(local.trim()))}>Local da obra<input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: EM Padre Brandão" /></label>}
-        {formato === 'obra' && nucleo && noPlano === NOVA_META && <label className="campo" {...fita(Boolean(dinheiro.trim()))}>Dinheiro previsto (se já souber)<input inputMode="decimal" value={dinheiro} onChange={(e) => setDinheiro(e.target.value)} placeholder="Ex.: 1.200.000" /></label>}
         {formato !== 'simples' && !outraSec && nucleo && (destinosPlano.length > 0 || formato === 'obra') && (
           <label className="campo" {...fita(Boolean(noPlano))}>Faz parte de uma meta?
             <select value={noPlano} onChange={(e) => setNoPlano(e.target.value)}>
               <option value="">{comCentral ? 'Não, fica em "Sem meta" na Central' : 'Não, fica solto (gestão do dia a dia)'}</option>
-              {formato === 'obra' && <option value={NOVA_META}>A obra é a própria meta (recomendado)</option>}
+              {/* dono 27/12: meta nova só na página Nova meta da Central, e só pelos chefes e pela super secretaria */}
               {destinosPlano.map((o) => <option key={o.pid + o.programa} value={o.pid + '|' + o.programa}>{o.rotulo}</option>)}
             </select>
             <small className="dica">{pre.ligar ? `O número “${pre.ligar.nome}” também fica ligado à meta que você escolher.` : 'Dá para ligar depois também, sem perder o que já foi feito.'}</small>

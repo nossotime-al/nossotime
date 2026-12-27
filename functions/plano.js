@@ -22,6 +22,25 @@ async function podePlanejar(u, inst, org) {
   return Boolean(m && m.ativo === true && NUCLEO.includes(m.tipo))
 }
 
+/**
+ * Dono 27/12: "Só chefes criam, com exceção das super secretárias". Meta NOVA só de Secretário, Prefeito/Governador, Vice,
+ * da super secretaria (Secretário e Gabinete dela) e do dono (também pela entrada marcada do Time ADM). A mesma lista de
+ * podeCriarMeta (src/lib/modelo.ts) e de criaMeta (scripts/regras.mjs). Montar os projetos de uma meta que já existe segue podePlanejar.
+ */
+const CHEFES = ['secretario', 'prefeito', 'vice_prefeito']
+async function podeCriarMeta(u, inst, org) {
+  if (require('./espelho').ehDono(u)) return true
+  if (u.espelho && u.espelho.adm === true && u.espelho.org === org) return true
+  const db = admin.database(), membro = async (o) => (o ? (await db.ref(`instituicoes/${inst}/orgaos/${o}/membros/${u.uid}`).get()).val() : null)
+  const m = await membro(org)
+  if (m && m.ativo === true && (CHEFES.includes(m.tipo) || m.prefeito === true)) return true
+  const gab = (await db.ref(`instituicoes/${inst}/config/gabinete_org`).get()).val(), gov = (await db.ref(`instituicoes/${inst}/config/governanca_org`).get()).val()
+  const g = typeof gab === 'string' && idOk(gab) ? await membro(gab) : null
+  if (g && g.ativo === true && (g.tipo === 'prefeito' || g.tipo === 'vice_prefeito')) return true
+  const v = typeof gov === 'string' && idOk(gov) ? await membro(gov) : null
+  return Boolean(v && v.ativo === true && (v.tipo === 'secretario' || v.tipo === 'gabinete'))
+}
+
 const ehObra = (m) => m?.de === 'obra' && linha(m.nome, 120).length >= 4
 /** O que o chefe já disse na meta: o Nosso Time precisa partir daí, sem perguntar nem sugerir outra coisa (dono 24/12 9h55). */
 function sobreAMeta(m) {
@@ -101,6 +120,8 @@ async function montarPlano({ u, inst, org, corpo, comLimite, lerJson }) {
   const pid = idOk(corpo?.pid) ? corpo.pid : base.child('planos').push().key
   const ref = base.child('planos').child(pid)
   const antes = (await ref.get()).val()
+  // dono 27/12: meta nova só dos chefes e da super secretaria
+  if (!antes && !(await podeCriarMeta(u, inst, org))) throw Object.assign(new Error('Quem cria meta são os chefes e a super secretaria.'), { codigo: 403 })
   if (antes && antes.estado === 'valendo') throw Object.assign(new Error('Este plano já está valendo.'), { codigo: 409 })
   if (antes && antes.estado === 'montando' && agora - (antes.em || 0) < 90e3) return { pid, estado: 'montando' }
   await ref.update({ objetivo, prazo, por: antes?.por || u.uid, em: agora, estado: 'montando', erro: null })
@@ -121,4 +142,4 @@ async function montarPlano({ u, inst, org, corpo, comLimite, lerJson }) {
   }
 }
 
-module.exports = { montarPlano, limparPlano, montarPrompt, podePlanejar }
+module.exports = { podeCriarMeta, montarPlano, limparPlano, montarPrompt, podePlanejar }

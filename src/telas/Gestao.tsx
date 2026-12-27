@@ -33,7 +33,7 @@ import { fraseCaminho, resultadosDe } from '../lib/caminho'
 import { fraseChegada, fraseDaMeta, fraseMetas, lerMeta, numerosDoApp, type MetaDoPlano, type Numero } from '../lib/metaCentral'
 import { useLeituras, useResumo } from '../lib/leituraDado'
 import { mudouDesdeVisto } from '../lib/central'
-import { ehChefe, fechado, monitorado } from '../lib/modelo'
+import { ehChefe, fechado, monitorado, podeCriarMeta } from '../lib/modelo'
 import { fraseDoMotivo, jaConcluida, motivoDeConcluir, pedeConclusao } from '../lib/conclusao'
 import { useMeuPainel } from '../lib/meuPainel'
 import { CentralArvore, ehVista, PainelDoProjeto, PainelObjetivo, type Vista } from './CentralArvore'
@@ -217,6 +217,8 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   }, [arv, ind, metas, numeros, planos])
   // dono 27/12: a meta que bateu o número, terminou os projetos ou venceu espera o chefe concluir
   const chefe = ehChefe(eu.tipo)
+  // dono 27/12: só os chefes e a super secretaria criam meta
+  const criaMeta = podeCriarMeta(eu)
   const prontas = useMemo(() => (chefe ? lista.flatMap(({ o, m }) => { const motivo = motivoDeConcluir(m, o.ps.map((x) => x.i.status)); return pedeConclusao(motivo, o.p.adiada) ? [{ id: o.p.id, frase: fraseDoMotivo(motivo!, m.titulo.replace(/\.$/, '')) }] : [] }) : []), [chefe, lista])
   // o aviso da aba conta também as metas que mudaram desde o último Ciente
   const mudaram = Object.values(meu.central ?? {}).filter((c) => mudouDesdeVisto(c) && !projetoNaCentral(c, itensUsados)).length + lista.filter(({ m }) => mudouMeta(m, meu.metasVistas?.[m.id])).length
@@ -239,7 +241,8 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   // meta dos Dados públicos sem gestão: a gestão nasce com o mesmo número, a mesma meta e o mesmo prazo
   const [erro, setErro] = useState('')
   const montar = async (x: MetaNaTela) => {
-    if (!x.o.p.id.startsWith('_ind_')) { irNova(x.o.p.id === SEM_OBJETIVO ? undefined : x.o.p.id); return }
+    if (!x.o.p.id.startsWith('_ind_')) { if (x.o.p.id !== SEM_OBJETIVO || criaMeta) irNova(x.o.p.id === SEM_OBJETIVO ? undefined : x.o.p.id); return }
+    if (!criaMeta) return
     const i = ind.find((y) => y.id === x.o.p.indicador), mt = i && metas?.[i.id]; if (!i || !mt) return
     setErro('')
     const m: MetaDoPlano = { de: 'publico', k: i.id, nome: i.nome, u: i.u, casas: i.casas, sentido: mt.meta < mt.base ? 'descer' : 'subir', base: mt.base, meta: mt.meta, desde: mt.desde }
@@ -247,7 +250,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   }
   /** A meta feita aqui sobre um dado público aparece também nas Metas dos Dados públicos, para quem pode pôr meta nele. */
   const porMetaPublica = async (k: string, m: MetaPronta) => {
-    const uid = auth.currentUser?.uid; if (!uid || !podeMeta || (podeMeta === 'pasta' && metas?.[k] && metas[k].org !== ORG)) return
+    const uid = auth.currentUser?.uid; if (!uid || !podeMeta || !criaMeta || (podeMeta === 'pasta' && metas?.[k] && metas[k].org !== ORG)) return
     if (podeMeta === 'pasta') await anotarNucleo(uid)
     await set(ref(db, `instituicoes_extensoes/${INST}/metas/${k}`), { meta: m.meta.meta, ate: new Date(m.prazo).getFullYear(), base: m.meta.base, desde: m.meta.desde, por: uid, em: Date.now(), ...(podeMeta === 'pasta' ? { org: ORG } : metas?.[k]?.org ? { org: metas[k].org } : {}) })
   }
@@ -276,7 +279,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
         <BotaoLayoutCentral />
         <div className="ca-criar" role="group" aria-label="Criar na central">
           {aba === 'acompanho' ? <button type="button" aria-haspopup="dialog" onClick={() => { if (end.cartao) irAba('acompanho'); setEscolhendo(true) }}><Icone n="olho" t={18} />Acompanhar algo<Ajuda chave="g3-acompanhar" /></button>
-            : <button type="button" onClick={() => irNova()}><Icone n="mais" t={18} />Nova meta<Ajuda chave="g3-nova-meta" /></button>}
+            : criaMeta && <button type="button" onClick={() => irNova()}><Icone n="mais" t={18} />Nova meta<Ajuda chave="g3-nova-meta" /></button>}
         </div>
       </header>}
       {esperando.length > 0 && aba === 'metas' && !end.meta && !end.projeto && <div className="gs-espera-aviso" role="note"><span>{esperando.length === 1 ? `Os projetos de “${esperando[0].objetivo}” esperam a sua aprovação.` : `${esperando.length} metas têm projetos esperando a sua aprovação.`}</span><button type="button" className="gs-prim" onClick={() => irNova(esperando[0].para ?? esperando[0].id)}>Ver as sugestões<Ajuda chave="g3-ver-sugestoes" /></button></div>}
@@ -295,7 +298,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
             painel={<PainelDoProjeto x={projeto} planos={planosVivosCom} irmaos={projs.filter((z) => z.plano.id === projeto.plano.id)} eu={eu} membros={membros ?? []} extras={extras} resposta={respostas[projeto.i.id]} ir={ir} />} />
         : aberta ? <CentralCaminho key={aberta.o.p.id} eu={eu} o={aberta.o} m={aberta.m} projs={projs} rs={rs} extras={extras} area={area} membros={membros ?? []} ir={ir} abrirProjeto={irProjeto} abrirObjetivo={() => setVendo(true)} irLista={() => irAba('gestao')} montar={() => void montar(aberta)} mudar={() => setMudando(true)} aoSimular={aoSimular} fases={Object.keys(aberta.o.p.fases ?? {}).length} verFases={() => { location.hash = `#painel/central/historico/${encodeURIComponent(aberta.o.p.id + '~f' + Object.keys(aberta.o.p.fases ?? {}).length)}` }} concluir={chefe && prontas.some((x) => x.id === aberta.o.p.id) ? () => irConcluir(aberta.o.p.id) : undefined} />
         : vistaMetas && lista.length ? <CenaMetas vista={vistaMetas} metas={lista} soltos={solta?.ps.length ?? 0} abrir={entrar} irSoltos={() => irMeta(SEM_OBJETIVO)} />
-        : <CentralMetas metas={lista} soltos={solta?.ps.length ?? 0} abrir={entrar} nova={() => irNova()} irSoltos={() => irMeta(SEM_OBJETIVO)} />}
+        : <CentralMetas metas={lista} soltos={solta?.ps.length ?? 0} abrir={entrar} nova={criaMeta ? () => irNova() : undefined} irSoltos={() => irMeta(SEM_OBJETIVO)} />}
       </div>
       {mudando && aberta && <MudarMeta p={aberta.o.p} m={aberta.m} extras={extras} pode={podeMeta} ir={ir} fechar={() => setMudando(false)} />}
       {vendo && aberta && (aberta.o.p.id.startsWith('_ind_') ? <MudarMeta p={aberta.o.p} m={aberta.m} extras={extras} pode={podeMeta} ir={ir} fechar={() => setVendo(false)} />

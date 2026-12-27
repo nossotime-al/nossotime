@@ -1068,8 +1068,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     /const FONTES = \[\n[^\n]*\n  \{ id: 'metas', nome: 'Metas', icone: 'alvo' \}/.test(dt) && /f\.id !== 'metas' && vePara\(f, area\)/.test(dt)
     && /\['transferencias', 'convenios', 'beneficios'\]\.includes\(atual\) && <BotoesAnalise/.test(dt) && /\{atual === 'metas' && <PainelMetas /.test(dt)
     && /if \(id === 'metas'\) return statusMetas\(/.test(dt) && /alvo: 'M/.test(ler('src/icones.tsx')))
-  trava('Metas: Gabinete põe de todas as pastas, Secretário só da dele, os outros só olham',
-    /const podeMetas = doGabinete \|\| admNoTopo \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
+  // dono 27/12: "Só chefes criam, com exceção das super secretárias": o Gabinete do Prefeito deixou de pôr
+  trava('Metas: chefes do topo e super secretaria põem de todas as pastas, Secretário só da dele, os outros só olham',
+    /const podeMetas = \(doGabinete && podeCriarMeta\(eu\)\) \|\| admNoTopo \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
     && /area=\{areaDados\} podeMetas=\{podeMetas\} \/>/.test(app)
     && /pode === 'pasta' \? ind\.filter\(\(i\) => !metas\?\.\[i\.id\] \|\| metas\[i\.id\]\.org === ORG\)/.test(mt)
     && /if \(pasta\) await anotarNucleo\(uid\)/.test(mt) && /daPasta = [^\n]*area == null \|\| i\.area === area/.test(mt) && /filter\(\(i\) => daPasta\(i, area\)\)/.test(mt))
@@ -3677,6 +3678,22 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Monitoramento virou meta: o banco recusa monitoramento ou obra novo de quem não tem Central, e o formato não muda depois',
     /ou\('data\.exists\(\)', `newData\.child\('formato'\)\.val\(\) === 'simples'`, criaProjeto/.test(banco) && /\(!data\.exists\(\) \|\| newData\.val\(\) === data\.val\(\)\)/.test(banco) && !/criaProjeto = [^\n]*'(?:assessoria|setor)'/.test(banco)
     && /testar-regras-sem-monitoramento\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+}
+// Dono 27/12: "Só quem coloca meta é os chefes e na página específica" e "Só chefes criam, com exceção das super secretárias".
+// Cria meta: Secretário, Prefeito/Governador, Vice, a super secretaria e o dono. Só na página Nova meta da Central e nas Metas dos Dados.
+{
+  const sc = (f) => semComentario(ler(f))
+  const mod = sc('src/lib/modelo.ts'), ges = sc('src/telas/Gestao.tsx'), pl = sc('src/telas/Plano.tsx'), lev = sc('src/telas/LevarParaCentral.tsx'), novo = sc('src/telas/NovoItem.tsx')
+  const banco = ler('scripts/regras.mjs'), srv = sc('functions/plano.js')
+  trava('Quem cria meta: só chefes e super secretaria (a regra do app)', /export const podeCriarMeta = [^\n]*ehChefe\(eu!\.tipo\) \|\| \(GOVERNANCA && perfilGovernanca\(eu!\.tipo\)\)/.test(mod) && /definirCriaMeta\(podeCriarMeta\(eu\)\)/.test(sc('src/App.tsx')))
+  trava('Quem cria meta: a Central só mostra "Nova meta" para quem cria', /criaMeta && <button[^\n]*Nova meta/.test(ges) && /nova=\{criaMeta \? \(\) => irNova\(\) : undefined\}/.test(ges) && /if \(!criaMeta\) return/.test(ges))
+  trava('Quem cria meta: a página Nova meta recusa quem não cria', /if \(!podeCriarMeta\(eu\)\) \{ setErro\(SO_CHEFES\); return \}/.test(pl) && /passo === 0 && !podeCriarMeta\(eu\)/.test(pl))
+  trava('Quem cria meta: os Dados públicos não criam meta fora da página (nem no celular)', !/guardarMetaNova|MetaNoCelular/.test(lev) && /const cria = euCriaMeta\(\)/.test(lev) && /cria && !celular && <button/.test(lev))
+  trava('Quem cria meta: o Novo da Central não cria meta da obra', !/NOVA_META|metaDaObra/.test(novo) && !/export async function metaDaObra/.test(sc('src/lib/plano.ts')))
+  trava('Quem cria meta: o banco só deixa chefe e super secretaria criar (planos e Metas dos Dados)',
+    /ou\('data\.exists\(\)', criaMeta\)/.test(banco) && /\(\$\{criaMetaInst\} \|\| \(\$\{logado\} && \$\{NI\}/.test(banco) && !/chefeTopoFixo = [^\n]*gabinete_prefeito/.test(banco)
+    && /testar-regras-quem-cria-meta\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  trava('Quem cria meta: o servidor só monta meta nova para chefe e super secretaria', /if \(!antes && !\(await podeCriarMeta\(u, inst, org\)\)\) throw/.test(srv) && !/CHEFES = [^\n]*gabinete/.test(srv))
 }
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

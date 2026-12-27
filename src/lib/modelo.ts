@@ -47,6 +47,18 @@ export const perfilGovernanca = (t?: Tipo) => t === 'secretario' || t === 'gabin
 /** A pessoa LOGADA age como o topo? (Prefeito/Governador, Vice, Gabinete deles ou a super secretaria). */
 export const euTopo = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehTopo(eu) || GOVERNANCA
 /**
+ * Dono 27/12: "Só quem coloca meta é os chefes e na página específica" e "Só chefes criam, com exceção das super secretárias".
+ * Criam meta: Secretário, Prefeito/Governador, Vice, a super secretaria (Secretário e Gabinete dela) e o dono. Só na página
+ * Nova meta da Central (#painel/central/nova, src/telas/Plano.tsx) e na página Metas dos Dados públicos. Gabinetes, assessoria e
+ * servidor não criam. As regras do banco (scripts/regras.mjs, criaMeta) e o servidor (functions/plano.js) seguram o mesmo.
+ */
+export const podeCriarMeta = (eu: { dono?: unknown; tipo?: Tipo } | null | undefined) => Boolean(eu) && (Boolean(eu!.dono) || ehChefe(eu!.tipo) || (GOVERNANCA && perfilGovernanca(eu!.tipo)))
+export const SO_CHEFES_META = 'Quem cria meta são os chefes e a super secretaria.'
+let CRIA_META = false
+/** A pessoa LOGADA cria meta? (o App liga ao entrar, como a super secretaria) */
+export const euCriaMeta = () => CRIA_META
+export function definirCriaMeta(sim: boolean) { CRIA_META = sim }
+/**
  * B2-09/B2-10 (dono, 06/12): ninguém marca nem escolhe como responsável o Prefeito/Governador, os Vices e os Gabinetes
  * deles (eles mandam para todos). Dono 25/12 ("fácil a busca para marcar alguém em tudo"): o próprio topo marca a equipe do seu Gabinete em tudo. O Secretário não tem @ para quem está abaixo dele nem para colegas: só o topo o alcança.
  * Dono 27/12 17h14: o Governador e o Prefeito marcam QUALQUER pessoa, de qualquer lugar e função (também o Vice); o Secretário, qualquer pessoa da secretaria dele. Mesma conta em scripts/regras.mjs e functions/muse-criar.js.
