@@ -67,7 +67,27 @@ const PARTES_IA = ['vistoria', 'analise', 'reuniao', 'auditoria']
 const MUSE_MODELO = /contributor/i.test(process.env.MUSE_MODELO || '') ? 'muse-spark-1.3' : process.env.MUSE_MODELO || 'muse-spark-1.3'
 const MUSE_ENTRADA = Number(process.env.MUSE_PRECO_ENTRADA || 1.25) // dólar por 1 milhão de tokens (Muse Spark 1.3, padrão)
 const MUSE_SAIDA = Number(process.env.MUSE_PRECO_SAIDA || 4.25)
+const MUSE_REPETIDO = Number(process.env.MUSE_PRECO_REPETIDO || 0.15) // o trecho que a Meta já tinha lido há pouco (cache) custa menos
 const MUSE_ESPERA_MS = 60000
+/* Dono 27/12 0h17: "eu quero configurado conforme a minha conta, tudo certinho". O gasto do Muse sai em dólar, igual à conta da Meta,
+ * e vira real pelo dólar oficial do dia (dolar.js guarda na coleta das 6h) mais o IOF do cartão no exterior. Sem cotação guardada, vale DOLAR. */
+const IOF = 1 + Number(process.env.IA_IOF || 0.035)
+let dolarDoDia = null
+async function dolarNoCartao(agora = Date.now()) {
+  if (dolarDoDia && agora - dolarDoDia.em < 6 * 36e5) return dolarDoDia.v
+  let v = DOLAR
+  try {
+    const g = (await admin.database().ref('coleta_status/dolar').get()).val()
+    if (g?.venda > 2 && g.venda < 20 && agora - g.em < 15 * 864e5) v = g.venda * IOF
+  } catch (e) { console.error('dolar', e.message, '- vale o fixo') }
+  dolarDoDia = { v, em: v === DOLAR ? agora - 5 * 36e5 : agora } // falhou: tenta de novo em uma hora
+  return v
+}
+/** O que a Meta cobra por esta resposta, em dólar. */
+function custoMuse(u) {
+  const entrada = u?.prompt_tokens || 0, repetido = Math.min(entrada, u?.prompt_tokens_details?.cached_tokens || 0)
+  return ((entrada - repetido) * MUSE_ENTRADA + repetido * MUSE_REPETIDO + (u?.completion_tokens || 0) * MUSE_SAIDA) / 1e6
+}
 const PARTES_MUSE = ['comando_voz', 'timi']
 
 /** Chama o Muse com o mesmo pedido (texto, fotos, PDF). Áudios já chegam transcritos. Devolve { texto, entrada, saida }. */
@@ -91,8 +111,10 @@ async function muse(prompt, maxSaida, esquema) {
   if (!r.ok) throw new Error(`${r.status} ${j.error?.message || ''}`)
   const c = j.choices?.[0]
   const texto = String(c?.message?.content || '').trim()
-  if (!texto || c.finish_reason === 'length') throw new Error(`resposta vazia ou cortada (${c?.finish_reason || 'sem resposta'})`)
-  return { texto, entrada: j.usage?.prompt_tokens || 0, saida: j.usage?.completion_tokens || 0 }
+  const conta = { entrada: j.usage?.prompt_tokens || 0, saida: j.usage?.completion_tokens || 0, dolares: custoMuse(j.usage) }
+  // a Meta cobra também a resposta que veio cortada: o gasto vai junto do erro
+  if (!texto || c.finish_reason === 'length') throw Object.assign(new Error(`resposta vazia ou cortada (${c?.finish_reason || 'sem resposta'})`), { conta })
+  return { texto, ...conta }
 }
 
 /** Passa cada áudio para texto pelo Gemini (o Claude e o Muse recebem a fala já escrita) e soma o gasto em "gastos". */
@@ -161,10 +183,10 @@ async function comLimite(inst, prompt, maxSaida, json = false, onde = {}) {
   return comLimiteReal(inst, prompt, maxSaida, json, onde)
 }
 /** O gasto do Timi por dia, por pessoa e por órgão, para o quadro do Time ADM. */
-function somaTimi(t, reais, onde, agora = Date.now()) {
+function somaTimi(t, reais, onde, agora = Date.now(), dolares = 0) {
   const mais = (x) => ({ reais: Math.round(((x?.reais || 0) + reais) * 1e4) / 1e4, chamadas: (x?.chamadas || 0) + 1 })
   const dia = new Date(agora).toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' }).slice(8)
-  const n = { ...(t || {}), ...mais(t), dias: { ...(t?.dias || {}), ['d' + dia]: mais(t?.dias?.['d' + dia]) } }
+  const n = { ...(t || {}), ...mais(t), dolares: Math.round(((t?.dolares || 0) + dolares) * 1e6) / 1e6, dias: { ...(t?.dias || {}), ['d' + dia]: mais(t?.dias?.['d' + dia]) } }
   if (idOk(onde.uid)) n.pessoas = { ...(t?.pessoas || {}), [onde.uid]: { ...mais(t?.pessoas?.[onde.uid]), ...(idOk(onde.org) ? { org: onde.org } : {}) } }
   if (idOk(onde.org)) n.orgs = { ...(t?.orgs || {}), [onde.org]: mais(t?.orgs?.[onde.org]) }
   return n
@@ -177,15 +199,17 @@ async function comLimiteReal(inst, prompt, maxSaida, json = false, onde = {}) {
   if (gasto >= limite) throw Object.assign(new Error('As análises deste mês chegaram ao limite combinado. Voltam no mês que vem ou quando o administrador do sistema ampliar o limite.'), { codigo: 429 })
   let qual = await iaEscolhida(onde.org, onde.parte)
   const gastos = [] // [ia, reais, entrada, saida]
-  let g, modelo
+  let g, modelo, dolares = 0
+  const cobraMuse = async (x) => { if (!x) return; dolares += x.dolares; gastos.push(['muse', x.dolares * (await dolarNoCartao()), x.entrada, x.saida]) }
   if (qual === 'muse') {
     const partes = await audioEmTexto(Array.isArray(prompt) ? prompt : [{ text: prompt }], gastos)
     try {
       g = await muse(partes, maxSaida, json ? onde.esquema : null)
-      gastos.push(['muse', ((g.entrada * MUSE_ENTRADA + g.saida * MUSE_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
+      await cobraMuse(g)
       modelo = MUSE_MODELO
     } catch (e) {
       console.error('muse', e.message, '- a reserva montou no lugar')
+      await cobraMuse(e.conta)
       prompt = partes // a fala já está em texto: não paga a transcrição de novo
       qual = 'gemini'
     }
@@ -217,7 +241,7 @@ async function comLimiteReal(inst, prompt, maxSaida, json = false, onde = {}) {
       orgs[onde.org] = { ...o, reais: r4((o.reais || 0) + reais), chamadas: (o.chamadas || 0) + 1, [qual]: r4((o[qual] || 0) + reais) }
       n.orgs = orgs
     }
-    if (PARTES_MUSE.includes(onde.parte)) n.timi = somaTimi(v?.timi, reais, onde)
+    if (PARTES_MUSE.includes(onde.parte)) n.timi = somaTimi(v?.timi, reais, onde, Date.now(), dolares)
     return n
   })
   return { texto: g.texto, modelo }

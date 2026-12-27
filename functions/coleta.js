@@ -1761,6 +1761,8 @@ async function rodada(soInst, opcoes) {
   const grupos = {}
   for (const c of clientes) (grupos[instituicaoDe(c)] ||= []).push(c)
   const agora = Date.now()
+  // 27/12: dólar do dia para o gasto do Timi; se falhar, fica a última cotação guardada
+  if (!soInst) await require('./dolar').guardarDolar(db(), agora).catch((x) => console.log(`dólar do dia não veio: ${String(x && x.message || x).slice(0, 200)}`))
   // instituições ao mesmo tempo também (os arquivos grandes são baixados uma vez só e servem a todas)
   // 20/12: uma instituição que quebrar não derruba a das outras
   return Promise.all(Object.entries(grupos).filter(([inst]) => !soInst || inst === soInst)

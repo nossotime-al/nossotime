@@ -3162,6 +3162,9 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   trava('Timi sabe: contas feitas pelo app, só as reuniões da pessoa e nunca o texto das conversas', /fatos: resumoDaVida\(v, agora\)/.test(tl) && /const minhas = minhasReunioes\(v\.reunioes, uid\)/.test(tl) && !/ultima_msg|c\.texto_ultima|\.previa/.test(tl) && /responda AQUI, na conversa/.test(srv))
   trava('Timi: nada sai sem a pessoa tocar em Enviar, treino não manda nada, Servidor(a) cria pelo formulário', /if \(treino\) \{ setTreino\(false\); acaba\([^\n]*; return \}\s*enviando\.current = true/.test(cv) && /comTimi = orbita && !comIa/.test(ler('src/telas/NovoItem.tsx'))
     && /if \(timi && \(!cria \|\| j\.formato === 'resposta'\)\) return/.test(ler('functions/comandoVoz.js')) && /Perguntar ao Timi/.test(ler('src/telas/Ajuda.tsx')))
+  // dono 27/12 0h17: gasto conforme a conta da Meta, e o teste pago só roda à mão
+  { const iaf = ler('functions/ia.js'), tt = ler('.github/workflows/testar-timi.yml')
+    trava('Custo do Timi: preço da Meta, dólar do dia com IOF, e o teste pago só à mão', /function custoMuse\(u\)/.test(iaf) && /coleta_status\/dolar'/.test(iaf) && /guardarDolar\(db\(\)/.test(ler('functions/coleta.js')) && /await cobraMuse\(e\.conta\)/.test(iaf) && /somaTimi\(v\?\.timi, reais, onde, Date\.now\(\), dolares\)/.test(iaf) && !/^\s*push:/m.test(tt)) }
   trava('Celular: o Voltar do comando fica sempre no alto', /\.detalhe > \.voltar \{[^}]*order:-9 !important/.test(ler('src/telas/fone/completa.css')))
   // dono 26/12 23h45 e 23h47: "simplificar ao máximo, não mudar as configurações e as funções"
   { const itf = ler('src/telas/ItemTela.tsx'), nvf = ler('src/telas/NovoItem.tsx'), abf = ler('src/telas/Abertos.tsx'), cpf = ler('src/telas/fone/completa.css')

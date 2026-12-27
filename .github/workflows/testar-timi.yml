@@ -1,9 +1,8 @@
 name: Testar o Timi com a Meta
 # Dono 26/12: "vamos configurar primeiro o Timi". Faz um pedido de verdade ao Muse, com pessoas inventadas. Não publica nada e não toca no banco.
+# Só à mão: cada rodada faz 16 perguntas pagas na conta da Meta do dono (27/12).
 # Depois de salvar ou trocar o segredo MUSE_CHAVE, rode de novo por aqui.
 on:
-  push:
-    paths: ['functions/testar-timi-real.js', '.github/workflows/testar-timi.yml']
   workflow_dispatch:
 permissions:
   contents: read
