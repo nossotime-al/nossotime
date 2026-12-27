@@ -9,7 +9,7 @@ import timi from '../../assets/timi/timi.webp'
 import { atrasado, nomesResponsaveis, rotuloItem, type Item } from '../../lib/modelo'
 import { SeloCobrado } from '../SeloCobrado'
 import { Ajuda } from '../Ajuda'
-import { Giro, Grande, pedirCobranca, primeiroNome, tempoDoItem } from './Orbita'
+import { Circulo, Giro, Grande, pedirCobranca, primeiroNome, tempoDoItem } from './Orbita'
 import './completa.css'
 
 /** A marca Nosso Time inteira. As duas cores vão juntas e o fundo escolhido decide qual aparece (completa.css). */
@@ -70,4 +70,15 @@ export type AbaItem = 'pedido' | 'equipe' | 'historico'
 export function AbasDoItem({ aba, mudar, equipe, historico }: { aba: AbaItem; mudar: (a: AbaItem) => void; equipe: number; historico: number }) {
   const l: [AbaItem, string, number][] = [['pedido', 'Pedido', 0], ['equipe', 'Equipe', equipe], ['historico', 'Histórico', historico]]
   return <div className="it-abas" role="tablist" aria-label="Partes deste cartão">{l.map(([id, t, n]) => <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => mudar(id)}>{t}{n > 0 && <span>{n}</span>}</button>)}</div>
+}
+
+/** Reunião aberta: a hora no círculo, o assunto e quem marcou, como no comando. */
+export function TopoDaReuniao({ hora, dia, assunto, sub, ativa, encerrada }: { hora: string; dia: string; assunto: string; sub: string; ativa: boolean; encerrada: boolean }) {
+  const cor = encerrada ? 'apagada' : ativa ? 'bom' : 'azul'
+  return (
+    <section className="orb-topo-item reuniao-topo">
+      <Circulo r={136} partes={[{ de: 0, ate: 1, cor, esp: 20 }]}><p>{ativa ? 'Acontecendo agora' : encerrada ? 'Encerrada' : dia}</p><Grande t={hora} cor={encerrada ? undefined : ativa ? 'bom' : 'azul'} />{(ativa || encerrada) && <p>{dia}</p>}</Circulo>
+      <h1>{assunto}</h1><p className="orb-quem">{sub}</p>
+    </section>
+  )
 }

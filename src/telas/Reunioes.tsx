@@ -1,3 +1,4 @@
+import { TopoDaReuniao } from './fone/Completa'
 import { pedirSenha } from './PedirSenha'
 import { BotaoCentral, nomeQuem, VigiarNoCartao } from './NaCentral'
 import { lerReuniao, temCentral } from '../lib/central'
@@ -90,6 +91,7 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre }: { eu: Membro; me
 }
 
 export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; eu: Membro; membros: Membro[]; online: Set<string>; adm: boolean; ir: (h: string) => void }) {
+  const orbita = useOrbita()
   const [editar, setEditar] = useState(false)
   const [ata, setAta] = useState(r?.ata?.texto ?? '')
   const [ataLink, setAtaLink] = useState(r?.ata?.link ?? '')
@@ -107,10 +109,12 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
       <button className="quieto voltar" onClick={() => history.back()}>‹ Voltar</button>
       <div className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Cartão vermelho · Secretário(a)' : 'Cartão amarelo · Inter-setor'}</span>
         <span className="tag">{r.status === 'encerrada' ? 'Encerrada' : r.status === 'ativa' ? 'Ativa agora' : 'Agendada'}</span></div>
+      {orbita ? <TopoDaReuniao ativa={r.status === 'ativa'} encerrada={r.status === 'encerrada'} assunto={r.assunto} sub={`${r.criador_nome}${r.local ? ' · ' + r.local : ''}`}
+        hora={new Date(r.quando).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })} dia={new Date(r.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'long' })} /> : <>
       <h1>{r.assunto}</h1>
-      <p className="assinatura">{r.criador_nome} · {quando(r.quando)}{r.local ? ' · ' + r.local : ''}</p>
+      <p className="assinatura">{r.criador_nome} · {quando(r.quando)}{r.local ? ' · ' + r.local : ''}</p></>}
       {/* sugestão 11 (14/12, desenho A): pôr na agenda do celular, ao lado do link da reunião online */}
-      {(r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" href={r.link} target="_blank" rel="noopener noreferrer">🔗 Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>}
+      {(r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" href={r.link} target="_blank" rel="noopener noreferrer">{!orbita && '🔗 '}Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>}
       {r.pauta && <p className="descricao">{r.pauta}</p>}
       <Mensagens />
       {fazAta && <FazerAta r={r} eu={eu} membros={membros} />}
@@ -118,7 +122,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
       {!meu && r.criador !== eu.id && r.status !== 'encerrada' && (
         eu.tipo === 'secretario'
           ? <button className="primario" disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'participando'))}>Participar</button>
-          : <button disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'pedido'))}>🙋 Pedir para participar</button>
+          : <button disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'pedido'))}>{!orbita && '🙋 '}Pedir para participar</button>
       )}
       {meu?.status === 'pedido' && <p className="dica">Seu pedido está com {r.criador_nome}.</p>}
 
