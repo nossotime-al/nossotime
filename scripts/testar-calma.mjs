@@ -37,7 +37,7 @@ export function conferirCalma({ base, entender, conversa }) {
   const aviso = [{ formato: 'acao', transcricao: '', resposta: '', acao: 'responder_cobranca', itens: ['oficio'], pessoas: [], titulo: '', descricao: '', prazo: 0, nivel: 'normal', local: '', valor: '' }]
   const juizo = (f, onde, r) => { if (!r?.calma || r.j.formato !== 'resposta') falhas.push([`calma, ${onde}: ${f}`, r?.j ?? 'não respondeu']); return r?.j.resposta ?? '' }
   for (const f of [...DO_DONO, ...OFENSAS, ...SEM_SENTIDO, ...VAGAS]) {
-    const l = [juizo(f, 'sem nada antes', entender(f, base)), juizo(f, 'servidor', entender(f, { ...base, cria: false }))]
+    const l = [juizo(f, 'sem nada antes', entender(f, base)), juizo(f, 'servidor', entender(f, { ...base, podeObra: false, nomeTipo: 'Tarefa', vida: { ...base.vida, eu: { ...base.vida.eu, tipo: 'setor' } } }))]
     if (!VAGAS.includes(f)) {
       const p = entender(f, { ...base, pendente: pend }); l.push(juizo(f, 'depois de uma pergunta', p)); if (p?.pendente !== pend) falhas.push([`calma, a pergunta se perdeu: ${f}`, p?.j])
       l.push(juizo(f, 'depois de um aviso', entender(f, { ...base, aviso, sozinho: true })))

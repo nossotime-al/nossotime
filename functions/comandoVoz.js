@@ -53,8 +53,11 @@ async function ehDoOrgao(u, inst, org) {
 }
 
 async function comandoVoz({ u, inst, org, corpo, comLimite, museLigado }) {
-  const timi = lerTimi(corpo.timi), cria = await podeCriar(u, inst, org)
-  if (!cria && !(timi && (await ehDoOrgao(u, inst, org)))) throw Object.assign(new Error('Criar por voz é só para os gabinetes e os chefes.'), { codigo: 403 })
+  // dono 27/12 21h33: o Timi tomou o lugar do botão de comando por voz, e o Servidor(a) usa tudo o que o Timi faz, sem exceção (criar também).
+  // Pelo Timi, qualquer pessoa ativa do órgão monta; o app cria com as regras do formulário dela (para quem pode mandar, obra só de chefe,
+  // meta só dos chefes, na página do Plano). O comando por voz antigo, sem o Timi, continua só dos gabinetes e chefes.
+  const timi = lerTimi(corpo.timi), cria = (await podeCriar(u, inst, org)) || Boolean(timi && (await ehDoOrgao(u, inst, org)))
+  if (!cria) throw Object.assign(new Error('Criar por voz é só para os gabinetes e os chefes.'), { codigo: 403 })
   const texto = txt(corpo.texto, 3000)
   const audio = corpo.audio && AUD.test(String(corpo.audio.mime)) && typeof corpo.audio.b64 === 'string' && corpo.audio.b64.length < MAX_B64 ? corpo.audio : null
   const fotos = (Array.isArray(corpo.fotos) ? corpo.fotos : []).filter((f) => f && IMG.test(String(f.mime)) && typeof f.b64 === 'string' && f.b64.length < MAX_B64 / 2).slice(0, 4)
