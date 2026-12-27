@@ -10,7 +10,7 @@ import { marcaGuardada } from '../lib/marcaApp'
 import { sair } from '../lib/acesso'
 import { ativarAlertas, alertar, ativos, bloqueados, instalado, instalar, passosInstalacao, podeInstalar, prefs, suportado } from '../lib/alertas'
 import { assinatura, type Membro } from '../lib/modelo'
-import { Avatar, Titulo, useAcao } from '../ui'
+import { Titulo, useAcao } from '../ui'
 import { APARENCIAS, useAparencia } from '../lib/aparencia'
 import { comBlocos, escolherLayoutInicio, LAYOUT_PADRAO, LAYOUTS_INICIO, useLayoutInicio } from '../lib/layoutInicio'
 import { ESTILOS, INICIO_DO_ESTILO, useEstilo } from '../lib/estilo'
@@ -26,6 +26,8 @@ import '../visual.css'
 import { guardarModeloAviso, lerModeloAviso, MODELOS_AVISO } from '../lib/fixados'
 import { TrocarFoto } from '../lib/fotoPerfil'
 import { lerMeuWhats, limparUsuario, mascaraWhats, normalizarWhats, salvarPerfil, semArroba, sugerirUsuario, usuarioLivre, usuarioValido } from '../lib/perfil'
+
+const CABE_DO_LADO = '(min-width:1181px)'
 
 /**
  * Dono 24/12: um modelo só, o Cockpit (src/lib/aparencia.ts). O que se escolhe é o Layout da página principal e as Cores do app.
@@ -99,47 +101,21 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   // Aparências (lote 3, aprovado em 13/12): os mesmos itens, na mesma ordem, em grupos; no tablet a lista fica à esquerda e o item aberto à direita
   // os estilos são da tela grande; o celular é o de sempre (dono 24/12 10h43)
   const GRUPOS: [string, Parte[]][] = [['Aparência', largo || orbita ? ['tela', 'cores', 'avisos'] : ['cores', 'avisos']], ['Avisos e aplicativo', ['alertas', 'instalar']], ['Segurança', ['duas', 'senha']], ['Conta', ['nome', 'ferias']]]
-  const perfilNoTopo = ap !== 'cockpit'
-  const aberto = parte ?? (largo ? 'nome' : null)
+  // a opção abre do lado do Timi quando cabe; em tela estreita, abre sozinha com o Voltar
+  const [doLado, setDoLado] = useState(() => matchMedia(CABE_DO_LADO).matches && !orbita)
+  useEffect(() => { const m = matchMedia(CABE_DO_LADO), v = () => setDoLado(m.matches && !orbita); v(); m.addEventListener('change', v); return () => m.removeEventListener('change', v) }, [orbita])
+  const aberto = parte ?? (doLado ? 'nome' : null)
   useEffect(() => { if (aberto !== 'cores') verPadrao(false) }, [aberto])
   useEffect(() => () => verCorPadrao(false), [])
-  const lista = (
-    <div className={'cfg-tela' + (perfilNoTopo ? ' perfil-topo' : '')}>
-      <div className="cfg-cab">
-        <Titulo sobre={assinatura(eu)} titulo="Configurações" />
-        {perfilNoTopo && <button type="button" className="quieto cfg-sair-topo" aria-label="Sair do Nosso Time" onClick={() => void sair()}><IcoSair />Sair</button>}
-      </div>
-      {perfilNoTopo && (
-        <button type="button" className={'cfg-perfil' + (aberto === 'nome' ? ' on' : '')} aria-current={aberto === 'nome' ? 'true' : undefined} onClick={() => setParte('nome')}>
-          <Avatar nome={eu.nome} uid={eu.id} /><span><b>{eu.nome}</b><small>Meu perfil · foto, nome e WhatsApp</small></span><em aria-hidden="true">›</em>
-        </button>
-      )}
-      <nav className="cfg-lista" aria-label="Configurações">
-        {GRUPOS.map(([g, ids]) => {
-          const l = itens.filter(([id]) => ids.includes(id) && !(perfilNoTopo && id === 'nome'))
-          return l.length > 0 && (
-            <section key={g} className="cfg-grupo" aria-label={g}><h2 className="cfg-g">{g}</h2>
-              {l.map(([id, , t, estado]) => (
-                <button key={id} type="button" className={'cfg-item' + (aberto === id ? ' on' : '')} aria-current={aberto === id ? 'true' : undefined} onClick={() => setParte(id)}>
-                  <i aria-hidden="true"><IconeCfg p={id} /></i><span><b>{t}</b><small>{estado}</small></span><em aria-hidden="true">›</em>
-                </button>
-              ))}
-            </section>
-          )
-        })}
-      </nav>
-      {!perfilNoTopo && <button className="quieto largo cfg-sair" onClick={() => void sair()}>Sair do Nosso Time</button>}
-    </div>
-  )
-  // celular (dono 26/12 22h31): as opções em volta do Timi, cada uma com a situação de agora e o "?" dela. As mesmas da lista
+  // celular (dono 26/12 22h31): as opções em volta do Timi, cada uma com a situação de agora e o "?" dela. As mesmas na tela grande (dono 27/12 9h57)
   const NOME_CURTO: Partial<Record<Parte, string>> = { tela: 'Estilo do app', instalar: 'Instalar o app', duas: 'Entrar em 2 etapas', nome: 'Meu perfil' }
-  const ESTADO_CURTO: Partial<Record<Parte, string>> = { tela: estiloFone === 'sala' ? 'Sala do Timi' : 'Órbita', cores: corEscolhida?.titulo ?? 'Cor padrão', instalar: '', senha: '', nome: '', ferias: minhasFerias ? estadoFerias : '', alertas: ativos() ? 'Ligadas' : bloqueados() ? 'Bloqueadas' : 'Desligadas' }
-  if (!aberto && orbita) return <>
+  const ESTADO_CURTO: Partial<Record<Parte, string>> = { ...(orbita ? { tela: estiloFone === 'sala' ? 'Sala do Timi' : 'Órbita' } : {}), cores: corEscolhida?.titulo ?? 'Cor padrão', instalar: '', senha: '', nome: '', ferias: minhasFerias ? estadoFerias : '', alertas: ativos() ? 'Ligadas' : bloqueados() ? 'Bloqueadas' : 'Desligadas' }
+  const roda = <>
     <div className="cfg-cab"><Titulo titulo="Configurações" /></div>
-    <ConfigEmOrbita nome={eu.nome} cargo={assinatura(eu)} sair={() => void sair()}
-      opcoes={GRUPOS.flatMap(([, ids]) => ids).flatMap((p) => itens.filter(([id]) => id === p)).map(([id, , t, estado]) => ({ id, nome: NOME_CURTO[id] ?? t, estado: ESTADO_CURTO[id] ?? estado, icone: <IconeCfg p={id} />, ajuda: AJUDA['cfg-' + id], abrir: () => setParte(id) }))} />
+    <ConfigEmOrbita nome={eu.nome} cargo={assinatura(eu)} sair={() => void sair()} grande={!orbita}
+      opcoes={GRUPOS.flatMap(([, ids]) => ids).flatMap((p) => itens.filter(([id]) => id === p)).map(([id, , t, estado]) => ({ id, nome: NOME_CURTO[id] ?? t, estado: ESTADO_CURTO[id] ?? estado, icone: <IconeCfg p={id} />, ajuda: AJUDA['cfg-' + id], aberta: !orbita && aberto === id, abrir: () => setParte(id) }))} />
   </>
-  if (!aberto) return lista
+  if (!aberto) return roda
 
   let corpo: ReactNode = null
   if (aberto === 'tela' && orbita) corpo = (
@@ -151,7 +127,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   )
   else if (aberto === 'tela') corpo = (
     <>
-      <p className="dica">Vale para o aplicativo inteiro e fica até você trocar, também quando entrar em outro computador. Todas as funções continuam nos oito. A Central tem o layout dela, no botão Layout de lá.</p>
+      <p className="dica">Vale para o aplicativo inteiro e fica até você trocar, também quando entrar em outro computador. Todas as funções continuam em todos. A Central tem o layout dela, no botão Layout de lá.</p>
       <EscolherEstilo />
       {daPagina1.length > 1 && <>
       <h3 className="cfg-sub">Página principal{largo ? ', no mesmo estilo' : ''}</h3>
@@ -214,7 +190,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   else if (aberto === 'alertas') corpo = (
     <>
       <Mensagens />
-      <p className="dica">{ativos() ? (orbita ? '' : '✅ ') + 'Alertas ativados neste aparelho.' : bloqueados() ? (orbita ? '' : '⛔ ') + 'Alertas bloqueados. Libere as notificações deste site nos ajustes do aparelho.' : suportado() ? 'Os alertas ainda não foram ativados.' : precisaGuiaIphone() ? 'No iPhone, os alertas precisam do app instalado na Tela de Início. Toque em Ativar Alertas para ver como.' : 'Este navegador não mostra alertas.'}</p>
+      <p className="dica">{ativos() ? 'Alertas ativados neste aparelho.' : bloqueados() ? 'Alertas bloqueados. Libere as notificações deste site nos ajustes do aparelho.' : suportado() ? 'Os alertas ainda não foram ativados.' : precisaGuiaIphone() ? 'No iPhone, os alertas precisam do app instalado na Tela de Início. Toque em Ativar Alertas para ver como.' : 'Este navegador não mostra alertas.'}</p>
       <div className="linha-botoes">
         {!ativos() && <button className="primario" disabled={ocupado} onClick={() => { if (precisaGuiaIphone()) { setGuiaIos(true); return } void executar(async () => { await ativarAlertas(); forca((x) => x + 1) }) }}>Ativar alertas</button>}
         {ativos() && <button disabled={ocupado} onClick={() => void executar(async () => { await alertar('Teste do Nosso Time', 'Se você está vendo isto, os alertas funcionam.'); setAviso('Teste enviado.') })}>Testar alerta</button>}
@@ -232,17 +208,16 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
 
   const parteAberta = (
     <>
-      {!largo && <button className="cfg-voltar" onClick={() => setParte(null)}>‹ Configurações</button>}
+      {!doLado && <button className="cfg-voltar" onClick={() => setParte(null)}>‹ Configurações</button>}
       <Titulo titulo={titulo(aberto)} />
       <section className="bloco cfg-parte">{corpo}</section>
     </>
   )
-  if (!largo) return parteAberta
-  return <div className="cfg-duas">{lista}<div className="cfg-lado">{parteAberta}</div></div>
+  if (!doLado) return parteAberta
+  return <div className="cfg-duas" data-roda=""><div>{roda}</div><div className="cfg-lado">{parteAberta}</div></div>
 }
 
 /** Ícone de sair (linha), no botão do topo das aparências Aurora e Marca. */
-const IcoSair = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5" /><path d="M5 12h11" /></svg>
 
 /** B2-20: Meu perfil = nome, @usuário (menos chefes) e WhatsApp (em sigilo). */
 function MeuPerfil({ eu }: { eu: Membro }) {
