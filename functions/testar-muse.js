@@ -27,12 +27,13 @@ Module._load = function (pedido, ...resto) { return Object.prototype.hasOwnPrope
 const resposta = { transcricao: 'fala', formato: 'simples', pessoas: ['p1', 'intruso'], responsavel: 'p1', titulo: 'Levantar o estoque', descricao: 'x', prazo: '2099-01-10T18:00', data_dita: true, nivel: 'normal', prioridade: 'normal', local: '', link: '', duvida: '', pergunta: '' }
 let pedidos = [], museCai = false, museCorta = false
 global.fetch = async (url, op) => {
+  if (url.startsWith('https://olinda.bcb.gov.br/')) return { ok: true, json: async () => ({ value: [{ cotacaoVenda: 5, dataHoraCotacao: '2026-12-24' }] }) }
   const corpo = JSON.parse(op.body)
   const quem = url.startsWith('https://api.meta.ai/') ? 'muse' : 'gemini'
   pedidos.push({ quem, corpo, op })
   if (quem === 'muse') {
     if (museCai) return { ok: false, status: 503, json: async () => ({ error: { message: 'fora do ar' } }) }
-    return { ok: true, json: async () => ({ choices: [{ finish_reason: museCorta ? 'length' : 'stop', message: { content: JSON.stringify(resposta) } }], usage: { prompt_tokens: 1000, completion_tokens: 100 } }) }
+    return { ok: true, json: async () => ({ choices: [{ finish_reason: museCorta ? 'length' : 'stop', message: { content: JSON.stringify(resposta) } }], usage: { prompt_tokens: 1000, completion_tokens: 100, prompt_tokens_details: { cached_tokens: 400 } } }) }
   }
   const transcrever = /Transcreva em português/.test(op.body)
   return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: transcrever ? 'para a Ana, levantar o estoque' : JSON.stringify(resposta) }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 } }) }
@@ -52,15 +53,19 @@ console.error = () => undefined
   // dono 27/12 0h54: a Meta fica desligada até o comando dele. Sem valor e com o valor antigo, nenhum pedido vai para ela
   for (const v of [null, 'muse', 'gemini']) { banco.set('orgaos/o1/config/ia_modelo/timi', v); assert.ok(!/muse/.test((await criar({ texto: 'Ana, levantar o estoque' }))[1]), `a IA da Meta atendeu desligada (${v})`) }
   banco.clear(); banco.set('orgaos/o1/config/ia_modelo/timi', 'meta')
-
+  // a coleta das 6h guarda o dólar do dia e o gasto do Timi lê do banco
+  await require('./dolar').guardarDolar({ ref })
+  assert.strictEqual(banco.get('coleta_status/dolar').venda, 5, 'o dólar do dia não foi guardado')
   let [r, ordem] = await criar({ texto: 'Ana, levantar o estoque' })
   assert.strictEqual(ordem, 'muse', 'o Criar deixou de usar o Muse')
   assert.deepStrictEqual(r.pessoas, ['p1'], 'o Muse escolheu gente fora da lista')
   const c = pedidos[0].corpo
-  assert.strictEqual(c.model, 'muse-spark-1.3', 'modelo que treina com os dados do cliente')
+  assert.strictEqual(c.model, 'muse-ember-1.1', 'modelo que treina com os dados do cliente, ou mais caro que o combinado (dono 27/12: o mais barato)')
   assert.strictEqual(pedidos[0].op.headers.Authorization, 'Bearer m')
   assert.ok(c.response_format.json_schema.strict && c.max_tokens > 2500, 'resposta sem formato fixo ou sem folga para o raciocínio')
   const mes = [...banco.entries()].find(([k]) => /^instituicoes_extensoes\/maceio\/consumo_ia\/meses\/[\d-]+$/.test(k))[1]
+  // dono 27/12: "conforme a minha conta": 600 novos, 400 repetidos e 100 de saída, no dólar do dia (5) com o IOF
+  assert.ok(Math.abs(mes.timi.dolares - 0.0000778) < 1e-9 && Math.abs(mes.timi.reais - 0.000403) < 1e-9, 'o gasto do Timi não bate com a conta da Meta: ' + JSON.stringify(mes.timi))
   assert.ok(mes.por_ia.muse.chamadas === 1 && mes.reais > 0 && mes.orgs.o1.muse > 0, 'o gasto do Muse não entrou no limite do cliente')
 
   ;[r, ordem] = await criar({ audio: { mime: 'audio/webm', b64: 'AAAA' }, fotos: [{ mime: 'image/jpeg', b64: 'BBBB' }], documentos: [{ mime: 'application/pdf', b64: 'CCCC', nome: 'oficio.pdf' }] })
@@ -77,6 +82,7 @@ console.error = () => undefined
   museCai = false; museCorta = true
   ;[r, ordem] = await criar({ texto: 'oi' })
   assert.strictEqual(ordem, 'muse,gemini', 'resposta cortada do Muse foi aceita')
+  assert.ok([...banco.values()].some((v) => v?.timi && Math.abs(v.timi.dolares / 0.0000778 - Math.round(v.timi.dolares / 0.0000778)) < 1e-3 && v.por_ia.muse.chamadas === Math.round(v.timi.dolares / 0.0000778)), 'a resposta cortada, que a Meta cobra, ficou fora da conta')
   museCorta = false
 
   pedidos = []

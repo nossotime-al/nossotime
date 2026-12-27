@@ -3162,6 +3162,9 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   trava('Timi sabe: contas feitas pelo app, só as reuniões da pessoa e nunca o texto das conversas', /fatos: resumoDaVida\(v, agora\)/.test(tl) && /const minhas = minhasReunioes\(v\.reunioes, uid\)/.test(tl) && !/ultima_msg|c\.texto_ultima|\.previa/.test(tl) && /responda AQUI, na conversa/.test(srv))
   trava('Timi: nada sai sem a pessoa tocar em Enviar, treino não manda nada, Servidor(a) cria pelo formulário', /if \(treino\) \{ setTreino\(false\); acaba\([^\n]*; return \}\s*enviando\.current = true/.test(cv) && /comTimi = orbita && !comIa/.test(ler('src/telas/NovoItem.tsx'))
     && /if \(timi && \(!cria \|\| j\.formato === 'resposta'\)\) return/.test(ler('functions/comandoVoz.js')) && /Perguntar ao Timi/.test(ler('src/telas/Ajuda.tsx')))
+  // dono 27/12 0h17: gasto conforme a conta da Meta, e o teste pago só roda à mão
+  { const iaf = ler('functions/ia.js'), tt = ler('.github/workflows/testar-timi.yml')
+    trava('Custo do Timi: modelo mais barato da Meta que não treina com os dados, preço da Meta, dólar do dia com IOF, e o teste pago só à mão', /function custoMuse\(u\)/.test(iaf) && /: 'muse-ember-1\.1'\n/.test(iaf) && /coleta_status\/dolar'/.test(iaf) && /guardarDolar\(db\(\)/.test(ler('functions/coleta.js')) && /await cobraMuse\(e\.conta\)/.test(iaf) && /somaTimi\(v\?\.timi, reais, onde, Date\.now\(\), dolares\)/.test(iaf) && !/^\s*push:/m.test(tt)) }
   // dono 27/12: "o nosso agente, o robô de regra, vai ser o principal"; a IA da Meta "configurada, mas desligada"
   {
     const { conferir } = await import('./testar-agente.mjs'), t = conferir(), ag = ['ler', 'regras', 'explica'].map((f) => ler(`src/lib/agente/${f}.ts`)).join('\n'), acoesDoAgente = doServidor.filter((a) => !new RegExp(`'${a}'`).test(ag))
