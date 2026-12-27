@@ -255,6 +255,14 @@ function aindaAberta(inst: string, org: string): PenteFinoDados | null {
   marcarVolta(true)
   return guardada.d
 }
+/** Dono 27/12: o Timi responde sobre o pente-fino na conversa. É a mesma porta: a senha de 6 dígitos ou os 12 minutos que ainda valem. null = não abriu. */
+export async function abrirPenteComSenha(inst: string, org: string): Promise<PenteFinoDados | null> {
+  if (guardada && aberta && !venceuPente(guardada.ultimo, Date.now()) && guardada.uid === auth.currentUser?.uid && aberta.inst === inst && aberta.org === org) { guardada.ultimo = Date.now(); return guardada.d }
+  let dados: PenteFinoDados | null = null
+  const ok = await pedirSenha('O Timi vai abrir o Pente-fino dos contratos e gastos. Página exclusiva.', async (pin) => { dados = await buscar(inst, org, pin); aberta = { inst, org, pin } })
+  if (!ok || !dados) return null
+  guardar(dados); return dados
+}
 export function PenteFino({ inst, org, soPasta, eu }: { inst: string; org: string; /** secretário: vê só a pasta dele */ soPasta: boolean; eu?: { nome?: string; dono?: unknown; tipo?: string } }) {
   quemCentral = temCentral(eu) ? { quem: nomeQuem(eu?.nome) } : null
   const [d, setD] = useState<PenteFinoDados | null>(() => aindaAberta(inst, org))

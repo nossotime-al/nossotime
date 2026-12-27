@@ -376,7 +376,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'arquivo-telas') tela = <ArquivoTelas eu={eu} />
   else if (rota === 'ranking') tela = <RankingMes eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
   else if (rota === 'historico') tela = <HistoricoTrimestre eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
-  else if (rota === 'novo') tela = <NovoItem avisos={notificacoes} itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
+  else if (rota === 'novo') tela = <NovoItem avisos={notificacoes} itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} gestao={veDados ? { area: areaDados, topo: areaDados == null, inst: INST, org: ORG } : undefined} />
   else if (rota === 'item' && largo && lateral === 'B') tela = <div className="dividido"><Caixa itens={itens} filtro="abertos" ir={ir} veTudo={veTudo} notificacoes={notificacoes} /><div className="dividido-det"><ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} /></div></div>
   // B2-13: comando que o topo mandou direto para outra secretaria (#fora/{org}/{id})
   else if (rota === 'fora' && arg) tela = <ItemFora key={hash} eu={eu} org={arg} id={hash.slice(1).split('/')[2] ?? ''} nomeOrg={secs.find((s) => s.org === arg)?.nome ?? 'Secretaria'} ir={ir} />

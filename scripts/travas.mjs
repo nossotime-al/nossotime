@@ -3176,6 +3176,14 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     trava('Cobrança de vários comandos não leva o nome de um só para todo mundo (27/12)', /a\.itens\.length > 1 \? 'Preciso da posição deste comando hoje\.'/.test(ler('src/lib/acoesTimi.ts')))
     trava('IA da Meta desligada até o comando do dono: só liga com o valor do botão do Time ADM', /val\(\) === 'meta'/.test(ler('functions/ia.js')) && /if \(!\(await museLigado\(org\)\)\) return \{ formato: 'desligado'/.test(ler('functions/comandoVoz.js')))
   }
+  // dono 27/12 2h10: "perfis de chefes e gabinetes, todos os dados públicos, metas e pente fino tem que ser respondidos... atualizado"
+  {
+    const { testarGestao } = await import('./testar-gestao-timi.mjs'), t = testarGestao(), gt = ler('src/telas/gestaoTimi.ts'), da = ler('src/lib/agente/dados.ts'), pf = ler('src/telas/PenteFino.tsx')
+    trava(`Timi responde aos chefes e gabinetes sobre dados públicos, metas e pente-fino (${t.total} perguntas)`, t.falhas.length === 0 && t.total >= 60, t.falhas.join(' | ').slice(0, 600))
+    trava('Timi: dados, metas e pente-fino lidos na hora da pergunta, só para quem vê Dados públicos e só da pasta do secretário', /gestao=\{veDados \? \{ area: areaDados/.test(ler('src/App.tsx')) && /leituras: leiturasDe\(quadros, area\)/.test(gt) && /fontes: fontesDados\(area\)/.test(gt) && /filter\(\(i\) => daPasta\(i, area\)\)/.test(gt) && !/localStorage|sessionStorage|fetch\(/.test(gt + da) && /timi!\.gestao &&[^\n]*await responderGestao/.test(cv))
+    trava('Timi: o pente-fino só abre com a senha, a resposta não vai para o histórico nem para a IA, não se copia e some em 12 minutos', /const ok = await pedirSenha\('O Timi vai abrir o Pente-fino/.test(pf) && /const d = await abrirPenteComSenha/.test(gt) && /reservado: true, \.\.\.responderPente/.test(gt) && /!f\.treino && !f\.reservado\)/.test(ler('src/lib/conversaTimi.ts')) && /g\.assunto === 'pente' \? 'sobre o pente-fino'/.test(cv) && /!f\.reservado && <Copiar/.test(ler('src/telas/fone/Timi.tsx'))
+      && /agora - \(f\.em \?\? 0\) >= PRAZO_PENTE/.test(tl) && /quadro: undefined/.test(tl) && /setInterval\(confere, 5e3\)/.test(cv) && /fecharReservadas\(lerConversa/.test(cv))
+  }
   // dono 27/12 1h06: "não quero a opção de nova conversa, é uma conversa só, pra se ver o histórico... você não pode perder ela"
   {
     const tl = ler('src/telas/fone/Timi.tsx'), ct = ler('src/lib/conversaTimi.ts'), rg = JSON.parse(ler('firebase/database.rules.json')).rules.instituicoes.$inst.orgaos.$org.timi_conversa?.$uid ?? {}
