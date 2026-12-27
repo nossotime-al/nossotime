@@ -308,7 +308,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => { if (abertoAgora?.arquivado) pedirGuardado([abertoAgora]) }, [abertoAgora])
   // B2-03: notificações (sino) e cartões com novidade; abrir o cartão marca as notificações dele como lidas
   const notificacoes = useNotificacoes(eu.id, itens)
-  const cartoesNovos = novidadesPorCartao(notificacoes).size
+  const cartoesNovos = novidadesPorCartao(notificacoes).size, avisosNovos = notificacoes.filter((n) => !n.lido).length
   useEffect(() => {
     if (rota !== 'item' || !arg) return
     for (const n of notificacoes) if (!n.lido && n.item === arg) void marcarNotifLida(eu.id, n)
@@ -372,7 +372,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'arquivo-telas') tela = <ArquivoTelas eu={eu} />
   else if (rota === 'ranking') tela = <RankingMes eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
   else if (rota === 'historico') tela = <HistoricoTrimestre eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
-  else if (rota === 'novo') tela = <NovoItem itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
+  else if (rota === 'novo') tela = <NovoItem avisos={notificacoes} itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
   else if (rota === 'item' && largo && lateral === 'B') tela = <div className="dividido"><Caixa itens={itens} filtro="abertos" ir={ir} veTudo={veTudo} notificacoes={notificacoes} /><div className="dividido-det"><ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} /></div></div>
   // B2-13: comando que o topo mandou direto para outra secretaria (#fora/{org}/{id})
   else if (rota === 'fora' && arg) tela = <ItemFora key={hash} eu={eu} org={arg} id={hash.slice(1).split('/')[2] ?? ''} nomeOrg={secs.find((s) => s.org === arg)?.nome ?? 'Secretaria'} ir={ir} />
@@ -520,7 +520,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         {/* pacotão item 3 (dono 21/12): o gabinete do Governador/Prefeito tem Demandas e Secretarias, um não tira o outro */}
         {aba('caixa', 'demandas', 'Demandas', cartoesNovos)}
         {ehGabinetePrefeito(eu.tipo) && !noCelularAgora && modoPrefeitura && aba('prefeitura', 'secretarias', 'Secretarias')}
-        <a href="#novo" className={'central' + (noCelularAgora ? ' com-timi' : '') + (novosParaMim ? ' pisca-central' : '')} data-visita="criar" aria-label={noCelularAgora ? 'Timi, seu assessor' : 'Criar'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>{noCelularAgora ? <RostoTimi /> : <Icone n="mais" t={26} />}</i><span>{noCelularAgora ? 'Timi' : 'Criar'}</span></a>
+        <a href="#novo" className={'central' + (noCelularAgora ? ' com-timi' : '') + (novosParaMim ? ' pisca-central' : '')} data-visita="criar" aria-label={noCelularAgora ? 'Timi, seu assessor' : 'Criar'}>{noCelularAgora ? avisosNovos > 0 && <b className="contador-central" title="Avisos novos">{avisosNovos > 9 ? '9+' : avisosNovos}</b> : novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>{noCelularAgora ? <RostoTimi /> : <Icone n="mais" t={26} />}</i><span>{noCelularAgora ? 'Timi' : 'Criar'}</span></a>
         {aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
         {aba('chat', 'chat', 'Chat', chatsNovos)}
         <div id="lateral-slot" className="lateral-slot so-lateral" data-lateral-slot />

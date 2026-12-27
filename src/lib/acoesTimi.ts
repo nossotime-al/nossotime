@@ -171,6 +171,20 @@ export function fichaDaAcao(a: AcaoTimi, c: ComQuemAge): Ficha | string {
   return 'Isso eu ainda não faço por aqui. Diga de outro jeito ou use o botão da tela.'
 }
 
+/** Do aviso que chegou, o que dá para responder ali mesmo (dono 26/12 23h39: "alguém me marcou... na conversa você pode responder"). No máximo dois botões. */
+export function respostasDoAviso(n: { item?: string; reuniao?: string }, v: Pick<VidaTimi, 'eu' | 'itens' | 'reunioes'>, veTudo: boolean, adm: boolean): { nome: string; acao: AcaoTimi }[] {
+  const eu = v.eu, faz = (nome: string, acao: string, id: string) => ({ nome, acao: { formato: 'acao' as const, transcricao: '', resposta: '', acao, itens: [id], pessoas: [], titulo: '', descricao: '', prazo: 0, nivel: 'normal' as const, local: '', valor: '' } })
+  const r = n.reuniao ? v.reunioes.find((x) => x.id === n.reuniao) : undefined
+  if (r) return r.status === 'encerrada' || r.participantes?.[eu.id]?.status !== 'convidado' ? [] : cartao(r) === 'vermelho' ? [faz('Dar ciência', 'reuniao_aceitar', r.id)] : [faz('Aceitar', 'reuniao_aceitar', r.id), faz('Recusar', 'reuniao_recusar', r.id)]
+  const i = n.item ? v.itens.find((x) => x.id === n.item) : undefined
+  if (!i) return []
+  const d = direitos(i, eu, veTudo, adm), pode = (a: string) => !impede(a, i, d, eu, veTudo)
+  if (cobrancasPendentes([i], eu.id).length) return [faz('Responder', 'responder_cobranca', i.id)]
+  if (pode('aceitar_apoio')) return [faz('Aceitar', 'aceitar_apoio', i.id), faz('Recusar', 'recusar_apoio', i.id)]
+  if (pode('aprovar_prazo')) return [faz('Aprovar prazo', 'aprovar_prazo', i.id), faz('Negar', 'negar_prazo', i.id)]
+  return [...(pode('ciencia') ? [faz('Dar ciência', 'ciencia', i.id)] : []), ...(d.aberto && pode('comentar') ? [faz('Responder', 'comentar', i.id)] : [])]
+}
+
 /** O que o Timi montou para criar: comando, monitoramento, obra, reunião ou lembrete. */
 export function fichaDeCriar(j: ComandoMontado, c: ComQuemAge): Ficha {
   if (j.formato === 'reuniao') {

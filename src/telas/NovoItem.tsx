@@ -11,6 +11,7 @@ import { assinatura, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo,
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { NovoAberto } from './Abertos'
+import type { Notificacao } from '../lib/notificacoes'
 import { ComandoVoz, EscolhaComando, type EnvioComando, type PreLembrete } from './ComandoVoz'
 import { temCentral } from '../lib/central'
 import { dispositivoAgora } from '../lib/bloqueio'
@@ -24,7 +25,7 @@ import { apagarModelo, guardarModelo, modeloDe, prazoDoModelo, useModelos, usouM
 const NOVA_META = 'nova'
 const lerValor = (t: string) => { const v = Number(t.replace(/\s|R\$/g, '').replace(/\./g, '').replace(',', '.')); return t.trim() && Number.isFinite(v) ? v : undefined }
 
-export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = [], reunioes = [] }: { reunioes?: Reuniao[]; /** os cartões que a pessoa vê: o Timi consulta estes */ itens?: Item[]; eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
+export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = [], reunioes = [], avisos = [] }: { /** avisos da pessoa: o Timi conta os novos */ avisos?: Notificacao[]; reunioes?: Reuniao[]; /** os cartões que a pessoa vê: o Timi consulta estes */ itens?: Item[]; eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
   const nucleo = ehNucleo(eu.tipo)
   const tipo: 'comando' | 'chamado' = nucleo ? 'comando' : 'chamado'
   const nomeTipo = nucleo ? 'Comando' : 'Tarefa'
@@ -140,7 +141,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
 
   // celular em Órbita: o microfone já é a primeira tela; "Escrever" abre o formulário de sempre
   if (modo === 'escolha' && !orbita) return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
-  if ((modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita ? { eu, itens, reunioes, membros, online, secretarias, ir, cria: comIa, criar: (e) => criarEnviar(e, true) } : undefined} escrever={orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
+  if ((modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita ? { avisos, eu, itens, reunioes, membros, online, secretarias, ir, cria: comIa, criar: (e) => criarEnviar(e, true) } : undefined} escrever={orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
     reuniao={(r) => { sessionStorage.setItem('pre_reuniao', JSON.stringify(r)); ir('#reunioes') }}
     lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual'); setSemTimi(true) }} />
 

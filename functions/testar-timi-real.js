@@ -1,5 +1,6 @@
 /* Teste de verdade do Timi com a Meta (dono 26/12: "vamos configurar primeiro o Timi"). Usa a chave MUSE_CHAVE dos segredos do GitHub.
  * Passa pelo mesmo código do app (comandoVoz + ia), com pessoas inventadas e sem tocar no banco, nem publicar nada. Só a Meta é chamada.
+ * Confere resposta, ensino, ações e criação (dono 26/12 23h24 a 23h41).
  * Rodar: MUSE_CHAVE=... node functions/testar-timi-real.js (ou o workflow "Testar o Timi com a Meta") */
 const Module = require('module')
 

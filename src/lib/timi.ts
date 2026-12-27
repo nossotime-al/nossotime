@@ -110,7 +110,7 @@ export const treinarComTimi = () => { por(TREINO, '1'); location.hash = '#novo' 
 export const chegouPergunta = () => levar(PERGUNTA)
 export const chegouTreino = () => levar(TREINO) === '1'
 
-export type Fala = { de: 'eu' | 'timi'; texto: string; itens?: string[]; abrir?: string; montou?: boolean; /** virou feito: a linha verde no lugar do formulário */ feito?: boolean }
+export type Fala = { de: 'eu' | 'timi'; texto: string; itens?: string[]; abrir?: string; montou?: boolean; /** virou feito: a linha verde no lugar do formulário */ feito?: boolean; /** o aviso que chegou: ele conta e a pessoa responde ali */ aviso?: { id: string; item?: string; reuniao?: string } }
 /** A conversa continua a mesma se a pessoa abrir um cartão e voltar. Some ao fechar o app. */
 type Guardada = { uid: string; falas: Fala[]; antes: string; /** o que ele consultou por último, para a lista continuar abrindo */ vida?: VidaTimi }
 let guardada: Guardada = { uid: '', falas: [], antes: '' }

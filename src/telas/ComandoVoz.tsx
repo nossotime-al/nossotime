@@ -12,10 +12,11 @@
  *    basta o PDF para montar o comando. O PDF continua indo inteiro no anexo do comando. PDF maior não é lido, só anexado.
  */
 import { useEffect, useRef, useState } from 'react'
-import { montarComandoVoz, pedirAoTimi, type ComandoMontado } from '../lib/dados'
+import { montarComandoVoz, pedirAoTimi, type AcaoTimi, type ComandoMontado } from '../lib/dados'
 import { chegouPergunta, chegouTreino, contextoTimi, guardarConversa, lerConversa, type Fala, type VidaTimi } from '../lib/timi'
 import { vidaAgora, type BaseTimi } from '../lib/vidaTimi'
-import { fichaDaAcao, fichaDeCriar, textoDasConfiguracoes, type ComQuemAge, type Ficha } from '../lib/acoesTimi'
+import { marcarNotifLida, quandoCurto, type Notificacao } from '../lib/notificacoes'
+import { fichaDaAcao, fichaDeCriar, respostasDoAviso, textoDasConfiguracoes, type ComQuemAge, type Ficha } from '../lib/acoesTimi'
 import { useMeuPainel } from '../lib/meuPainel'
 import { ConversaTimi } from './fone/Timi'
 import { pedirSenha } from './PedirSenha'
@@ -129,7 +130,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   ferias?: Record<string, Ferias>; nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
   reuniao: (r: PreReuniao) => void; lembrete: (l: PreLembrete) => void
   /** celular (dono 26/12): o Timi no lugar do Criar. Servidor(a) pergunta; criar com ele é só dos gabinetes e chefes */
-  timi?: BaseTimi & { ir: (h: string) => void; cria: boolean; criar: (e: EnvioComando) => Promise<string> }
+  timi?: BaseTimi & { /** avisos da pessoa: os não lidos ele conta na conversa */ avisos: Notificacao[]; ir: (h: string) => void; cria: boolean; criar: (e: EnvioComando) => Promise<string> }
 }) {
   const { ocupado, executar, Mensagens, setErro } = useAcao()
   const [passo, setPasso] = useState<'falar' | 'revisar'>('falar')
@@ -266,6 +267,31 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     })
   }
 
+  const quemAge = (v: VidaTimi): ComQuemAge => ({ eu: v.eu, vida: v, veTudo: ehChefe(v.eu.tipo) || Boolean(v.eu.dono || v.eu.visita), adm: Boolean(v.eu.adm || v.eu.dono), possiveis, nomeTipo, arquivos, ir: timi!.ir, criar: timi!.criar })
+  // dono 26/12 23h39: "fulano marcou você aqui". Chegou aviso, ele conta na conversa, com o cartão e a resposta embaixo. Três por vez; o resto segue no sino
+  const contados = useRef(new Set<string>())
+  useEffect(() => {
+    if (!timi || treino || ocupado || ficha) return
+    const novos = timi.avisos.filter((n) => !n.lido && !contados.current.has(n.id) && !falas.some((f) => f.aviso?.id === n.id)).slice(0, 3).reverse()
+    if (!novos.length) return
+    for (const n of novos) { contados.current.add(n.id); void marcarNotifLida(timi.eu.id, n) }
+    const alvo = (n: Notificacao) => n.item || n.reuniao
+    // o nome do cartão já aparece embaixo: a frase não repete
+    const conta = (n: Notificacao) => { const nome = timi.itens.find((i) => i.id === n.item)?.titulo ?? timi.reunioes.find((r) => r.id === n.reuniao)?.assunto; return nome && n.frase.endsWith(' ' + nome) ? `${n.frase.slice(0, -nome.length).trim()}, ${quandoCurto(n.em)}:` : `${n.frase}, ${quandoCurto(n.em)}.` }
+    setFalas((l) => [...l, ...novos.map((n): Fala => ({ de: 'timi', texto: conta(n), itens: alvo(n) ? [alvo(n)!] : [], aviso: { id: n.id, item: n.item, reuniao: n.reuniao } }))])
+    setConversa((c) => `${c}${c ? '\n' : ''}${novos.map((n) => `Você avisou a pessoa: ${n.frase}${alvo(n) ? ` (id ${alvo(n)})` : ''}`).join('\n')}`.slice(-3500))
+  }, [timi?.avisos, treino, ocupado, ficha])
+  /** Tocou em um botão do aviso. Sem nada a preencher, já faz; senão abre o formulário. */
+  function responderAviso(a: AcaoTimi) {
+    void executar(async () => {
+      const v = await vidaAgora(timi!); setVida(v)
+      const fi = fichaDaAcao(a, quemAge(v))
+      if (typeof fi === 'string') { setFalas((l) => [...l, { de: 'timi', texto: fi }]); return }
+      setFicha(fi); setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), { de: 'timi', texto: 'Escreva e confirme:', montou: true }])
+      if (!fi.campos.length && !fi.senha) await concluir(fi, {})
+    })
+  }
+
   /** Uma volta da conversa: a pessoa pede, o Timi responde ou monta para ela conferir. */
   async function conversar(corpo: Parameters<typeof montarComandoVoz>[0]) {
     const dela: Fala = { de: 'eu', texto: corpo.texto || (audio ? 'Mensagem de voz' : 'Veja este documento') }
@@ -279,7 +305,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
       setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nVocê respondeu: ${lembra}`.slice(-3500))
     }
     if (j.formato === 'resposta') { setArquivos([]); responde({ texto: j.resposta, itens: j.itens, abrir: j.abrir }, j.resposta); return }
-    const age: ComQuemAge = { eu: v.eu, vida: v, veTudo: ehChefe(v.eu.tipo) || Boolean(v.eu.dono || v.eu.visita), adm: Boolean(v.eu.adm || v.eu.dono), possiveis, nomeTipo, arquivos, ir: timi!.ir, criar: timi!.criar }
+    const age = quemAge(v)
     if (j.formato === 'acao') {
       const fi = fichaDaAcao(j, age)
       if (typeof fi === 'string') { responde({ texto: fi, itens: j.itens }, fi); return }
@@ -290,13 +316,14 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     setFicha(fichaDeCriar(j, age))
     responde({ texto: 'Montei para você conferir:', montou: true }, `montei ${j.formato} "${j.titulo}", prazo ${quando(j.prazo)}, para ${possiveis.filter((m) => j.pessoas.includes(m.id)).map((m) => m.nome).join(', ') || 'ninguém ainda'}. ${j.descricao}`)
   }
+  const acaba = (texto: string, itens?: string[]) => { setFicha(null); setArquivos([]); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto, itens, feito: true }]); setConversa((c) => `${c}\nFeito: ${texto}`.slice(-3500)) }
+  async function concluir(fi: Ficha, v: Record<string, string>) { const r = await fi.fazer(v); acaba(r.diz, r.itens) }
   /** A pessoa tocou no botão do formulário: só aqui algo é feito. Excluir pede a senha de 6 dígitos, como na tela. */
   function confirmar(v: Record<string, string>) {
     const fi = ficha; if (!fi || enviando.current) return
-    const acaba = (texto: string, itens?: string[]) => { setFicha(null); setArquivos([]); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto, itens, feito: true }]); setConversa((c) => `${c}\nFeito: ${texto}`.slice(-3500)) }
     if (treino) { setTreino(false); acaba('Pronto, foi um treino e ninguém recebeu nada. No dia a dia é igual: você pede, confere e toca em Enviar.'); return }
     enviando.current = true
-    void executar(async () => { try { if (fi.senha && !(await pedirSenha(fi.senha))) return; const r = await fi.fazer(v); acaba(r.diz, r.itens) } finally { enviando.current = false } })
+    void executar(async () => { try { if (fi.senha && !(await pedirSenha(fi.senha))) return; await concluir(fi, v) } finally { enviando.current = false } })
   }
   function receber(j: ComandoMontado) {
     setR(j); setFormato((['monitoramento', 'obra'].includes(j.formato) ? j.formato : 'simples') as Formato); setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
@@ -334,7 +361,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
 
   if (passo === 'falar' && timi) {
     return <ConversaTimi tipo={timi.eu.tipo} falas={falas} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
-      ficha={ficha ?? undefined} confirmar={confirmar} desistir={() => { setFicha(null); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
+      ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDoAviso(f.aviso, timi, ehChefe(timi.eu.tipo) || Boolean(timi.eu.dono || timi.eu.visita), Boolean(timi.eu.adm || timi.eu.dono)) : [])} responder={responderAviso} confirmar={confirmar} desistir={() => { setFicha(null); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
       recomecar={() => { setFalas([]); setConversa(''); setFicha(null); setArquivos([]); setTreino(false) }}
       explicar={(c) => setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), { de: 'eu', texto: `O que é ${c.nome.toLowerCase()}?` }, { de: 'timi', texto: `${c.frase} ${c.detalhes.join(' ')}\n\nPor exemplo: ${c.exemplo}` }])}
       extras={<>

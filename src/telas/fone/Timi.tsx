@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icone } from '../../icones'
 import { faltaNaFicha, type Campo, type Ficha } from '../../lib/acoesTimi'
+import type { AcaoTimi } from '../../lib/dados'
 import { EscolherPessoas } from '../../ui'
 import { doCampo, quando, type Item, type Reuniao } from '../../lib/modelo'
 import { ORG } from '../../lib/firebase'
@@ -48,10 +49,10 @@ function FichaTimi({ ficha, confirmar, desistir, ocupado, online, treino }: { fi
   )
 }
 
-export function ConversaTimi({ tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, confirmar, desistir, online, treino, extras, miniaturas, avisos, recomecar, explicar }: {
+export function ConversaTimi({ tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, recomecar, explicar }: {
   tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
   texto: string; setTexto: (t: string) => void; mandar: () => void; pensa: boolean; grava: boolean; segundos: number; mic: ReactNode
-  /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; recomecar: () => void; /** tocou em um da lista: a explicação já está no app, sai na hora */ explicar: (c: Conceito) => void
+  /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; /** botões de um aviso que chegou */ respostas: (f: Fala) => { nome: string; acao: AcaoTimi }[]; responder: (a: AcaoTimi) => void; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; recomecar: () => void; /** tocou em um da lista: a explicação já está no app, sai na hora */ explicar: (c: Conceito) => void
 }) {
   const [mais, setMais] = useState(false), [sabe, setSabe] = useState(false), [todos, setTodos] = useState(-1)
   const fim = useRef<HTMLDivElement>(null), n = falas.length
@@ -77,6 +78,7 @@ export function ConversaTimi({ tipo, falas, itens, reunioes, ir, formulario, tex
               <p>{f.feito && <Icone n="ok" t={20} />}{f.texto}</p>
               {achados.length > 0 && <div className="tm-achados">{vejo.map((a) => <button key={a.id} type="button" onClick={() => ir(a.abre)}><span>{a.titulo}</span><b className={'c-' + a.cor}>{a.lado}</b></button>)}{vejo.length < achados.length && <button type="button" onClick={() => setTodos(k)}><span>Ver mais {achados.length - vejo.length}</span></button>}</div>}
               {f.abrir && TELAS_TIMI[f.abrir] && <button type="button" className="tm-abrir" onClick={() => (f.abrir === 'formulario' ? formulario() : ir(TELAS_TIMI[f.abrir!][1]))}>{TELAS_TIMI[f.abrir][0]}</button>}
+              {f.aviso && !ficha && respostas(f).length > 0 && <span className="tm-resp">{respostas(f).map((r) => <button key={r.nome} type="button" disabled={pensa} onClick={() => responder(r.acao)}>{r.nome}</button>)}</span>}
               {f.montou && k === ultima && ficha && <FichaTimi ficha={ficha} confirmar={confirmar} desistir={desistir} ocupado={pensa} online={online} treino={treino} />}
             </div>
           })}
