@@ -3389,5 +3389,16 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && !/<small>\{nomeOrg\}<\/small>/.test(ap) && !/<span>\{nomeOrg\}<\/span>/.test(ap) && (ap.match(/<span><b>Nosso Time<\/b>\{marca && <small>\{marca\}<\/small>\}<\/span>/g) || []).length === 2)
 }
 
+// dono 27/12: "nas reuniões eu não vi o link... só aparece a opção de já entrar na reunião"
+// a reunião marcada (online ou os dois) mostra o botão de copiar/mandar o link ao lado de Entrar, no celular e na tela grande
+{
+  const reu = ler('src/telas/Reunioes.tsx'), ld = ler('src/telas/LinkDaReuniao.tsx')
+  trava('Reunião: o link aparece para copiar e mandar, ao lado de Entrar, no celular e na tela grande',
+    (reu.match(/\{r\.link && r\.status !== 'encerrada' && <LinkDaReuniao r=\{r\} \/>\}/g) ?? []).length === 2
+    && (reu.match(/Entrar na reunião online<\/a>/g) ?? []).length === 2
+    && /navigator\.clipboard\.writeText\(link\)/.test(ld) && /navigator\.share\(/.test(ld) && /readOnly value=\{link\}/.test(ld)
+    && /'Copiar link'/.test(ld) && /'Mandar link'/.test(ld) && /'Link copiado'/.test(ld) && !/'(Copy|Copied|Share)[^']*'/.test(ld))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
