@@ -61,7 +61,7 @@ export function Giro({ cores, atual, mudar: mudarAqui, nome, children }: { cores
       onPointerDown={(e) => { x0.current = e.clientX }} onPointerCancel={() => { x0.current = null }}
       onPointerUp={(e) => { const d = x0.current == null ? 0 : e.clientX - x0.current; x0.current = null; if (n > 1 && Math.abs(d) > 36) passo(d < 0 ? 1 : -1) }}>
       <svg viewBox="0 0 340 340"><g className="orb-roda" style={{ transform: `rotate(${(-volta * 360) / n}deg)` }}>
-        {cores.map((cor, k) => <g key={k} role="button" aria-label={`${k + 1} de ${n}`} onClick={() => mudar(k)}>
+        {cores.map((cor, k) => <g key={k} role="button" aria-label={`${k + 1} de ${n}`} aria-pressed={k === atual} onClick={() => mudar(k)}>
           <Traco c={c} r={r} p={{ de: k / n + folga, ate: (k + 1) / n - folga, cor, esp: k === atual ? 24 : 14 }} /><path className="orb-toque" d={arco(c, r, k / n, (k + 1) / n)} strokeWidth={44} />
         </g>)}
       </g></svg>

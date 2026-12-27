@@ -127,6 +127,27 @@ async function fecharJanelas(page) {
     await page.waitForTimeout(600)
   }
 }
+// dono 27/12 (robô achou 10 "não dá para tocar" no anel do Órbita): num desenho (SVG), o meio da caixa de um pedaço do
+// anel cai no centro do círculo, onde fica o número grande. A pessoa toca na própria linha do anel, então o robô também:
+// procura um ponto da linha que o toque alcança de verdade e toca ali. Fora de desenho, toca no meio como sempre.
+async function pontoNaLinha(alvo) {
+  return alvo.evaluate((e) => {
+    if (!(e instanceof SVGElement)) return null
+    const linhas = [e, ...e.querySelectorAll('*')].filter((x) => x instanceof SVGGeometryElement)
+    const caixa = e.getBoundingClientRect()
+    for (const p of linhas) {
+      const m = p.getScreenCTM(); if (!m) continue
+      const L = p.getTotalLength(); if (!(L > 0)) continue
+      for (const f of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
+        const q = p.getPointAtLength(L * f), x = q.x * m.a + q.y * m.c + m.e, y = q.x * m.b + q.y * m.d + m.f
+        const ali = document.elementFromPoint(x, y)
+        if (ali && (ali === e || e.contains(ali))) return { x: x - caixa.left, y: y - caixa.top }
+      }
+    }
+    return null
+  }).catch(() => null)
+}
+const tocarNaLinha = async (alvo, timeout) => { const p = await pontoNaLinha(alvo); return alvo.click({ timeout, ...(p ? { position: p } : {}) }) }
 // o que está por cima de um botão que não deixa tocar (vem nas linhas de baixo do erro do Playwright)
 const porCima = (e) => { const l = String(e.message).split('\n').find((x) => /intercepts pointer events/.test(x)) || ''; return (l.match(/<\w[^>]*>/) || [''])[0].slice(0, 120) }
 
@@ -298,12 +319,12 @@ async function varrerTudo(page, ctx, s, c, erros) {
         if (op != null) await alvo.selectOption(op, { timeout: 4000 }).catch(() => { tocou = false }); else tocou = false
         if (!tocou) { passos.push(`${s.app} · ${c.perfil} · ${onde}`); continue } // lista com uma opção só
       } else {
-        await alvo.click({ timeout: 5000 }).catch(async (e) => {
+        await tocarNaLinha(alvo, 5000).catch(async (e) => {
           // algo por cima (janela ou menu que ficou aberto de um toque anterior): recarrega a tela e tenta de novo uma vez
           await recarregar(page, s, tela)
           const a2 = await acharPorChave(page, el.chave, raiz)
           if (a2) await estado(page)
-          await (a2 ? a2.click({ timeout: 4000 }) : Promise.reject(e)).catch((e2) => {
+          await (a2 ? tocarNaLinha(a2, 4000) : Promise.reject(e)).catch((e2) => {
             tocou = false
             // 13/12 (dono: "Pode fazer"): o aviso "Nova versão disponível" só aparece quando o site é publicado no meio
             // da rodada; ele some e o app recarrega ao tocar. Toca igual, mas não conta como falha.
@@ -340,7 +361,7 @@ async function varrerTudo(page, ctx, s, c, erros) {
     if (!(await irTela(page, s, tela))) continue
     const alvo = await acharPorChave(page, el.chave, tela.pre.length ? tela.pre[tela.pre.length - 1].raiz2 : undefined)
     if (!alvo) { naoTocou.push(`${s.app} · ${c.perfil} · ${onde}: sumiu da tela antes do toque`); continue }
-    await alvo.click({ timeout: 5000 }).catch((e) => falha(s, c, onde, 'NAO-DA-PARA-TOCAR', limpar(e.message.split('\n')[0])))
+    await tocarNaLinha(alvo, 5000).catch((e) => falha(s, c, onde, 'NAO-DA-PARA-TOCAR', limpar(e.message.split('\n')[0])))
     await page.waitForTimeout(1500)
     for (const e of erros.splice(0)) falha(s, c, onde, e.codigo, e.detalhe)
     passos.push(`${s.app} · ${c.perfil} · ${onde}`)
