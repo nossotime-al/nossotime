@@ -78,6 +78,7 @@ import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
 import { aplicarMarcaDoCliente, nomeDaMarca } from './lib/marcaApp'
 import { registrarPush } from './lib/push'
+import { useAceiteDoTermo } from './termo/ligar'
 import { lerLateral } from './lib/lateral'
 import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
 import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
@@ -179,6 +180,8 @@ export default function App() {
   const layoutPronto = useEstiloDaConta(user?.uid), uidFone = user?.uid
   useEffect(() => { if (uidFone) void estiloFoneDaConta(uidFone) }, [uidFone])
 
+  // dono 27/12: só entra depois de aceitar a versão atual do termo de uso (src/termo)
+  const aceitouTermo = useAceiteDoTermo(user && eu?.ativo ? user.uid : undefined)
   const rotaMuse = useHash() === '#muse'
   if (location.hash === '#tv') return <LoginTV orgaoNome={ORG} />
   if (user === undefined || (user && eu === undefined)) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
@@ -186,6 +189,7 @@ export default function App() {
   // dono 26/12: autorizar ou desligar o Muse da Meta (página própria, depois do login)
   if (rotaMuse) return <LigarMuse sair={() => ir('#painel')} />
   if (!layoutPronto) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
+  if (!aceitouTermo) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
   return <Logado key={INST + '/' + ORG} eu={eu} orgaos={orgaos} trocar={(o) => { usarOrgao(o.inst, o.org); setVersao((v) => v + 1) }} />
 }
 
@@ -536,6 +540,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {/* dono 21/12: a Lixeira saiu da barra do painel para ganhar espaço na tela; fica aqui no menu */}
               {(rota === 'painel' || rota === 'painel2') && qtdLixeira !== null && <button className="menu-item" onClick={() => { setMenuAberto(false); abrirLixeiraPainel() }}><Icone n="lixeira" t={20} />Lixeira do painel{qtdLixeira > 0 && <span className="menu-conta">{qtdLixeira}</span>}<Ajuda chave="g6-menu-lixeira" /></button>}
               <a href="#ajustes" className="menu-item"><Icone n="config" t={20} />Configurações<Ajuda chave="ajustes" /></a>
+              <a href="#termo" className="menu-item"><Icone n="escudo" t={20} />Termo de uso e privacidade</a>
               {/* B3-07 (dono 07/12, Modelo A): o celular é só para agir; dados, ADM e antessala ficam no computador */}
               {noCelular && (veDados || adm || veAntessala) && <p className="balao-pc">Para mais configurações e dados, acesse pela tela do seu computador.<Ajuda chave="cel-pc" /></p>}
               {/* dono 27/12 11h33: "Coloque o botão para sair do aplicativo nesse menu também... no final". No celular continua só em Configurações */}

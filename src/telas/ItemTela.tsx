@@ -131,8 +131,10 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const principal = pode && !soChefe && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
   // na tela grande, quando nada pede a vez, o botão do alto é o de fechar
   const fechaAqui = !orbita && aberto && principal && !agora
-  registrarPodeAqui({ id: i.id, fechar: aberto && principal, prazo: podePedirPrazo })
-  fazerAgora.current = (f) => { if (f === 'fechar' && aberto && principal) abrir('fechar'); else if (f === 'prazo' && podePedirPrazo) { fechar(); setPedirPrazoJa((n) => n + 1) } }
+  // dono 27/12: meta e projeto do Plano não se fecham pelo Timi (é gestão, na tela grande): o balão não oferece fechar
+  const timiFecha = aberto && principal && !i.plano
+  registrarPodeAqui({ id: i.id, fechar: timiFecha, prazo: podePedirPrazo })
+  fazerAgora.current = (f) => { if (f === 'fechar' && timiFecha) abrir('fechar'); else if (f === 'prazo' && podePedirPrazo) { fechar(); setPedirPrazoJa((n) => n + 1) } }
   const marcas = <>
         {i.nivel === 'urgente' && aberto && <span className="tag u">URGENTE</span>}
                 {i.nivel === 'media' && <span className="tag">Média</span>}

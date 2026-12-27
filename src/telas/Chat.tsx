@@ -9,12 +9,19 @@ import { INST, ORG } from '../lib/firebase'
 import { BotoesLigar } from '../chamada/Chamada'
 import { PessoasEmOrbita } from './fone/Telas'
 import { useOrbita } from './fone/Orbita'
+import { useEspelho } from '../lib/espelho'
 
 /** Respostas rápidas (regra fixa, sem IA). */
 const RAPIDAS = ['Ciente.', 'Ok, vou verificar.', 'Resolvido.', 'Estou a caminho.', 'Pode me ligar?', 'Obrigado!']
 
 /** Chat privado 1 a 1: só as duas pessoas leem (nem o secretário nem o ADM veem). */
-export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; com: string; ir: (h: string) => void
+/** Dono 27/12 19h06 (sugestão aceita): no "Entrar como" o chat da pessoa fica fechado. As regras do banco e dos arquivos também barram. */
+export function Chat(p: Parameters<typeof ChatAberto>[0]) {
+  const { espelho } = useEspelho()
+  if (espelho) return <section className="chat-fechado" role="status" style={{ display: 'grid', placeItems: 'center', minHeight: '50vh', textAlign: 'center', gap: 10, padding: 24 }}><Icone n="cadeado" t={34} /><b style={{ fontSize: 18 }}>O chat é privado</b><span style={{ maxWidth: 420, opacity: 0.75 }}>No Entrar como, as conversas da pessoa ficam fechadas, como diz o termo de uso.</span></section>
+  return <ChatAberto {...p} />
+}
+function ChatAberto({ eu, membros, online, com, ir, gabinete, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; com: string; ir: (h: string) => void
   /** Prefeito/Governador, Vices e Gabinete deles: falam com as pessoas de todas as secretarias (B2-11, B2-14). */
   gabinete?: boolean; secretarias?: { org: string; nome: string }[] }) {
   const [conversas, setConversas] = useState<ConversaT[]>([])

@@ -6,6 +6,7 @@ import {
 import { deleteObject, getDownloadURL, ref as sref, uploadBytes, uploadBytesResumable } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './firebase'
 import { emEspelho } from './espelho'
+import { AVISO_VIDEO, ehVideo } from './semVideo'
 import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
 import { erroFerias, type Ferias } from './ferias'
 import { devolver, type Guardado } from './arquivo'
@@ -58,6 +59,7 @@ export function marcarPresenca(uid: string, nome: string): Unsubscribe {
 
 /* ---------------------------------------------------------------- anexos (Storage) */
 export async function enviarArquivo(pasta: string, arquivo: File): Promise<Anexo> {
+  if (ehVideo(arquivo)) throw new Error(AVISO_VIDEO)
   if (arquivo.size > 15 * 1024 * 1024) throw new Error('Arquivo maior que 15 MB.')
   if (!/^image\//.test(arquivo.type) && arquivo.type !== 'application/pdf') throw new Error('Envie foto ou PDF.')
   const nome = `${Date.now()}-${arquivo.name.replace(/[^\w.-]+/g, '_').slice(-60)}`
@@ -593,16 +595,18 @@ export async function excluirReuniao(id: string) {
  * fica no órgão do Secretário: o Prefeito lê e grava lá (as regras liberam para o Gabinete da instituição).
  */
 export type Conversa = { par: string; outro: string; nome: string; ultimo: string; em: number; lida: boolean; org?: string }
-export const escutarConversas = (uid: string, f: (c: Conversa[]) => void, org?: string) =>
+export const escutarConversas = (uid: string, f: (c: Conversa[]) => void, org?: string) => emEspelho() ? (f([]), () => undefined) :
+  // dono 27/12 19h06: no "Entrar como" o chat da pessoa fica fechado (as regras também barram)
   // 11/12: entrada sem "outro" é sobra (só o "lida" gravado numa conversa que não existia): não é conversa
   onValue(noDe(org, 'conversas', uid), (s) => f(Object.entries((s.val() ?? {}) as Record<string, Omit<Conversa, 'par'>>).filter(([, v]) => v && v.outro).map(([k, v]) => ({ ...v, par: k, org })).sort((a, b) => b.em - a.em)), () => f([]))
 export type Msg = { id: string; de: string; texto: string; em: number; anexo?: Anexo }
-export const escutarMensagens = (p: string, f: (m: Msg[]) => void, org?: string) =>
-  onValue(noDe(org, 'chats', p, 'msgs'), (s) => f(comId<Msg>(s.val()).sort((a, b) => a.em - b.em)))
+export const escutarMensagens = (p: string, f: (m: Msg[]) => void, org?: string) => emEspelho() ? (f([]), () => undefined) :
+  onValue(noDe(org, 'chats', p, 'msgs'), (s) => f(comId<Msg>(s.val()).sort((a, b) => a.em - b.em)), () => f([]))
 
 /** Anexo do chat (foto, PDF ou áudio): fica numa pasta que só as duas pessoas da conversa leem. */
 export async function enviarAnexoChat(p: string, arquivo: Blob, nome: string, org?: string): Promise<Anexo> {
   if (arquivo.size > 15 * 1024 * 1024) throw new Error('Arquivo maior que 15 MB.')
+  if (ehVideo({ type: arquivo.type, name: nome })) throw new Error(AVISO_VIDEO)
   const tipo = arquivo.type || 'application/octet-stream'
   if (!/^(image|audio)\//.test(tipo) && tipo !== 'application/pdf') throw new Error('Envie foto, PDF ou áudio.')
   const r = sref(storage, `nossotime/${INST}/${org || ORG}/chats/${p}/${Date.now()}-${nome.replace(/[^\w.-]+/g, '_').slice(-60)}`)
