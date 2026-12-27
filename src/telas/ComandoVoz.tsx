@@ -19,7 +19,7 @@ import { buscarFalas, gravarFalas, juntarFalas, lembrarGravadas, POR_VEZ, type G
 import { humorDoAviso } from '../lib/humor'
 import { novoId } from '../lib/meuPainel'
 import { marcarNotifLida, type Notificacao } from '../lib/notificacoes'
-import { entender, naoEntendi, type Contexto, type Entendido, type Pendente } from '../lib/agente/regras'
+import { entender, naoEntendi, type Contexto, type Entendido, type Pendente, perguntaOQueSei } from '../lib/agente/regras'
 import { TEMAS } from '../lib/banco'
 import { fichaDaAcao, fichaDeCriar, podeFazer, esperaResposta, respostasDoAviso, textoDasConfiguracoes, type ComQuemAge, type Ficha } from '../lib/acoesTimi'
 import { useMeuPainel } from '../lib/meuPainel'
@@ -171,6 +171,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   const [ficha, setFicha] = useState<Ficha | null>(null)
   // a conversa com o Timi é uma só, com histórico na conta da pessoa (dono 27/12); o treino não manda nada para ninguém e não fica nela
   const [falas, setLista] = useState<Fala[]>(() => (timi ? lerConversa(timi.eu.id).falas.map((f) => ({ ...f, montou: false })) : []))
+  /** cada pedido para ver o que o Timi sabe fazer: abre a explicação, fora da conversa */ const [explica, setExplica] = useState(0)
   const [treino, setTreino] = useState(() => Boolean(timi) && chegouTreino())
   const setFalas = (f: (l: Fala[]) => Fala[]) => setLista((l) => f(l).map((x, k) => (x.id ? x : Object.assign(x, { id: novoId(), em: Date.now() + k / 1000, ...(treino ? { treino: true } : {}) }))))
   // o histórico: as últimas falas ao abrir, as mais antigas a um toque
@@ -320,7 +321,8 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   /** Uma volta da conversa: a pessoa pede, o Timi responde ou monta para ela conferir. */
   async function conversar(corpo: Parameters<typeof montarComandoVoz>[0]) {
     if (ficha && !audio && /^\s*(?:sim|ok|pode|pode (?:enviar|mand\w+)|envia|enviar|confirma|confirmar|isso|certo)[\s.!]*$/i.test(corpo.texto)) throw new Error('Confira o formulário e toque no botão dele.')
-    const tinhaFicha = Boolean(ficha)
+    const tinhaFicha = Boolean(ficha), soExplica = (t: string) => !tinhaFicha && !treino && !arquivos.length && perguntaOQueSei(t)
+    if (!audio && soExplica(corpo.texto)) { setTexto(''); setExplica((x) => x + 1); return }
     const dela: Fala = { de: 'eu', texto: corpo.texto || (audio ? 'Mensagem de voz' : 'Veja este documento') }
     setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), dela]); setTexto(''); setFicha(null)
     const v = await vidaAgora(timi!); setVida(v)
@@ -331,6 +333,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     const disse = [corpo.texto, ouvido?.transcricao].filter(Boolean).join(' ')
     setAudio(null)
     if (!disse && !corpo.fotos.length && !corpo.documentos.length) { setFalas((l) => l.filter((f) => f !== dela)); throw new Error('Não ouvi nada. Fale de novo, perto do microfone.') }
+    if (soExplica(disse)) { setFalas((l) => l.filter((f) => f !== dela)); setExplica((x) => x + 1); return }
     const com: Contexto = { vida: v, possiveis, cria: timi!.cria, podeObra: nucleo, nomeTipo, cores: TEMAS, pode: (a, i) => podeFazer(a, i, age.eu, age.veTudo, age.adm), ultimos: [...falas].reverse().find((f) => f.de === 'timi' && f.itens?.length)?.itens ?? [], pendente, comFicha: tinhaFicha }
     const comArquivo = corpo.fotos.length + corpo.documentos.length > 0
     let entendeu: Entendido | null = comArquivo ? null : entender(disse, com)
@@ -397,7 +400,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   )
 
   if (passo === 'falar' && timi) {
-    return <ConversaTimi tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
+    return <ConversaTimi explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
       ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDe(f.aviso) : [])} responder={responderAviso} confirmar={confirmar} desistir={() => { setFicha(null); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
       extras={<>
         <label><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>

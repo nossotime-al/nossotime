@@ -48,8 +48,8 @@ function FichaTimi({ ficha, confirmar, desistir, ocupado, online, treino }: { fi
   )
 }
 
-export function ConversaTimi({ tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas }: {
-  tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
+export function ConversaTimi({ explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas }: {
+  /** perguntou o que ele sabe fazer */ explica: number; tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
   texto: string; setTexto: (t: string) => void; mandar: () => void; pensa: boolean; grava: boolean; segundos: number; mic: ReactNode
   /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; /** botões de um aviso que chegou */ respostas: (f: Fala) => { nome: string; acao: AcaoTimi }[]; responder: (a: AcaoTimi) => void; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; /** ainda buscando o histórico */ abrindo: boolean; /** há falas mais antigas */ antigas?: () => void;
 }) {
@@ -61,7 +61,8 @@ export function ConversaTimi({ tipo, falas, itens, reunioes, ir, formulario, tex
   // Ver o que ele sabe fazer é só leitura: não entra na conversa, e Voltar cai na tela inicial
   const [casa, setCasa] = useState<boolean | null>(null), frio = useRef(Date.now() - 10 * 60e3), conhecido = useRef<string | undefined>(undefined)
   const noInicio = !abrindo && !ficha && (!n || (casa ?? (!esperam.length && (falas[n - 1].em ?? 0) < frio.current)))
-  useEffect(() => { if (abrindo) return; if (conhecido.current !== undefined && ultimoId !== conhecido.current) { setCasa(false); setSobre(null); setSabe(false) } conhecido.current = ultimoId ?? '' }, [ultimoId, abrindo])
+  useEffect(() => { if (abrindo) return; if (conhecido.current !== undefined && ultimoId !== conhecido.current && !((sabe || sobre) && falas[n - 1]?.aviso)) { setCasa(false); setSobre(null); setSabe(false) } conhecido.current = ultimoId ?? '' }, [ultimoId, abrindo])
+  useEffect(() => { if (explica) { setCasa(true); setSobre(null); setSabe(true) } }, [explica])
   // ao abrir, já no fim; depois, a cada fala nova. Buscar as antigas não tira a pessoa do lugar
   useEffect(() => { if (n && !noInicio) { fim.current?.scrollIntoView({ block: 'end', behavior: abriu.current ? 'smooth' : 'auto' }); abriu.current = true } }, [ultimoId, pensa, noInicio])
   const irAo = (id?: string) => lista.current?.querySelector(`[data-fala="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
