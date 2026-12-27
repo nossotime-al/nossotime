@@ -22,7 +22,7 @@ self.addEventListener('push', (e) => {
   if (!d.titulo) return
   const urg = d.urgente === '1'
   e.waitUntil(self.registration.showNotification(d.titulo, {
-    body: d.texto || '', icon: './icones/icone-192.png', badge: './icones/icone-192.png', tag: d.tag || d.titulo,
+    body: d.texto || '', icon: './icones/icone-192.png', badge: './icones/aviso-badge.png', tag: d.tag || d.titulo,
     data: { url: d.url || './' }, requireInteraction: urg, renotify: true, vibrate: urg ? [500, 150, 500, 150, 700] : [180],
   }))
 })
