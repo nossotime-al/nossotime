@@ -104,9 +104,14 @@ const casaDela = (item: Item, m: Convidado) => { const casa = item.org || ORG, d
 /** Quem já está no item sem `org` é da pasta onde ele mora. */
 const membroDaqui = (item: Item, m: Convidado) => Boolean(item.participantes?.[m.id]) || m.id === item.criador
 /** Põe a pessoa no item e na lista dela: a caixa da pasta ou, vindo de outra secretaria, projetos_fora (dono 27/12 17h14: o Governador e o Prefeito marcam qualquer pessoa). */
-const entraNoItem = (item: Item, eu: Membro, m: Convidado, mais: object, agora: number): Record<string, unknown> => {
+const entraNoItem = (item: Item, eu: Membro, m: Convidado, mais: object, agora: number): [string, unknown][] => {
+  // ids seguros (CodeQL: nada de chave montada com texto livre)
+  if (![item.id, m.id].every((x) => /^[\w-]{1,128}$/.test(x))) throw new Error('Não deu para marcar esta pessoa.')
   const org = casaDela(item, m)
-  return { [caminhoDe(item.org, 'itens', item.id, 'participantes', m.id)]: limpo({ nome: m.nome, adicionado_por: eu.id, em: agora, org, ...mais }), [org ? indiceFora(m.id, item.id) : caminhoDe(item.org, 'caixa', m.id, item.id)]: org ? { org: item.org || ORG, em: agora } : agora }
+  return [
+    [caminhoDe(item.org, 'itens', item.id, 'participantes', m.id), limpo({ nome: m.nome, adicionado_por: eu.id, em: agora, org, ...mais })],
+    org ? [indiceFora(m.id, item.id), { org: item.org || ORG, em: agora }] : [caminhoDe(item.org, 'caixa', m.id, item.id), agora],
+  ]
 }
 const avisarQuemEntra = (item: Item, m: Convidado, titulo: string, texto: string) => void avisar(m.id, titulo, texto, item.id, item.nivel === 'urgente', undefined, casaDela(item, m) ?? item.org, item.org || ORG)
 /** Quem saiu do item não o vê mais na lista. */
@@ -174,7 +179,7 @@ export async function adicionarApoio(item: Item, eu: Membro, novos: Convidado[])
   const agora = Date.now()
   const mud: Record<string, unknown> = {}
   for (const m of novos) {
-    Object.assign(mud, entraNoItem(item, eu, m, { papel: 'apoio' }, agora))
+    Object.assign(mud, Object.fromEntries(entraNoItem(item, eu, m, { papel: 'apoio' }, agora)))
   }
   const k = push(no('x')).key!
   mud[caminhoDe(item.org, 'itens', item.id, 'registros', k)] = { uid: eu.id, nome: eu.nome, em: agora, tipo: 'apoio', texto: 'Apoio: ' + novos.map((m) => m.nome).join(', ') }
@@ -492,7 +497,7 @@ export async function repassarItem(item: Item, eu: Membro, de: string, para: Con
   const antigo = item.participantes?.[de]
   const k = push(no('x')).key!
   const mud: Record<string, unknown> = {
-    ...entraNoItem(item, eu, para, { papel: antigo?.papel ?? 'destino' }, agora),
+    ...Object.fromEntries(entraNoItem(item, eu, para, { papel: antigo?.papel ?? 'destino' }, agora)),
     [caminhoDe(item.org, 'itens', item.id, 'registros', k)]: { uid: eu.id, nome: eu.nome, em: agora, tipo: 'repasse', texto: `Repassado de ${antigo?.nome ?? '—'} para ${para.nome} (prazo mantido). Motivo: ${motivo.trim()}` },
     [caminhoDe(item.org, 'itens', item.id, 'atualizado_em')]: agora,
   }
@@ -590,7 +595,7 @@ export async function marcarPeloArroba(item: Item, eu: Membro, marcados: Convida
   if (!idOk(item.id)) return
   const novos = marcados.filter((m) => idOk(m.id) && m.id !== eu.id && m.id !== item.criador && !Object.prototype.hasOwnProperty.call(item.participantes ?? {}, m.id))
   for (const m of novos) {
-    for (const [k, v] of Object.entries(entraNoItem(item, eu, m, { papel: 'destino', via: 'arroba' }, agora))) mud.set(k, v)
+    for (const [k, v] of entraNoItem(item, eu, m, { papel: 'destino', via: 'arroba' }, agora)) mud.set(k, v)
   }
   if (novos.length) {
     mud.set(caminhoDe(org, 'itens', item.id, 'registros', push(noDe(org, 'x')).key!), { uid: eu.id, nome: eu.nome, em: agora, tipo: 'apoio', texto: 'Marcou pelo @: ' + novos.map((m) => m.nome).join(', ') })
