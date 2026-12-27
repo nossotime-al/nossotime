@@ -34,7 +34,7 @@ for (const [k, v] of Object.entries({ window: globalThis, self: globalThis, docu
 
 await build({ root: raiz, configFile: false, logLevel: 'error', plugins: [leituraDireta], define: { 'import.meta.env.DEV': 'false' },
   build: { ssr: join(raiz, 'scripts/telas-vazias-entrada.tsx'), outDir: saida, emptyOutDir: true, minify: false, rollupOptions: { output: { entryFileNames: 'telas.mjs' } } } })
-const { abrir, paginas } = await import(pathToFileURL(join(saida, 'telas.mjs')).href)
+const { abrir, paginas, vePara, fontes } = await import(pathToFileURL(join(saida, 'telas.mjs')).href)
 
 /** Caminhos de todas as listas, com * no lugar do índice: "cidades_que_nao_recebem.*.falhou" */
 function listas(v, c = '', out = new Set()) {
@@ -71,6 +71,25 @@ for (const [lugar, ind] of Object.entries(exemplos)) for (const [pagina, fontes]
     for (const c of listas(ind[f])) tenta({ ...ind, [f]: sem(ind[f], c.split('.')) }, `${f}.${c}`)
   }
 }
+// dono 27/12: entrando numa secretaria, só os assuntos dela. Abre a lista e as páginas de cada pasta, como a pasta vê
+const SAUDE = 'Gastos da saúde informados ao SIOPS', EDUC = 'Mínimo da educação aplicado (25%)', GERAL = 'Previdência própria em dia (CRP)'
+const it = (codigo, nome, area) => ({ codigo, nome, oficial: nome, area, grupo: 'Teste', situacao: 'pendente', validade: null })
+const cauc = { coletado_em: 1, data_pesquisa: '2026-12-24', pendentes: 3, itens: [it('3.2.4', SAUDE, 'saude'), it('5.1', EDUC, 'educacao'), it('4.2', GERAL, null)] }
+for (const area of ['org:comunicacao', ...new Set(fontes.flatMap((f) => f.areas ?? []))]) for (const [lugar, ind] of Object.entries(exemplos)) {
+  globalThis.__ind = { ...ind, cauc }
+  const nota = (ok, t) => { if (!ok) falhas.set(`${area}: ${t}`, lugar) }
+  try {
+    const l = abrir('', area)
+    for (const f of fontes) if (!f.breve && f.id !== 'metas') {
+      const ve = vePara(f, area)
+      nota(l.includes(`<b>${f.nome.replace(/&/g, '&amp;')}</b>`) === ve, `a lista ${ve ? 'esconde' : 'mostra'} "${f.nome}"`)
+      const h = abrir(f.id, area)
+      if (!ve && !(f.id === 'ibge' && area === 'educacao')) nota(h === l, `"${f.nome}" abre pelo endereço`)
+    }
+    if (['saude', 'educacao'].includes(area)) { const h = abrir('cauc', area); nota(h.includes(area === 'saude' ? SAUDE : EDUC) && !h.includes(area === 'saude' ? EDUC : SAUDE) && !h.includes(GERAL), 'o CAUC mostra requisito de outra pasta') }
+  } catch (e) { nota(false, `não abriu: ${String(e.message).slice(0, 110)}`) }
+}
+globalThis.__ind = { cauc }; if (![SAUDE, EDUC, GERAL].every((x) => abrir('cauc').includes(x))) falhas.set('o topo não vê o CAUC inteiro', 'topo')
 console.error = erroDe
 // fonte nova precisa de um exemplo, senão a página dela não é conferida
 for (const f of new Set(Object.values(QUADROS).flat())) if (!Object.values(exemplos).some((e) => e[f])) falhas.set(`fonte ${f}: falta um exemplo (inventado, com 1 ou 2 itens em cada lista) em scripts/telas-vazias-exemplos.json`, 'exemplo')

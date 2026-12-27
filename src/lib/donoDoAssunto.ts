@@ -11,6 +11,11 @@ const CUIDA: Record<string, RegExp> = {
 }
 export const pastaCuida = (fonte: string, nomeOrgao: string) => (CUIDA[fonte] ?? CUIDA.contas).test(sem(nomeOrgao))
 
+// a secretaria aberta (o App põe assim que lê o nome): a que cuida das contas segue com as páginas de dinheiro (dono 27/12)
+let aberta = ''
+export function definirPasta(nome: string) { aberta = nome }
+export const cuidaDasContas = () => pastaCuida('contas', aberta)
+
 /** Páginas que toda secretaria abre: sem dizer para quem é (leitura antiga), o número é só dos chefes. */
 const DE_TODOS = ['cauc', 'obras', 'siconfi', 'transferencias', 'emendas', 'emendaspix', 'convenios', 'repasses', 'compras', 'beneficios']
 /** "Precisa de você hoje" só com o que é de quem vê. area null = Governador, Prefeito, gabinetes e supersecretaria. */
