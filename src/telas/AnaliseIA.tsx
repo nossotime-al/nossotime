@@ -6,6 +6,7 @@ import { limitToLast, onValue, orderByKey, query, ref, set } from 'firebase/data
 import { auth, db, INST } from '../lib/firebase'
 import { editarAnalise, pedirAnalise, pedirReuniao, type Editado } from '../lib/dados'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { BotaoRelatorioTela } from './Relatorio'
 import { BriefingApresentacao, quadrosDaReuniao } from './Apresentacao'
 import { CAMPOS_ANALISE, CAMPOS_REUNIAO, JanelaEditar, revisadoPor } from './EditarIA'
@@ -153,7 +154,8 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
     if (editando === 'analise') { setQual(0); if (analises.length < 2) setAba(null) }
     return true
   }
-  const janelaEd = pe && <JanelaEditar key={editando + a.id} titulo={editando === 'reuniao' ? 'Editar o resumo da reunião' : 'Editar a análise do time'} sub={`${nomeQuadro}, ${hora(editando === 'reuniao' ? r?.em : a.em)}`}
+  // dono 27/12 (foto): o X e o Cancelar não fechavam. A key era igual à da ApresViva, irmã dela no fim desta tela, e o React deixava a janela presa
+  const janelaEd = pe && <JanelaEditar key={'editar-' + editando + a.id} titulo={editando === 'reuniao' ? 'Editar o resumo da reunião' : 'Editar a análise do time'} sub={`${nomeQuadro}, ${hora(editando === 'reuniao' ? r?.em : a.em)}`}
     campos={pe.campos} dados={{ ...pe.d, [listaCmd]: marcadas((pe.d as Record<string, unknown>)[listaCmd]) }} editado={pe.d!.editado}
     salvar={salvarEd} original={() => editarAnalise(editando!, 'original', onde)} apagar={apagarEd} rotuloApagar={editando === 'reuniao' ? 'Apagar o resumo' : 'Apagar a análise'} fechar={() => setEditando(null)} />
   const podeEditar = aba === 'analise' || Boolean(r)
@@ -205,7 +207,7 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
             </div>
           ) : !r ? (
             <div className="ai-c ai-vazio"><h3>RESUMO PARA A REUNIÃO</h3><p>O resumo é preparado com os dados desta análise ({hora(a.em)}): quadro atual, o que manter, o que corrigir, ações para cada técnico com prazo, o que cobrar na próxima reunião e o que não pode esperar.</p>
-              <button className="ai-bt g" disabled={gerandoR} onClick={() => void pedirR()}><Icone n="equipe" t={16} />{gerandoR ? 'Preparando…' : 'Preparar o resumo da reunião'}</button>{erroR && <p className="ai-erro">{erroR}</p>}</div>
+              <button className="ai-bt g" disabled={gerandoR} onClick={() => void pedirR()}><Icone n="equipe" t={16} />{gerandoR ? 'Preparando…' : 'Preparar o resumo da reunião'}<Ajuda chave="reuniao-tecnicos" /></button>{erroR && <p className="ai-erro">{erroR}</p>}</div>
           ) : (
             <div className="ai-grade">
               {/* dono 21/12: o primeiro quadro da reunião é o briefing da apresentação especial */}

@@ -14,7 +14,7 @@ import { CHAVE_COBRAR, primeiroNome, useOrbita, veioCobrar, Sinal } from './fone
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, pedirIA, encerrarDiligencia, escutarDiligencia, enviarVarios, excluirItem, fecharItem, reabrirItem, rejeitarItem, validarProgresso, registrarEntrega,
 } from '../lib/dados'
-import { apagaProjeto, assinatura, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, nomesResponsaveis, temResponsavel, falta, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
+import { apagaProjeto, assinatura, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, euTopo, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
 import { Anexos, Avatar, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { BotaoRelatorio, relatorioAuditoria, relatorioItem } from './Relatorio'
@@ -27,8 +27,12 @@ import { EtapasCartoes } from './Etapas'
 import { PrazoA } from './MaisPrazo'
 import { ouvirFazer, registrarPodeAqui, type Fazer } from '../lib/fazerAqui'
 import { CenaDoItem } from './CenaDoItem'
+import { ORG } from '../lib/firebase'
+import { usePessoas } from './Responsaveis'
 import { diasEntre, historicoPrazo, rotuloDias } from '../lib/maisPrazo'
-import { decidirPrazo, pedirPrazo, retirarPedidoPrazo } from '../lib/dados'
+import { decidirEtapas, decidirPrazo, pedirEtapas, pedirPrazo, retirarPedidoEtapas, retirarPedidoPrazo } from '../lib/dados'
+import { PedirEtapas } from './PedirEtapas'
+import { ultimaNegada } from '../lib/pedirEtapas'
 import { adicionarEtapa, concluirEtapa, desfazerEtapa, editarAvaliacao, gerarEtapas, moverEtapa, mudarNomeCartao, mudarTextoEtapa, tirarEtapa } from '../lib/dados'
 import { TextoEditavel } from './EditarIA'
 import { useFeriasOrgao } from '../lib/usarFerias'
@@ -43,7 +47,7 @@ import { LigarAoPlano, RitmoDoMonitoramento } from './RitmoMonitoramento'
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: 'Avançou:', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
   cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️', inicio: '▶️', recusa_apoio: '🙅 Recusou o apoio:', entrega: 'Fez:', parte_pct: 'Informou a sua parte:', etapa: '✅ Concluiu a etapa:', etapa_desfeita: '↩️ Desfez a etapa:',
-  prazo_pedido: '⏳ Pediu mais prazo', prazo_aprovado: '✅ Aprovou o novo prazo', prazo_negado: '⛔ Negou o pedido de prazo', prazo_retirado: '↩️', substituto: 'Substituto nas férias:',
+  prazo_pedido: '⏳ Pediu mais prazo', prazo_aprovado: '✅ Aprovou o novo prazo', prazo_negado: '⛔ Negou o pedido de prazo', prazo_retirado: '↩️', etapas_pedidas: '⏳ Pediu para fazer em etapas:', etapas_aprovadas: '✅ Aprovou o pedido:', etapas_negadas: '⛔ Negou o pedido de etapas:', etapas_retiradas: '↩️', substituto: 'Substituto nas férias:',
 }
 
 type Painel = '' | 'entrega' | 'recusar' | 'fechar' | 'encerrar' | 'gente' | 'apoio' | 'parte' | 'cobrar' | 'editar' | 'repassar'
@@ -52,7 +56,9 @@ type Painel = '' | 'entrega' | 'recusar' | 'fechar' | 'encerrar' | 'gente' | 'ap
 const SO_FIGURA: Partial<Record<Registro['tipo'], string>> = { comentario: 'Comentou:', apoio: 'Apoio:', reaberto: 'Reabriu:', repasse: 'Repasse:', monitorar: 'Monitoramento:', inicio: 'Atendimento:' }
 const rotuloFone = (t: Registro['tipo']) => SO_FIGURA[t] ?? (ROTULO[t] ?? '').replace(/^[^\p{L}]+/u, '')
 
-export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
+export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: admDaqui, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
+  // dono 27/12: projeto que mora em outra secretaria: a pessoa trabalha nele, mas quem manda é a pasta de lá
+  const deLa = Boolean(item?.org && item.org !== ORG), veTudo = chefeDaqui && !deLa, adm = admDaqui && !deLa
   const [painel, setPainel] = useState<Painel>(''), orbita = useOrbita(), idCarregado = item?.id
   // celular: "Cobrar" no Painel já chega na cobrança escrita, e o que se abre numa tela comprida vem para a vista
   // o Timi também manda cobrar com o comando já aberto
@@ -81,6 +87,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   // B2-27: diligência de auditoria (as regras só deixam o chefe ler; para os outros fica vazio)
   const [dil, setDil] = useState<Diligencia | null>(null)
   useEffect(() => (item?.pct_parte && item.responsavel !== eu.id ? escutarDiligencia(item.id, setDil) : undefined), [item?.id, item?.pct_parte, item?.responsavel, eu.id])
+  // dono 27/12 17h14: o Governador e o Prefeito marcam qualquer pessoa, de qualquer secretaria
+  const doGoverno = usePessoas(eu, membros, euTopo(eu) && !deLa && Boolean(item) && !fechado(item!))
   if (!item) return <p className="dica">Carregando… (se não abrir, você não tem acesso a este item)</p>
   const i = item
   const parts = Object.entries(i.participantes ?? {})
@@ -90,13 +98,14 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const pode = souPart || souCriador || veTudo || adm
   const aberto = !fechado(i)
   // sugestão 5: o monitoramento anda pelas etapas concluídas com prova; ajustar: quem criou, responsável, chefe e ADM
-  const comEtapas = i.formato !== 'simples' && contaEtapas(i.etapas).total > 0
-  const podeAjustarEtapas = aberto && (souCriador || ehResponsavel(i, eu.id) || veTudo || adm)
+  const comEtapas = contaEtapas(i.etapas).total > 0
+  // comando em etapas (dono 27/12): a lista foi aprovada pelo chefe, então só quem mandou ou o chefe mexe nela depois
+  const podeAjustarEtapas = aberto && (i.formato === 'simples' ? souCriador || (veTudo && !eu.visita) || adm : souCriador || ehResponsavel(i, eu.id) || veTudo || adm)
   const regs = Object.entries(i.registros ?? {}).map(([id, r]) => ({ ...r, id })).sort((a, b) => a.em - b.em)
   const pendentes = regs.filter((r) => r.tipo === 'progresso' && r.pendente)
   const fotos = regs.flatMap((r) => r.anexos ?? []).filter((a) => a.tipo.startsWith('image/'))
-  const meuNucleo = ehNucleo(eu.tipo)
-  const paraApoio = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && m.id !== i.criador && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m))
+  const meuNucleo = ehNucleo(eu.tipo), deLonge = doGoverno.filter((m) => m.org && !i.participantes?.[m.id] && m.id !== i.criador)
+  const paraApoio = [...membros.filter((m) => m.ativo && !i.participantes?.[m.id] && m.id !== i.criador && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m)), ...deLonge]
   const fechar = () => { setPainel(''); setTexto(''); setArquivos([]); setNovos([]); setMais(false); setAba('') }
   const ciencia = aberto && souPart && i.criador !== eu.id && !i.ciencias?.[eu.id]
   const podeIniciar = aberto && souPart && !i.iniciado_em && i.status === 'aberto'
@@ -115,21 +124,25 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const podeGerir = souCriador || (veTudo && !eu.visita) || adm
   // dono 23/12: projeto e obra só o chefe encerra (quem criou, o chefe da pasta e o ADM); quem executa marca etapas e manda provas
   const soChefe = i.formato !== 'simples' && !encerraProjeto(i, eu, veTudo || adm)
-  const podeRepassar = podeGerir || souPart
+  const podeRepassar = !deLa && (podeGerir || souPart)
   // sugestão 6: quem está no comando (e não pode mudar o prazo) pede; quem mandou, o chefe ou o ADM decide
   const podeDecidirPrazo = aberto && podeGerir
   const podePedirPrazo = aberto && souPart && !podeGerir && !i.pedido_prazo
-  const agora = !aberto ? '' : podeDecidirPrazo && i.pedido_prazo ? 'prazo' : convite ? 'convite' : ciencia ? 'ciencia' : podeCobrarJa ? 'cobrar' : comEtapas ? 'etapas' : ''
+  // dono 27/12: quem recebeu o comando pede para fazer em etapas; quem mandou, o chefe ou o ADM aprova ou nega
+  const podePedirEtapas = aberto && souPart && !podeGerir && i.formato === 'simples' && !comEtapas && !i.pedido_etapas && !convite
+  const faltamEtapas = podeGerir ? 0 : etapasQueFaltam(i)
+  const parteEtapas = i.formato === 'simples' && aberto && Boolean(i.pedido_etapas || podePedirEtapas)
+  const agora = !aberto ? '' : podeDecidirPrazo && i.pedido_prazo ? 'prazo' : podeGerir && i.pedido_etapas ? 'pedido-etapas' : convite ? 'convite' : ciencia ? 'ciencia' : podeCobrarJa ? 'cobrar' : comEtapas ? 'etapas' : ''
   // B2-21: no comentário, @ marca quem você pode marcar (quem já está no comando só recebe o alerta)
-  const paraArroba = membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono && (meuNucleo || m.tipo === 'setor' || i.participantes?.[m.id] || m.id === i.criador) && (podeMarcar(eu, m) || i.participantes?.[m.id] || m.id === i.criador))
-  const paraRepasse = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m))
+  const paraArroba = membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono && (meuNucleo || m.tipo === 'setor' || i.participantes?.[m.id] || m.id === i.criador) && (podeMarcar(eu, m) || i.participantes?.[m.id] || m.id === i.criador)).concat(deLonge)
+  const paraRepasse = [...membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m)), ...deLonge]
   const monitorando = Boolean(i.monitores?.[eu.id])
 
   // Datas, Etapas, Equipe e Histórico ficam com a tela só para eles; o Voltar devolve ao comando
   const descer = (onde: string) => document.querySelector('.detalhe ' + onde)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   // B2-25: comando com responsável: só o responsável e quem criou fecham; os outros concluem a parte
   const comResp = (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i)
-  const principal = pode && !soChefe && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
+  const principal = pode && !soChefe && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador) && !faltamEtapas
   // na tela grande, quando nada pede a vez, o botão do alto é o de fechar
   const fechaAqui = !orbita && aberto && principal && !agora
   // dono 27/12: meta e projeto do Plano não se fecham pelo Timi (é gestão, na tela grande): o balão não oferece fechar
@@ -141,13 +154,14 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
                 {i.nivel === 'media' && <span className="tag">Média</span>}
         {/* sugestão 6: pedido de mais prazo aguardando resposta */}
         {aberto && i.pedido_prazo && <span className="tag mp-tag">Pediu +{rotuloDias(diasEntre(i.pedido_prazo.de, i.pedido_prazo.para))}</span>}
+        {aberto && i.pedido_etapas && <span className="tag mp-tag">Pediu etapas</span>}
         {(!orbita || i.formato !== 'simples') && <span className="tag">{rotuloItem(i)}</span>}
         {i.status === 'resolvido' && <span className="tag v">Resolvido</span>}
         {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
         {i.status === 'cancelado' && <span className="tag">Cancelado</span>}
         {Object.keys(i.monitores ?? {}).length > 0 && <span className="tag"><Sinal icone="olho" sempre="👁️" /> Monitorado</span>}
       </>
-  const botaoDoMomento = agora && agora !== 'prazo' && !painel && <div className="it-agora">
+  const botaoDoMomento = agora && agora !== 'prazo' && agora !== 'pedido-etapas' && !painel && <div className="it-agora">
         {agora === 'convite' && <><button type="button" className="orb-bt cheio" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>Aceitar apoio</button><button type="button" className="orb-bt" disabled={ocupado} onClick={() => abrir('recusar')}>Recusar apoio</button></>}
         {agora === 'ciencia' && <span className="aj-par largo"><button type="button" className="orb-bt cheio" disabled={ocupado} onClick={() => void executar(() => darCiencia(eu, [i.id]))}>Dar ciência</button><Ajuda chave="ciencia" /></span>}
         {agora === 'cobrar' && <span className="aj-par largo"><button type="button" className="orb-bt cheio" onClick={() => abrir('cobrar')}>Cobrar {primeiroNome(i.responsavel_nome)}</button><Ajuda chave="cobrar" /></span>}
@@ -173,15 +187,15 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const emFoco = orbita && !painel && Boolean(aba) && aba !== 'comentar'
 
   return (
-    <article className="detalhe" data-aba={orbita ? aba : aba || 'historico'} data-cena={orbita ? undefined : ''} data-foco={emFoco ? '' : undefined} data-pede={orbita && podeDecidirPrazo && i.pedido_prazo ? '' : undefined}>
+    <article className="detalhe" data-aba={orbita ? aba : aba || 'historico'} data-cena={orbita ? undefined : ''} data-foco={emFoco ? '' : undefined} data-pede={orbita && podeDecidirPrazo && i.pedido_prazo ? '' : undefined} data-pede-etapas={orbita && aberto && podeGerir && i.pedido_etapas ? '' : undefined}>
       <button className="quieto voltar" onClick={() => (emFoco ? setAba('') : history.back())}>‹ Voltar</button>
       {/* na tela grande dos estilos novos, o comando de um lado e o histórico do outro; no resto, estas duas caixas não mudam nada */}
       <div className="it-a">
       {orbita && <div className="l1">{marcas}</div>}
       {orbita ? <><TopoDoItem i={i} />
-        {!painel && <AbasDoItem aba={aba} mudar={setAba} etapas={i.formato !== 'simples' && (comEtapas || podeAjustarEtapas)} equipe={parts.length} historico={regs.length} />}
+        {!painel && <AbasDoItem aba={aba} mudar={setAba} etapas={comEtapas || parteEtapas || (i.formato !== 'simples' && podeAjustarEtapas)} equipe={parts.length} historico={regs.length} />}
         <FatosDoItem i={i} /></> : <>
-        <CenaDoItem i={i} marcas={<>{marcas}<SeloCobrado i={i} /></>} botoes={!painel && <>{agora === 'prazo' && <button type="button" className="orb-bt cheio" onClick={() => descer('.mpa-card')}>Ver o pedido de prazo</button>}{botaoDoMomento}{fechaAqui && <span className="aj-par"><button type="button" className="orb-bt cheio" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}<button type="button" className="orb-bt" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button></>} /></>}
+        <CenaDoItem i={i} marcas={<>{marcas}<SeloCobrado i={i} /></>} botoes={!painel && <>{agora === 'prazo' && <button type="button" className="orb-bt cheio" onClick={() => descer('.mpa-card:not(.pe-card)')}>Ver o pedido de prazo</button>}{agora === 'pedido-etapas' && <button type="button" className="orb-bt cheio" onClick={() => descer('.pe-card')}>Ver o pedido de etapas</button>}{botaoDoMomento}{fechaAqui && <span className="aj-par"><button type="button" className="orb-bt cheio" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}<button type="button" className="orb-bt" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button></>} /></>}
       {/* sugestão 9 (14/12, desenho A): assuntos do cartão; um toque abre as Demandas daquele assunto */}
       <AssuntosNoItem lista={assuntosDoItem(i, todosAssuntos)} todos={todosAssuntos} pode={pode && !eu.visita} texto={`${i.titulo} ${i.descricao ?? ''}`}
         salvar={(ids) => mudarAssuntosItem(i, eu, ids, todosAssuntos)} criar={(nome, cor) => criarAssunto(eu, nome, cor, todosAssuntos)}
@@ -192,7 +206,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <div className="linha-botoes">
             <BotaoRelatorio semPeriodo rotulo="Relatório de auditoria" gerar={() => relatorioAuditoria(i, dil)} />
             <button className="quieto" disabled={ocupado} onClick={() => void executar(() => pedirIA('auditoria', i.id).then(() => undefined))}><Icone n="ia" t={15} />{dil.ia ? 'Pedir nova avaliação' : 'Avaliação do time'}</button><Ajuda chave="ia-diligencia" />
-            <button className="quieto" disabled={ocupado} onClick={() => void executar(() => encerrarDiligencia(i.id, eu))}>Encerrar diligência</button>
+            <button className="quieto" disabled={ocupado} onClick={() => void executar(() => encerrarDiligencia(i.id, eu))}>Encerrar diligência <Ajuda chave="g4-encerrar-diligencia" /></button>
           </div>
           {dil.ia && <div className="dil-ia"><p className="dil-ia-tit"><b>Avaliação inicial do time</b> · {quando(dil.ia.em)} · só um auxílio, a decisão é sua</p>
             <TextoEditavel texto={dil.ia.texto} editado={dil.ia.editado} temOriginal={Boolean(dil.ia.original)} salvar={(t) => editarAvaliacao(i.id, eu, dil.ia!, 'salvar', t)} original={() => editarAvaliacao(i.id, eu, dil.ia!, 'original')} apagar={() => editarAvaliacao(i.id, eu, dil.ia!, 'apagar')}>
@@ -225,7 +239,10 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       )}
 
       {/* sugestão 5 (14/12, desenho A): etapas do monitoramento montadas pela IA; cada etapa só se conclui com prova */}
-      {i.formato !== 'simples' && (comEtapas || podeAjustarEtapas) && (
+      {parteEtapas && <PedirEtapas prazo={i.prazo} pedido={i.pedido_etapas} negada={ultimaNegada(regs)} quemDecide={i.criador_nome || 'quem mandou'}
+        podePedir={podePedirEtapas} podeDecidir={podeGerir} souQuemPediu={i.pedido_etapas?.uid === eu.id}
+        pedir={(l) => pedirEtapas(i, eu, l)} decidir={(ok, t) => decidirEtapas(i, eu, ok, t)} retirar={() => retirarPedidoEtapas(i, eu)} />}
+      {(comEtapas || (i.formato !== 'simples' && podeAjustarEtapas)) && (
         <EtapasCartoes etapas={i.etapas} podeMarcar={aberto && pode} podeEditar={podeAjustarEtapas}
           concluir={async (e, t, f) => concluirEtapa(i, eu, e, t, f, i.formato === 'obra' ? await posicao() : undefined)}
           desfazer={(e) => void executar(() => desfazerEtapa(i, eu, e))}
@@ -234,7 +251,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           mudarTexto={(e, t) => void executar(() => mudarTextoEtapa(i, e, t))}
           mudarCartao={(c, t) => void executar(() => mudarNomeCartao(i, c, t))}
           mover={(e, para) => void executar(() => moverEtapa(i, e, para))}
-          refazerIA={i.plano?.pid ? undefined : () => void executar(async () => { await gerarEtapas(i.id) })} />
+          refazerIA={i.plano?.pid ? undefined : i.formato === 'simples' ? undefined : () => void executar(async () => { await gerarEtapas(i.id) })} />
       )}
 
       {i.formato === 'obra' && (fotos.length > 0 || ultimaPosicao(regs)) && (() => {
@@ -272,7 +289,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         const parteCmd = pode && i.formato === 'simples' && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu
         // dono 23/12: monitoramento anda pelas etapas; sem etapas ainda, uma ação só: registrar o que foi feito
         const registrar = pode && i.formato !== 'simples' && !comEtapas && (souPart || souCriador || ehResponsavel(i, eu.id))
-        const podeApoio = pode && (souPart || souCriador)
+        const podeApoio = !deLa && pode && (souPart || souCriador)
         // dono 25/12: projeto da Central só quem criou apaga ou cancela
         const podeEncerrar = !soChefe && (podeGerir || podeApoio) && (!i.plano || apagaProjeto(i, eu.id))
         // dono 23/12: poucas ações e com nome claro. Apoio e repasse numa só; rejeitar e cancelar viraram "Encerrar sem resolver".
@@ -292,9 +309,10 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <div className="acoes-item" data-depois={agora || !orbita ? '' : undefined}>
             {principal && !fechaAqui && <span className="aj-par largo"><button className="primario largo grande" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}
             {soChefe && souPart && <small className="dica">Marque as etapas e mande fotos, relatórios e resultados até o prazo. Quem encerra é o chefe.</small>}
-            {registrar && <div className="acao-unica"><button onClick={() => abrir('entrega')}>Registrar o que foi feito</button></div>}
+            {faltamEtapas > 0 && souPart && <small className="dica">{faltamEtapas === 1 ? 'Falta 1 etapa' : `Faltam ${faltamEtapas} etapas`} para poder fechar.</small>}
+            {registrar && <div className="acao-unica"><button onClick={() => abrir('entrega')}>Registrar o que foi feito <Ajuda chave="g4-registrar-feito" /></button></div>}
             {parteCmd && <div className="acao-unica"><span className="aj-par"><button onClick={() => abrir('parte')}>Concluí minha parte</button><Ajuda chave="minha-parte" /></span><small className="dica">{atrasado(i) ? 'Está atrasado. ' : ''}Quem fecha é {nomesResponsaveis(i)} (responsável).</small></div>}
-            {extras.length > 0 && <div className="acoes secundarias it-lista">{extras}</div>}
+            {extras.length > 0 && <div className="acoes secundarias it-lista">{extras}<Ajuda chave="g4-item-mais" /></div>}
           </div>
         )
       })()}
@@ -415,7 +433,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         ))}
         {i.arquivado && !guardado.has(i.id) ? <p className="dica" role="status" aria-live="polite">Buscando o histórico guardado…</p>
           : !regs.length && <p className="dica">Sem registros ainda.</p>}
-        {orbita && !painel && (pode || soVe) && aba !== 'comentar' && <button type="button" className="orb-bt it-responder" onClick={() => setAba('comentar')}><Icone n="chat" t={18} />Responder</button>}
+        {orbita && !painel && (pode || soVe) && aba !== 'comentar' && <button type="button" className="orb-bt it-responder" onClick={() => setAba('comentar')}><Icone n="chat" t={18} />Responder <Ajuda chave="g4-responder" /></button>}
         {(pode || soVe) && (!orbita || (aba === 'comentar' && !painel)) && (
           <div className="comentar">
             <p className="dica aj-linha">Comentar<Ajuda texto={`${AJUDA.comentar} ${AJUDA.arroba} ${AJUDA.anexar}`} /></p>

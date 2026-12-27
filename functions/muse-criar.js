@@ -16,7 +16,7 @@ const NOMES = { comando: 'Comando', monitoramento: 'Monitoramento', obra: 'Monit
 
 const ehTopo = (m) => GABINETE.includes(m.tipo) || Boolean(m.prefeito)
 const ehChefeTopo = (m) => m.tipo === 'prefeito' || m.tipo === 'vice_prefeito' || (Boolean(m.prefeito) && m.tipo === 'secretario')
-const podeMarcar = (eu, alvo) => (eu.topo ? !ehChefeTopo(alvo) : !ehTopo(alvo) && alvo.tipo !== 'secretario')
+const podeMarcar = (eu, alvo) => (eu.topo ? !ehChefeTopo(alvo) || (eu.tipo === 'prefeito' && alvo.tipo === 'vice_prefeito') : !ehTopo(alvo) && (alvo.tipo !== 'secretario' || eu.tipo === 'secretario'))
 const limpo = (x) => JSON.parse(JSON.stringify(x))
 const chave = () => admin.database().ref().push().key
 

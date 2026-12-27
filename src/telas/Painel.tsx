@@ -1,5 +1,6 @@
 import { DataMudou } from './DataDaReuniao'
 import { abreLink } from '../lib/salaVideo'
+import { Ajuda } from './Ajuda'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { SeloCobrado } from './SeloCobrado'
 import { EquipeOnline } from './EquipeOnline'
@@ -264,7 +265,7 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
       <div className="ck-resumo-barra" role="status">
         <span aria-hidden="true">✦</span>
         <p><b>Resumo do dia:</b> {partes.length ? partes.join(' ') : frase}</p>
-        {alvo && <button type="button" onClick={() => abrirI(alvo)}>{pior ? 'Ver atrasado' : 'Ver próximo'}</button>}
+        {alvo && <button type="button" onClick={() => abrirI(alvo)}>{pior ? 'Ver atrasado' : 'Ver próximo'}<Ajuda chave="g5-resumo-ver" /></button>}
       </div>
     </section>
   )

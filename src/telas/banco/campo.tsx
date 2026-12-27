@@ -9,6 +9,7 @@ import { corNota, indice, notaDe } from '../../lib/notaVistoria'
 import { abrirFilme, filmeDoFormulario } from '../../lib/filmeVistoria'
 import { Aguarda, Barras, Lista, Nums, useVistorias, type Saida, type Vis, type VisOrg } from './cartoes'
 import { useBanco, useDosOrgaos } from './dados'
+import { Ajuda } from '../Ajuda'
 
 /*
  * Banco do painel, parte "Time em Campo" (dono 21/12): cartões só do Time em Campo, para o Governador, o Prefeito e o
@@ -126,7 +127,7 @@ function Relatorios(): Saida {
   if (!pronto) return { corpo: <Aguarda t="Carregando os relatórios…" /> }
   return { corpo: <>
     <Lista acesa vazio="Nenhuma vistoria concluída ainda." l={feitas.slice(0, 10).map((v) => ({ t: nome(v), s: `${v.inspector ?? ''} · ${notaDe(indice(v))}`, d: dataBR(v.inspected_on), c: corNota(indice(v)), f: () => ver('Relatórios das vistorias', feitas, { v }) }))} />
-    <button type="button" className="bk-mais" disabled={!feitas.length} onClick={() => ver('Relatórios das vistorias', feitas)}>Abrir os relatórios no Time em Campo</button>
+    <button type="button" className="bk-mais" disabled={!feitas.length} onClick={() => ver('Relatórios das vistorias', feitas)}>Abrir os relatórios no Time em Campo<Ajuda chave="g6-campo-relatorios" /></button>
   </> }
 }
 
@@ -208,7 +209,7 @@ function MeuPainelCampo(): Saida {
   const l = Object.entries(v).flatMap(([org, fs]) => fs.map((f) => ({ ...f, org }))).sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0))
   return { corpo: <>
     <Lista vazio="Você ainda não fixou nada no Time em Campo." abrir={() => abrirCampo()} l={l.map((f) => ({ t: f.titulo, s: orgs.length > 1 ? orgs.find((o) => o.org === f.org)?.nome : undefined, d: 'Fixado', c: 'azul', id: f.id }))} />
-    <button type="button" className="bk-mais" onClick={() => abrirCampo()}>Abrir o Time em Campo</button>
+    <button type="button" className="bk-mais" onClick={() => abrirCampo()}>Abrir o Time em Campo<Ajuda chave="ir-campo" /></button>
   </> }
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Icone } from '../../icones'
+import { Ajuda } from '../Ajuda'
 import { escolherLayoutDados, LAYOUTS_DADOS, type LayoutDados } from '../../lib/layoutInicio'
 import { acharNumero, lerLinha, type Leitura, type NumeroLido } from '../../lib/leituraDado'
 import { numerosDaPagina, type NumeroDaPagina } from '../../lib/numerosDaPagina'
@@ -74,7 +75,7 @@ export function AlertasDaCena({ children }: { children: ReactNode }) {
   useEffect(() => { if (!n) setAberto(false) }, [n])
   useEffect(() => { if (!aberto) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setAberto(false) } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [aberto])
   return <>
-    {n > 0 && <button type="button" className="ini-bt cd-alertas" aria-haspopup="dialog" onClick={() => setAberto(true)}><Icone n="alerta" t={18} />{n === 1 ? 'Um alerta novo' : `${n} alertas novos`}</button>}
+    {n > 0 && <button type="button" className="ini-bt cd-alertas" aria-haspopup="dialog" onClick={() => setAberto(true)}><Icone n="alerta" t={18} />{n === 1 ? 'Um alerta novo' : `${n} alertas novos`}<Ajuda chave="g7-cena-alertas" /></button>}
     {porCima(<div className="ini-veu alto" style={aberto ? undefined : { display: 'none' }} onClick={() => setAberto(false)}><div className="ini-janela ini-escolha cd-alertas-j" role={aberto ? 'dialog' : undefined} aria-label="Alertas" onClick={(e) => e.stopPropagation()}>
       <header><b>Alertas</b><button type="button" className="ini-x" aria-label="Fechar" onClick={() => setAberto(false)}><Icone n="fechar" t={20} /></button></header>
       <div ref={caixa}>{children}</div>

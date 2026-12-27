@@ -2,6 +2,7 @@ import { ConfigEmOrbita } from './fone/Completa'
 import { useOrbita } from './fone/Orbita'
 import { ESTILOS_FONE, escolherEstiloFone, useEstiloFone } from '../lib/estiloFone'
 import { AJUDA } from '../lib/ajuda'
+import { Ajuda } from './Ajuda'
 import { TEMAS, usarTema, verCorPadrao } from '../lib/banco'
 import { useMeuPainel } from '../lib/meuPainel'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -120,7 +121,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   let corpo: ReactNode = null
   if (aberto === 'tela' && orbita) corpo = (
     <>
-      <p className="dica">É o desenho do app neste celular. Os botões e as funções são os mesmos nos dois.</p>
+      <p className="dica">É o desenho do app neste celular. Os botões e as funções são os mesmos nos dois. <Ajuda chave="cfg-tela" /></p>
       <div className="modelos-lateral" role="radiogroup" aria-label="Estilo do app no celular">{ESTILOS_FONE.map((e) => (
         <button key={e.id} type="button" role="radio" aria-checked={estiloFone === e.id} className={'modelo' + (estiloFone === e.id ? ' on' : '')} onClick={() => escolherEstiloFone(eu.id, e.id)}><b>{e.nome}</b><small>{e.dica}</small></button>))}</div>
     </>
@@ -143,7 +144,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   )
   else if (aberto === 'cores') corpo = (
     <>
-      <p className="dica">As cores valem no computador e no celular, em todas as telas. {!orbita && 'O modelo não muda. '}Você pode trocar quando quiser.</p>
+      <p className="dica">As cores valem no computador e no celular, em todas as telas. {!orbita && 'O modelo não muda. '}Você pode trocar quando quiser. <Ajuda chave="cfg-cores" /></p>
       {corEscolhida && (
         <div className={'cfg-padrao' + (vendoPadrao ? ' vendo' : '')} role="status">
           <span className="amostra" aria-hidden="true">{modelo.cores.map((c) => <i key={c} style={{ background: c }} />)}</span>
@@ -177,7 +178,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   )
   else if (aberto === 'avisos') corpo = (
     <>
-      <p className="dica">Como os avisos aparecem quando você abre o app:</p>
+      <p className="dica">Como os avisos aparecem quando você abre o app: <Ajuda chave="cfg-avisos" /></p>
       <div className="modelos-lateral">
         {MODELOS_AVISO.map((m) => (
           <button key={m.id} className={'modelo' + (avisoM === m.id ? ' on' : '')} aria-pressed={avisoM === m.id} onClick={() => { setAvisoM(m.id); guardarModeloAviso(m.id) }}>
@@ -192,15 +193,15 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
       <Mensagens />
       <p className="dica">{ativos() ? 'Alertas ativados neste aparelho.' : bloqueados() ? 'Alertas bloqueados. Libere as notificações deste site nos ajustes do aparelho.' : suportado() ? 'Os alertas ainda não foram ativados.' : precisaGuiaIphone() ? 'No iPhone, os alertas precisam do app instalado na Tela de Início. Toque em Ativar Alertas para ver como.' : 'Este navegador não mostra alertas.'}</p>
       <div className="linha-botoes">
-        {!ativos() && <button className="primario" disabled={ocupado} onClick={() => { if (precisaGuiaIphone()) { setGuiaIos(true); return } void executar(async () => { await ativarAlertas(); forca((x) => x + 1) }) }}>Ativar alertas</button>}
-        {ativos() && <button disabled={ocupado} onClick={() => void executar(async () => { await alertar('Teste do Nosso Time', 'Se você está vendo isto, os alertas funcionam.'); setAviso('Teste enviado.') })}>Testar alerta</button>}
+        {!ativos() && <button className="primario" disabled={ocupado} onClick={() => { if (precisaGuiaIphone()) { setGuiaIos(true); return } void executar(async () => { await ativarAlertas(); forca((x) => x + 1) }) }}>Ativar alertas <Ajuda chave="cfg-alertas" /></button>}
+        {ativos() && <button disabled={ocupado} onClick={() => void executar(async () => { await alertar('Teste do Nosso Time', 'Se você está vendo isto, os alertas funcionam.'); setAviso('Teste enviado.') })}>Testar alerta <Ajuda chave="g7-cfg-teste" /></button>}
       </div>
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + (marcaGuardada() || '')} fechar={() => setGuiaIos(false)} />}
       <label className="troca"><input type="checkbox" checked={vib} onChange={(e) => { prefs.vibrar = e.target.checked; setVib(e.target.checked) }} /> Vibrar</label>
       <label className="troca"><input type="checkbox" checked={som} onChange={(e) => { prefs.som = e.target.checked; setSom(e.target.checked) }} /> Som</label>
     </>
   )
-  else if (aberto === 'instalar') corpo = podeInstalar() ? <button className="primario largo" onClick={() => void instalar()}>Instalar</button> : <p className="dica">{passosInstalacao()}</p>
+  else if (aberto === 'instalar') corpo = podeInstalar() ? <button className="primario largo" onClick={() => void instalar()}>Instalar <Ajuda chave="cfg-instalar" /></button> : <p className="dica">{passosInstalacao()}</p>
   else if (aberto === 'duas') corpo = <BlocoDuasEtapas />
   else if (aberto === 'senha') corpo = <BlocoSenha />
   else if (aberto === 'nome') corpo = <MeuPerfil eu={eu} />
@@ -256,7 +257,7 @@ function MeuPerfil({ eu }: { eu: Membro }) {
         if (whats.trim() && !fone) throw new Error('Escreva o WhatsApp com DDD. Ex.: (82) 99999-1234.')
         await salvarPerfil(eu, { nome, usuario, whatsapp: fone })
         setAviso('Perfil salvo.')
-      })}>Salvar</button>
+      })}>Salvar <Ajuda chave="g7-cfg-salvar-perfil" /></button>
     </>
   )
 }

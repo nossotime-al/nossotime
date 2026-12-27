@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Ajuda } from './Ajuda'
 import { Icone } from '../icones'
 import { useMeuPainel } from '../lib/meuPainel'
 import { fechado, quando, type Item, type Reuniao } from '../lib/modelo'
@@ -186,7 +187,7 @@ export function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }
                 <div><small>Pior marca</small><b>{pior ? textoValor(c, pior.v) : '—'}</b>{pior && <small>{data(pior.em)}</small>}</div></>}
               <div className="ct-dias"><small>Tempo em cada estado</small><b>{(['bom', 'reg', 'pes'] as Estado[]).filter((e) => dias[e] >= 0.5 || e === est).map((e) => <span key={e} className={'ct-t-' + e}>{NOME_ESTADO[e]} {Math.max(1, Math.round(dias[e]))} {Math.max(1, Math.round(dias[e])) === 1 ? 'dia' : 'dias'}</span>)}</b></div>
             </div>
-            {c.tipo === 'dado' && ind && <div className="ct-faixa-l"><button className="link" onClick={() => setFaixa((v) => !v)}><Icone n="config" t={15} />Faixas de bom, regular e péssimo</button>
+            {c.tipo === 'dado' && ind && <div className="ct-faixa-l"><button className="link" onClick={() => setFaixa((v) => !v)}><Icone n="config" t={15} />Faixas de bom, regular e péssimo<Ajuda chave="g5-central-faixas" /></button>
               {faixa && <Faixas c={c} ind={ind} fechar={() => setFaixa(false)} />}</div>}
           </div>
           {c.tipo === 'dado' && ind && <div className="ct-box ct-meta">
@@ -203,7 +204,7 @@ export function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }
           <h2>Tudo o que aconteceu</h2>
           <p>Valores, mudanças de estado, ciente, fixar, comandos e metas, do mais novo para o mais antigo.</p>
           {(c.eventos ?? []).map((e, k) => <div key={k} className="ct-ev"><i className={'ct-p ct-p-' + (e.e ?? e.t)} /><div><b>{e.txt}</b><small>{dataHora(e.em)}</small></div></div>)}
-          <button className="link perigo quieto ct-tirar" onClick={() => void tirar()}>Tirar da central</button>
+          <button className="link perigo quieto ct-tirar" onClick={() => void tirar()}>Tirar da central<Ajuda chave="g5-central-tirar" /></button>
         </div>
       </div>
     </div>

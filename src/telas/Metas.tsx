@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Ajuda } from './Ajuda'
 import { onValue, ref, set } from 'firebase/database'
 import { auth, db, INST, ORG } from '../lib/firebase'
 import { numBR } from '../lib/numero'
@@ -225,7 +226,7 @@ export function PainelMetas({ dados, area, pode, governo, abrir }: { dados: Dado
     <section className="bloco dp-card dp-pagina mt-pag">
       <div className="mt-pag-cab">
         <div className="dp-tit"><b>Metas {quem}</b><small>o que a gestão quer alcançar, medido com os dados oficiais</small></div>
-        {editaveis.some((i) => i.atual != null) && <button className="primario mt-nova" onClick={() => setFolha({})}><Icone n="mais" t={18} />Nova meta</button>}
+        {editaveis.some((i) => i.atual != null) && <button className="primario mt-nova" onClick={() => setFolha({})}><Icone n="mais" t={18} />Nova meta<Ajuda chave="g5-meta-nova" /></button>}
       </div>
       {lista.length > 0 && <div className="mt-resumo">
         <div className="atras"><b>{n('atras')}</b><span>{n('atras') === 1 ? 'atrasada' : 'atrasadas'}</span></div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { aparelho, arquivoIcs, linkGoogle, nomeArquivo, type Aparelho, type Evento } from '../lib/naAgenda'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import './naAgenda.css'
 import { entregarArquivo } from '../lib/entregarArquivo'
 
@@ -82,7 +83,7 @@ export function NaAgendaA({ evento, modo = 'icone' }: { evento: Evento; modo?: '
     <>
       {modo === 'icone'
         ? <button type="button" className="na-ic" aria-label={`Pôr na agenda do celular: ${evento.titulo}`} title="Pôr na agenda do celular" onClick={() => { setFeito(''); setAberta(true) }}><IconeMais /></button>
-        : <button type="button" className="na-bt" onClick={() => { setFeito(''); setAberta(true) }}><IconeMais t={17} />Pôr na minha agenda</button>}
+        : <button type="button" className="na-bt" onClick={() => { setFeito(''); setAberta(true) }}><IconeMais t={17} />Pôr na minha agenda <Ajuda chave="g4-por-agenda" /></button>}
       <Folha aberta={aberta} fechar={() => setAberta(false)} rotulo="Pôr na agenda do celular">
         <div className="na-ev"><Dia e={evento} /><span><strong>{evento.titulo}</strong><small>{horaTxt(evento)}{evento.local ? ` · ${evento.local}` : ''}</small></span></div>
         <p className="na-folha-t">Pôr na agenda do celular</p>

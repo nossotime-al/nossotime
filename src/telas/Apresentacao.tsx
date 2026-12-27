@@ -9,11 +9,14 @@ import { pedirSenha } from './PedirSenha'
 import type { Analise } from './AnaliseIA'
 import { criarItem, criarReuniao, type Editado } from '../lib/dados'
 import { useEquipe } from '../lib/equipeAtual'
-import { doCampo, paraCampo, podeMarcar, type Membro } from '../lib/modelo'
+import { ondeTrabalha } from '../lib/responsaveis'
+import { usePessoas } from './Responsaveis'
+import { doCampo, euTopo, paraCampo, type Membro } from '../lib/modelo'
 import { marcarFeitas } from '../lib/voltaAnalise'
 import { estiloCabe, maximoDaTela, medirCabe } from './CabeNaTela'
 import { atributos, fazerDiferente, type Visual } from '../lib/diferente'
 import { FazerDiferente } from './FazerDiferente'
+import { Ajuda } from './Ajuda'
 import { CAMPOS_ANALISE, CAMPOS_REUNIAO, JanelaEditar, revisadoPor, type CampoEd } from './EditarIA'
 import { ApresViva, BotaoLayoutApres, fatiar, useVistaApres, type Quadro } from './inicio/ApresViva'
 import './apresentacao.css'
@@ -107,6 +110,8 @@ function ListaEd({ t, l, mudar, dica }: { t: string; l: string[]; mudar: (l: str
     </div>
   )
 }
+/** Enquanto o cadastro não chegou: ninguém para escolher. */
+const NINGUEM: Membro = { id: '', nome: '', tipo: 'setor', ativo: false } as Membro
 const limpa = (l: string[]) => l.map((x) => x.trim()).filter(Boolean)
 type ItemAcao = { acao: string; tecnico: string; vai: boolean; para: string; prazo: string }
 
@@ -139,7 +144,7 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
   const [erro, setErro] = useState('')
   // dono 21/12: ao aprovar, os comandos das ações já saem para os técnicos e a próxima reunião já fica marcada
   const { eu, membros } = useEquipe()
-  const possiveis = eu ? membros.filter((m) => m.id !== eu.id && podeMarcar(eu, m)) : []
+  const possiveis = usePessoas(eu ?? NINGUEM, membros, Boolean(eu && euTopo(eu)))
   const [itens, setItens] = useState<ItemAcao[]>(() => lista(r0.acoes).map((x) => ({ acao: x.acao, tecnico: x.tecnico, vai: true, para: acharPessoa(x.tecnico, possiveis)?.id ?? '', prazo: paraCampo(prazoDe(x.prazo, Date.now())) })))
   useEffect(() => { setItens((l) => l.map((e) => (e.para ? e : { ...e, para: acharPessoa(e.tecnico, possiveis)?.id ?? '' }))) }, [possiveis.length])
   const mudaItem = (i: number, p: Partial<ItemAcao>) => setItens(itens.map((y, k) => (k === i ? { ...y, ...p } : y)))
@@ -182,7 +187,7 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
       }
       const q = doCampo(quando)
       if (marcar && q) {
-        const conv = possiveis.filter((p) => enviados.some((x) => x.para === p.nome))
+        const conv = possiveis.filter((p) => !p.org && enviados.some((x) => x.para === p.nome))
         try {
           await criarReuniao(eu, { assunto: `Reunião com o time de técnicos · ${nome}`.slice(0, 140), quando: q, modo, pauta: ['O que vamos cobrar:', ...lista(r.cobrar_proxima).map((t) => '• ' + t)].join('\n') }, conv)
           proxima = { quando: q }
@@ -267,7 +272,7 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
               <input aria-label={`Técnico da ação ${i + 1}`} placeholder="Técnico ou cargo" value={e.tecnico} onChange={(ev) => mudaItem(i, { tecnico: ev.target.value })} />
             </div>
             {eu && (
-              <BuscaPessoa pessoas={possiveis.map((m) => ({ id: m.id, nome: m.nome, usuario: m.usuario, sub: m.setor_nome }))} valor={e.para} escolher={(id) => mudaItem(i, { para: id })} rotulo={'Para quem vai: ' + e.acao} vazio="Escolha quem recebe" limpar={e.para ? 'Tirar a pessoa' : undefined} trava={!e.vai} />
+              <BuscaPessoa pessoas={possiveis.map((m) => ({ id: m.id, nome: m.nome, usuario: m.usuario, sub: ondeTrabalha(m) }))} valor={e.para} escolher={(id) => mudaItem(i, { para: id })} rotulo={'Para quem vai: ' + e.acao} vazio="Escolha quem recebe" limpar={e.para ? 'Tirar a pessoa' : undefined} trava={!e.vai} />
             )}
             <input type="datetime-local" aria-label={`Prazo da ação ${i + 1}`} value={e.prazo} disabled={!e.vai} onChange={(ev) => mudaItem(i, { prazo: ev.target.value })} />
             <button type="button" className="apx-ed-x" aria-label={'Apagar a ação: ' + e.acao} title="Apagar" onClick={() => setItens(itens.filter((_, k) => k !== i))}><Icone n="lixo" t={16} /></button>
@@ -709,6 +714,7 @@ export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () =>
         <div className="pts">{slides.map((s, k) => <i key={s.id + s.de} className={k === n ? 'on' : ''} />)}</div>
         <span className="cont">{String(n + 1).padStart(2, '0')} / {String(total.current).padStart(2, '0')}</span>
         <button onClick={fechar} aria-label="Sair da apresentação"><Icone n="fechar" t={18} /><span className="tx">Sair</span></button>
+        <Ajuda chave="g3-apx-controles" />
       </nav>
     </div>
   )

@@ -5,14 +5,16 @@
  */
 import { BuscaPessoa } from './BuscaPessoa'
 import { ondeTrabalha } from '../lib/responsaveis'
+import { usePessoas } from './Responsaveis'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icone } from '../icones'
 import { apagarGravacao, criarItem, enviarAta, enviarGravacao, escolherQuemFazAta, montarAtaGravacao, montarAtaVoz, mudarReuniao, problemaDaGravacao } from '../lib/dados'
 import { decisoesEsperando, ordemDasReunioes, atasParaFazer, daCentral, situacaoAta } from '../lib/ata'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
-import { ehNucleo, podeMarcar, type DecisaoDaAta, type Membro, type Reuniao } from '../lib/modelo'
+import { ehNucleo, euTopo, type DecisaoDaAta, type Membro, type Reuniao } from '../lib/modelo'
 import { useAcao } from '../ui'
 import { Circulo } from './fone/Orbita'
+import { PautaNaAta } from './PautaNaAta'
 import './ata.css'
 
 const FUSO = 'America/Maceio'
@@ -20,7 +22,7 @@ const isoDia = (t: number) => new Date(t).toLocaleDateString('sv-SE', { timeZone
 const fimDoDia = (d: string) => Date.parse(`${d}T18:00:00-03:00`)
 const diaHora = (t: number) => { const s = new Date(t).toLocaleString('pt-BR', { timeZone: FUSO, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); return s.charAt(0).toUpperCase() + s.slice(1) }
 const curto = (t: number) => new Date(t).toLocaleDateString('pt-BR', { timeZone: FUSO, day: 'numeric', month: 'long' })
-const paraB64 = (b: Blob) => new Promise<string>((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => erro(new Error('Não consegui ler a gravação.')); r.readAsDataURL(b) })
+export const paraB64 = (b: Blob) => new Promise<string>((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => erro(new Error('Não consegui ler a gravação.')); r.readAsDataURL(b) })
 const MAX_MIN = 10
 
 /** Quem pode fazer a ata: qualquer pessoa ativa da equipe, menos quem chamou (que já pode sempre). */
@@ -32,7 +34,7 @@ export function QuemFazAta({ valor, mudar, membros, eu, trava }: { valor: string
 export function TrocarQuemFazAta({ r, eu, membros }: { r: Reuniao; eu: Membro; membros: Membro[] }) {
   const { ocupado, executar, Mensagens } = useAcao()
   return <><label className="campo">Quem faz a ata<QuemFazAta valor={r.ata_de?.id ?? ''} membros={membros} eu={eu} trava={ocupado} mudar={(id) => void executar(() => escolherQuemFazAta(r, eu, membros.find((m) => m.id === id) ?? null))} /></label>
-    <p className="dica">{r.ata_de ? `${r.ata_de.nome} recebeu o aviso e faz a ata na própria tela, por voz ou escrita.` : 'Escolha alguém e a pessoa faz a ata na própria tela, por voz, com fotos e documentos.'}</p><Mensagens /></>
+    <p className="dica">{r.ata_de ? `${r.ata_de.nome} já está na reunião e faz a ata na própria tela, por voz ou escrita.` : 'Escolha alguém e a pessoa faz a ata na própria tela, por voz, com fotos e documentos.'}</p><Mensagens /></>
 }
 
 /* ------------------------------------------------------------------ quem ficou de fazer */
@@ -40,7 +42,7 @@ type Rascunho = { resumo: string; decisoes: DecisaoDaAta[]; passo: 'falar' | 'co
 const chave = (id: string) => 'nt_ata_' + id
 const lerRascunho = (id: string): Rascunho | null => { try { const x = JSON.parse(localStorage.getItem(chave(id)) ?? 'null') as Rascunho | null; return x && typeof x.resumo === 'string' && Array.isArray(x.decisoes) ? x : null } catch { return null } }
 
-function useGravacao(erro: (t: string) => void) {
+export function useGravacao(erro: (t: string) => void) {
   const [gravando, setGravando] = useState(false), [seg, setSeg] = useState(0), [audio, setAudio] = useState<Blob | null>(null)
   const g = useRef<MediaRecorder | null>(null), abrindo = useRef(false), ini = useRef(0), vivo = useRef(true)
   useEffect(() => { if (!gravando) return; const t = setInterval(() => setSeg(Math.round((Date.now() - ini.current) / 1000)), 500); return () => clearInterval(t) }, [gravando])
@@ -61,7 +63,7 @@ function useGravacao(erro: (t: string) => void) {
   }
   return { gravando, seg, audio, setAudio, tocar }
 }
-const relogio = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+export const relogio = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 /** "Você faz a ata": falar, fotos, documentos ou escrever; depois conferir e enviar. */
 export function FazerAta({ r, eu, membros }: { r: Reuniao; eu: Membro; membros: Membro[] }) {
@@ -114,6 +116,7 @@ export function FazerAta({ r, eu, membros }: { r: Reuniao; eu: Membro; membros: 
     <section className="bloco nta nta-cena" aria-label="Você faz a ata">
       <h2>Você faz a ata</h2>
       <p className="nta-sub">Escolha de {r.criador_nome}. {r.quando > Date.now() ? 'Depois da reunião, conte o que foi decidido.' : 'Conte o que foi decidido.'}</p>
+      <PautaNaAta r={r} />
       <div className={'nta-voz' + (v.gravando ? ' on' : '')}>
         {/* gravando, a volta mostra quanto já foi dos 10 minutos */}
         <Circulo r={136} trilho={v.gravando ? 16 : undefined} partes={[{ de: 0, ate: v.gravando ? Math.max(0.02, Math.min(1, v.seg / (MAX_MIN * 60))) : 1, cor: v.gravando ? 'ruim' : v.audio ? 'bom' : 'azul', esp: 16 }]}>{mic}</Circulo>
@@ -164,13 +167,16 @@ function EscolheQuem({ d, pessoas, mudar, trava }: { d: DecisaoDaAta; pessoas: M
 /** As decisões da ata: quem chamou confere e manda cada uma; vira comando com responsável e prazo, e a Central cobra sozinha. */
 export function DecisoesDaAta({ r, eu, membros, ir }: { r: Reuniao; eu: Membro; membros: Membro[]; ir: (h: string) => void }) {
   const l = Object.entries(r.ata?.decisoes ?? {}).filter((x): x is [string, DecisaoDaAta] => Boolean(x[1]))
+  const manda = r.criador === eu.id && ehNucleo(eu.tipo)
+  // dono 27/12 17h14: o Governador e o Prefeito mandam para qualquer pessoa, de qualquer secretaria; o Secretário, para qualquer pessoa da dele
+  const doGoverno = usePessoas(eu, membros, euTopo(eu) && manda && l.length > 0)
   if (!l.length) return null
-  const manda = r.criador === eu.id && ehNucleo(eu.tipo), n = decisoesEsperando(r).length
+  const n = decisoesEsperando(r).length
   return (
     <div className="nta nta-decs">
       <h3>O que foi decidido</h3>
       {manda && n > 0 && <p className="dica">Confira quem faz e até quando. Só vira comando quando você mandar.</p>}
-      {l.map(([k, d]) => manda && !d.item && !d.fora ? <Mandar key={k} k={k} d={d} r={r} eu={eu} pessoas={membros.filter((m) => m.ativo && !m.dono && m.id !== eu.id && podeMarcar(eu, m))} />
+      {l.map(([k, d]) => manda && !d.item && !d.fora ? <Mandar key={k} k={k} d={d} r={r} eu={eu} pessoas={doGoverno} />
         : <div key={k} className="nta-dec feita"><b>{d.t}</b><small>{[d.quem_nome, d.prazo && `até ${curto(d.prazo)}`].filter(Boolean).join(', ') || 'Sem responsável'}{d.fora ? '. Não virou comando.' : d.item ? '. Virou comando.' : ''}</small>{d.item && manda && <button type="button" className="mini" onClick={() => ir('#item/' + d.item)}>Abrir o comando</button>}</div>)}
     </div>
   )
@@ -213,7 +219,7 @@ export function ReunioesDaCentral({ eu, reunioes, membros, ir }: { eu: Membro; r
         <div key={r.id} className="nta-reun">
           <button type="button" onClick={() => ir('#reuniao/' + r.id)}>
             <span className="nta-dia"><b>{d.toLocaleDateString('pt-BR', { timeZone: FUSO, day: '2-digit' })}</b><small>{d.toLocaleDateString('pt-BR', { timeZone: FUSO, month: 'short' }).replace('.', '')}</small></span>
-            <span className="nta-que"><b>{r.assunto.replace(/^Reunião de monitoramento: /, '')}</b><small>{diaHora(r.quando).split(',')[0]}, {d.toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' })}. {r.ata ? `${r.ata.por} fez a ata` : r.ata_de ? `${r.ata_de.nome} faz a ata` : r.criador === eu.id ? 'Você faz a ata' : `${r.criador_nome} faz a ata`}</small></span>
+            <span className="nta-que"><b>{r.assunto.replace(/^Reunião de monitoramento: /, '')}</b><small>{diaHora(r.quando).split(',')[0]}, {d.toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' })}. {r.ata ? `${r.ata.por} fez a ata` : r.ata_troca ? `${r.ata_troca.nome} pediu substituição na ata` : r.ata_de ? `${r.ata_de.nome} faz a ata` : r.criador === eu.id ? 'Você faz a ata' : `${r.criador_nome} faz a ata`}</small></span>
             <em className={s.e ? 'e-' + s.e : ''}>{s.t}</em>
           </button>
           {aberta && r.criador === eu.id && (trocando === r.id ? <TrocarQuemFazAta r={r} eu={eu} membros={membros} /> : <button type="button" className="nta-trocar" onClick={() => setTrocando(r.id)}>{r.ata_de ? 'Trocar quem faz a ata' : 'Escolher quem faz a ata'}</button>)}

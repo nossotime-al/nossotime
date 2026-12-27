@@ -9,7 +9,19 @@
  * 27/12 (dono: tela branca "em tudo que é anexo"): abrir o seletor de foto/vídeo/arquivo do celular tira o foco da página,
  * mas não é sair do app. Enquanto o seletor de anexo está aberto, a perda de foco não deixa a tela branca;
  * sair de verdade (página escondida, trocar de app, tela inicial) continua deixando branca. Trava: scripts/travas.mjs.
+ * 27/12, 17h42 (dono, Android: "toda vez que clico nele aquela tela branca volta"): em celular e tablet, sair, voltar,
+ * abrir, fechar ou perder o foco NUNCA deixa a tela branca. Lá ela não impedia print nenhum e, na volta, o Android mostra
+ * o app sem devolver o foco à página (document.hasFocus() falso): a tela ficava branca parada. O branco ao sair e o da
+ * tecla Windows/Cmd valem só no computador. Trava: scripts/trava-tela-branca.mjs.
  */
+
+/** celular ou tablet, também com "site para computador" ligado (sem Android no nome) e iPad que se diz Mac */
+export function aparelhoDeToque(): boolean {
+  const ua = navigator.userAgent
+  if (/Android|iPhone|iPad|iPod|Mobile|SamsungBrowser/i.test(ua)) return true
+  if (!(navigator.maxTouchPoints > 0)) return false
+  return /Macintosh/.test(ua) || (!/Windows|CrOS/.test(ua) && Boolean(window.matchMedia?.('(pointer: coarse)').matches))
+}
 
 type Motivo = 'fora' | 'tecla' | 'print'
 // motivos ligados agora (objeto simples: nada aqui apaga dado de ninguém)
@@ -136,7 +148,9 @@ export function ligarProtecao(aoPrint: () => void): () => void {
   html.classList.add('nt-protegido')
   let tFoco: ReturnType<typeof setTimeout> | undefined
   embrulharSeletor()
-  const sair = () => { clearTimeout(tFoco); cobrir('fora') }
+  // único lugar que cobre por "fora": celular e tablet nunca ficam brancos ao sair, voltar ou perder o foco
+  const deToque = aparelhoDeToque()
+  const sair = () => { clearTimeout(tFoco); if (!deToque) cobrir('fora') }
   const voltar = () => { clearTimeout(tFoco); tFoco = setTimeout(() => { if (document.visibilityState === 'visible' && document.hasFocus()) { fechouAnexo(); descobrir('fora'); descobrir('tecla') } }, 120) }
   // página escondida é sair de verdade, mesmo com o seletor de anexo aberto
   const visib = () => (document.visibilityState === 'hidden' ? sair() : voltar())
@@ -154,7 +168,7 @@ export function ligarProtecao(aoPrint: () => void): () => void {
     if (e.metaKey && e.shiftKey && ['3', '4', '5', '#', '$', '%'].includes(e.key)) { e.preventDefault(); tentouPrint(); return }
     // Windows+Shift+S (recorte) começa pela tecla Windows: branca enquanto ela estiver apertada.
     // No Mac o Cmd é usado o tempo todo; ali a tela fica branca só com Cmd+Shift (começo do Cmd+Shift+3/4/5).
-    if (mac ? (e.metaKey && e.shiftKey) : (e.key === 'Meta' || e.key === 'OS')) { cobrir('tecla'); return }
+    if (mac ? (e.metaKey && e.shiftKey) : (e.key === 'Meta' || e.key === 'OS')) { if (!deToque) cobrir('tecla'); return }
     if (!e.metaKey) descobrir('tecla')
     if (mod && (k === 'p' || k === 's')) { e.preventDefault(); e.stopPropagation(); return }
   }
@@ -162,12 +176,12 @@ export function ligarProtecao(aoPrint: () => void): () => void {
     if (e.key === 'PrintScreen') { e.preventDefault(); tentouPrint(); return } // no Windows o Print só chega ao soltar
     if (e.key === 'Meta' || e.key === 'OS' || e.key === 'Shift') descobrir('tecla')
   }
-  // a ferramenta de print do sistema pode "engolir" o soltar da tecla: um toque ou clique devolve a tela
-  const toque = () => descobrir('tecla')
+  // a ferramenta de print do sistema pode "engolir" o soltar da tecla, e a volta do foco pode não chegar: um toque ou clique devolve a tela
+  const toque = () => { descobrir('tecla'); descobrir('fora') }
   const bloquear = (e: Event) => { if (!ehCampo(e.target)) e.preventDefault() }
   const copiar = (e: ClipboardEvent) => { if (!ehCampo(e.target)) { e.preventDefault(); e.clipboardData?.setData('text/plain', '') } }
   const arrastar = (e: DragEvent) => { if (e.target instanceof HTMLImageElement || e.target instanceof HTMLAnchorElement) e.preventDefault() }
-  const imprimir = () => cobrir('fora')
+  const imprimir = sair
   const posImprimir = () => descobrir('fora')
   document.addEventListener('visibilitychange', visib)
   addEventListener('blur', blur); addEventListener('focus', voltar); addEventListener('pagehide', sair); addEventListener('pageshow', voltar)

@@ -11,6 +11,7 @@ import { pedirSenha } from './PedirSenha'
 import './avisos-fixados.css'
 import { BotaoRelatorio } from './Relatorio'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 
 const quando = (t: number) => {
   const d = new Date(t); const hoje = new Date()
@@ -111,7 +112,7 @@ export function AvisosTela({ eu, cargo, secretarias, gabineteOrg }: { eu: Membro
           secoes: [{ titulo: 'Quem já viu', colunas: ['Aviso', 'Para', 'Enviado', 'Por', 'Fecharam', 'Situação'], linhas: l.map((e) => [e.a.titulo + (e.a.urgente ? ' (urgente)' : ''), e.a.para_nome, quando(e.a.em), e.a.por_nome, `${e.fecharam} de ${e.total}`, e.a.retirado_em ? 'Retirado' : 'No ar']), barra: undefined }] }
       }} /></Titulo>
       <Mensagens />
-      <button className="primario largo" onClick={() => setNovo(true)}>+ Novo aviso</button>
+      <button className="primario largo" onClick={() => setNovo(true)}>+ Novo aviso <Ajuda chave="g4-novo-aviso" /></button>
       {enviados === null ? <p className="suave">Carregando…</p> : <>
         <h3 className="fx-sec">No ar <span>{noAr.length}</span></h3>
         {!noAr.length && <p className="suave">Nenhum aviso no ar agora.</p>}
@@ -169,7 +170,7 @@ function NovoAviso({ eu, cargo, destinos, voltar }: { eu: Membro; cargo: string;
       <div className="campo">Anexo (opcional)
         <label className="fx-arquivo"><Ic d={IC.clip} s={16} />{arquivo ? arquivo.name : 'Escolher foto ou PDF'}<input type="file" accept="image/*,application/pdf" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} /></label>
       </div>
-      <button className="primario largo" disabled={ocupado}><Ic d={IC.send} s={17} />{ocupado ? 'Enviando…' : 'Enviar aviso'}</button>
+      <button className="primario largo" disabled={ocupado}><Ic d={IC.send} s={17} />{ocupado ? 'Enviando…' : 'Enviar aviso'} <Ajuda chave="g4-enviar-aviso" /></button>
       <p className="fx-nota"><Ic d={IC.info} s={15} />Fica na tela de cada pessoa ao abrir o app até ela fechar. Quem tem os alertas ligados recebe também no celular.</p>
     </form>
   )

@@ -5,6 +5,7 @@
  */
 import { abrirNaFoto, filmeDaEtapa, noToque } from '../lib/filmeFotos'
 import { useEffect, useRef, useState } from 'react'
+import { Ajuda } from './Ajuda'
 import { Icone } from '../icones'
 import { diasSemNovidade, porQue, situacaoProjeto } from '../lib/arvore'
 import { adicionarEtapa, moverEtapa, mudarTextoEtapa, recomecarEtapas, tirarEtapa } from '../lib/dados'
@@ -30,7 +31,7 @@ function Etapa({ e, k, agora, parado, cobrar }: { e: EtapaV; k: number; /** é a
       <i>{f ? <Icone n="ok" t={16} /> : k + 1}</i>
       <div><b>{e.texto}</b><small>{f ? `${f.nome} ${mandou ? `mandou ${mandou}` : 'concluiu'} ${dia(f.em)}` : agora ? (parado > 7 ? `Ninguém informou há ${parado} dias` : 'É a etapa de agora') : 'Vem depois'}</small>{f?.prova?.texto && <p>{f.prova.texto}</p>}</div>
       {imagem ? <a className="cl-foto" href={imagem.url} target="_blank" rel="noreferrer" onClick={noToque(() => abrirNaFoto('Prova da etapa', [filmeDaEtapa(e)], imagem.url))}><img src={imagem.url} alt={`Foto de ${e.texto}`} loading="lazy" />{fotos > 1 && <span>+{fotos - 1}</span>}</a> : docs[0] ? <a className="gs-sec" href={docs[0].url} target="_blank" rel="noreferrer"><Icone n="documento" t={15} />Abrir</a>
-        : agora && cobrar && <button type="button" className="gs-prim" onClick={cobrar.f}>Cobrar {cobrar.nome}</button>}
+        : agora && cobrar && <button type="button" className="gs-prim" onClick={cobrar.f}>Cobrar {cobrar.nome}<Ajuda chave="g5-lado-cobrar" /></button>}
     </li>
   )
 }
@@ -78,7 +79,7 @@ export function ProjetoAoLado({ x, eu, membros, abrir, fechar }: { x: ProjetoG; 
       <header><h2>{x.i.titulo}</h2><strong>{x.l.feito}%</strong><button type="button" className="gs-x" aria-label="Fechar o projeto" onClick={fechar}><Icone n="fechar" t={18} /></button></header>
       <div className="cl-gente">
         {tem ? <span>{resp.length > 0 && <span className="cl-fila">{resp.slice(0, 4).map(([id, nome]) => <span key={id} title={nome}><Avatar nome={nome} uid={id} /></span>)}</span>}<span><b>{listaNomes(resp.length ? resp.map(([, n]) => n) : outros)}</b> {(resp.length || outros.length) > 1 ? 'são responsáveis' : 'é responsável'}</span>{aberto && <button type="button" className="gs-link" onClick={() => comecar('resp')}>Mudar</button>}</span>
-          : aberto && <button type="button" className="gs-prim" onClick={() => comecar('resp')}><Icone n="pessoa" t={16} />Escolher os responsáveis</button>}
+          : aberto && <button type="button" className="gs-prim" onClick={() => comecar('resp')}><Icone n="pessoa" t={16} />Escolher os responsáveis<Ajuda chave="g5-lado-resp" /></button>}
       </div>
       {aviso && <p className="ca-aviso" role="status">{aviso}</p>}
       {fazendo === 'resp' ? <EscolherResponsavel item={x.i} eu={eu} membros={membros} fechar={fim} />

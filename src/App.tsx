@@ -90,6 +90,7 @@ import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
 import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from './lib/dados'
 import { MinhasCobrancas } from './telas/MinhasCobrancas'
+import { paginasRecebidas, useRecebidos } from './telas/DadosRecebidos'
 import { DadosTela, areaDaPasta, areaDoOrgao, fontesDados } from './telas/DadosTela'
 import { PenteFino } from './telas/PenteFino'
 import { BotaoVideo } from './telas/BotaoVideo'
@@ -354,7 +355,9 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // barra)... sempre com botão de voltar e sair, isso tem que abrir a tela toda, vale pra todas as páginas".
   // Aqui some a barra do topo, o menu lateral e a contagem; só fica o dado, com Voltar e Sair. No celular as páginas 4+ não existem.
   const noCelularAgora = useDispositivo() === 'celular'
-  const fontesDaqui = veDados ? fontesDados(areaDados) : []
+  // dono 27/12: dado que outro sistema manda (Time ADM > Conexões), na página escolhida ou numa página só dele, no fim da lista
+  const recebidos = useRecebidos(veDados, areaDados == null)
+  const fontesDaqui = veDados ? [...fontesDados(areaDados), ...paginasRecebidas(recebidos)] : []
   // dono 22/12: a Central abre direto na tela toda, como os dados e o pente-fino, só com o botão de Voltar
   const veCentral = Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo)
   const centralNaTelaToda = veCentral && rota === 'painel' && arg === 'central' && !noCelularAgora
@@ -405,7 +408,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => { if (rota !== 'video') antesDasSalas.current = hash || '#painel' }, [rota, hash])
   const sairDoDado = () => { vaiSair(); ir('#painel') }
   const quemUsa = { eu, membros: membrosAtivos, secretarias: secs }
-  const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDaqui, pagina: (f, avisos) => <DadosTela quem={quemUsa} avisos={avisos} voltar={voltarDoDado} sair={sairDoDado} fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} /> } : undefined
+  const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDaqui, pagina: (f, avisos) => <DadosTela recebidos={recebidos} quem={quemUsa} avisos={avisos} voltar={voltarDoDado} sair={sairDoDado} fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} /> } : undefined
   const barrasDaCena = { sino: <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />, menu: () => setMenuAberto(true) }
   useEffect(() => { if (!menuAberto) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuAberto(false) }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [menuAberto])
   let tela
@@ -423,7 +426,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
   else if (rota === 'video' && !arg) tela = <SalasNoFone eu={eu} ir={ir} />
   else if (rota === 'video') tela = <VideoPorta key={arg} r={reunioes.find((r) => r.id === arg) ?? salasVivas.salas.find((s) => s.r.id === arg)?.r} aqui={reunioes.some((r) => r.id === arg)} eu={eu} chegou={reunioesChegaram && salasVivas.chegou} ir={ir} />
-  else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />
+  else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} reunioes={reunioes} itens={itens} metas={gestaoTimi} />
   else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} gabinete={doGabinete} secretarias={secs} />
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} />
   else if (rota === 'complementos' && adm) tela = <Complementos ir={ir} />
@@ -435,7 +438,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'plano' && (veTudo || gabinete)) { if (typeof location !== 'undefined') location.replace('#painel/central/plano'); tela = null }
   // o Pente-fino abre na tela toda, sem o menu e as barras do app (mais abaixo, antes do return do app)
   else if (rota === 'pentefino' && veDados) tela = null
-  else if (rota === 'dados' && veDados) tela = <DadosTela quem={quemUsa} voltar={voltarDoDado} sair={sairDoDado} fonte={arg} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} />
+  else if (rota === 'dados' && veDados) tela = <DadosTela recebidos={recebidos} quem={quemUsa} voltar={voltarDoDado} sair={sairDoDado} fonte={arg} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} />
   else if (rota === 'cobrancas' && veDados) tela = <MinhasCobrancas quem={{ ...quemUsa, areaDoOrgao }} area={areaDados} ir={ir} voltar={() => { vaiVoltar(); ir(antesDasCobrancas.current) }} sair={sairDoDado} />
   // cartão mãe Time em Campo (dono 07/12): tela cheia dos formulários das equipes
   else if (rota === 'campo' && (veTudo || veDados)) tela = <TimeEmCampoTela key={arg ?? ''} todas={(ehGabinetePrefeito(eu.tipo) || doGabinete || Boolean(modoPrefeitura)) && areaDoOrgao(nomeOrg) == null} form={arg} ir={ir} nomes={Object.fromEntries(secs.map((x) => [x.org, x.nome]))} />
@@ -515,6 +518,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           {!temCheiaPropria && <button className="btn quieto btn-cheia" onClick={telaCheia.alternar} title="Tela cheia" aria-label="Tela cheia"><Icone n="tela-cheia" t={18} /></button>}
           <BotaoAtualizar className="btn quieto" />
           <button className="btn quieto menu-btn" data-visita="menu" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}><Icone n="menu" t={20} />{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
+          <Ajuda chave="g6-topo" />
         </div>
       </header>}
         {menuAberto && (!dadoNaTelaToda || inicioNaTelaToda) && (() => { const noCelular = dispositivoAgora() === 'celular'; return (
@@ -525,11 +529,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {!noCelular && <EscolherEstilo depois={() => setMenuAberto(false)} />}
               {/* dono 27/12 11h01: Demandas e Chat saem do menu (painel e Timi abrem). 11h19: "reuniões deve ter" */}
               {!noCelularAgora && <a href="#reunioes" className="menu-item"><Icone n="reunioes" t={20} />Reuniões{reunioesPend > 0 && <span className="menu-conta">{reunioesPend}</span>}</a>}
-              {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
+              {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas<Ajuda chave="g6-menu-alertas" /></button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
-              {!espelho && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app</button>}
-              <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}><Icone n="suporte" t={20} />Suporte</button>
-              {!eu.dono && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte</button>}
+              {!espelho && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app<Ajuda chave="g6-menu-conhecer" /></button>}
+              <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}><Icone n="suporte" t={20} />Suporte<Ajuda chave="g6-menu-suporte" /></button>
+              {!eu.dono && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte<Ajuda chave="g6-menu-mostrar" /></button>}
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)<Ajuda chave="secretarias" /></a>}
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
@@ -545,7 +549,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {!noCelular && veAntessala && <a href="#antessala" className="menu-item"><Icone n="tv" t={20} />Antessala do(a) {cargoChefe()}<Ajuda chave="antessala" /></a>}
               {enviaAvisos && <a href="#avisos" className="menu-item"><Icone n="avisos" t={20} />Avisos<Ajuda chave="avisos" /></a>}
               {/* dono 21/12: a Lixeira saiu da barra do painel para ganhar espaço na tela; fica aqui no menu */}
-              {(rota === 'painel' || rota === 'painel2') && qtdLixeira !== null && <button className="menu-item" onClick={() => { setMenuAberto(false); abrirLixeiraPainel() }}><Icone n="lixeira" t={20} />Lixeira do painel{qtdLixeira > 0 && <span className="menu-conta">{qtdLixeira}</span>}</button>}
+              {(rota === 'painel' || rota === 'painel2') && qtdLixeira !== null && <button className="menu-item" onClick={() => { setMenuAberto(false); abrirLixeiraPainel() }}><Icone n="lixeira" t={20} />Lixeira do painel{qtdLixeira > 0 && <span className="menu-conta">{qtdLixeira}</span>}<Ajuda chave="g6-menu-lixeira" /></button>}
               <a href="#ajustes" className="menu-item"><Icone n="config" t={20} />Configurações<Ajuda chave="ajustes" /></a>
               <a href="#termo" className="menu-item"><Icone n="escudo" t={20} />Termo de uso e privacidade</a>
               {/* B3-07 (dono 07/12, Modelo A): o celular é só para agir; dados, ADM e antessala ficam no computador */}

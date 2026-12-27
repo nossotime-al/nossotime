@@ -8,6 +8,7 @@ import { esperaResposta, faltaNaFicha, faltaResponsavel, type Campo, type Ficha 
 import type { AcaoTimi } from '../../lib/dados'
 import { EscolherArquivos, EscolherPessoas } from '../../ui'
 import { doCampo, quando, type Item, type Reuniao } from '../../lib/modelo'
+import { rotaItem } from '../../lib/foraDoPlano'
 import { ORG } from '../../lib/firebase'
 import { conceitosDe, GESTAO, type Conceito } from '../../lib/primeiroUso'
 import type { QuadroTimi } from '../../lib/agente/dados'
@@ -24,6 +25,18 @@ export const RostoTimi = ({ avisos }: { avisos: Notificacao[] }) => <RostoVivo g
 
 const ICONE: Record<string, string> = { Comando: 'enviar', Tarefa: 'enviar', Monitoramento: 'grafico', Obra: 'obra', 'Reunião': 'reunioes', Lembrete: 'relogio', [GESTAO.nome]: 'alvo' }
 
+/** A caixa que rola esta conversa: a conversa do lado na tela grande ou a própria janela no celular. */
+export function caixaQueRola(el: HTMLElement): HTMLElement {
+  const lado = el.closest<HTMLElement>('.timi-lado'); if (lado) return lado
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p }
+  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement
+}
+/** Até o fim de verdade: a última fala inteira e o campo de escrever logo depois dela, em qualquer tamanho de tela. */
+export function paraOFim(el: HTMLElement | null, suave: boolean) {
+  if (!el) return
+  const c = caixaQueRola(el), vai = () => c.scrollTo({ top: c.scrollHeight, behavior: suave ? 'smooth' : 'auto' })
+  vai(); requestAnimationFrame(() => { if (!suave) vai() })
+}
 const comoFica = (c: Campo, v: string, arquivos: File[] = []) => (c.tipo === 'anexo' ? (arquivos.length ? (arquivos.length === 1 ? arquivos[0].name : `${arquivos.length} arquivos`) : '') : c.tipo === 'data' ? (doCampo(v) ? quando(doCampo(v)) : '') : c.tipo === 'dia' ? v.split('-').reverse().join('/') : c.opcoes ? c.opcoes.find(([o]) => o === v)?.[1] ?? '' : c.pessoas ? c.pessoas.filter((p) => v.split(',').includes(p.id)).map((p) => p.nome).join(', ') : v)
 /** O formulário na conversa (dono 26/12 23h26: "fazer um formulário antes"): o Timi preenche, a pessoa toca na linha que quer mudar e só o botão faz. */
 function FichaTimi({ escrito, ficha, confirmar, desistir, ocupado, online, treino, arquivos = [], mudarArquivos }: { /** os anexos da conversa: o campo Anexo usa os mesmos */ arquivos?: File[]; mudarArquivos?: (f: File[]) => void; /** como o formulário está agora, para a conversa poder mexer nele */ escrito: MutableRefObject<Record<string, string>>; ficha: Ficha; confirmar: (v: Record<string, string>) => void; desistir: () => void; ocupado: boolean; online: Set<string>; treino: boolean }) {
@@ -37,7 +50,7 @@ function FichaTimi({ escrito, ficha, confirmar, desistir, ocupado, online, trein
       <div className="tm-ficha">{ficha.campos.filter((c) => !c.dasMarcadas || marcadas.length > 1).map((c) => {
         const val = v[c.k] ?? '', opcoes: [string, string][] = c.dasMarcadas ? (c.pessoas ?? []).filter((p) => marcadas.includes(p.id)).map((p) => [p.id, p.nome]) : c.opcoes ?? []
         return <div key={c.k} className={aberto === c.k ? 'on' : ''}>
-          <button type="button" aria-expanded={aberto === c.k} onClick={() => setAberto(aberto === c.k ? '' : c.k)}><span>{c.nome}</span><b className={c.tipo === 'longo' ? 'longo' : ''}>{comoFica(c, val, arquivos) || (c.opcional && !c.dasMarcadas ? 'Sem' : 'Falta')}</b></button>
+          <button type="button" aria-expanded={aberto === c.k} onClick={() => setAberto(aberto === c.k ? '' : c.k)}><span>{c.nome}</span><b className={c.tipo === 'longo' ? (val.includes('\n') ? 'longo linhas' : 'longo') : ''}>{comoFica(c, val, arquivos) || (c.opcional && !c.dasMarcadas ? 'Sem' : 'Falta')}</b></button>
           {aberto === c.k && (c.tipo === 'anexo' ? (mudarArquivos ? <EscolherArquivos arquivos={arquivos} mudar={mudarArquivos} /> : null) : c.tipo === 'longo' ? <textarea rows={3} value={val} maxLength={1500} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
             : c.tipo === 'data' || c.tipo === 'dia' ? <input type={c.tipo === 'data' ? 'datetime-local' : 'date'} value={val} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
               : c.tipo === 'escolha' ? <select value={c.dasMarcadas && !marcadas.includes(val) ? '' : val} aria-label={c.nome} onChange={(e) => { muda(c.k, e.target.value); setAberto('') }}>{c.dasMarcadas && !marcadas.includes(val) && <option value="">Escolha quem fecha…</option>}{opcoes.map(([o, n]) => <option key={o} value={o}>{n}</option>)}</select>
@@ -90,7 +103,18 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
   useEffect(() => { if (abrindo) return; if (conhecido.current !== undefined && ultimoId !== conhecido.current && !((sabe || sobre) && falas[n - 1]?.aviso)) { setCasa(false); setSobre(null); setSabe(false) } conhecido.current = ultimoId ?? '' }, [ultimoId, abrindo])
   useEffect(() => { if (explica) { setCasa(true); setSobre(null); setSabe(true) } }, [explica])
   // ao abrir, já no fim; depois, a cada fala nova. Buscar as antigas não tira a pessoa do lugar
-  useEffect(() => { if (n && !noInicio) { fim.current?.scrollIntoView({ block: 'end', behavior: abriu.current ? 'smooth' : 'auto' }); abriu.current = true } }, [ultimoId, pensa, noInicio])
+  // dono 27/12 16h35 ("na tela grande a conversa do Timi tá abrindo cortada"): rola a caixa que rola de verdade (a janela no celular, a conversa do lado
+  // na tela grande) até o fim de tudo, com o campo de escrever, e não só até a última fala. E, enquanto a pessoa está no fim, o que cresce depois
+  // (histórico, botão, formulário, foto) não fica embaixo do campo: ela continua no fim
+  const noFim = useRef(true)
+  useEffect(() => { if (n && !noInicio) { paraOFim(fim.current, abriu.current); noFim.current = true; abriu.current = true } }, [ultimoId, pensa, noInicio])
+  useEffect(() => {
+    const el = lista.current, caixa = el && caixaQueRola(el); if (!el || !caixa) return
+    const alvo = caixa === document.scrollingElement ? window : caixa, olha = () => { noFim.current = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 90 }
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (noFim.current) paraOFim(el, false) }) : null
+    ro?.observe(el); alvo.addEventListener('scroll', olha, { passive: true })
+    return () => { ro?.disconnect(); alvo.removeEventListener('scroll', olha) }
+  }, [noInicio])
   const irAo = (id?: string) => lista.current?.querySelector(`[data-fala="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   const oDia = (em?: number) => { if (!em) return ''; const d = (x: number) => new Date(x).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }), h = Date.now(); return d(em) === d(h) ? 'Hoje' : d(em) === d(h - 864e5) ? 'Ontem' : d(em) }
   const lendo = Boolean(sabe || sobre) && !grava && !treino, ultima = n - 1, [gesto, setGesto] = useGesto({ grava, pensa, texto, ultima: falas[ultima], abrindo })
@@ -112,7 +136,7 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
           {falas.map((f, k) => {
             const achados = (f.itens ?? []).flatMap((id) => {
               const i = itens.find((x) => x.id === id), r = i ? undefined : reunioes.find((x) => x.id === id)
-              if (i) { const t = tempoDoItem(i); return [{ id, titulo: i.titulo, lado: t.grande, cor: t.cor as string, abre: i.org && i.org !== ORG ? `#fora/${i.org}/${id}` : `#item/${id}` }] }
+              if (i) { const t = tempoDoItem(i); return [{ id, titulo: i.titulo, lado: t.grande, cor: t.cor as string, abre: rotaItem(i.org === ORG ? { id } : i) }] }
               return r ? [{ id, titulo: r.assunto, lado: quando(r.quando).replace(/\/\d{4}, /, ' às ').replace(/\/\d{2}, /, ' às '), cor: 'azul', abre: `#reuniao/${id}` }] : []
             }), vejo = todos === k ? achados : achados.slice(0, 4)
             return <Fragment key={f.id ?? k}>{oDia(f.em) !== oDia(falas[k - 1]?.em) && <small className="tm-dia">{oDia(f.em)}</small>}<div data-fala={f.id} className={'tm-f ' + f.de}>

@@ -1,7 +1,7 @@
 /*
  * Proteção das telas (dono 15/12, Modelo "Proteção completa no site"):
  *  - SEM marca d'água nas telas (dono 21/12: "tire a marca d'água... de todos os perfis"); PDF e folha do relatório seguem com quem gerou;
- *  - tela branca quando sai do app / tenta print (src/lib/protecaoTela.ts);
+ *  - tela branca quando sai do app (só no computador, dono 27/12) / tenta print (src/lib/protecaoTela.ts);
  *  - ao tentar print: "É para mostrar ao suporte?". Sim: o app tira a foto e manda SÓ ao suporte; a pessoa fica sem a imagem.
  *  - menu "Mostrar ao suporte" dispara o mesmo envio (evento nt-mostrar-suporte).
  * O dono (Time ADM) não tem nada disso: pode tirar print para corrigir falhas. Trava: scripts/travas.mjs.

@@ -54,7 +54,7 @@ export async function alertar(titulo: string, corpo: string, urgente = false, ur
   if (!ativos()) return
   try {
     const reg = await navigator.serviceWorker.ready
-    await reg.showNotification(titulo, { body: corpo, icon: './icones/icone-192.png', badge: './icones/icone-192.png', tag: titulo + corpo, data: { url }, requireInteraction: false } as NotificationOptions)
+    await reg.showNotification(titulo, { body: corpo, icon: './icones/icone-192.png', badge: './icones/aviso-badge.png', tag: titulo + corpo, data: { url }, requireInteraction: false } as NotificationOptions)
   } catch { /* segue sem alerta do sistema */ }
 }
 

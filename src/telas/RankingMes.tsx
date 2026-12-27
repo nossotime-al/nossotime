@@ -4,6 +4,7 @@ import { entregarArquivo } from '../lib/entregarArquivo'
 import { onValue, ref } from 'firebase/database'
 import { db, INST } from '../lib/firebase'
 import { Titulo } from '../ui'
+import { Ajuda } from './Ajuda'
 import { faixa, ranquear, type Faixa } from '../lib/indice'
 import type { Membro } from '../lib/modelo'
 
@@ -38,7 +39,7 @@ export function RankingMes({ eu, periodo }: { eu: Membro; periodo: string }) {
       <Titulo sobre={eu.nome} titulo="Ranking do mês" />
       <div className="rm-per">{periodo} · Secretarias</div>
       {/* dono 15/12: PDF de verdade com quem gerou nas bordas (a impressão do aparelho fica bloqueada) */}
-      <button className="btn-sec no-print rm-pdf" data-html2canvas-ignore="true" disabled={gerando} onClick={() => void gerarPdf()}>{gerando ? 'Gerando…' : 'Gerar PDF'}</button>
+      <button className="btn-sec no-print rm-pdf" data-html2canvas-ignore="true" disabled={gerando} onClick={() => void gerarPdf()}>{gerando ? 'Gerando…' : 'Gerar PDF'}<Ajuda chave="relatorio" /></button>
       {linhas.length === 0 && <div className="cartao"><p>Ainda não há fechamento deste mês.</p></div>}
       <div className="rm-lista">
       {linhas.map((l, i) => {

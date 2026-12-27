@@ -75,6 +75,10 @@ const marcavel = (uid) => `(!${topoAlvo(uid)} && (${alvoM(uid)}.child('tipo').va
 // B2-11 a B2-14: quem pode COMEÇAR conversa (conversa já começada continua). O outro do par sai do nome do par.
 // dono 25/12: o topo também escolhe a equipe do próprio Gabinete (menos o Prefeito/Governador e os Vices); a pessoa precisa ser desta pasta
 const doMeuGabinete = (uid) => `(${topoEu} && ${alvoM(uid)}.child('ativo').val() === true && !${chefeTopoAlvo(uid)})`
+// dono 27/12 17h14: o Governador e o Prefeito marcam qualquer pessoa, também o Vice; o Secretário, qualquer pessoa da secretaria dele
+const souPrefeito = `(${logado} && ((${temGabOrg} && ${MG}.child('ativo').val() === true && ${MG}.child('tipo').val() === 'prefeito') || (${ativo} && ${tipoEu} === 'prefeito')))`
+const viceMarcado = (uid) => `(${souPrefeito} && ${alvoM(uid)}.child('ativo').val() === true && ${alvoM(uid)}.child('tipo').val() === 'vice_prefeito')`
+const daMinhaPasta = (uid) => `(${ativo} && ${tipoEu} === 'secretario' && ${alvoM(uid)}.child('ativo').val() === true && !${topoAlvo(uid)})`
 const outroPar = "$par.replace(auth.uid + '_', '').replace('_' + auth.uid, '')"
 const chefeTopoAlvo = (uid) => `(${alvoM(uid)}.child('tipo').val() === 'prefeito' || ${alvoM(uid)}.child('tipo').val() === 'vice_prefeito' || (${alvoM(uid)}.child('prefeito').val() === true && ${alvoM(uid)}.child('tipo').val() === 'secretario') || (${temGabOrg} && ${gabM(uid)}.child('ativo').val() === true && (${gabM(uid)}.child('tipo').val() === 'prefeito' || ${gabM(uid)}.child('tipo').val() === 'vice_prefeito')))`
 const chefeTopoEu = `((${logado} && ${temGabOrg} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito')) || (${logado} && (${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || (${eu}.child('prefeito').val() === true && ${tipoEu} === 'secretario'))))`
@@ -83,6 +87,15 @@ const fazAta = `(${ativo} && ${B}.child('reunioes').child($id).child('ata_de').c
 const chefeConclui = `(${secretario} || ${chefeTopoEu})`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
+// dono 27/12 17h09 ("tentei colocar mais de uma pessoa como responsável e não foi"): no projeto da Central o topo junta pessoas de
+// secretarias diferentes. A de outra pasta entra com participantes/{uid}/org = a secretaria dela, e só vale enquanto está ativa lá.
+const casaP = (p) => `${p}.child('participantes').child(auth.uid).child('org')`
+const deOutraCasa = (p) => `(${logado} && ${idOk(casaP(p))} && ${membroDe(`${casaP(p)}.val()`)}.child('ativo').val() === true)`
+// o projeto de um aviso (item_org = a pasta onde ele mora; os dois ids já conferidos)
+const ITEM_AV = "root.child('instituicoes').child($inst).child('orgaos').child(newData.child('item_org').val()).child('itens').child(newData.child('item').val())"
+const estaNo = (p, uid) => `(${p}.child('criador').val() === ${uid} || ${p}.child('participantes').child(${uid}).exists())`
+const alvoFora = (uid) => membroDe("newData.child('org').val()", uid)
+const chamaDeFora = (uid) => `((${topoEu} || ${dono}) && ${idOk("newData.child('org')")} && ${alvoFora(uid)}.child('ativo').val() === true && ((${alvoFora(uid)}.child('tipo').val() !== 'prefeito' && ${alvoFora(uid)}.child('tipo').val() !== 'vice_prefeito' && !${chefeTopoAlvo(uid)}) || (${souPrefeito} && ${alvoFora(uid)}.child('tipo').val() === 'vice_prefeito')))`
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
 // dono 27/12 19h06: no "Entrar como" (marca espelho na entrada) o chat e a conversa com o Timi da pessoa ficam fechados
 const foraDoEspelho = 'auth.token.espelho == null'
@@ -103,6 +116,8 @@ const queimar = e(logado, `data.parent().exists()`, `data.parent().child('usado'
   `data.parent().child('expira_em').val() > now`, `newData.parent().parent().parent().child('membros').child(auth.uid).child('convite').val() === $hash`)
 
 // item (Comando / Chamado / Monitoramento / Obra) depois da gravação, visto a partir de caixa/$uid/$id
+// dono 27/12: comando em etapas. Quem escreve etapa de um comando (simples): quem mandou, o chefe, o topo ou o ADM; ou cartão que ainda não existe
+const decideEtapas = ou(`${B}.child('itens').child($id).child('formato').val() !== 'simples'`, `${B}.child('itens').child($id).child('criador').val() === auth.uid`, veTudo, adm, doGabinete)
 const itemNovo = "newData.parent().parent().parent().child('itens').child($id)"
 const naoVazio = (x) => `${x}.isString() && ${x}.val().length > 0`
 
@@ -125,6 +140,12 @@ const nossoTime = {
     },
     // B2-13: comandos que o topo mandou direto para outras secretarias (para o "Meus comandos" de quem mandou)
     comandos_enviados: { $uid: { '.read': ou(`auth.uid === $uid`, veTelaDe('$uid')), $id: { '.write': e(`auth.uid === $uid`, doGabinete) } } },
+    // dono 27/12: projetos de outra secretaria em que a pessoa é responsável (instituicoes/{inst}/projetos_fora/{uid}/{item} = { org }).
+    // Quem é do topo põe e tira; a própria pessoa só tira o que não abre mais
+    projetos_fora: { $uid: { '.read': `auth.uid === $uid`, $id: {
+      '.write': ou(doGabinete, dono, e(`auth.uid === $uid`, '!newData.exists()')),
+      '.validate': e("newData.child('org').isString()", "newData.child('em').isNumber()"), $outro: { '.validate': `$outro === 'org' || $outro === 'em'` },
+    } } },
     // B2-15 (dono, 06/12): o Time ADM concede a alguém ver a tela de um chefe (só para olhar). Só o Time ADM grava.
     acesso_telas: { $uid: { '.read': ou(`auth.uid === $uid`, dono), '.write': dono } },
     // o mesmo, pelo lado do chefe: ele vê quem tem acesso à tela dele
@@ -293,8 +314,10 @@ const nossoTime = {
           '.read': ou(veTudo, gabInst, dono, e(`query.orderByChild === 'criador'`, veTelaDe("query.equalTo + ''"))),
           '.indexOn': ['criado_em', 'criador', 'ultima_cobranca', 'repetir/proxima', 'arquivado/em'],
           $id: {
-            '.read': ou(e(ativo, ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`)), veTelaDe("data.child('criador').val() + ''")),
+            '.read': ou(e(ativo, ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`)), veTelaDe("data.child('criador').val() + ''"), deOutraCasa('data')),
             '.write': ou(
+              // responsável de outra secretaria: trabalha no projeto, não cria nem apaga
+              e(deOutraCasa('data'), 'data.exists()', 'newData.exists()'),
               // criar: núcleo cria Comando; setor cria Chamado
               e(ativo, '!data.exists()', `newData.child('criador').val() === auth.uid`, ou(nucleo, `newData.child('tipo').val() === 'chamado'`)),
               // B2-13 (dono, 06/12): Prefeito/Governador, Vices e Gabinete deles criam o comando direto na secretaria de quem recebe
@@ -313,6 +336,11 @@ const nossoTime = {
             '.validate': e(`newData.hasChildren(['titulo', 'tipo', 'nivel', 'formato', 'criador', 'prazo', 'status'])`,
               // sugestão 6: o pedido de mais prazo só sai por quem pediu (retirar) ou por quem decide
               ou(`!data.child('pedido_prazo').exists()`, `newData.child('pedido_prazo').exists()`, `data.child('pedido_prazo').child('uid').val() === auth.uid`,
+                `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
+              // dono 27/12: o pedido de etapas também só sai por quem pediu ou por quem decide; as etapas aprovadas, só por quem decide
+              ou(`!data.child('pedido_etapas').exists()`, `newData.child('pedido_etapas').exists()`, `data.child('pedido_etapas').child('uid').val() === auth.uid`,
+                `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
+              ou(`data.child('formato').val() !== 'simples'`, `!data.child('etapas').exists()`, `newData.child('etapas').exists()`,
                 `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete)),
             tipo: { '.validate': `newData.val() === 'comando' || newData.val() === 'chamado'` },
             nivel: { '.validate': `newData.val() === 'normal' || newData.val() === 'media' || newData.val() === 'urgente'` },
@@ -338,7 +366,9 @@ const nossoTime = {
             // B2-09/B2-10 (dono, 06/12): ninguém marca o topo (Prefeito/Governador, Vices e Gabinete deles), nem sabendo o
             // e-mail; o Secretário só é marcado pelo topo. Quem já estava no item continua; a pessoa pode se pôr sozinha.
             participantes: {
-              $uid: { '.validate': ou('data.exists()', '$uid === auth.uid', dono, marcavel('$uid'), doMeuGabinete('$uid')),
+              $uid: { '.validate': ou('data.exists()', '$uid === auth.uid', dono, marcavel('$uid'), doMeuGabinete('$uid'), viceMarcado('$uid'), daMinhaPasta('$uid'), chamaDeFora('$uid')),
+                // a secretaria de quem é de fora só o topo grava, e só com a pessoa ativa lá; ninguém muda a própria
+                org: { '.validate': ou('newData.val() === data.val()', chamaDeFora('$uid').replaceAll("newData.child('org')", 'newData')) },
                 // B2-27: o % da parte só é informado pela própria pessoa
                 parte_pct: { '.validate': e('newData.isNumber()', 'newData.val() >= 0', 'newData.val() <= 100', ou('$uid === auth.uid', 'newData.val() === data.val()')) } },
             },
@@ -347,7 +377,7 @@ const nossoTime = {
               // sugestão 5 (14/12): com etapas, a % é das etapas com prova e quem conclui uma etapa grava a % junto
               `newData.parent().child('etapas').child('cartoes').exists()`, `newData.parent().child('responsaveis').child(auth.uid).exists()`, `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete) },
             // obra: responsável nomeado obrigatório (e nunca alguém do topo escolhido por outra pessoa)
-            responsavel: { '.validate': e('newData.isString()', ou('newData.val() === data.val()', 'newData.val() === auth.uid', dono, marcavel('newData.val()'), doMeuGabinete('newData.val()')),
+            responsavel: { '.validate': e('newData.isString()', ou('newData.val() === data.val()', 'newData.val() === auth.uid', dono, marcavel('newData.val()'), doMeuGabinete('newData.val()'), viceMarcado('newData.val()'), daMinhaPasta('newData.val()'), e(ou(topoEu, dono), `newData.parent().child('participantes').child(newData.val()).child('org').isString()`)),
               // dono 25/12: no projeto da Central o responsável é sempre outra pessoa, nunca quem criou (o que já estava assim continua até trocar)
               ou('newData.val() === data.val()', `!newData.parent().child('plano').child('pid').exists()`, `newData.val() !== newData.parent().child('criador').val()`)) },
             // dono 25/12: vários responsáveis no projeto da Central, e nenhum deles é quem criou
@@ -370,6 +400,25 @@ const nossoTime = {
               de: { '.validate': 'newData.isNumber()' }, para: { '.validate': 'newData.isNumber()' }, motivo: { '.validate': 'newData.isString()' },
               $outro: { '.validate': false },
             },
+            // dono 27/12: quem recebeu o comando pede para fazer em etapas, em nome próprio; quem mandou (ou o chefe) aprova ou nega
+            pedido_etapas: {
+              '.validate': e(`newData.hasChildren(['uid', 'nome', 'em', 'etapas'])`,
+                ou(e('!data.exists()', `newData.child('uid').val() === auth.uid`, `newData.parent().child('participantes').child(auth.uid).exists()`,
+                  `newData.parent().child('participantes').child(auth.uid).child('papel').val() !== 'acompanha'`),
+                  e(`newData.child('uid').val() === data.child('uid').val()`, `data.child('uid').val() === auth.uid`), adm),
+                `newData.parent().child('formato').val() === 'simples'`, `newData.child('etapas').hasChildren(['e1', 'e2'])`),
+              uid: { '.validate': 'newData.isString()' }, nome: { '.validate': 'newData.isString()' }, em: { '.validate': 'newData.isNumber()' },
+              etapas: {
+                $e: {
+                  '.validate': `$e.matches(/^e([1-9]|1[0-2])$/) && newData.hasChildren(['texto', 'ordem'])`,
+                  texto: { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= 200` },
+                  ordem: { '.validate': 'newData.isNumber()' },
+                  prazo: { '.validate': 'newData.isNumber() && newData.val() <= newData.parent().parent().parent().parent().child(\'prazo\').val()' },
+                  $outro: { '.validate': false },
+                },
+              },
+              $outro: { '.validate': false },
+            },
             // sugestão 5 (dono 14/12): etapas do monitoramento. A IA (servidor) monta; uma etapa só se conclui com prova:
             // texto de pelo menos 8 letras ou uma foto, gravada por quem concluiu (restaurar da lixeira mantém quem foi)
             etapas: {
@@ -381,9 +430,11 @@ const nossoTime = {
                   ordem: { '.validate': 'newData.isNumber()' },
                   etapas: {
                     $e: {
-                      '.validate': `newData.hasChildren(['texto', 'ordem'])`,
-                      texto: { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= 200` },
+                      // dono 27/12: no comando (simples), etapa nova ou mudada só por quem mandou, o chefe ou o ADM; quem recebeu pede
+                      '.validate': e(`newData.hasChildren(['texto', 'ordem'])`, ou('data.exists()', decideEtapas)),
+                      texto: { '.validate': e(`newData.isString() && newData.val().length > 0 && newData.val().length <= 200`, ou('newData.val() === data.val()', decideEtapas)) },
                       ordem: { '.validate': 'newData.isNumber()' },
+                      prazo: { '.validate': e('newData.isNumber()', ou('newData.val() === data.val()', decideEtapas)) },
                       feito: {
                         '.validate': e(`newData.hasChildren(['uid', 'nome', 'em', 'prova'])`, 'newData.child(\'em\').isNumber()',
                           ou(`newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`, `!${B}.child('itens').child($id).exists()`),
@@ -565,16 +616,21 @@ const nossoTime = {
             // dono 27/12: quem está na sala de vídeo agora. Cada um só grava a si mesmo e some ao sair (onDisconnect)
             na_sala: { $uid: { '.write': e(`auth.uid === $uid`, ou(e(ativo, ou(nucleo, `${B}.child('reunioes').child($id).child('criador').val() === auth.uid`, `${B}.child('reunioes').child($id).child('ata_de').child('id').val() === auth.uid`, `${B}.child('reunioes').child($id).child('participantes').child(auth.uid).child('status').val() !== null && ${B}.child('reunioes').child($id).child('participantes').child(auth.uid).child('status').val() !== 'pedido'`)), gabInst), ou('!newData.exists()', `${B}.child('reunioes').child($id).child('status').exists()`)), $ap: { '.validate': `newData.hasChildren(['nome', 'em']) && newData.child('nome').isString() && newData.child('nome').val().length <= 80 && newData.child('em').isNumber() && (!newData.child('de').exists() || (newData.child('de').isString() && newData.child('de').val().length <= 80))` } } },
             ata: { '.write': fazAta }, anexos: { '.write': fazAta },
-            ata_de: { '.validate': e(`newData.hasChildren(['id', 'nome'])`, ou(`newData.child('id').val() === data.child('id').val()`, `${B}.child('membros').child(newData.child('id').val() + '').child('ativo').val() === true`)) },
+            // dono 27/12: quem faz a ata também preenche a pauta, pode passar a missão para outra pessoa ativa ou pedir substituição
+            assuntos: { '.write': fazAta, $i: { '.validate': ['t:300', 'ponto:600', 'quem:120', 'item:128'].map((x) => x.split(':')).map(([k, n]) => `(!newData.child('${k}').exists() || (newData.child('${k}').isString() && newData.child('${k}').val().length <= ${n}))`).join(' && ') } },
+            ata_troca: { '.write': e(fazAta, ou('!newData.exists()', `newData.child('id').val() === auth.uid`)), '.validate': `newData.hasChildren(['id', 'nome', 'em']) && (!newData.child('motivo').exists() || (newData.child('motivo').isString() && newData.child('motivo').val().length <= 300))` },
+            ata_de: { '.write': e(fazAta, 'newData.exists()'), '.validate': e(`newData.hasChildren(['id', 'nome'])`, ou(`newData.child('id').val() === data.child('id').val()`, `${B}.child('membros').child(newData.child('id').val() + '').child('ativo').val() === true`)) },
             status: { '.write': e(fazAta, `newData.val() === 'encerrada'`), '.validate': `newData.val() !== 'encerrada' || (${naoVazio("newData.parent().child('ata').child('texto')")})` },
             participantes: {
               $uid: {
                 // cada um responde por si: pedir para participar, Ciente, Aceitar ou Recusar (com justificativa)
-                '.write': e(ativo, `auth.uid === $uid`, ou(
+                '.write': ou(e(ativo, `auth.uid === $uid`, ou(
                   `data.exists() && newData.child('status').val() !== 'convidado'`,
                   `!data.exists() && newData.child('status').val() === 'pedido'`,
                   `!data.exists() && newData.child('status').val() === 'participando' && ${secretario}`,
                 )),
+                // dono 27/12: ao passar a ata, a outra pessoa já entra na reunião (só ela, e só nessa hora)
+                e(fazAta, `$uid !== auth.uid && newData.child('status').val() === 'participando' && newData.parent().parent().child('ata_de').child('id').val() === $uid`)),
                 '.validate': e(`newData.child('status').isString()`, `newData.child('status').val() !== 'recusado' || (${naoVazio("newData.child('justificativa')")})`),
               },
             },
@@ -673,6 +729,8 @@ const nossoTime = {
             '.read': `auth.uid === $uid`,
             '.write': `auth.uid === $uid`,
             $k: { '.write': ou(`auth.uid === $uid`, e(ativo, '!data.exists()'), e(doGabinete, '!data.exists()'),
+              // dono 27/12: projeto com pessoas de secretarias diferentes: quem está nele avisa quem está nele
+              e('!data.exists()', logado, idOk("newData.child('item')"), idOk("newData.child('item_org')"), estaNo(ITEM_AV, 'auth.uid'), estaNo(ITEM_AV, '$uid'), ou(`${membroDe("newData.child('item_org').val()")}.child('ativo').val() === true`, deOutraCasa(ITEM_AV))),
               // aviso de um pedido entre secretarias (marcar, cobrar, fechar), para quem está marcado nele, vindo do núcleo da outra secretaria do pedido
               e('!data.exists()', idOk("newData.child('pedido')"), idOk("newData.child('pedido_org')"), `${PA}.child('marcados').child($uid).exists()`,
                 ou(`newData.child('pedido_org').val() === $org`, `${PA}.child('de_org').val() === $org`),
@@ -904,6 +962,13 @@ const instituicoesExtensoes = {
     consumo_ia: { '.read': dono, '.write': dono },
     // Central de conexões (dono 22/12): dados que outro sistema mandou pela chave guardada no Time ADM. Só o servidor grava.
     conexoes: { '.read': ou(gabInst, dono), '.write': false },
+    // Dono 27/12: o quadro do dado recebido, na página escolhida no Time ADM, já sem dado pessoal. Cada secretaria lê só o que foi
+    // marcado para ela (os chefes e o gabinete dela, não o Servidor); o Gabinete do Prefeito ou Governador lê todos.
+    dados_recebidos: {
+      '.read': ou(gabInst, dono),
+      '.write': false,
+      $org: { '.read': e(logado, `${membroDe('$org')}.child('ativo').val() === true`, `${membroDe('$org')}.child('tipo').val() !== 'setor'`) },
+    },
     // B3-20: análises da IA dos Dados públicos (só o servidor grava). Tudo junto ("todas") só o Gabinete/dono lê;
     // a análise de uma área (educacao, saude...) qualquer membro logado lê (os chefes daquela secretaria).
     analises_ia: {

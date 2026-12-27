@@ -16,6 +16,7 @@ import { useAgora, useBanco, useDosOrgaos, useIndicador, useMesAtras, type ItemO
 import { PerguntarIA } from './ia'
 import { Inteiro, Toca, useAbre, type LinhaAberta } from './Abrir'
 import { LINHAS_NO_CARTAO, nomeCalmo, nomeNoCartao, semAcento, useCartaoLimpo } from '../../lib/cartaoLimpo'
+import { Ajuda } from '../Ajuda'
 
 /*
  * B3-10: os 54 cartões do banco do painel. Cada cartão devolve a frente, o verso (detalhe) e, quando tem,
@@ -489,7 +490,7 @@ function BomDia(): Saida {
   const hr = new Date().getHours()
   const sauda = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite'
   const cargo = eu.tipo === 'secretario' ? 'Secretário(a)' : eu.tipo === 'vice_prefeito' ? `Vice-${chefeMaior().toLowerCase()}(a)` : eu.tipo === 'prefeito' ? cargoChefe() : tituloChefe(eu)
-  return { corpo: <><Frase>{sauda}, {cargo}. Hoje {vencem === 1 ? 'vence 1 comando' : `vencem ${vencem} comandos`}, {atr === 1 ? 'há 1 atrasado' : `há ${atr} atrasados`} e ontem a equipe entregou {ontem}.{doencas ? ` ${doencas === 1 ? 'Uma doença está' : `${doencas} doenças estão`} acima da média.` : ''}</Frase>{atr > 0 && <button type="button" className="bk-link" onClick={() => ir('#caixa/abertos')}>Ver os atrasados</button>}</>, mais: <Nums l={[{ v: vencem, r: 'vencem hoje', c: 'ouro', l: linhasDe(lv, ir) }, { v: atr, r: 'atrasados', c: 'verm', l: linhasDe(la, ir) }, { v: ontem, r: 'entregues ontem', c: 'verde', l: linhasDe(lo, ir) }]} />, alerta: atr > 0 }
+  return { corpo: <><Frase>{sauda}, {cargo}. Hoje {vencem === 1 ? 'vence 1 comando' : `vencem ${vencem} comandos`}, {atr === 1 ? 'há 1 atrasado' : `há ${atr} atrasados`} e ontem a equipe entregou {ontem}.{doencas ? ` ${doencas === 1 ? 'Uma doença está' : `${doencas} doenças estão`} acima da média.` : ''}</Frase>{atr > 0 && <button type="button" className="bk-link" onClick={() => ir('#caixa/abertos')}>Ver os atrasados<Ajuda chave="g1-ver-atrasados" /></button>}</>, mais: <Nums l={[{ v: vencem, r: 'vencem hoje', c: 'ouro', l: linhasDe(lv, ir) }, { v: atr, r: 'atrasados', c: 'verm', l: linhasDe(la, ir) }, { v: ontem, r: 'entregues ontem', c: 'verde', l: linhasDe(lo, ir) }]} />, alerta: atr > 0 }
 }
 function RankingSec(): Saida {
   const per = mesBanco(useMesAtras() + 1)

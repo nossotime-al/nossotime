@@ -5,6 +5,7 @@
  */
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { diasSemNovidade, SEM_OBJETIVO, situacaoGrupo, situacaoProjeto, type Objetivo } from '../lib/arvore'
 import { chaveLigada, resultadosDoObjetivo, type Resultado, type Unidade, acharUnidade } from '../lib/caminho'
 import { decisoesDeHoje, lerObjetivo, type Estado, type ProjetoG } from '../lib/gestao'
@@ -155,7 +156,7 @@ export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir,
       itens={[...(sem ? [] : [{ k: o.p.id, nome: m.de === 'projetos' || m.de === 'obra' ? 'Feito até hoje' : `${m.curto}, hoje`, valor: m.hoje, detalhe: `${m.alvo}, ${m.quando}`, tom: tomDoEstado(m.e), seta: '' as const, acao: m.de === 'obra' ? 'Mudar a obra' : 'Mudar a meta', lido: caminho({ o, m }) }]), ...o.ps.map((x) => itemDoProjeto(x, false)).sort(piorPrimeiro)]}
       extra={(i) => { const x = o.ps.find((y) => y.i.id === i.k); return x ? <button type="button" className="ini-bt" onClick={() => { setAviso(''); setFazendo([x]) }}>{temQuemCuide(x.i) ? 'Cobrar' : 'Escolher o responsável'}</button> : null }}>
       {aviso && <span role="status">{aviso}</span>}
-      {concluir && <button type="button" onClick={concluir}>Concluir a meta</button>}
+      {concluir && <button type="button" onClick={concluir}>Concluir a meta<Ajuda chave="g8-concluir-meta" /></button>}
       {ds.length > 0 && <button type="button" onClick={() => { setAviso(''); setFazendo(ds.map((d) => d.x)) }}>Fazer andar agora</button>}
       <button type="button" onClick={montar}>{o.ps.length ? 'Mais projetos e reuniões' : 'O que vamos fazer?'}</button>
       {!sem && <button type="button" onClick={abrirObjetivo}>Sobre a meta</button>}
@@ -250,7 +251,7 @@ function PeloObjetivo({ lado, o, m, rs, unidades, extras, ir, abrirLigacao, abri
       <div className="gv-pe">
         <div className="gv-sug" role={aviso || simula ? 'status' : undefined}><b>{tit}</b><small>{diz}{fases > 0 && !simula && <> <button type="button" className="gs-link" onClick={verFases}>Esta é a fase {fases + 1}. Ver a fase {fases}</button></>}</small></div>
         {simula ? <><button type="button" className="gs-sec" onClick={() => ligar(false)}>Desfazer</button><button type="button" className="gs-prim" onClick={() => { agir(ds.map((d) => d.x)); ligar(false) }}>{ds.length === 1 ? 'Fazer agora' : 'Fazer as duas'}</button></>
-          : concluir ? <><button type="button" className="gs-sec" onClick={montar}><Icone n="mais" t={16} />Projeto</button><button type="button" className="gs-prim" onClick={concluir}><Icone n="ok" t={17} />Concluir a meta</button></>
+          : concluir ? <><button type="button" className="gs-sec" onClick={montar}><Icone n="mais" t={16} />Projeto</button><button type="button" className="gs-prim" onClick={concluir}><Icone n="ok" t={17} />Concluir a meta<Ajuda chave="g8-concluir-meta" /></button></>
           : !o.ps.length ? <button type="button" className="gs-prim" onClick={montar}>Montar a gestão</button>
           : <>{!sem && <button type="button" className="gs-sec" onClick={montar}><Icone n="mais" t={16} />Projeto</button>}{daParaSimular ? <button type="button" className="gs-prim" onClick={() => ligar(true)}>Ver o que muda</button> : ds.length > 0 && <button type="button" className="gs-prim" onClick={() => agir(ds.map((d) => d.x))}>{ds.length === 1 ? 'Fazer agora' : 'Fazer as duas'}</button>}</>}
       </div>

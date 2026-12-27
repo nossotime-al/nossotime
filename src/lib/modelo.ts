@@ -1,6 +1,7 @@
 /* Tipos e regras fixas do Nosso Time (Manual v17.2). Tudo determinístico, sem IA. */
 import type { RepetirItem } from './repeticao'
 import { contaEtapas, type Etapas } from './etapas'
+import type { PedidoEtapas } from './pedirEtapas'
 import type { PedidoPrazo } from './maisPrazo'
 
 /*
@@ -48,9 +49,10 @@ export const euTopo = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehT
 /**
  * B2-09/B2-10 (dono, 06/12): ninguém marca nem escolhe como responsável o Prefeito/Governador, os Vices e os Gabinetes
  * deles (eles mandam para todos). Dono 25/12 ("fácil a busca para marcar alguém em tudo"): o próprio topo marca a equipe do seu Gabinete em tudo. O Secretário não tem @ para quem está abaixo dele nem para colegas: só o topo o alcança.
+ * Dono 27/12 17h14: o Governador e o Prefeito marcam QUALQUER pessoa, de qualquer lugar e função (também o Vice); o Secretário, qualquer pessoa da secretaria dele. Mesma conta em scripts/regras.mjs e functions/muse-criar.js.
  */
 export const podeMarcar = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
-  euTopo(eu) ? !ehChefeTopo(alvo) : !ehTopo(alvo) && alvo.tipo !== 'secretario'
+  euTopo(eu) ? !ehChefeTopo(alvo) || (eu.tipo === 'prefeito' && alvo.tipo === 'vice_prefeito') : !ehTopo(alvo) && (alvo.tipo !== 'secretario' || eu.tipo === 'secretario')
 /**
  * Dono 25/12 ("escolha quem vai cuidar do projeto, não tem opção"): na Central, o topo e o dono escolhem qualquer pessoa, inclusive a do
  * próprio Gabinete. Só ficam de fora o Prefeito/Governador e os Vices. Abaixo do topo vale o de sempre (podeMarcar). Mesma conta da regra do banco.
@@ -117,13 +119,16 @@ export type Status = 'aberto' | 'andamento' | 'resolvido' | 'rejeitado' | 'cance
 
 export type Participante = { nome: string; papel: 'destino' | 'apoio' | /** dono 25/12: vê cada passo, recebe os avisos e comenta; não marca etapa nem é cobrado */ 'acompanha'; adicionado_por: string; em: number; via?: 'arroba'; parte_pct?: number; aceito?: boolean; concluiu?: boolean; justificativa?: string
   /** sugestão 7: entrou no lugar de quem estava de férias (o servidor põe sozinho) */
-  substitui?: string; substitui_nome?: string }
+  substitui?: string; substitui_nome?: string
+  /** dono 27/12: a pessoa é de outra secretaria (o projeto mora numa pasta só; ela abre pelo índice projetos_fora) */
+  org?: string }
 export type Anexo = { url: string; nome: string; tipo: string }
 export type Registro = {
   id?: string; uid: string; nome: string; em: number
   tipo: 'comentario' | 'progresso' | 'validacao' | 'parte' | 'fechamento' | 'rejeicao' | 'cobranca' | 'apoio' | 'reaberto'
     | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega' | 'parte_pct' | 'etapa' | 'etapa_desfeita'
     | 'prazo_pedido' | 'prazo_aprovado' | 'prazo_negado' | 'prazo_retirado' | 'substituto'
+    | 'etapas_pedidas' | 'etapas_aprovadas' | 'etapas_negadas' | 'etapas_retiradas'
   texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
   /** sugestão 6: pedido de mais prazo (prazo de antes e o pedido) */
   de?: number; para?: number
@@ -172,6 +177,8 @@ export type Item = {
   etapas?: Etapas
   /** Sugestão 6 (14/12): pedido de mais prazo aguardando quem mandou (src/lib/maisPrazo.ts). Só um por vez. */
   pedido_prazo?: PedidoPrazo
+  /** Dono 27/12: quem recebeu o comando pediu para fazer em etapas e espera a resposta (src/lib/pedirEtapas.ts). Só um por vez. */
+  pedido_etapas?: PedidoEtapas
   /** Sugestão 9 (14/12): assuntos do cartão (ids da lista da secretaria, no máximo 3; src/lib/assuntos.ts). */
   assuntos?: Record<string, true>
   /** Sugestão 10 (14/12): fechado há mais de 90 dias, com o histórico guardado à parte (src/lib/arquivo.ts). Só o robô marca. */
@@ -264,6 +271,10 @@ export function andamento(i: Item): string {
   const n = Math.max(entregas(i), Object.values(i.registros ?? {}).filter((r) => ['entrega', 'progresso', 'parte_pct', 'parte'].includes(r.tipo)).length)
   return n ? `${n} ${n === 1 ? 'registro' : 'registros'}` : 'sem registros'
 }
+/** Mostra "2 de 5 etapas" no cartão: monitoramento, obra e, desde 27/12, o comando que o chefe aprovou em etapas. */
+export const mostraAndamento = (i: Item) => i.formato !== 'simples' || contaEtapas(i.etapas).total > 0
+/** Comando em etapas (dono 27/12): quantas faltam. Quem recebeu só fecha com todas feitas; quem mandou e o chefe fecham quando quiserem. */
+export const etapasQueFaltam = (i: Item) => { if (i.formato !== 'simples') return 0; const c = contaEtapas(i.etapas); return c.total - c.feitas }
 /** Já andou? (alguma etapa ou registro) */
 export const jaAndou = (i: Item) => percentual(i) > 0 || (!contaEtapas(i.etapas).total && andamento(i) !== 'sem registros')
 
@@ -300,11 +311,13 @@ export type Reuniao = {
   na_sala?: Record<string, Record<string, { nome: string; de?: string; em: number }>>
   /** Central, meta primeiro (dono 23/12): de que meta é a reunião e a pauta que o chefe arrumou (projeto do app ou assunto escrito) */
   meta?: string; assuntos?: AssuntoPauta[]
+  /** dono 27/12: o modelo da apresentação desta reunião (src/lib/slidesReuniao.ts) */ apres?: string
+  /** dono 27/12: quem ficou com a ata pediu para o chefe escolher outra pessoa */ ata_troca?: { id: string; nome: string; motivo?: string; em: number }
   /** dono 27/12: a data foi mudada depois de marcada; qual era, quem mudou e quando */
   data_mudou?: { de: number; por: string; em: number }
 }
 export type DecisaoDaAta = { t: string; quem?: string; quem_nome?: string; prazo?: number; /** o comando que nasceu dela */ item?: string; /** quem chamou resolveu não mandar */ fora?: boolean }
-export type AssuntoPauta = { item?: string; t?: string }
+export type AssuntoPauta = { item?: string; t?: string; /** dono 27/12: quem preenche a pauta diz o que precisa ser decidido e quem conduz */ ponto?: string; quem?: string }
 /** Cartão vermelho = convocação do secretário (só Ciente). Amarelo = entre setores (Aceitar / Recusar). */
 export const cartao = (r: Reuniao) => (r.criador_tipo === 'secretario' ? 'vermelho' : 'amarelo')
 

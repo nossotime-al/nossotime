@@ -11,6 +11,7 @@ import { FitaDoFormulario, irAoCampo, OpcoesDoFormulario } from './fone/Escolha'
 import { useOrbita } from './fone/Orbita'
 import { Anexos, EscolherArquivos, useAcao } from '../ui'
 import './abertos.css'
+import { Ajuda } from './Ajuda'
 
 const diaCampo = (t: number) => new Date(t - 3 * 3600e3).toISOString().slice(0, 10)
 const hojeCampo = () => diaCampo(Date.now())
@@ -64,7 +65,7 @@ export function NovoAberto({ eu, ir, pre }: { eu: Membro; ir: (h: string) => voi
       <label className={'campo' + (orbita ? ' nv-prazo' : '')} {...fita(Boolean(doDia(data)))}>Data{orbita && Boolean(doDia(data)) && <b className="nv-dia">{diaGrande(doDia(data)!)}</b>}<input type="date" value={data} onChange={(e) => setData(e.target.value)} required /></label>
       {ver(arquivos.length > 0, 'arquivos') && (orbita ? <div className="nv-arq" data-parte="arquivos" {...fita(arquivos.length > 0)}><EscolherArquivos arquivos={arquivos} mudar={setArquivos} /></div> : <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo" />)}
       <p className="ab-nota">{I.circ}<span>Sem responsável e sem ninguém marcado. Vai para as suas <b>Demandas</b> e só você fecha como resolvido.</span></p>
-      <button className="primario largo" disabled={ocupado}>{ocupado ? 'Criando…' : 'Criar lembrete'}</button>
+      <button className="primario largo" disabled={ocupado}>{ocupado ? 'Criando…' : 'Criar lembrete'}<Ajuda chave="g1-lembrete" /></button>
       {orbita && <button type="button" className="fo-mais nv-mais" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button>}
     </form>
   )

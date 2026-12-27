@@ -6,10 +6,11 @@ import { EquipeOnline } from './EquipeOnline'
 import { useEffect, useRef, useState } from 'react'
 import { onValue, push, remove, set, update } from 'firebase/database'
 import { no } from '../lib/firebase'
-import { andamento, atrasado, cargoChefe, ehChefe, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { andamento, mostraAndamento, atrasado, cargoChefe, ehChefe, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { guardarDestaque } from '../lib/visual'
 import { abrirFolha, linhaDoItem, tocavel, type Folha } from './Folha'
 import { iniciais, useAcao } from '../ui'
+import { Ajuda } from './Ajuda'
 
 /*
  * Painel premium (29/11/2026). Três estilos, escolhidos em Configurações (modelo de layout):
@@ -78,7 +79,7 @@ function Prioridade({ i, n, agora }: { i: Item; n?: number; ir?: (h: string) => 
       <span className="pe-pri-t">
         <small>{atr ? falta(i.prazo, agora).toUpperCase() : 'URGENTE · ' + falta(i.prazo, agora).toUpperCase()}</small>
         <b>{i.titulo}</b>
-        <em>{nomeFormato(i)}{quem ? ' · ' + quem : ''}{i.formato !== 'simples' ? ` · ${andamento(i)}` : ''}</em>
+        <em>{nomeFormato(i)}{quem ? ' · ' + quem : ''}{mostraAndamento(i) ? ` · ${andamento(i)}` : ''}</em>
         <SeloCobrado i={i} />
       </span>
       <span className="pe-pri-acao">{atr ? 'Cobrar' : 'Abrir'}</span>
@@ -265,7 +266,7 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
           </PosItem>
         ))}
       </div></Arrastavel>
-      {podeCartao && <PosItem id="add-cartao" pos={posicoes["add-cartao"]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', 'add-cartao'), { x, y }).catch(() => undefined)}><button className="pe-add" onClick={() => setNovo(true)}>＋ Novo cartão<small>texto, foto ou PDF, pequeno ou grande</small></button></PosItem>}
+      {podeCartao && <PosItem id="add-cartao" pos={posicoes["add-cartao"]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', 'add-cartao'), { x, y }).catch(() => undefined)}><button className="pe-add" onClick={() => setNovo(true)}>＋ Novo cartão<small>texto, foto ou PDF, pequeno ou grande</small><Ajuda chave="g1-novo-cartao" /></button></PosItem>}
       {(eu.adm || eu.dono) && <PosItem id="add-complementos" pos={posicoes["add-complementos"]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', 'add-complementos'), { x, y }).catch(() => undefined)}><a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a></PosItem>}
       {novo && <NovoCartao fechar={() => setNovo(false)} />}
     </section>
@@ -386,7 +387,7 @@ export function BlocoSolto({ b }: { b: Bloco }) {
 }
 export function AddCartao() {
   const [novo, setNovo] = useState(false)
-  return <section className="bloco pe-blocos pe-solto"><button className="pe-add" onClick={() => setNovo(true)}>＋ Novo cartão<small>texto, foto ou PDF, pequeno ou grande</small></button>{novo && <NovoCartao fechar={() => setNovo(false)} />}</section>
+  return <section className="bloco pe-blocos pe-solto"><button className="pe-add" onClick={() => setNovo(true)}>＋ Novo cartão<small>texto, foto ou PDF, pequeno ou grande</small><Ajuda chave="g1-novo-cartao" /></button>{novo && <NovoCartao fechar={() => setNovo(false)} />}</section>
 }
 export function AddComplementos() {
   return <section className="bloco pe-blocos pe-solto"><a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a></section>

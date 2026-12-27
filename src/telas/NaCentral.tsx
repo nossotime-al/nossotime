@@ -1,4 +1,5 @@
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { useDispositivo } from '../lib/bloqueio'
 import { useMeuPainel } from '../lib/meuPainel'
 import { colocarNaCentral, jaNaCentral, lerItem, lerReuniao, temCentral, tirarDaCentral, type CartaoCentral, type Leitura, type TipoCentral } from '../lib/central'
@@ -18,7 +19,7 @@ export function BotaoCentral({ base, ler, quem, classe, onde }: { base: BaseCent
   return (
     <button type="button" className={classe} aria-pressed={vigia ? Boolean(ja) : undefined} data-central={ja ? 'tirar' : 'colocar'} data-onde={onde} data-fica={vigia ? '' : undefined}
       onClick={(e) => { e.stopPropagation(); if (ja) tirarDaCentral(ja.id); else colocarNaCentral(base, ler(), quem) }}>
-      {vigia ? <><Icone n="olho" t={18} />{ja ? 'Vigiando' : 'Vigiar'}</> : ja ? 'Tirar da central' : 'Colocar na central'}
+      {vigia ? <><Icone n="olho" t={18} />{ja ? 'Vigiando' : 'Vigiar'}</> : <>{ja ? 'Tirar da central' : 'Colocar na central'}<Ajuda chave="g5-central-colocar" /></>}
     </button>
   )
 }

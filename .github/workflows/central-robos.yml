@@ -31,6 +31,10 @@ jobs:
         run: node scripts/trava-espelho.mjs
       - name: Trava da senha de 6 dígitos nas ações importantes (dono 14/12)
         run: node scripts/trava-senha.mjs
+      - name: Trava da janela das fotos, Padrão e layouts (dono 27/12)
+        run: node scripts/trava-janela-foto.mjs
+      - name: Trava do "?" nos botões principais (dono 27/12)
+        run: node scripts/trava-ajuda.mjs
       - name: Robô dos comandos que se repetem, num banco de teste (sugestão 3, 14/12)
         # o robô roda de hora em hora com o código do main: aqui ele cria, passa a regra e não duplica antes de entrar
         run: |
@@ -38,7 +42,7 @@ jobs:
           npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-repeticoes.js"
       - name: Pergunta à equipe e aviso antes do atraso, num banco de teste (dono 23/12)
         # uma pergunta por projeto parado, só em dia útil, sem repetir; o aviso do chefe sai antes do prazo
-        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-pergunta-projeto.js && node scripts/testar-regras-plano-responsavel.mjs && node scripts/testar-regras-conclusao.mjs"
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-pergunta-projeto.js && node scripts/testar-regras-plano-responsavel.mjs && node scripts/testar-regras-conclusao.mjs && node scripts/testar-regras-varias-secretarias.mjs"
       - name: Governador, prefeito e supersecretaria veem e fazem tudo do governo, regras num banco de teste (pacotão item 2, 21/12)
         # dono 21/12: o gabinete do Governador/Prefeito e a supersecretaria têm os poderes do topo; secretaria comum não
         run: |
@@ -53,6 +57,9 @@ jobs:
       - name: Pedir mais prazo, regras num banco de teste (sugestão 6, 14/12)
         # quem está no comando não muda o prazo: pede em nome próprio, com justificativa; quem mandou aprova ou nega
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-prazo.mjs"
+      - name: Pedir para fazer o comando em etapas, regras num banco de teste (dono 27/12)
+        # quem recebeu pede; só quem mandou ou o chefe aprova, e só eles mexem nas etapas aprovadas
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-pedido-etapas.mjs"
       - name: Férias e substituto, regras e servidor num banco de teste (sugestão 7, 14/12)
         # só a própria pessoa (ou o ADM) marca; durante as férias o comando chega também ao substituto, sem laço
         run: |

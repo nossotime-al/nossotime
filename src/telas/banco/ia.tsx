@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { editarResposta, pedirIABanco, type RespostaPainel } from '../../lib/dados'
 import { TextoEditavel } from '../EditarIA'
+import { Ajuda } from '../Ajuda'
 
 /** B3-10: botão de IA do banco. Só chama (e gasta) quando o chefe aperta; a última resposta fica no cartão nesta aba. */
 type Guardada = RespostaPainel & { em: number }
@@ -24,7 +25,7 @@ export function PerguntarIA({ tipo, fonte, rotulo, dica }: { tipo: 'previsao' | 
         <div>{r.texto.split('\n').filter(Boolean).map((l, k) => <p key={k}>{l.replace(/^[-*•]\s*/, '• ')}</p>)}<small>Análise do time · {new Date(r.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small></div>
       </TextoEditavel></div>}
       {erro && <p className="bk-erro">{erro}</p>}
-      <button type="button" className="bk-ia-b" disabled={ocupado} onClick={() => void pedir()}><em>Análise</em>{ocupado ? 'Analisando…' : r ? 'Perguntar de novo' : rotulo}</button>
+      <button type="button" className="bk-ia-b" disabled={ocupado} onClick={() => void pedir()}><em>Análise</em>{ocupado ? 'Analisando…' : r ? 'Perguntar de novo' : rotulo}<Ajuda chave="g1-ia-banco" /></button>
     </div>
   )
 }

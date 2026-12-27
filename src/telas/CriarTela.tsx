@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Ajuda } from './Ajuda'
 import { push, set } from 'firebase/database'
 import { Titulo, useAcao } from '../ui'
 import { no } from '../lib/firebase'
@@ -48,7 +49,7 @@ export function CriarTela({ eu }: { eu: Membro }) {
               const r = push(no('telas'))
               await set(r, { titulo: titulo.trim(), visao, quemVe: quemVe.trim(), ativa: true, criado_por: eu.nome, em: Date.now() })
               setTitulo(''); setQuemVe(''); setPasso(1)
-            })}>Criar tela</button>
+            })}>Criar tela<Ajuda chave="g5-criartela-criar" /></button>
           </div>
         </div>
       )}

@@ -517,7 +517,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const dados = semComentario(ler('src/lib/dados.ts')), tela = semComentario(ler('src/telas/ItemTela.tsx')), regras = ler('firebase/database.rules.json')
   ver('pedir confere a justificativa e não deixa dois pedidos', /const m = motivo\.trim\(\), erro = erroPedido\(/.test(dados) && /if \(item\.pedido_prazo\) throw/.test(dados))
   ver('aprovar grava o prazo novo; negar pede motivo', /pedido_prazo: null, \.\.\.\(aprovar \? \{ prazo: p\.para \} : \{\}\)/.test(dados) && /!aprovar && t\.length < 5/.test(dados))
-  ver('quem mandou é avisado do pedido e quem pediu, da resposta', /avisar\(item\.criador, `Pedido de mais prazo/.test(dados) && /avisar\(p\.uid, /.test(dados))
+  ver('quem mandou é avisado do pedido e quem pediu, da resposta', /avisarNoItem\(item, item\.criador, `Pedido de mais prazo/.test(dados) && /avisarNoItem\(item, p\.uid, `\$\{aprovar \? 'Prazo aprovado'/.test(dados))
   ver('só quem está no comando pede; só quem gerencia decide', /podeDecidirPrazo = aberto && podeGerir/.test(tela) && /podePedirPrazo = aberto && souPart && !podeGerir && !i\.pedido_prazo/.test(tela) && /<PrazoA /.test(tela))
   ver('regra: o prazo só muda por quem mandou ou o chefe', /"prazo": \{\s*"\.validate": "\(\(newData\.val\(\) === data\.val\(\)\) \|\| \(!data\.exists\(\)\) \|\| \(data\.parent\(\)\.child\('criador'\)\.val\(\) === auth\.uid\)/.test(regras))
   ver('regra: pedido em nome próprio, com justificativa de 10 letras', regras.includes('"pedido_prazo"') && regras.includes("newData.child('motivo').val().length >= 10") && regras.includes("newData.child('de').val() === newData.parent().child('prazo').val()"))
@@ -525,6 +525,33 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('regras do prazo testadas no banco de teste antes de entrar', /node scripts\/testar-regras-prazo\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Pedro muda o prazo direto/.test(ler('scripts/testar-regras-prazo.mjs')))
   ver('repetição não leva o pedido de prazo', !/pedido_prazo/.test(ler('functions/repeticoes.js')))
   trava(`Pedir mais prazo: só com justificativa, quem mandou decide e fica no histórico${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
+// 27/12: "No comando, quem recebe o comando pode pedir pra fazer em etapas também, o chefe aprova ou não."
+{
+  const erros = [], ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  const mp = ler('src/lib/maisPrazo.ts'), m = tentar(() => new Function(stripTypeScriptTypes((mp + ler('src/lib/pedirEtapas.ts')).replace(/^import [^\n]*\n/gm, '').replace(/^export /gm, '')) + '\nreturn { etapasDoTexto, erroEtapas, guardarPedidas, lerPedidas, cartaoAprovado, ultimaNegada }')())
+  if (!m) erros.push('arquivos')
+  else {
+    const D = 864e5, agora = Date.UTC(2026, 11, 27, 15), P = agora + 5 * D, a = { texto: 'Medir a quadra' }, b = { texto: 'Comprar o piso', prazo: P }
+    ver('pedido certo passa', m.erroEtapas([a, b], P, agora) === '' && m.erroEtapas([a, b, { texto: ' ' }], P, agora) === '')
+    ver('uma etapa só, treze, data passada ou depois do prazo não vão', [[a], Array(13).fill(a), [a, { ...b, prazo: agora - 2 * D }], [a, { ...b, prazo: P + D }], [a, b, { texto: '', prazo: P }]].every((l) => m.erroEtapas(l, P, agora) !== ''))
+    const p = { uid: 'pedro', nome: 'Pedro', em: agora, etapas: m.guardarPedidas([a, { texto: '' }, b]) }, c = m.cartaoAprovado(p)
+    ver('aprovado entra na ordem, com o dia e quem pediu', c.etapas.e1.texto === a.texto && c.etapas.e2.prazo === P && c.etapas.e2.criado_por === 'pedro' && !('prazo' in c.etapas.e1) && !c.etapas.e3)
+    ver('no Timi, uma etapa por linha, sem o número', JSON.stringify(m.etapasDoTexto('1. Medir\n2) Comprar;- Pintar\n\n3 salas limpas').map((x) => x.texto)) === JSON.stringify(['Medir', 'Comprar', 'Pintar', '3 salas limpas']))
+    ver('a resposta "não" some quando há pedido novo', m.ultimaNegada([{ tipo: 'etapas_pedidas', em: 1 }, { tipo: 'etapas_negadas', em: 2 }])?.em === 2 && !m.ultimaNegada([{ tipo: 'etapas_negadas', em: 2 }, { tipo: 'etapas_pedidas', em: 3 }]))
+  }
+  const dados = semComentario(ler('src/lib/dados.ts')), tela = semComentario(ler('src/telas/ItemTela.tsx')), timi = ler('src/lib/acoesTimi.ts')
+  ver('só quem recebeu pede; só quem gerencia decide', /podePedirEtapas = aberto && souPart && !podeGerir && i\.formato === 'simples'/.test(tela) && /podeDecidir=\{podeGerir\} souQuemPediu=\{i\.pedido_etapas/.test(tela))
+  ver('negar pede motivo e o prazo não muda', /!aprovar && t\.length < 5\) throw new Error\('Escreva o motivo para negar\.'\)\s*const n = lerPedidas/.test(dados) && !/mud\.prazo/.test(dados))
+  ver('quem mandou é avisado do pedido e de cada etapa; quem pediu, da resposta', /`Pedido de etapas: /.test(dados) && /'Etapa concluída'/.test(dados) && /'Etapas aprovadas'/.test(dados))
+  ver('quem recebeu só fecha com todas feitas, na tela, na gravação e no Timi', /const principal = [^\n]*souPart \|\| souCriador\) && !faltamEtapas\b/.test(tela) && /if \(faltam && !chefe && item\.criador !== eu\.id\) throw/.test(dados) && /podeGerir \|\| !etapasQueFaltam\(i\)/.test(timi))
+  // dono 27/12 13h14: "Tem que ter as duas opções, tela padrão e timi para tudo"; "o timi é o assessor e avisa tudo"
+  const at = ler('src/lib/acoesTimi.ts'), rt = ler('src/lib/agente/regras.ts')
+  ver('no Timi ninguém aprova sem ver a lista (a ação sem campo faz na hora)', /aprovar_etapas: \{[^\n]*campos: \(a\) => \[texto\('Recado'/.test(at) && /const pedidas = /.test(at) && /\.tm-falta \{[^}]*white-space:pre-line/.test(ler('src/telas/fone/timi.css')))
+  ver('o Timi avisa ao abrir e conta em "o que espera por mim"', /pedidosPara\(s\)/.test(ler('src/lib/assessorTimi.ts')) && (rt.match(/i\.pedido_etapas/g) ?? []).length >= 2)
+  ver('o aviso diz quais são as etapas', /etapas: \$\{cabe\(textoDasPedidas\(pedido\)\)\}/.test(dados))
+  ver('regras testadas no banco de teste antes de entrar', /testar-regras-pedido-etapas\.mjs/.test(ler('.github/workflows/central-robos.yml')) && ler('firebase/database.rules.json').includes('"pedido_etapas"'))
+  trava(`Comando em etapas: quem recebeu pede, quem mandou aprova ou nega${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
 // 14/12 (sugestão 7, desenho A): substituto nas férias. A pessoa marca os dias e quem fica no lugar; enquanto durar,
 // o servidor manda ao substituto tudo o que entrar na caixa dela, sem laço, e no último dia volta ao normal sozinho.
@@ -2632,6 +2659,17 @@ await import('../src/chamada/trava.mjs')
   trava('Conexões: nenhum app lê nem grava chaves, impressões e segredos; o resto só o servidor grava',
     ['conexoes_chaves', 'conexoes_privado', 'conexoes_segredos'].every((k) => rg[k] && rg[k]['.read'] === false && rg[k]['.write'] === false)
     && ['conexoes', 'conexoes_registro', 'conexoes_eventos', 'conexoes_barradas'].every((k) => rg[k] && rg[k]['.write'] === false))
+  // dono 27/12: "escolher mais clientes na opção de receber API e dizer para onde vai aquela informação"
+  let destinos = true, listaDePaginas = true
+  try { execFileSync(process.execPath, [new URL('../functions/testar-conexoes-destinos.js', import.meta.url).pathname], { stdio: 'pipe' }) } catch { destinos = false }
+  try { execFileSync(process.execPath, [new URL('./paginas-dados.mjs', import.meta.url).pathname, '--conferir'], { stdio: 'pipe' }) } catch { listaDePaginas = false }
+  trava('Conexões: vários clientes, cada um na página dele, sem dado pessoal na tela, e a falha não apaga o último dado bom', destinos)
+  trava('Conexões: a lista de páginas do Time ADM é a mesma do app (página nova: rode node scripts/paginas-dados.mjs)', listaDePaginas)
+  const dr = ler('src/telas/DadosRecebidos.tsx'), dtl = ler('src/telas/DadosTela.tsx'), rcb = rg.instituicoes_extensoes.$inst.dados_recebidos
+  trava('Dado recebido: quadro próprio na página, fora dos números que ela já tinha, e cada secretaria lê só o dela',
+    /<\/div>\s*\{\/\*[^\n]*\*\/\}\s*\{recebidosAqui\.length > 0 && !aberto && <div ref=\{recebidosRef\} className="rcb-lista">/.test(dtl) && /enviado por \{r\.orgao\}/.test(dr) && /Recebido em \{quando\(r\.em\)\}/.test(dr)
+    && rcb['.write'] === false && /child\('tipo'\)\.val\(\) !== 'setor'/.test(rcb.$org['.read']) && /testar-regras-recebidos/.test(ler('.github/workflows/publicar-firebase.yml'))
+    && ['functions/conexoes-paginas.js', 'functions/paginas-dados.json'].every((f) => ler('.github/workflows/publicar-funcoes-senha.yml').includes(f)))
 }
 
 // 23/12 (dono escolheu o Modelo A, "Frase primeiro"): a leitura no alto de cada dado, a cobrança e a pergunta.
@@ -3186,11 +3224,20 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   // 11h24: "escolha quem vai cuidar do projeto, não tem opção": a lista vinha vazia para quem é do topo (só mostrava secretário, e ninguém do Gabinete)
   const quem = tentar(() => { const m = ler('src/lib/modelo.ts'), pega = (n) => m.slice(m.indexOf('export const ' + n + ' ='), m.indexOf('\n/**', m.indexOf('export const ' + n + ' ='))).replaceAll('export ', '')
     const r = ler('src/lib/responsaveis.ts'), corpo = r.slice(r.indexOf('export const quemPodeCuidar'), r.indexOf('/** "Paula"')).replaceAll('export ', '')
-    return new Function(stripTypeScriptTypes("let GOVERNANCA = false; const ehGabinetePrefeito = (t: string) => ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(t)\n" + ['ehTopo', 'euTopo', 'podeMarcar', 'podeCuidar', 'ehChefeTopo'].map(pega).join('\n') + '\n' + corpo) + '\nreturn { quemPodeCuidar, daMesmaPasta }')() })
+    return new Function(stripTypeScriptTypes("let GOVERNANCA = false; const ehGabinetePrefeito = (t: string) => ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(t)\n" + ['ehTopo', 'euTopo', 'podeMarcar', 'podeCuidar', 'ehChefeTopo'].map(pega).join('\n') + '\n' + corpo) + '\nreturn { quemPodeCuidar, casaDoProjeto, podeMarcar }')() })
   const g = (id, tipo, mais = {}) => ({ id, nome: id, tipo, ativo: true, ...mais }), nomes = (l) => l.map((x) => x.id).join()
   const deFora = [g('sec', 'secretario', { org: 's', org_nome: 'S' }), g('serv', 'setor', { org: 's', org_nome: 'S' })], gab = [g('gov', 'prefeito'), g('vice', 'vice_prefeito'), g('ajudante', 'gabinete_prefeito'), g('tecnico', 'setor')]
-  trava('Central: a lista de quem cuida traz a equipe do Gabinete e das secretarias, nunca quem cria nem o chefe maior', !!quem && nomes(quem.quemPodeCuidar(gab[0], gab, deFora)) === 'ajudante,tecnico,sec,serv'
-    && nomes(quem.quemPodeCuidar(g('s1', 'secretario'), [g('s1', 'secretario'), g('s2', 'secretario'), g('a', 'setor')])) === 'a' && nomes(quem.daMesmaPasta([...gab.slice(2), ...deFora], ['sec'])) === 'sec,serv')
+  trava('Central: a lista de quem cuida traz a equipe do Gabinete e das secretarias, nunca quem cria nem o chefe maior', !!quem && nomes(quem.quemPodeCuidar(gab[2], gab, deFora)) === 'tecnico,sec,serv')
+  // dono 27/12 17h09 "tentei colocar mais de uma pessoa como responsável e não foi": a segunda pessoa só podia ser da mesma secretaria
+  { const nv = ler('src/telas/NovoItem.tsx'), rg = ler('scripts/regras.mjs')
+    trava('Central: o mesmo projeto junta responsáveis de secretarias diferentes, na criação e depois', !!quem && quem.casaDoProjeto([deFora[0], { ...deFora[1], org: 'outra' }], 'gab') === '' && quem.casaDoProjeto(deFora, 'gab') === 's' && !/daMesmaPasta/.test(re + ler('src/telas/Plano.tsx') + nv)
+      && /projetos_fora/.test(da) && /projetos_fora: \{ \$uid/.test(rg) && /deOutraCasa\('data'\)/.test(rg) && /todosCuidam/.test(nv) && /testar-regras-varias-secretarias/.test(ler('.github/workflows/central-robos.yml')))
+    trava('Escolher pessoa: a lista abre colada no campo também na Central e no telão, que usam zoom', /offsetWidth && c\.width \/ campo\.current!\.offsetWidth/.test(ler('src/telas/BuscaPessoa.tsx')) && /left: c\.left \/ z/.test(ler('src/telas/BuscaPessoa.tsx')))
+    // dono 27/12 17h14 "o gov marca qualquer pessoa do governo independente de onde ele esteja e qual a função dele"; "mesma coisa o prefeito e secretário dentro da sua competência"
+    trava('Marcar: o Governador e o Prefeito marcam qualquer pessoa, de qualquer função; o Secretário, qualquer pessoa da secretaria dele', !!quem && nomes(quem.quemPodeCuidar(gab[0], gab, deFora)) === 'ajudante,tecnico,vice,sec,serv'
+      && nomes(quem.quemPodeCuidar(g('s1', 'secretario'), [g('s1', 'secretario'), g('s2', 'secretario'), g('a', 'setor'), g('pref', 'prefeito')])) === 'a,s2' && !quem.podeMarcar(g('a', 'setor'), g('s1', 'secretario')) && !quem.podeMarcar(gab[2], gab[1]))
+    trava('Marcar: no comentário, no apoio, no repasse, na ata, na reunião e no Timi, o topo alcança todas as secretarias', /const paraApoio = [^\n]*\.\.\.deLonge/.test(ler('src/telas/ItemTela.tsx')) && /const paraRepasse = [^\n]*\.\.\.deLonge/.test(ler('src/telas/ItemTela.tsx')) && /const paraArroba = [^\n]*concat\(deLonge\)/.test(ler('src/telas/ItemTela.tsx'))
+      && [ler('src/telas/Ata.tsx'), ler('src/telas/Apresentacao.tsx')].every((t) => /usePessoas\(/.test(t)) && /escutarPessoasDe\(secs/.test(ler('src/telas/CentralReuniao.tsx')) && /escutarSecretarias\(setSecs\)/.test(ler('src/telas/ItemFora.tsx')) && /const gente = [^\n]*c\.possiveis/.test(ler('src/lib/acoesTimi.ts'))) }
   const conta = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/ata.ts').replace(/^import[^\n]*\n/m, '').replaceAll('export ', '')) + '\nreturn { situacaoAta, ordemDasReunioes, atasParaFazer }')())
   const D = 864e5, x = (id, quando, mais = {}) => ({ id, assunto: 'a', quando, status: 'agendada', ...mais })
   trava('Ata: o cartão diz certo se falta acontecer, se chegou ou se não chegou', !!conta && conta.situacaoAta(x('a', 2 * D), D).t === 'Falta acontecer' && conta.situacaoAta(x('a', D), 3 * D).t === 'Ata não chegou'
@@ -3287,6 +3334,9 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     // dono 27/12 15h47: "tem que ser fechado com anexo e comentário... o Timi só pede pra escrever"; 15h48: "metas não se fecha pelo timi"
     let ok3 = true, saiu3 = ''; try { saiu3 = execFileSync(process.execPath, ['scripts/testar-fechar-timi.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { ok3 = false; saiu3 = String(e.stdout || e.message) }
     trava('Timi fecha como a tela (texto e anexo), aviso de prazo com Fechar e Pedir prazo na hora certa, e meta e Plano ele não fecha', ok3, saiu3)
+    // dono 27/12 16h35: "na tela grande a conversa do timi tá abrindo cortada" (o campo de escrever cobria a última fala)
+    { const tm = ler('src/telas/fone/Timi.tsx')
+      trava('Conversa do Timi abre no fim de verdade: a última fala inteira acima do campo, no celular e na tela grande', /const lado = el\.closest<HTMLElement>\('\.timi-lado'\); if \(lado\) return lado/.test(tm) && /c\.scrollTo\(\{ top: c\.scrollHeight/.test(tm) && /paraOFim\(fim\.current, abriu\.current\)/.test(tm) && /new ResizeObserver\(\(\) => \{ if \(noFim\.current\) paraOFim\(el, false\) \}\)/.test(tm) && !/fim\.current\?\.scrollIntoView/.test(tm)) }
     trava('Balão do Timi na demanda: Fechar agora e Pedir mais prazo abrem o passo na tela, e só o que a pessoa pode', /if \(b\.fazer\) \{ if \(arg\) pedirFazer\(arg, b\.fazer\)/.test(as) && /const timiFecha = aberto && principal && !i\.plano/.test(ler('src/telas/ItemTela.tsx')) && /registrarPodeAqui\(\{ id: i\.id, fechar: timiFecha, prazo: podePedirPrazo \}\)/.test(ler('src/telas/ItemTela.tsx')) && /abrirJa=\{pedirPrazoJa\}/.test(ler('src/telas/ItemTela.tsx')) && /if \(x\.abrirJa && !x\.pedido && x\.podePedir\) abrir\(\)/.test(ler('src/telas/MaisPrazo.tsx')))
     trava('Timi na tela grande: grande no meio ao abrir, no lugar do Criar depois, sem passar na frente de janela e calado no espelho', /fala\?\.abertura\) && !celular/.test(as) && /if \(temJanela\(\)\)/.test(as) && /if \(calado \|\|/.test(as) && /calado=\{espelho\}/.test(ler('src/App.tsx')) && /<NovoItem doLado=\{fechar\}/.test(ler('src/App.tsx'))) }
   trava('Timi: nada sai sem a pessoa tocar em Enviar, treino não manda nada, Servidor(a) cria pelo formulário', /if \(treino\) \{ setTreino\(false\); acaba\([^\n]*; return \}\s*enviando\.current = true/.test(cv) && /comTimi = orbita && !comIa/.test(ler('src/telas/NovoItem.tsx'))
@@ -3462,7 +3512,9 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
 {
   const ni = ler('src/telas/NovoItem.tsx'), at = ler('src/lib/acoesTimi.ts'), tm = ler('src/telas/fone/Timi.tsx'), rg = ler('src/lib/agente/regras.ts'), it = ler('src/telas/ItemTela.tsx'), cv = ler('src/telas/ComandoVoz.tsx')
   // a) tela de comando: o campo do responsável aparece também no comando simples com 2+ marcados, e o envio exige a escolha
-  trava('Responsável: Novo Comando pede o responsável sempre que há mais de uma pessoa (comando simples também)', /\{!outraSec && escolhidos\.length > 1 && \(\s*<label className="campo nv-resp"/.test(ni) && /if \(!respDoComando\) throw/.test(ni) && /respDoComando = escolhidos\.length === 1 \? escolhidos\[0\]\.id : escolhidos\.some\(\(m\) => m\.id === respCmd\) \? respCmd : ''/.test(ni) && /if \(!respFinal\) throw/.test(cv))
+  trava('Responsável: Novo Comando pede o responsável sempre que há mais de uma pessoa (comando simples também)', /\{!outraSec && escolhidos\.length > 1 && !todosCuidam && \(\s*<label className="campo nv-resp"/.test(ni)
+    // só o projeto que entra numa meta dispensa a escolha: ali todos os marcados são responsáveis (dono 27/12 17h09)
+    && /const todosCuidam = formato !== 'simples' && nucleo && Boolean\(noPlano\)\n/.test(ni) && /if \(!respDoComando\) throw/.test(ni) && /respDoComando = todosCuidam \? escolhidos\[0\]\?\.id \?\? '' : escolhidos\.length === 1 \? escolhidos\[0\]\.id : escolhidos\.some\(\(m\) => m\.id === respCmd\) \? respCmd : ''/.test(ni) && /if \(!respFinal\) throw/.test(cv))
   // b) Timi: várias pessoas, ninguém vira responsável sozinho; a ficha não envia sem a escolha
   const f = tentar(() => new Function(stripTypeScriptTypes(trecho('src/lib/acoesTimi.ts', 'export function respDaFicha', "\n}\n") + trecho('src/lib/acoesTimi.ts', 'export const faltaResponsavel', "\n}\n")).replaceAll('export ', '') + '\nreturn { respDaFicha, faltaResponsavel }')())
   const ficha = { campos: [{ k: 'pessoas' }, { k: 'responsavel', dasMarcadas: true }] }
@@ -3572,6 +3624,22 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && m.ehVideo(f('video/quicktime', 'IMG_1.MOV')) && m.ehVideo(f('video/mp4', 'a.mp4')) && m.ehVideo(f('video/3gpp', 'b.3gp')) && m.ehVideo(f('', 'VID_2.MP4')) && m.ehVideo(f('', 'c.webm'))
     && !m.ehVideo(f('image/heic', 'IMG_2.HEIC')) && !m.ehVideo(f('image/jpeg', 'd.jpg')) && !m.ehVideo(f('application/pdf', 'e.pdf')) && !m.ehVideo(f('audio/mp4', 'f.m4a')) && !m.ehVideo(f('audio/x-m4a', 'g.m4a'))
     && m.semVideo([f('image/jpeg', 'a.jpg'), f('video/quicktime', 'b.mov'), f('application/pdf', 'c.pdf')]).map((x) => x.name).join() === 'a.jpg,c.pdf')
+}
+// Dono 27/12: "Instalar app no Android não está funcionando... Corrija... Trave tbm". O manifesto feito na memória (blob:) depois do login
+// era recusado pela proteção do site e pelo Android. Confere manifesto, ícones, service worker e que nada troca o manifesto (scripts/trava-instalar.mjs).
+{
+  const { conferirInstalacao } = await import('./trava-instalar.mjs')
+  const p = conferirInstalacao(raiz)
+  trava('Instalar o app: Android (Chrome, Samsung, Edge), iPhone e computador' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
+  // dono 27/12 (print do Android): o aviso aparecia como um quadrado branco na barra de cima; tem de ser a logo em branco, fundo transparente
+  const a = (await import('./trava-instalar.mjs')).conferirAviso(raiz)
+  trava('Aviso no Android: logo do Nosso Time na barra de cima, não quadrado branco' + (a.length ? ` — ${a.join('; ')}` : ''), a.length === 0)
+}
+// Dono 27/12 (fotos): "Esse botão de fechar está bugado! Corrija e trave", "Cancelar tbm" (scripts/trava-fechar-edicao.mjs).
+{
+  const { conferirFecharEdicao } = await import('./trava-fechar-edicao.mjs')
+  const p = conferirFecharEdicao(raiz)
+  trava('Editar: X, Cancelar e Esc fecham a janela' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
 }
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

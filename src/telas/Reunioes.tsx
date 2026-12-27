@@ -1,5 +1,6 @@
 import { abrirNaFoto, filmeDosAnexos, noToque } from '../lib/filmeFotos'
 import { CenaDaReuniao, tempoDaReuniao } from './CenaDoItem'
+import { Ajuda } from './Ajuda'
 import { TopoDaAta, TopoDaReuniao } from './fone/Completa'
 import { pedirSenha } from './PedirSenha'
 import { BotaoCentral, nomeQuem, VigiarNoCartao } from './NaCentral'
@@ -13,7 +14,7 @@ import { criarReuniao, excluirReuniao, iniciarReuniao, mudarReuniao, remarcarReu
 import { OndeReuniao } from './OndeReuniao'
 import { veioDeNovaSala } from '../lib/salasAoVivo'
 import { abreLink, ehLinkDaSala, linkDaReuniao, linkDaSala, modoDe, temSala } from '../lib/salaVideo'
-import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '../lib/modelo'
+import { cartao, doCampo, paraCampo, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { Icone } from '../icones'
 import { Avatar, EscolherPessoas, Titulo, useAcao } from '../ui'
 import { enviarVarios } from '../lib/dados'
@@ -28,6 +29,7 @@ import { NaAgendaA } from './NaAgenda'
 import { LinkDaReuniao } from './LinkDaReuniao'
 import { deReuniao } from '../lib/naAgenda'
 import { emOutroDia } from '../lib/reuniaoData'
+import { comPauta, PassarOuTrocar, PautaDaReuniao, PedidoDeTroca, type Gestao } from './PautaDaReuniao'
 import { DataMudou, IniciarOutroDia } from './DataDaReuniao'
 
 /** Reunião falada no botão Criar (Por voz, 14/12): chega pronta e abre o formulário preenchido. */
@@ -48,7 +50,7 @@ export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; re
   const relatorio = <BotaoRelatorio gerar={(d) => relatorioReunioes(reunioes, d)} />
   return (
     <>
-      <Titulo sobre="AGENDA" titulo="Reuniões"><span className="linha-botoes"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião</button>{!orbita && relatorio}</span></Titulo>
+      <Titulo sobre="AGENDA" titulo="Reuniões"><span className="linha-botoes"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião<Ajuda chave="g5-reu-nova" /></button>{!orbita && relatorio}</span></Titulo>
       {orbita && <ReuniaoEmOrbita lista={abertas} ir={ir} status={status} />}
       {orbita && !abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
       <Mais>
@@ -108,13 +110,13 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre, comSala }: { eu: M
         {modo !== 'online' && <label className="campo">Local<input value={local} onChange={(e) => setLocal(e.target.value)} /></label>}
         {deFora && temSala(modo) && <label className="campo">Link de fora (apague para usar a sala do Nosso Time)<input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet…" /></label>}
         {!editar && <div className="campo">Participantes<EscolherPessoas membros={podem} escolhidos={conv} mudar={setConv} online={online} /></div>}
-        <div className="linha-botoes"><button className="primario" disabled={ocupado}>Salvar</button><button type="button" className="quieto" onClick={fim}>Cancelar</button></div>
+        <div className="linha-botoes"><button className="primario" disabled={ocupado}>Salvar<Ajuda chave="g5-reu-salvar" /></button><button type="button" className="quieto" onClick={fim}>Cancelar</button></div>
       </form>
     </>
   )
 }
 
-export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; eu: Membro; membros: Membro[]; online: Set<string>; adm: boolean; ir: (h: string) => void }) {
+export function ReuniaoTela({ r, eu, membros, online, adm, ir, reunioes, itens, metas }: { reunioes: Reuniao[]; itens: Item[]; /** só para quem vê as metas */ metas?: Gestao; r?: Reuniao; eu: Membro; membros: Membro[]; online: Set<string>; adm: boolean; ir: (h: string) => void }) {
   const orbita = useOrbita()
   const [editar, setEditar] = useState(false)
   const [ata, setAta] = useState(r?.ata?.texto ?? '')
@@ -138,7 +140,10 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
   const agenda = (r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" {...abreLink(r.link)}><Icone n="video" t={18} /> Entrar na reunião online</a>}{r.link && r.status !== 'encerrada' && <LinkDaReuniao r={r} />}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>
   const marcas = <><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Cartão vermelho · Secretário(a)' : 'Cartão amarelo · Inter-setor'}</span>
         <span className="tag">{r.status === 'encerrada' ? 'Encerrada' : r.status === 'ativa' ? 'Ativa agora' : 'Agendada'}</span></>
-  const comAta = dono || Boolean(r.ata) || fazAta, vendo = lado || (comAta ? 'ata' : 'gente'), lados: [string, string, number][] = [...(comAta ? [['ata', 'Ata', 0] as [string, string, number]] : []), ['gente', 'Participantes', ps.length], ['anexos', 'Anexos', r.anexos?.length ?? 0]]
+  const comAta = dono || Boolean(r.ata) || fazAta, comP = comPauta(r), antes = r.status === 'agendada' && r.quando > Date.now()
+  // antes da reunião a missão é a pauta; na hora dela e depois, a ata
+  const vendo = lado || (comP && (antes || !comAta) ? 'pauta' : comAta ? 'ata' : 'gente'), lados: [string, string, number][] = [...(comP ? [['pauta', 'Pauta', 0] as [string, string, number]] : []), ...(comAta ? [['ata', 'Ata', 0] as [string, string, number]] : []), ['gente', 'Participantes', ps.length], ['anexos', 'Anexos', r.anexos?.length ?? 0]]
+  const pauta = comP ? <PautaDaReuniao r={r} eu={eu} membros={membros} adm={adm} reunioes={reunioes} itens={itens} gestao={metas} /> : null
   const comRodape = (dono && r.status !== 'encerrada') || temCentral(eu)
   return (
     <article className={'detalhe' + (fazAta ? ' faz-ata' : '')} data-cena={orbita ? undefined : ''} data-lado={orbita ? undefined : vendo}>
@@ -163,13 +168,17 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
       {orbita && meu?.status !== 'convidado' && <DataMudou r={r} />}
       {r.pauta && <p className="descricao">{r.pauta}</p>}
       <Mensagens />
-      {orbita && fazAta && <FazerAta r={r} eu={eu} membros={membros} />}
+      {orbita && <PedidoDeTroca r={r} eu={eu} membros={membros} />}
+      {/* dono 27/12: a pauta e a ata no mesmo cartão de quem recebeu a missão */}
+      {orbita && comP && fazAta && <div className="rpa-abas" role="group" aria-label="O que fazer">{[['pauta', 'Pauta'], ['ata', 'Ata']].map(([id, t]) => <button key={id} type="button" aria-pressed={vendo === id} onClick={() => setLado(id)}>{t}</button>)}</div>}
+      {orbita && comP && (!fazAta || vendo === 'pauta') && pauta}
+      {orbita && fazAta && (!comP || vendo !== 'pauta') && <><FazerAta r={r} eu={eu} membros={membros} />{!comP && <div className="rpa"><PassarOuTrocar r={r} eu={eu} membros={membros} /></div>}</>}
       {agendaDepois && agenda}
       {meu?.status === 'convidado' && r.status !== 'encerrada' && <CartaoReuniao r={r} eu={eu} ir={ir} />}
       {!meu && r.criador !== eu.id && r.status !== 'encerrada' && (
         eu.tipo === 'secretario'
-          ? <button className="primario" disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'participando'))}>Participar</button>
-          : <button disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'pedido'))}>Pedir para participar</button>
+          ? <button className="primario" disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'participando'))}>Participar<Ajuda chave="g5-reu-participar" /></button>
+          : <button disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'pedido'))}>Pedir para participar<Ajuda chave="g5-reu-pedir" /></button>
       )}
       {meu?.status === 'pedido' && <p className="dica">Seu pedido está com {r.criador_nome}.</p>}
 
@@ -186,8 +195,10 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
 
       </div>
       <div className="it-b">
+      {!orbita && <PedidoDeTroca r={r} eu={eu} membros={membros} />}
       {!orbita && <div className="it-lados" role="group" aria-label="O que ver">{lados.map(([id, t, n]) => <button key={id} type="button" aria-pressed={vendo === id} onClick={() => setLado(id)}>{t}{n > 0 && <i>{n}</i>}</button>)}</div>}
-      {!orbita && fazAta && <div data-lado="ata"><FazerAta r={r} eu={eu} membros={membros} /></div>}
+      {!orbita && comP && <div data-lado="pauta">{pauta}</div>}
+      {!orbita && fazAta && <div data-lado="ata"><FazerAta r={r} eu={eu} membros={membros} />{!comP && <div className="rpa"><PassarOuTrocar r={r} eu={eu} membros={membros} /></div>}</div>}
       <section className="bloco" data-lado="gente"><h2>Participantes</h2>
         {ps.map(([id, p]) => <div key={id} className="pessoa-linha"><Avatar nome={p.nome} uid={id} /><span>{p.nome}<small data-status={p.status}>{STATUS[p.status]}{p.justificativa ? ` · "${p.justificativa}"` : ''}</small></span></div>)}
         {dono && r.status !== 'encerrada' && (convidar ? (

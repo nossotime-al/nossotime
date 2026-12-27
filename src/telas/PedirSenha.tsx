@@ -3,6 +3,7 @@ import { auth, db } from '../lib/firebase'
 import { confirmarPin, criarPin, formatoPin, temPin, trocarPin } from '../lib/pin'
 import { confirmarSenhaAtual } from '../lib/duasEtapas'
 import { conferirPinDoDono, emEspelho } from '../lib/espelho'
+import { Ajuda } from './Ajuda'
 
 /*
  * Regra geral de segurança (pedido do dono, 30/11): tirar qualquer informação importante do painel
@@ -101,7 +102,7 @@ export function JanelaSenha() {
             <p className="dica">Nova senha de 6 dígitos</p></>}
           <CaixasPin valor={pin} onChange={setPin} disabled={ocupado} foco />
           {novaSenha && <><p className="dica">Digite de novo para confirmar</p><CaixasPin valor={rep} onChange={setRep} disabled={ocupado} /></>}
-          {!criar && !emEspelho() && <button type="button" className="quieto" onClick={() => { setEsqueci(!esqueci); setErro(''); setPin(''); setRep('') }}>{esqueci ? 'Lembrei a senha de 6 dígitos' : 'Esqueci a senha de 6 dígitos'}</button>}
+          {!criar && !emEspelho() && <button type="button" className="quieto" onClick={() => { setEsqueci(!esqueci); setErro(''); setPin(''); setRep('') }}>{esqueci ? 'Lembrei a senha de 6 dígitos' : 'Esqueci a senha de 6 dígitos'} <Ajuda chave="g4-esqueci-pin" /></button>}
         </>}
         {criar && <p className="dica">É diferente da senha de entrar. Vale no Nosso Time, no Time em Campo e no Time ADM.</p>}
         {erro && <p className="erro" role="alert">{erro}</p>}

@@ -97,7 +97,9 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
   const escolhidos = possiveis.filter((m) => destinos.includes(m.id) || peloArroba.includes(m.id))
   // B2-25 (dono, 06/12): todo comando tem responsável. Uma pessoa marcada = ela; várias = o chefe escolhe uma.
   const [respCmd, setRespCmd] = useState('')
-  const respDoComando = escolhidos.length === 1 ? escolhidos[0].id : escolhidos.some((m) => m.id === respCmd) ? respCmd : ''
+  // projeto de uma meta: todos os marcados são responsáveis
+  const todosCuidam = formato !== 'simples' && nucleo && Boolean(noPlano)
+  const respDoComando = todosCuidam ? escolhidos[0]?.id ?? '' : escolhidos.length === 1 ? escolhidos[0].id : escolhidos.some((m) => m.id === respCmd) ? respCmd : ''
   // sugestão 4 (14/12, desenho A): modelos de cada pessoa; um toque preenche o formulário
   const modelos = useModelos(eu.id).filter((m) => (nucleo || m.formato !== 'obra') && (!comCentral || (m.formato !== 'simples') === projeto))
   const [modeloAtivo, setModeloAtivo] = useState('')
@@ -127,9 +129,11 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     // dono 25/12: projeto que entra numa meta da Central nasce sem etapas; quem cuida e o chefe é que montam
     const daCentral = modo === 'manual' && e.formato !== 'simples' && nucleo && Boolean(noPlano)
     let id = ''
+    // dono 27/12 17h09: o projeto que entra numa meta é um só, com todos os marcados como responsáveis, mesmo de secretarias diferentes
+    if (daCentral) { porOrg.clear(); porOrg.set('', marcados) }
     for (const [o, grupo] of porOrg) {
       // comando do topo em várias secretarias: cada uma tem o seu responsável (o escolhido, se for de lá; senão o primeiro marcado)
-      const d = { ...dados, responsaveis: [grupo.some((m) => m.id === e.responsavel) ? e.responsavel : grupo[0].id] }
+      const d = { ...dados, responsaveis: daCentral ? grupo.map((m) => m.id) : [grupo.some((m) => m.id === e.responsavel) ? e.responsavel : grupo[0].id] }
       const novo = await criarItem(eu, d, grupo, e.arquivos, o || undefined, daCentral); if (!o) id = novo
       // dono 23/12: cobrança de um dado público que passou por "Mudar" também entra em Minhas cobranças
       if (pre.dado) await registrarCobranca(novo, pre.dado, { quem: grupo.map((m) => m.nome).join(', '), prazo: e.prazo, org: o || undefined }).catch(() => undefined)
@@ -251,7 +255,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
           <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} soBusca />
         </div>}
         {/* dono 27/12: comando com mais de uma pessoa marcada sempre tem um responsável, que é quem fecha (vale também para o comando simples) */}
-        {!outraSec && escolhidos.length > 1 && (
+        {!outraSec && escolhidos.length > 1 && todosCuidam && <p className="dica">Todos os marcados são responsáveis por este projeto. Quem encerra é você.</p>}
+        {!outraSec && escolhidos.length > 1 && !todosCuidam && (
           <label className="campo nv-resp" {...fita(Boolean(respDoComando))}>Quem é o responsável?<Ajuda chave="responsavel" />
             <select value={respDoComando} onChange={(e) => setRespCmd(e.target.value)} required>
               <option value="">Escolha uma das pessoas marcadas…</option>
@@ -267,10 +272,10 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
           </div>
         )}
         {!outraSec && (abertos.includes('arquivos') || arquivos.length > 0) && <div className="nv-arq" data-parte="arquivos" {...fita(arquivos.length > 0)}><EscolherArquivos arquivos={arquivos} mudar={setArquivos} /></div>}
-        <button type="button" className="fo-mais nv-mais" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button>
+        <button type="button" className="fo-mais nv-mais" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções<Ajuda chave="g2-novo-mais" /></button>
         <div className="md-enviar">
           {!outraSec && abertos.includes('modelo') && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
-          <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? (projeto ? 'obra' : 'Monitoramento de Obras') : formato === 'monitoramento' ? (projeto ? 'projeto' : 'Monitoramento') : nomeTipo}`}</button>
+          <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? (projeto ? 'obra' : 'Monitoramento de Obras') : formato === 'monitoramento' ? (projeto ? 'projeto' : 'Monitoramento') : nomeTipo}`}<Ajuda chave="g2-novo-enviar" /></button>
         </div>
         </div>
       </form>

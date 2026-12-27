@@ -1,6 +1,7 @@
 import { MarcaNoAlto } from './fone/Completa'
 import { useEffect, useState } from 'react'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { diaCurto, useLeitura } from '../lib/leituraDado'
 import { useMinhasCobrancas, type EstadoCobranca, type MinhaCobranca } from '../lib/cobrancasDado'
 import { DeuResultado, OQueAconteceuJunto, Selo } from './LinhaDoTempo'
@@ -35,7 +36,7 @@ export function MinhasCobrancas({ quem, area, ir, voltar, sair }: { quem: QuemUs
       {!todas ? <p className="dica">Carregando…</p> : !todas.length ? (
         <><h2 className="mc-t">Você ainda não cobrou nenhum número dos dados públicos.</h2>
           <p className="dica">Abra um dado, toque no número e use "Cobrar". Aqui aparece se ela deu resultado.</p>
-          <div className="ld-bts"><button className="ld-bt" onClick={() => ir('#dados')}>Abrir os dados públicos</button></div></>
+          <div className="ld-bts"><button className="ld-bt" onClick={() => ir('#dados')}>Abrir os dados públicos <Ajuda chave="g7-mc-dados" /></button></div></>
       ) : <>
         <h2 className="mc-t">{!abertas.length ? 'Nenhuma cobrança aberta.' : !medidas ? `${abertas.length === 1 ? 'Sua cobrança espera' : `Suas ${abertas.length} cobranças esperam`} dado novo para mostrar o resultado.` : <>{abertas.length === 1 ? (boas ? 'Sua cobrança deu resultado.' : ruins ? '' : 'Sua cobrança ainda não mudou o número.') : `Das suas ${abertas.length} cobranças, ${boas === 0 ? 'nenhuma deu resultado ainda' : boas === 1 ? '1 deu resultado' : `${boas} deram resultado`}.`} {ruins > 0 && <em>{ruins === 1 ? 'Uma piorou e pede nova cobrança.' : `${ruins} pioraram e pedem nova cobrança.`}</em>}</>}</h2>
         <div className="mc-tot">{GRUPOS.map(([e, um, varios]) => { const n = conta(e); return <button key={e} className={n ? e : ''} aria-pressed={filtro === e} disabled={!n && filtro !== e} onClick={() => setFiltro(filtro === e ? null : e)}><b>{n}</b>{n === 1 ? um : varios}</button> })}</div>
