@@ -50,6 +50,9 @@ jobs:
         run: node scripts/trava-senha.mjs
       - name: Trava da janela das fotos, Padrão e layouts (dono 27/12)
         run: node scripts/trava-janela-foto.mjs
+      - name: Trava da tela branca "Tela protegida" ao abrir e fechar no celular (dono 27/12)
+        id: travas_tela_branca
+        run: node scripts/trava-tela-branca.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
@@ -64,7 +67,7 @@ jobs:
         uses: actions/deploy-pages@v4
       - name: Avisar o dono no WhatsApp quando uma trava barrou a publicação
         # dono 13/12: o aviso só sai quando uma trava achou um erro já corrigido de volta; nada foi publicado
-        if: failure() && (steps.travas.outcome == 'failure' || steps.travas_senha.outcome == 'failure' || steps.travas_termo.outcome == 'failure' || steps.travas_ajuda.outcome == 'failure')
+        if: failure() && (steps.travas.outcome == 'failure' || steps.travas_senha.outcome == 'failure' || steps.travas_termo.outcome == 'failure' || steps.travas_ajuda.outcome == 'failure' || steps.travas_tela_branca.outcome == 'failure')
         working-directory: functions
         run: npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null && node aviso-dono-rodar.js
         env:
