@@ -87,6 +87,7 @@ import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from 
 import { MinhasCobrancas } from './telas/MinhasCobrancas'
 import { DadosTela, areaDaPasta, areaDoOrgao, fontesDados } from './telas/DadosTela'
 import { PenteFino } from './telas/PenteFino'
+import { LigarMuse } from './telas/LigarMuse'
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#painel')
@@ -167,9 +168,12 @@ export default function App() {
   const layoutPronto = useEstiloDaConta(user?.uid), uidFone = user?.uid
   useEffect(() => { if (uidFone) void estiloFoneDaConta(uidFone) }, [uidFone])
 
+  const rotaMuse = useHash() === '#muse'
   if (location.hash === '#tv') return <LoginTV orgaoNome={ORG} />
   if (user === undefined || (user && eu === undefined)) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
   if (!user || !eu || !eu.ativo) return <main className="publico"><AvisoVersao /><Entrada sessao={Boolean(user)} temPerfil={Boolean(eu)} ativo={Boolean(eu?.ativo)} aoMudar={() => setVersao((v) => v + 1)} /></main>
+  // dono 26/12: autorizar ou desligar o Muse da Meta (página própria, depois do login)
+  if (rotaMuse) return <LigarMuse sair={() => ir('#painel')} />
   if (!layoutPronto) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
   return <Logado key={INST + '/' + ORG} eu={eu} orgaos={orgaos} trocar={(o) => { usarOrgao(o.inst, o.org); setVersao((v) => v + 1) }} />
 }
