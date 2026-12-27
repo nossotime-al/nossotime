@@ -1,3 +1,4 @@
+import { abrirNaFoto, filmeDoChamado, fotoClicavel } from '../lib/filmeFotos'
 import { MarcaNoAlto } from './fone/Completa'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { numBR } from '../lib/numero'
@@ -15,7 +16,7 @@ import { AdicionarAoPainel, useVista } from './Fixados'
 import { JanelaSenha } from './PedirSenha'
 import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
-import { abrirFilme, filmeDaVistoria, type VisitaCompleta } from '../lib/filmeVistoria'
+import { abrirFilme, filmeDaVistoria, type Filme, type VisitaCompleta } from '../lib/filmeVistoria'
 import { indice } from '../lib/notaVistoria'
 import { toque as tocar } from '../lib/toque'
 import { intercalar, separarReunioes, type EstadoSala } from '../lib/sala'
@@ -49,7 +50,7 @@ type Ch = {
 type Vis = VisitaCompleta & { org: string; id: string }
 type Ev = { em: number; cor: string; t: string; s: string; lin: Lin }
 /** Uma linha do painel de detalhe: toque abre o item (ir), o Time em Campo (fora) ou a conversa (quem). */
-type Lin = { t: string; s?: string; cor?: string; ir?: string; fora?: string; fotos?: string[]; quem?: string; urg?: boolean; /** abre as fotos da vistoria, sem sair do Nosso Time */ ver?: () => void }
+type Lin = { t: string; s?: string; cor?: string; ir?: string; fora?: string; fotos?: string[]; quem?: string; urg?: boolean; /** abre as fotos da vistoria, sem sair do Nosso Time */ ver?: () => void; /** o antes e o depois do chamado, em tela cheia */ filme?: () => Filme }
 type Det = { titulo: string; sub?: string; linhas: Lin[]; vazio?: string; atalhos?: { t: string; ir: string }[] }
 const OP = SITE_CAMPO
 
@@ -84,7 +85,7 @@ function linCh(c: Ch, agora: number, extra = ''): Lin {
     t: [c.unidade_nome, c.ambiente].filter(Boolean).join(' · ') || 'Chamado da unidade', urg: c.prioridade === 'Urgente' && chAberto(c),
     s: [c.categoria_problema, c.prioridade, ST[c.status ?? ''] ?? c.status, quando, c.status !== 'resolvido' ? c.responsavel_nome : '', extra].filter(Boolean).join(' · '),
     cor: c.status === 'resolvido' ? 'var(--ok)' : atr ? 'var(--alerta)' : c.prioridade === 'Urgente' ? 'var(--ouro)' : 'var(--acento)',
-    fotos: [c.foto_antes?.url, c.foto_depois?.url].filter(Boolean) as string[], fora: LINK_CHAMADOS,
+    fotos: [c.foto_antes?.url, c.foto_depois?.url].filter(Boolean) as string[], filme: () => filmeDoChamado(c), fora: LINK_CHAMADOS,
   }
 }
 /** Ordem do detalhe: atrasados, urgentes, depois o prazo mais perto. */
@@ -571,7 +572,7 @@ function Detalhe({ det, fechar }: { det: Det; fechar: () => void }) {
             const corpo = <>
               <em style={{ background: l.cor ?? 'var(--acento)' }} />
               <span className="sl-det-tx"><b>{l.t}</b>{l.s && <small>{l.s}</small>}</span>
-              {l.fotos && l.fotos.length > 0 && <span className="sl-det-fotos">{l.fotos.map((u, j) => <img key={j} src={u} alt={j ? 'Depois' : 'Antes'} loading="lazy" />)}</span>}
+              {l.fotos && l.fotos.length > 0 && <span className="sl-det-fotos" {...(l.filme ? fotoClicavel('Ver o antes e o depois', () => abrirNaFoto('Antes e depois', [l.filme!()])) : {})}>{l.fotos.map((u, j) => <img key={j} src={u} alt={j ? 'Depois' : 'Antes'} loading="lazy" />)}</span>}
             </>
             return (
               <div className="sl-det-r" key={k}>

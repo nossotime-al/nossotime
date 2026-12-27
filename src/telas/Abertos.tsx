@@ -106,7 +106,7 @@ export function MeusAbertos({ eu, lista }: { eu: Membro; lista: Aberto[] }) {
         {aberto === a.id && (
           <div className="ab-det">
             {a.descricao ? <p>{a.descricao}</p> : <p className="ab-sem">Sem descrição.</p>}
-            <Anexos lista={a.anexos} />
+            <Anexos lista={a.anexos} titulo={a.titulo} />
             <small>Criado em {new Date(a.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })}{a.resolvido_em ? ` · resolvido em ${new Date(a.resolvido_em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })}` : ''}</small>
             <button type="button" className="mini quieto" disabled={ocupado} onClick={() => void pedirSenha(`Apagar o lembrete "${a.titulo}".`).then((ok) => { if (ok) void executar(() => apagarAberto(eu.id, a.id)) })}>Apagar</button>
           </div>

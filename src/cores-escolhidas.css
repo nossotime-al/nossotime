@@ -232,6 +232,12 @@ html[data-tema-banco] .painel-cheio-mesa { background:var(--fundo, var(--tb-faix
 html[data-tema-banco] .rel-fotos h3 { color:var(--tb-texto) }
 html[data-tema-banco] .rel-fotos figure { border:1px solid var(--linha); background:color-mix(in srgb, var(--tb-acento) 14%, var(--tb-cartao)); color:var(--tb-texto) }
 html[data-tema-banco] .rel-fotos img { background:color-mix(in srgb, var(--tb-acento) 14%, var(--tb-cartao)); color:var(--tb-texto) }
+html[data-tema-banco] .rel-foto-n { background:var(--tb-cartao); color:var(--tb-texto) }
+html[data-tema-banco] .rel-fotos figcaption em { color:var(--tb-texto) }
+html[data-tema-banco] .rel-fotos figcaption em::before { background:var(--tb-acento) }
+html[data-tema-banco] .rel-fotos figcaption em.verm::before { background:var(--tb-perigo) }
+html[data-tema-banco] .rel-fotos figcaption em.ouro::before { background:var(--tb-ouro) }
+html[data-tema-banco] .rel-fotos figcaption em.verde::before { background:var(--tb-ok) }
 html[data-tema-banco] .rel-fotos figcaption b { color:var(--tb-texto) }
 html[data-tema-banco] .rel-fotos figcaption span { color:var(--suave) }
 html[data-tema-banco] .ok-txt { color:var(--tb-ok) !important }

@@ -1,3 +1,4 @@
+import { abrirNaFoto, filmeDosAnexos, noToque } from '../lib/filmeFotos'
 import { CenaDaReuniao, tempoDaReuniao } from './CenaDoItem'
 import { TopoDaAta, TopoDaReuniao } from './fone/Completa'
 import { pedirSenha } from './PedirSenha'
@@ -201,7 +202,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
 
       <section className="bloco" data-lado="anexos"><h2>Fotos e anexos</h2>
         <p className="dica">Foto ou PDF. Aparece para quem está na reunião.</p>
-        {(r.anexos ?? []).map((a) => /^image\//.test(a.tipo) ? <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.nome} style={{ maxWidth: '100%' }} /></a> : <div key={a.url}><a className="nta-doc" href={a.url} target="_blank" rel="noopener noreferrer"><i><Icone n="documento" t={22} /></i><span>{a.nome}</span></a>{!orbita && <iframe src={a.url} title={a.nome} style={{ width: '100%', height: 420, border: 0 }} />}</div>)}
+        {(r.anexos ?? []).map((a) => /^image\//.test(a.tipo) ? <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" title="Ver em tela cheia" onClick={noToque(() => abrirNaFoto('Fotos da reunião', [filmeDosAnexos(r.anexos ?? [], { nome: r.assunto })], a.url))}><img src={a.url} alt={a.nome} style={{ maxWidth: '100%' }} /></a> : <div key={a.url}><a className="nta-doc" href={a.url} target="_blank" rel="noopener noreferrer"><i><Icone n="documento" t={22} /></i><span>{a.nome}</span></a>{!orbita && <iframe src={a.url} title={a.nome} style={{ width: '100%', height: 420, border: 0 }} />}</div>)}
         {/* dono 25/12: só vê o botão quem consegue gravar (quem chamou, o ADM e quem faz a ata); erro aparece, não some calado */}
         {erroDoAnexo && <p className="erro" role="alert">{erroDoAnexo}</p>}
         {dono && <label className="btn re-anexar"><Icone n="clipe" t={17} /> Anexar foto ou PDF<input type="file" multiple accept="image/*,application/pdf" onChange={(e) => { const arqs = Array.from(e.target.files ?? []); if (!arqs.length) return; void enviarVarios('reunioes', arqs).then((novos) => dbSet(no('reunioes', r.id, 'anexos'), [...(r.anexos ?? []), ...novos])).then(() => setErroDoAnexo(''), (x: Error) => setErroDoAnexo(/foto ou PDF/i.test(x.message) ? x.message : 'Não deu para guardar o arquivo agora. Tente de novo.')) }} /></label>}

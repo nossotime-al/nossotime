@@ -1,3 +1,4 @@
+import { abrirNaFoto, filmeDoChamado, fotoClicavel } from '../../lib/filmeFotos'
 import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { numBR } from '../../lib/numero'
 import { onValue, ref } from 'firebase/database'
@@ -297,7 +298,7 @@ function AntesDepois(): Saida {
   if (!cs) return { corpo: <Aguarda t="Carregando os chamados…" /> }
   if (!l.length) return { corpo: <p className="bk-vazio">As fotos aparecem quando um chamado for resolvido com foto de antes e depois.</p> }
   const c = l[k % l.length]
-  return { corpo: <><div className="bk-fotos"><figure><img src={c.foto_antes!.url} alt="Antes" loading="lazy" /><figcaption>ANTES</figcaption></figure><figure><img src={c.foto_depois!.url} alt="Depois" loading="lazy" /><figcaption>DEPOIS</figcaption></figure></div><p className="bk-dica">{c.unidade_nome} · {c.ambiente ?? ''} · {(k % l.length) + 1} de {l.length}</p></> }
+  return { corpo: <><div className="bk-fotos" {...fotoClicavel('Ver o antes e o depois em tela cheia', () => abrirNaFoto('Antes e depois', l.map((x) => filmeDoChamado(x, `${x.org}|${x._id}`)), c.foto_antes!.url))}><figure><img src={c.foto_antes!.url} alt="Antes" loading="lazy" /><figcaption>ANTES</figcaption></figure><figure><img src={c.foto_depois!.url} alt="Depois" loading="lazy" /><figcaption>DEPOIS</figcaption></figure></div><p className="bk-dica">{c.unidade_nome} · {c.ambiente ?? ''} · {(k % l.length) + 1} de {l.length}</p></> }
 }
 function Conserto(): Saida {
   const cs = useChamados()

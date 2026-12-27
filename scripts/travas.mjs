@@ -3021,6 +3021,14 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Vistoria em tela cheia: o ambiente aparece em toda foto', /<h2>\{c\.ambiente\}<\/h2>/.test(tela) && /createPortal\(/.test(tela))
 }
 
+// 27/12 (dono): "colocar o modelo das fotos dos relatórios que se vê do Time em Campo no Nosso Time, com o modelo do layout escolhido".
+{
+  const usa = (f, re) => re.test(ler('src/' + f)), foto = /noToque\(\(\) => abrirNaFoto\(|fotoClicavel\([^\n]*abrirNaFoto\(/
+  trava('Fotos do Nosso Time abrem no modelo do Time em Campo: comando, etapa, projeto, reunião, chamado e relatório', ['ui.tsx', 'telas/Etapas.tsx', 'telas/CentralLado.tsx', 'telas/CentralProjeto.tsx', 'telas/CentralArvore.tsx', 'telas/Reunioes.tsx', 'telas/Prefeitura.tsx', 'telas/Sala.tsx', 'telas/banco/cartoes.tsx', 'telas/Relatorio.tsx'].every((f) => usa(f, foto))
+    && (ler('src/telas/ItemTela.tsx').match(/<Anexos lista=\{[^}]+\} filme=/g) ?? []).length === (ler('src/telas/ItemTela.tsx').match(/<Anexos /g) ?? []).length)
+  trava('Relatório da inspeção leva as fotos, numeradas, com o ambiente e a situação, as péssimas primeiro', usa('telas/InspecaoResumo.tsx', /fotos: fotosDasVistorias\(/) && usa('telas/Relatorio.tsx', /Foto \{numero\.get\(f\)\}/) && usa('telas/Relatorio.tsx', /\['verm', 'ouro', 'verde', 'azul'\]/) && usa('telas/cinema-vistoria.css', /body\.com-relatorio \.cin \{ z-index:9001 \}/))
+}
+
 // 24/12 11h56 e 13h53 (dono): todo cartão do banco acompanha o layout escolhido, por dentro também; no Cockpit e no celular é o de sempre.
 {
   const css = ler('src/cartoes-no-estilo.css'), corpo = css.replace(/\/\*[\s\S]*?\*\//g, '')
