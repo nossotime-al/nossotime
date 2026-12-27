@@ -36,7 +36,7 @@ export function Ajuda({ chave, texto, className = '' }: { chave?: string; texto?
   if (!t) return null
   return <>
     {/* span com papel de botão: pode ficar dentro de botões e links sem quebrar o clique deles */}
-    <span ref={btn} role="button" tabIndex={0} className={'aj-b ' + className + (aberto ? ' on' : '')} aria-label="O que é isto?" aria-expanded={aberto}
+    <span ref={btn} data-texto={t} role="button" tabIndex={0} className={'aj-b ' + className + (aberto ? ' on' : '')} aria-label="O que é isto?" aria-expanded={aberto}
       onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); e.preventDefault(); setPos(null); setAberto(!aberto) }}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setPos(null); setAberto(!aberto) } }}>?</span>
     {aberto && createPortal(

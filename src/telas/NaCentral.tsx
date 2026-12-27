@@ -16,7 +16,7 @@ export function BotaoCentral({ base, ler, quem, classe, onde }: { base: BaseCent
   // comando e reunião: o botão diz Vigiar, como nos cartões (dono 24/12 14h52); o que ele faz é o mesmo
   const vigia = onde === 'item' || onde === 'reuniao'
   return (
-    <button type="button" className={classe} aria-pressed={vigia ? Boolean(ja) : undefined} data-central={ja ? 'tirar' : 'colocar'} data-onde={onde}
+    <button type="button" className={classe} aria-pressed={vigia ? Boolean(ja) : undefined} data-central={ja ? 'tirar' : 'colocar'} data-onde={onde} data-fica={vigia ? '' : undefined}
       onClick={(e) => { e.stopPropagation(); if (ja) tirarDaCentral(ja.id); else colocarNaCentral(base, ler(), quem) }}>
       {vigia ? <><Icone n="olho" t={18} />{ja ? 'Vigiando' : 'Vigiar'}</> : ja ? 'Tirar da central' : 'Colocar na central'}
     </button>

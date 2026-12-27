@@ -48,6 +48,18 @@ function FichaTimi({ ficha, confirmar, desistir, ocupado, online, treino }: { fi
   )
 }
 
+/** Copiar a mensagem (dono 27/12 1h56): um toque ao lado do balão, sem menu. O sinal de certo confirma. */
+function Copiar({ texto }: { texto: string }) {
+  const [foi, setFoi] = useState(false)
+  const copia = async () => {
+    try { await navigator.clipboard.writeText(texto) } catch {
+      const c = document.createElement('textarea'); c.value = texto; c.style.cssText = 'position:fixed;opacity:0'; document.body.append(c); c.select(); const deu = document.execCommand('copy'); c.remove(); if (!deu) return
+    }
+    setFoi(true); setTimeout(() => setFoi(false), 1800)
+  }
+  return <button type="button" className={'tm-copia' + (foi ? ' foi' : '')} aria-label={foi ? 'Mensagem copiada' : 'Copiar a mensagem'} onClick={() => void copia()}><Icone n={foi ? 'ok' : 'copiar'} t={19} /></button>
+}
+
 export function ConversaTimi({ explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas }: {
   /** perguntou o que ele sabe fazer */ explica: number; tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
   texto: string; setTexto: (t: string) => void; mandar: () => void; pensa: boolean; grava: boolean; segundos: number; mic: ReactNode
@@ -93,6 +105,7 @@ export function ConversaTimi({ explica, tipo, falas, itens, reunioes, ir, formul
               {achados.length > 0 && <div className="tm-achados">{vejo.map((a) => <button key={a.id} type="button" onClick={() => ir(a.abre)}><span>{a.titulo}</span><b className={'c-' + a.cor}>{a.lado}</b></button>)}{vejo.length < achados.length && <button type="button" onClick={() => setTodos(k)}><span>Ver mais {achados.length - vejo.length}</span></button>}</div>}
               {f.abrir && TELAS_TIMI[f.abrir] && <button type="button" className="tm-abrir" onClick={() => (f.abrir === 'formulario' ? formulario() : ir(TELAS_TIMI[f.abrir!][1]))}>{TELAS_TIMI[f.abrir][0]}</button>}
               {f.aviso && !ficha && respostas(f).length > 0 && <span className="tm-resp">{respostas(f).map((r) => <button key={r.nome} type="button" disabled={pensa} onClick={() => responder(r.acao)}>{r.nome}</button>)}</span>}
+              {f.texto && !f.montou && <Copiar texto={[f.texto, ...achados.map((a) => `${a.titulo}: ${a.lado}`)].join('\n')} />}
               {f.montou && k === ultima && ficha && <FichaTimi ficha={ficha} confirmar={confirmar} desistir={desistir} ocupado={pensa} online={online} treino={treino} />}
             </div></Fragment>
           })}
