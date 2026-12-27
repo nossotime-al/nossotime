@@ -50,7 +50,7 @@ export function semOfensa(dito: string): { ofendeu: boolean; resto: string } {
 }
 
 /* ------------------------------------------------------------------ Sem sentido */
-const SOM = /^(?:h+u+m+|(?:u+h*|a+h*)r?[uh]+a?m+|h+m+|u+h+m*|u+m+|hã+|a+h+|a+h*n+|a+f+|a+ff+s*|e+h+|o+h+|u+h+|i+h+|u+f+a*|a+i+|u+i+|o+p+a+|e+p+a+|e+i+t+a+|v+i+x+e+|o+x+e+(?:nte)?|p+u+t+z*|p+o+x+a+|n+o+s+s+a+|u+a+u+|c+r+e+d+o+|t+s+c+|p+s+i+u+|b+a+h+|sei|sei la|caramba|minha nossa|meu deus|ave maria|k{1,}|(?:k+a*)+|(?:r+s+)+|(?:h+[aeiu]+)+h*|(?:a+h+)+a*|(?:b+l+[aeiou]+h*)+|(?:l+[ae]+){2,}|(?:n+[aeh]+){3,}|(?:t+[ei]+){3,}|t+e+s+t+e+|l+o+l+|xis|xpto)$/
+const SOM = /^(?:h+u+m+|[ua]h?r?[uh]+a?m+|h+m+|u+h+m*|u+m+|hã+|a+h+|a+h*n+|a+f+|a+ff+s*|e+h+|o+h+|u+h+|i+h+|u+f+a*|a+i+|u+i+|o+p+a+|e+p+a+|e+i+t+a+|v+i+x+e+|o+x+e+(?:nte)?|p+u+t+z*|p+o+x+a+|n+o+s+s+a+|u+a+u+|c+r+e+d+o+|t+s+c+|p+s+i+u+|b+a+h+|sei|sei la|caramba|minha nossa|meu deus|ave maria|k[ka]*|(?:r+s+)+|(?:h+[aeiu]+)+h*|(?:a+h+)+a*|(?:b+l+[aeiou]+h*)+|(?:l+[ae]+){2,}|(?:n+[aeh]+){3,}|(?:t+[ei]+){3,}|t+e+s+t+e+|l+o+l+|xis|xpto)$/
 /** Letras batidas no teclado: sem vogal, ou seguindo a fileira das teclas. Sigla de verdade (CNPJ, SMTT) vem em maiúsculas. */
 const FILEIRAS = ['qwertyuiop', 'asdfghjklc', 'zxcvbnm', 'poiuytrewq', 'lkjhgfdsa', 'mnbvcxz', 'abcdefghij']
 const teclado = (w: string) => w.length >= 3 && (FILEIRAS.some((f) => [...w].slice(0, -2).every((_, k) => f.includes(w.slice(k, k + 3)))) || /^([a-z]{1,4})\1{2,}$/.test(w) || (w.length >= 5 && !/[aeiouy]/.test(w)) || /[bcdfghjklmnpqrstvwxz]{6,}/.test(w) || /^(?:[asdfghjkl]{6,})$/.test(w) && !/[aeo][a-z]?$/.test(w))
