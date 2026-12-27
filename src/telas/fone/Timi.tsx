@@ -8,6 +8,7 @@ import { esperaResposta, faltaNaFicha, faltaResponsavel, type Campo, type Ficha 
 import type { AcaoTimi } from '../../lib/dados'
 import { EscolherArquivos, EscolherPessoas } from '../../ui'
 import { doCampo, quando, type Item, type Reuniao } from '../../lib/modelo'
+import { rotaItem } from '../../lib/foraDoPlano'
 import { ORG } from '../../lib/firebase'
 import { conceitosDe, GESTAO, type Conceito } from '../../lib/primeiroUso'
 import type { QuadroTimi } from '../../lib/agente/dados'
@@ -135,7 +136,7 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
           {falas.map((f, k) => {
             const achados = (f.itens ?? []).flatMap((id) => {
               const i = itens.find((x) => x.id === id), r = i ? undefined : reunioes.find((x) => x.id === id)
-              if (i) { const t = tempoDoItem(i); return [{ id, titulo: i.titulo, lado: t.grande, cor: t.cor as string, abre: i.org && i.org !== ORG ? `#fora/${i.org}/${id}` : `#item/${id}` }] }
+              if (i) { const t = tempoDoItem(i); return [{ id, titulo: i.titulo, lado: t.grande, cor: t.cor as string, abre: rotaItem(i.org === ORG ? { id } : i) }] }
               return r ? [{ id, titulo: r.assunto, lado: quando(r.quando).replace(/\/\d{4}, /, ' às ').replace(/\/\d{2}, /, ' às '), cor: 'azul', abre: `#reuniao/${id}` }] : []
             }), vejo = todos === k ? achados : achados.slice(0, 4)
             return <Fragment key={f.id ?? k}>{oDia(f.em) !== oDia(falas[k - 1]?.em) && <small className="tm-dia">{oDia(f.em)}</small>}<div data-fala={f.id} className={'tm-f ' + f.de}>

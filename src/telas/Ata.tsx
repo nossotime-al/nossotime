@@ -5,12 +5,13 @@
  */
 import { BuscaPessoa } from './BuscaPessoa'
 import { ondeTrabalha } from '../lib/responsaveis'
+import { usePessoas } from './Responsaveis'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icone } from '../icones'
 import { apagarGravacao, criarItem, enviarAta, enviarGravacao, escolherQuemFazAta, montarAtaGravacao, montarAtaVoz, mudarReuniao, problemaDaGravacao } from '../lib/dados'
 import { decisoesEsperando, ordemDasReunioes, atasParaFazer, daCentral, situacaoAta } from '../lib/ata'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
-import { ehNucleo, podeMarcar, type DecisaoDaAta, type Membro, type Reuniao } from '../lib/modelo'
+import { ehNucleo, euTopo, type DecisaoDaAta, type Membro, type Reuniao } from '../lib/modelo'
 import { useAcao } from '../ui'
 import { Circulo } from './fone/Orbita'
 import { PautaNaAta } from './PautaNaAta'
@@ -166,13 +167,16 @@ function EscolheQuem({ d, pessoas, mudar, trava }: { d: DecisaoDaAta; pessoas: M
 /** As decisões da ata: quem chamou confere e manda cada uma; vira comando com responsável e prazo, e a Central cobra sozinha. */
 export function DecisoesDaAta({ r, eu, membros, ir }: { r: Reuniao; eu: Membro; membros: Membro[]; ir: (h: string) => void }) {
   const l = Object.entries(r.ata?.decisoes ?? {}).filter((x): x is [string, DecisaoDaAta] => Boolean(x[1]))
+  const manda = r.criador === eu.id && ehNucleo(eu.tipo)
+  // dono 27/12 17h14: o Governador e o Prefeito mandam para qualquer pessoa, de qualquer secretaria; o Secretário, para qualquer pessoa da dele
+  const doGoverno = usePessoas(eu, membros, euTopo(eu) && manda && l.length > 0)
   if (!l.length) return null
-  const manda = r.criador === eu.id && ehNucleo(eu.tipo), n = decisoesEsperando(r).length
+  const n = decisoesEsperando(r).length
   return (
     <div className="nta nta-decs">
       <h3>O que foi decidido</h3>
       {manda && n > 0 && <p className="dica">Confira quem faz e até quando. Só vira comando quando você mandar.</p>}
-      {l.map(([k, d]) => manda && !d.item && !d.fora ? <Mandar key={k} k={k} d={d} r={r} eu={eu} pessoas={membros.filter((m) => m.ativo && !m.dono && m.id !== eu.id && podeMarcar(eu, m))} />
+      {l.map(([k, d]) => manda && !d.item && !d.fora ? <Mandar key={k} k={k} d={d} r={r} eu={eu} pessoas={doGoverno} />
         : <div key={k} className="nta-dec feita"><b>{d.t}</b><small>{[d.quem_nome, d.prazo && `até ${curto(d.prazo)}`].filter(Boolean).join(', ') || 'Sem responsável'}{d.fora ? '. Não virou comando.' : d.item ? '. Virou comando.' : ''}</small>{d.item && manda && <button type="button" className="mini" onClick={() => ir('#item/' + d.item)}>Abrir o comando</button>}</div>)}
     </div>
   )

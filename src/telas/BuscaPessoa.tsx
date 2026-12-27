@@ -28,7 +28,9 @@ export function BuscaPessoa({ pessoas, valor = '', escolher, rotulo, vazio, limp
       const c = campo.current?.getBoundingClientRect(), v = window.visualViewport
       if (!c) return
       const topo = v?.offsetTop ?? 0, fim = topo + (v?.height ?? innerHeight), embaixo = fim - c.bottom - 14, emCima = c.top - topo - 14, sobe = embaixo < 200 && emCima > embaixo
-      setLugar({ left: c.left, width: c.width, maxHeight: Math.max(120, Math.min(320, sobe ? emCima : embaixo)), ...(sobe ? { bottom: innerHeight - c.top + 6 } : { top: c.bottom + 6 }) })
+      // dono 27/12: a Central e o telão usam zoom, e a lista abria deslocada, saindo da tela: as medidas voltam para a régua do campo
+      const z = (campo.current!.offsetWidth && c.width / campo.current!.offsetWidth) || 1
+      setLugar({ left: c.left / z, width: c.width / z, maxHeight: Math.max(120, Math.min(320, (sobe ? emCima : embaixo) / z)), ...(sobe ? { bottom: (innerHeight - c.top + 6) / z } : { top: (c.bottom + 6) / z }) })
     }
     medir()
     addEventListener('scroll', medir, true); addEventListener('resize', medir); window.visualViewport?.addEventListener('resize', medir)

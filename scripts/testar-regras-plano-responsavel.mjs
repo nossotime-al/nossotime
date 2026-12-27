@@ -59,7 +59,8 @@ const EQ = [['aju', 'J'], ['tec', 'T']]
 await caso('Prefeito cria o projeto já com duas pessoas do Gabinete', 'pref', (d) => update(ref(d), { [`${G}/itens/i5`]: novoCom(EQ), ...caixas(G, 'i5', EQ) }), true)
 await caso('Prefeito põe o projeto na meta', 'pref', (d) => update(ref(d), { [`${G}/itens/i5/plano`]: { pid: 'p1', programa: 'p1', inicio: 1, fim_base: 9e12 } }), true)
 await caso('a pessoa do Gabinete marca o andamento', 'tec', (d) => update(ref(d, `${G}/itens/i5`), { status: 'andamento', progresso: 10 }), true)
-await caso('Vice não entra como responsável', 'pref', (d) => update(ref(d), varios(`${G}/itens/i5`, [['vice', 'I']], 'pref')), false)
+// dono 27/12 17h14: "o gov marca qualquer pessoa do governo, independente de qual a função"; "mesma coisa o prefeito"
+await caso('o Prefeito põe o Vice como responsável', 'pref', (d) => update(ref(d), varios(`${G}/itens/i5`, [['vice', 'I']], 'pref')), true)
 await caso('quem criou não entra junto com os outros', 'pref', (d) => update(ref(d), { [`${G}/itens/i5/responsaveis`]: { aju: 'J', pref: 'P' } }), false)
 await caso('Prefeito cria na Saúde com o secretário e o servidor', 'pref', (d) => update(ref(d), { [`${S}/itens/i6`]: novoCom([['sec', 'S'], ['serv', 'V']]), ...caixas(S, 'i6', [['sec', 'S'], ['serv', 'V']]) }), true)
 await caso('servidor não chama o Gabinete para um projeto', 'serv', (d) => update(ref(d), { [`${S}/itens/i6/participantes/aju`]: { nome: 'J', papel: 'destino', adicionado_por: 'serv', em: 1 } }), false)

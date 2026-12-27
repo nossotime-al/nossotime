@@ -14,7 +14,7 @@ import { CHAVE_COBRAR, primeiroNome, useOrbita, veioCobrar, Sinal } from './fone
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, pedirIA, encerrarDiligencia, escutarDiligencia, enviarVarios, excluirItem, fecharItem, reabrirItem, rejeitarItem, validarProgresso, registrarEntrega,
 } from '../lib/dados'
-import { apagaProjeto, assinatura, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
+import { apagaProjeto, assinatura, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, euTopo, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
 import { Anexos, Avatar, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { BotaoRelatorio, relatorioAuditoria, relatorioItem } from './Relatorio'
@@ -27,6 +27,8 @@ import { EtapasCartoes } from './Etapas'
 import { PrazoA } from './MaisPrazo'
 import { ouvirFazer, registrarPodeAqui, type Fazer } from '../lib/fazerAqui'
 import { CenaDoItem } from './CenaDoItem'
+import { ORG } from '../lib/firebase'
+import { usePessoas } from './Responsaveis'
 import { diasEntre, historicoPrazo, rotuloDias } from '../lib/maisPrazo'
 import { decidirEtapas, decidirPrazo, pedirEtapas, pedirPrazo, retirarPedidoEtapas, retirarPedidoPrazo } from '../lib/dados'
 import { PedirEtapas } from './PedirEtapas'
@@ -54,7 +56,9 @@ type Painel = '' | 'entrega' | 'recusar' | 'fechar' | 'encerrar' | 'gente' | 'ap
 const SO_FIGURA: Partial<Record<Registro['tipo'], string>> = { comentario: 'Comentou:', apoio: 'Apoio:', reaberto: 'Reabriu:', repasse: 'Repasse:', monitorar: 'Monitoramento:', inicio: 'Atendimento:' }
 const rotuloFone = (t: Registro['tipo']) => SO_FIGURA[t] ?? (ROTULO[t] ?? '').replace(/^[^\p{L}]+/u, '')
 
-export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
+export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: admDaqui, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
+  // dono 27/12: projeto que mora em outra secretaria: a pessoa trabalha nele, mas quem manda é a pasta de lá
+  const deLa = Boolean(item?.org && item.org !== ORG), veTudo = chefeDaqui && !deLa, adm = admDaqui && !deLa
   const [painel, setPainel] = useState<Painel>(''), orbita = useOrbita(), idCarregado = item?.id
   // celular: "Cobrar" no Painel já chega na cobrança escrita, e o que se abre numa tela comprida vem para a vista
   // o Timi também manda cobrar com o comando já aberto
@@ -83,6 +87,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   // B2-27: diligência de auditoria (as regras só deixam o chefe ler; para os outros fica vazio)
   const [dil, setDil] = useState<Diligencia | null>(null)
   useEffect(() => (item?.pct_parte && item.responsavel !== eu.id ? escutarDiligencia(item.id, setDil) : undefined), [item?.id, item?.pct_parte, item?.responsavel, eu.id])
+  // dono 27/12 17h14: o Governador e o Prefeito marcam qualquer pessoa, de qualquer secretaria
+  const doGoverno = usePessoas(eu, membros, euTopo(eu) && !deLa && Boolean(item) && !fechado(item!))
   if (!item) return <p className="dica">Carregando… (se não abrir, você não tem acesso a este item)</p>
   const i = item
   const parts = Object.entries(i.participantes ?? {})
@@ -98,8 +104,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const regs = Object.entries(i.registros ?? {}).map(([id, r]) => ({ ...r, id })).sort((a, b) => a.em - b.em)
   const pendentes = regs.filter((r) => r.tipo === 'progresso' && r.pendente)
   const fotos = regs.flatMap((r) => r.anexos ?? []).filter((a) => a.tipo.startsWith('image/'))
-  const meuNucleo = ehNucleo(eu.tipo)
-  const paraApoio = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && m.id !== i.criador && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m))
+  const meuNucleo = ehNucleo(eu.tipo), deLonge = doGoverno.filter((m) => m.org && !i.participantes?.[m.id] && m.id !== i.criador)
+  const paraApoio = [...membros.filter((m) => m.ativo && !i.participantes?.[m.id] && m.id !== i.criador && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m)), ...deLonge]
   const fechar = () => { setPainel(''); setTexto(''); setArquivos([]); setNovos([]); setMais(false); setAba('') }
   const ciencia = aberto && souPart && i.criador !== eu.id && !i.ciencias?.[eu.id]
   const podeIniciar = aberto && souPart && !i.iniciado_em && i.status === 'aberto'
@@ -118,7 +124,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const podeGerir = souCriador || (veTudo && !eu.visita) || adm
   // dono 23/12: projeto e obra só o chefe encerra (quem criou, o chefe da pasta e o ADM); quem executa marca etapas e manda provas
   const soChefe = i.formato !== 'simples' && !encerraProjeto(i, eu, veTudo || adm)
-  const podeRepassar = podeGerir || souPart
+  const podeRepassar = !deLa && (podeGerir || souPart)
   // sugestão 6: quem está no comando (e não pode mudar o prazo) pede; quem mandou, o chefe ou o ADM decide
   const podeDecidirPrazo = aberto && podeGerir
   const podePedirPrazo = aberto && souPart && !podeGerir && !i.pedido_prazo
@@ -128,8 +134,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const parteEtapas = i.formato === 'simples' && aberto && Boolean(i.pedido_etapas || podePedirEtapas)
   const agora = !aberto ? '' : podeDecidirPrazo && i.pedido_prazo ? 'prazo' : podeGerir && i.pedido_etapas ? 'pedido-etapas' : convite ? 'convite' : ciencia ? 'ciencia' : podeCobrarJa ? 'cobrar' : comEtapas ? 'etapas' : ''
   // B2-21: no comentário, @ marca quem você pode marcar (quem já está no comando só recebe o alerta)
-  const paraArroba = membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono && (meuNucleo || m.tipo === 'setor' || i.participantes?.[m.id] || m.id === i.criador) && (podeMarcar(eu, m) || i.participantes?.[m.id] || m.id === i.criador))
-  const paraRepasse = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m))
+  const paraArroba = membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono && (meuNucleo || m.tipo === 'setor' || i.participantes?.[m.id] || m.id === i.criador) && (podeMarcar(eu, m) || i.participantes?.[m.id] || m.id === i.criador)).concat(deLonge)
+  const paraRepasse = [...membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m)), ...deLonge]
   const monitorando = Boolean(i.monitores?.[eu.id])
 
   // Datas, Etapas, Equipe e Histórico ficam com a tela só para eles; o Voltar devolve ao comando
@@ -283,7 +289,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         const parteCmd = pode && i.formato === 'simples' && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu
         // dono 23/12: monitoramento anda pelas etapas; sem etapas ainda, uma ação só: registrar o que foi feito
         const registrar = pode && i.formato !== 'simples' && !comEtapas && (souPart || souCriador || ehResponsavel(i, eu.id))
-        const podeApoio = pode && (souPart || souCriador)
+        const podeApoio = !deLa && pode && (souPart || souCriador)
         // dono 25/12: projeto da Central só quem criou apaga ou cancela
         const podeEncerrar = !soChefe && (podeGerir || podeApoio) && (!i.plano || apagaProjeto(i, eu.id))
         // dono 23/12: poucas ações e com nome claro. Apoio e repasse numa só; rejeitar e cancelar viraram "Encerrar sem resolver".
