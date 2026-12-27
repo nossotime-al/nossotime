@@ -3216,6 +3216,10 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   {
     const tl = ler('src/telas/fone/Timi.tsx'), ct = ler('src/lib/conversaTimi.ts'), rg = JSON.parse(ler('firebase/database.rules.json')).rules.instituicoes.$inst.orgaos.$org.timi_conversa?.$uid ?? {}
     trava('Timi: uma conversa só, sem "Nova conversa", com o histórico guardado na conta da pessoa', !/Nova conversa|recomecar/i.test(tl) && /gravarFalas\(timi\.eu\.id/.test(cv) && /buscarFalas\(timi\.eu\.id/.test(cv) && /historico\.pronto && !ocupado\) void gravarFalas/.test(cv) && !/remove\(|= null|\bset\(no/.test(ct.replace(/export async function apagarFalas[\s\S]*?\n}/, '')))
+    // dono 27/12 12h57 (foto): "Esta tela não abriu agora... e.linhas.length". O banco não guarda lista vazia
+    const { execFileSync } = await import('node:child_process'); let abre = true, saiuConversa = ''
+    try { execFileSync(process.execPath, ['scripts/testar-conversa-timi.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { abre = false; saiuConversa = String(e.stdout || e.message) }
+    trava('Timi: a tela abre com toda resposta que volta do histórico, mesmo sem as listas vazias', abre && /\.map\(\(\[id, f\]\) => falaInteira\(/.test(ct), saiuConversa.slice(0, 600))
     trava('Timi: aviso sem resposta volta para a conversa mesmo já lido no sino, e o alto mostra quantos esperam', /!n\.lido \|\| espera\(n\)/.test(cv) && /sem resposta/.test(tl))
     trava('Timi: ver o que ele sabe fazer não entra na conversa e volta para a tela inicial (dono 27/12 1h12)', !/explicar=/.test(cv) && /onClick=\{\(\) => \{ setSobre\(c\); /.test(tl) && /setSobre\(null\); setSabe\(false\); scrollTo\(0, 0\) \}\}><Icone n="voltar" t=\{20\} \/>Voltar</.test(tl) && /Ver a conversa/.test(tl))
     const vv = ler('src/telas/fone/TimiVivo.tsx'), vc = ler('src/telas/fone/timi-vivo.css')
