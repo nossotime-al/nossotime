@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { acharAlvo, aoPedirPrimeiroUso, conceitosDe, jaConheceu, marcarConheceu, paradasDaqui, type Parada } from '../lib/primeiroUso'
-import { ehNucleo, type Membro } from '../lib/modelo'
+import { type Membro } from '../lib/modelo'
 import { treinarComTimi } from '../lib/timi'
 import marcaClara from '../assets/nosso-time-escuro.svg'
 import marca from '../assets/nosso-time.svg'
@@ -19,7 +19,8 @@ export function PrimeiroUso({ eu, ir, sozinho }: { /** abre sem pedir no primeir
     return () => { vivo = false; fim() }
   }, [eu.id])
   const sair = () => { marcarConheceu(eu.id); setPasso(null) }
-  const treinar = ehNucleo(eu.tipo) ? () => { sair(); treinarComTimi() } : undefined
+  // dono 27/12 21h33: o Servidor(a) também monta pelo Timi, então também treina com ele
+  const treinar = () => { sair(); treinarComTimi() }
   if (passo === null) return null
   return createPortal(passo === 'visita' ? <Visita sair={sair} treinar={treinar} /> : <Apresentacao eu={eu} passo={passo} mudar={setPasso} sair={sair} visita={() => { ir('#painel'); setPasso('visita') }} />, document.body)
 }
