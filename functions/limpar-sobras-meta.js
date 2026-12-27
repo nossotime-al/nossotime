@@ -44,6 +44,11 @@ const obj = (v) => (v && typeof v === 'object' ? v : {})
   // o dono aprovou 4 cartões, 9 avisos e 24 ligações (27/12 22h10): se passar disso, não mexe em nada
   if (tot.cartoes > 4 || tot.avisos > 9 || tot.ligacoes > 24 || tot.outros > 0) { console.log('Passou do aprovado, nada foi mexido:', JSON.stringify(tot)); process.exit(1) }
   for (const m of todas) await db.ref().update(m)
+  // confere: nada mais apontando para projeto ou reunião apagada
+  let resta = 0
+  for (const inst of insts) { const orgs = obj((await db.ref(`instituicoes/${inst}/orgaos`).get()).val()); const vivos = new Set(); for (const o of Object.values(orgs)) for (const id of Object.keys(obj(obj(o).itens))) vivos.add(id)
+    for (const o0 of Object.values(orgs)) { const o = obj(o0); for (const k of Object.keys(obj(o.lixeira))) if (k.startsWith('item_') && !vivos.has(k.slice(5))) { const id = k.slice(5); for (const c of Object.values(obj(o.caixa))) if (obj(c)[id] != null) resta++; for (const av of Object.values(obj(o.avisos))) for (const a of Object.values(obj(av))) if (obj(a).item === id) resta++ } } }
+  console.log('Sobrou apontando para projeto apagado:', resta)
   console.log('Feito:', JSON.stringify(tot))
   process.exit(0)
 })().catch((e) => { console.error('Falhou:', e.message); process.exit(1) })
