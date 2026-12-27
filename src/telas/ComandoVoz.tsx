@@ -365,12 +365,12 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     // ofensa contra colega: registra, e na segunda vez avisa o chefe da secretaria (dono 27/12 12h01). No treino nada se registra
     if (entendeu?.contra && entendeu.j.formato === 'resposta' && !treino) { const r = await registrarOfensa(v.eu, entendeu.contra, v.membros); if (r) entendeu = { ...entendeu, j: { ...entendeu.j, resposta: r } } }
     // xingamento, "hum", "kkk": é conversa, não vira pedido, e o formulário que estava aberto continua ali (dono 27/12 10h40)
-    if (aberta && entendeu?.calma && entendeu.j.formato === 'resposta') { reabre(aberta, `${entendeu.j.resposta} O formulário continua aqui.`); return }
+    if (aberta && (entendeu?.calma || entendeu?.sei) && entendeu.j.formato === 'resposta') { reabre(aberta, `${entendeu.j.resposta} O formulário continua aqui.`); return }
     // dono 27/12 2h10: chefes e gabinetes perguntam aqui dos dados públicos, das metas e do pente-fino, lidos agora. Pedido de fazer algo vem antes,
     // e cartão com aquele nome também: aí o dado público vem logo depois
     const antes = gestao.current; gestao.current = undefined
     const doApp = entendeu && (entendeu.j.formato !== 'resposta' || entendeu.pendente) && !(entendeu.j.formato === 'resposta' && /\?\s*$/.test(disse))
-    const g = timi!.gestao && !comArquivo && (!aberta || sobreGestao) && !treino && !doApp && !entendeu?.calma ? await responderGestao(semOfensa(disse).resto || disse, timi!.gestao, v.itens, antes) : null
+    const g = timi!.gestao && !comArquivo && (!aberta || sobreGestao) && !treino && !doApp && !entendeu?.calma && !entendeu?.sei ? await responderGestao(semOfensa(disse).resto || disse, timi!.gestao, v.itens, antes) : null
     if (g) {
       const cartao = entendeu?.j.formato === 'resposta' && entendeu.j.itens.length && g.assunto === 'dados' ? entendeu.j : null
       gestao.current = g.assunto; setPendente(undefined); setArquivos([]); if (aberta) deixada.current = aberta

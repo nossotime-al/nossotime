@@ -20,6 +20,20 @@ const PEDIR = '(?:ped|solicit|quero|precis|gostaria|queria)'
 const VERBO = /^(?:[a-z]{2,}(?:ar|er|ir)|que|para|pra)\b/
 /** Valem antes das regras: a frase seria entendida como outra coisa. */
 export const PRIMEIRO: Jeito[] = [
+  // um dia de trabalho (dono 27/12 12h39: "se imagine um usuário")
+  [/^(?:cheguei agora[, ]*)?(?:o )?que (?:mudou|chegou|teve|aconteceu enquanto .*)(?: de novo)?(?: (?:desde ontem|aqui|no fim de semana))*[\s?.!]*$|^(?:tem |chegou )(?:algum )?(?:trabalho|servico|pedido|coisa)s?(?: nov[oa]s?)?(?: (?:para|pra) mim)?[\s?.!]*$/, () => 'novidades'],
+  [/^(?:(?:o )?que eu (?:faco|resolvo|olho|vejo) (?:primeiro|antes)|por onde (?:eu )?comeco(?: hoje| o dia)?|(?:eu )?estou em dia|quant[oa]s (?:tarefas|comandos|coisas) (?:me )?faltam?|(?:o )?que (?:me )?falta (?:fazer|para mim|hoje)?|(?:o )?que (?:eu )?(?:deixo|posso deixar) para amanha)[\s?.!]*$/, () => 'minhas pendências'],
+  [/\bpegando fogo\b/, () => 'o que está urgente'], [/^(?:a )?que horas? (?:e|eh|sera|tem) (?:a )?(?:minha )?(?:primeira |proxima )?reuniao[\s?.!]*$|^(?:a )?(?:minha )?reuniao (?:e|eh|vai ser) (?:onde|que horas|quando|em que lugar)[\s?.!]*$|^onde (?:e|eh|vai ser) (?:a )?(?:minha )?reuniao[\s?.!]*$/, () => 'qual a minha próxima reunião'],
+  [/^(?:sera que )?(?:a equipe|a pessoa|ela|ele|eles|elas|todo mundo|todos)(?: ja)? (?:viu|viram|leu|leram|recebeu|receberam)(?: (?:o que (?:eu )?mandei|(?:o |os |meu |meus )*comandos?))?[\s?.!]*$/, () => 'quem não deu ciência?'],
+  [/^quem (?:esta|ta) (?:com (?:muita coisa|mais coisa|mais trabalho|muito trabalho)|(?:mais )?(?:sobrecarregad[oa]|cheio|apertad[oa]))[\s?.!]*$/, () => 'quem está mais ocupado?'], [/^(?:o |a )?([a-z]+(?: [a-z]+)?) (?:esta|ta) (?:muito )?(?:sobrecarregad[oa]|com muita coisa|chei[oa]|apertad[oa])[\s?.!]*$/, (g) => `o que está com ${g(1)}?`],
+  [/^(?:o )?que ficou (?:pendente|para tras|sem fazer|faltando)(?: (?:da |de |na )?(?:semana passada|ontem|semana|mes passado))?[\s?.!]*$/, () => 'o que está atrasado?'], [/^quant[oa]s dias (?:o |a )?([a-z]+) (?:quer|pediu|pede)(?: a| de)? mais[\s?.!]*$/, () => 'o que eu preciso decidir?'],
+  [/^(?:o )?que (?:ja )?(?:foi feito|fizeram|terminaram|concluiram) (hoje|(?:nest[ea]|ness[ea]|est[ea]|ess[ea]) (?:semana|mes))[\s?.!]*$/, (g) => `o que foi concluído ${g(1)}`], [/^(?:a )?que horas? vence[\s?.!]*$/, () => 'o que vence hoje?'],
+  [/^(?:eu )?nao (?:estou |to )?(?:ach(?:o|ei|ando)|encontr(?:o|ei|ando)) (?:o |a )?(?:comando|tarefa|demanda) d[aeo] (.+?)[\s?.!]*$/, (g) => `como está ${g(1)}?`], [/^(?:muito )?(?:obrigad[oa]|valeu|brigad[oa])[, ]+(?:ate|bom|boa|tchau|fui)\b.*$|^(?:tchau|ate (?:amanha|logo|mais|segunda))[\s.!]*$/, () => 'obrigado'],
+  [/^cheguei agora[, ]+((?:o )?que .+)$/, (g) => g(1)],
+  // das 500 perguntas (dono 27/12)
+  [/^(?:alguem|quem) (?:ja )?me cobrou[\s?.!]*$/, () => 'quais cobranças eu recebi'],   [/^(?:tem|ha|teve) (?:alguma |algo |alguma coisa )?(?:novidade|nov[oa])s?[\s?.!]*$/, () => 'novidades'], [/^(?:o )?que (?:e|eh|esta) (?:o )?mais urgente(?: agora| hoje| comigo)?[\s?.!]*$/, () => 'o que está urgente'],
+  [/^(?:o )?que (?:eu )?(?:ja )?mandei[\s?.!]*$/, () => 'comandos que mandei'], [/^(?:o )?que (?:(?:eu )?(?:ainda )?nao dei|(?:me )?falta dar|(?:eu )?(?:preciso|tenho que) dar) ciencia[\s?.!]*$/, () => 'o que está sem ciência comigo'],
+  [/^(?:o )?que (?:eu )?(?:ja )?(?:conclui|resolvi|terminei|entreguei|fiz)( (?:hoje|ontem|(?:nest[ea]|ness[ea]|est[ea]|ess[ea]) (?:semana|mes)))?[\s?.!]*$/, (g) => `o que foi concluído comigo${g(1)}`],
   [/^(?:anot|registr|lanc)\w* (?:ai )?(?:um |uma )?(?:comando|tarefa|pedido)\s*[:,-]\s*([a-z]+) (?:vai |tem que |precisa |deve )(.+)$/, (g) => `${g(1)}, ${g(2)}`],
   [/^([a-z]+(?: [a-z]+)?), (?:e |eh )?(?:urgentissimo|muito urgente|super urgente|urgente|importante)\s*[,:]\s*(.+)$/, (g) => `${g(1)}, ${g(2)}, urgente`],
   [/^(?:fala|diz|pede|avisa|lembra)\w* (?:para |pra |pro |ao |a |o )(?:o |a )?([a-z]+) (?:para |pra |de )?nao (?:se )?esquecer de (.+)$/, (g) => `${g(1)}, ${g(2)}`],

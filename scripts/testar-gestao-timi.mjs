@@ -30,6 +30,9 @@ const pente = { coletado_em: AGORA - 4 * 3600e3, dinheiro: { contratado: { n: 80
 /** O mesmo caminho da tela (src/telas/gestaoTimi.ts), com os dados de exemplo. */
 const responde = (t, d = dados, antes) => { if (perguntaOQueEPente(t)) return { assunto: 'explica' }; const a = assuntoDe(t, antes); if (!a) return null; const r = a.assunto === 'pente' ? responderPente(t, pente, AGORA) : (a.assunto === 'metas' ? responderMetas(t, metas) : null) ?? responderDados(t, d, a.claro); return r && { assunto: a.assunto, ...r } }
 
+/** Usados também em scripts/testar-memoria-timi.mjs. */
+export { dados as DADOS, responde }
+
 /** [frase, assunto (null = não é daqui), o que o texto tem de dizer, a página do botão, dados, assunto de antes] */
 export const CASOS = [
   ['Como está o pente fino de hoje', 'pente', /^2 casos graves, somando R\$ 18,4 mi[\s\S]*31 de olho[\s\S]*medicamentos[\s\S]*hoje, às 06:00/, 'pente'], ['pente-fino', 'pente', /casos graves/], ['me mostra o pente fino', 'pente', /casos graves/], ['Tem contrato suspeito?', 'pente', /casos graves/],
