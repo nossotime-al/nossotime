@@ -60,16 +60,23 @@ function Copiar({ texto }: { texto: string }) {
   return <button type="button" className={'tm-copia' + (foi ? ' foi' : '')} aria-label={foi ? 'Mensagem copiada' : 'Copiar a mensagem'} onClick={() => void copia()}><Icone n={foi ? 'ok' : 'copiar'} t={19} /></button>
 }
 
+/** Apagar o que a própria pessoa escreveu (dono 27/12 12h02): a lixeira ao lado do balão, com uma confirmação curta embaixo. */
+function Apagar({ id, apagar, ocupado }: { id: string; apagar: (id: string) => void; ocupado: boolean }) {
+  const [certeza, setCerteza] = useState(false)
+  return <><button type="button" className="tm-copia tm-apaga" aria-label="Apagar esta mensagem" aria-expanded={certeza} onClick={() => setCerteza(!certeza)}><Icone n="lixeira" t={19} /></button>
+    {certeza && <span className="tm-certeza" role="group" aria-label="Apagar a mensagem e a resposta?"><small>Apagar com a resposta?</small><button type="button" disabled={ocupado} onClick={() => apagar(id)}>Apagar</button><button type="button" onClick={() => setCerteza(false)}>Não</button></span>}</>
+}
+
 /** Dado público, meta e pente-fino: o número que importa grande, poucas linhas e a fonte miúda. */
 const Quadro = ({ q }: { q: QuadroTimi }) => <div className="tm-quadro">
   {q.grande && <strong>{q.grande}</strong>}<b>{q.titulo}</b>{q.apoio && <p>{q.apoio}</p>}
   {q.linhas.length > 0 && <ul>{q.linhas.map((l, k) => <li key={k}><span>{l.nome}</span><b className={'c-' + l.tom}>{l.valor}</b>{l.detalhe && <small>{l.detalhe}</small>}</li>)}</ul>}
   {q.rodape && <small>{q.rodape}</small>}
 </div>
-export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas, gestao, chat }: { /** tela grande: a porta do Chat, com quantas mensagens estão sem ler; no celular ela fica na barra */ chat?: number; /** chefes e gabinetes */ gestao?: boolean;
+export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, apagar, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas, gestao, chat }: { /** tela grande: a porta do Chat, com quantas mensagens estão sem ler; no celular ela fica na barra */ chat?: number; /** chefes e gabinetes */ gestao?: boolean;
   /** perguntou o que ele sabe fazer */ explica: number; escrito: MutableRefObject<Record<string, string>>; tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
   texto: string; setTexto: (t: string) => void; mandar: () => void; pensa: boolean; grava: boolean; segundos: number; mic: ReactNode
-  /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; /** botões de um aviso que chegou */ respostas: (f: Fala) => { nome: string; acao: AcaoTimi }[]; responder: (a: AcaoTimi) => void; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; /** ainda buscando o histórico */ abrindo: boolean; /** há falas mais antigas */ antigas?: () => void;
+  /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; /** botões de um aviso que chegou */ respostas: (f: Fala) => { nome: string; acao: AcaoTimi }[]; responder: (a: AcaoTimi) => void; /** apaga a fala da pessoa e a resposta dela */ apagar: (id: string) => void; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; /** ainda buscando o histórico */ abrindo: boolean; /** há falas mais antigas */ antigas?: () => void;
 }) {
   const [mais, setMais] = useState(false), [sabe, setSabe] = useState(false), [sobre, setSobre] = useState<Conceito | null>(null), [todos, setTodos] = useState(-1)
   const fim = useRef<HTMLDivElement>(null), lista = useRef<HTMLDivElement>(null), abriu = useRef(false), n = falas.length, ultimoId = falas[n - 1]?.id
@@ -113,6 +120,7 @@ export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, i
               {telaDoTimi(f.abrir) && <button type="button" className="tm-abrir" onClick={() => (f.abrir === 'formulario' ? formulario() : ir(telaDoTimi(f.abrir)![1]))}>{telaDoTimi(f.abrir)![0]}</button>}
               {f.aviso && !ficha && respostas(f).length > 0 && <span className="tm-resp">{respostas(f).map((r) => <button key={r.nome} type="button" disabled={pensa} onClick={() => responder(r.acao)}>{r.nome}</button>)}</span>}
               {f.texto && !f.montou && !f.reservado && <Copiar texto={[f.texto, ...achados.map((a) => `${a.titulo}: ${a.lado}`)].join('\n')} />}
+              {f.de === 'eu' && f.id && <Apagar id={f.id} apagar={apagar} ocupado={pensa} />}
               {f.montou && k === ultima && ficha && <FichaTimi escrito={escrito} ficha={ficha} confirmar={confirmar} desistir={desistir} ocupado={pensa} online={online} treino={treino} />}
             </div></Fragment>
           })}

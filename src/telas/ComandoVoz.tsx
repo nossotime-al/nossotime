@@ -14,8 +14,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { montarComandoVoz, pedirAoTimi, type AcaoTimi, type ComandoMontado, type ParaOAgente } from '../lib/dados'
 import { chegouPergunta, chegouTreino, contextoTimi, fecharReservadas, guardarConversa, lerConversa, type Fala, type VidaTimi } from '../lib/timi'
+import { registrarOfensa } from '../lib/respeito'
 import { vidaAgora, type BaseTimi } from '../lib/vidaTimi'
-import { buscarFalas, gravarFalas, juntarFalas, lembrarGravadas, POR_VEZ, type Gravadas } from '../lib/conversaTimi'
+import { apagarFalas, buscarFalas, falasDaPergunta, gravarFalas, juntarFalas, lembrarGravadas, POR_VEZ, type Gravadas } from '../lib/conversaTimi'
 import { responderGestao, type GestaoTimi } from './gestaoTimi'
 import { assuntoDe, type Assunto } from '../lib/agente/dados'
 import { humorDoAviso } from '../lib/humor'
@@ -361,6 +362,8 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     const comArquivo = corpo.fotos.length + corpo.documentos.length > 0
     if (sobreGestao) com.pendente = undefined
     let entendeu: Entendido | null = comArquivo ? null : entender(disse, com)
+    // ofensa contra colega: registra, e na segunda vez avisa o chefe da secretaria (dono 27/12 12h01). No treino nada se registra
+    if (entendeu?.contra && entendeu.j.formato === 'resposta' && !treino) { const r = await registrarOfensa(v.eu, entendeu.contra, v.membros); if (r) entendeu = { ...entendeu, j: { ...entendeu.j, resposta: r } } }
     // xingamento, "hum", "kkk": é conversa, não vira pedido, e o formulário que estava aberto continua ali (dono 27/12 10h40)
     if (aberta && entendeu?.calma && entendeu.j.formato === 'resposta') { reabre(aberta, `${entendeu.j.resposta} O formulário continua aqui.`); return }
     // dono 27/12 2h10: chefes e gabinetes perguntam aqui dos dados públicos, das metas e do pente-fino, lidos agora. Pedido de fazer algo vem antes,
@@ -398,6 +401,16 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     if (j.pergunta) { responde({ texto: j.pergunta }, j.pergunta); return }
     setFicha(fichaDeCriar(j, age))
     responde({ texto: entendeu?.antes ?? 'Montei para você conferir:', montou: true }, `montei ${j.formato} "${j.titulo}", prazo ${quando(j.prazo)}, para ${possiveis.filter((m) => j.pessoas.includes(m.id)).map((m) => m.nome).join(', ') || 'ninguém ainda'}. ${j.descricao}`)
+  }
+  /** Apagar o que escreveu (dono 27/12 12h02). O pedido que ficou no ar vai junto; o que já foi enviado não muda. */
+  function apagarFala(id: string) {
+    void executar(async () => {
+      const ids = falasDaPergunta(falas, id), some = new Set(ids); if (!ids.length) return
+      if (!treino) await apagarFalas(timi!.eu.id, gravadas.current, ids)
+      if (falas.some((f) => f.montou && f.id && some.has(f.id))) setFicha(null)
+      if (falas.length && some.has(falas[falas.length - 1].id ?? '')) { setPendente(undefined); anterior.current = undefined; deixada.current = undefined }
+      setConversa(''); setLista((l) => l.filter((f) => !f.id || !some.has(f.id)))
+    })
   }
   const acaba = (texto: string, itens?: string[]) => { setFicha(null); setArquivos([]); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto, itens, feito: true }]); setConversa((c) => `${c}\nFeito: ${texto}`.slice(-3500)) }
   async function concluir(fi: Ficha, v: Record<string, string>) { const r = await fi.fazer(v); acaba(r.diz, r.itens) }
@@ -444,7 +457,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
 
   if (passo === 'falar' && timi) {
     return <ConversaTimi chat={timi.chat} gestao={Boolean(timi.gestao)} escrito={escrito} explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
-      ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDe(f.aviso) : [])} responder={responderAviso} confirmar={confirmar} desistir={() => { setFicha(null); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
+      ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDe(f.aviso) : [])} responder={responderAviso} apagar={apagarFala} confirmar={confirmar} desistir={() => { setFicha(null); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
       extras={<>
         <label><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
         <label><Icone n="clipe" />Arquivo<input type="file" hidden multiple accept="image/*,application/pdf" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label></>}

@@ -48,6 +48,14 @@ export const temOfensa = (t: string) => BLOQUEADA.test(chao(t))
 const DE_GENTE = new RegExp(`\\b(?:e|eh|sao|ta|esta|virou|parece) (?:(?:um|uma|uns|umas|muito|mais|tao|so|bem|mesmo) )*(?:${FORTE}|besta|lixo|verme|rato|cobra|animal|jumento|jegue|anta|ladrao|ladra|ladroes|bandid[oa]|corrupt[oa]|vendid[oa]|fals[oa]|enrolao|vadi[oa]|piranha|rapariga)s?(?: (?:demais|mesmo|viu))*$`)
 /** "O Carlos é um burro": contra colega. Quem chama confere que há uma pessoa na frase. */
 export const contraGente = (t: string) => DE_GENTE.test(chao(t))
+/**
+ * Xinga um colega de verdade, para registrar: "o Carlos é um idiota", "aquele vagabundo do Carlos", "Carlos, seu burro", "manda o Carlos se foder".
+ * O nome tem de estar colado no xingamento: "Carlos, o problema é lixo na rua" e "o burro do canal" não contam. Nem "está louco", nem palavrão solto.
+ */
+const XINGA = '(?:burr[oa]|idiota|imbecil|otari[oa]|babaca|trouxa|vagabund[oa]|safad[oa]|pilantra|canalha|cretin[oa]|nojent[oa]|escrot[oa]|desgracad[oa]|maldit[oa]|incompetente|inutil|preguicos[oa]|mentiros[oa]|ladrao|ladra|corrupt[oa]|fracassad[oa]|corn[oa]|viad[oa]|bicha|sapatao|traveco|retardad[oa]|mongoloide|arrombad[oa]|put[oa]|filh[oa] d[ae] puta|merda|bosta|lixo|verme|jument[oa]|anta|palhac[oa]|estupid[oa]|fdp|puxa[- ]saco|enrolao|bandid[oa])', MANDA = '(?:se (?:foder|fuder|lascar|ferrar)|(?:ir )?tomar no cu|(?:ir )?(?:pra|para a?) ?puta que pariu)'
+const COLEGA = [new RegExp(`([a-z]+) (?:e|eh) (?:(?:um|uma|muito|mais|tao|so|bem|mesmo) )*${XINGA}\\b(?! d[aeo] )`, 'g'), new RegExp(`([a-z]+) (?:seu|sua) ${XINGA}\\b`, 'g'), new RegExp(`\\b${XINGA} d[oa] ([a-z]+)`, 'g'), new RegExp(`([a-z]+) (?:vai |va )?${MANDA}\\b`, 'g')]
+/** `doNome`: esta palavra é do nome de alguém que está na frase? */
+export const xingaColega = (t: string, doNome: (w: string) => boolean) => { const b = chao(t); return COLEGA.some((re) => [...b.matchAll(re)].some((m) => /^el[ea]$/.test(m[1]) || doNome(m[1]))) }
 /** Reclamação sem palavrão ("você errou de novo", "tá lento"): é hora de pedir desculpa, não respeito. */
 export const ehQueixa = (t: string) => !temOfensa(t) && /\b(?:err(?:ou|a)|acert(?:a|ou)|entende|funcion(?:a|ou)|lent[oa]|serve|resolve|ajuda|direito|irrita|irritando|demora|lerdeza|bugou|bugad[oa]|cansei|problema)\b/.test(chao(t)) && !/\b(?:burr[oa]|seu|sua)\b/.test(chao(t))
 /** Conversa com ele, não pedido: "você é bonito", "tu tá aí". */
