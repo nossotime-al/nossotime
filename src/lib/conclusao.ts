@@ -87,10 +87,10 @@ export function numeroDaMeta(p: Plano, numeros: Numero[], publicas?: Record<stri
 }
 const diaMes = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
 /** O texto de partida, que o chefe revisa, muda ou apaga. */
-export function textoSugerido(m: Pick<LeituraMeta, 'hoje' | 'alvo' | 'desde' | 'prazo'>, c: { quando: number; numero?: string; projetos: string[]; feitos: number }): string {
+export function textoSugerido(m: Pick<LeituraMeta, 'hoje' | 'alvo' | 'desde' | 'prazo'>, c: { quando: number; numero?: string; projetos: string[]; feitos: number; /** o prazo passou sem chegar */ faltou?: boolean }): string {
   const d = Math.round((m.prazo - c.quando) / DIA), folga = d > 0 ? `, ${d} ${d === 1 ? 'dia' : 'dias'} antes do prazo` : d < 0 ? `, ${-d} ${d === -1 ? 'dia' : 'dias'} depois do prazo` : ', no prazo'
   const n = c.projetos.length
-  return [`Começou em ${diaMes(m.desde)}${c.numero ? ` com ${c.numero}` : ''} e terminou em ${diaMes(c.quando)}${folga}.`, n ? (n === 1 ? `O projeto foi ${c.projetos[0]}.` : `${c.feitos} de ${n} projetos foram entregues.`) : ''].filter(Boolean).join(' ')
+  return [`Começou em ${diaMes(m.desde)}${c.numero ? ` com ${c.numero}` : ''} e ${c.faltou ? `chegou a ${m.hoje} no fim do prazo, em ${diaMes(c.quando)}` : `terminou em ${diaMes(c.quando)}${folga}`}.`, n ? (n === 1 ? `O projeto foi ${c.projetos[0]}.` : `${c.feitos} de ${n} projetos foram entregues.`) : ''].filter(Boolean).join(' ')
 }
 /** A meta dos Dados públicos que já foi concluída não volta para a lista enquanto não for refeita. */
 export const jaConcluida = (planos: Pick<Plano, 'estado' | 'indicador' | 'conclusao'>[], k: string, metaEm: number) =>

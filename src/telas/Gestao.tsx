@@ -228,6 +228,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const vistaMetas = useVistaCentral()
   const [simulando, setSimulando] = useState<string | null>(null)
   const aoSimular = useCallback((t: string | null) => setSimulando(t), [])
+  const [historia, setHistoria] = useState<[string, string] | null>(null), aoFrase = useCallback((f: [string, string] | null) => setHistoria(f), [])
   const [pedido, setPedido] = useState<string | null>(null)
   const [escolhendo, setEscolhendo] = useState(false)
   const [mudando, setMudando] = useState(false), [vendo, setVendo] = useState(false)
@@ -255,7 +256,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const fora = projeto ? projs.filter((y) => y.plano.id === projeto.plano.id && situacaoProjeto(y).e !== 'bom').sort((a, b) => (b.l.atraso ?? 0) - (a.l.atraso ?? 0))[0] : undefined
   const [titulo, apoio] = lendo ? ['Lendo a gestão…', ''] : projeto ? [projeto.i.titulo, projeto.plano.id === SEM_OBJETIVO ? 'Ainda não ajuda nenhuma meta.' : `Meta: ${projeto.plano.objetivo}`]
     : aberta ? (aberta.o.p.id === SEM_OBJETIVO ? [fraseCaminho(aberta.o).titulo, fraseCaminho(aberta.o).apoio] : [simulando ?? fraseChegada(aberta.m), `${aberta.m.titulo.replace(/\.$/, '')}.${aberta.o.ps.length ? ` ${fraseCaminho(aberta.o).titulo}` : ''}`])
-    : aba === 'acompanho' ? ['O que eu acompanho', 'Suas metas entram sozinhas. O que mudou pisca até você dar ciente.'] : aba === 'reuniao' ? ['Reuniões', 'Os dias são seus. A pauta já vem pronta e você muda o que quiser.'] : aba === 'relatorios' ? ['Relatórios', 'Veja na tela, baixe ou envie para quem acompanha.'] : aba === 'historico' ? ['Histórico', 'O que a gestão já concluiu, ano a ano.']
+    : aba === 'acompanho' ? ['O que eu acompanho', 'Suas metas entram sozinhas. O que mudou pisca até você dar ciente.'] : aba === 'reuniao' ? ['Reuniões', 'Os dias são seus. A pauta já vem pronta e você muda o que quiser.'] : aba === 'relatorios' ? ['Relatórios', 'Veja na tela, baixe ou envie para quem acompanha.'] : aba === 'historico' ? (historia ?? ['Histórico', ''])
     : aba === 'metas' ? [fraseMetas(lista.map((x) => x.m)), lista.length ? (vistaMetas ? 'Escolha uma meta e entre nela.' : 'Toque numa meta para entrar nela. O pontilhado é a conta do ritmo de hoje.') : 'Primeiro a meta. Depois, o que fazer para chegar lá.'] : [frase.titulo, null]
   const sumiu = !lendo && ((end.aba === 'metas' && end.meta && !aberta) || (end.projeto && !projeto))
   return (
@@ -287,7 +288,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
         : aba === 'gestao' ? <CentralArvore eu={eu} planos={planosVivosCom} projs={projs} reunioes={reunioes} membros={membros ?? []} ir={ir} extras={extras} respostas={respostas} vista={end.vista} topo={topo} alvo={frase.alvo?.i.id} pedido={pedido} atendido={() => setPedido(null)} arv={arv} abrirMeta={irMeta} abrirProjeto={irProjeto} />
         : aba === 'reuniao' ? <CentralReuniao eu={eu} projs={projs} itens={itensUsados} reunioes={reunioes} membros={membros ?? []} ir={ir} topo={topo} metas={lista} />
         : aba === 'relatorios' ? <CentralRelatorios eu={eu} membros={membros ?? []} topo={topo} projs={projs} metas={lista} extras={extras} promessas={promessas} nomeOrg={nomeOrg} />
-        : aba === 'historico' ? <CentralHistorico eu={eu} planos={planos ?? []} topo={topo} nomeOrg={nomeOrg} aberta={end.meta} abrir={(id) => { location.hash = `#painel/central/historico/${encodeURIComponent(id)}` }} sair={() => voltarUm('#painel/central/historico')} irMeta={irMeta} />
+        : aba === 'historico' ? <CentralHistorico eu={eu} planos={planos ?? []} topo={topo} nomeOrg={nomeOrg} aberta={end.meta} abrir={(id) => { location.hash = `#painel/central/historico/${encodeURIComponent(id)}` }} sair={() => voltarUm('#painel/central/historico')} irMeta={irMeta} aoFrase={aoFrase} />
         : sumiu ? <div className="gs-vazio-c"><Icone n="alvo" t={30} /><b>{end.projeto ? 'Este projeto não está mais aqui.' : 'Esta meta não está mais aqui.'}</b><button type="button" className="gs-sec" onClick={() => irAba('metas')}>Ver todas as metas</button></div>
         : projeto ? <CentralProjeto key={projeto.i.id} x={projeto} eu={eu} reunioes={reunioes} ir={ir} maisPesa={fora === projeto && diasSemNovidade(projeto) >= 0 && projeto.plano.id !== SEM_OBJETIVO}
             painel={<PainelDoProjeto x={projeto} planos={planosVivosCom} irmaos={projs.filter((z) => z.plano.id === projeto.plano.id)} eu={eu} membros={membros ?? []} extras={extras} resposta={respostas[projeto.i.id]} ir={ir} />} />

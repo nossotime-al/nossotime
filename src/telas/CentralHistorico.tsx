@@ -3,7 +3,7 @@
  * Cada área é uma estrada que atravessa o ano; cada meta concluída é uma parada, com o resultado; as que ainda andam aparecem vazias no
  * dia do prazo. Embaixo, os anos e o mandato inteiro. O Secretário abre no ciclo dele; o histórico da pasta segue com qualquer chefe.
  */
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Icone } from '../icones'
 import { ehChefe, type Membro } from '../lib/modelo'
 import type { Plano } from '../lib/plano'
@@ -37,7 +37,7 @@ function Estradas({ metas, p, abrir }: { metas: MetaNoMapa[]; p: Periodo; abrir:
         const lugar = arrumarFaixa(f.metas.map((m) => ({ x: (pos(m.quando) / 100) * W, texto: m.titulo.length > m.valor.length ? m.titulo : m.valor })), W)
         let de = 0, g = 8
         return (
-          <section key={f.nome} className="hq-faixa" aria-label={f.nome}><h3>{f.nome}</h3>
+          <section key={f.nome} className={'hq-faixa' + (lugar.some((x) => x.lado === 'baixo') ? '' : ' alta')} aria-label={f.nome}><h3>{f.nome}</h3>
             <div className="hq-via">{ms.map((x) => <i key={x.t} className="mes" style={{ left: `${pos(x.t)}%` }} />)}{agora > p.ini && agora < p.fim && <i className="hoje" style={{ left: `${pos(agora)}%` }} />}
               {f.metas.map((m) => { const x = pos(m.quando), s = { left: `${de}%`, width: `${Math.max(0, x - de)}%`, '--g': `${g}px` } as CSSProperties; de = x; if (m.res === 'cumprida') g = Math.min(18, g + 3); return <i key={m.id} className={`trecho r-${m.res}`} style={s} /> })}
               {f.metas.map((m, k) => { const l = lugar[k], aqui = tocada === m.id; return (
@@ -57,7 +57,7 @@ const Lista = ({ metas, abrir }: { metas: MetaNoMapa[]; abrir: (m: MetaNoMapa) =
   <div className="hq-lista">{[...metas].reverse().map((m) => <button key={m.id} type="button" className={`r-${m.res}`} onClick={() => abrir(m)}><span className="bola"><Marca r={m.res} /></span><span><b>{m.titulo}</b><small>{nomeRes(m)}, {m.valor}. {diaMes(m.quando)}. {m.faixa}</small></span></button>)}</div>
 )
 
-export function CentralHistorico({ eu, planos, topo, nomeOrg, aberta, abrir, sair, irMeta }: { eu: Membro; planos: Plano[]; topo: boolean; nomeOrg: string; /** meta concluída aberta */ aberta?: string; abrir: (id: string) => void; sair: () => void; irMeta: (id: string) => void }) {
+export function CentralHistorico({ eu, planos, topo, nomeOrg, aberta, abrir, sair, irMeta, aoFrase }: { eu: Membro; planos: Plano[]; topo: boolean; nomeOrg: string; /** meta concluída aberta */ aberta?: string; abrir: (id: string) => void; sair: () => void; irMeta: (id: string) => void; /** a frase do ano vai no alto da Central */ aoFrase: (f: [string, string] | null) => void }) {
   const ciclos = useCiclos(), { metas, mapa, lendo } = useMetasDaGestao(planos, topo, nomeOrg), fixa = useTelaFixa(), { cena, verTudo, volta } = useCenaDaAba()
   const [qualCiclo, setQual] = useState<string | null>(null), [escolhido, setEscolhido] = useState<string | null>(null)
   const ciclo = qualCiclo === 'todos' ? undefined : ciclos.find((c) => c.id === qualCiclo) ?? cicloDeQuem(ciclos, eu.id)
@@ -70,6 +70,9 @@ export function CentralHistorico({ eu, planos, topo, nomeOrg, aberta, abrir, sai
   const [pidAberto, fase] = (aberta ?? '').split('~'), guardada = aberta ? metas.find((x) => x.p.id === pidAberto && (fase ? x.p.fases?.[fase] : x.p.conclusao)) : undefined
   const frase = fraseDoAno(l, k === 'tudo' ? (ciclo ? (topo ? 'No mandato' : 'No ciclo') : 'Até hoje') : `Em ${k}`)
   const resto = [n.parte && `${n.parte} em parte`, n.nao && `${n.nao} não ${n.nao === 1 ? 'cumprida' : 'cumpridas'}`, n.aberta && `${n.aberta} em andamento`].filter(Boolean).join(', ')
+  const alto = lendo ? 'Lendo as metas de cada secretaria…' : frase, apoio = `${resto ? `${resto.charAt(0).toUpperCase()}${resto.slice(1)}. ` : ''}${l.length ? 'Toque numa meta para ver como foi.' : 'A meta concluída aparece aqui, com o resultado e as fotos.'}`
+  useEffect(() => { aoFrase([alto, apoio]) }, [alto, apoio, aoFrase])
+  useEffect(() => () => aoFrase(null), [aoFrase])
   const escolher = <>
     {anos.map((a) => <button key={a} type="button" aria-pressed={k === String(a)} onClick={() => setEscolhido(String(a))}>{a}</button>)}
     {(anos.length > 1 || ciclo) && <button type="button" aria-pressed={k === 'tudo'} onClick={() => setEscolhido('tudo')}>{inteiro}</button>}
@@ -79,14 +82,13 @@ export function CentralHistorico({ eu, planos, topo, nomeOrg, aberta, abrir, sai
   const janela = guardada && <MetaConcluida key={aberta} p={guardada.p} fase={fase} org={guardada.org} chefe={ehChefe(eu.tipo)} sair={sair} voltou={irMeta} />
   if (cena && l.length) return <>
     <CenaDaCentral vista={cena} chave={`historico|${k}|${ciclo?.id ?? ''}`} agir={(i) => { const m = l.find((x) => x.id === i.k); if (m) ver(m) }}
-      itens={[...l].reverse().map((m) => ({ k: m.id, nome: m.titulo, valor: m.valor, detalhe: `${nomeRes(m)}, ${diaMes(m.quando)}`, tom: m.res === 'cumprida' ? 'bom' : m.res === 'nao' ? 'ruim' : m.res === 'parte' ? 'atencao' : '', seta: '', acao: m.res === 'aberta' ? 'Entrar na meta' : 'Ver como foi', lido: { u: 'n', prev: {}, frase: `${m.faixa}. ${frase}` } }))}>
+      itens={[...l].reverse().sort((a, b) => Number(a.res === 'aberta') - Number(b.res === 'aberta')).map((m) => ({ k: m.id, nome: m.titulo, valor: m.valor, detalhe: `${nomeRes(m)}, ${diaMes(m.quando)}`, tom: m.res === 'cumprida' ? 'bom' : m.res === 'nao' ? 'ruim' : m.res === 'parte' ? 'atencao' : '', seta: '', acao: m.res === 'aberta' ? 'Entrar na meta' : 'Ver como foi', lido: { u: 'n', prev: {}, frase: `${m.faixa}. ${frase}` } }))}>
       <span className="hq-anos">{escolher}</span>{quem}<button type="button" onClick={verTudo}>Ver o mapa do ano</button>
     </CenaDaCentral>{janela}
   </>
   return (
     <div className="hq">
       {volta}
-      <div className="hq-frase" key={k + (ciclo?.id ?? '')}><h2>{lendo ? 'Lendo as metas de cada secretaria…' : frase}</h2><p>{resto ? `${resto.charAt(0).toUpperCase()}${resto.slice(1)}. ` : ''}{l.length ? 'Toque numa meta para ver como foi.' : 'A meta concluída aparece aqui, com o resultado e as fotos.'}</p></div>
       {l.length ? (fixa ? <Estradas metas={l} p={{ ...p, fim: Math.max(p.fim, p.ini + DIA) }} abrir={ver} /> : <Lista metas={l} abrir={ver} />) : <div className="hq-vazio"><Icone n="alvo" t={34} /></div>}
       <div className="hq-pe"><div className="hq-anos" role="group" aria-label="Ano">{escolher}</div>{quem}</div>
       {janela}

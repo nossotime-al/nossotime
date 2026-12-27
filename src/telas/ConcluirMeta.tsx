@@ -88,7 +88,7 @@ function Cena({ titulo, apoio, c, voltar, sair, extra, children }: { titulo: str
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.gs-janela[aria-modal="true"], .senha-fundo')) f.current() }
     addEventListener('keydown', k); return () => { removeEventListener('keydown', k); antes?.focus?.({ preventScroll: true }) }
   }, [])
-  const comFotos = c.antes && c.depois && c.antes.url !== c.depois.url, resto = Object.values(c.fotos ?? {}).filter((x) => !comFotos || (x.url !== c.antes!.url && x.url !== c.depois!.url)), ps = Object.values(c.projetos ?? {})
+  const comFotos = c.antes && c.depois && c.antes.url !== c.depois.url, resto = Object.values(c.fotos ?? {}).filter((x) => !comFotos || (x.url !== c.antes!.url && x.url !== c.depois!.url)), ps = Object.values(c.projetos ?? {}), prontos = ps.filter((p) => p.feito >= 100).length
   return (
     <PorCima><div className={`cq r-${c.res}${comFotos ? ' com-fotos' : ''}`} role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} ref={raiz}>
       {comFotos && <AntesDepois antes={c.antes!} depois={c.depois!} />}
@@ -96,7 +96,7 @@ function Cena({ titulo, apoio, c, voltar, sair, extra, children }: { titulo: str
       {!comFotos && <div className="cq-meio"><EstradaDaMeta c={c} /></div>}
       <div className="cq-nums">
         <div className="cq-num"><strong className={'t' + Math.min(9, c.hoje.length)}>{c.hoje}</strong><span>{c.alvo}</span></div>
-        {ps.length > 0 && <div className="cq-num menor"><strong>{ps.filter((p) => p.feito >= 100).length === ps.length ? ps.length : `${ps.filter((p) => p.feito >= 100).length} de ${ps.length}`}</strong><span>{ps.length === 1 ? 'projeto entregue' : 'projetos entregues'}</span></div>}
+        {prontos > 0 && <div className="cq-num menor"><strong>{prontos === ps.length ? ps.length : `${prontos} de ${ps.length}`}</strong><span>{ps.length === 1 ? 'projeto entregue' : 'projetos entregues'}</span></div>}
         <div className="cq-texto">{resto.length > 0 && <div className="cq-fotos">{resto.slice(0, 5).map((x) => <img key={x.url} src={x.url} alt={x.de ? `Foto de ${x.de}` : 'Foto da meta'} loading="lazy" />)}</div>}
           {c.texto && <p>{c.texto}</p>}{extra}</div>
       </div>
@@ -185,7 +185,7 @@ export function ConcluirMeta({ x, eu, membros, extras, numeros, porMetaPublica, 
     res: sugere, quando, em: agora, por: eu.id, quem: eu.nome, desde: Math.min(m.desde, quando), prazo: o.p.prazo, hoje: m.hoje, alvo: numero ? m.alvo : 'feito', numero, pontos: o.p.meta?.leituras && Object.fromEntries(Object.entries(o.p.meta.leituras).map(([k, v]) => [k, { em: v.em, v: v.v }])),
     antes: esc.antes, depois: esc.depois, fotos: porChave(esc.fotos), docs: fotos.docs + fotos.papeis.length,
     projetos: Object.fromEntries(o.ps.map((p) => [p.i.id, { t: p.i.titulo, quem: p.i.responsavel_nome || undefined, feito: p.i.status === 'resolvido' ? 100 : p.l.feito }])),
-    texto: mud.texto ?? textoSugerido(m, { quando, numero: numero && mostrar(numero, numero.base), projetos: o.ps.map((p) => p.i.titulo), feitos: o.ps.filter((p) => p.i.status === 'resolvido' || p.l.feito >= 100).length }),
+    texto: mud.texto ?? textoSugerido(m, { quando, numero: numero && mostrar(numero, numero.base), projetos: o.ps.map((p) => p.i.titulo), feitos: o.ps.filter((p) => p.i.status === 'resolvido' || p.l.feito >= 100).length, faltou: !m.alcancada && motivo === 'prazo' }),
   }
   const abertos = o.ps.filter((p) => !fechado(p.i)).length
   // meta dos Dados públicos sem gestão ainda não mora no plano: nasce com o mesmo número e o mesmo prazo, e já é concluída
