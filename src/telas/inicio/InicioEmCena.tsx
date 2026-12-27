@@ -1,3 +1,4 @@
+import { BotaoTimi } from '../Assessor'
 import { useEffect, useMemo, useState } from 'react'
 import { Icone } from '../../icones'
 import { temCentral } from '../../lib/central'
@@ -55,7 +56,7 @@ export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, po
     <div className="ini-em-cena" onTouchStart={parar} onTouchEnd={parar} onPointerDown={parar} onPointerUp={parar} onWheel={parar}>
       <CenaDados vista={vista} itens={cena} chave="inicio" titulo={frase.t} agir={tocar} extra={maisBotoes}
         alto={<BarraDaCena pagina={1} sino={quadro.sino} menu={quadro.menu} ir={ir}>
-          <button type="button" data-visita="criar" className="ini-bt cheio" onClick={() => ir('#novo')}><Icone n="mais" t={19} />Criar</button>
+          <BotaoTimi classe="ini-bt cheio" />
           {f?.verBlocos && <button type="button" className="ini-bt" title="Meus blocos desta página" onClick={f.verBlocos}><Icone n="unidades" t={19} /><span>Blocos</span><b className="ini-n">{f.quantos}</b></button>}
           <BotoesDoPainel />
           <BotaoLayout layout={quadro.layout} />

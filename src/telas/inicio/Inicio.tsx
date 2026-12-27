@@ -1,3 +1,4 @@
+import { BotaoTimi } from '../Assessor'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { onValue } from 'firebase/database'
@@ -284,7 +285,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
         {quadro.sino}
         <button type="button" data-visita="menu" className="ini-bt so-icone" onClick={quadro.menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
       </div> : <BarraDaCena pagina={1} sino={quadro.sino} menu={quadro.menu} ir={ir}>
-        <button type="button" data-visita="criar" className="ini-bt cheio" onClick={() => ir('#novo')}><Icone n="mais" t={19} />Criar</button>
+        <BotaoTimi classe="ini-bt cheio" />
         {f?.verBlocos && <button type="button" className="ini-bt" title="Meus blocos desta página" onClick={f.verBlocos}><Icone n="unidades" t={19} /><span>Blocos</span><b className="ini-n">{f.quantos}</b></button>}
         <BotoesDoPainel />
         <BotaoLayout layout={quadro.layout} />

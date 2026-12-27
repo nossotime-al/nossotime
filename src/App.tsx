@@ -6,6 +6,7 @@ import { useLigarMeuPainel } from './lib/meuPainel'
 import { useEstilo, useEstiloDaConta } from './lib/estilo'
 import { estiloFoneDaConta } from './lib/estiloFone'
 import { RostoTimi } from './telas/fone/Timi'
+import { Assessor, BotaoTimi } from './telas/Assessor'
 import { Abertura, Cenario } from './telas/inicio/Abertura'
 import { EscolherEstilo } from './telas/inicio/Inicio'
 import { TopoCheio } from './telas/inicio/TopoCheio'
@@ -511,6 +512,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
             </div>
           </div>
         )})()}
+      {!espelho && <Assessor eu={eu} itens={itens} reunioes={reunioes} avisos={notificacoes} rota={rota} arg={arg} ir={ir} celular={noCelularAgora} modelo={((window as unknown as { __MODELO?: 'botao' }).__MODELO ?? 'botao')} conversa={() => <NovoItem doLado avisos={notificacoes} itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />} />}
       <AvisoVersao />
       {(!dadoNaTelaToda || inicioNaTelaToda) && <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />}
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
@@ -524,7 +526,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         {/* pacotão item 3 (dono 21/12): o gabinete do Governador/Prefeito tem Demandas e Secretarias, um não tira o outro */}
         {aba('caixa', 'demandas', 'Demandas', cartoesNovos)}
         {ehGabinetePrefeito(eu.tipo) && !noCelularAgora && modoPrefeitura && aba('prefeitura', 'secretarias', 'Secretarias')}
-        <a href="#novo" className={'central' + (noCelularAgora ? ' com-timi' : '') + (novosParaMim ? ' pisca-central' : '')} data-visita="criar" aria-label={noCelularAgora ? 'Timi, seu assessor' : 'Criar'}>{noCelularAgora ? avisosNovos > 0 && <b className="contador-central" title="Avisos novos">{avisosNovos > 9 ? '9+' : avisosNovos}</b> : novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>{noCelularAgora ? <RostoTimi avisos={notificacoes.filter((n) => !n.lido)} /> : <Icone n="mais" t={26} />}</i><span>{noCelularAgora ? 'Timi' : 'Criar'}</span></a>
+        {noCelularAgora ? <a href="#novo" className={'central' + ' com-timi' + (novosParaMim ? ' pisca-central' : '')} data-visita="criar" aria-label={noCelularAgora ? 'Timi, seu assessor' : 'Criar'}>{noCelularAgora ? avisosNovos > 0 && <b className="contador-central" title="Avisos novos">{avisosNovos > 9 ? '9+' : avisosNovos}</b> : novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>{noCelularAgora ? <RostoTimi avisos={notificacoes.filter((n) => !n.lido)} /> : <Icone n="mais" t={26} />}</i><span>{noCelularAgora ? 'Timi' : 'Criar'}</span></a> : <BotaoTimi classe="central central-timi" />}
         {aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
         {aba('chat', 'chat', 'Chat', chatsNovos)}
         <div id="lateral-slot" className="lateral-slot so-lateral" data-lateral-slot />
