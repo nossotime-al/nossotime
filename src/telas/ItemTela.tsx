@@ -1,3 +1,4 @@
+import { filmeDoComando } from '../lib/filmeFotos'
 import { Ajuda } from './Ajuda'
 import { AJUDA } from '../lib/ajuda'
 import { BotaoCentral, nomeQuem } from './NaCentral'
@@ -199,7 +200,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <div className="linha-botoes">
             <BotaoRelatorio semPeriodo rotulo="Relatório de auditoria" gerar={() => relatorioAuditoria(i, dil)} />
             <button className="quieto" disabled={ocupado} onClick={() => void executar(() => pedirIA('auditoria', i.id).then(() => undefined))}><Icone n="ia" t={15} />{dil.ia ? 'Pedir nova avaliação' : 'Avaliação do time'}</button><Ajuda chave="ia-diligencia" />
-            <button className="quieto" disabled={ocupado} onClick={() => void executar(() => encerrarDiligencia(i.id, eu))}>Encerrar diligência</button>
+            <button className="quieto" disabled={ocupado} onClick={() => void executar(() => encerrarDiligencia(i.id, eu))}>Encerrar diligência <Ajuda chave="g4-encerrar-diligencia" /></button>
           </div>
           {dil.ia && <div className="dil-ia"><p className="dil-ia-tit"><b>Avaliação inicial do time</b> · {quando(dil.ia.em)} · só um auxílio, a decisão é sua</p>
             <TextoEditavel texto={dil.ia.texto} editado={dil.ia.editado} temOriginal={Boolean(dil.ia.original)} salvar={(t) => editarAvaliacao(i.id, eu, dil.ia!, 'salvar', t)} original={() => editarAvaliacao(i.id, eu, dil.ia!, 'original')} apagar={() => editarAvaliacao(i.id, eu, dil.ia!, 'apagar')}>
@@ -250,7 +251,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       {i.formato === 'obra' && (fotos.length > 0 || ultimaPosicao(regs)) && (() => {
         // dono 21/12: quem atualiza a obra manda a localização do aparelho; ela vai para o mapa do Plano da gestão
         const u = ultimaPosicao(regs)
-        return <section className="bloco"><h2>Fotos da obra</h2>{fotos.length > 0 && <Anexos lista={fotos} />}
+        return <section className="bloco"><h2>Fotos da obra</h2>{fotos.length > 0 && <Anexos lista={fotos} filme={() => filmeDoComando(i)} titulo="Fotos da obra" />}
           {u && <p className="dica ob-local">Última localização: enviada por {u.nome.split(' ')[0]} em {quando(u.local.em)} (precisão de {u.local.prec} m). Ela marca a obra no mapa da Central.</p>}</section>
       })()}
 
@@ -263,7 +264,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <h2>Validar o avanço</h2>
           {pendentes.map((r) => (
             <div key={r.id} className="registro">
-              <b>{r.nome}</b> informou um avanço{r.texto ? `: ${r.texto}` : ''}<Anexos lista={r.anexos} />
+              <b>{r.nome}</b> informou um avanço{r.texto ? `: ${r.texto}` : ''}<Anexos lista={r.anexos} filme={() => filmeDoComando(i)} titulo={i.tipo === 'comando' ? 'Fotos do comando' : 'Fotos da tarefa'} />
               {validar?.id === r.id ? (
                 <>
                   <textarea placeholder="Justificativa da validação" value={validar.texto} onChange={(e) => setValidar({ id: r.id!, texto: e.target.value })} />
@@ -303,9 +304,9 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             {principal && !fechaAqui && <span className="aj-par largo"><button className="primario largo grande" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}
             {soChefe && souPart && <small className="dica">Marque as etapas e mande fotos, relatórios e resultados até o prazo. Quem encerra é o chefe.</small>}
             {faltamEtapas > 0 && souPart && <small className="dica">{faltamEtapas === 1 ? 'Falta 1 etapa' : `Faltam ${faltamEtapas} etapas`} para poder fechar.</small>}
-            {registrar && <div className="acao-unica"><button onClick={() => abrir('entrega')}>Registrar o que foi feito</button></div>}
+            {registrar && <div className="acao-unica"><button onClick={() => abrir('entrega')}>Registrar o que foi feito <Ajuda chave="g4-registrar-feito" /></button></div>}
             {parteCmd && <div className="acao-unica"><span className="aj-par"><button onClick={() => abrir('parte')}>Concluí minha parte</button><Ajuda chave="minha-parte" /></span><small className="dica">{atrasado(i) ? 'Está atrasado. ' : ''}Quem fecha é {nomesResponsaveis(i)} (responsável).</small></div>}
-            {extras.length > 0 && <div className="acoes secundarias it-lista">{extras}</div>}
+            {extras.length > 0 && <div className="acoes secundarias it-lista">{extras}<Ajuda chave="g4-item-mais" /></div>}
           </div>
         )
       })()}
@@ -408,7 +409,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         </section>
       )}
 
-      {i.fechamento && i.status === 'resolvido' && <section className="bloco ok-bloco"><h2>Resolvido por {i.fechamento.nome}</h2><p>{i.fechamento.texto}</p><Anexos lista={i.fechamento.anexos} /></section>}
+      {i.fechamento && i.status === 'resolvido' && <section className="bloco ok-bloco"><h2>Resolvido por {i.fechamento.nome}</h2><p>{i.fechamento.texto}</p><Anexos lista={i.fechamento.anexos} filme={() => filmeDoComando(i)} titulo={i.tipo === 'comando' ? 'Fotos do comando' : 'Fotos da tarefa'} /></section>}
       {i.rejeicao && i.status === 'rejeitado' && <section className="bloco"><h2>Rejeitado por {i.rejeicao.nome}</h2><p>{i.rejeicao.texto}</p></section>}
       {i.cancelamento && i.status === 'cancelado' && <section className="bloco"><h2>Cancelado por {i.cancelamento.nome} · {quando(i.cancelamento.em)}</h2><p>{i.cancelamento.texto}</p></section>}
 
@@ -421,12 +422,12 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <div key={r.id} className={'registro ' + r.tipo}>
             <small>{quando(r.em)} · <b>{r.nome}</b></small>
             <p>{rotuloFone(r.tipo)} {r.de && r.para && r.tipo.startsWith('prazo_') && r.tipo !== 'prazo_retirado' ? <b>{dia(r.de)} → {dia(r.para)} (+{rotuloDias(diasEntre(r.de, r.para))}) </b> : null}<ComArroba texto={r.texto} />{r.pendente ? ' (aguardando validação)' : ''}{r.validado_por ? ` (validado por ${r.validado_por})` : ''}</p>
-            <Anexos lista={r.anexos} />
+            <Anexos lista={r.anexos} filme={() => filmeDoComando(i)} titulo={i.tipo === 'comando' ? 'Fotos do comando' : 'Fotos da tarefa'} />
           </div>
         ))}
         {i.arquivado && !guardado.has(i.id) ? <p className="dica" role="status" aria-live="polite">Buscando o histórico guardado…</p>
           : !regs.length && <p className="dica">Sem registros ainda.</p>}
-        {orbita && !painel && (pode || soVe) && aba !== 'comentar' && <button type="button" className="orb-bt it-responder" onClick={() => setAba('comentar')}><Icone n="chat" t={18} />Responder</button>}
+        {orbita && !painel && (pode || soVe) && aba !== 'comentar' && <button type="button" className="orb-bt it-responder" onClick={() => setAba('comentar')}><Icone n="chat" t={18} />Responder <Ajuda chave="g4-responder" /></button>}
         {(pode || soVe) && (!orbita || (aba === 'comentar' && !painel)) && (
           <div className="comentar">
             <p className="dica aj-linha">Comentar<Ajuda texto={`${AJUDA.comentar} ${AJUDA.arroba} ${AJUDA.anexar}`} /></p>

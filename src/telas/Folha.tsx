@@ -2,6 +2,7 @@ import { abreLink } from '../lib/salaVideo'
 import { resumoCobrancas } from './Cobranca'
 import { VigiarNoCartao } from './NaCentral'
 import { SeloCobrado } from './SeloCobrado'
+import { Ajuda } from './Ajuda'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cobrar, responderReuniao } from '../lib/dados'
 import { semPct, andamento, mostraAndamento, atrasado, falta, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
@@ -74,7 +75,7 @@ function DetalheItem({ i, eu, membros, ir }: { i: Item; eu: Membro; membros: Mem
       {cobrando && (
         <div className="fo-cobrar">
           <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={3} placeholder="Ex.: Preciso de um retorno até amanhã." autoFocus />
-          <button className="primario" onClick={() => void cobrar(i, eu, texto).then(() => { setCobrando(false); setTexto(''); setAviso('Cobrança enviada. ' + (quem || 'O responsável') + ' foi avisado.') }).catch((e: Error) => setAviso(e.message))}>Enviar cobrança</button>
+          <button className="primario" onClick={() => void cobrar(i, eu, texto).then(() => { setCobrando(false); setTexto(''); setAviso('Cobrança enviada. ' + (quem || 'O responsável') + ' foi avisado.') }).catch((e: Error) => setAviso(e.message))}>Enviar cobrança <Ajuda chave="g7-fo-enviar-cob" /></button>
         </div>
       )}
       {aviso && <p className="fo-aviso">{aviso}</p>}

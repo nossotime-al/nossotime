@@ -4,6 +4,7 @@
  */
 import { useEffect, useId, useRef, useState } from 'react'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { diasEntre, erroPedido, isoDoPrazo, MIN_MOTIVO, moverDias, prazoDoDia, resumoPrazo, rotuloDias, SUGESTOES, type PassoPrazo, type PedidoPrazo } from '../lib/maisPrazo'
 import './mais-prazo.css'
 
@@ -168,7 +169,7 @@ export function PrazoA(x: PMaisPrazo) {
         {ped && !x.podeDecidir && (
           <span className="mpa-aguarda" role="status"><i aria-hidden="true" />{x.souQuemPediu ? 'Você pediu' : `${primeiro(ped.nome)} pediu`} +{rotuloDias(diasEntre(ped.de, ped.para))} (até {curto(ped.para)}) · aguardando {primeiro(x.quemDecide)}{x.souQuemPediu && <Retirar retirar={x.retirar} />}</span>
         )}
-        {!ped && x.podePedir && <button type="button" className="mpa-pedir" onClick={abrir}><Icone n="relogio" t={16} />Pedir mais prazo</button>}
+        {!ped && x.podePedir && <button type="button" className="mpa-pedir" onClick={abrir}><Icone n="relogio" t={16} />Pedir mais prazo<Ajuda chave="g3-pedir-prazo" /></button>}
         {r.vezes > 0 && <button type="button" className="mp-link" aria-expanded={verHist} onClick={() => setVerHist(!verHist)}>Esticado {r.vezes}× · original {curto(r.original)}</button>}
       </div>
       {verHist && x.historico.length > 0 && <Linhas h={x.historico} />}

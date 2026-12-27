@@ -5,6 +5,7 @@ import { listaCartoes } from '../lib/etapas'
 import { ORG } from '../lib/firebase'
 import { euTopo, responsaveisDe, type Item, type Membro } from '../lib/modelo'
 import { BuscaPessoa } from './BuscaPessoa'
+import { Ajuda } from './Ajuda'
 import { daMesmaPasta, listaNomes, ondeTrabalha, quemPodeCuidar, sugerirPessoa, temQuemCuide, type Pessoa } from '../lib/responsaveis'
 
 /** O topo escolhe entre as pessoas do Gabinete e de todas as secretarias; os outros, entre as da própria pasta. */
@@ -57,7 +58,7 @@ export function EscolherResponsavel({ item, eu, membros, fechar }: { item: Item;
       <SeletorPessoas pessoas={pessoas} ids={ids} mudar={setMudou} rotulo="Responsáveis pelo projeto" trava={ocupado} />
       <p className="gs-mut">Pode ser mais de uma pessoa. Cada responsável recebe o aviso, acompanha o projeto e marca as etapas, com foto e documento.</p>
       {erro && <p className="erro" role="alert">{erro}</p>}
-      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void gravar()} disabled={!postas.length || igual || ocupado} aria-busy={ocupado}>{ocupado ? 'Gravando…' : 'Confirmar e avisar'}</button><button type="button" className="gs-sec" onClick={() => fechar()} disabled={ocupado}>Cancelar</button></div>
+      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void gravar()} disabled={!postas.length || igual || ocupado} aria-busy={ocupado}>{ocupado ? 'Gravando…' : 'Confirmar e avisar'}<Ajuda chave="g3-resp-confirmar" /></button><button type="button" className="gs-sec" onClick={() => fechar()} disabled={ocupado}>Cancelar</button></div>
     </div>
   )
 }

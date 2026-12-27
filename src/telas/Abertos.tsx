@@ -11,6 +11,7 @@ import { FitaDoFormulario, irAoCampo, OpcoesDoFormulario } from './fone/Escolha'
 import { useOrbita } from './fone/Orbita'
 import { Anexos, EscolherArquivos, useAcao } from '../ui'
 import './abertos.css'
+import { Ajuda } from './Ajuda'
 
 const diaCampo = (t: number) => new Date(t - 3 * 3600e3).toISOString().slice(0, 10)
 const hojeCampo = () => diaCampo(Date.now())
@@ -64,7 +65,7 @@ export function NovoAberto({ eu, ir, pre }: { eu: Membro; ir: (h: string) => voi
       <label className={'campo' + (orbita ? ' nv-prazo' : '')} {...fita(Boolean(doDia(data)))}>Data{orbita && Boolean(doDia(data)) && <b className="nv-dia">{diaGrande(doDia(data)!)}</b>}<input type="date" value={data} onChange={(e) => setData(e.target.value)} required /></label>
       {ver(arquivos.length > 0, 'arquivos') && (orbita ? <div className="nv-arq" data-parte="arquivos" {...fita(arquivos.length > 0)}><EscolherArquivos arquivos={arquivos} mudar={setArquivos} /></div> : <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo" />)}
       <p className="ab-nota">{I.circ}<span>Sem responsável e sem ninguém marcado. Vai para as suas <b>Demandas</b> e só você fecha como resolvido.</span></p>
-      <button className="primario largo" disabled={ocupado}>{ocupado ? 'Criando…' : 'Criar lembrete'}</button>
+      <button className="primario largo" disabled={ocupado}>{ocupado ? 'Criando…' : 'Criar lembrete'}<Ajuda chave="g1-lembrete" /></button>
       {orbita && <button type="button" className="fo-mais nv-mais" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button>}
     </form>
   )
@@ -106,7 +107,7 @@ export function MeusAbertos({ eu, lista }: { eu: Membro; lista: Aberto[] }) {
         {aberto === a.id && (
           <div className="ab-det">
             {a.descricao ? <p>{a.descricao}</p> : <p className="ab-sem">Sem descrição.</p>}
-            <Anexos lista={a.anexos} />
+            <Anexos lista={a.anexos} titulo={a.titulo} />
             <small>Criado em {new Date(a.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })}{a.resolvido_em ? ` · resolvido em ${new Date(a.resolvido_em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })}` : ''}</small>
             <button type="button" className="mini quieto" disabled={ocupado} onClick={() => void pedirSenha(`Apagar o lembrete "${a.titulo}".`).then((ok) => { if (ok) void executar(() => apagarAberto(eu.id, a.id)) })}>Apagar</button>
           </div>

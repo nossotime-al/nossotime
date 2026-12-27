@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icone } from '../icones'
 import { isoDoPrazo, prazoDoDia } from '../lib/maisPrazo'
 import { erroEtapas, lerPedidas, limparPedidas, MAX_ETAPAS, type EtapaPedida, type PedidoEtapas } from '../lib/pedirEtapas'
+import { Ajuda } from './Ajuda'
 import { DoisToques } from './Etapas'
 import './mais-prazo.css'
 import './pedir-etapas.css'
@@ -91,7 +92,7 @@ export function PedirEtapas(x: PPedirEtapas) {
         : <section className="pe-espera"><p className="mpa-aguarda" role="status"><i aria-hidden="true" /><span>{x.souQuemPediu ? 'Você pediu' : `${primeiro(ped.nome)} pediu`} para fazer em {lerPedidas(ped).length} etapas · aguardando {primeiro(x.quemDecide)}</span>{x.souQuemPediu && <DoisToques rotulo="Retirar o pedido" texto="Retirar" conf="Retirar o pedido?" acao={() => void x.retirar().catch(() => undefined)} />}</p><Lista p={ped} /></section>)}
       {!ped && x.podePedir && <>
         {x.negada && <p className="pe-negada"><b>{primeiro(x.negada.nome)} não aprovou as etapas.</b>{x.negada.texto ? ` ${x.negada.texto}` : ''}</p>}
-        <div className="mpa-linha"><button type="button" className="mpa-pedir" onClick={abrir}><Icone n="demandas" t={16} />{x.negada ? 'Pedir etapas de novo' : 'Pedir para fazer em etapas'}</button></div>
+        <div className="mpa-linha"><button type="button" className="mpa-pedir" onClick={abrir}><Icone n="demandas" t={16} />{x.negada ? 'Pedir etapas de novo' : 'Pedir para fazer em etapas'}<Ajuda chave="g3-pedir-etapas" /></button></div>
       </>}
       <dialog ref={folha} className="mpa-folha" aria-labelledby="pe-tit" onClick={(e) => { if (e.target === e.currentTarget) fechar() }}>
         <div className="mpa-folha-in">

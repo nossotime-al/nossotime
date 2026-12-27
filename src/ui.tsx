@@ -12,6 +12,8 @@ import { FotoOu } from './lib/fotoPerfil'
 import { seloFerias, type Ferias } from './lib/ferias'
 import { traduzirErro } from './lib/firebase'
 import { contaEtapas } from './lib/etapas'
+import { abrirNaFoto, filmeDosAnexos, noToque } from './lib/filmeFotos'
+import type { Filme } from './lib/filmeVistoria'
 import { acharPessoas, semAcento } from './lib/achaPessoa'
 import { buscaDoArroba, marcadosNoTexto, partesComArroba, sugestoesDoArroba, textoDoArroba } from './lib/arroba'
 import { andamento, mostraAndamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
@@ -85,12 +87,13 @@ export function CartaoItem({ i, abrir, novidade, tags, vigiar, grande }: { i: It
   )
 }
 
-export function Anexos({ lista }: { lista?: Anexo[] }) {
+/** filme = de onde são estas fotos; sem ele, a tela cheia mostra só as fotos desta lista. */
+export function Anexos({ lista, filme, titulo = 'Fotos' }: { lista?: Anexo[]; filme?: () => Filme; titulo?: string }) {
   if (!lista?.length) return null
   return (
     <div className="anexos">
       {lista.map((a, k) => a.tipo.startsWith('image/')
-        ? <a key={k} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.nome} loading="lazy" /></a>
+        ? <a key={k} href={a.url} target="_blank" rel="noopener noreferrer" title="Ver em tela cheia" onClick={noToque(() => abrirNaFoto(titulo, [filme?.() ?? filmeDosAnexos(lista, { nome: titulo })], a.url))}><img src={a.url} alt={a.nome} loading="lazy" /></a>
         : <a key={k} className="arquivo" href={a.url} target="_blank" rel="noopener noreferrer">📄 {a.nome}</a>)}
     </div>
   )

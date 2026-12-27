@@ -16,8 +16,8 @@ export type VisitaCompleta = Omit<VisitaNota, 'rooms'> & {
 
 export type Tom = 'verm' | 'ouro' | 'verde' | 'azul'
 /** Uma foto (ou, quando o ambiente ruim ficou sem foto, só o que foi escrito dele). url = endereço na nuvem; path = onde ela está guardada. */
-export type Cena = { id: string; url?: string; path?: string; ambiente: string; situacao?: string; tom: Tom; texto?: string; problema?: string; quando?: string }
-export type Filme = { chave: string; nome: string; sub: string; data: string; quem?: string; nota: string; tom: Tom; resumo: string; cenas: Cena[]; fotos: number }
+export type Cena = { id: string; url?: string; path?: string; ambiente: string; situacao?: string; tom: Tom; texto?: string; problema?: string; quando?: string; quem?: string }
+export type Filme = { chave: string; nome: string; sub: string; data: string; quem?: string; nota: string; tom: Tom; resumo: string; cenas: Cena[]; fotos: number; /** não é vistoria (foto de comando, reunião, chamado): o que dizer no lugar de "Vistoria de..." */ livre?: string }
 export type Sessao = {
   titulo: string; filmes: Filme[]
   /** abre nesta visita */ chave?: string
@@ -80,5 +80,6 @@ export function filmeDoFormulario(f: ModeloFormulario, r: Resposta, onde: { org:
 
 /* quem abre avisa; a tela, montada uma vez no app, mostra por cima de tudo */
 const EVENTO = 'nt-cinema'
-export const abrirFilme = (s: Sessao) => { if (s.filmes.length) dispatchEvent(new CustomEvent<Sessao>(EVENTO, { detail: s })) }
-export const aoAbrirFilme = (f: (s: Sessao) => void) => { const g = (e: Event) => f((e as CustomEvent<Sessao>).detail); addEventListener(EVENTO, g); return () => removeEventListener(EVENTO, g) }
+/** Devolve se alguma tela mostrou (quem mostra avisa com preventDefault). */
+export const abrirFilme = (s: Sessao): boolean => s.filmes.length > 0 && !dispatchEvent(new CustomEvent<Sessao>(EVENTO, { detail: s, cancelable: true }))
+export const aoAbrirFilme = (f: (s: Sessao) => void) => { const g = (e: Event) => { e.preventDefault(); f((e as CustomEvent<Sessao>).detail) }; addEventListener(EVENTO, g); return () => removeEventListener(EVENTO, g) }

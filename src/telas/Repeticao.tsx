@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as TeclaReact } from 'react'
+import { Ajuda } from './Ajuda'
 import { diaCurto, diaDoMes, frase, naDia, proximos, type Freq, type Repeticao as Rep } from '../lib/repeticao'
 import { doCampo, paraCampo } from '../lib/modelo'
 import './repeticao.css'
@@ -52,7 +53,7 @@ export function Repeticao({ valor, mudar, prazo, nomeTipo }: P) {
     <div className="rpa">
       <button ref={linha} type="button" className={'rpa-linha' + (valor ? ' ativa' : '')} aria-haspopup="dialog" aria-expanded={aberta} onClick={() => setAberta(true)}>
         <span className="rpa-ic"><IcRep /></span>
-        <span className="rpa-txt"><b>Repetir</b><small>{valor && prazo ? frase(prazo, valor) : 'Não repete'}</small></span>
+        <span className="rpa-txt"><b>Repetir<Ajuda chave="g5-repetir" /></b><small>{valor && prazo ? frase(prazo, valor) : 'Não repete'}</small></span>
         <IcSeta />
       </button>
       {aberta && (

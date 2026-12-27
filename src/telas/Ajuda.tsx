@@ -29,7 +29,7 @@ export function Ajuda({ chave, texto, className = '' }: { chave?: string; texto?
     if (!aberto) return
     const fora = (e: PointerEvent) => { const el = e.target as Node; if (!bal.current?.contains(el) && !btn.current?.contains(el)) setAberto(false) }
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false) }
-    const sai = () => setAberto(false)
+    const sai = (e?: Event) => { if (e && bal.current?.contains(e.target as Node)) return; setAberto(false) } // rolar a lista de dentro do balão não fecha
     addEventListener('pointerdown', fora, true); addEventListener('keydown', esc); addEventListener('scroll', sai, true); addEventListener('resize', sai)
     return () => { removeEventListener('pointerdown', fora, true); removeEventListener('keydown', esc); removeEventListener('scroll', sai, true); removeEventListener('resize', sai) }
   }, [aberto])
@@ -42,7 +42,8 @@ export function Ajuda({ chave, texto, className = '' }: { chave?: string; texto?
     {aberto && createPortal(
       <div ref={bal} className={'aj-balao' + (pos?.baixo ? ' baixo' : pos?.esq ? ' esq' : '')} role="tooltip" style={pos ? { left: pos.left, top: pos.top, ['--seta' as string]: pos.seta + 'px' } : { visibility: 'hidden', left: 0, top: 0 }}
         onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-        <p>{t}</p>
+        {/* texto com várias linhas ("Botão: o que faz") vira lista: um "?" só explica a fileira inteira, sem poluir a tela */}
+        {t.includes('\n') ? <ul className="aj-lista">{t.split('\n').filter(Boolean).map((l, k) => { const d = l.indexOf(': '); return <li key={k}>{d > 0 ? <><b>{l.slice(0, d)}</b> {l.slice(d + 2)}</> : l}</li> })}</ul> : <p>{t}</p>}
         {orbita && <button type="button" className="aj-timi" onClick={() => { setAberto(false); perguntarAoTimi(`Me explique melhor: ${t}`) }}>Perguntar ao Timi</button>}<button type="button" className="aj-ok" onClick={() => setAberto(false)}>Entendi</button>
       </div>, document.body)}
   </>

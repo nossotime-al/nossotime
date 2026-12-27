@@ -33,6 +33,7 @@ import { pedirSenha } from './PedirSenha'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
 import { NIVEIS, doCampo, ehChefe, quando, nomeTipo as nomeDoTipo, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import type { Ferias } from '../lib/ferias'
 import { Avatar, EscolherPessoas, useAcao } from '../ui'
 import './comando-voz.css'
@@ -499,6 +500,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
           <ClipeDuasEscolhas className="cv-acao" rotulo="Anexar" anexar={anexar} />
           <label className="cv-acao"><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
           <button type="button" className="cv-acao pronto" disabled={ocupado || gravando} onClick={pronto}><Icone n="ia" />{ocupado ? (pdfsLidos(arquivos).length ? 'O Nosso Time está lendo o ofício…' : 'O Nosso Time está montando…') : 'Pronto'}</button>
+          <Ajuda chave="g3-cv-falar" />
         </div>
       </div>
     </div>
@@ -532,7 +534,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
       <p className="cv-dica esq">{r?.duvida ? 'Complete o que falta e toque em Enviar.' : 'Confira e mude o que quiser. Só vai quando você tocar em Enviar.'}</p>
       <div className="cv-dois">
         <button type="button" className="cv-btn cinza" onClick={() => setPasso('falar')}>Cancelar</button>
-        <button type="button" className="cv-btn cv-enviar" disabled={ocupado} onClick={mandar}><Icone n="enviar" />{ocupado ? 'Enviando…' : 'Enviar'}</button>
+        <button type="button" className="cv-btn cv-enviar" disabled={ocupado} onClick={mandar}><Icone n="enviar" />{ocupado ? 'Enviando…' : 'Enviar'}<Ajuda chave="g3-cv-enviar" /></button>
       </div>
     </div>
   )

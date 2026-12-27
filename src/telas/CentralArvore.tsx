@@ -5,6 +5,7 @@
  * As mesmas informações também aparecem em cronograma, mapa e por secretaria. Nada aqui é digitado de novo:
  * tudo vem do Plano, dos monitoramentos e dos dados públicos. Contas em src/lib/arvore.ts e src/lib/gestao.ts.
  */
+import { abrirNaFoto, filmeDoComando, fotoClicavel } from '../lib/filmeFotos'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { get, ref, update } from 'firebase/database'
 import { Icone } from '../icones'
@@ -29,6 +30,7 @@ import { EscolherResponsavel } from './Responsaveis'
 import { Paginas, useTelaFixa } from './TelaFixa'
 import { CenaDaCentral, itemDoProjeto, piorPrimeiro, useCenaDaAba } from './inicio/CenaMetas'
 import './central-arvore.css'
+import { Ajuda } from './Ajuda'
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const curta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
@@ -92,7 +94,7 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
     <>
       {volta ?? (vistaCena && vista !== 'lista' ? <button type="button" className="gs-sec gv-volta-cena" onClick={() => irVista('lista')}><Icone n="voltar" t={16} />Voltar ao resumo</button> : null)}
       <div className="ca-resumo" role="group" aria-label="Resumo da gestão">
-        <button type="button" className={filtro === 'todos' && vista !== 'dinheiro' && vista !== 'riscos' ? 'on' : ''} onClick={() => { setFiltro('todos'); irVista('lista') }}><b>{n.todos}</b><span>{n.todos === 1 ? 'projeto' : 'projetos'}{objs ? ` em ${objs} ${objs === 1 ? 'meta' : 'metas'}` : ''}{soltos && objs ? `, ${soltos} sem` : soltos ? ' sem meta' : ''}</span></button>
+        <button type="button" className={filtro === 'todos' && vista !== 'dinheiro' && vista !== 'riscos' ? 'on' : ''} onClick={() => { setFiltro('todos'); irVista('lista') }}><b>{n.todos}</b><span>{n.todos === 1 ? 'projeto' : 'projetos'}{objs ? ` em ${objs} ${objs === 1 ? 'meta' : 'metas'}` : ''}{soltos && objs ? `, ${soltos} sem` : soltos ? ' sem meta' : ''}</span><Ajuda chave="g6-arvore-resumo" /></button>
         <button type="button" className={'e-bom' + (filtro === 'ritmo' ? ' on' : '')} aria-pressed={filtro === 'ritmo'} onClick={() => filtrar('ritmo')}><b>{n.ritmo}</b><span>no ritmo</span></button>
         <button type="button" className={'e-reg' + (filtro === 'atrasando' ? ' on' : '')} aria-pressed={filtro === 'atrasando'} onClick={() => filtrar('atrasando')}><b>{n.atrasando}</b><span>atrasando</span></button>
         <button type="button" className={'e-pes' + (filtro === 'atrasado' ? ' on' : '')} aria-pressed={filtro === 'atrasado'} onClick={() => filtrar('atrasado')}><b>{n.atrasado}</b><span>{n.atrasado === 1 ? 'atrasado' : 'atrasados'}</span></button>
@@ -311,7 +313,7 @@ export function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, respos
         <button type="button" aria-expanded={caixa === 'risco'} onClick={() => alternar('risco')}><small>Risco</small><b className={risco ? (nivel === 'Alto' ? 'e-pes' : nivel === 'Médio' ? 'e-reg' : '') : 'e-bom'}>{!risco ? 'Baixo' : `${nivel}, ${resposta ? 'com resposta' : 'sem resposta'}`}</b></button>
         <button type="button" onClick={() => irVista('mapa')}><small>Fotos e local</small><b>{dFoto == null ? 'Nenhuma ainda' : dFoto === 0 ? 'Última hoje' : `Última há ${dFoto} ${dFoto === 1 ? 'dia' : 'dias'}`}</b></button>
       </div>
-      {foto && !caixa && <img className="ca-foto" src={foto.url} alt={`Última foto de ${x.i.titulo}`} loading="lazy" />}
+      {foto && !caixa && <img className="ca-foto" src={foto.url} alt={`Última foto de ${x.i.titulo}`} loading="lazy" {...fotoClicavel('Ver as fotos do projeto', () => abrirNaFoto('Fotos do projeto', [filmeDoComando(x.i)], foto.url))} />}
       {caixa && <div className="ca-caixa">
         {caixa === 'dinheiro' ? <PainelProjeto x={x} extras={extras} />
           : <><p>{risco ? `Se acontecer: ${risco.motivo}.` : 'O projeto segue no ritmo, sem risco aberto.'}</p>{resposta && <p><b>Resposta:</b> {resposta.resposta}{resposta.responsavel ? `, ${resposta.responsavel}` : ''}{resposta.ate ? `, até ${curta(resposta.ate)}` : ''}</p>}{risco && <button type="button" className="gs-sec" onClick={() => irVista('riscos')}>{resposta ? 'Mudar a resposta' : 'Definir a resposta'}</button>}</>}
@@ -361,7 +363,7 @@ export function Cobranca({ x, eu, para, fechar }: { x: ProjetoG; eu: Membro; par
     <div className="ca-fazer">
       <label><b>Cobrança para {para.join(', ')}</b><textarea rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} disabled={ocupado} /></label>
       {erro && <p className="erro" role="alert">{erro}</p>}
-      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void enviar()} disabled={!texto.trim() || ocupado} aria-busy={ocupado}>{ocupado ? 'Enviando…' : 'Enviar cobrança'}</button><button type="button" className="gs-sec" onClick={() => fechar()} disabled={ocupado}>Cancelar</button></div>
+      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void enviar()} disabled={!texto.trim() || ocupado} aria-busy={ocupado}>{ocupado ? 'Enviando…' : 'Enviar cobrança'}<Ajuda chave="cobrar" /></button><button type="button" className="gs-sec" onClick={() => fechar()} disabled={ocupado}>Cancelar</button></div>
     </div>
   )
 }
@@ -384,7 +386,7 @@ export function OutroPrazo({ x, irmaos, eu, fechar }: { x: ProjetoG; irmaos: Pro
       <p role="status">{!valido && mudou ? 'Escolha uma data que ainda não passou.' : <>{eu2?.atraso ? `No ritmo de hoje, ainda atrasaria ${eu2.atraso} ${eu2.atraso === 1 ? 'dia' : 'dias'}.` : eu2?.fim ? 'No ritmo de hoje, terminaria dentro deste prazo.' : 'Ainda não há avanço para prever o fim.'} {x.plano.id === SEM_OBJETIVO ? '' : sim.folga >= 0 ? `A meta continua dentro do prazo, com ${sim.folga} ${sim.folga === 1 ? 'dia' : 'dias'} de folga.` : `A meta passaria ${-sim.folga} ${sim.folga === -1 ? 'dia' : 'dias'} do prazo.`}</>}</p>
       <p className="gs-mut">É só um teste: nada muda até você confirmar.</p>
       {erro && <p className="erro" role="alert">{erro}</p>}
-      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void gravar()} disabled={!mudou || !valido || ocupado} aria-busy={ocupado}>{ocupado ? 'Gravando…' : 'Confirmar o prazo novo'}</button><button type="button" className="gs-sec" onClick={() => fechar()} disabled={ocupado}>Cancelar</button></div>
+      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void gravar()} disabled={!mudou || !valido || ocupado} aria-busy={ocupado}>{ocupado ? 'Gravando…' : 'Confirmar o prazo novo'}<Ajuda chave="g6-arvore-prazo" /></button><button type="button" className="gs-sec" onClick={() => fechar()} disabled={ocupado}>Cancelar</button></div>
     </div>
   )
 }
@@ -430,11 +432,11 @@ function ResumoReuniao({ o, fechar }: { o: Objetivo; fechar: () => void }) {
   return (
     <div className="ca-fazer" role="region" aria-label="Resumo para a reunião">
       {frases.map((f) => <p key={f}>{f}</p>)}
-      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void navigator.clipboard?.writeText(frases.join(' ')).then(() => setCopiado(true), () => undefined)}>{copiado ? 'Copiado' : 'Copiar o resumo'}</button><button type="button" className="gs-sec" onClick={fechar}>Fechar</button></div>
+      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void navigator.clipboard?.writeText(frases.join(' ')).then(() => setCopiado(true), () => undefined)}>{copiado ? 'Copiado' : 'Copiar o resumo'}<Ajuda chave="g6-arvore-copiar" /></button><button type="button" className="gs-sec" onClick={fechar}>Fechar</button></div>
     </div>
   )
 }
-export function PainelObjetivo({ o, eu, extras, ir, escolher, entrar }: { o: Objetivo; eu: Membro; extras: ExtrasPlano; ir: (h: string) => void; escolher: (id: string) => void; /** vai para o caminho da meta */ entrar?: () => void }) {
+export function PainelObjetivo({ o, eu, extras, ir, escolher, entrar, concluir }: { o: Objetivo; eu: Membro; extras: ExtrasPlano; ir: (h: string) => void; escolher: (id: string) => void; /** vai para o caminho da meta */ entrar?: () => void; /** só o chefe conclui */ concluir?: () => void }) {
   const agora = Date.now(), l = lerObjetivo(o.ps), s = situacaoGrupo(o.ps)
   const falta = Math.ceil((o.p.prazo - agora) / DIA)
   const sem = o.p.id === SEM_OBJETIVO
@@ -451,7 +453,7 @@ export function PainelObjetivo({ o, eu, extras, ir, escolher, entrar }: { o: Obj
       {fora.slice(0, 4).map((x) => { const sp = situacaoProjeto(x, agora); return <button key={x.i.id} type="button" className="ca-linha" onClick={() => escolher(x.i.id)}><span><b>{x.i.titulo}</b><small>{diasSemNovidade(x, agora) > 7 ? `sem novidade há ${diasSemNovidade(x, agora)} dias` : x.i.responsavel_nome || 'sem responsável'}</small></span><em className={'e-' + sp.e}>{sp.t}</em></button> })}
       {entrar && <div className="ca-acoes"><button type="button" className="gs-prim" onClick={entrar}>Entrar na meta</button></div>}
       {!sem && <><NumerosDoObjetivo p={o.p} extras={extras} ir={ir} />
-        <div className="ca-acoes">{o.ps.length > 0 && !resumo && <button type="button" className="gs-sec" onClick={() => setResumo(true)}><Icone n="documento" t={16} />Resumo para a reunião</button>}{!apagando && minha && <button type="button" className="gs-link ca-apagar" onClick={() => setApagando(true)}><Icone n="lixo" t={15} />Apagar meta</button>}</div>
+        <div className="ca-acoes">{o.ps.length > 0 && !resumo && <button type="button" className="gs-sec" onClick={() => setResumo(true)}><Icone n="documento" t={16} />Resumo para a reunião</button>}{concluir && !apagando && <button type="button" className="gs-sec" onClick={concluir}><Icone n="ok" t={16} />Concluir a meta<Ajuda chave="g8-concluir-meta" /></button>}{!apagando && minha && <button type="button" className="gs-link ca-apagar" onClick={() => setApagando(true)}><Icone n="lixo" t={15} />Apagar meta</button>}</div>
         {resumo && <ResumoReuniao o={o} fechar={() => setResumo(false)} />}
         {apagando && <ApagarObjetivo o={o} eu={eu} fechar={() => setApagando(false)} />}</>}
     </section>

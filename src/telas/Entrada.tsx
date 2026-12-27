@@ -12,6 +12,7 @@ import logoNoite from '../assets/nosso-time-escuro.svg'
 import { marcaGuardada } from '../lib/marcaApp'
 import { useAparencia, type Aparencia } from '../lib/aparencia'
 import { limparUsuario, mascaraWhats, normalizarWhats, semArroba, sugerirUsuario, usuarioLivre, usuarioValido } from '../lib/perfil'
+import { Ajuda } from './Ajuda'
 
 const params = new URLSearchParams(location.search)
 const tokenConvite = params.get('convite') ?? ''
@@ -204,7 +205,7 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
             <small className="dica">Seu setor não está na lista? Peça ao ADM: só ele cria setor.</small>
           </>
         )}
-        <button className="primario" disabled={ocupado}>Criar acesso e entrar</button>
+        <button className="primario" disabled={ocupado}>Criar acesso e entrar<Ajuda chave="g1-criar-acesso" /></button>
       </form>
     </section></Moldura>
   )
@@ -220,10 +221,10 @@ export function Entrada({ sessao, temPerfil, ativo, aoMudar }: { sessao: boolean
 
   if (tokenConvite && !sessao) return <TelaConvite aoMudar={aoMudar} />
   if (sessao && temPerfil && !ativo) return (
-    <Moldura><section className="cartao entrada"><h2>Acesso desativado</h2><p>Seu acesso foi desativado pelo ADM.</p><button onClick={() => void sair()}>Sair</button></section></Moldura>
+    <Moldura><section className="cartao entrada"><h2>Acesso desativado</h2><p>Seu acesso foi desativado pelo ADM.</p><button onClick={() => void sair()}>Sair<Ajuda chave="g1-sair" /></button></section></Moldura>
   )
   if (sessao && !temPerfil) return (
-    <Moldura><section className="cartao entrada"><h2>Sem acesso</h2><p>Esta conta não tem acesso ao Nosso Time. A entrada é só por convite do ADM.</p><button onClick={() => void sair()}>Sair</button></section></Moldura>
+    <Moldura><section className="cartao entrada"><h2>Sem acesso</h2><p>Esta conta não tem acesso ao Nosso Time. A entrada é só por convite do ADM.</p><button onClick={() => void sair()}>Sair<Ajuda chave="g1-sair" /></button></section></Moldura>
   )
 
   if (resolvedor) return (
@@ -247,7 +248,7 @@ export function Entrada({ sessao, temPerfil, ativo, aoMudar }: { sessao: boolean
       <form onSubmit={enviar}>
         {modo !== 'dono' && <label className="campo">E-mail<span className="ent-in"><IcoEmail /><input type="email" autoComplete="email" inputMode="email" placeholder="voce@orgao.gov.br" value={email} onChange={(e) => setEmail(e.target.value)} required /></span></label>}
         {modo !== 'senha' && <CampoSenha valor={senha} mudar={setSenha} nova={modo === 'dono'} />}
-        <button className="primario" disabled={ocupado}>{modo === 'login' ? 'Entrar' : modo === 'senha' ? 'Enviar link' : 'Criar conta do dono'}</button>
+        <button className="primario" disabled={ocupado}>{modo === 'login' ? 'Entrar' : modo === 'senha' ? 'Enviar link' : 'Criar conta do dono'}{modo === 'login' ? <Ajuda chave="g1-entrar" /> : modo === 'senha' ? <Ajuda chave="g1-enviar-link" /> : <Ajuda chave="g1-conta-dono" />}</button>
       </form>
       <div className="linha-botoes">
         {modo === 'login'

@@ -11,6 +11,7 @@ import { ACESSOS_OP, chefeMaior, assinatura, MODULOS_OP, nomeModulosOp, type Mod
 import { Icone } from '../icones'
 import { Titulo, useAcao } from '../ui'
 import { BotaoRelatorio } from './Relatorio'
+import { Ajuda } from './Ajuda'
 
 /** ADM: convites de uso único, pessoas, setores. Ninguém vê senha: só "Redefinir senha" pelo Firebase. */
 export function Adm({ eu }: { eu: Membro }) {
@@ -79,7 +80,7 @@ export function Adm({ eu }: { eu: Membro }) {
         <p className="rot">Terá acesso ao Time em Campo? (marque o que a pessoa vai usar, pode ser mais de um)</p>
         <div className="filtros modulos-op">{MODULOS_OP.map((x) => <button key={x.m} type="button" aria-pressed={Boolean(op[x.m])} className={'pilula' + (op[x.m] ? ' on' : '')} onClick={() => setOp({ ...op, [x.m]: !op[x.m] })}>{!orbita && `${op[x.m] ? '☑️' : '⬜'} ${x.ic} `}{x.t}</button>)}</div>
         <label className="campo">Validade<select value={horas} onChange={(e) => setHoras(Number(e.target.value) as 48 | 72)}><option value={48}>48 horas</option><option value={72}>72 horas</option></select></label>
-        <button className="primario" disabled={ocupado} onClick={() => void pedirSenha(`Gerar um convite de acesso (${nomeTipo(tipo)}${nome.trim() ? ' para ' + nome.trim() : ''}).`).then((ok) => { if (ok) void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), tipo === 'setor' ? setorConv : '', op, semSetor)); setNome(''); setSemSetor(false); setSetorConv(''); await carregar() }) })}>Gerar link de convite</button>
+        <button className="primario" disabled={ocupado} onClick={() => void pedirSenha(`Gerar um convite de acesso (${nomeTipo(tipo)}${nome.trim() ? ' para ' + nome.trim() : ''}).`).then((ok) => { if (ok) void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), tipo === 'setor' ? setorConv : '', op, semSetor)); setNome(''); setSemSetor(false); setSetorConv(''); await carregar() }) })}>Gerar link de convite<Ajuda chave="g6-adm-convite" /></button>
         {link && (
           <div className="convite-pronto">
             <p><b>Link pronto.</b> Mande só para a pessoa convidada. Ele não aparece de novo depois que você sair desta tela.</p>

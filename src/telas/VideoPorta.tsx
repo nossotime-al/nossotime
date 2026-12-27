@@ -1,4 +1,5 @@
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { modoDe, podeEntrarNaSala, temSala } from '../lib/salaVideo'
 import { quando, type Membro, type Reuniao } from '../lib/modelo'
 import './onde-reuniao.css'
@@ -17,7 +18,7 @@ export function VideoPorta({ r, eu, chegou, aqui, ir }: { r?: Reuniao; /** a reu
       <Icone n={pode ? 'video' : 'cadeado'} t={56} />
       <h1>{titulo}</h1>
       <p className="dica">{texto}</p>
-      <button type="button" className="primario" onClick={() => ir(!pode ? '#reunioes' : aqui ? '#reuniao/' + r!.id : '#video')}>{!pode ? 'Ver minhas reuniões' : aqui ? 'Abrir a reunião' : 'Ver as salas'}</button>
+      <button type="button" className="primario" onClick={() => ir(!pode ? '#reunioes' : aqui ? '#reuniao/' + r!.id : '#video')}>{!pode ? 'Ver minhas reuniões' : aqui ? 'Abrir a reunião' : 'Ver as salas'}<Ajuda chave="g2-video-porta" /></button>
     </section>
   )
 }

@@ -14,6 +14,7 @@ import { marcarFeitas } from '../lib/voltaAnalise'
 import { estiloCabe, maximoDaTela, medirCabe } from './CabeNaTela'
 import { atributos, fazerDiferente, type Visual } from '../lib/diferente'
 import { FazerDiferente } from './FazerDiferente'
+import { Ajuda } from './Ajuda'
 import { CAMPOS_ANALISE, CAMPOS_REUNIAO, JanelaEditar, revisadoPor, type CampoEd } from './EditarIA'
 import { ApresViva, BotaoLayoutApres, fatiar, useVistaApres, type Quadro } from './inicio/ApresViva'
 import './apresentacao.css'
@@ -709,6 +710,7 @@ export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () =>
         <div className="pts">{slides.map((s, k) => <i key={s.id + s.de} className={k === n ? 'on' : ''} />)}</div>
         <span className="cont">{String(n + 1).padStart(2, '0')} / {String(total.current).padStart(2, '0')}</span>
         <button onClick={fechar} aria-label="Sair da apresentação"><Icone n="fechar" t={18} /><span className="tx">Sair</span></button>
+        <Ajuda chave="g3-apx-controles" />
       </nav>
     </div>
   )

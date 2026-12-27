@@ -1,3 +1,4 @@
+import { abrirNaFoto, filmeDaEtapa, noToque } from '../lib/filmeFotos'
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { contaEtapas, listaCartoes, MIN_PROVA, pctCartao, situacaoIA, type EtapaV, type Etapas, type Prova } from '../lib/etapas'
 import { Icone } from '../icones'
@@ -121,7 +122,7 @@ function VerProva({ e, compacta }: { e: EtapaV; compacta?: boolean }) {
   return (
     <div className={'et-prova' + (compacta ? ' compacta' : '')}>
       {fotos.length > 0 && <div className="et-prova-fotos">{fotos.slice(0, compacta ? 3 : 6).map((a, k) => (
-        <a key={k} href={a.url} target="_blank" rel="noopener noreferrer" aria-label={`Abrir a foto ${k + 1} da prova`}><img src={a.url} alt="" loading="lazy" /></a>
+        <a key={k} href={a.url} target="_blank" rel="noopener noreferrer" aria-label={`Abrir a foto ${k + 1} da prova`} onClick={noToque(() => abrirNaFoto('Prova da etapa', [filmeDaEtapa(e)], a.url))}><img src={a.url} alt="" loading="lazy" /></a>
       ))}{compacta && fotos.length > 3 && <span className="mais">+{fotos.length - 3}</span>}</div>}
       {p.texto && <q>{p.texto}</q>}
       <small><IcCheck t={11} />{primeiro(e.feito.nome)} · {hora(e.feito.em)}</small>

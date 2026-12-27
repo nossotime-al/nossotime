@@ -1,3 +1,4 @@
+import { abrirNaFoto, filmeDoChamado, fotoClicavel } from '../lib/filmeFotos'
 import { tomDoPrazo } from '../lib/tomDoNumero'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { SeloCobrado } from './SeloCobrado'
@@ -11,6 +12,7 @@ import { Titulo } from '../ui'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
 import { toque } from '../lib/toque'
 import { abrirFilme, filmeDaVistoria, type VisitaCompleta } from '../lib/filmeVistoria'
+import { Ajuda } from './Ajuda'
 
 /*
  * Secretarias do Prefeito / Governador (pedido do dono, 30/11/2026: "ele clica nela e vê todas as informações dela
@@ -45,7 +47,7 @@ export function Prefeitura(_: { orgaos: OrgaoNT[]; trocar: (o: OrgaoNT) => void 
   if (sec) return <Secretaria s={sec} itens={dados[sec.org]} voltar={() => setAberta('')} />
   return (
     <>
-      <Titulo sobre={nomeGoverno().toUpperCase()} titulo="Secretarias"><p className="dica">Toque numa secretaria para ver o resumo, gerar o relatório ou abrir o painel e os comandos dela.</p></Titulo>
+      <Titulo sobre={nomeGoverno().toUpperCase()} titulo="Secretarias"><p className="dica">Toque numa secretaria para ver o resumo, gerar o relatório ou abrir o painel e os comandos dela.<Ajuda chave="secretarias" /></p></Titulo>
       {!secs.length && <p className="dica">Nenhuma secretaria cadastrada ainda (o cadastro é feito no Time ADM).</p>}
       <div className="sc-lista">
         {secs.map((s) => {
@@ -137,7 +139,7 @@ export function Secretaria({ s, itens, voltar, unidades: rotU = 'Unidades' }: { 
     <a key={c.id} className="sc-linha" href={LINK_CHAMADOS} target="_blank" rel="noopener noreferrer">
       <em className={c.prioridade === 'Urgente' && abertoCh(c) ? 'verm' : abertoCh(c) ? (c.prazo < agora ? 'ouro' : '') : 'verde'} />
       <span><b>{c.unidade_nome} · {c.ambiente ?? ''}</b><small>{c.categoria_problema ?? ''} · {c.prioridade} · {abertoCh(c) ? (c.prazo < agora ? 'atrasado' : 'prazo ' + quando(c.prazo)) : 'resolvido ' + quando(c.resolvido_em)}{c.responsavel_nome ? ' · ' + c.responsavel_nome : ''}{c.descricao ? ' · ' + c.descricao : ''}</small></span>
-      {(c.foto_antes || c.foto_depois) && <span className="sc-fotos">{[c.foto_antes?.url, c.foto_depois?.url].filter(Boolean).map((u, k) => <img key={k} src={u} alt={k ? 'Depois' : 'Antes'} loading="lazy" />)}</span>}
+      {(c.foto_antes || c.foto_depois) && <span className="sc-fotos" {...fotoClicavel('Ver o antes e o depois', () => abrirNaFoto('Antes e depois', [filmeDoChamado(c)]))}>{[c.foto_antes?.url, c.foto_depois?.url].filter(Boolean).map((u, k) => <img key={k} src={u} alt={k ? 'Depois' : 'Antes'} loading="lazy" />)}</span>}
     </a>
   )
   const vazio = (t: string, a?: Aba) => <button className="sc-vazio" onClick={() => a && setAba(a)}>{t}</button>
@@ -154,7 +156,7 @@ export function Secretaria({ s, itens, voltar, unidades: rotU = 'Unidades' }: { 
       </div>
       <Titulo sobre={voltar ? 'SECRETARIA' : 'MINHA SECRETARIA · ' + rotU.toUpperCase()} titulo={s.nome} />
       {/* B2-16 (dono, 06/12): o chefe do topo entra na secretaria e usa o painel e os comandos dela */}
-      {voltar && <button className="primario vs-entrar" onClick={() => { entrarNaSecretaria(s.org); location.hash = '#painel'; location.reload() }}>Abrir painel e comandos da secretaria</button>}
+      {voltar && <button className="primario vs-entrar" onClick={() => { entrarNaSecretaria(s.org); location.hash = '#painel'; location.reload() }}>Abrir painel e comandos da secretaria<Ajuda chave="g1-sec-entrar" /></button>}
       <div className="sc-abas" role="tablist">{ABAS.map(([a, t, q]) => <button key={a} role="tab" aria-selected={aba === a} className={aba === a ? 'on' : ''} onClick={() => setAba(a)}>{t}{q !== '' && <small>{q}</small>}</button>)}</div>
       {itens === null && <p className="dica">Os dados desta secretaria aparecem assim que as regras do banco forem publicadas.</p>}
 

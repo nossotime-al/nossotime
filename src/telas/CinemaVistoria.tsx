@@ -130,24 +130,24 @@ function Cinema({ titulo, filmes: chegaram, chave, nota: notaInicial, cena, fech
       {/* aria-live só com a pessoa no comando: passando sozinho, o leitor de tela não fala por cima */}
       <section className="cin-texto" key={filme.chave + k} aria-live={anda ? 'off' : 'polite'}>
         {c ? <>
-          <p className="cin-onde"><b>{nomeCalmo(filme.nome)}</b><span>{filme.data}</span></p>
+          <p className="cin-onde"><b>{nomeCalmo(filme.nome)}</b>{filme.livre == null && <span>{filme.data}</span>}</p>
           <h2>{c.ambiente}</h2>
           {c.situacao && <p className={'cin-sit ' + c.tom}><i />{c.situacao}{c.problema && <span>{c.problema}</span>}</p>}
           {c.texto && <p className="cin-desc">{c.texto}</p>}
-          <p className="cin-info">{doAmbiente && doAmbiente.cenas.length > 1 && <span>Foto {doAmbiente.cenas.findIndex((x) => x.i === base) + 1} de {doAmbiente.cenas.length} deste ambiente</span>}{c.quando && <span>{c.quando}</span>}</p>
+          <p className="cin-info">{doAmbiente && doAmbiente.cenas.length > 1 && <span>Foto {doAmbiente.cenas.findIndex((x) => x.i === base) + 1} de {doAmbiente.cenas.length} {filme.livre == null ? 'deste ambiente' : `de ${c.ambiente}`}</span>}{c.quando && <span>{c.quando}</span>}{c.quem && <span>{c.quem}</span>}</p>
         </> : <>
           <p className="cin-onde"><b>{titulo}</b>{filmes.length > 1 && <span>{filme.nota} {lugar.get(filme.chave)} de {daNota(filme.nota)}</span>}</p>
           <h2>{nomeCalmo(filme.nome)}</h2>
-          <p className={'cin-sit ' + filme.tom}><i />{filme.nota}</p>
+          {filme.nota && <p className={'cin-sit ' + filme.tom}><i />{filme.nota}</p>}
           {filme.resumo && <p className="cin-desc">{filme.resumo}</p>}
-          <p className="cin-info">{[filme.sub, `Vistoria de ${filme.data}${filme.quem ? `, por ${filme.quem}` : ''}`, filme.fotos ? `${filme.fotos} foto${filme.fotos > 1 ? 's' : ''}` : 'Esta vistoria não tem foto'].filter(Boolean).map((t) => <span key={t}>{t}</span>)}</p>
+          <p className="cin-info">{[filme.sub, filme.livre ?? `Vistoria de ${filme.data}${filme.quem ? `, por ${filme.quem}` : ''}`, filme.fotos ? `${filme.fotos} foto${filme.fotos > 1 ? 's' : ''}` : filme.livre == null ? 'Esta vistoria não tem foto' : 'Sem foto'].filter(Boolean).map((t) => <span key={t}>{t}</span>)}</p>
         </>}
       </section>
 
       <footer className="cin-pe">
         <button type="button" className="cin-seta" aria-label="Foto anterior" onClick={() => andar(-1)}><Icone n="voltar" t={24} /></button>
         <div className="cin-tira">
-          <div className="cin-g cin-g0"><small>Abertura</small><div><button type="button" className={'cin-m ' + filme.tom} aria-current={!c || undefined} aria-label="Abertura da unidade" onClick={() => setK(0)}><Icone n="unidades" t={20} /></button></div></div>
+          <div className="cin-g cin-g0"><small>Abertura</small><div><button type="button" className={'cin-m ' + filme.tom} aria-current={!c || undefined} aria-label="Abertura" onClick={() => setK(0)}><Icone n={filme.livre == null ? 'unidades' : 'camera'} t={20} /></button></div></div>
           {grupos.map((g) => <div key={g.cenas[0].c.id} className={'cin-g ' + g.cenas[0].c.tom} data-on={g === doAmbiente && c ? '' : undefined} style={{ '--n': g.cenas.length } as CSSProperties}><small title={g.nome}>{g.nome}</small><div>{g.cenas.map((x) => <Miniatura key={x.c.id} c={x.c} on={Boolean(c) && x.i === base} ir={() => setK(x.i + 1)} />)}</div></div>)}
         </div>
         <span className="cin-conta">{c ? k : 0}<small>/{filme.cenas.length}</small></span>

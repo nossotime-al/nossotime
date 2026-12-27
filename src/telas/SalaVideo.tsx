@@ -15,6 +15,7 @@ import { criarFitas, type Fitas } from './inicio/fitas'
 import './inicio/inicio.css'
 import './salas.css'
 import './sala-video.css'
+import { Ajuda } from './Ajuda'
 
 /*
  * A sala de vídeo (dono 27/12). Na tela grande a sala é o layout que a pessoa escolheu (modelo 1); no celular é um modelo só, o Círculo (modelo A).
@@ -95,7 +96,7 @@ function Entrada({ r, org, eu, inst, celular, voltar, s }: Props & { s: Sala }) 
           <h1>{r.assunto}</h1>
           <p className="vc-sub">{la > 0 && <i className="vc-vivo" />}{la > 1 ? `${la} pessoas esperam você` : la ? 'Uma pessoa espera você' : 'Você é a primeira pessoa na sala'}</p>
           {s.erro ? <p className="vc-erro" role="alert">{s.erro}</p> : cam && semCam && <p className="vc-sub">Câmera não liberada. Você entra sem imagem.</p>}
-          <button type="button" className="vc-entrar" disabled={indo} onClick={ir}><Icone n="video" t={22} />{indo ? 'Entrando…' : 'Entrar na sala'}</button>
+          <button type="button" className="vc-entrar" disabled={indo} onClick={ir}><Icone n="video" t={22} />{indo ? 'Entrando…' : 'Entrar na sala'}<Ajuda chave="g6-sala-entrar" /></button>
           <div className="vc-escolhas">
             <button type="button" aria-pressed={mic} disabled={indo} onClick={() => setMic(!mic)}><Icone n={mic ? 'mic' : 'mic-fora'} t={19} />Microfone</button>
             <button type="button" aria-pressed={cam} disabled={indo} onClick={() => setCam(!cam)}><Icone n={cam ? 'video' : 'video-fora'} t={19} />Câmera</button>
@@ -123,7 +124,7 @@ function NoCelular(t: Props & { s: Sala }) {
   const so = n === 1 && !foco?.tela
   return (
     <div className="vc vc-fone vc-dentro">
-      <header className="vc-alto"><span /><Marca /></header>
+      <header className="vc-alto"><span><Ajuda chave="g6-sala-controles" /></span><Marca /></header>
       <main>
         <h1>{r.assunto}</h1>
         <p className="vc-sub"><i className="vc-vivo" /><Relogio de={s.inicio} /> · {n} na sala</p>
@@ -164,7 +165,7 @@ function Encerrar({ r, eu }: { r: Reuniao; eu: Membro }) {
     <label>O que ficou decidido?<textarea rows={4} value={ata} onChange={(e) => setAta(e.target.value)} placeholder="Uma linha já basta. Vira a ata da reunião." /></label>
     {r.ata_de && r.ata_de.id !== eu.id && !r.ata && <p className="vc-sub">{r.ata_de.nome} ia fazer a ata. Ao encerrar aqui, vale o que você escrever.</p>}
     <Mensagens />
-    <button type="button" className="vc-entrar vc-fim" disabled={ocupado || !ata.trim()} onClick={() => void executar(() => mudarReuniao(r.id, { ata: { texto: ata.trim(), link: r.ata?.link, em: Date.now(), por: eu.nome }, status: 'encerrada' }))}>{ocupado ? 'Encerrando…' : 'Encerrar para todos'}</button>
+    <button type="button" className="vc-entrar vc-fim" disabled={ocupado || !ata.trim()} onClick={() => void executar(() => mudarReuniao(r.id, { ata: { texto: ata.trim(), link: r.ata?.link, em: Date.now(), por: eu.nome }, status: 'encerrada' }))}>{ocupado ? 'Encerrando…' : 'Encerrar para todos'}<Ajuda chave="g6-sala-encerrar" /></button>
     <button type="button" className="vc-so" disabled={ocupado} onClick={() => void sair()}>Só eu sair, a reunião continua</button>
   </div>
 }
@@ -177,7 +178,7 @@ function Conteudo(t: Props & { s: Sala; painel: Painel; pronto: () => void }) {
     <form onSubmit={(e) => { e.preventDefault(); mandarRecado(texto); setTexto('') }}><input value={texto} maxLength={1000} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva para todos" aria-label="Escreva para todos" /><button type="submit" aria-label="Enviar" disabled={!texto.trim()}><Icone n="enviar" t={21} /></button></form></div>
   if (painel === 'pauta') { const l = (r.assuntos ?? []).map((a) => a.t || (a.item && t.tituloDe(a.item)) || '').filter(Boolean); return <div className="vc-pauta">{r.pauta && <p>{r.pauta}</p>}{l.length > 0 && <ol>{l.map((x, j) => <li key={j}>{x}</li>)}</ol>}{!r.pauta && !l.length && <p className="vc-nada">Esta reunião não tem pauta escrita.</p>}</div> }
   return <div className="vc-convidar"><EscolherPessoas membros={membros.filter((m) => m.ativo && m.id !== r.criador && !r.participantes?.[m.id])} escolhidos={mais} mudar={setMais} online={t.online} />
-    <button type="button" className="vc-entrar" disabled={ocupado || !mais.length} onClick={() => void executar(async () => { await mudarReuniao(r.id, Object.fromEntries(membros.filter((m) => mais.includes(m.id)).map((m) => [`participantes/${m.id}`, { nome: m.nome, status: 'convidado' }]))); pronto() })}>Convidar</button></div>
+    <button type="button" className="vc-entrar" disabled={ocupado || !mais.length} onClick={() => void executar(async () => { await mudarReuniao(r.id, Object.fromEntries(membros.filter((m) => mais.includes(m.id)).map((m) => [`participantes/${m.id}`, { nome: m.nome, status: 'convidado' }]))); pronto() })}>Convidar<Ajuda chave="g6-sala-convidar" /></button></div>
 }
 
 function NaTelaGrande(t: Props & { s: Sala }) {
@@ -198,7 +199,7 @@ function NaTelaGrande(t: Props & { s: Sala }) {
         <button type="button" className="ini-bt" onClick={() => void sair()}><Icone n="voltar" t={19} /><span>Voltar</span></button>
         <div className="vc-titulo"><h1 title={r.assunto}>{r.assunto}</h1><span><i className="vc-vivo" /><Relogio de={s.inicio} /> · {s.pessoas.length} na sala</span></div>
         <Marca className="vc-marca" />
-        <div className="ini-botoes">{t.podeConvidar && botao('Convidar', 'pessoa', () => abre('convidar'))}<BotaoLayoutDados layout={layout} /></div>
+        <div className="ini-botoes">{t.podeConvidar && botao('Convidar', 'pessoa', () => abre('convidar'))}<BotaoLayoutDados layout={layout} /><Ajuda chave="g6-sala-controles" /></div>
       </div>
       {q.slice(0, cabem).map((x, j) => <Tijolo key={x.k} x={x} l={cena.lugares[j]} j={j} u={u} fala={s.falando === x.k} de={de(x.p)} mais={j === cabem - 1 && sobra > 0 ? sobra : 0} tocar={() => setFixa(fixa === x.k ? '' : x.k)} />)}
       {s.pessoas.length === 1 && !tela && <p className="vc-primeira" style={{ width: largura }}>Você é a primeira pessoa na sala</p>}

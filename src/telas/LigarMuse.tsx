@@ -2,6 +2,7 @@
  * Autorizar o Muse da Meta a usar o Nosso Time em nome da pessoa, e desligar (dono 26/12). Página própria, sem as barras do app.
  */
 import { useEffect, useState } from 'react'
+import { Ajuda } from './Ajuda'
 import { autorizarMuse, desligarMuse, esquecerPedido, pedidoDoMuse, situacaoMuse } from '../lib/muse'
 import { emEspelho } from '../lib/espelho'
 import { quando } from '../lib/modelo'
@@ -28,8 +29,8 @@ export function LigarMuse({ sair }: { sair: () => void }) {
         {erro && <p className="lm-erro" role="alert">{erro}</p>}
       </div>
       <div className="lm-botoes">
-        {pedido && !espelho && <button type="button" className="lm-sim" disabled={ocupado} onClick={() => fazer(async () => { const ir = await autorizarMuse(pedido); esquecerPedido(); location.replace(ir) })}>{ocupado ? 'Ligando...' : 'Autorizar'}</button>}
-        {!pedido && Boolean(ligacoes?.length) && <button type="button" className="lm-sim lm-desliga" disabled={ocupado} onClick={() => fazer(async () => { await desligarMuse(); setLigacoes([]); setOcupado(false) })}>{ocupado ? 'Desligando...' : 'Desligar o Muse'}</button>}
+        {pedido && !espelho && <button type="button" className="lm-sim" disabled={ocupado} onClick={() => fazer(async () => { const ir = await autorizarMuse(pedido); esquecerPedido(); location.replace(ir) })}>{ocupado ? 'Ligando...' : 'Autorizar'}<Ajuda chave="g2-muse-autorizar" /></button>}
+        {!pedido && Boolean(ligacoes?.length) && <button type="button" className="lm-sim lm-desliga" disabled={ocupado} onClick={() => fazer(async () => { await desligarMuse(); setLigacoes([]); setOcupado(false) })}>{ocupado ? 'Desligando...' : 'Desligar o Muse'}<Ajuda chave="g2-muse-desligar" /></button>}
         <button type="button" className="lm-nao" disabled={ocupado} onClick={fechar}>{pedido && !espelho ? 'Agora não' : 'Voltar ao Nosso Time'}</button>
       </div>
     </main>

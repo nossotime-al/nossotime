@@ -1900,7 +1900,7 @@ await import('../src/chamada/trava.mjs')
 // Dono 23/12 ("O que você recomendar pode fazer", Modelo A): a Central pergunta à equipe do projeto parado e avisa o chefe
 // antes do atraso. O robô decide (functions/pergunta-projeto.js); a tela responde com um toque (src/telas/PerguntaProjeto.tsx).
 {
-  const rob = carregarFuncao('functions/pergunta-projeto.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id } })
+  const rob = carregarFuncao('functions/pergunta-projeto.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id }, './conclusao-meta': {} })
   const D = 864e5, H = Date.UTC(2026, 11, 16, 12), pl = ler('src/lib/plano.ts'), tela = ler('src/telas/PerguntaProjeto.tsx'), dados = ler('src/lib/dados.ts'), app = ler('src/App.tsx')
   const lib = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/pergunta.ts').replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '')) + '\nreturn { perguntasPara, previasPara, quandoFica, diaAs18, resumoPergunta }')())
   const app2 = tentar(() => new Function(stripTypeScriptTypes(['previsto', 'atrasoPrevisto'].map((n) => trecho('src/lib/plano.ts', `export function ${n}`, '\n}').replace('export ', '')).join('\n')).replace(/^/, 'const DIA = 864e5\n') + '\nreturn { previsto, atrasoPrevisto }')())
@@ -3048,6 +3048,14 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Vistoria em tela cheia: o ambiente aparece em toda foto', /<h2>\{c\.ambiente\}<\/h2>/.test(tela) && /createPortal\(/.test(tela))
 }
 
+// 27/12 (dono): "colocar o modelo das fotos dos relatórios que se vê do Time em Campo no Nosso Time, com o modelo do layout escolhido".
+{
+  const usa = (f, re) => re.test(ler('src/' + f)), foto = /noToque\(\(\) => abrirNaFoto\(|fotoClicavel\([^\n]*abrirNaFoto\(/
+  trava('Fotos do Nosso Time abrem no modelo do Time em Campo: comando, etapa, projeto, reunião, chamado e relatório', ['ui.tsx', 'telas/Etapas.tsx', 'telas/CentralLado.tsx', 'telas/CentralProjeto.tsx', 'telas/CentralArvore.tsx', 'telas/Reunioes.tsx', 'telas/Prefeitura.tsx', 'telas/Sala.tsx', 'telas/banco/cartoes.tsx', 'telas/Relatorio.tsx'].every((f) => usa(f, foto))
+    && (ler('src/telas/ItemTela.tsx').match(/<Anexos lista=\{[^}]+\} filme=/g) ?? []).length === (ler('src/telas/ItemTela.tsx').match(/<Anexos /g) ?? []).length)
+  trava('Relatório da inspeção leva as fotos, numeradas, com o ambiente e a situação, as péssimas primeiro', usa('telas/InspecaoResumo.tsx', /fotos: fotosDasVistorias\(/) && usa('telas/Relatorio.tsx', /Foto \{numero\.get\(f\)\}/) && usa('telas/Relatorio.tsx', /\['verm', 'ouro', 'verde', 'azul'\]/) && usa('telas/cinema-vistoria.css', /body\.com-relatorio \.cin \{ z-index:9001 \}/))
+}
+
 // 24/12 11h56 e 13h53 (dono): todo cartão do banco acompanha o layout escolhido, por dentro também; no Cockpit e no celular é o de sempre.
 {
   const css = ler('src/cartoes-no-estilo.css'), corpo = css.replace(/\/\*[\s\S]*?\*\//g, '')
@@ -3306,6 +3314,9 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     // dono 27/12 15h47: "tem que ser fechado com anexo e comentário... o Timi só pede pra escrever"; 15h48: "metas não se fecha pelo timi"
     let ok3 = true, saiu3 = ''; try { saiu3 = execFileSync(process.execPath, ['scripts/testar-fechar-timi.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { ok3 = false; saiu3 = String(e.stdout || e.message) }
     trava('Timi fecha como a tela (texto e anexo), aviso de prazo com Fechar e Pedir prazo na hora certa, e meta e Plano ele não fecha', ok3, saiu3)
+    // dono 27/12 16h35: "na tela grande a conversa do timi tá abrindo cortada" (o campo de escrever cobria a última fala)
+    { const tm = ler('src/telas/fone/Timi.tsx')
+      trava('Conversa do Timi abre no fim de verdade: a última fala inteira acima do campo, no celular e na tela grande', /const lado = el\.closest<HTMLElement>\('\.timi-lado'\); if \(lado\) return lado/.test(tm) && /c\.scrollTo\(\{ top: c\.scrollHeight/.test(tm) && /paraOFim\(fim\.current, abriu\.current\)/.test(tm) && /new ResizeObserver\(\(\) => \{ if \(noFim\.current\) paraOFim\(el, false\) \}\)/.test(tm) && !/fim\.current\?\.scrollIntoView/.test(tm)) }
     trava('Balão do Timi na demanda: Fechar agora e Pedir mais prazo abrem o passo na tela, e só o que a pessoa pode', /if \(b\.fazer\) \{ if \(arg\) pedirFazer\(arg, b\.fazer\)/.test(as) && /const timiFecha = aberto && principal && !i\.plano/.test(ler('src/telas/ItemTela.tsx')) && /registrarPodeAqui\(\{ id: i\.id, fechar: timiFecha, prazo: podePedirPrazo \}\)/.test(ler('src/telas/ItemTela.tsx')) && /abrirJa=\{pedirPrazoJa\}/.test(ler('src/telas/ItemTela.tsx')) && /if \(x\.abrirJa && !x\.pedido && x\.podePedir\) abrir\(\)/.test(ler('src/telas/MaisPrazo.tsx')))
     trava('Timi na tela grande: grande no meio ao abrir, no lugar do Criar depois, sem passar na frente de janela e calado no espelho', /fala\?\.abertura\) && !celular/.test(as) && /if \(temJanela\(\)\)/.test(as) && /if \(calado \|\|/.test(as) && /calado=\{espelho\}/.test(ler('src/App.tsx')) && /<NovoItem doLado=\{fechar\}/.test(ler('src/App.tsx'))) }
   trava('Timi: nada sai sem a pessoa tocar em Enviar, treino não manda nada, Servidor(a) cria pelo formulário', /if \(treino\) \{ setTreino\(false\); acaba\([^\n]*; return \}\s*enviando\.current = true/.test(cv) && /comTimi = orbita && !comIa/.test(ler('src/telas/NovoItem.tsx'))
@@ -3437,6 +3448,40 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     && /setPainel\('encerrar'\)/.test(tv) && /abre\('encerrar'\)/.test(tv) && /disabled=\{ocupado \|\| !ata\.trim\(\)\}[^\n]*status: 'encerrada'/.test(tv) && /salaAberta\(aSala\.r, Date\.now\(\)\) \? aSala : undefined/.test(ler('src/App.tsx'))
     && Boolean(v) && !v.salaAberta({ link: v.linkDaSala('i', 'o', 'r'), modo: 'online', status: 'encerrada', quando: T }, T) && v.salaAberta({ link: v.linkDaSala('i', 'o', 'r'), modo: 'online', status: 'ativa', quando: T }, T))
   trava('Sala de vídeo: sair, fechar a página ou trocar de tela desliga a câmera e o microfone', /'pagehide'/.test(tv) && /removeEventListener\('pagehide', f\); limpar\(\)/.test(tv) && /await soltar\(\); await conf\?\.leave/.test(jt) && /if \(!vivo\(\)\) \{ await soltar\(\)/.test(jt))
+}
+
+// 27/12 13h (dono): "Definir como uma meta vai ser concluída! E ter um histórico das metas, ter por ano um mapa disso". Escolheu "O Nosso Time
+// avisa e o chefe confirma" e o modelo "A, com o antes e depois do B". Contas em src/lib/conclusao.ts; o aviso em functions/conclusao-meta.js.
+{
+  const c = await import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(ler('src/lib/conclusao.ts')).replace(/^import .*$/gm, ''))).catch(() => null)
+  const rb = carregarFuncao('functions/conclusao-meta.js', {}), D = 864e5, H = new Date(2026, 11, 27, 12).getTime()
+  const m = (x) => ({ alcancada: false, prazo: H + 9 * D, rumo: 0, de: 'mao', ...x })
+  trava('Concluir a meta: pergunta ao bater o número, terminar os projetos ou vencer o prazo; "seguir medindo" cala por 30 dias', Boolean(c) && c.motivoDeConcluir(m({ alcancada: true }), [], H) === 'alcancou' && c.motivoDeConcluir(m(), ['resolvido', 'resolvido'], H) === 'projetos'
+    && c.motivoDeConcluir(m(), ['resolvido', 'andamento'], H) === null && c.motivoDeConcluir(m({ prazo: H - D }), [], H) === 'prazo' && !c.pedeConclusao('prazo', { em: H - 5 * D, motivo: 'prazo' }, H) && c.pedeConclusao('alcancou', { em: H - 5 * D, motivo: 'prazo' }, H) && c.pedeConclusao('prazo', { em: H - 31 * D, motivo: 'prazo' }, H))
+  const pl = (x) => ({ prazo: H + 9 * D, ...x }), mao = { de: 'mao', base: 90, meta: 30 }, pj = { programas: { a: { itens: { i: true, j: true } } } }
+  trava('Concluir a meta: o robô do aviso decide igual à tela', Boolean(rb) && rb.motivoDe(pl({ meta: { ...mao, atual: 28 } }), {}, H) === 'alcancou' && rb.motivoDe(pl({ meta: { ...mao, atual: 60 } }), {}, H) === null && rb.motivoDe(pl(pj), { i: { status: 'resolvido' }, j: { status: 'resolvido' } }, H) === 'projetos'
+    && rb.motivoDe(pl(pj), { i: { status: 'resolvido' }, j: { status: 'andamento' } }, H) === null && rb.motivoDe(pl({ prazo: H - D }), {}, H) === 'prazo' && rb.jaSabe({ adiada: { em: H - 5 * D, motivo: 'prazo' } }, 'prazo', H) && !rb.jaSabe({ adiada: { em: H - 31 * D, motivo: 'prazo' }, aviso_conclusao: { em: H - 40 * D, motivo: 'prazo' } }, 'prazo', H)
+    && rb.chefesDa({ por: 'g' }, { g: { ativo: true, tipo: 'gabinete' }, s: { ativo: true, tipo: 'secretario' } }).join() === 's' && /planejarConclusoes\(\{ base, planos/.test(ler('functions/pergunta-projeto.js')))
+  const px = (r, g, b) => Array.from({ length: 64 }, () => [r, g, b, 255]).flat()
+  trava('Fotos da meta: documento não entra junto com as fotos', Boolean(c) && c.nomeDeDocumento({ nome: 'laudo.pdf', tipo: 'application/pdf' }) && c.nomeDeDocumento({ nome: 'Ofício 12.jpg', tipo: 'image/jpeg' }) && c.nomeDeDocumento({ nome: 'nota_fiscal.png', tipo: 'image/png' }) && !c.nomeDeDocumento({ nome: 'IMG_2031.jpg', tipo: 'image/jpeg' })
+    && c.pareceDocumento(px(240, 238, 230)) && !c.pareceDocumento(px(90, 140, 60)) && !c.pareceDocumento(px(120, 190, 250)))
+  const fs = Array.from({ length: 20 }, (_, k) => ({ url: 'u' + k, em: k })), e = c && c.escolherFotos([...fs].reverse())
+  trava('Fotos da meta: a mais antiga é o antes, a mais nova é o depois, e no máximo 8', Boolean(e) && e.antes.url === 'u0' && e.depois.url === 'u19' && e.fotos.length === 8 && !c.escolherFotos([fs[0]]).antes)
+  const ciclos = [{ id: 'a', uid: 'x', nome: 'A', inicio: new Date(2025, 0, 1).getTime(), fim: new Date(2026, 6, 31).getTime() }, { id: 'b', uid: 'y', nome: 'B', inicio: new Date(2026, 7, 1).getTime() }]
+  const mt = (id, q, res, faixa = 'Saúde') => ({ id, titulo: 'Meta ' + id, faixa, quando: q.getTime(), res, valor: '1' }), l = [mt('1', new Date(2026, 2, 1), 'cumprida'), mt('2', new Date(2026, 9, 1), 'nao'), mt('3', new Date(2025, 5, 1), 'cumprida')]
+  trava('Histórico: cada chefe abre no ciclo dele e só vê o que é do período; sem ciclo, a pasta inteira', Boolean(c) && c.cicloDeQuem(ciclos, 'x', H).id === 'a' && c.cicloDeQuem(ciclos, 'z', H).id === 'b' && c.anosDe([], ciclos[0], H).join() === '2025,2026' && c.anosDe(l.map((x) => x.quando), undefined, H).join() === '2025,2026'
+    && c.noPeriodo(l, c.recortar(c.doAno(2026), ciclos[1])).map((x) => x.id).join() === '2' && c.noPeriodo(l, c.recortar(c.doAno(2026), ciclos[0])).map((x) => x.id).join() === '1' && c.noPeriodo(l, c.periodoInteiro(l.map((x) => x.quando), undefined, H)).length === 3)
+  trava('Histórico: a frase do ano diz a conta certa', Boolean(c) && c.fraseDoAno(l.slice(0, 2), 'Em 2026') === 'Em 2026, uma de duas metas foi cumprida.' && c.fraseDoAno([], 'Em 2026') === 'Em 2026, nenhuma meta foi concluída ainda.')
+  const ps = c && c.arrumarFaixa([80, 120, 160, 200, 900, 995].map((x) => ({ x, texto: 'Reforma da UBS do Jacintinho' })), 1000)
+  trava('Histórico: na estrada, nenhum nome passa por cima de outro nem sai da tela', Boolean(ps) && ps.every((a, i) => !a.lado || (a.ini >= 0 && a.ini + a.larg <= 1000 && ps.slice(i + 1).every((b) => b.lado !== a.lado || a.ini + a.larg <= b.ini || b.ini + b.larg <= a.ini))) && ps.filter((x) => x.lado).length >= 4)
+  trava('Meta concluída dos Dados públicos não volta para a lista, até ser refeita', Boolean(c) && c.jaConcluida([{ estado: 'concluida', indicador: 'k', conclusao: { em: 5 } }], 'k', 4) && !c.jaConcluida([{ estado: 'concluida', indicador: 'k', conclusao: { em: 5 } }], 'k', 6) && ['Gestao', 'gestaoTimi'].every((f) => /!jaConcluida\(/.test(ler(`src/telas/${f}.ts${f === 'Gestao' ? 'x' : ''}`))))
+  const nf = c && c.novaFase({ prazo: H, meta: { ...mao, u: '', casas: 0, sentido: 'descer', atual: 28, leituras: { a: {} } }, programas: { a: { itens: { i: true, j: true } } }, fases: { f1: { n: 1 } } }, { res: 'cumprida', numero: { base: 90, fim: 28 } }, { meta: 15, prazo: H + 9 * D }, H, ['i'])
+  trava('Fase nova da meta: parte de onde a outra terminou, guarda o que passou e só tira o projeto já entregue', Boolean(nf) && nf['fases/f2'].n === 2 && nf.meta.base === 28 && nf.meta.meta === 15 && nf.meta.atual === 28 && nf.meta.desde === H && !nf.meta.leituras && nf['programas/a/itens/i'] === null && !('programas/a/itens/j' in nf)
+    && c.metaSugerida({ u: '%', casas: 0, base: 50, meta: 90, fim: 95 }, true) === 100 && c.metaSugerida({ u: '', casas: 0, base: 90, meta: 30, fim: 60 }, false) === 30)
+  const cm = ler('src/telas/ConcluirMeta.tsx'), ge = ler('src/telas/Gestao.tsx')
+  trava('Concluir a meta: só o chefe, com a senha de 6 dígitos, e reabrir ou mudar também pede', /await pedirSenha\(`Concluir a meta/.test(cm) && /if \(!\(await pedirSenha\(motivo\)\)\) return/.test(cm) && (cm.match(/concluirMeta\(|reabrirMeta\(|mudarConclusao\(|abrirFase\(/g) ?? []).length === 4 && /await pedirSenha\(`Começar a fase/.test(cm) && /end\.concluir && aberta && chefe/.test(ge)
+    && /testar-regras-conclusao\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  trava('Concluir a meta e Histórico: sem a palavra "IA" e o Histórico em cena nos outros layouts', !/\bIA\b/.test(semComentario(cm + ler('src/telas/CentralHistorico.tsx'))) && /useCenaDaAba\(\)/.test(ler('src/telas/CentralHistorico.tsx')) && ge.includes("{ k: 'historico', nome: 'Histórico' }"))
 }
 
 // 27/12: uma trava passou a precisar do React e barrou a publicação das regras e das funções, porque só o site instalava as bibliotecas

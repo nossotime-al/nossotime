@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { onValue, ref, update } from 'firebase/database'
 import { db, INST } from './lib/firebase'
 import { ehChefe, type Membro } from './lib/modelo'
+import { Ajuda } from './telas/Ajuda'
 
 /** Uma marcação que pede visto: quem marcou, o que foi marcado e quando. */
 export type Visualizacao = { id: string; item_id: string; de_nome: string; texto: string; em: number; visto_em?: number }
@@ -39,7 +40,7 @@ export function AvisoVisualizei({ eu }: { eu: Membro }) {
       <div className="aviso-visualizei-caixa">
         <h2 id="av-titulo">Você foi marcado por {atual.de_nome}</h2>
         <p>{atual.texto}</p>
-        <button type="button" className="primario largo" disabled={ocupado} onClick={() => void visto()}>Visualizei</button>
+        <button type="button" className="primario largo" disabled={ocupado} onClick={() => void visto()}>Visualizei<Ajuda chave="g1-visualizei" /></button>
         {pendentes.length > 1 && <small>Há mais {pendentes.length - 1} aviso(s) depois deste.</small>}
       </div>
     </div>

@@ -17,6 +17,7 @@ import type { ExtrasPlano } from './Gestao'
 import { Bandeira, JanelaCentral } from './CentralCaminho'
 import { Paginas, PorCima } from './TelaFixa'
 import './caminho.css'
+import { Ajuda } from './Ajuda'
 
 export type MetaNaTela = { o: Objetivo; m: LeituraMeta }
 const ORDEM = { pes: 0, reg: 1, bom: 2 }
@@ -27,8 +28,8 @@ export function CentralMetas({ metas, soltos, abrir, nova, irSoltos }: { metas: 
   if (!l.length) return (
     <div className="gv-primeira">
       <b>Escreva aonde quer chegar.</b><p>Pode ser um número dos dados públicos, um número do aplicativo, uma obra ou qualquer coisa que você queira mudar. Depois vêm os projetos, quem cuida e as reuniões.</p>
-      <button type="button" className="gs-prim" onClick={nova}>Criar a primeira meta</button>
-      {soltos > 0 && <button type="button" className="gs-link" onClick={irSoltos}>{soltos === 1 ? 'Um projeto ainda não tem meta' : `${soltos} projetos ainda não têm meta`}</button>}
+      <button type="button" className="gs-prim" onClick={nova}>Criar a primeira meta <Ajuda chave="g4-primeira-meta" /></button>
+      {soltos > 0 && <button type="button" className="gs-link" onClick={irSoltos}>{soltos === 1 ? 'Um projeto ainda não tem meta' : `${soltos} projetos ainda não têm meta`} <Ajuda chave="g4-projetos-soltos" /></button>}
     </div>
   )
   // a régua é a mesma para todas: "hoje" fica sempre no mesmo lugar e a vista alcança o prazo mais longe
@@ -55,7 +56,7 @@ export function CentralMetas({ metas, soltos, abrir, nova, irSoltos }: { metas: 
           </button>) })}
       </div></Paginas>
       <div className="gv-tempo" aria-hidden="true"><span /><span className="gv-trilho"><b style={{ left: `${HOJE}%` }}>hoje</b>{anos.map((t) => <small key={t} style={{ left: `${pos(t)}%` }}>{noMes(t)}</small>)}</span></div>
-      {soltos > 0 && <button type="button" className="gs-link gv-soltos" onClick={irSoltos}>{soltos === 1 ? 'Um projeto ainda não ajuda nenhuma meta' : `${soltos} projetos ainda não ajudam nenhuma meta`}</button>}
+      {soltos > 0 && <button type="button" className="gs-link gv-soltos" onClick={irSoltos}>{soltos === 1 ? 'Um projeto ainda não ajuda nenhuma meta' : `${soltos} projetos ainda não ajudam nenhuma meta`} <Ajuda chave="g4-projetos-soltos" /></button>}
     </div>
   )
 }

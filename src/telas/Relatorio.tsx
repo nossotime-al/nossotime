@@ -7,8 +7,11 @@ import { no, noInst } from '../lib/firebase'
 import { marcaGuardada } from '../lib/marcaApp'
 import { atrasado, fechado, quando, type Diligencia, type Item, type Reuniao } from '../lib/modelo'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { entregarArquivo } from '../lib/entregarArquivo'
 import { nomeDoPdf, pdfDaFolha } from '../lib/pdfDaFolha'
+import { abrirNaFoto, filmeDasFotos, noToque } from '../lib/filmeFotos'
+import type { Filme, Tom } from '../lib/filmeVistoria'
 import { carimboDeQuem, fundoMarcaDagua, quemEsta } from '../lib/quemGerou'
 import { contarPorAssunto, type Assunto } from '../lib/assuntos'
 import { BotaoPlanilha, paraPlanilha } from './Planilha'
@@ -24,7 +27,7 @@ import { assuntosAgora } from '../lib/usarAssuntos'
 export type Secao = { titulo: string; colunas: string[]; linhas: (string | number)[][]; vazio?: string; barra?: number }
 export type Fatia = { rotulo: string; valor: number; cor: string }
 /** B2-02: foto anexada no cartão, com a data e quem anexou. grupo = de qual cartão (relatórios com vários). */
-export type FotoRelatorio = { url: string; legenda: string; quando: number; quem: string; grupo?: string }
+export type FotoRelatorio = { url: string; legenda: string; quando: number; quem: string; grupo?: string; /** foto de vistoria: a situação do ambiente, com a cor, e o dia como veio do Time em Campo */ situacao?: string; tom?: Tom; dia?: string; texto?: string }
 /** html (B2-19): retrato da tela (quadros de dados, gráficos), copiado do que a pessoa está vendo, sem os botões. */
 export type DadosRelatorio = { titulo: string; sub?: string; numeros: { rotulo: string; valor: string | number; cor?: string }[]; secoes: Secao[]; grafico?: { titulo: string; fatias: Fatia[] }; resumo?: string; fotos?: FotoRelatorio[]; html?: string; texto?: string[] }
 /** Máximo de fotos num relatório de vários cartões (o PDF não fica gigante); o resto fica no app. */
@@ -54,7 +57,7 @@ export function BotaoRelatorio({ gerar, rotulo = '📄 Gerar relatório', classe
   const [aberto, setAberto] = useState(false)
   return (
     <>
-      <button className={'botao-relatorio ' + classe} aria-label={aria} title={aria} onClick={() => setAberto(true)}>{rotulo}</button>
+      <button className={'botao-relatorio ' + classe} aria-label={aria} title={aria} onClick={() => setAberto(true)}>{rotulo}{typeof rotulo === 'string' && <Ajuda chave="relatorio" />}</button>
       {aberto && <FolhaRelatorio gerar={gerar} fechar={() => setAberto(false)} semPeriodo={semPeriodo} />}
     </>
   )
@@ -144,6 +147,7 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
         <button className={'primario' + (gerandoPdf ? ' rel-gerando' : '')} onClick={() => void pdf()} disabled={gerandoPdf} aria-busy={gerandoPdf}>📄 Salvar PDF</button>
         <BotaoPlanilha dados={planilha} />
         <button onClick={zap}>💬 WhatsApp</button>
+        <Ajuda chave="g2-rel-acoes" />
         <button className="quieto" onClick={fechar} aria-label="Fechar">✕</button>
       </div>
       {erroPdf && <p className="erro rel-erro-pdf" role="alert">{erroPdf}</p>}
@@ -185,7 +189,7 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
           )
         })}
         {d.html && <div className="rel-tela" dangerouslySetInnerHTML={{ __html: d.html }} />}
-        {!!d.fotos?.length && <FotosRelatorio fotos={d.fotos} />}
+        {!!d.fotos?.length && <FotosRelatorio fotos={d.fotos} titulo={d.titulo} />}
         <footer><img src={logoNT} alt="" /> Relatório gerado pelo Nosso Time a partir dos registros do app, sem edição manual · {quando(Date.now())}</footer>
       </article>
     </div>,
@@ -193,33 +197,45 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
   )
 }
 
-/** B2-02: fotos do cartão em grade. Até 6 fotos: 2 por linha, grandes; mais que isso: miniaturas, 4 por linha. */
-function FotosRelatorio({ fotos }: { fotos: FotoRelatorio[] }) {
+/**
+ * As fotos no modelo do relatório do Time em Campo (dono 27/12): numeradas, cada grupo com o nome do que é e a situação. Tocar abre em
+ * tela cheia, no layout escolhido, na foto tocada.
+ * B2-02: fotos do cartão em grade. Até 6 fotos: 2 por linha, grandes; mais que isso: miniaturas, 4 por linha. */
+function FotosRelatorio({ fotos, titulo }: { fotos: FotoRelatorio[]; titulo: string }) {
   const mostrar = fotos.slice(0, LIMITE_FOTOS)
   const grupos = new Map<string, FotoRelatorio[]>()
   mostrar.forEach((f) => grupos.set(f.grupo ?? '', [...(grupos.get(f.grupo ?? '') ?? []), f]))
-  const mini = mostrar.length > 6
+  const mini = mostrar.length > 6, daVistoria = fotos.some((f) => f.situacao)
+  // o número é o da ordem no papel: quem lê "Foto 3" acha a mesma foto na tela
+  const numero = new Map([...grupos.values()].flat().map((f, k) => [f, k + 1]))
+  const filmes = () => [...grupos.entries()].map(([g, fs]) => filmeDasFotos(fs.map((f) => ({ url: f.url, onde: f.legenda, quando: f.quando || undefined, dia: f.dia, texto: f.texto, quem: f.quem, situacao: f.situacao, tom: f.tom })), { chave: g || titulo, nome: g || titulo }))
   return (
     <section className="rel-fotos">
-      <h2>Fotos anexadas <small>{fotos.length}</small></h2>
+      <h2>{daVistoria ? 'Registro fotográfico' : 'Fotos anexadas'} <small>{fotos.length}</small></h2>
       {[...grupos.entries()].map(([g, fs]) => (
         <div key={g || '-'} className="rel-fotos-grupo">
           {g && <h3>{g}</h3>}
           <div className={'rel-fotos-grade' + (mini ? ' mini' : '')}>
             {fs.map((f, k) => (
               <figure key={f.url + k}>
-                <img src={f.url} alt={f.legenda} loading="eager" />
-                <figcaption><b>{f.legenda}</b><span>{quando(f.quando)} · {f.quem}</span></figcaption>
+                <a href={f.url} target="_blank" rel="noopener noreferrer" title="Ver em tela cheia" onClick={noToque(() => abrirNaFoto(titulo, filmes(), f.url))}><img src={f.url} alt={f.legenda} loading="eager" /><i className="rel-foto-n">Foto {numero.get(f)}</i></a>
+                <figcaption><b>{f.legenda}</b>{f.situacao && <em className={f.tom}>{f.situacao}</em>}<span>{[f.dia ?? quando(f.quando), f.quem].filter(Boolean).join(' · ')}</span></figcaption>
               </figure>
             ))}
           </div>
         </div>
       ))}
-      {fotos.length > LIMITE_FOTOS && <p className="dica">Mais {fotos.length - LIMITE_FOTOS} foto(s) no app. Gere o relatório de cada cartão para ver todas.</p>}
+      {fotos.length > LIMITE_FOTOS && <p className="dica">Mais {fotos.length - LIMITE_FOTOS} foto(s) no app. {daVistoria ? 'Toque na unidade, no cartão, para ver todas.' : 'Gere o relatório de cada cartão para ver todas.'}</p>}
     </section>
   )
 }
 
+/** As fotos das vistorias do Time em Campo no relatório: primeiro as dos ambientes péssimos, depois as dos regulares e as outras. */
+export function fotosDasVistorias(filmes: Filme[]): FotoRelatorio[] {
+  const ordem: Tom[] = ['verm', 'ouro', 'verde', 'azul']
+  const l = filmes.flatMap((f) => f.cenas.filter((c) => c.url).map((c) => ({ url: c.url!, legenda: c.ambiente, quando: 0, dia: c.quando ?? f.data, quem: f.quem ?? '', grupo: `${f.nome} · ${f.nota}`, situacao: c.situacao, tom: c.tom, texto: c.texto })))
+  return ordem.flatMap((t) => l.filter((x) => x.tom === t))
+}
 const ehImagem = (a: { tipo?: string; nome?: string; url?: string }) => /^image\//.test(a.tipo ?? '') || /\.(jpe?g|png|webp|gif|heic)$/i.test(a.nome ?? '')
 /** B2-02: todas as fotos anexadas num cartão (pedido, registros, entregas e fechamento), com data e quem anexou. */
 export function fotosDoItem(i: Item, grupo?: string): FotoRelatorio[] {

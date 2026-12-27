@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Ajuda } from './Ajuda'
 import { Icone } from '../icones'
 import { createPortal } from 'react-dom'
 import './atualizar-anim.css'
@@ -259,7 +260,7 @@ export function AvisoVersao() {
       {tela}
       {nova && (
         <button type="button" className="aviso-versao" onClick={iniciar}>
-          <Icone n="atualizar" t={16} /> Nova versão disponível · <b>Atualizar</b>
+          <Icone n="atualizar" t={16} /> Nova versão disponível · <b>Atualizar</b><Ajuda chave="g5-versao-nova" />
         </button>
       )}
     </>
