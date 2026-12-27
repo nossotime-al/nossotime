@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icone } from '../icones'
 import { createPortal } from 'react-dom'
+import { comPrazo } from '../lib/comPrazo'
 import './atualizar-anim.css'
 import logoClaro from '../assets/nosso-time.svg'
 import logoEscuro from '../assets/nosso-time-escuro.svg'
@@ -12,23 +13,37 @@ import logoEscuro from '../assets/nosso-time-escuro.svg'
  */
 declare const __VERSAO__: string
 
-export async function atualizarAgora() {
-  try {
-    const reg = await navigator.serviceWorker?.getRegistration()
-    await reg?.update().catch(() => {})
-    if ('caches' in window) await Promise.all((await caches.keys()).map((k) => caches.delete(k)))
-  } catch { /* segue para recarregar */ }
+/** Prazos da troca de versão (27/12, iPhone preso no nome nossotime.): nenhuma espera pode segurar a tela. */
+const PRAZO_PREPARO = 1500
+const PRAZO_CONFERIR = 5000
+const PRAZO_TROCA = 8000
+
+/** Recarrega na versão nova. Se em PRAZO_TROCA a página ainda for a mesma (internet parada), chama aoTravar para devolver a tela. */
+export async function atualizarAgora(aoTravar?: () => void) {
+  // o que está guardado NÃO é apagado aqui: se a internet parar no meio da troca, é com ele que o app abre
+  await comPrazo(navigator.serviceWorker?.getRegistration().then((reg) => reg?.update()), PRAZO_PREPARO, undefined)
+  if (aoTravar) setTimeout(aoTravar, PRAZO_TROCA)
   const u = new URL(location.href)
   u.searchParams.set('v', Date.now().toString(36))
   location.replace(u.toString())
 }
 
-async function versaoPublicada(): Promise<string> {
+/** Depois que a versão nova abriu, limpa o que ficou das versões antigas e guarda de novo a página aberta (para abrir com a internet parada). */
+async function limparVersoesAntigas() {
   try {
+    if (!('caches' in window)) return
+    const emUso = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin) && u.includes('/assets/'))
+    await Promise.all((await caches.keys()).map((k) => caches.delete(k)))
+    await Promise.all(['./', ...new Set(emUso)].map((u) => fetch(u))) // o sw.js guarda cada resposta
+  } catch { /* fica para a próxima */ }
+}
+
+async function versaoPublicada(): Promise<string> {
+  const ler = async () => {
     const r = await fetch('./versao.json?t=' + Date.now(), { cache: 'no-store' })
-    if (!r.ok) return ''
-    return String((await r.json()).v || '')
-  } catch { return '' }
+    return r.ok ? String((await r.json()).v || '') : ''
+  }
+  return comPrazo(ler(), PRAZO_CONFERIR, '')
 }
 
 export function useVersaoNova() {
@@ -36,6 +51,7 @@ export function useVersaoNova() {
   useEffect(() => {
     let vivo = true
     const conferir = () => void versaoPublicada().then((v) => { if (vivo && v && v !== __VERSAO__) setNova(true) })
+    if (new URL(location.href).searchParams.has('v')) setTimeout(() => void limparVersoesAntigas(), 15000)
     // tira o "?v=" da barra depois de atualizar
     if (new URL(location.href).searchParams.has('v')) { const u = new URL(location.href); u.searchParams.delete('v'); history.replaceState(history.state, '', u.toString()) }
     conferir()
@@ -217,6 +233,7 @@ export function AnimacaoAtualizar({ fase }: { fase: Fase }) {
  */
 export function useAtualizarComNumeros(sempre = false) {
   const [fase, setFase] = useState<Fase | ''>('')
+  const sair = () => { setFase('saindo'); setTimeout(() => setFase(''), SAIDA) }
   const iniciar = () => {
     if (fase) return
     setFase('lendo')
@@ -228,9 +245,9 @@ export function useAtualizarComNumeros(sempre = false) {
         setFase('marca')
         setTimeout(() => void conferida.then((nova) => {
           // versão nova: recarrega com o nome ainda na tela (a página nova abre com o mesmo nome no meio)
-          if (nova) { void atualizarAgora(); return }
-          setFase('saindo')
-          setTimeout(() => setFase(''), SAIDA)
+          // e, se a página nova não vier (internet parada), devolve a tela em vez de ficar presa no nome
+          if (nova) { void atualizarAgora(sair); return }
+          sair()
         }), MARCA)
       }, VISTO)
     }, LENDO)

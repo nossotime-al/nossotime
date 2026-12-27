@@ -798,7 +798,22 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Atualizar: termina com o nome nossotime. no meio da tela, leitura de 2,4 s', num('LENDO') >= 2400 && num('MARCA') >= 1600
     && /<div className="aa-logo"><img [^>]*alt="nossotime\."/.test(at) && /setFase\('marca'\)/.test(at))
   trava('Atualizar: só recarrega com versão nova; sem versão nova a tela volta na hora', /versaoPublicada\(\)\.then\(\(v\) => Boolean\(v && v !== __VERSAO__\)\)/.test(at)
-    && /if \(nova\) \{ void atualizarAgora\(\); return \}/.test(at) && /useAtualizarComNumeros\(true\)/.test(at))
+    && /if \(nova\) \{ void atualizarAgora\(sair\); return \}/.test(at) && /useAtualizarComNumeros\(true\)/.test(at))
+  // 27/12: o iPhone do dono ficou preso no nome nossotime. ao trocar de versão. Toda espera da troca tem prazo e a tela sempre volta.
+  const cp = {}; new Function('exports', stripTypeScriptTypes(ler('src/lib/comPrazo.ts')).replace('export function comPrazo', 'exports.comPrazo = function'))(cp)
+  const mudo = new Promise(() => {}), t0 = Date.now()
+  const r = await Promise.all([cp.comPrazo(mudo, 40, 'reserva'), cp.comPrazo(Promise.reject(new Error('x')), 40, 'reserva'), cp.comPrazo(Promise.resolve('veio'), 40, 'reserva')])
+  trava('Atualizar: espera que não responde ou falha termina no prazo', r.join() === 'reserva,reserva,veio' && Date.now() - t0 < 1000)
+  const troca = semComentario(at.slice(at.indexOf('export async function atualizarAgora'), at.indexOf('async function limparVersoesAntigas')))
+  const confere = at.slice(at.indexOf('async function versaoPublicada'), at.indexOf('export function useVersaoNova'))
+  trava('Atualizar: a troca de versão nunca prende a tela (prazo em cada espera e a tela volta se a página nova não vier)',
+    (troca.match(/await /g) ?? []).length === (troca.match(/await comPrazo\(/g) ?? []).length && !/caches/.test(troca)
+    && /if \(aoTravar\) setTimeout\(aoTravar, PRAZO_TROCA\)[\s\S]*location\.replace/.test(troca) && /return comPrazo\(ler\(\), PRAZO_CONFERIR, ''\)/.test(confere)
+    && num('PRAZO_PREPARO') <= 3000 && num('PRAZO_CONFERIR') <= 6000 && num('PRAZO_TROCA') <= 10000
+    && /const sair = \(\) => \{ setFase\('saindo'\); setTimeout\(\(\) => setFase\(''\), SAIDA\) \}/.test(at))
+  const sw = ler('public/sw.js')
+  trava('Abrir o app com a internet parada usa a página guardada (sw.js não espera para sempre)', Number((sw.match(/const ESPERA_PAGINA = (\d+)/) ?? [])[1]) <= 10000
+    && /req\.mode === 'navigate' && new Promise\([\s\S]*ESPERA_PAGINA\)/.test(sw) && /Promise\.race\(\[daRede, vencida\]\)/.test(sw))
 }
 // 17) Entrada sem cliente fixo (#217 + timeadm #101): nada de "Maceió" nem frase de um cliente; nome e frase vêm do
 //     Time ADM (config/marca_nome e config/marca_frase); sem frase, a frase geral que não cita cidade nem área.

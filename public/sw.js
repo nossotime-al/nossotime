@@ -1,6 +1,7 @@
 // Nosso Time: funciona como aplicativo instalado e mostra alertas.
 // Sempre busca a versão nova; o que ficou guardado só é usado sem internet.
 const CACHE = 'nossotime-v6'
+const ESPERA_PAGINA = 6000
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()))
@@ -9,11 +10,14 @@ self.addEventListener('fetch', (e) => {
   const req = e.request
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return
   const pedido = req.mode === 'navigate' ? new Request(req, { cache: 'no-cache' }) : req
-  e.respondWith(
-    fetch(pedido)
-      .then((r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(req, c)) } return r })
-      .catch(() => caches.match(req).then((r) => r || caches.match('./')))
-  )
+  const rede = fetch(pedido)
+    .then((r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(req, c)) } return r })
+  const guardado = () => caches.match(req).then((r) => r || (req.mode === 'navigate' ? caches.match(req, { ignoreSearch: true }).then((x) => x || caches.match('./')) : undefined))
+  // 27/12 (iPhone preso no nome nossotime.): internet parada não dá erro, só não responde. Ao abrir o app, espera
+  // ESPERA_PAGINA e usa a página guardada; sem página guardada, continua esperando a internet.
+  const vencida = req.mode === 'navigate' && new Promise((ok) => setTimeout(() => guardado().then((r) => ok(r || rede), () => ok(rede)), ESPERA_PAGINA))
+  const daRede = rede.catch((erro) => guardado().then((r) => { if (r) return r; throw erro }))
+  e.respondWith(vencida ? Promise.race([daRede, vencida]) : daRede)
 })
 // alerta com a tela bloqueada (Firebase Cloud Messaging, mensagem só de dados)
 self.addEventListener('push', (e) => {
