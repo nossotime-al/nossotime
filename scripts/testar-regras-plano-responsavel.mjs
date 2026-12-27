@@ -71,7 +71,12 @@ await caso('Secretário marca a reunião e escolhe quem faz a ata', 'sec', (d) =
 await caso('quem faz a ata precisa ser da equipe', 'sec', (d) => update(ref(d, R), { ata_de: { id: 'ninguem', nome: 'N' } }), false)
 await caso('quem não foi escolhido não grava a ata', 'outro', (d) => update(ref(d, R), ata), false)
 await caso('quem faz a ata não muda o dia da reunião', 'serv', (d) => update(ref(d, R), { quando: 9 }), false)
-await caso('quem faz a ata não passa a tarefa a outra pessoa', 'serv', (d) => update(ref(d, R), { ata_de: { id: 'outro', nome: 'O' } }), false)
+// dono 27/12 13h20 mudou esta regra: quem faz a ata PODE passar para outra pessoa, mas só da equipe, e quem passou deixa de gravar
+await caso('quem faz a ata não passa para quem não é da equipe', 'serv', (d) => update(ref(d, R), { ata_de: { id: 'ninguem', nome: 'N' } }), false)
+await caso('quem não faz a ata não toma a tarefa para si', 'outro', (d) => update(ref(d, R), { ata_de: { id: 'outro', nome: 'O' } }), false)
+await caso('quem faz a ata passa para outra pessoa da equipe', 'serv', (d) => update(ref(d, R), { ata_de: { id: 'outro', nome: 'O' } }), true)
+await caso('quem passou a ata não grava mais', 'serv', (d) => update(ref(d, R), ata), false)
+await caso('quem recebeu a ata pode devolver', 'outro', (d) => update(ref(d, R), { ata_de: { id: 'serv', nome: 'V' } }), true)
 await caso('não encerra sem ata', 'serv', (d) => update(ref(d, R), { status: 'encerrada' }), false)
 await caso('quem faz a ata grava texto, decisões e fotos e encerra', 'serv', (d) => update(ref(d, R), ata), true)
 await caso('depois de enviada, a ata não muda mais por quem fez', 'serv', (d) => update(ref(d, R), { 'ata/texto': 'outra coisa' }), false)
