@@ -943,9 +943,11 @@ export type ComandoMontado = {
 }
 /** Timi (dono 26/12): pergunta sobre o app ou sobre os comandos volta como resposta, com os cartões que ele achou e a tela que ajuda. */
 export type RespostaTimi = { formato: 'resposta'; transcricao: string; resposta: string; itens: string[]; abrir: string }
+/** Timi (dono 26/12 23h26): o que ele entendeu que é para FAZER. O formulário e a permissão ficam em src/lib/acoesTimi.ts. */
+export type AcaoTimi = { formato: 'acao'; transcricao: string; resposta: string; acao: string; itens: string[]; pessoas: string[]; titulo: string; descricao: string; prazo: number; nivel: Item['nivel']; local: string; valor: string }
 type CorpoVoz = { antes?: string; texto: string; audio?: { mime: string; b64: string }; fotos: { mime: string; b64: string }[]; documentos: { mime: 'application/pdf'; b64: string; nome: string }[]; pessoas: { id: string; nome: string; cargo: string; setor?: string; secretaria?: string; usuario?: string }[]; pode_obra: boolean; nome_tipo: string }
 export const montarComandoVoz = (corpo: CorpoVoz) => chamarIA<ComandoMontado>({ tipo: 'comando_voz', ...corpo })
-export const pedirAoTimi = (corpo: CorpoVoz & { timi: PedidoTimi }) => chamarIA<ComandoMontado | RespostaTimi>({ tipo: 'comando_voz', ...corpo })
+export const pedirAoTimi = (corpo: CorpoVoz & { timi: PedidoTimi }) => chamarIA<ComandoMontado | RespostaTimi | AcaoTimi>({ tipo: 'comando_voz', ...corpo })
 /** Dono 25/12: a ata falada. O Nosso Time ouve e devolve o resumo e as decisões; quem faz a ata confere e muda antes de mandar. */
 export type AtaMontada = { transcricao: string; resumo: string; decisoes: DecisaoDaAta[] }
 /** Gravação feita em gravador ou celular (dono 25/12). O tipo sai do nome: cada aparelho dá um tipo diferente para o mesmo arquivo. */

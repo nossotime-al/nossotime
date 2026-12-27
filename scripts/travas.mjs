@@ -2546,7 +2546,7 @@ await import('../src/chamada/trava.mjs')
   trava('Dado simples: a lista mostra só o que é da área de quem vê', /<PrecisaDeVoce area=\{area\} podeVer=\{\(p\) => FONTES\.some\(\(f\) => f\.id === p && vePara\(f, area\)\)\}/.test(dt) && /resumo\.filter\(\(i\) => podeVer\(i\.pagina\)\)/.test(ld))
   // dono 23/12, 15h17: "tem que ter essa opção de voltar para onde você estava"; quem responde por busca; tela grande é só texto
   const va = ler('src/lib/voltaAnalise.ts'), ni = ler('src/telas/NovoItem.tsx'), an = ler('src/telas/AnaliseIA.tsx'), ct = ler('src/telas/Central.tsx')
-  trava('Dado: "Mudar" e "Ver a cobrança" guardam o número, a faixa mostra "Voltar ao número" e ele reabre no mesmo ponto', (ld.match(/lembrarOnde\(ctx/g) || []).length >= 3 && /Voltar ao número/.test(an) && /numeroParaReabrir\(quadro\)/.test(ld) && /export function numeroParaReabrir/.test(va) && /lerVolta\(\) && \(pre\.dado \|\| !id\)\) \{ voltar\(ir\); return \}/.test(ni))
+  trava('Dado: "Mudar" e "Ver a cobrança" guardam o número, a faixa mostra "Voltar ao número" e ele reabre no mesmo ponto', (ld.match(/lembrarOnde\(ctx/g) || []).length >= 3 && /Voltar ao número/.test(an) && /numeroParaReabrir\(quadro\)/.test(ld) && /export function numeroParaReabrir/.test(va) && /lerVolta\(\) && \(pre\.dado \|\| !id\)\) \{ voltar\(ir\); return id \}/.test(ni))
   trava('Dado: Cobrar e Perguntar têm Voltar, no número e na folha', /aberta \? <button className="ld-x-a ld-x-v" onClick=\{\(\) => setParte\(null\)\}/.test(ld) && /ld-f-v" onClick=\{fechar\}><Icone n="voltar" t=\{18\} \/>Voltar/.test(ld))
   trava('Dado: quem responde a cobrança é achado por nome, sobrenome, usuário ou e-mail, uma pessoa só', /<EscolherPessoas membros=\{pessoas\}.* soBusca soUma \/>/.test(ld) && !/<select/.test(ld))
   trava('Dado: em tela grande a pergunta é só por texto; a voz fica no celular', /comVoz = useDispositivo\(\) === 'celular'/.test(ld) && /\{comVoz && <button type="button" className="ld-mic"/.test(ld))
@@ -2999,7 +2999,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const et = ler('src/telas/Etapas.tsx')
   trava('Editar: texto da etapa e nome do cartão mudam em Ajustar etapas', /ajuste && !e\.feito \? <Mudavel/.test(et) && /ajuste \? <Mudavel valor=\{cv\.titulo\}/.test(et))
   const cv = ler('src/telas/ComandoVoz.tsx')
-  trava('Por voz: o comando só sai quando a pessoa toca em Enviar (dono 24/12)', (semComentario(cv).match(/\bmandar\b(?!=)/g) ?? []).length === 3 && /enviar: treino \? fimTreino : mandar,/.test(cv) && /className="cv-btn cv-enviar" disabled=\{ocupado\} onClick=\{mandar\}/.test(cv) && !/Enviando sozinho|setAuto/.test(cv))
+  trava('Por voz: o comando só sai quando a pessoa toca em Enviar (dono 24/12)', (semComentario(cv).match(/\bmandar\b(?!=)/g) ?? []).length === 2 && /confirmar=\{confirmar\}/.test(cv) && /className="cv-btn cv-enviar" disabled=\{ocupado\} onClick=\{mandar\}/.test(cv) && !/Enviando sozinho|setAuto/.test(cv))
   trava('Editar: o servidor atende, confere quem pode e guarda o original', /if \(tipo === 'editar'[^\n]*\) \{\s*if \(!\(await podeDados\(/.test(ia) && /pedidos: \['pergunta', 'editar'\]/.test(ia) && /original: atual\.original \|\| pegar/.test(ler('functions/editar.js')) && /testar-editar\.js/.test(ler('.github/workflows/central-robos.yml')))
 }
 
@@ -3147,10 +3147,21 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     && m.licaoDeHoje('prefeito', e({ abrir: 1, timi: 1, girar: 1 }, { cobrar: 1 }), agora)?.licao.id === 'prazo' && m.licaoDeHoje('prefeito', { ...e({}), ligado: false }, agora) === null)
   trava('Timi ensina: explica cada botão na primeira vez e depois o botão faz o que sempre fez', Boolean(m) && ['Cobrar Marcos', 'Dar prazo', 'Dar ciência', 'Fechar como resolvido', 'Passar ou pedir apoio', 'Encerrar sem resolver', '+ Nova reunião'].every((n) => m.BOTOES.some(([, re]) => re.test(n)))
     && /b\.click\(\)/.test(tela) && /navigator\.webdriver/.test(tela) && /'contatos', id, 'ensino'/.test(en) && /<LicaoDoDia eu=\{eu\} \/>/.test(ler('src/telas/Celular.tsx')))
-  trava('Timi: nada sai sem a pessoa tocar em Enviar, treino não manda nada, Servidor(a) cria pelo formulário', /enviar: treino \? fimTreino : mandar/.test(cv) && !/fimTreino = [^\n]*(mandar|enviar)\(/.test(cv) && /comTimi = orbita && !comIa/.test(ler('src/telas/NovoItem.tsx'))
+  // dono 26/12 23h24 e 23h26: responde na conversa, sabe a vida da pessoa e faz, sempre com o formulário antes
+  const at = ler('src/lib/acoesTimi.ts'), tl = ler('src/lib/timi.ts'), ft2 = ler('src/telas/fone/Timi.tsx'), srv = ler('functions/timi.js')
+  const doServidor = [...srv.slice(srv.indexOf('const ACOES'), srv.indexOf('const VALOR')).matchAll(/(?:^|[,{]\s*)([a-z_]+): '/g)].map((x) => x[1])
+  trava('Timi faz: toda ação que ele entende tem formulário no app', doServidor.length >= 27 && doServidor.every((a) => new RegExp(`\\b${a}: \\{|'${a}'`).test(at) || (a === 'reuniao_cancelar' && /'Cancelar reunião'/.test(at))), doServidor.join())
+  trava('Timi faz: só depois do toque, com a senha para excluir e a regra de quem pode de cada cartão', (cv.match(/\.fazer\(/g) ?? []).length === 1 && /if \(fi\.senha && !\(await pedirSenha\(fi\.senha\)\)\) return; const r = await fi\.fazer\(v\)/.test(cv) && /onClick=\{\(\) => confirmar\(v\)\}/.test(ft2) && !/\.fazer\(/.test(at + ft2)
+    && /excluir: \{[^\n]*senha: true/.test(at) && /nao: impede\(a\.acao/.test(at) && /'Cancelar reunião'[^\n]*senha:/.test(at) && /senha: apagar \?/.test(at))
+  // dono 26/12 23h35: "ele ensina tudo, ele tem que saber tudo". Os nomes de botão citados existem nas telas
+  const cf = ler('src/lib/comoFazer.ts'), telasTimi = ['ItemTela', 'Reunioes', 'Caixa', 'Ajustes', 'Adm', 'Relatorio'].map((f) => ler(`src/telas/${f}.tsx`)).join('\n') + ler('src/App.tsx') + ft2
+  const citados = ['Quero monitorar', 'Fechar como resolvido', 'Encerrar sem resolver', 'Passar ou pedir apoio', 'Dar ciência', 'Mais opções', 'Histórico', 'Nova reunião', 'Salvar ata', 'Gerar relatório', 'Meus lembretes', 'Conhecer o app', 'Suporte', 'Dados públicos', 'Gerar link de convite', 'Formulário']
+  trava('Timi ensina tudo: passo a passo de cada função, com os nomes dos botões que existem', (cf.match(/como: '/g) ?? []).length >= 30 && citados.every((b) => cf.includes(b) && telasTimi.includes(b)) && /manualDoApp\(v\.eu\.tipo\)/.test(tl) && /ENSINE, com o passo a passo/.test(srv), citados.filter((b) => !cf.includes(b) || !telasTimi.includes(b)).join())
+  trava('Timi sabe: contas feitas pelo app, só as reuniões da pessoa e nunca o texto das conversas', /fatos: resumoDaVida\(v, agora\)/.test(tl) && /const minhas = minhasReunioes\(v\.reunioes, uid\)/.test(tl) && !/ultima_msg|c\.texto_ultima|\.previa/.test(tl) && /responda AQUI, na conversa/.test(srv))
+  trava('Timi: nada sai sem a pessoa tocar em Enviar, treino não manda nada, Servidor(a) cria pelo formulário', /if \(treino\) \{ setTreino\(false\); acaba\([^\n]*; return \}\s*enviando\.current = true/.test(cv) && /comTimi = orbita && !comIa/.test(ler('src/telas/NovoItem.tsx'))
     && /if \(timi && \(!cria \|\| j\.formato === 'resposta'\)\) return/.test(ler('functions/comandoVoz.js')) && /Perguntar ao Timi/.test(ler('src/telas/Ajuda.tsx')))
   trava('Celular: o Voltar do comando fica sempre no alto', /\.detalhe > \.voltar \{[^}]*order:-9 !important/.test(ler('src/telas/fone/completa.css')))
-  trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && /<Mais nome=\{`Ver a lista/.test(ler('src/telas/Caixa.tsx')) && /<Mais>/.test(ler('src/telas/Reunioes.tsx')) && /'Mais opções'/.test(ler('src/telas/ItemTela.tsx'))
+  trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && /<Mais aberto=/.test(ler('src/telas/Caixa.tsx')) && /<BuscaDemandas /.test(ler('src/telas/Caixa.tsx')) && /!orbita && <div className="ab-topo">/.test(ler('src/telas/Abertos.tsx')) && /<Mais>/.test(ler('src/telas/Reunioes.tsx')) && /'Mais opções'/.test(ler('src/telas/ItemTela.tsx'))
     && /if \(!orbita\) return <>\{children\}<\/>/.test(ler('src/telas/fone/Orbita.tsx')))
 }
 

@@ -93,11 +93,31 @@ console.error = () => undefined
   Object.assign(resposta, { formato: 'simples', resposta: 'É pelo formulário.', abrir: 'formulario' })
   r = await daEquipe({ texto: 'crie uma tarefa', timi })
   assert.ok(r.formato === 'resposta' && r.abrir === 'formulario' && !r.pessoas, 'Servidor(a) montou comando com o Timi')
-  assert.deepStrictEqual(pedidos[0].corpo.response_format.json_schema.schema.properties.formato.enum, ['resposta'])
+  assert.deepStrictEqual(pedidos[0].corpo.response_format.json_schema.schema.properties.formato.enum, ['resposta', 'acao'])
   assert.strictEqual((await daEquipe({ texto: 'crie' })).codigo, 403, 'Servidor(a) usou o comando por voz')
+  // dono 26/12 23h26: ele prepara a ação; só ação conhecida, em cartão, reunião e pessoa da lista
+  Object.assign(resposta, { formato: 'acao', acao: 'cobrar', itens: ['a1', 'de-outro'], pessoas: ['p1', 'px'], descricao: 'Preciso disso hoje.', valor: 'cor:<b>', resposta: 'Preparei.' })
+  r = await daEquipe({ texto: 'cobra o Marcos', timi })
+  assert.deepStrictEqual([r.formato, r.acao, r.itens, r.pessoas, r.valor], ['acao', 'cobrar', ['a1'], ['p1'], ''], 'a ação do Timi saiu da lista')
+  resposta.acao = 'reuniao_aceitar'
+  assert.strictEqual((await daEquipe({ texto: 'aceita', timi })).formato, 'resposta', 'ação de reunião usou o id de um cartão')
+  resposta.acao = 'apagar_tudo'
+  assert.strictEqual((await daEquipe({ texto: 'apaga', timi })).formato, 'resposta', 'ação desconhecida passou')
+  Object.assign(resposta, { acao: 'configurar', valor: 'cor:esmeralda' })
+  assert.strictEqual((await daEquipe({ texto: 'muda a cor', timi })).valor, 'cor:esmeralda')
+  // custo do Timi por dia, pessoa e órgão, para o quadro do Time ADM; a chave por cliente desliga o Muse
+  const doMes = () => [...banco.entries()].find(([k]) => /^instituicoes_extensoes\/maceio\/consumo_ia\/meses\/[\d-]+$/.test(k))[1].timi
+  const antesDele = doMes().pessoas.s1.chamadas
+  await daEquipe({ texto: 'oi', timi })
+  const m = doMes()
+  assert.ok(m.pessoas.s1.chamadas === antesDele + 1 && m.pessoas.s1.org === 'o1' && m.orgs.o1.chamadas === m.chamadas && Object.keys(m.dias).every((d) => /^d\d\d$/.test(d)) && m.reais > 0, 'o custo do Timi não ficou guardado por dia, pessoa e órgão')
+  banco.set('orgaos/o1/config/ia_modelo/timi', 'gemini')
+  await daEquipe({ texto: 'oi', timi })
+  assert.ok(pedidos.length === 1 && pedidos[0].quem === 'gemini', 'cliente com o Muse desligado ainda usou o Muse')
+  banco.set('orgaos/o1/config/ia_modelo/timi', null)
   banco.set(base, { ativo: false, tipo: 'setor' })
   assert.strictEqual((await daEquipe({ texto: 'oi', timi })).codigo, 403, 'pessoa desativada falou com o Timi')
-  Object.assign(resposta, { formato: 'simples', resposta: undefined, itens: undefined, abrir: undefined })
+  Object.assign(resposta, { formato: 'simples', resposta: undefined, itens: undefined, abrir: undefined, acao: undefined, valor: undefined })
 
   delete process.env.MUSE_CHAVE
   ;[r, ordem] = await criar({ texto: 'oi' })

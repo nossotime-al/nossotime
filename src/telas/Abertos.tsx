@@ -7,6 +7,7 @@ import { pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
 import { apagarAberto, criarAberto, escutarAbertos, nomePrioridade, pesoPrioridade, PRIORIDADES, reabrirAberto, resolverAberto, type Aberto, type Prioridade } from '../lib/abertos'
 import type { Membro } from '../lib/modelo'
+import { useOrbita } from './fone/Orbita'
 import { Anexos, EscolherArquivos, useAcao } from '../ui'
 import './abertos.css'
 
@@ -75,7 +76,8 @@ export function useAbertos(uid: string) {
 /** "Meus comandos abertos" nas Demandas: Abertos e Resolvidos (sem "Recebidos"). */
 export function MeusAbertos({ eu, lista }: { eu: Membro; lista: Aberto[] }) {
   const [aba, setAba] = useState<'abertos' | 'resolvidos'>('abertos')
-  const [vista, setVista] = useState<Vista>(lerVista)
+  // dono 26/12 23h29: Lista, Quadro e Agenda só na tela grande; no celular os lembretes têm um jeito só, por data
+  const orbita = useOrbita(), [guardada, setVista] = useState<Vista>(lerVista), vista: Vista = orbita ? 'lista' : guardada
   const [aberto, setAberto] = useState('')
   const { ocupado, executar, Mensagens } = useAcao()
   const abertos = lista.filter((a) => !a.resolvido_em).sort((a, b) => pesoPrioridade(a.prioridade) - pesoPrioridade(b.prioridade) || a.data - b.data)
@@ -107,7 +109,7 @@ export function MeusAbertos({ eu, lista }: { eu: Membro; lista: Aberto[] }) {
   }
 
   let corpo
-  if (!mostrar.length) corpo = <p className="dica">{aba === 'abertos' ? 'Nenhum lembrete. Crie um em Novo › Lembrete.' : 'Nada resolvido ainda.'}</p>
+  if (!mostrar.length) corpo = <p className="dica">{aba === 'abertos' ? orbita ? 'Nenhum lembrete. Peça um ao Timi.' : 'Nenhum lembrete. Crie um em Novo › Lembrete.' : 'Nada resolvido ainda.'}</p>
   else if (vista === 'quadro') corpo = PRIORIDADES.slice().reverse().map((p) => {
     const it = mostrar.filter((a) => a.prioridade === p.p); if (!it.length) return null
     return <div key={p.p}><div className={'ab-sec ab-p-' + p.p}><span className="ab-pd">{p.nome}</span><span>{it.length}</span></div><div className="ab-caixa">{it.map(linha)}</div></div>
@@ -124,16 +126,16 @@ export function MeusAbertos({ eu, lista }: { eu: Membro; lista: Aberto[] }) {
   return (
     <section className="ab">
       <Mensagens />
-      <div className="ab-topo">
+      {!orbita && <div className="ab-topo">
         <div className="ab-chips">
           <button className={aba === 'abertos' ? 'on' : ''} onClick={() => setAba('abertos')}>Abertos · {abertos.length}</button>
           <button className={aba === 'resolvidos' ? 'on' : ''} onClick={() => setAba('resolvidos')}>Resolvidos · {resolvidos.length}</button>
         </div>
         <div className="ab-vistas" role="group" aria-label="Modelo">{VISTAS.map((x) => <button key={x.v} className={vista === x.v ? 'on' : ''} onClick={() => mudarVista(x.v)}>{x.nome}</button>)}</div>
-      </div>
-      <div className="ab-sec"><span>Meus lembretes</span><span>{vista === 'agenda' ? 'por data' : 'por prioridade'}</span></div>
+      </div>}
+      <div className="ab-sec"><span>Meus lembretes</span>{orbita ? resolvidos.length > 0 && <button type="button" className="ab-feitos" onClick={() => setAba(aba === 'abertos' ? 'resolvidos' : 'abertos')}>{aba === 'abertos' ? `Feitos (${resolvidos.length})` : 'Abertos'}</button> : <span>{vista === 'agenda' ? 'por data' : 'por prioridade'}</span>}</div>
       {corpo}
-      {mostrar.length > 0 && <p className="ab-dica">Toque num item para ver descrição e anexos</p>}
+      {!orbita && mostrar.length > 0 && <p className="ab-dica">Toque num item para ver descrição e anexos</p>}
     </section>
   )
 }

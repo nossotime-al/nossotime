@@ -13,10 +13,14 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { montarComandoVoz, pedirAoTimi, type ComandoMontado } from '../lib/dados'
-import { chegouPergunta, chegouTreino, contextoTimi, guardarConversa, lerConversa, type Fala } from '../lib/timi'
-import { ConversaTimi, type Montado } from './fone/Timi'
+import { chegouPergunta, chegouTreino, contextoTimi, guardarConversa, lerConversa, type Fala, type VidaTimi } from '../lib/timi'
+import { vidaAgora, type BaseTimi } from '../lib/vidaTimi'
+import { fichaDaAcao, fichaDeCriar, textoDasConfiguracoes, type ComQuemAge, type Ficha } from '../lib/acoesTimi'
+import { useMeuPainel } from '../lib/meuPainel'
+import { ConversaTimi } from './fone/Timi'
+import { pedirSenha } from './PedirSenha'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
-import { NIVEIS, doCampo, quando, type Item, nomeTipo as nomeDoTipo, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
+import { NIVEIS, doCampo, ehChefe, quando, nomeTipo as nomeDoTipo, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { Icone } from '../icones'
 import type { Ferias } from '../lib/ferias'
 import { Avatar, EscolherPessoas, useAcao } from '../ui'
@@ -125,7 +129,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   ferias?: Record<string, Ferias>; nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
   reuniao: (r: PreReuniao) => void; lembrete: (l: PreLembrete) => void
   /** celular (dono 26/12): o Timi no lugar do Criar. Servidor(a) pergunta; criar com ele é só dos gabinetes e chefes */
-  timi?: { eu: Membro; itens: Item[]; ir: (h: string) => void; cria: boolean }
+  timi?: BaseTimi & { ir: (h: string) => void; cria: boolean; criar: (e: EnvioComando) => Promise<string> }
 }) {
   const { ocupado, executar, Mensagens, setErro } = useAcao()
   const [passo, setPasso] = useState<'falar' | 'revisar'>('falar')
@@ -154,14 +158,17 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   const [prazo, setPrazo] = useState('')
   const [nivel, setNivel] = useState<Nivel>('normal')
   const [local, setLocal] = useState('')
-  const enviando = useRef(false)
+  const enviando = useRef(false), cor = useMeuPainel().tema
+  /** Timi: o formulário do que ele preparou, dentro da conversa */
+  const [ficha, setFicha] = useState<Ficha | null>(null)
   // a conversa com o Timi: fica guardada enquanto o app está aberto; o treino não manda nada para ninguém
   const [falas, setFalas] = useState<Fala[]>(() => (timi ? lerConversa(timi.eu.id).falas.map((f) => ({ ...f, montou: false })) : []))
   const [treino, setTreino] = useState(() => Boolean(timi) && chegouTreino())
   useEffect(() => { if (timi) { setConversa(lerConversa(timi.eu.id).antes); const p = chegouPergunta(); if (p) setTexto(p) } }, [])
   // no treino o pedido já vem escrito: é só tocar em enviar
   useEffect(() => { if (treino && possiveis.length && !falas.length) setTexto((t) => t || EXEMPLO_TREINO(possiveis[0].nome.split(' ')[0])) }, [treino, possiveis.length])
-  useEffect(() => { if (timi) guardarConversa(timi.eu.id, falas, conversa) }, [falas, conversa])
+  const [vida, setVida] = useState<VidaTimi | undefined>(() => (timi ? lerConversa(timi.eu.id).vida : undefined))
+  useEffect(() => { if (timi) guardarConversa(timi.eu.id, falas, conversa, vida) }, [falas, conversa, vida])
   // no Timi, terminou de falar já manda para ele: ele só monta, quem envia é a pessoa
   useEffect(() => { if (timi && audio && !gravando) pronto() }, [audio, gravando])
 
@@ -263,7 +270,8 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   async function conversar(corpo: Parameters<typeof montarComandoVoz>[0]) {
     const dela: Fala = { de: 'eu', texto: corpo.texto || (audio ? 'Mensagem de voz' : 'Veja este documento') }
     setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), dela]); setTexto('')
-    const j = await pedirAoTimi({ ...corpo, timi: contextoTimi(timi!.eu, timi!.itens) }).catch((e) => { setFalas((l) => l.filter((f) => f !== dela)); setTexto(corpo.texto); throw e })
+    const v = await vidaAgora(timi!); setVida(v)
+    const j = await pedirAoTimi({ ...corpo, timi: contextoTimi(v, textoDasConfiguracoes(cor)) }).catch((e) => { setFalas((l) => l.filter((f) => f !== dela)); setTexto(corpo.texto); throw e })
     const disse = [corpo.texto, j.transcricao].filter(Boolean).join(' ')
     setAudio(null)
     const responde = (f: Omit<Fala, 'de'>, lembra: string) => {
@@ -271,9 +279,24 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
       setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nVocê respondeu: ${lembra}`.slice(-3500))
     }
     if (j.formato === 'resposta') { setArquivos([]); responde({ texto: j.resposta, itens: j.itens, abrir: j.abrir }, j.resposta); return }
+    const age: ComQuemAge = { eu: v.eu, vida: v, veTudo: ehChefe(v.eu.tipo) || Boolean(v.eu.dono || v.eu.visita), adm: Boolean(v.eu.adm || v.eu.dono), possiveis, nomeTipo, arquivos, ir: timi!.ir, criar: timi!.criar }
+    if (j.formato === 'acao') {
+      const fi = fichaDaAcao(j, age)
+      if (typeof fi === 'string') { responde({ texto: fi, itens: j.itens }, fi); return }
+      setFicha(fi); responde({ texto: j.resposta, montou: true }, `preparei "${fi.nome}: ${fi.titulo}" para a pessoa conferir`)
+      return
+    }
     if (j.pergunta) { responde({ texto: j.pergunta }, j.pergunta); return }
-    receber(j)
+    setFicha(fichaDeCriar(j, age))
     responde({ texto: 'Montei para você conferir:', montou: true }, `montei ${j.formato} "${j.titulo}", prazo ${quando(j.prazo)}, para ${possiveis.filter((m) => j.pessoas.includes(m.id)).map((m) => m.nome).join(', ') || 'ninguém ainda'}. ${j.descricao}`)
+  }
+  /** A pessoa tocou no botão do formulário: só aqui algo é feito. Excluir pede a senha de 6 dígitos, como na tela. */
+  function confirmar(v: Record<string, string>) {
+    const fi = ficha; if (!fi || enviando.current) return
+    const acaba = (texto: string, itens?: string[]) => { setFicha(null); setArquivos([]); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto, itens, feito: true }]); setConversa((c) => `${c}\nFeito: ${texto}`.slice(-3500)) }
+    if (treino) { setTreino(false); acaba('Pronto, foi um treino e ninguém recebeu nada. No dia a dia é igual: você pede, confere e toca em Enviar.'); return }
+    enviando.current = true
+    void executar(async () => { try { if (fi.senha && !(await pedirSenha(fi.senha))) return; const r = await fi.fazer(v); acaba(r.diz, r.itens) } finally { enviando.current = false } })
   }
   function receber(j: ComandoMontado) {
     setR(j); setFormato((['monitoramento', 'obra'].includes(j.formato) ? j.formato : 'simples') as Formato); setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
@@ -310,18 +333,9 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   )
 
   if (passo === 'falar' && timi) {
-    const nomes = possiveis.filter((m) => (r?.pessoas ?? []).includes(m.id)).map((m) => m.nome).join(', ')
-    const fimTreino = () => { setTreino(false); setR(null); setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), { de: 'timi', texto: 'Pronto, foi um treino e ninguém recebeu nada. No dia a dia é igual: você pede, confere e toca em Enviar.' }]) }
-    const eReuniao = r?.formato === 'reuniao', eLembrete = r?.formato === 'lembrete'
-    const montado: Montado | undefined = !r ? undefined
-      : eReuniao ? { tipo: 'Reunião', titulo: r.titulo, linhas: [['Quando', quando(r.prazo)], ['Com', nomes], ['Onde', r.local]], botao: treino ? 'Terminar o treino' : 'Conferir e marcar', enviar: treino ? fimTreino : () => reuniao({ assunto: r.titulo, pauta: r.descricao, quando: r.prazo, local: r.local, link: r.link || '', participantes: r.pessoas }) }
-        : eLembrete ? { tipo: 'Lembrete', titulo: r.titulo, linhas: [['Para', 'você']], botao: treino ? 'Terminar o treino' : 'Conferir e salvar', enviar: treino ? fimTreino : () => lembrete({ titulo: r.titulo, descricao: r.descricao, prioridade: r.prioridade || 'normal', data: r.prazo || Date.now() }) }
-          : { tipo: formato === 'simples' ? nomeTipo : formato === 'obra' ? 'Obra' : 'Monitoramento', titulo, linhas: [['Para', escolhidos.map((m) => m.nome).join(', ')], ['Prazo', prazo ? quando(doCampo(prazo)) : ''], ['Urgência', nivel === 'normal' ? '' : NIVEIS.find((x) => x.n === nivel)?.nome ?? '']],
-            botao: treino ? 'Enviar (treino)' : ocupado ? 'Enviando…' : 'Enviar', enviar: treino ? fimTreino : mandar, mudar: () => setPasso('revisar'),
-            falta: !escolhidos.length ? r.duvida || 'Falta dizer para quem vai.' : !respFinal ? 'Falta escolher quem é o responsável.' : formato === 'obra' && !local.trim() ? 'Falta o local da obra.' : undefined }
-    return <ConversaTimi tipo={timi.eu.tipo} falas={falas} itens={timi.itens} abrirItem={(id) => timi.ir('#item/' + id)} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
-      montado={montado} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
-      recomecar={() => { setFalas([]); setConversa(''); setR(null); setArquivos([]); setTreino(false) }}
+    return <ConversaTimi tipo={timi.eu.tipo} falas={falas} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
+      ficha={ficha ?? undefined} confirmar={confirmar} desistir={() => { setFicha(null); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
+      recomecar={() => { setFalas([]); setConversa(''); setFicha(null); setArquivos([]); setTreino(false) }}
       explicar={(c) => setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), { de: 'eu', texto: `O que é ${c.nome.toLowerCase()}?` }, { de: 'timi', texto: `${c.frase} ${c.detalhes.join(' ')}\n\nPor exemplo: ${c.exemplo}` }])}
       extras={<>
         <label><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>

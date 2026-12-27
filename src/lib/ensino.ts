@@ -22,7 +22,7 @@ export const LICOES: Licao[] = [
   { id: 'prazo', nome: 'Mudar um prazo', texto: AJUDA.prazo, rota: 'item', alvo: /^Dar prazo$/, so: 'chefe', botao: 'prazo' },
   { id: 'concluir', nome: 'Concluir um trabalho', texto: AJUDA.concluir, rota: 'item', alvo: /^(Fechar como resolvido|Concluir o monitoramento)$/, so: 'equipe', botao: 'concluir' },
   { id: 'comentar', nome: 'Comentar', texto: AJUDA.comentar, rota: 'item', alvo: '.comentar' },
-  { id: 'lista', nome: 'Achar um comando antigo', texto: 'Em Demandas, toque em Ver a lista. Lá ficam os filtros e a busca.', rota: '#caixa/abertos', alvo: '.dem .fo-mais' },
+  { id: 'lista', nome: 'Achar um comando antigo', texto: 'Em Demandas, toque em Mais. Lá ficam a busca e a lista. Ou pergunte ao Timi.', rota: '#caixa/abertos', alvo: '.dem .fo-mais' },
   { id: 'quem', nome: 'Saber o que está com alguém', texto: 'Pergunte ao Timi: o que está com o Marcos? Ele mostra a lista.', rota: '#painel', alvo: '.dock .central' },
   { id: 'reuniao', nome: 'Marcar uma reunião', texto: AJUDA.reunioes, rota: '#reunioes', alvo: /Nova reunião$/, botao: 'reuniao' },
   { id: 'historico', nome: 'Ver o que já aconteceu', texto: 'O Histórico mostra cada passo, com o nome e a hora.', rota: 'item', alvo: /^Histórico/ },

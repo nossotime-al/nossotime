@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { registrarCobranca, type DadoCobrado } from '../lib/cobrancasDado'
 import { criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
-import { assinatura, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Item, type Membro, type Nivel } from '../lib/modelo'
+import { assinatura, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Item, type Membro, type Nivel, type Reuniao } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { NovoAberto } from './Abertos'
@@ -24,7 +24,7 @@ import { apagarModelo, guardarModelo, modeloDe, prazoDoModelo, useModelos, usouM
 const NOVA_META = 'nova'
 const lerValor = (t: string) => { const v = Number(t.replace(/\s|R\$/g, '').replace(/\./g, '').replace(',', '.')); return t.trim() && Number.isFinite(v) ? v : undefined }
 
-export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = [] }: { /** os cartões que a pessoa vê: o Timi consulta estes */ itens?: Item[]; eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
+export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = [], reunioes = [] }: { reunioes?: Reuniao[]; /** os cartões que a pessoa vê: o Timi consulta estes */ itens?: Item[]; eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
   const nucleo = ehNucleo(eu.tipo)
   const tipo: 'comando' | 'chamado' = nucleo ? 'comando' : 'chamado'
   const nomeTipo = nucleo ? 'Comando' : 'Tarefa'
@@ -102,7 +102,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
   const nomeDe = (id: string) => possiveis.find((p) => p.id === id)?.nome ?? ''
 
   /** Cria o comando/monitoramento (formulário manual e comando por voz usam o mesmo caminho). */
-  async function criarEnviar(e: EnvioComando) {
+  async function criarEnviar(e: EnvioComando, /** o Timi confirma na própria conversa, sem trocar de tela */ fica = false): Promise<string> {
     const marcados = possiveis.filter((m) => e.destinos.includes(m.id))
     const dados = {
       tipo, nivel: e.nivel, formato: e.formato, titulo: e.titulo, descricao: e.descricao || undefined, prazo: e.prazo, local: e.local || undefined,
@@ -130,16 +130,17 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     if (modeloAtivo && modo === 'manual') void usouModelo(eu.id, modeloAtivo).catch(() => undefined)
     // dono 21/12: veio do "Virar comando" da análise/reunião: marca a linha e mantém o "Voltar" no comando criado
     comandoCriado()
+    if (fica) return id
     // cobrança de um número (dono 23/12): enviou, volta para o número, que já mostra a cobrança feita
-    if (lerVolta() && (pre.dado || !id)) { voltar(ir); return }
-    if (projeto) { abrirCaminhoEm((id && noPlano !== NOVA_META && noPlano.split('|')[0]) || (noPlano === NOVA_META ? '' : SEM_OBJETIVO)); return } // já está na Central, no objetivo escolhido ou em "Sem objetivo"
-    if (!id) { ir('#painel'); return }
-    ir('#item/' + id)
+    if (lerVolta() && (pre.dado || !id)) { voltar(ir); return id }
+    if (projeto) { abrirCaminhoEm((id && noPlano !== NOVA_META && noPlano.split('|')[0]) || (noPlano === NOVA_META ? '' : SEM_OBJETIVO)); return id } // já está na Central, no objetivo escolhido ou em "Sem objetivo"
+    ir(id ? '#item/' + id : '#painel')
+    return id
   }
 
   // celular em Órbita: o microfone já é a primeira tela; "Escrever" abre o formulário de sempre
   if (modo === 'escolha' && !orbita) return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
-  if ((modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita ? { eu, itens, ir, cria: comIa } : undefined} escrever={orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={criarEnviar}
+  if ((modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita ? { eu, itens, reunioes, membros, online, secretarias, ir, cria: comIa, criar: (e) => criarEnviar(e, true) } : undefined} escrever={orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
     reuniao={(r) => { sessionStorage.setItem('pre_reuniao', JSON.stringify(r)); ir('#reunioes') }}
     lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual'); setSemTimi(true) }} />
 

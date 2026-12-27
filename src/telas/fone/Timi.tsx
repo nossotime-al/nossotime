@@ -4,7 +4,10 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icone } from '../../icones'
-import { type Item } from '../../lib/modelo'
+import { faltaNaFicha, type Campo, type Ficha } from '../../lib/acoesTimi'
+import { EscolherPessoas } from '../../ui'
+import { doCampo, quando, type Item, type Reuniao } from '../../lib/modelo'
+import { ORG } from '../../lib/firebase'
 import { conceitosDe, type Conceito } from '../../lib/primeiroUso'
 import { TELAS_TIMI, type Fala } from '../../lib/timi'
 import type { Tipo } from '../../lib/modelo'
@@ -19,14 +22,38 @@ import './timi.css'
 export const RostoTimi = () => <img className="tm-rosto" src={pronto} alt="" />
 
 const ICONE: Record<string, string> = { Comando: 'enviar', Tarefa: 'enviar', Monitoramento: 'grafico', Obra: 'obra', 'Reunião': 'reunioes', Lembrete: 'relogio' }
-export type Montado = { tipo: string; titulo: string; linhas: [string, string][]; botao: string; enviar: () => void; mudar?: () => void; falta?: string }
 
-export function ConversaTimi({ tipo, falas, itens, abrirItem, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, montado, treino, extras, miniaturas, avisos, recomecar, explicar }: {
-  tipo?: Tipo; falas: Fala[]; itens: Item[]; abrirItem: (id: string) => void; ir: (h: string) => void; formulario: () => void
+const comoFica = (c: Campo, v: string) => (c.tipo === 'data' ? (doCampo(v) ? quando(doCampo(v)) : '') : c.tipo === 'dia' ? v.split('-').reverse().join('/') : c.opcoes ? c.opcoes.find(([o]) => o === v)?.[1] ?? '' : c.pessoas ? c.pessoas.filter((p) => v.split(',').includes(p.id)).map((p) => p.nome).join(', ') : v)
+/** O formulário na conversa (dono 26/12 23h26: "fazer um formulário antes"): o Timi preenche, a pessoa toca na linha que quer mudar e só o botão faz. */
+function FichaTimi({ ficha, confirmar, desistir, ocupado, online, treino }: { ficha: Ficha; confirmar: (v: Record<string, string>) => void; desistir: () => void; ocupado: boolean; online: Set<string>; treino: boolean }) {
+  const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(ficha.campos.map((c) => [c.k, c.valor])))
+  const [aberto, setAberto] = useState(() => ficha.campos.find((c) => !c.opcional && !c.valor.trim())?.k ?? ''), [todos, setTodos] = useState(false)
+  const falta = faltaNaFicha(ficha, v), muda = (k: string, x: string) => setV((a) => ({ ...a, [k]: x })), marcadas = (v.pessoas ?? '').split(',').filter(Boolean)
+  return (
+    <div className="tm-montado"><small>{ficha.nome}</small><b>{ficha.titulo}</b>
+      {ficha.alvos && <p className="tm-alvos">{ficha.alvos.slice(0, todos ? undefined : 3).map((a, k) => <span key={k}>{a}</span>)}{!todos && ficha.alvos.length > 3 && <button type="button" onClick={() => setTodos(true)}>Ver mais {ficha.alvos.length - 3}</button>}</p>}
+      <div className="tm-ficha">{ficha.campos.filter((c) => !c.dasMarcadas || marcadas.length > 1).map((c) => {
+        const val = v[c.k] ?? '', opcoes: [string, string][] = c.dasMarcadas ? (c.pessoas ?? []).filter((p) => marcadas.includes(p.id)).map((p) => [p.id, p.nome]) : c.opcoes ?? []
+        return <div key={c.k} className={aberto === c.k ? 'on' : ''}>
+          <button type="button" aria-expanded={aberto === c.k} onClick={() => setAberto(aberto === c.k ? '' : c.k)}><span>{c.nome}</span><b className={c.tipo === 'longo' ? 'longo' : ''}>{comoFica(c, val) || (c.opcional ? 'Sem' : 'Falta')}</b></button>
+          {aberto === c.k && (c.tipo === 'longo' ? <textarea rows={3} value={val} maxLength={1500} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
+            : c.tipo === 'data' || c.tipo === 'dia' ? <input type={c.tipo === 'data' ? 'datetime-local' : 'date'} value={val} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
+              : c.tipo === 'escolha' ? <select value={val} aria-label={c.nome} onChange={(e) => { muda(c.k, e.target.value); setAberto('') }}>{opcoes.map(([o, n]) => <option key={o} value={o}>{n}</option>)}</select>
+                : c.tipo === 'pessoa' || c.tipo === 'pessoas' ? <EscolherPessoas membros={c.pessoas ?? []} escolhidos={val.split(',').filter(Boolean)} mudar={(l) => muda(c.k, l.join())} online={online} soUma={c.tipo === 'pessoa'} />
+                  : <input value={val} maxLength={140} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />)}
+        </div> })}</div>
+      {ficha.aviso && <p className="tm-falta">{ficha.aviso}</p>}
+      <span className="tm-vaiou"><button type="button" className="tm-ok" disabled={ocupado || Boolean(falta)} title={falta} onClick={() => confirmar(v)}>{treino ? `${ficha.botao} (treino)` : ocupado ? 'Um momento…' : ficha.botao}</button><button type="button" disabled={ocupado} onClick={desistir}>Não</button></span>
+    </div>
+  )
+}
+
+export function ConversaTimi({ tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, confirmar, desistir, online, treino, extras, miniaturas, avisos, recomecar, explicar }: {
+  tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
   texto: string; setTexto: (t: string) => void; mandar: () => void; pensa: boolean; grava: boolean; segundos: number; mic: ReactNode
-  montado?: Montado; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; recomecar: () => void; /** tocou em um da lista: a explicação já está no app, sai na hora */ explicar: (c: Conceito) => void
+  /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; recomecar: () => void; /** tocou em um da lista: a explicação já está no app, sai na hora */ explicar: (c: Conceito) => void
 }) {
-  const [mais, setMais] = useState(false), [sabe, setSabe] = useState(false)
+  const [mais, setMais] = useState(false), [sabe, setSabe] = useState(false), [todos, setTodos] = useState(-1)
   const fim = useRef<HTMLDivElement>(null), n = falas.length
   useEffect(() => { if (n) fim.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [n, pensa])
   const rosto = grava ? ouvindo : pensa ? pensando : pronto, ultima = n - 1
@@ -41,17 +68,19 @@ export function ConversaTimi({ tipo, falas, itens, abrirItem, ir, formulario, te
         <header className="tm-cab"><img src={rosto} alt="" /><h1>Timi</h1><button type="button" onClick={recomecar}>Nova conversa</button></header>
         <div className="tm-falas" role="log" aria-live="polite">
           {falas.map((f, k) => {
-            const achados = (f.itens ?? []).map((id) => itens.find((i) => i.id === id)).filter((i): i is Item => Boolean(i))
+            const achados = (f.itens ?? []).flatMap((id) => {
+              const i = itens.find((x) => x.id === id), r = i ? undefined : reunioes.find((x) => x.id === id)
+              if (i) { const t = tempoDoItem(i); return [{ id, titulo: i.titulo, lado: t.grande, cor: t.cor as string, abre: i.org && i.org !== ORG ? `#fora/${i.org}/${id}` : `#item/${id}` }] }
+              return r ? [{ id, titulo: r.assunto, lado: quando(r.quando).replace(/\/\d{4}, /, ' às ').replace(/\/\d{2}, /, ' às '), cor: 'azul', abre: `#reuniao/${id}` }] : []
+            }), vejo = todos === k ? achados : achados.slice(0, 4)
             return <div key={k} className={'tm-f ' + f.de}>
-              <p>{f.texto}</p>
-              {achados.length > 0 && <div className="tm-achados">{achados.length > 1 && <small>{achados.length} no total</small>}{achados.map((i) => { const t = tempoDoItem(i); return <button key={i.id} type="button" onClick={() => abrirItem(i.id)}><span>{i.titulo}</span><b className={'c-' + t.cor}>{t.grande}</b></button> })}</div>}
+              <p>{f.feito && <Icone n="ok" t={20} />}{f.texto}</p>
+              {achados.length > 0 && <div className="tm-achados">{vejo.map((a) => <button key={a.id} type="button" onClick={() => ir(a.abre)}><span>{a.titulo}</span><b className={'c-' + a.cor}>{a.lado}</b></button>)}{vejo.length < achados.length && <button type="button" onClick={() => setTodos(k)}><span>Ver mais {achados.length - vejo.length}</span></button>}</div>}
               {f.abrir && TELAS_TIMI[f.abrir] && <button type="button" className="tm-abrir" onClick={() => (f.abrir === 'formulario' ? formulario() : ir(TELAS_TIMI[f.abrir!][1]))}>{TELAS_TIMI[f.abrir][0]}</button>}
-              {f.montou && k === ultima && montado && <div className="tm-montado"><small>{montado.tipo}</small><b>{montado.titulo}</b><dl>{montado.linhas.filter(([, v]) => v).map(([a, v]) => <div key={a}><dt>{a}</dt><dd>{v}</dd></div>)}</dl>
-                {montado.falta && <p className="tm-falta">{montado.falta}</p>}
-                <span><button type="button" className="tm-ok" disabled={pensa} onClick={montado.falta && montado.mudar ? montado.mudar : montado.enviar}>{montado.falta && montado.mudar ? 'Completar' : montado.botao}</button>{montado.mudar && !montado.falta && <button type="button" onClick={montado.mudar}>Mudar</button>}</span></div>}
+              {f.montou && k === ultima && ficha && <FichaTimi ficha={ficha} confirmar={confirmar} desistir={desistir} ocupado={pensa} online={online} treino={treino} />}
             </div>
           })}
-          {pensa && <div className="tm-f timi tm-pensa" role="status" aria-label="O Timi está pensando"><i /><i /><i /></div>}
+          {pensa && !ficha && <div className="tm-f timi tm-pensa" role="status" aria-label="O Timi está pensando"><i /><i /><i /></div>}
         </div>
       </>}
       <div ref={fim} className="tm-fim" />
