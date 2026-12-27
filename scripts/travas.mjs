@@ -45,10 +45,39 @@ const semComentario = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:]
 const carregarFuncao = (f, falsos) => {
   if (!ler(f)) return null
   const m = { exports: {} }
-  const req = (n) => { if (n in falsos) return falsos[n]; throw new Error('não previsto: ' + n) }
+  // 27/12: o filtro de inglês das notificações entra de verdade em toda função carregada (não tem banco nem rede)
+  const req = (n) => { if (n in falsos) return falsos[n]; if (n === './sem-ingles') return carregarFuncao('functions/sem-ingles.js', {}); throw new Error('não previsto: ' + n) }
   try { new Function('module', 'exports', 'require', ler(f))(m, m.exports, req); return m.exports } catch { return null }
 }
 const tentar = (fn) => { try { return fn() } catch { return false } }
+
+// 27/12 (dono, com print do iPhone): "não quero nada em inglês em notificação nenhuma". Toda notificação do aparelho e toda
+// mensagem do WhatsApp passa pelo filtro functions/sem-ingles.js. O "from Nosso Time" embaixo do título é do próprio iOS.
+{
+  const fs = await import('node:fs')
+  const funcoes = fs.readdirSync(raiz + 'functions').filter((f) => f.endsWith('.js') && !/^testar-/.test(f))
+  const envios = funcoes.map((f) => [f, ler('functions/' + f)]).filter(([, t]) => /sendEachForMulticast\(/.test(t))
+  trava('Notificações sem inglês: todo envio ao aparelho passa pelo filtro (título e texto)', envios.length >= 6 && envios.every(([, t]) => (t.match(/sendEachForMulticast\(/g) || []).length === (t.match(/data: semInglesDados\(/g) || []).length))
+  const metas = funcoes.filter((f) => /graph\.facebook\.com\/v\d+\.\d+\/\$\{[A-Z_]+\}\/messages/.test(ler('functions/' + f))).sort().join()
+  trava('Notificações sem inglês: toda mensagem do WhatsApp passa pelo filtro (modelo da Meta igual)', metas === 'alertas.js,codigoWhats.js,dono-aviso.js,whatsapp.js'
+    && /text: semIngles\(String\(text\)\)/.test(ler('functions/alertas.js')) && /\[titulo, detalhes\]\.map\(\(text\) => \(\{ type: 'text', text: semIngles\(text\) \}\)\)/.test(ler('functions/dono-aviso.js'))
+    && /to: fone, \.\.\.semInglesWhats\(corpo\)/.test(ler('functions/whatsapp.js')) && /template: semInglesWhats\(\{ template \}\)\.template/.test(ler('functions/codigoWhats.js'))
+    && /name: process\.env\.WHATSAPP_MODELO_AVISO \|\| 'aviso_trabalho'/.test(ler('functions/dono-aviso.js')))
+  trava('Notificações sem inglês: o erro do vigia chega no celular em português simples, como no WhatsApp', /\n    const texto = `\$\{require\('\.\/dono-aviso'\)\.ondeErro\(x\.tela\)\}.*explicar\(x\.tipo, x\.msg\)\}\.`\n/.test(ler('functions/vigias.js')) && !/String\(x\.msg\)\.slice\(0, 140\)/.test(ler('functions/vigias.js')))
+  const si = carregarFuncao('functions/sem-ingles.js', {})
+  const ingles = ['TypeError: Cannot read properties of undefined (reading \'nome\')', 'Painel · SEMED: TypeError: Failed to fetch', 'Erro: Request failed with status code 503. O painel continua com os últimos dados bons.',
+    'Erro: timeout of 30000ms exceeded', 'socket hang up', 'x.map is not a function', 'Uncaught ReferenceError: foo is not defined', 'Loading chunk 42 failed.', 'FirebaseError: Missing or insufficient permissions.',
+    'HTTP 500 Internal Server Error', 'Something went wrong while loading the page', 'Failed to execute \'showNotification\' on \'ServiceWorkerRegistration\': No active registration', 'Script error.',
+    'ResizeObserver loop completed with undelivered notifications.', 'The operation was aborted.', 'Error: 7 PERMISSION_DENIED: Missing or insufficient permissions', 'Unexpected token < in JSON at position 0', 'connect ECONNREFUSED 127.0.0.1:443']
+  const pt = ['Teste do Nosso Time', 'Se você está vendo isto, os alertas funcionam.', 'Conexão com SEMED parou', '🤖 Erro no Time ADM', 'Obra paralisada: Escola do Time outra vez', 'Emenda PIX 0123/2026: dinheiro liberado. Quem indicou: Dep. Fulano',
+    'Aviso urgente: Reunião às 14h no Gabinete', 'R$ 1.234,56 pagos em 12/12', 'Mensagem de Ana: ok, vou ver', 'Suporte do Time ADM ligando por vídeo', '🛠️ Novo chamado']
+  const sobra = /\b(?:the|of|is|from|with|failed|error|cannot|undefined|null|request|network|timeout|permission|denied|unexpected|exceeded|aborted|server|internal|not|on|at|something|went|wrong|registration|execute|token|position|connect|socket|hang|chunk|loading|missing|insufficient|operation|loop|completed|script|function|defined)\b|[A-Z]{3,}_[A-Z]/i
+  trava('Notificações sem inglês: as mensagens técnicas em inglês saem em português, e o que já é português sai igual', Boolean(si) && ingles.every((t) => { const r = si.semIngles(t); if (sobra.test(r) || !r) console.log('   sobrou inglês:', JSON.stringify(t), '=>', JSON.stringify(r)); return r && !sobra.test(r) })
+    && pt.every((t) => si.semIngles(t) === t) && JSON.stringify(si.semInglesDados({ titulo: 'Erro', texto: 'Failed to fetch', url: './#painel', tag: 'x' })) === JSON.stringify({ titulo: 'Erro', texto: 'falhou a conexão com o servidor', url: './#painel', tag: 'x' })
+    && (() => { const w = si.semInglesWhats({ type: 'template', template: { name: 'aviso_trabalho', language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: [{ type: 'text', text: 'Erro no Time ADM' }, { type: 'text', text: 'tela: Failed to fetch' }] }] } }); return w.template.name === 'aviso_trabalho' && w.template.language.code === 'pt_BR' && w.template.components[0].parameters[1].text === 'tela: falhou a conexão com o servidor' })())
+  const locais = [...ler('src/telas/Ajustes.tsx').matchAll(/alertar\('([^']*)', '([^']*)'/g)].flatMap((m) => [m[1], m[2]])
+  trava('Notificações sem inglês: o alerta de teste do aparelho é todo em português', locais.length >= 2 && locais.every((t) => !si || !si.INGLES.test(t)) && locais.includes('Teste do Nosso Time'))
+}
 
 // 4) Cores escolhidas (#202): a camada de cores segue ligada; as 19 cores passam na conta de leitura; nenhuma cor fixa nova
 //    entra nos estilos sem acompanhar a cor escolhida.

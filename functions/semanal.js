@@ -9,6 +9,7 @@
  */
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
+const { semIngles, semInglesDados, semInglesWhats } = require('./sem-ingles')
 const { tokensDe } = require('./aparelhos')
 
 const db = () => admin.database()
@@ -34,7 +35,7 @@ async function enviarPush(uid, msg) {
   if (!lista.length) return 0
   const r = await admin.messaging().sendEachForMulticast({
     tokens: lista.map(([, t]) => t.token),
-    data: { titulo: msg.titulo, texto: msg.texto, url: './#relatorio-semanal', urgente: '', tag: 'semanal' },
+    data: semInglesDados({ titulo: msg.titulo, texto: msg.texto, url: './#relatorio-semanal', urgente: '', tag: 'semanal' }),
     webpush: { headers: { Urgency: 'normal', TTL: '172800' } },
   })
   return r.successCount
