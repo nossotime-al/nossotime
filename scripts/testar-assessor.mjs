@@ -43,6 +43,9 @@ const aviso = (titulo, frase, mais = {}) => ({ id: 'n1', titulo, texto: 'Ana', f
 diz('chegou cobrança', fala({ rota: 'chat', avisos: [aviso('Cobrança: X', 'Ana cobrou X')] }), /Olhe isto\. Ana cobrou X\./, 'ruim')
 diz('chegou coisa boa', fala({ rota: 'chat', avisos: [aviso('Resolvido: X', 'Ana concluiu X', { tipo: 'concluido' })] }), /Notícia boa\. Ana concluiu X\./, 'bom')
 confere('aviso do comando que já está aberto: não repete', fala({ rota: 'item', arg: 'q', itens: [], avisos: [aviso('Cobrança: X', 'Ana cobrou X', { item: 'q' })] }) === null)
+diz('mensagem nova no Chat, sem o texto', fala({ rota: 'painel', mensagens: [{ outro: 'm', nome: 'Marcos Reis', em: AGORA, ultimo: 'segredo' }] }), /^(?!.*segredo).*Mensagem nova no Chat\. De Marcos\./)
+diz('duas conversas sem ler', fala({ rota: 'painel', mensagens: [{ outro: 'm', nome: 'Marcos Reis', em: AGORA }, { outro: 'l', nome: 'Lia Costa', em: AGORA - 1 }] }), /Duas conversas sem ler\. De Marcos e Lia\./)
+confere('já no Chat: calado', fala({ rota: 'chat', mensagens: [{ outro: 'm', nome: 'Marcos Reis', em: AGORA }] }) === null)
 
 console.log(falhas.length ? falhas.map((x) => 'FALHOU ' + x).join('\n') : 'Timi puxa a conversa: todas as situações certas.')
 if (falhas.length) process.exit(1)

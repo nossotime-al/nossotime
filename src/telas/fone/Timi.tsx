@@ -66,7 +66,7 @@ const Quadro = ({ q }: { q: QuadroTimi }) => <div className="tm-quadro">
   {q.linhas.length > 0 && <ul>{q.linhas.map((l, k) => <li key={k}><span>{l.nome}</span><b className={'c-' + l.tom}>{l.valor}</b>{l.detalhe && <small>{l.detalhe}</small>}</li>)}</ul>}
   {q.rodape && <small>{q.rodape}</small>}
 </div>
-export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas, gestao }: { /** chefes e gabinetes */ gestao?: boolean;
+export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas, gestao, chat }: { /** tela grande: a porta do Chat, com quantas mensagens estão sem ler; no celular ela fica na barra */ chat?: number; /** chefes e gabinetes */ gestao?: boolean;
   /** perguntou o que ele sabe fazer */ explica: number; escrito: MutableRefObject<Record<string, string>>; tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
   texto: string; setTexto: (t: string) => void; mandar: () => void; pensa: boolean; grava: boolean; segundos: number; mic: ReactNode
   /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; /** botões de um aviso que chegou */ respostas: (f: Fala) => { nome: string; acao: AcaoTimi }[]; responder: (a: AcaoTimi) => void; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; /** ainda buscando o histórico */ abrindo: boolean; /** há falas mais antigas */ antigas?: () => void;
@@ -95,7 +95,8 @@ export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, i
         {sobre && !grava ? <div className="tm-sobre"><h1>{sobre.nome}</h1><p>{sobre.frase} {sobre.detalhes.join(' ')}</p><p className="ex">Por exemplo: {sobre.exemplo}</p></div> : lendo ? <><h1>O que eu <em>sei fazer.</em></h1>{oQueSei}</> : <>
         <h1>{grava ? <>Estou <em>ouvindo.</em></> : treino ? <>Vamos <em>treinar.</em></> : <>Fale. <em>O Timi resolve.</em></>}</h1>
         {treino ? <p>Ninguém recebe nada. Toque em enviar.</p> : <button type="button" className="tm-sei" onClick={() => setSabe(true)}>O que eu sei fazer</button>}
-        {n > 0 && !treino && <button type="button" className="tm-sei" onClick={() => setCasa(false)}>Ver a conversa</button>}</>}
+        {n > 0 && !treino && <button type="button" className="tm-sei" onClick={() => setCasa(false)}>Ver a conversa</button>}
+        {chat !== undefined && !treino && <button type="button" className="tm-sei" onClick={() => ir('#chat')}>{chat ? `Chat, ${chat} sem ler` : 'Chat com a equipe'}</button>}</>}
       </section> : <>
         <header className="tm-cab"><RostoVivo gesto={gesto} /><h1>Timi</h1>{esperam.length > 0 && <button type="button" onClick={() => irAo(esperam[0].id)}>{esperam.length} sem resposta</button>}</header>
         <div ref={lista} className="tm-falas" role="log" aria-live="polite">
@@ -121,7 +122,7 @@ export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, i
       <div ref={fim} className="tm-fim" />
       <div className="tm-barra">
         {avisos}{miniaturas}
-        {mais && <div className="tm-extras" onClick={() => setMais(false)}>{extras}<button type="button" onClick={formulario}><Icone n="lapis" />Formulário</button>{!noInicio && !ficha && !treino && <button type="button" onClick={() => { setCasa(true); setSobre(null); setSabe(true) }}><Icone n="livro" />O que eu sei</button>}</div>}
+        {mais && <div className="tm-extras" onClick={() => setMais(false)}>{extras}<button type="button" onClick={formulario}><Icone n="lapis" />Formulário</button>{chat !== undefined && <button type="button" onClick={() => ir('#chat')}><Icone n="chat" />Chat</button>}{!noInicio && !ficha && !treino && <button type="button" onClick={() => { setCasa(true); setSobre(null); setSabe(true) }}><Icone n="livro" />O que eu sei</button>}</div>}
         <form className={'tm-campo' + (grava ? ' on' : '')} onSubmit={(e) => { e.preventDefault(); setMais(false); mandar() }}>
           <button type="button" className="tm-mais" aria-label="Foto, arquivo ou formulário" aria-expanded={mais} onClick={() => setMais(!mais)}><Icone n={mais ? 'fechar' : 'mais'} t={22} /></button>
           {grava ? <span className="tm-gravando" role="status">Ouvindo {segundos}s. Toque para enviar</span> : <textarea className="tm-escreve" rows={Math.min(4, Math.max(1, Math.ceil(texto.length / 26)))} value={texto} maxLength={3000} placeholder="Escreva ou fale" aria-label="Escreva ao Timi" onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); mandar() } }} />}

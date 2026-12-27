@@ -84,7 +84,7 @@ export function ConfigEmOrbita({ nome, cargo, opcoes, sair, grande = false }: { 
   const p = sala ? opcoes.map((_, k) => ({ x: k === opcoes.length - 1 && k % 2 === 0 ? 0 : k % 2 ? 128 : -128, y: -A / 2 + 100 + Math.floor(k / 2) * 134 })) : volta
   return <>
     <nav className="cfg-orbita" data-grande={grande || undefined} style={{ aspectRatio: `${L} / ${A}` }} aria-label="Configurações">
-      <svg viewBox={`0 0 ${L} ${A}`} aria-hidden="true"><ellipse cx={L / 2} cy={A / 2 - 22} rx={rx} ry={ry} /></svg>
+      <svg viewBox={`0 0 ${L} ${A}`} preserveAspectRatio={grande ? 'none' : undefined} aria-hidden="true"><ellipse vectorEffect={grande ? 'non-scaling-stroke' : undefined} cx={L / 2} cy={A / 2 - 22} rx={rx} ry={ry} /></svg>
       <div className="cfg-centro"><i><img src={timi} alt="" /></i><b>{nome}</b><small>{cargo}</small></div>
       {opcoes.map((o, k) => (
         <div key={o.id} className="cfg-no" style={{ left: `${50 + (p[k].x / L) * 100}%`, top: `${((A / 2 - 22 + p[k].y) / A) * 100}%` }}>

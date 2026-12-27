@@ -1,18 +1,20 @@
 /* O Timi ensinando depois do primeiro uso (dono 26/12 22h53, "1 e 2 juntos"): a lição do dia no Painel e a explicação na primeira vez em cada botão. */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { acharDaLicao, aprendeuLicao, botaoNovo, desligarEnsino, ligarEnsino, licaoDeHoje, nomeDoBotao, rotaDaLicao, useEnsino, viuBotao, type Licao } from '../../lib/ensino'
 import type { Item, Membro } from '../../lib/modelo'
 import rosto from '../../assets/timi/rosto-pronto.webp'
 import './ensino.css'
+import '../janelas-grandes.css'
 
 const PEDIR = 'nt-licao'
+export const verLicao = (l: Licao) => dispatchEvent(new CustomEvent(PEDIR, { detail: l }))
 /** No Painel: uma linha só, com o Timi. Some quando a pessoa aprende ou diz que já sabe. */
 export function LicaoDoDia({ eu }: { eu: Membro }) {
   const hoje = licaoDeHoje(eu.tipo, useEnsino())
   if (!hoje) return null
   return <section className="en-dia" aria-label="Lição de hoje"><img src={rosto} alt="" /><div><small>Lição de hoje</small><b>{hoje.licao.nome}</b></div>
-    <button type="button" className="en-ver" onClick={() => dispatchEvent(new CustomEvent(PEDIR, { detail: hoje.licao }))}>Ver</button><button type="button" className="en-sei" onClick={() => aprendeuLicao(hoje.licao.id)}>Já sei</button></section>
+    <button type="button" className="en-ver" onClick={() => verLicao(hoje.licao)}>Ver</button><button type="button" className="en-sei" onClick={() => aprendeuLicao(hoje.licao.id)}>Já sei</button></section>
 }
 
 type Aula = { nome: string; texto: string; achar: () => HTMLElement | null; ok: (el: HTMLElement | null) => void; sair: () => void; sobre: string }
@@ -25,7 +27,7 @@ export function EnsinoDoTimi({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir:
     const toque = (e: MouseEvent) => {
       const b = (e.target as Element | null)?.closest?.('button')
       // o robô de testes toca em tudo: para ele os botões respondem direto. As janelas do Timi e o formulário aberto também
-      if (!b || b.disabled || navigator.webdriver || passa.current === b || b.closest('.en, .pu, .pv, .painel, .ci-veu, .cb-veu') || (e.target as Element).closest('.aj-b')) return
+      if (!b || b.disabled || navigator.webdriver || passa.current === b || b.closest('.en, .pu, .pv, .painel, .ci-veu, .cb-veu, .fx-veu, .pp-veu, .as-fala, .timi-lado, .es-veu') || (e.target as Element).closest('.aj-b')) return
       const novo = botaoNovo(nomeDoBotao(b))
       if (!novo) return
       e.preventDefault(); e.stopImmediatePropagation()
@@ -66,7 +68,7 @@ function Explica({ aula }: { aula: Aula }) {
   const cabe = onde && (acima ? onde.top > 240 : innerHeight - onde.bottom > 240)
   return <div className="en" role="dialog" aria-modal="true" aria-label={aula.nome}>
     <i className="en-luz" style={onde ? { left: onde.left - m, top: onde.top - m, width: onde.width + 2 * m, height: onde.height + 2 * m, borderRadius: Math.min(onde.width, onde.height) > 200 ? '50%' : 34 } : { left: '50%', top: -30, width: 0, height: 0 }} />
-    <div className="en-cx" style={!onde ? { top: '30vh' } : !cabe ? { bottom: 24 } : acima ? { bottom: innerHeight - onde.top + 18 } : { top: onde.bottom + 18 }}>
+    <div className="en-cx" style={{ '--en-meio': onde ? `${onde.left + onde.width / 2}px` : '50vw', ...(!onde ? { top: '30vh' } : !cabe ? { bottom: 24 } : acima ? { bottom: innerHeight - onde.top + 18 } : { top: onde.bottom + 18 }) } as unknown as CSSProperties}>
       <header><img src={rosto} alt="" /><div><small>{aula.sobre}</small><h2>{aula.nome}</h2></div></header>
       <p>{aula.texto}</p>
       <footer><button ref={ok} type="button" className="en-ok" onClick={() => aula.ok(aula.achar())}>Entendi</button><button type="button" onClick={aula.sair}>Agora não</button></footer>

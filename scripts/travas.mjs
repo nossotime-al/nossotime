@@ -1877,7 +1877,7 @@ await import('../src/chamada/trava.mjs')
 {
   const app = ler('src/App.tsx'), css = ler('src/estilo.css')
   const dock = (app.match(/<nav className=\{'dock'[\s\S]*?<\/nav>/) ?? [''])[0]
-  trava('Gabinete do Governador/Prefeito com Demandas e Secretarias na barra', /\{aba\('caixa', 'demandas', 'Demandas', cartoesNovos\)\}/.test(dock)
+  trava('Gabinete do Governador/Prefeito com Demandas e Secretarias na barra', /\{!soEstaTela && aba\('caixa', 'demandas', 'Demandas', cartoesNovos\)\}/.test(dock)
     && !/\? aba\('prefeitura', 'secretarias', 'Secretarias'\) : aba\('caixa'/.test(dock) && /modoPrefeitura && aba\('prefeitura', 'secretarias', 'Secretarias'\)/.test(dock)
     && /\.dock\.seis a:not\(\.central\)/.test(css))
 }
@@ -2816,7 +2816,10 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   // dono 24/12 11h10, com foto: "ele fica na cor que tá a tela, pode tirar esse arco íris"
   trava('Blocos: o botão de mudar a cor fica na cor do bloco, sem arco-íris', /button\.pal-arruma > i \{[^}]*background:none/.test(ler('src/telas/inicio/palco.css')) && !/conic-gradient/.test(ler('src/telas/inicio/palco.css') + ler('src/cartoes.css')))
   trava('Estilos novos: toda tela na tela cheia; as barras ficam só no Cockpit', /const emCena = estilo !== 'cockpit' && !telaDeCelular\(\)/.test(app) && /\{!dadoNaTelaToda && !emCena && <header className="topo">/.test(app) && /\{!dadoNaTelaToda && !emCena && <nav className=\{'dock'/.test(app) && /const cheiaDeVerdade = [^\n]*\|\| emCena/.test(app))
-  trava('Estilos novos: a linha do alto leva a todas as telas, com Voltar, Timi, Layout, avisos, Atualizar e menu', ['tc-voltar', '#painel', 'telas.map', '<BotaoTimi', 'BotaoLayoutPaginas', '{sino}', 'BotaoAtualizar', 'onClick={menu}'].every((k) => tc.includes(k)))
+  trava('Estilos novos: o alto tem Voltar, Timi, Layout, avisos, Atualizar e menu', ['tc-voltar', '#painel', '<BotaoTimi', 'BotaoLayoutPaginas', '{sino}', 'BotaoAtualizar', 'onClick={menu}'].every((k) => tc.includes(k)))
+  trava('Tela grande, fora do painel: só a própria tela, sem a linha Painel, Demandas, Secretarias, Reuniões e Chat, e com o Voltar (dono 27/12 10h58 a 11h03)', /const soEstaTela = !\['painel', 'painel2'\]\.includes\(rota\) && !noCelularAgora/.test(app) && !/<nav|Demandas'|#caixa|#chat/.test(tc) && (app.match(/\{!soEstaTela && [^\n]*aba\('(?:painel|caixa|prefeitura|reunioes|chat)'/g) ?? []).length === 5 && /soEstaTela && <a href="#painel" className="dock-voltar"/.test(app))
+  trava('Chat continua à mão na tela grande: porta na conversa com o Timi, e ele avisa a mensagem nova sem mostrar o texto', /ir\('#chat'\)/.test(ler('src/telas/fone/Timi.tsx')) && /doLado=\{fechar\} chat=\{chatsNovos\}/.test(app) && /mensagens=\{chatsSemLer\}/.test(app) && !/\.ultimo/.test(ler('src/lib/assessorTimi.ts')))
+  trava('Menu da tela grande: sem Demandas, Reuniões e Chat, que o Timi abre quando a pessoa pede', !/<a href="#(?:caixa|reunioes|chat)" className="menu-item"/.test(app) && /'abre o chat', \{ formato: 'resposta', abrir: 'chat' \}/.test(ler('scripts/testar-agente.mjs')))
   trava('Celular: nenhum layout nem estilo novo entra, nem com o aparelho deitado', (lay.match(/return telaDeCelular\(\) \? '(?:cartoes|pagina|padrao)' : l/g) ?? []).length === 5 && /L\.telaDeCelular\(\) \? 'cockpit'/.test(es) && /if \(telaDeCelular\(\)\) return null/.test(ini) && /@media \(min-width:700px\) \{/.test(nit) && !/barrasNoInicio|comBarras/.test(app + ini + mesa))
   // dono 24/12 10h52: "entrou mais 2, quero que replique em todas as outras páginas... coloque 8, crie mais 2"
   const oito = ler('src/estilos-oito.css')
@@ -3121,6 +3124,8 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   trava('Primeiro uso: os botões da visita continuam marcados em todas as barras', ['criar', 'menu', 'sino', 'layout', 'atualizar'].every(marcado) && /className="ini-seq"/.test(ler('src/telas/inicio/Barra.tsx')) && /, \.ini-seq'/.test(pu) && /caixa: 'demandas'/.test(app)
     && todas.slice(4).every((t) => !/#novo/.test(t) || /data-visita="criar"/.test(t)))
   trava('Primeiro uso: dá para pular, sair com Esc e rever no menu, e fica guardado na conta', />Pular</.test(tela) && /Já conheço, entrar direto/.test(tela) && /'Escape'/.test(tela) && /reverPrimeiroUso\(\)/.test(app) && /Conhecer o app/.test(app) && /'conheceu_app'/.test(pu))
+  { const jg = ler('src/telas/janelas-grandes.css'), as = ler('src/telas/Assessor.tsx'), en = ler('src/lib/ensino.ts')
+    trava('Tela grande: primeiro uso, lição do dia e janelas de aviso com o Timi, como no celular', /\{!espelho && !eu\.visita && <><PrimeiroUso/.test(app) && /<EnsinoDoTimi eu=/.test(app) && /licaoDeHoje\(eu\.tipo, ensino, Date\.now\(\), true\)/.test(as) && /verLicao\(licao\)/.test(as) && /aprendeuLicao\(licao\.id\)/.test(as) && /em: 'grande'/.test(en) && ['.ci-jan', '.cb-jan', '.fx-jan', '.pp-folha', '.en-cx', '.jan-timi'].every((c) => jg.includes(c)) && /import '\.\.\/janelas-grandes\.css'/.test(ler('src/telas/fone/Ensino.tsx'))) }
 }
 
 // Dono 26/12 22h31 a 22h45: nenhuma tela do celular no modelo anterior, marca forte em todas, "?" em cada opção, janela nunca transparente,
@@ -3132,10 +3137,10 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   // cada regra solta destes arquivos só existe dentro do celular, ou dentro da conversa com o Timi na tela grande (dono 27/12)
   const topo = css.flatMap((t) => { let n = 0; const l = []; for (const p of t.split(/(?<=[{}])/)) { if (p.includes('{')) { const sel = p.replaceAll('{', '').trim(); if (n === 0 || (n === 1 && l.at(-1)?.startsWith('@media'))) l.push(sel); n++ } else if (p.includes('}')) n-- } return l })
   trava('Celular completo: nada do celular chega na tela grande', topo.length >= 3 && topo.every((x) => x.startsWith('@') || x === 'to' || x.split(/,(?![^(]*\))/).every((y) => /^html:root\[data-fone=orbita\]|^html \.timi-lado|^(html\[data-tema-banco=claro\] )?\.marca-nt\b/.test(y.trim())))
-    && /noCelularAgora && !espelho && !eu\.visita && <><PrimeiroUso/.test(app))
+)
   trava('Celular completo: deitado continua celular, com a mesma tela de em pé', /if \(telaDeCelular\(\)\) return 'celular'/.test(ler('src/lib/bloqueio.ts')) && /pointer: coarse/.test(ler('src/lib/layoutInicio.ts')))
   const janelas = [['Ciencia', 'ci-jan'], ['Cobranca', 'cb-jan'], ['AvisosFixados', 'fx-jan'], ['PerguntaProjeto', 'pp-folha']]
-  trava('Celular completo: janela de aviso com fundo cheio, a marca e o Timi, nunca transparente', janelas.every(([f, c]) => ler(`src/telas/${f}.tsx`).replace('<AltoDaJanela gesto="preocupado" />', '<AltoDaJanela />').includes(`className="${c}">{orbita && <AltoDaJanela />}`))
+  trava('Celular completo: janela de aviso com fundo cheio, a marca e o Timi, nunca transparente', janelas.every(([f, c]) => ler(`src/telas/${f}.tsx`).replace('<AltoDaJanela gesto="preocupado" />', '<AltoDaJanela />').includes(`className="${c}"><AltoDaJanela />`))
     && /:is\(\.ci-veu, \.cb-veu, \.fx-veu, \.pp-veu\) \{[^}]*background:var\(--fo-3\)/.test(css[0]) && /:is\(\.ci-jan, \.cb-jan, \.fx-jan, \.pp-folha\) \{[^}]*background:radial-gradient\([^;}]*var\(--fo-3\)/.test(css[0]))
   trava('Celular completo: a marca Nosso Time no alto também das telas sem a barra de cima', ['MinhasCobrancas', 'Sala', 'Complementos', 'DadosTela', 'PenteFino'].every((f) => ler(`src/telas/${f}.tsx`).includes('<MarcaNoAlto />')) && /marca-fone/.test(app))
   trava('Celular completo: Configurações em volta do Timi, com todas as opções e o "?" de cada uma', /GRUPOS\.flatMap/.test(aj) && /<ConfigEmOrbita/.test(aj) && /<Ajuda texto=\{o\.ajuda\} \/>/.test(comp) && /Sair do Nosso Time/.test(comp))

@@ -19,7 +19,7 @@ import { get, onValue, ref } from 'firebase/database'
 import { auth, db, INST, lerVisita, no, noInst, ORG, sairDaVisita, usarOrgao } from './lib/firebase'
 import { FaixaVisita } from './telas/Visita'
 import { escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
-import { escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
+import { type Conversa, escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
 import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
@@ -202,10 +202,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [menuAberto, setMenuAberto] = useState(false)
   const [suporteAberto, setSuporteAberto] = useState(false)
   const [bloqueioAberto, setBloqueioAberto] = useState(false)
-  const [chatsNovos, setChatsNovos] = useState(0)
+  const [chatsSemLer, setChatsSemLer] = useState<Conversa[]>([]), chatsNovos = chatsSemLer.length
   const estilo = useEstilo()
   useEffect(() => { void registrarMeuEmail(eu.id, auth.currentUser?.email) }, [eu.id])
-  useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
+  useEffect(() => escutarConversas(eu.id, (c) => setChatsSemLer(c.filter((x) => !x.lida))), [eu.id])
   // dono 13/12: chamadas de voz e vídeo (suporte e chat) tocam em qualquer tela do app
   useEffect(() => ligarChamadas(eu), [eu.id])
   // Prefeito e Vice veem tudo do Gabinete do Prefeito; o Secretário, tudo da secretaria dele
@@ -445,6 +445,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <i><Icone n={icone} /></i>{nome}{extra > 0 && <b className="contador">{extra}</b>}
     </a>
   )
+  // dono 27/12 10h58 a 11h03: na tela grande, fora do painel fica só a própria tela; Painel, Demandas, Secretarias, Reuniões e Chat saem dali (nos layouts em tela cheia não há essa linha em lugar nenhum)
+  const soEstaTela = !['painel', 'painel2'].includes(rota) && !noCelularAgora
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
   // dono 15/12: proteção contra prints em todas as telas (menos o dono)
   const protecao = <ProtecaoTela dono={Boolean(eu.dono)} nome={eu.nome} orgao={ORG} />
@@ -467,8 +469,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {!espelho && <JanelaCobranca eu={eu} itens={itens} ir={ir} />}
       {!espelho && <JanelaPergunta eu={eu} itens={itens} ir={ir} />}
       <CinemaVistoria />
-      {/* dono 26/12: no primeiro uso o Timi explica cada coisa e cada botão; dá para rever em Menu > Conhecer o app. Só no celular: a tela grande não muda sem perguntar (22h45) */}
-      {noCelularAgora && !espelho && !eu.visita && <><PrimeiroUso eu={eu} ir={ir} sozinho={!eu.dono} /><EnsinoDoTimi eu={eu} itens={itens} ir={ir} /></>}
+      {/* dono 26/12: no primeiro uso o Timi explica cada coisa e cada botão; dá para rever em Menu > Conhecer o app. Em todos os aparelhos (dono 27/12 9h57) */}
+      {!espelho && !eu.visita && <><PrimeiroUso eu={eu} ir={ir} sozinho={!eu.dono} /><EnsinoDoTimi eu={eu} itens={itens} ir={ir} /></>}
       {bloqueioAberto && <BloqueioTela fechar={() => setBloqueioAberto(false)} />}
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <CamadaChamada />
@@ -476,8 +478,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {dadoNaTelaToda && !inicioNaTelaToda && (centralNaTelaToda
         ? <button className="btn dado-saida" onClick={() => ir(veioDe.current.startsWith('#painel/central') ? '#painel' : veioDe.current)}><Icone n="voltar" t={18} />Voltar</button>
         : <button className="btn dado-saida" onClick={sairDoDado}><Icone n="fechar" t={18} />Sair</button>)}
-      {emCena && !dadoNaTelaToda && <TopoCheio rota={rota} hash={hash} ir={ir} layout={layoutPaginas} sino={<SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />} menu={() => setMenuAberto(true)}
-        telas={[['caixa', 'Demandas', cartoesNovos], ...(modoPrefeitura || minhaSec ? [['prefeitura', modoPrefeitura ? 'Secretarias' : un.nome, 0] as [string, string, number]] : []), ['reunioes', 'Reuniões', reunioesPend], ['chat', 'Chat', chatsNovos]]} />}
+      {emCena && !dadoNaTelaToda && <TopoCheio hash={hash} ir={ir} layout={layoutPaginas} sino={<SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />} menu={() => setMenuAberto(true)} />}
       {!dadoNaTelaToda && !emCena && <header className="topo">
         {noCelularAgora ? <a href="#painel" className="marca-topo marca-fone" title="Início" aria-label="Nosso Time, voltar ao início"><Marca /><small>{logo && <img src={logo} alt="" onError={() => setLogo('')} />}<span>{nomeOrg}</span>{!cidadeNaOrg && marca && <span className="so-deitado">· {marca}</span>}</small></a> : <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
@@ -504,14 +505,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               <button type="button" className="menu-fechar" aria-label="Fechar menu" onClick={() => setMenuAberto(false)}><Icone n="fechar" t={18} /></button>
               <p className="menu-quem"><span className="menu-av" aria-hidden="true"><FotoOu uid={eu.id}>{(eu.nome || '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || <Icone n="pessoa" t={18} />}</FotoOu></span><span><b>{eu.nome}</b><small>{assinatura(eu)}</small></span></p>
               {!noCelular && <EscolherEstilo depois={() => setMenuAberto(false)} />}
-              {emCena && <>
-                <a href="#caixa" className="menu-item"><Icone n="demandas" t={20} />Demandas{cartoesNovos > 0 && <span className="menu-conta">{cartoesNovos}</span>}</a>
-                <a href="#reunioes" className="menu-item"><Icone n="reunioes" t={20} />Reuniões{reunioesPend > 0 && <span className="menu-conta">{reunioesPend}</span>}</a>
-                <a href="#chat" className="menu-item"><Icone n="chat" t={20} />Chat{chatsNovos > 0 && <span className="menu-conta">{chatsNovos}</span>}</a>
-              </>}
+              {/* dono 27/12 11h01: Demandas, Reuniões e Chat saem do menu; estão no painel e o Timi abre as três */}
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
-              {noCelular && !espelho && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app</button>}
+              {!espelho && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app</button>}
               <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}><Icone n="suporte" t={20} />Suporte</button>
               {!eu.dono && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte</button>}
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
@@ -537,7 +534,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           </div>
         )})()}
       {/* dono 27/12: o Timi puxa a conversa em qualquer tela e, na tela grande, fica no lugar do Criar */}
-      <Assessor eu={eu} itens={itens} reunioes={reunioes} rota={rota} arg={arg} ir={ir} celular={noCelularAgora} calado={espelho} conversa={(fechar) => <NovoItem doLado={fechar} gestao={gestaoTimi} avisos={notificacoes} itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />} />
+      <Assessor eu={eu} itens={itens} reunioes={reunioes} rota={rota} arg={arg} ir={ir} celular={noCelularAgora} calado={espelho} mensagens={chatsSemLer} conversa={(fechar) => <NovoItem doLado={fechar} chat={chatsNovos} gestao={gestaoTimi} avisos={notificacoes} itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />} />
       <AvisoVersao />
       {(!dadoNaTelaToda || inicioNaTelaToda) && <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />}
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
@@ -547,13 +544,14 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           não tem Secretarias em perfil nenhum; as secretarias seguem no menu (☰). Tablet e computador ficam como estão. */}
       {!dadoNaTelaToda && !emCena && <nav className={'dock' + (ehGabinetePrefeito(eu.tipo) && modoPrefeitura && !noCelularAgora ? ' seis' : '')}>
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
-        {aba('painel', 'painel', 'Painel')}
+        {soEstaTela && <a href="#painel" className="dock-voltar" onClick={(e) => { if (history.length > 1) { e.preventDefault(); history.back() } }}><i><Icone n="voltar" /></i>Voltar</a>}
+        {!soEstaTela && aba('painel', 'painel', 'Painel')}
         {/* pacotão item 3 (dono 21/12): o gabinete do Governador/Prefeito tem Demandas e Secretarias, um não tira o outro */}
-        {aba('caixa', 'demandas', 'Demandas', cartoesNovos)}
-        {ehGabinetePrefeito(eu.tipo) && !noCelularAgora && modoPrefeitura && aba('prefeitura', 'secretarias', 'Secretarias')}
+        {!soEstaTela && aba('caixa', 'demandas', 'Demandas', cartoesNovos)}
+        {!soEstaTela && ehGabinetePrefeito(eu.tipo) && !noCelularAgora && modoPrefeitura && aba('prefeitura', 'secretarias', 'Secretarias')}
         {noCelularAgora ? <a href="#novo" className={'central com-timi' + (novosParaMim ? ' pisca-central' : '')} data-visita="criar" aria-label="Timi, seu assessor">{avisosNovos > 0 && <b className="contador-central" title="Avisos novos">{avisosNovos > 9 ? '9+' : avisosNovos}</b>}<i><RostoTimi avisos={notificacoes.filter((n) => !n.lido)} /></i><span>Timi</span></a> : <BotaoTimi classe="central central-timi" />}
-        {aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
-        {aba('chat', 'chat', 'Chat', chatsNovos)}
+        {!soEstaTela && aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
+        {!soEstaTela && aba('chat', 'chat', 'Chat', chatsNovos)}
         <div id="lateral-slot" className="lateral-slot so-lateral" data-lateral-slot />
         <span className="dock-base so-lateral">
           {(veTudo || gabinete) && <a href="#sala"><i><Icone n="sala" /></i>Sala de Comando</a>}
