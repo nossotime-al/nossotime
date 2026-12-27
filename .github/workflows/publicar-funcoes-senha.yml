@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [functions/anexo.js, functions/testar-anexo.js, functions/apagar.js, functions/senha.js, functions/pente-fino*.js, functions/espelho.js, functions/conexoes.js, functions/conexoes-paginas.js, functions/paginas-dados.json, functions/publicar-acoes.sh, .github/workflows/publicar-funcoes-senha.yml]
+    paths: [functions/anexo.js, functions/testar-anexo.js, functions/robo-anexo-rodar.js, functions/apagar.js, functions/senha.js, functions/pente-fino*.js, functions/espelho.js, functions/conexoes.js, functions/conexoes-paginas.js, functions/paginas-dados.json, functions/publicar-acoes.sh, .github/workflows/publicar-funcoes-senha.yml]
 permissions:
   contents: read
 concurrency:
@@ -46,3 +46,11 @@ jobs:
       # dono 27/12: a função que entrega anexo só para quem pode ver (functions/anexo.js)
       - name: Publicar a função do anexo
         run: bash functions/publicar-acoes.sh anexo
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: functions
+      # dono 27/12: depois de publicar, o robô tenta abrir anexo de outro cliente no servidor de verdade e tem que ser barrado
+      - name: Robô do anexo
+        run: node robo-anexo-rodar.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
