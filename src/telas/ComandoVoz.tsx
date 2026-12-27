@@ -28,6 +28,7 @@ import { TEMAS } from '../lib/banco'
 import { fichaDaAcao, fichaDeCriar, podeFazer, esperaResposta, respostasDoAviso, textoDasConfiguracoes, type ComQuemAge, type Ficha } from '../lib/acoesTimi'
 import { useMeuPainel } from '../lib/meuPainel'
 import { ConversaTimi } from './fone/Timi'
+import { ClipeDuasEscolhas } from './EscolhaAnexo'
 import { pedirSenha } from './PedirSenha'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
 import { NIVEIS, doCampo, ehChefe, quando, nomeTipo as nomeDoTipo, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
@@ -460,7 +461,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
       ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDe(f.aviso) : [])} responder={responderAviso} apagar={apagarFala} confirmar={confirmar} desistir={() => { setFicha(null); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
       extras={<>
         <label><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
-        <label><Icone n="clipe" />Arquivo<input type="file" hidden multiple accept="image/*,application/pdf" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label></>}
+        <ClipeDuasEscolhas rotulo="Arquivo" anexar={anexar} /></>}
       mic={<button ref={micRef} type="button" className={'tm-mic' + (gravando ? ' on' : '')} disabled={ocupado} aria-label={gravando ? 'Parar e enviar ao Timi' : 'Falar com o Timi'}
         onPointerDown={(e) => { if (e.button === 0) apertou() }} onPointerUp={soltou} onPointerCancel={soltou} onContextMenu={(e) => e.preventDefault()}
         onClick={(e) => { if (e.detail === 0) { if (gravando) parar(); else void comecar() } }}><Icone n="mic" t={22} /></button>} />
@@ -493,7 +494,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
         <p className="cv-dica">{gravando ? `Gravando ${segundos}s · solte ou toque para parar` : escrever ? 'Toque para começar, ou segure enquanto fala' : 'Segure enquanto fala'}</p>
         <div className="cv-acoes">
           {escrever && <button type="button" className="cv-acao" onClick={escrever}><Icone n="lapis" />Escrever</button>}
-          <label className="cv-acao"><Icone n="clipe" />Anexar<input type="file" hidden multiple accept="image/*,application/pdf" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
+          <ClipeDuasEscolhas className="cv-acao" rotulo="Anexar" anexar={anexar} />
           <label className="cv-acao"><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
           <button type="button" className="cv-acao pronto" disabled={ocupado || gravando} onClick={pronto}><Icone n="ia" />{ocupado ? (pdfsLidos(arquivos).length ? 'O Nosso Time está lendo o ofício…' : 'O Nosso Time está montando…') : 'Pronto'}</button>
         </div>
