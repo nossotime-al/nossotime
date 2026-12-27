@@ -778,9 +778,10 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 //     As opções ficam com os nomes originais: Comando, Criar Monitoramento, Criar Monitoramento de Obras, Lembrete.
 {
   const app = semComentario(ler('src/App.tsx')), novo = semComentario(ler('src/telas/NovoItem.tsx'))
-  const central = (app.match(/<a href="#novo" className=\{'central'[\s\S]*?<\/a>/) ?? [''])[0]
-  // dono 26/12: no celular o botão é o Timi; no computador continua "Criar"
-  trava('Botão central: Timi no celular e "Criar" na tela grande, para todos (não volta para Comando/Tarefa)', /aria-label=\{noCelularAgora \? 'Timi, seu assessor' : 'Criar'\}/.test(central) && /<span>\{noCelularAgora \? 'Timi' : 'Criar'\}<\/span>/.test(central) && /noCelularAgora \? <RostoTimi avisos=\{notificacoes/.test(central)
+  const central = (app.match(/<a href="#novo" className=\{'central[\s\S]*?<\/a>/) ?? [''])[0]
+  // dono 26/12: no celular o botão é o Timi. Dono 27/12 9h57: na tela grande também ("não vai ter mais aquele botão criar em tela grande")
+  trava('Botão central: o Timi, no celular e na tela grande, para todos (não volta para Criar/Comando/Tarefa)', /noCelularAgora \? <a href="#novo"/.test(app) && /aria-label="Timi, seu assessor"/.test(central) && /<span>Timi<\/span>/.test(central) && /<RostoTimi avisos=\{notificacoes/.test(central)
+    && /: <BotaoTimi classe="central/.test(app) && ['Inicio', 'InicioEmCena', 'TopoCheio', 'Palco'].every((f) => { const t = semComentario(ler(`src/telas/inicio/${f}.tsx`)); return /<BotaoTimi classe=/.test(t) && !/>\s*Criar\s*</.test(t) })
     && !/nucleo \? 'Comando' : 'Tarefa'|Novo Comando|Nova Tarefa/.test(central))
   // dono 21/12 (item 9, "sim"): a obra deixou de ser um botão à parte; é a opção "É uma obra" dentro do Monitoramento
   trava('Opções do Criar com os nomes originais (Criar Monitoramento, Lembrete; obra é opção dentro do Monitoramento)',
@@ -2815,7 +2816,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   // dono 24/12 11h10, com foto: "ele fica na cor que tá a tela, pode tirar esse arco íris"
   trava('Blocos: o botão de mudar a cor fica na cor do bloco, sem arco-íris', /button\.pal-arruma > i \{[^}]*background:none/.test(ler('src/telas/inicio/palco.css')) && !/conic-gradient/.test(ler('src/telas/inicio/palco.css') + ler('src/cartoes.css')))
   trava('Estilos novos: toda tela na tela cheia; as barras ficam só no Cockpit', /const emCena = estilo !== 'cockpit' && !telaDeCelular\(\)/.test(app) && /\{!dadoNaTelaToda && !emCena && <header className="topo">/.test(app) && /\{!dadoNaTelaToda && !emCena && <nav className=\{'dock'/.test(app) && /const cheiaDeVerdade = [^\n]*\|\| emCena/.test(app))
-  trava('Estilos novos: a linha do alto leva a todas as telas, com Voltar, Criar, Layout, avisos, Atualizar e menu', ['tc-voltar', '#painel', 'telas.map', '#novo', 'BotaoLayoutPaginas', '{sino}', 'BotaoAtualizar', 'onClick={menu}'].every((k) => tc.includes(k)))
+  trava('Estilos novos: a linha do alto leva a todas as telas, com Voltar, Timi, Layout, avisos, Atualizar e menu', ['tc-voltar', '#painel', 'telas.map', '<BotaoTimi', 'BotaoLayoutPaginas', '{sino}', 'BotaoAtualizar', 'onClick={menu}'].every((k) => tc.includes(k)))
   trava('Celular: nenhum layout nem estilo novo entra, nem com o aparelho deitado', (lay.match(/return telaDeCelular\(\) \? '(?:cartoes|pagina|padrao)' : l/g) ?? []).length === 5 && /L\.telaDeCelular\(\) \? 'cockpit'/.test(es) && /if \(telaDeCelular\(\)\) return null/.test(ini) && /@media \(min-width:700px\) \{/.test(nit) && !/barrasNoInicio|comBarras/.test(app + ini + mesa))
   // dono 24/12 10h52: "entrou mais 2, quero que replique em todas as outras páginas... coloque 8, crie mais 2"
   const oito = ler('src/estilos-oito.css')
@@ -3113,12 +3114,12 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
 // Dá para pular e rever; o texto de cada botão é o do "?"; todo botão da visita continua marcado nas telas.
 {
   const pu = semComentario(ler('src/lib/primeiroUso.ts')), tela = semComentario(ler('src/telas/PrimeiroUso.tsx')), app = semComentario(ler('src/App.tsx'))
-  const todas = ['src/App.tsx', 'src/telas/Notificacoes.tsx', 'src/telas/Atualizar.tsx', 'src/telas/inicio/Barra.tsx', 'src/telas/inicio/TopoCheio.tsx', 'src/telas/inicio/Inicio.tsx', 'src/telas/inicio/InicioEmCena.tsx'].map(ler)
+  const todas = ['src/telas/Assessor.tsx', 'src/App.tsx', 'src/telas/Notificacoes.tsx', 'src/telas/Atualizar.tsx', 'src/telas/inicio/Barra.tsx', 'src/telas/inicio/TopoCheio.tsx', 'src/telas/inicio/Inicio.tsx', 'src/telas/inicio/InicioEmCena.tsx'].map(ler)
   const marcado = (a) => todas.some((t) => t.includes(`data-visita="${a}"`))
   trava('Primeiro uso: explica comando, monitoramento, obra, reunião e lembrete, e depois cada botão', ['Comando', 'Monitoramento', 'Obra', 'Reunião', 'Lembrete', 'Tarefa'].every((n) => pu.includes(`nome: '${n}'`))
     && /AJUDA\.demandas/.test(pu) && /AJUDA\.timi/.test(pu) && /'Agora, os botões'/.test(tela) && /<PrimeiroUso eu=\{eu\} ir=\{ir\} sozinho=\{!eu\.dono\} \/>/.test(app))
   trava('Primeiro uso: os botões da visita continuam marcados em todas as barras', ['criar', 'menu', 'sino', 'layout', 'atualizar'].every(marcado) && /className="ini-seq"/.test(ler('src/telas/inicio/Barra.tsx')) && /, \.ini-seq'/.test(pu) && /caixa: 'demandas'/.test(app)
-    && todas.slice(3).every((t) => !/#novo/.test(t) || /data-visita="criar"/.test(t)))
+    && todas.slice(4).every((t) => !/#novo/.test(t) || /data-visita="criar"/.test(t)))
   trava('Primeiro uso: dá para pular, sair com Esc e rever no menu, e fica guardado na conta', />Pular</.test(tela) && /Já conheço, entrar direto/.test(tela) && /'Escape'/.test(tela) && /reverPrimeiroUso\(\)/.test(app) && /Conhecer o app/.test(app) && /'conheceu_app'/.test(pu))
 }
 
@@ -3128,9 +3129,9 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   const limpo = (f) => ler(f).replace(/\/\*[\s\S]*?\*\//g, '')
   const css = ['completa.css', 'resto.css', 'sala-do-timi.css', 'timi.css', 'ensino.css'].map((f) => limpo('src/telas/fone/' + f)), tudo = css.join('\n'), comp = semComentario(ler('src/telas/fone/Completa.tsx'))
   const app = semComentario(ler('src/App.tsx')), aj = semComentario(ler('src/telas/Ajustes.tsx')), ef = semComentario(ler('src/lib/estiloFone.ts'))
-  // cada regra solta destes arquivos só existe dentro do celular
+  // cada regra solta destes arquivos só existe dentro do celular, ou dentro da conversa com o Timi na tela grande (dono 27/12)
   const topo = css.flatMap((t) => { let n = 0; const l = []; for (const p of t.split(/(?<=[{}])/)) { if (p.includes('{')) { const sel = p.replaceAll('{', '').trim(); if (n === 0 || (n === 1 && l.at(-1)?.startsWith('@media'))) l.push(sel); n++ } else if (p.includes('}')) n-- } return l })
-  trava('Celular completo: nada do celular chega na tela grande', topo.length >= 3 && topo.every((x) => x.startsWith('@') || x === 'to' || x.split(/,(?![^(]*\))/).every((y) => /^html:root\[data-fone=orbita\]|^(html\[data-tema-banco=claro\] )?\.marca-nt\b/.test(y.trim())))
+  trava('Celular completo: nada do celular chega na tela grande', topo.length >= 3 && topo.every((x) => x.startsWith('@') || x === 'to' || x.split(/,(?![^(]*\))/).every((y) => /^html:root\[data-fone=orbita\]|^html \.timi-lado|^(html\[data-tema-banco=claro\] )?\.marca-nt\b/.test(y.trim())))
     && /noCelularAgora && !espelho && !eu\.visita && <><PrimeiroUso/.test(app))
   trava('Celular completo: deitado continua celular, com a mesma tela de em pé', /if \(telaDeCelular\(\)\) return 'celular'/.test(ler('src/lib/bloqueio.ts')) && /pointer: coarse/.test(ler('src/lib/layoutInicio.ts')))
   const janelas = [['Ciencia', 'ci-jan'], ['Cobranca', 'cb-jan'], ['AvisosFixados', 'fx-jan'], ['PerguntaProjeto', 'pp-folha']]
@@ -3164,6 +3165,11 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   // dono 26/12 23h39: "alguém me marcou... lá na conversa também você pode responder"
   trava('Timi avisa: conta na conversa quem marcou, cobrou ou convidou, e a resposta sai dali', /timi\.avisos\.filter\(\(n\) =>[^\n]*\(!n\.lido \|\|/.test(cv) && /<NovoItem avisos=\{notificacoes\}/.test(ler('src/App.tsx')) && ['ciencia', 'comentar', 'responder_cobranca', 'aceitar_apoio', 'aprovar_prazo', 'reuniao_aceitar', 'reuniao_recusar'].every((a) => at.slice(at.indexOf('function respostasDoAviso')).includes(`'${a}'`)) && /avisosNovos > 0/.test(ler('src/App.tsx')))
   trava('Timi sabe: contas feitas pelo app, só as reuniões da pessoa e nunca o texto das conversas', /fatos: resumoDaVida\(v, agora\)/.test(tl) && /const minhas = minhasReunioes\(v\.reunioes, uid\)/.test(tl) && !/ultima_msg|c\.texto_ultima|\.previa/.test(tl) && /responda AQUI, na conversa/.test(srv))
+  // dono 27/12 9h57 e 10h07: o Timi puxa a conversa; "1 e 3 juntos"
+  { const { execFileSync } = await import('node:child_process'), as = semComentario(ler('src/telas/Assessor.tsx')); let ok = true, saiu = ''
+    try { saiu = execFileSync(process.execPath, ['scripts/testar-assessor.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { ok = false; saiu = String(e.stdout || e.message) }
+    trava('Timi puxa a conversa: ao abrir, no atraso, na reunião, no convite e no aviso que chega, e calado no resto', ok, saiu)
+    trava('Timi na tela grande: grande no meio ao abrir, no lugar do Criar depois, sem passar na frente de janela e calado no espelho', /fala\?\.abertura\) && !celular/.test(as) && /if \(temJanela\(\)\)/.test(as) && /if \(calado \|\|/.test(as) && /calado=\{espelho\}/.test(ler('src/App.tsx')) && /<NovoItem doLado=\{fechar\}/.test(ler('src/App.tsx'))) }
   trava('Timi: nada sai sem a pessoa tocar em Enviar, treino não manda nada, Servidor(a) cria pelo formulário', /if \(treino\) \{ setTreino\(false\); acaba\([^\n]*; return \}\s*enviando\.current = true/.test(cv) && /comTimi = orbita && !comIa/.test(ler('src/telas/NovoItem.tsx'))
     && /if \(timi && \(!cria \|\| j\.formato === 'resposta'\)\) return/.test(ler('functions/comandoVoz.js')) && /Perguntar ao Timi/.test(ler('src/telas/Ajuda.tsx')))
   // dono 27/12 0h17: gasto conforme a conta da Meta, e o teste pago só roda à mão
@@ -3183,7 +3189,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   {
     const { testarGestao } = await import('./testar-gestao-timi.mjs'), t = testarGestao(), gt = ler('src/telas/gestaoTimi.ts'), da = ler('src/lib/agente/dados.ts'), pf = ler('src/telas/PenteFino.tsx')
     trava(`Timi responde aos chefes e gabinetes sobre dados públicos, metas e pente-fino (${t.total} perguntas)`, t.falhas.length === 0 && t.total >= 60, t.falhas.join(' | ').slice(0, 600))
-    trava('Timi: dados, metas e pente-fino lidos na hora da pergunta, só para quem vê Dados públicos e só da pasta do secretário', /gestao=\{veDados \? \{ area: areaDados/.test(ler('src/App.tsx')) && /leituras: leiturasDe\(quadros, area\)/.test(gt) && /fontes: fontesDados\(area\)/.test(gt) && /filter\(\(i\) => daPasta\(i, area\)\)/.test(gt) && !/localStorage|sessionStorage|fetch\(/.test(gt + da) && /timi!\.gestao &&[^\n]*await responderGestao/.test(cv))
+    trava('Timi: dados, metas e pente-fino lidos na hora da pergunta, só para quem vê Dados públicos e só da pasta do secretário', /const gestaoTimi = veDados \? \{ area: areaDados/.test(ler('src/App.tsx')) && (ler('src/App.tsx').match(/gestao=\{gestaoTimi\}/g) ?? []).length === 2 && /leituras: leiturasDe\(quadros, area\)/.test(gt) && /fontes: fontesDados\(area\)/.test(gt) && /filter\(\(i\) => daPasta\(i, area\)\)/.test(gt) && !/localStorage|sessionStorage|fetch\(/.test(gt + da) && /timi!\.gestao &&[^\n]*await responderGestao/.test(cv))
     trava('Timi: o pente-fino só abre com a senha, a resposta não vai para o histórico nem para a IA, não se copia e some em 12 minutos', /const ok = await pedirSenha\('O Timi vai abrir o Pente-fino/.test(pf) && /const d = await abrirPenteComSenha/.test(gt) && /reservado: true, \.\.\.responderPente/.test(gt) && /!f\.treino && !f\.reservado\)/.test(ler('src/lib/conversaTimi.ts')) && /g\.assunto === 'pente' \? 'sobre o pente-fino'/.test(cv) && /!f\.reservado && <Copiar/.test(ler('src/telas/fone/Timi.tsx'))
       && /agora - \(f\.em \?\? 0\) >= PRAZO_PENTE/.test(tl) && /quadro: undefined/.test(tl) && /setInterval\(confere, 5e3\)/.test(cv) && /fecharReservadas\(lerConversa/.test(cv))
   }

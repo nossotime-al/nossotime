@@ -117,7 +117,9 @@ export function telaDoTimi(abrir?: string): [string, string] | null {
 const PERGUNTA = 'timi_pergunta', TREINO = 'timi_treino'
 const levar = (k: string) => { try { const v = sessionStorage.getItem(k) ?? ''; sessionStorage.removeItem(k); return v } catch { return '' } }
 const por = (k: string, v: string) => { try { sessionStorage.setItem(k, v) } catch { /* sem armazenamento: abre a conversa vazia */ } }
-export const perguntarAoTimi = (texto: string) => { por(PERGUNTA, texto); location.hash = '#novo' }
+/** Na tela grande a conversa abre do lado, sem trocar de tela. */
+export const guardarPergunta = (texto: string) => por(PERGUNTA, texto)
+export const perguntarAoTimi = (texto: string) => { guardarPergunta(texto); location.hash = '#novo' }
 export const treinarComTimi = () => { por(TREINO, '1'); location.hash = '#novo' }
 export const chegouPergunta = () => levar(PERGUNTA)
 export const chegouTreino = () => levar(TREINO) === '1'

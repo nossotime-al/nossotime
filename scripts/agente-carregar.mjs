@@ -16,4 +16,5 @@ export const { entender, ajustarFicha, naoEntendi, sobreQuem, voltaAoAssunto } =
 export const modelo = await import(new URL('../src/lib/modelo.ts', import.meta.url))
 export const acoes = await import(new URL('../src/lib/acoesTimi.ts', import.meta.url))
 export const gestao = await import(new URL('../src/lib/agente/dados.ts', import.meta.url))
+export const assessor = await import(new URL('../src/lib/assessorTimi.ts', import.meta.url))
 h.deregister()
