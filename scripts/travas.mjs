@@ -3262,6 +3262,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     if (!ok) console.log('  ', vista, W, n, tela, JSON.stringify(l.map((x) => [x.x, x.y, x.w, x.h].map(Math.round))))
     return ok
   })))))
+  trava('Sala de vídeo: quem saiu ou ficou esquecido não conta como "na sala"', Boolean(v) && v.naSalaAgora({ na_sala: { a: { x: { nome: 'A', em: T - 5 } }, saiu: { x: { nome: 'B', em: 0 } }, dois: { x: { nome: 'C', em: 0 }, y: { nome: 'C', em: T } }, velho: { x: { nome: 'D', em: T - 13 * 36e5 } } } }, T).map((p) => p.id).join() === 'a,dois')
   const tv = ler('src/telas/SalaVideo.tsx'), jt = ler('src/video/jitsi.ts')
   trava('Sala de vídeo: um modelo por layout na tela grande, um só no celular, e o papel de parede é o logo do Nosso Time', /posesSala\(vista/.test(tv) && /t\.celular \? <NoCelular/.test(tv) && /className="vc-parede"><Marca/.test(tv) && !/jitsi/i.test(tv))
   trava('Sala de vídeo: sair, fechar a página ou trocar de tela desliga a câmera e o microfone', /'pagehide'/.test(tv) && /removeEventListener\('pagehide', f\); limpar\(\)/.test(tv) && /await soltar\(\); await conf\?\.leave/.test(jt) && /if \(!vivo\(\)\) \{ await soltar\(\)/.test(jt))

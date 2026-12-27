@@ -3,13 +3,13 @@
  * O passe vem da função passeVideo, que confere no servidor quem pode entrar. A biblioteca só é baixada quando alguém entra numa sala.
  */
 import { getAuth } from 'firebase/auth'
+import { aparelho } from './aparelho'
 import { chegouRecado, lerSala, mudar, mudarPessoa, tirarPessoa, type Ligacao, type Pedido } from './motor'
 
 const URL_PASSE = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/passeVideo', LIB = 'https://8x8.vc/libs/lib-jitsi-meet.min.js'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Trilha = { getType: () => 'audio' | 'video'; getVideoType: () => string; isLocal: () => boolean; isMuted: () => boolean; getParticipantId: () => string; getOriginalStream: () => MediaStream; mute: () => Promise<void>; unmute: () => Promise<void>; dispose: () => Promise<void>; on: (e: string, f: () => void) => void }
 
-const aparelho = () => { const novo = crypto.randomUUID(); try { const a = localStorage.getItem('nt-video-aparelho'); if (a) return a; localStorage.setItem('nt-video-aparelho', novo) } catch { /* sem armazenamento: vale só agora */ } return novo }
 async function pedirPasse(p: Pedido): Promise<{ passe: string; conta: string; sala: string }> {
   const u = getAuth().currentUser
   if (!u) throw new Error('Entre de novo no app.')
@@ -22,7 +22,7 @@ async function pedirPasse(p: Pedido): Promise<{ passe: string; conta: string; sa
 let baixando: Promise<any> | null = null
 const biblioteca = () => (baixando ??= new Promise<any>((ok, falha) => {
   const s = document.createElement('script'); s.src = LIB; s.async = true
-  s.onload = () => ok((window as any).JitsiMeetJS); s.onerror = () => { baixando = null; s.remove(); falha(new Error('Não deu para abrir a sala. Confira a internet e tente de novo.')) }
+  s.onload = () => ok((window as any).JitsiMeetJS); s.onerror = () => { baixando = null; falha(new Error('Não deu para abrir a sala. Confira a internet e tente de novo.')) }
   document.head.append(s)
 }))
 const cancelou = () => Object.assign(new Error('cancelou'), { name: 'cancelou' })
