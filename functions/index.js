@@ -7,6 +7,7 @@
  */
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
+const { semIngles, semInglesDados, semInglesWhats } = require('./sem-ingles')
 const { tokensDe } = require('./aparelhos')
 const { textoNivel } = require('./niveis')
 admin.initializeApp({ databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
@@ -56,7 +57,7 @@ functions.cloudEvent('avisoPush', async (ev) => {
   const texto = String(aviso.texto || '')
   const r = await admin.messaging().sendEachForMulticast({
     tokens: lista.map(([, t]) => t.token),
-    data: { titulo: String(aviso.titulo), texto, url, urgente: aviso.urgente ? '1' : '', tag: String(aviso.titulo) + texto },
+    data: semInglesDados({ titulo: String(aviso.titulo), texto, url, urgente: aviso.urgente ? '1' : '', tag: String(aviso.titulo) + texto }),
     webpush: { headers: { Urgency: 'high', TTL: '86400' } },
   })
   // aparelho que desinstalou ou tirou a permissão: apaga o registro
@@ -84,7 +85,7 @@ async function enviarOp(uids, msg) {
     if (!lista.length) continue
     const r = await admin.messaging().sendEachForMulticast({
       tokens: lista.map(([, t]) => t.token),
-      data: { titulo: msg.titulo, texto: msg.texto || '', url: msg.url || './', urgente: msg.urgente ? '1' : '', tag: msg.tag || msg.titulo },
+      data: semInglesDados({ titulo: msg.titulo, texto: msg.texto || '', url: msg.url || './', urgente: msg.urgente ? '1' : '', tag: msg.tag || msg.titulo }),
       webpush: { headers: { Urgency: 'high', TTL: '86400' } },
     })
     await Promise.all(r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test((x.error && x.error.code) || ''))
@@ -178,7 +179,7 @@ functions.cloudEvent('fixadoPush', async (ev) => {
     if (!lista.length) continue
     const r = await admin.messaging().sendEachForMulticast({
       tokens: lista.map(([, t]) => t.token),
-      data: { titulo: (a.urgente ? 'Aviso urgente: ' : 'Aviso: ') + String(a.titulo), texto: String(a.texto || ''), url: './', urgente: a.urgente ? '1' : '', tag: 'fixado-' + p[5] },
+      data: semInglesDados({ titulo: (a.urgente ? 'Aviso urgente: ' : 'Aviso: ') + String(a.titulo), texto: String(a.texto || ''), url: './', urgente: a.urgente ? '1' : '', tag: 'fixado-' + p[5] }),
       webpush: { headers: { Urgency: 'high', TTL: '86400' } },
     })
     await Promise.all(r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test((x.error && x.error.code) || ''))

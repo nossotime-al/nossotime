@@ -4250,6 +4250,20 @@ teste('pente-fino: sinais de coisa errada (dono 23/12): atraso descontado, repet
   ok(s.length === 1 && s[0].rep.length === 1 && s[0].rep[0][2] === 2 && s[0].fim10 === 6 * M, 'mesma ordem de pagamento duas vezes não conta; abaixo de R$ 50 mil também não; 10 últimos dias somados')
   const rep = roda({ '2025-12': { linhas: s } })
   ok(['Mesmo valor pago mais de uma vez no dia', 'Correria de fim de ano', 'Uma empresa domina o órgão'].every((n) => nomes(rep, /DOBRO/).includes(n)) && [...rep.empresas.values()][0].flags.some((f) => f.nivel === 'grave'), 'repetido + fim de ano + domina = grave')
+  // dono 27/12 ("Fazer os dois"): de 1º a 15 de janeiro entra na corrida, e vale o dezembro mais novo dizendo que se repetiu
+  const j = pt.somarPagos([L('9', '2026-01-10', 3 * M, 'JANEIRO LTDA'), L('10', '2026-01-20', M, 'JANEIRO LTDA')])
+  ok(j[0].jan15 === 3 * M && !j[0].fim10, 'pago de 1º a 15 de janeiro somado; depois do dia 15 não')
+  const fc = (dez, hoje = agora) => sn.sinaisDosPagamentos(Object.assign(monta(serie('VIRADA LTDA', [M / 2, 0, 0, 0, 0, M / 4, M / 4, M / 4, M / 4, M / 4, M / 4, M / 4, M])), dez), { antes: {}, agora: hoje, chaveCredor: pt.chaveCredor })
+  const comFim = (m, f) => ({ [m]: { linhas: [{ credor: 'VIRADA LTDA', ug: UG, valor: f, n: 1, ...(m.endsWith('-12') ? { fim10: f } : { jan15: f }) }] } })
+  const so2025 = fc({ ...comFim('2025-12', 2 * M), ...comFim('2026-01', 2 * M) })
+  const f25 = [...so2025.empresas.values()].find((c) => /VIRADA/.test(c.credor)).flags.find((f) => f.tipo === 'fim_de_ano')
+  ok(f25 && /já em janeiro/.test(f25.texto) && /22 de dezembro e 15 de janeiro/.test(f25.texto), 'gasto de dezembro pago em janeiro entra na corrida e o texto diz isso')
+  const sozinhoJan = fc({ ...comFim('2026-01', 1.2 * M) }), grande = fc({ '2025-12': { linhas: [{ credor: 'VIRADA LTDA', ug: UG, valor: 10 * M, n: 1 }] }, ...comFim('2026-01', 1.2 * M) })
+  const fj = (r) => (([...r.empresas.values()].find((c) => /VIRADA/.test(c.credor)) || { flags: [] }).flags.find((f) => f.tipo === 'fim_de_ano'))
+  ok(fj(sozinhoJan) && /junho de 2025 a 15 de janeiro de 2026/.test(fj(sozinhoJan).texto) && !fj(grande), 'o pago em janeiro conta para o dezembro de antes, com a mesma régua: com o semestre grande não vira corrida')
+  const doisAnos = fc({ ...comFim('2025-12', 2 * M), '2026-12': { linhas: [{ credor: 'VIRADA LTDA', ug: UG, valor: 3 * M, n: 1, fim10: 3 * M }] } }, Date.parse('2027-01-05T12:00:00Z'))
+  const caso = [...doisAnos.empresas.values()].find((c) => /VIRADA/.test(c.credor)), f26 = caso.flags.find((f) => f.tipo === 'fim_de_ano')
+  ok(f26 && /junho de 2026/.test(f26.texto) && /já tinha acontecido em dezembro de 2025/.test(f26.texto) && caso.mes === '2026-12', 'em janeiro vale o dezembro mais novo, e diz que já tinha corrido no ano anterior')
   // datas do contrato
   const lugar = { tipo: 'municipio', nome: 'Maceió', uf: 'AL', codigo: '2704302' }
   const K = (cod, credor, ini, fim, valor, orgao = UG) => ({ cod, numero: String(cod), ano: 2026, credor, objeto: 'SERVICOS', ini, fim, assinado: ini, valor, orgao, fiscal: 'FULANO DE TAL' })
@@ -4351,6 +4365,13 @@ teste('pente-fino: entrada do computador do dono com itens por dia, estado e lis
   ok(c.portal_pagos['2026-03'].linhas[0].credor === 'X LTDA' && c.portal_pagos['2026-03'].linhas[0].ug === 'SECRETARIA DE ESTADO DA SAUDE' && c.portal_pagos['2026-03'].linhas[0].n === 4 && c.portal_pagos['2026-03'].linhas[0].max === 600 && c.portal_pagos['2026-03'].linhas[0].quase === 0, 'pagamentos do mês no formato da rodada, com o maior dia e os dias perto do limite')
   ok(c.portal_tipos['2026-03'].linhas.length === 2 && c.portal_tipos['2026-03'].linhas.find((l) => l[2] === 'GENEROS ALIMENTICIOS')[3] === 1500.5, 'tipos de despesa do mês somados dos itens (o filtro de antes continua)')
   ok(c.portal_itens_indice['2026-03'].completo === true && c.portal_itens_indice['2026-03'].em > 0, 'índice pequeno do mês para o "estado"')
+  // dono 27/12: o robô novo manda o 7º campo (22 a 31/12 ou 1º a 15/01); o robô antigo, com 6, continua aceito
+  ok((await ent({ acao: 'itens', mes: '2025-12', completo: true, itens, pagos: [['SECRETARIA DE ESTADO DA SAUDE', 'X LTDA', 1200.5, 4, 600, 0, 900]] })).status === 200 && dados.pentefino_cache[e.INST].portal_pagos['2025-12'].linhas[0].fim10 === 900, 'dezembro guarda o que saiu de 22 a 31')
+  ok((await ent({ acao: 'itens', mes: '2026-01', completo: true, itens, pagos: [['SECRETARIA DE ESTADO DA SAUDE', 'X LTDA', 1200.5, 4, 600, 0, 700]] })).status === 200 && dados.pentefino_cache[e.INST].portal_pagos['2026-01'].linhas[0].jan15 === 700, 'janeiro guarda o que saiu de 1º a 15')
+  ok((await ent({ acao: 'itens', mes: '2026-04', completo: true, itens, pagos: [['SECRETARIA DE ESTADO DA SAUDE', 'X LTDA', 1200.5, 4, 600, 0, 700]] })).status === 200 && !('fim10' in dados.pentefino_cache[e.INST].portal_pagos['2026-04'].linhas[0]) && !('jan15' in dados.pentefino_cache[e.INST].portal_pagos['2026-04'].linhas[0]), 'outros meses não guardam corrida')
+  const robo = require('fs').readFileSync(__dirname + '/../robo-computador/robo-portal-al.ps1', 'utf8')
+  ok(/\$corrida = \(\(\$dia\.Month -eq 12\) -and \(\$dia\.Day -ge 22\)\) -or \(\(\$dia\.Month -eq 1\) -and \(\$dia\.Day -le 15\)\)/.test(robo) && /\[math\]::Round\(\$p\[4\], 2\)\) \}\)/.test(robo), 'o robô do computador manda o que saiu de 22/12 a 15/01 (sem isso o Estado nunca tem corrida de fim de ano)')
+  for (const m of ['2025-12', '2026-01', '2026-04']) for (const k of ['portal_itens', 'portal_pagos', 'portal_tipos', 'portal_itens_indice']) delete dados.pentefino_cache[e.INST][k][m]
   for (const [b, msg] of [
     [{ acao: 'itens', mes: '2026-03', itens, pagos }, 'sem "completo"'],
     [{ acao: 'itens', mes: '26-03', completo: true, itens, pagos }, 'mês inválido'],

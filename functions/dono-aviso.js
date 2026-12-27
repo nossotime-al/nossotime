@@ -2,6 +2,7 @@
    foi atualizada. Status atual: {detalhes}"). Usado pelos rodar.js do GitHub Actions. O registro do Actions é público:
    só escreve contagens e o código de erro da Meta, nunca telefone ou texto. */
 const admin = require('firebase-admin')
+const { semIngles, semInglesDados, semInglesWhats } = require('./sem-ingles')
 const { tokensDe } = require('./aparelhos')
 const DONO = 'bene.jr84@gmail.com'
 // A Meta não aceita quebra de linha nem tabulação dentro dos campos do modelo.
@@ -14,7 +15,7 @@ async function avisarDono(titulo, detalhes, tag = 'erros-resumo') {
   const lista = Object.entries(await tokensDe(dono.uid)).filter(([, t]) => t && t.token)
   if (lista.length) {
     const r = await admin.messaging().sendEachForMulticast({
-      tokens: lista.map(([, t]) => t.token), data: { titulo: '🤖 ' + titulo, texto: detalhes.slice(0, 300), url: './', tag },
+      tokens: lista.map(([, t]) => t.token), data: semInglesDados({ titulo: '🤖 ' + titulo, texto: detalhes.slice(0, 300), url: './', tag }),
       webpush: { headers: { Urgency: 'high', TTL: '86400' } },
     }).catch(() => null)
     console.log(`celular: ${r ? r.successCount : 0} de ${lista.length} aparelhos`)
@@ -29,7 +30,7 @@ async function avisarDono(titulo, detalhes, tag = 'erros-resumo') {
     method: 'POST', headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', to: fone.replace(/\D/g, ''), type: 'template',
       template: { name: process.env.WHATSAPP_MODELO_AVISO || 'aviso_trabalho', language: { code: 'pt_BR' },
-        components: [{ type: 'body', parameters: [titulo, detalhes].map((text) => ({ type: 'text', text })) }] } }),
+        components: [{ type: 'body', parameters: [titulo, detalhes].map((text) => ({ type: 'text', text: semIngles(text) })) }] } }),
   })
   const j = await r.json().catch(() => ({}))
   if (r.ok) console.log(`WhatsApp: aceito pela Meta (celular terminado em ${fone.slice(-4)})`)

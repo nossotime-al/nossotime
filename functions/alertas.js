@@ -15,6 +15,7 @@
  * O número usado é o celular do cadastro da pessoa (o mesmo do código das 2 etapas pelo WhatsApp).
  */
 const admin = require('firebase-admin')
+const { semIngles, semInglesDados, semInglesWhats } = require('./sem-ingles')
 const { tokensDe } = require('./aparelhos')
 const { fraseWhats, lugarDoGasto } = require('./aviso-whats')
 const { avisoDeFora, pastaCuida } = require('./dono-do-assunto')
@@ -449,7 +450,7 @@ async function push(uids, titulo, texto, url = './#painel') {
     if (!lista.length) continue
     const r = await admin.messaging().sendEachForMulticast({
       tokens: lista.map(([, t]) => t.token),
-      data: { titulo, texto, url, tag: 'recurso-' + titulo },
+      data: semInglesDados({ titulo, texto, url, tag: 'recurso-' + titulo }),
       webpush: { headers: { Urgency: 'high', TTL: '86400' } },
     }).catch(() => null)
     if (r) await Promise.all(r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test((x.error && x.error.code) || '')) ? db().ref(`push_tokens/${uid}/${lista[i][0]}`).remove() : null))
@@ -492,7 +493,7 @@ async function whatsapp(uids, modelo, campos, inst, no, alertaId, botoesFn) {
       method: 'POST', headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messaging_product: 'whatsapp', to: fone.replace(/\D/g, ''), type: 'template',
-        template: { name: modelo, language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: campos.map((text) => ({ type: 'text', text: String(text) })) }, ...botoes] },
+        template: { name: modelo, language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: campos.map((text) => ({ type: 'text', text: semIngles(String(text)) })) }, ...botoes] },
       }),
     }).catch(() => null)
     if (r && r.ok) enviados++

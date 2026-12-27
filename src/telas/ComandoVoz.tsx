@@ -300,7 +300,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   }
 
   const quemAge = (v: VidaTimi): ComQuemAge => ({ eu: v.eu, vida: v, veTudo: ehChefe(v.eu.tipo) || Boolean(v.eu.dono || v.eu.visita), adm: Boolean(v.eu.adm || v.eu.dono), possiveis, nomeTipo, arquivos, ir: timi!.ir, criar: timi!.criar })
-  const respostasDe = (n: { item?: string; reuniao?: string }) => respostasDoAviso(n, timi!, ehChefe(timi!.eu.tipo) || Boolean(timi!.eu.dono || timi!.eu.visita), Boolean(timi!.eu.adm || timi!.eu.dono))
+  const respostasDe = (n: { item?: string; reuniao?: string; prazo?: boolean }) => respostasDoAviso(n, timi!, ehChefe(timi!.eu.tipo) || Boolean(timi!.eu.dono || timi!.eu.visita), Boolean(timi!.eu.adm || timi!.eu.dono))
   // dono 26/12 23h39: "fulano marcou você aqui". Chegou aviso, ele conta na conversa, com o cartão e a resposta embaixo. Três por vez; o resto segue no sino
   const contados = useRef(new Set<string>())
   useEffect(() => {
@@ -312,8 +312,10 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     for (const n of novos) { contados.current.add(n.id); if (!n.lido) void marcarNotifLida(timi.eu.id, n) }
     const alvo = (n: Notificacao) => n.item || n.reuniao
     // o nome do cartão já aparece embaixo: a frase não repete
-    const conta = (n: Notificacao) => { const nome = timi.itens.find((i) => i.id === n.item)?.titulo ?? timi.reunioes.find((r) => r.id === n.reuniao)?.assunto; return nome && n.frase.endsWith(' ' + nome) ? `${n.frase.slice(0, -nome.length).trim()}, ${chegouEm(n.em)}:` : `${n.frase}, ${chegouEm(n.em)}.` }
-    setFalas((l) => [...l, ...novos.map((n, k): Fala => ({ id: `av-${n.id}`, em: Date.now() + k / 1000, de: 'timi', texto: conta(n), itens: alvo(n) ? [alvo(n)!] : [], aviso: { humor: humorDoAviso(n), id: n.id, item: n.item, reuniao: n.reuniao } }))])
+    // dono 27/12: o aviso de prazo é montado às 8h; a hora que vale é a do prazo do cartão, não a do aviso
+    const quandoDiz = (n: Notificacao) => { const p = n.prazo ? timi.itens.find((i) => i.id === n.item)?.prazo : undefined; return p ? `às ${new Date(p).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })}` : chegouEm(n.em) }
+    const conta = (n: Notificacao) => { const nome = timi.itens.find((i) => i.id === n.item)?.titulo ?? timi.reunioes.find((r) => r.id === n.reuniao)?.assunto; return nome && n.frase.endsWith(' ' + nome) ? `${n.frase.slice(0, -nome.length).trim()}, ${quandoDiz(n)}:` : `${n.frase}, ${quandoDiz(n)}.` }
+    setFalas((l) => [...l, ...novos.map((n, k): Fala => ({ id: `av-${n.id}`, em: Date.now() + k / 1000, de: 'timi', texto: conta(n), itens: alvo(n) ? [alvo(n)!] : [], aviso: { humor: humorDoAviso(n), id: n.id, item: n.item, reuniao: n.reuniao, prazo: n.prazo || undefined } }))])
     setConversa((c) => `${c}${c ? '\n' : ''}${novos.map((n) => `Você avisou a pessoa: ${n.frase}${alvo(n) ? ` (id ${alvo(n)})` : ''}`).join('\n')}`.slice(-3500))
   }, [timi?.avisos, treino, ocupado, ficha, historico.pronto])
   /** Tocou em um botão do aviso. Sem nada a preencher, já faz; senão abre o formulário. */
@@ -413,7 +415,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     })
   }
   const acaba = (texto: string, itens?: string[]) => { setFicha(null); setArquivos([]); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto, itens, feito: true }]); setConversa((c) => `${c}\nFeito: ${texto}`.slice(-3500)) }
-  async function concluir(fi: Ficha, v: Record<string, string>) { const r = await fi.fazer(v); acaba(r.diz, r.itens) }
+  async function concluir(fi: Ficha, v: Record<string, string>) { const r = await fi.fazer(v, arquivos); acaba(r.diz, r.itens) }
   /** A pessoa tocou no botão do formulário: só aqui algo é feito. Excluir pede a senha de 6 dígitos, como na tela. */
   function confirmar(v: Record<string, string>) {
     const fi = ficha; if (!fi || enviando.current) return
@@ -456,7 +458,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   )
 
   if (passo === 'falar' && timi) {
-    return <ConversaTimi chat={timi.chat} gestao={Boolean(timi.gestao)} escrito={escrito} explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
+    return <ConversaTimi arquivos={arquivos} mudarArquivos={setArquivos} chat={timi.chat} gestao={Boolean(timi.gestao)} escrito={escrito} explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
       ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDe(f.aviso) : [])} responder={responderAviso} apagar={apagarFala} confirmar={confirmar} desistir={() => { setFicha(null); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
       extras={<>
         <label><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>

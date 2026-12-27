@@ -18,7 +18,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth'
 import { get, onValue, ref } from 'firebase/database'
 import { auth, db, INST, lerVisita, no, noInst, ORG, sairDaVisita, usarOrgao } from './lib/firebase'
 import { FaixaVisita } from './telas/Visita'
-import { escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
+import { escolherOrgao, linkTimeOperacao, meusOrgaos, orgaoDaReuniao, type OrgaoNT } from './lib/acesso'
 import { type Conversa, escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
 import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
@@ -94,7 +94,7 @@ import { PenteFino } from './telas/PenteFino'
 import { BotaoVideo } from './telas/BotaoVideo'
 import { SalasNaTelaGrande, SalasNoFone } from './telas/Salas'
 import { SalaDeVideo } from './telas/SalaVideo'
-import { podeEntrarNaSala, salaAberta } from './lib/salaVideo'
+import { podeEntrarNaSala, reuniaoDoLinkCurto, salaAberta } from './lib/salaVideo'
 import { SEM_SECS, useOuvirSalas } from './lib/salasAoVivo'
 import { LigarMuse } from './telas/LigarMuse'
 
@@ -140,6 +140,9 @@ export default function App() {
       // dono 27/12: a entrada pelo Time ADM fica na secretaria clicada. Antes, se a conta do dono tinha cadastro em outro órgão
       // (o Gabinete, por exemplo), o app trocava para ele sozinho e mostrava os dados de lá, com os assuntos de todos.
       const pelaAdm = marcaVisitaAdm(await user.getIdTokenResult().then((t) => t.claims as Record<string, unknown>).catch(() => undefined), INST, ORG)
+      if (!vivo) return
+      // link curto da reunião (dono 27/12): leva para a secretaria da pessoa onde a reunião está
+      await orgaoDaReuniao(l, reuniaoDoLinkCurto(location.search, location.hash))
       if (!vivo) return
       const vis = lerVisita()
       const emVisita = Boolean(vis && vis.inst === INST && vis.org === ORG && !l.some((o) => o.inst === INST && o.org === ORG))
@@ -291,9 +294,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [outraPlataforma, setOutraPlataforma] = useState('')
   useEffect(() => { void linkTimeOperacao(eu.id).then(setOutraPlataforma) }, [eu.id])
   useEffect(() => onValue(noInst('config', 'marca_nome'), (s) => setMarcaNome((s.val() as string) || ''), () => undefined), [])
-  const marca = marcaNome || nomeDaMarca(nomeOrg)
-  // a cidade aparece uma vez só (pedido do dono 30/11): se o nome do órgão já tem "Maceió", a marca fica só "Nosso Time"
-  const cidadeNaOrg = Boolean(marca) && nomeOrg.toLocaleLowerCase('pt-BR').includes(marca.toLocaleLowerCase('pt-BR'))
+  // dono 27/12: o nome do cliente ("Alagoas", "Maceió") vem do cliente, nunca do local da pessoa ("Gabinete do Governador" virava "Governador")
+  const [marcaDoOrgao, setMarcaDoOrgao] = useState(''), [nomeInst, setNomeInst] = useState('')
+  useEffect(() => onValue(ref(db, `orgaos/${ORG}/config/marca_nome`), (s) => setMarcaDoOrgao((s.val() as string) || ''), () => undefined), [])
+  useEffect(() => onValue(noInst('config', 'nome'), (s) => setNomeInst((s.val() as string) || ''), () => undefined), [])
+  const marca = marcaNome || marcaDoOrgao || nomeDaMarca(nomeInst)
   useEffect(() => { aplicarMarcaDoCliente(marca, '', logo) }, [logo, marca])
   useEffect(() => { void limparAvisosAntigos(eu.id) }, [eu.id])
   useEffect(() => { if (alertasOk) void registrarPush(eu.id) }, [eu.id, alertasOk])
@@ -489,9 +494,9 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         : <button className="btn dado-saida" onClick={sairDoDado}><Icone n="fechar" t={18} />Sair</button>)}
       {emCena && !dadoNaTelaToda && <TopoCheio hash={hash} ir={ir} layout={layoutPaginas} sino={<SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />} menu={() => setMenuAberto(true)} />}
       {!dadoNaTelaToda && !emCena && <header className="topo">
-        {noCelularAgora ? <a href="#painel" className="marca-topo marca-fone" title="Início" aria-label="Nosso Time, voltar ao início"><Marca /><small>{logo && <img src={logo} alt="" onError={() => setLogo('')} />}<span>{nomeOrg}</span>{!cidadeNaOrg && marca && <span className="so-deitado">· {marca}</span>}</small></a> : <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
+        {noCelularAgora ? <a href="#painel" className="marca-topo marca-fone" title="Início" aria-label="Nosso Time, voltar ao início"><Marca />{marca && <small>{logo && <img src={logo} alt="" onError={() => setLogo('')} />}<span>{marca}</span></small>}</a> : <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
-          <span><b>Nosso Time{!cidadeNaOrg && <span className="marca-cidade"> {marca}</span>}</b><small>{nomeOrg}</small></span>
+          <span><b>Nosso Time</b>{marca && <small>{marca}</small>}</span>
         </a>}
         {/* numeração das páginas do painel (1, 2, 3 e "4 a 10 · Dados") na barra mais alta, só no computador (dono 08/12) */}
         {(rota === 'painel' || rota === 'painel2') && <div id="paginas-slot" className="paginas-slot" />}
@@ -555,7 +560,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {/* dono 23/12: "Na opção de celular, não quero esse botão de secretarias aí... e nenhum outro perfil". No celular a barra de baixo
           não tem Secretarias em perfil nenhum; as secretarias seguem no menu (☰). Tablet e computador ficam como estão. */}
       {!dadoNaTelaToda && !emCena && <nav className={'dock' + (ehGabinetePrefeito(eu.tipo) && modoPrefeitura && !noCelularAgora ? ' seis' : '')}>
-        <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
+        <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time</b>{marca && <small>{marca}</small>}</span></a>
         {soEstaTela && <a href="#painel" className="dock-voltar" onClick={(e) => { if (history.length > 1) { e.preventDefault(); history.back() } }}><i><Icone n="voltar" /></i>Voltar</a>}
         {!soEstaTela && aba('painel', 'painel', 'Painel')}
         {/* pacotão item 3 (dono 21/12): o gabinete do Governador/Prefeito tem Demandas e Secretarias, um não tira o outro */}

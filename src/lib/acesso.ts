@@ -209,6 +209,18 @@ export async function meusOrgaos(uid: string): Promise<OrgaoNT[]> {
   }))
   return l
 }
+/**
+ * Link curto da reunião (dono 27/12): o link não diz o cliente nem a secretaria. Procura a reunião só nas secretarias em que a pessoa
+ * é membro (o banco não deixa ler as outras) e usa a que tiver. Não achou: fica como está, e a porta da sala mostra o motivo.
+ */
+export async function orgaoDaReuniao(l: OrgaoNT[], id: string) {
+  if (!id) return
+  // a secretaria em uso neste aparelho primeiro: na maioria das vezes a reunião já é dela
+  for (const o of [...l].sort((a, b) => Number(b.inst === INST && b.org === ORG) - Number(a.inst === INST && a.org === ORG))) {
+    const s = await get(ref(db, `instituicoes/${o.inst}/orgaos/${o.org}/reunioes/${id}/quando`)).catch(() => null)
+    if (s?.exists()) { if (o.inst !== INST || o.org !== ORG) usarOrgao(o.inst, o.org); return }
+  }
+}
 /** Escolhe o órgão em uso: o deste aparelho, se a pessoa for membro dele; senão o primeiro. */
 export function escolherOrgao(l: OrgaoNT[]) {
   if (!l.length || l.some((o) => o.inst === INST && o.org === ORG)) return

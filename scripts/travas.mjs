@@ -1,5 +1,5 @@
 // 11/12: travas contra erros já corrigidos. Cada uma confere que a correção continua no código; se sumir, a publicação para.
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { levantar, coresDoCss, cauda } from './cores-fixas.mjs'
 process.removeAllListeners('warning') // o aviso de "recurso experimental" do Node não é falha
@@ -45,10 +45,39 @@ const semComentario = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:]
 const carregarFuncao = (f, falsos) => {
   if (!ler(f)) return null
   const m = { exports: {} }
-  const req = (n) => { if (n in falsos) return falsos[n]; throw new Error('não previsto: ' + n) }
+  // 27/12: o filtro de inglês das notificações entra de verdade em toda função carregada (não tem banco nem rede)
+  const req = (n) => { if (n in falsos) return falsos[n]; if (n === './sem-ingles') return carregarFuncao('functions/sem-ingles.js', {}); throw new Error('não previsto: ' + n) }
   try { new Function('module', 'exports', 'require', ler(f))(m, m.exports, req); return m.exports } catch { return null }
 }
 const tentar = (fn) => { try { return fn() } catch { return false } }
+
+// 27/12 (dono, com print do iPhone): "não quero nada em inglês em notificação nenhuma". Toda notificação do aparelho e toda
+// mensagem do WhatsApp passa pelo filtro functions/sem-ingles.js. O "from Nosso Time" embaixo do título é do próprio iOS.
+{
+  const fs = await import('node:fs')
+  const funcoes = fs.readdirSync(raiz + 'functions').filter((f) => f.endsWith('.js') && !/^testar-/.test(f))
+  const envios = funcoes.map((f) => [f, ler('functions/' + f)]).filter(([, t]) => /sendEachForMulticast\(/.test(t))
+  trava('Notificações sem inglês: todo envio ao aparelho passa pelo filtro (título e texto)', envios.length >= 6 && envios.every(([, t]) => (t.match(/sendEachForMulticast\(/g) || []).length === (t.match(/data: semInglesDados\(/g) || []).length))
+  const metas = funcoes.filter((f) => /graph\.facebook\.com\/v\d+\.\d+\/\$\{[A-Z_]+\}\/messages/.test(ler('functions/' + f))).sort().join()
+  trava('Notificações sem inglês: toda mensagem do WhatsApp passa pelo filtro (modelo da Meta igual)', metas === 'alertas.js,codigoWhats.js,dono-aviso.js,whatsapp.js'
+    && /text: semIngles\(String\(text\)\)/.test(ler('functions/alertas.js')) && /\[titulo, detalhes\]\.map\(\(text\) => \(\{ type: 'text', text: semIngles\(text\) \}\)\)/.test(ler('functions/dono-aviso.js'))
+    && /to: fone, \.\.\.semInglesWhats\(corpo\)/.test(ler('functions/whatsapp.js')) && /template: semInglesWhats\(\{ template \}\)\.template/.test(ler('functions/codigoWhats.js'))
+    && /name: process\.env\.WHATSAPP_MODELO_AVISO \|\| 'aviso_trabalho'/.test(ler('functions/dono-aviso.js')))
+  trava('Notificações sem inglês: o erro do vigia chega no celular em português simples, como no WhatsApp', /\n    const texto = `\$\{require\('\.\/dono-aviso'\)\.ondeErro\(x\.tela\)\}.*explicar\(x\.tipo, x\.msg\)\}\.`\n/.test(ler('functions/vigias.js')) && !/String\(x\.msg\)\.slice\(0, 140\)/.test(ler('functions/vigias.js')))
+  const si = carregarFuncao('functions/sem-ingles.js', {})
+  const ingles = ['TypeError: Cannot read properties of undefined (reading \'nome\')', 'Painel · SEMED: TypeError: Failed to fetch', 'Erro: Request failed with status code 503. O painel continua com os últimos dados bons.',
+    'Erro: timeout of 30000ms exceeded', 'socket hang up', 'x.map is not a function', 'Uncaught ReferenceError: foo is not defined', 'Loading chunk 42 failed.', 'FirebaseError: Missing or insufficient permissions.',
+    'HTTP 500 Internal Server Error', 'Something went wrong while loading the page', 'Failed to execute \'showNotification\' on \'ServiceWorkerRegistration\': No active registration', 'Script error.',
+    'ResizeObserver loop completed with undelivered notifications.', 'The operation was aborted.', 'Error: 7 PERMISSION_DENIED: Missing or insufficient permissions', 'Unexpected token < in JSON at position 0', 'connect ECONNREFUSED 127.0.0.1:443']
+  const pt = ['Teste do Nosso Time', 'Se você está vendo isto, os alertas funcionam.', 'Conexão com SEMED parou', '🤖 Erro no Time ADM', 'Obra paralisada: Escola do Time outra vez', 'Emenda PIX 0123/2026: dinheiro liberado. Quem indicou: Dep. Fulano',
+    'Aviso urgente: Reunião às 14h no Gabinete', 'R$ 1.234,56 pagos em 12/12', 'Mensagem de Ana: ok, vou ver', 'Suporte do Time ADM ligando por vídeo', '🛠️ Novo chamado']
+  const sobra = /\b(?:the|of|is|from|with|failed|error|cannot|undefined|null|request|network|timeout|permission|denied|unexpected|exceeded|aborted|server|internal|not|on|at|something|went|wrong|registration|execute|token|position|connect|socket|hang|chunk|loading|missing|insufficient|operation|loop|completed|script|function|defined)\b|[A-Z]{3,}_[A-Z]/i
+  trava('Notificações sem inglês: as mensagens técnicas em inglês saem em português, e o que já é português sai igual', Boolean(si) && ingles.every((t) => { const r = si.semIngles(t); if (sobra.test(r) || !r) console.log('   sobrou inglês:', JSON.stringify(t), '=>', JSON.stringify(r)); return r && !sobra.test(r) })
+    && pt.every((t) => si.semIngles(t) === t) && JSON.stringify(si.semInglesDados({ titulo: 'Erro', texto: 'Failed to fetch', url: './#painel', tag: 'x' })) === JSON.stringify({ titulo: 'Erro', texto: 'falhou a conexão com o servidor', url: './#painel', tag: 'x' })
+    && (() => { const w = si.semInglesWhats({ type: 'template', template: { name: 'aviso_trabalho', language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: [{ type: 'text', text: 'Erro no Time ADM' }, { type: 'text', text: 'tela: Failed to fetch' }] }] } }); return w.template.name === 'aviso_trabalho' && w.template.language.code === 'pt_BR' && w.template.components[0].parameters[1].text === 'tela: falhou a conexão com o servidor' })())
+  const locais = [...ler('src/telas/Ajustes.tsx').matchAll(/alertar\('([^']*)', '([^']*)'/g)].flatMap((m) => [m[1], m[2]])
+  trava('Notificações sem inglês: o alerta de teste do aparelho é todo em português', locais.length >= 2 && locais.every((t) => !si || !si.INGLES.test(t)) && locais.includes('Teste do Nosso Time'))
+}
 
 // 4) Cores escolhidas (#202): a camada de cores segue ligada; as 19 cores passam na conta de leitura; nenhuma cor fixa nova
 //    entra nos estilos sem acompanhar a cor escolhida.
@@ -1290,6 +1319,43 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     /document\.addEventListener\('visibilitychange', visib\)/.test(pt) && /addEventListener\('blur', blur\)/.test(pt)
     && /e\.key === 'PrintScreen'\) \{ e\.preventDefault\(\); tentouPrint\(\)/.test(pt) && /apagarAreaDeTransferencia\(\); aoPrint\(\)/.test(pt)
     && /\(k === 'p' \|\| k === 's'\)/.test(pt) && /addEventListener\('contextmenu', bloquear, true\)/.test(pt) && /addEventListener\('copy', copiar, true\)/.test(pt))
+  // 27/12 (dono: tela branca "em tudo que é anexo" e depois no "Mandar link": "corrija e trave de uma vez", "para todos"):
+  // nenhuma janela do próprio aparelho que o app abre (anexo, câmera, compartilhar, permissão, colar, alerta, impressão)
+  // deixa a tela branca, em qualquer celular, tablet ou computador; sair do app de verdade continua deixando branca
+  trava('Janelas do aparelho (anexo, compartilhar, câmera, permissões) não deixam a tela branca (não volta)',
+    /setTimeout\(\(\) => \{ if \(janelaDoSistemaAberta\(\) \|\| /.test(pt)
+    && /const visib = \(\) => \(document\.visibilityState === 'hidden' \? sair\(\) : voltar\(\)\)/.test(pt)
+    && /document\.addEventListener\('click', tocouAnexo, true\)/.test(pt) && /document\.addEventListener\('change', anexoTerminou, true\)/.test(pt)
+    && /document\.addEventListener\('cancel', anexoTerminou, true\)/.test(pt) && /embrulharSeletor\(\)/.test(pt)
+    && /rotulo\.control \?\? rotulo\.querySelector\('input\[type="file"\]'\)/.test(pt))
+  {
+    // cada função da lista JANELAS_DO_SISTEMA tem que estar embrulhada de verdade
+    const lista = [...(pt.match(/export const JANELAS_DO_SISTEMA = \[([\s\S]*?)\] as const/)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1])
+    const embrulhada = (n) => {
+      const partes = n.split('.'), nome = partes.pop(), dono = partes.join('.')
+      const donoNoCodigo = { '': 'g', navigator: 'nav', 'navigator.mediaDevices': 'nav.mediaDevices', 'navigator.geolocation': 'nav.geolocation', 'navigator.clipboard': 'nav.clipboard', 'navigator.credentials': 'nav.credentials', 'navigator.contacts': 'nav.contacts', Notification: 'g.Notification', DeviceOrientationEvent: 'g.DeviceOrientationEvent', DeviceMotionEvent: 'g.DeviceMotionEvent', HTMLInputElement: 'proto' }[dono]
+      return Boolean(donoNoCodigo) && pt.includes(`embrulhar(${donoNoCodigo}, '${nome}'`)
+    }
+    const faltam = lista.filter((n) => !embrulhada(n))
+    trava('Janelas do aparelho: toda função da lista passa pela regra da tela protegida' + (faltam.length ? ` (faltam: ${faltam.join(', ')})` : ''), lista.length >= 20 && faltam.length === 0)
+    // qualquer código novo que chame função do navegador que abre janela do aparelho tem que estar na lista
+    const SEM_JANELA = new Set(['userAgent', 'maxTouchPoints', 'vibrate', 'clipboard.writeText', 'clipboard.write', 'serviceWorker', 'serviceWorker.ready', 'serviceWorker.register', 'serviceWorker.controller', 'serviceWorker.getRegistration', 'webdriver', 'wakeLock', 'wakeLock.request', 'platform', 'onLine', 'mediaDevices.enumerateDevices', 'mediaDevices', 'language', 'languages', 'standalone', 'connection', 'hardwareConcurrency', 'deviceMemory', 'sendBeacon', 'storage', 'storage.persist', 'storage.estimate', 'permissions', 'permissions.query', 'setAppBadge', 'clearAppBadge', 'locks', 'canShare', 'clipboard', 'geolocation', 'credentials', 'mediaSession', 'userAgentData', 'vendor', 'cookieEnabled', 'doNotTrack'])
+    const naLista = new Set(lista.map((n) => n.replace(/^navigator\./, '')))
+    const andar = (d) => readdirSync(raiz + d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? andar(`${d}/${e.name}`) : [`${d}/${e.name}`]))
+    const fontes = andar('src').filter((a) => /\.(ts|tsx)$/.test(a) && a !== 'src/lib/protecaoTela.ts')
+    const fugidas = []
+    for (const a of fontes) {
+      const t = ler(a)
+      for (const m of t.matchAll(/navigator\??\.([a-zA-Z]+)(?:\??\.([a-zA-Z]+))?/g)) {
+        const n = m[2] ? `${m[1]}.${m[2]}` : m[1]
+        if (!SEM_JANELA.has(n) && !naLista.has(n) && !SEM_JANELA.has(m[1]) && !naLista.has(m[1])) fugidas.push(`${a}: navigator.${n}`)
+        if (m[2] && SEM_JANELA.has(m[1]) && !SEM_JANELA.has(n) && !naLista.has(n)) fugidas.push(`${a}: navigator.${n}`)
+      }
+      for (const m of t.matchAll(/\b(show(?:Open|Save|Directory)[A-Za-z]*Picker)\s*\(/g)) if (!naLista.has(m[1])) fugidas.push(`${a}: ${m[1]}`)
+      for (const m of t.matchAll(/([A-Za-z.?]*)\.requestPermission\s*\(/g)) if (!/(^|\.)(Notification|DeviceOrientationEvent|DeviceMotionEvent)\??$/.test(m[1])) fugidas.push(`${a}: ${m[1]}.requestPermission`)
+    }
+    trava('Janelas do aparelho: nenhum botão novo abre janela do sistema sem passar pela regra (não volta)' + (fugidas.length ? ` (fora da regra: ${fugidas.slice(0, 8).join(' · ')})` : ''), fugidas.length === 0)
+  }
   // 21/12 (dono: "tire a marca d'água dos painéis... de todos os perfis"): nenhuma marca d'água por cima das telas
   trava('Telas sem marca d\'água em todos os perfis (não volta)', !/marca-dagua|fundoMarcaDagua/.test(comp) && !/\.nt-marca-dagua/.test(css) && !/nt-marca-dagua/.test(app))
   trava('Prints: pergunta do suporte e proteção em todas as telas (menos o dono)',
@@ -3192,6 +3258,13 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   { const { execFileSync } = await import('node:child_process'), as = semComentario(ler('src/telas/Assessor.tsx')); let ok = true, saiu = ''
     try { saiu = execFileSync(process.execPath, ['scripts/testar-assessor.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { ok = false; saiu = String(e.stdout || e.message) }
     trava('Timi puxa a conversa: ao abrir, no atraso, na reunião, no convite e no aviso que chega, e calado no resto', ok, saiu)
+    // dono 27/12: o balão perguntava "Quer que eu ajude a fechar?" sem botão; e o comando da reunião vencia em 2 dias em vez da data dela
+    let ok2 = true, saiu2 = ''; try { saiu2 = execFileSync(process.execPath, ['scripts/testar-prazo-comando.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { ok2 = false; saiu2 = String(e.stdout || e.message) }
+    trava('Comando da reunião: o prazo escrito vai para o campo de prazo', ok2, saiu2)
+    // dono 27/12 15h47: "tem que ser fechado com anexo e comentário... o Timi só pede pra escrever"; 15h48: "metas não se fecha pelo timi"
+    let ok3 = true, saiu3 = ''; try { saiu3 = execFileSync(process.execPath, ['scripts/testar-fechar-timi.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { ok3 = false; saiu3 = String(e.stdout || e.message) }
+    trava('Timi fecha como a tela (texto e anexo), aviso de prazo com Fechar e Pedir prazo na hora certa, e meta e Plano ele não fecha', ok3, saiu3)
+    trava('Balão do Timi na demanda: Fechar agora e Pedir mais prazo abrem o passo na tela, e só o que a pessoa pode', /if \(b\.fazer\) \{ if \(arg\) pedirFazer\(arg, b\.fazer\)/.test(as) && /const timiFecha = aberto && principal && !i\.plano/.test(ler('src/telas/ItemTela.tsx')) && /registrarPodeAqui\(\{ id: i\.id, fechar: timiFecha, prazo: podePedirPrazo \}\)/.test(ler('src/telas/ItemTela.tsx')) && /abrirJa=\{pedirPrazoJa\}/.test(ler('src/telas/ItemTela.tsx')) && /if \(x\.abrirJa && !x\.pedido && x\.podePedir\) abrir\(\)/.test(ler('src/telas/MaisPrazo.tsx')))
     trava('Timi na tela grande: grande no meio ao abrir, no lugar do Criar depois, sem passar na frente de janela e calado no espelho', /fala\?\.abertura\) && !celular/.test(as) && /if \(temJanela\(\)\)/.test(as) && /if \(calado \|\|/.test(as) && /calado=\{espelho\}/.test(ler('src/App.tsx')) && /<NovoItem doLado=\{fechar\}/.test(ler('src/App.tsx'))) }
   trava('Timi: nada sai sem a pessoa tocar em Enviar, treino não manda nada, Servidor(a) cria pelo formulário', /if \(treino\) \{ setTreino\(false\); acaba\([^\n]*; return \}\s*enviando\.current = true/.test(cv) && /comTimi = orbita && !comIa/.test(ler('src/telas/NovoItem.tsx'))
     && /if \(timi && \(!cria \|\| j\.formato === 'resposta'\)\) return/.test(ler('functions/comandoVoz.js')) && /Perguntar ao Timi/.test(ler('src/telas/Ajuda.tsx')))
@@ -3200,7 +3273,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     trava('Custo do Timi: modelo mais barato da Meta que não treina com os dados, preço da Meta, dólar do dia com IOF, e o teste pago só à mão', /function custoMuse\(u\)/.test(iaf) && /: 'muse-ember-1\.1'\n/.test(iaf) && /coleta_status\/dolar'/.test(iaf) && /guardarDolar\(db\(\)/.test(ler('functions/coleta.js')) && /await cobraMuse\(e\.conta\)/.test(iaf) && /somaTimi\(v\?\.timi, reais, onde, Date\.now\(\), dolares\)/.test(iaf) && !/^\s*push:/m.test(tt)) }
   // dono 27/12: "o nosso agente, o robô de regra, vai ser o principal"; a IA da Meta "configurada, mas desligada"
   {
-    const { conferir } = await import('./testar-agente.mjs'), t = conferir(), ag = ['ler', 'regras', 'explica', 'jeitos', 'calma', 'memoria'].map((f) => ler(`src/lib/agente/${f}.ts`)).join('\n'), acoesDoAgente = doServidor.filter((a) => !new RegExp(`'${a}'`).test(ag))
+    const { conferir } = await import('./testar-agente.mjs'), t = conferir(), ag = ['ler', 'regras', 'explica', 'jeitos', 'calma', 'memoria', 'pedidos'].map((f) => ler(`src/lib/agente/${f}.ts`)).join('\n'), acoesDoAgente = doServidor.filter((a) => !new RegExp(`'${a}'`).test(ag))
     trava(`Agente de regras: entende as ${t.total} frases do dia a dia e as conversas`, t.falhas.length === 0 && t.total >= 120, t.falhas.map(([f]) => f).join(' | '))
     const { conferirNovidades } = await import('./testar-manual.mjs'), { conversa } = await import('./testar-agente.mjs'), nv = conferirNovidades({ conversa, ler })
     trava(`Timi: sabe explicar toda tela, item do menu, opção de Configurações e botão ensinado (${nv.total}); novidade entra no manual junto (dono 27/12 12h38)`, nv.falhas.length === 0 && nv.contagem.menu >= 14 && nv.contagem.ajustes >= 9 && nv.contagem.botoes >= 9 && nv.contagem.rotas >= 25, nv.falhas.join(' | ') || JSON.stringify(nv.contagem))
@@ -3223,6 +3296,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   }
   // dono 27/12 12h: "faça uma lista do que o usuário possivelmente pode perguntar ao Timi para ele decorar... Quero 500 perguntas"
   {
+    { const { testarPedidos } = await import('./testar-pedidos-timi.mjs'), p = testarPedidos(); trava(`Timi: monta certo os ${p.total} jeitos de pedir tarefa, com quem, o quê, até quando e a urgência (dono 27/12 13h03)`, p.falhas.length === 0 && p.total >= 500, p.falhas.join(' | ')) }
     const { testarMemoria } = await import('./testar-memoria-timi.mjs'), t = testarMemoria()
     trava(`Timi: memória com ${t.total} perguntas, cada uma com a resposta certa para chefe e Servidor(a), e pedido nunca cai nela`, t.falhas.length === 0 && t.total >= 500, t.falhas.join(' | ').slice(0, 600))
   }
@@ -3248,7 +3322,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   }
   // dono 27/12 1h45, sobre o menu cinza do iPhone nas Demandas: "Melhore isso, tem que ser foda! Cinematográfico"
   { const cpt = ler('src/telas/fone/Completa.tsx'), esc = ler('src/telas/fone/Escolha.tsx')
-    trava('Demandas no celular: os filtros abrem de baixo com a lista atrás (dono 27/12 9h19), todos eles, e nunca no menu do aparelho nem na tela inteira', !/<select/.test(cpt.slice(cpt.indexOf('function BuscaDemandas'), cpt.indexOf('function emVolta'))) && /opcoes=\{filtros\.map\(/.test(cpt) && /className="esf-fundo"/.test(esc) && !/es-palco|noArco/.test(esc) && /opcoes\.map\(\(o\) => <button/.test(esc) && !/opcoes\.(filter|slice)/.test(esc) && /\.esf \{[^}]*max-height:80svh;[^}]*var\(--fo-3\); color/.test(ler('src/telas/fone/escolha.css'))) }
+    trava('Demandas no celular: o que mostrar em pílulas (dono 27/12 18h42) e o assunto abre de baixo com a lista atrás (dono 27/12 9h19), nunca no menu do aparelho nem na tela inteira', !/<select/.test(cpt.slice(cpt.indexOf('function BuscaDemandas'), cpt.indexOf('function emVolta'))) && /className="orb-pilulas"[^>]*>\{filtros\.map\(/.test(cpt) && /className="esf-fundo"/.test(esc) && !/es-palco|noArco/.test(esc) && /opcoes\.map\(\(o\) => <button/.test(esc) && !/opcoes\.(filter|slice)/.test(esc) && /\.esf \{[^}]*max-height:80svh;[^}]*var\(--fo-3\); color/.test(ler('src/telas/fone/escolha.css'))) }
   trava('Celular: o Voltar do comando fica sempre no alto', /\.detalhe > \.voltar \{[^}]*order:-9 !important/.test(ler('src/telas/fone/completa.css')))
   // dono 26/12 23h45 e 23h47: "simplificar ao máximo, não mudar as configurações e as funções"
   { const itf = ler('src/telas/ItemTela.tsx'), nvf = ler('src/telas/NovoItem.tsx'), abf = ler('src/telas/Abertos.tsx'), cpf = ler('src/telas/fone/completa.css')
@@ -3266,7 +3340,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     // dono 27/12 1h59, sobre o Novo Comando: "Cinematográfico"
     trava('Novo Comando no celular: fita de luz, prazo grande e "Mais opções" com todos os campos guardados', ['tipo', 'sec', 'urgencia', 'descricao', 'arquivos', 'modelos', 'modelo'].every((x) => nvf.includes(`id: '${x}'`) && (nvf.includes(`, '${x}')`) || nvf.includes(`abertos.includes('${x}')`))) && ['formato', 'urgencia', 'arroba'].every((x) => nvf.includes(`AJUDA.${x}`)) && [nvf, abf].every((x) => /<FitaDoFormulario \/>/.test(x) && /className="nv-dia"/.test(x)))
     trava('iPhone: campo de data não passa da borda da tela', /input\[type=datetime-local\], input\[type=date\]\) \{ -webkit-appearance:none; appearance:none;[^}]*max-width:100%/.test(cpf)) }
-  trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && /<Mais aberto=/.test(ler('src/telas/Caixa.tsx')) && /<BuscaDemandas /.test(ler('src/telas/Caixa.tsx')) && /!orbita && <div className="ab-topo">/.test(ler('src/telas/Abertos.tsx')) && /<Mais>/.test(ler('src/telas/Reunioes.tsx')) && /className="fo-mais"[^\n]*>Mais opções</.test(ler('src/telas/ItemTela.tsx'))
+  trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && !/<Mais /.test(ler('src/telas/Caixa.tsx')) && /<BuscaDemandas /.test(ler('src/telas/Caixa.tsx')) && /!orbita && <div className="ab-topo">/.test(ler('src/telas/Abertos.tsx')) && /<Mais>/.test(ler('src/telas/Reunioes.tsx')) && /className="fo-mais"[^\n]*>Mais opções</.test(ler('src/telas/ItemTela.tsx'))
     && /if \(!orbita\) return <>\{children\}<\/>/.test(ler('src/telas/fone/Orbita.tsx')))
 }
 
@@ -3325,5 +3399,121 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
 // 27/12: uma trava passou a precisar do React e barrou a publicação das regras e das funções, porque só o site instalava as bibliotecas
 trava('Publicação: todo robô que roda as travas instala as bibliotecas do app antes', (await import('node:fs')).readdirSync(raiz + '.github/workflows').every((f) => ler('.github/workflows/' + f).split(/\n  [\w-]+:\n/).every((job) => { const t = job.search(/node scripts\/travas\.mjs/); return t < 0 || job.slice(0, t).includes('npm ci') })))
 
+// dono 27/12: "No comando, se for marcado mais de uma pessoa, tem que ter o responsável dele, o responsável é quem vai fechar o comando,
+// os outros usuários marcados vão ver quem é o responsável, até pra cobrar dele o fechamento" ("Em ambas as possibilidades": tela de comando e Timi)
+{
+  const ni = ler('src/telas/NovoItem.tsx'), at = ler('src/lib/acoesTimi.ts'), tm = ler('src/telas/fone/Timi.tsx'), rg = ler('src/lib/agente/regras.ts'), it = ler('src/telas/ItemTela.tsx'), cv = ler('src/telas/ComandoVoz.tsx')
+  // a) tela de comando: o campo do responsável aparece também no comando simples com 2+ marcados, e o envio exige a escolha
+  trava('Responsável: Novo Comando pede o responsável sempre que há mais de uma pessoa (comando simples também)', /\{!outraSec && escolhidos\.length > 1 && \(\s*<label className="campo nv-resp"/.test(ni) && /if \(!respDoComando\) throw/.test(ni) && /respDoComando = escolhidos\.length === 1 \? escolhidos\[0\]\.id : escolhidos\.some\(\(m\) => m\.id === respCmd\) \? respCmd : ''/.test(ni) && /if \(!respFinal\) throw/.test(cv))
+  // b) Timi: várias pessoas, ninguém vira responsável sozinho; a ficha não envia sem a escolha
+  const f = tentar(() => new Function(stripTypeScriptTypes(trecho('src/lib/acoesTimi.ts', 'export function respDaFicha', "\n}\n") + trecho('src/lib/acoesTimi.ts', 'export const faltaResponsavel', "\n}\n")).replaceAll('export ', '') + '\nreturn { respDaFicha, faltaResponsavel }')())
+  const ficha = { campos: [{ k: 'pessoas' }, { k: 'responsavel', dasMarcadas: true }] }
+  trava('Responsável: no Timi, com mais de uma pessoa, o responsável é escolhido (não cai no primeiro) e sem ele não envia', Boolean(f)
+    && f.respDaFicha(['a'], '') === 'a' && f.respDaFicha(['a', 'b'], 'b') === 'b' && tentar(() => (f.respDaFicha(['a', 'b'], ''), true)) === false
+    && f.faltaResponsavel(ficha, { pessoas: 'a,b', responsavel: '' }) && !f.faltaResponsavel(ficha, { pessoas: 'a,b', responsavel: 'b' }) && !f.faltaResponsavel(ficha, { pessoas: 'a', responsavel: '' }) && f.faltaResponsavel(ficha, { pessoas: 'a,b', responsavel: 'c' })
+    && /resp = j\.pessoas\.length === 1 \? j\.pessoas\[0\] : j\.pessoas\.includes\(j\.responsavel\) \? j\.responsavel : ''/.test(at) && /responsavel: respDaFicha\(l, v\.responsavel\)/.test(at) && /if \(faltaResponsavel\(f, v\)\) return/.test(at)
+    && /faltaResponsavel\(ficha, v\) && <p className="tm-falta">/.test(tm) && /responsavel: p\.pessoas\.length === 1 \? p\.pessoas\[0\] : ''/.test(rg) && /pessoas, responsavel: pessoas\.length === 1 \? pessoas\[0\] : '',/.test(rg) && /novo\.responsavel = l\.length === 1 \? l\[0\] : ''/.test(rg) && /novo\.responsavel = id; tr\.push/.test(rg))
+  // dono 27/12: no formulário do Timi, o campo do texto do comando se chama Descrição, como na tela de comando (não "Pedido")
+  trava('Timi: o campo do texto do comando se chama Descrição', /texto\('Descrição', j\.descricao, true\)\]/.test(at) && !/texto\('Pedido', j\.descricao/.test(at))
+  // c) só o responsável (e quem mandou) fecha; os outros veem quem é e, no atraso, cobram só dele
+  trava('Responsável: os outros marcados veem quem fecha e, no atraso, cobram só o responsável', /const principal = pode && !soChefe && \(comResp \? souCriador \|\| ehResponsavel\(i, eu\.id\) \|\| veTudo/.test(it)
+    && /const colegaCobra = aberto && souPart && !soAcompanha\(i, eu\.id\) && !souCriador && [^\n]*temResponsavel\(i\) && !ehResponsavel\(i, eu\.id\) && atrasado\(i\)/.test(it) && /\|\| colegaCobra\)/.test(it)
+    && /' · quem fecha' : ''/.test(it) && /'responde e fecha'/.test(ler('src/telas/CenaDoItem.tsx'))
+    && /for \(const \[id, nome\] of cobradosPor\(item, eu\.id, quemFaz\(item\)\)\) para\[id\] = nome/.test(ler('src/lib/dados.ts')) && /const colega = comResp && Boolean\(item\.participantes\?\.\[uid\]\) && item\.criador !== uid && !resp\.some/.test(ler('src/lib/dados.ts')))
+}
+
+// Dono 27/12: nome da tela de Demandas, sinal de que o anel gira e o cliente embaixo da logo
+{
+  const cx = ler('src/telas/Caixa.tsx'), orb = ler('src/telas/fone/Orbita.tsx'), tel = ler('src/telas/fone/Telas.tsx'), com = ler('src/telas/fone/Completa.tsx'), css = ler('src/telas/fone/orbita.css'), ap = ler('src/App.tsx')
+  // a lista junta comandos, tarefas da equipe e o que se acompanha: o nome não pode voltar a ser "Meus comandos"
+  trava('Demandas: o nome da tela diz o que a lista mostra (não "Meus comandos")', !/nomeLista = [^\n]*'Meus comandos'/.test(cx) && /nomeLista = meus \? NOME_DA_LISTA\[f\] \?\? 'Demandas em aberto'/.test(cx)
+    && /abertos: 'Demandas em aberto'/.test(cx) && /\^Demandas\( em aberto/.test(ler('src/ui.tsx')))
+  // o anel gira: pontos com o número nos três lugares (Painel, Demandas, Reuniões) e a dica até o primeiro giro
+  trava('Anel do celular mostra que gira: pontos, número e dica "Deslize para girar"', /export function ContaGiro/.test(orb) && /className="orb-dica"/.test(orb) && /Deslize para girar/.test(orb)
+    && /const \{ dica, girou \} = useDica\(cores\.length\), mudar = \(k: number\) => \{ girou\(\); mudarAqui\(k\) \}/.test(orb)
+    && (tel.match(/<ContaGiro /g) || []).length === 2
+    && !/className="orb-conta">\{/.test(tel + com) && /\.orb-pontos i\.on/.test(css) && /prefers-reduced-motion[^\n]*\.orb-dica \{ animation:none \}/.test(css)
+    // 18h01: a contagem fica discreta e no eixo do anel: a linha inteira centra, sem caixa (a margem do celular zerava o centro)
+    && /\.orb-pontos \{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:0; border:0/.test(css) && !/\.orb-pontos \{[^}]*border:1px/.test(css))
+  // embaixo da logo vai o cliente ("Alagoas", "Maceió"), nunca o local da pessoa; o nome do cliente não sai do local
+  trava('Topo: embaixo da logo só o cliente, nunca o local da pessoa', /const marca = marcaNome \|\| marcaDoOrgao \|\| nomeDaMarca\(nomeInst\)/.test(ap) && !/nomeDaMarca\(nomeOrg\)/.test(ap)
+    && !/<small>\{nomeOrg\}<\/small>/.test(ap) && !/<span>\{nomeOrg\}<\/span>/.test(ap) && (ap.match(/<span><b>Nosso Time<\/b>\{marca && <small>\{marca\}<\/small>\}<\/span>/g) || []).length === 2)
+}
+
+// dono 27/12: "nas reuniões eu não vi o link... só aparece a opção de já entrar na reunião"
+// a reunião marcada (online ou os dois) mostra o botão de copiar/mandar o link ao lado de Entrar, no celular e na tela grande
+{
+  const reu = ler('src/telas/Reunioes.tsx'), ld = ler('src/telas/LinkDaReuniao.tsx')
+  trava('Reunião: o link aparece para copiar e mandar, ao lado de Entrar, no celular e na tela grande',
+    (reu.match(/\{r\.link && r\.status !== 'encerrada' && <LinkDaReuniao r=\{r\} \/>\}/g) ?? []).length === 2
+    && (reu.match(/Entrar na reunião online<\/a>/g) ?? []).length === 2
+    && /navigator\.clipboard\.writeText\(link\)/.test(ld) && /navigator\.share\(/.test(ld) && /readOnly value=\{link\}/.test(ld)
+    && /'Copiar link'/.test(ld) && /'Mandar link'/.test(ld) && /'Link copiado'/.test(ld) && !/'(Copy|Copied|Share)[^']*'/.test(ld))
+}
+
+// dono 27/12: "Tá muito grande esse link" — o link que se manda é o curto (site + reunião), sem o cliente nem a secretaria,
+// e quem abre cai na secretaria dele onde a reunião está, com o login e as regras de quem entra de sempre
+{
+  const v = await import(raiz + 'src/lib/salaVideo.ts').catch(() => null), ld = ler('src/telas/LinkDaReuniao.tsx'), ac = ler('src/lib/acesso.ts'), app = ler('src/App.tsx')
+  const longo = v?.linkDaSala('governo-de-alagoas', 'gabinete-governo-de-alagoas', '-P9ro_JybYIETpdHPcx_'), curto = v?.linkParaMandar({ id: '-P9ro_JybYIETpdHPcx_', link: longo })
+  trava('Reunião: o link que se manda é curto e não mostra o cliente nem a secretaria; o de fora vai como está', Boolean(v)
+    && curto === 'https://nossotime.site/#video/-P9ro_JybYIETpdHPcx_' && !/inst=|org=|alagoas/.test(curto) && v.ehLinkDaSala(curto)
+    && v.linkParaMandar({ id: 'x', link: 'https://meet.google.com/a' }) === 'https://meet.google.com/a'
+    && v.reuniaoDoLinkCurto('', '#video/-P9ro_JybYIETpdHPcx_') === '-P9ro_JybYIETpdHPcx_' && v.reuniaoDoLinkCurto('?inst=a&org=b', '#video/x') === '' && v.reuniaoDoLinkCurto('', '#video/x/saude') === ''
+    && /const link = linkParaMandar\(r\)/.test(ld))
+  trava('Reunião: o link curto acha a reunião só nas secretarias da pessoa, antes de escolher a secretaria',
+    /export async function orgaoDaReuniao\(l: OrgaoNT\[\], id: string\)/.test(ac) && /instituicoes\/\$\{o\.inst\}\/orgaos\/\$\{o\.org\}\/reunioes\/\$\{id\}\/quando/.test(ac)
+    && /await orgaoDaReuniao\(l, reuniaoDoLinkCurto\(location\.search, location\.hash\)\)\n\s+if \(!vivo\) return\n[\s\S]{0,400}escolherOrgao\(l\)/.test(app))
+}
+
+// Dono 27/12 18h10: o que vai dentro do anel cabe nele em qualquer aparelho, sem poluição (palavra proporcional, título em 2 linhas, 1 linha embaixo)
+{
+  const css = ler('src/telas/fone/orbita.css')
+  trava('Anel: o conteúdo de dentro cabe no anel e acompanha o tamanho dele', /\.orb-giro \{ container-type:inline-size \}/.test(css) && /\.orb-giro \.orb-centro \{ inset:22% 20%/.test(css)
+    && /\.orb-giro \.orb-grande \{ max-width:100%; overflow:hidden; font-size:clamp\([^)]*cqw/.test(css) && /\.orb-giro \.orb-tit \{ -webkit-line-clamp:2/.test(css) && /\.orb-giro \.orb-abre small \{[^}]*-webkit-line-clamp:1/.test(css))
+}
+
+// Dono 27/12 18h12: na lista das Demandas a linha não repete o anel; o prazo vem na frente (lista A)
+{
+  const tel = ler('src/telas/fone/Telas.tsx'), css = ler('src/telas/fone/orbita.css')
+  const linha = tel.slice(tel.indexOf('export function LinhaDoItem'), tel.indexOf('// ---------- Abrir um comando'))
+  trava('Lista das Demandas: sem o anel repetido, prazo na frente', linha.length > 0 && !/<AnelPequeno/.test(linha) && /<span className=\{'orb-item-prazo orb-t-' \+ t\.cor\}><b>\{num \?\? t\.grande\}<\/b>/.test(linha)
+    && linha.indexOf('orb-item-prazo') < linha.indexOf('orb-item-t') && /\.orb-item-prazo \{ flex:none/.test(css))
+}
+
+// Dono 27/12 18h21: "Tirar o anel" das Demandas. O anel grande fica só no Painel; Demandas no celular abre direto na lista, sem "Mais"
+{
+  const cx = ler('src/telas/Caixa.tsx')
+  // dono 27/12 18h42: "Destaque e grade". A mais perto do prazo em destaque, com os botões; as outras em quadros, dois por linha, em todo aparelho
+  { const tl = ler('src/telas/fone/Telas.tsx'), grade = tl.slice(tl.indexOf('export function DemandasEmGrade'), tl.indexOf('// ---------- Abrir um comando')), cx2 = ler('src/telas/Caixa.tsx'), oc = ler('src/telas/fone/orbita.css')
+    trava('Demandas no celular: destaque e grade, sem anel', /\{orbita \? <DemandasEmGrade lista=\{\[\.\.\.comNovidade, \.\.\.semNovidade\]\}/.test(cx2) && /<Destaque i=\{primeira\}/.test(grade) && /className="orb-grade"/.test(grade) && /<Quadro key=\{i\.id\}/.test(grade) && !/<Giro|<Circulo|<AnelPequeno/.test(grade)
+      && /vivas\.reduce\(\(a, b\) => \(prazo\(b\) < prazo\(a\)/.test(grade) && /\.orb-grade \{ display:grid; grid-template-columns:repeat\(2, minmax\(0, 1fr\)\)/.test(oc) && /\.orb-pilulas \{[^}]*overflow-x:auto/.test(oc)) }
+  trava('Demandas no celular: sem o anel grande, direto na lista com busca e filtro em cima', !/DemandasEmOrbita|<EmDia |<Mais /.test(cx) && /<BuscaDemandas /.test(cx) && /<CartaoItem key=\{i\.id\}/.test(cx))
+}
+
+
+
+// Dono 27/12 18h25: "Eu não aceito vídeo no nosso time". Nenhum anexo aceita vídeo, em nenhum campo e em nenhum aparelho.
+{
+  const sv = ler('src/lib/semVideo.ts'), mn = ler('src/main.tsx'), dd = ler('src/lib/dados.ts'), st = ler('firebase/storage.rules')
+  const iLiga = mn.indexOf('\nligarSemVideo()'), iRaiz = mn.indexOf('createRoot(')
+  trava('Sem vídeo: o vigia liga antes da tela e confere todo campo de arquivo na captura', iLiga > 0 && iRaiz > iLiga && /import \{ ligarSemVideo \} from '\.\/lib\/semVideo'/.test(mn)
+    && /document\.addEventListener\('change', conferir, true\)/.test(sv) && /document\.addEventListener\('input', conferir, true\)/.test(sv) && /e\.stopImmediatePropagation\(\)/.test(sv))
+  trava('Sem vídeo: o envio recusa vídeo (anexos e chat) com o aviso em português', /export async function enviarArquivo\([^)]*\): Promise<Anexo> \{\n  if \(ehVideo\(arquivo\)\) throw new Error\(AVISO_VIDEO\)/.test(dd)
+    && /export async function enviarAnexoChat\([^)]*\): Promise<Anexo> \{\n[^\n]*\n  if \(ehVideo\(\{ type: arquivo\.type, name: nome \}\)\) throw new Error\(AVISO_VIDEO\)/.test(dd)
+    && /AVISO_VIDEO = 'O Nosso Time não aceita vídeo\. Envie foto ou PDF\.'/.test(sv))
+  trava('Sem vídeo: as regras do Storage não aceitam vídeo em pasta nenhuma', st.length > 0 && !/video/i.test(st) && !/contentType\.matches\('\.\*'\)/.test(st))
+  const fontes = []
+  const anda = (d) => { for (const n of readdirSync(raiz + d, { withFileTypes: true })) { const p = `${d}/${n.name}`; if (n.isDirectory()) anda(p); else if (/\.(tsx?|html)$/.test(n.name)) fontes.push(p) } }
+  anda('src'); fontes.push('index.html')
+  const comVideo = fontes.filter((f) => /accept=\{?['"`][^'"`]*(video|\*\/\*)/i.test(ler(f)) || /accept=\{[^}]*(video|\*\/\*)/i.test(ler(f)))
+  trava('Sem vídeo: nenhum campo de arquivo pede vídeo no "accept"', comVideo.length === 0)
+  const m = await import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(sv))).catch(() => null)
+  const f = (type, name) => ({ type, name })
+  trava('Sem vídeo: reconhece vídeo de iPhone, Android e computador, e deixa passar foto, PDF e áudio', Boolean(m)
+    && m.ehVideo(f('video/quicktime', 'IMG_1.MOV')) && m.ehVideo(f('video/mp4', 'a.mp4')) && m.ehVideo(f('video/3gpp', 'b.3gp')) && m.ehVideo(f('', 'VID_2.MP4')) && m.ehVideo(f('', 'c.webm'))
+    && !m.ehVideo(f('image/heic', 'IMG_2.HEIC')) && !m.ehVideo(f('image/jpeg', 'd.jpg')) && !m.ehVideo(f('application/pdf', 'e.pdf')) && !m.ehVideo(f('audio/mp4', 'f.m4a')) && !m.ehVideo(f('audio/x-m4a', 'g.m4a'))
+    && m.semVideo([f('image/jpeg', 'a.jpg'), f('video/quicktime', 'b.mov'), f('application/pdf', 'c.pdf')]).map((x) => x.name).join() === 'a.jpg,c.pdf')
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

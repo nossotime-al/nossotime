@@ -250,13 +250,14 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
         {!outraSec && <div className="campo nv-quem" {...fita(escolhidos.length > 0)}>Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
           <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} soBusca />
         </div>}
-        {formato !== 'simples' && !outraSec && escolhidos.length > 1 && (
-          <label className="campo" {...fita(Boolean(respDoComando))}>Quem é o responsável?<Ajuda chave="responsavel" />
+        {/* dono 27/12: comando com mais de uma pessoa marcada sempre tem um responsável, que é quem fecha (vale também para o comando simples) */}
+        {!outraSec && escolhidos.length > 1 && (
+          <label className="campo nv-resp" {...fita(Boolean(respDoComando))}>Quem é o responsável?<Ajuda chave="responsavel" />
             <select value={respDoComando} onChange={(e) => setRespCmd(e.target.value)} required>
               <option value="">Escolha uma das pessoas marcadas…</option>
               {escolhidos.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.org_nome ? ` · ${m.org_nome}` : ''}</option>)}
             </select>
-            <small className="dica">Todos concluem etapas. O responsável responde pelo resultado. Quem encerra é o chefe.</small>
+            <small className="dica">{formato === 'simples' ? 'Só o responsável fecha o comando. Os outros marcados veem quem é e podem cobrar se atrasar.' : 'Todos concluem etapas. O responsável responde pelo resultado. Quem encerra é o chefe.'}</small>
           </label>
         )}
         {formato !== 'simples' && !outraSec && (

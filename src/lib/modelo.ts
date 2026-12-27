@@ -350,6 +350,16 @@ export function falta(prazo: number, agora = Date.now()): string {
 /** Para <input type="datetime-local"> no fuso de Maceió (UTC−3, sem horário de verão). */
 export const paraCampo = (n: number) => new Date(n - 3 * 3600e3).toISOString().slice(0, 16)
 export const doCampo = (s: string) => Date.parse(s + ':00-03:00')
+/** Prazo escrito no texto ("15/01/2027" ou "15/01") vira data, às 18h de Maceió. Sem data legível, ou já passada, null: o formulário fica com o padrão dele.
+ *  Dono 27/12: o "Virar comando" da reunião punha o prazo só no texto e o campo ficava em 2 dias. */
+export function prazoDoTexto(p: string, agora = Date.now()): number | null {
+  const m = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(p || ''); if (!m) return null
+  const d = Number(m[1]), mes = Number(m[2]); if (d < 1 || d > 31 || mes < 1 || mes > 12) return null
+  const anoHoje = Number(new Date(agora - 3 * 3600e3).toISOString().slice(0, 4)), em = (a: number) => Date.parse(`${a}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}T18:00:00-03:00`)
+  let t = m[3] ? em(Number(m[3].length === 2 ? '20' + m[3] : m[3])) : em(anoHoje)
+  if (!m[3] && t < agora - 30 * 864e5) t = em(anoHoje + 1)
+  return Number.isFinite(t) && t > agora ? t : null
+}
 
 /** Números vitais (regra fixa): em andamento, concluídas, urgentes abertos, % no prazo e atrasados. */
 export function numeros(itens: Item[], agora = Date.now()) {
