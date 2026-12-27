@@ -82,10 +82,10 @@ export const MANUAL: Funcao[] = [
   f('Dados', 'reunião com o time de técnicos', /tecnicos/, AJUDA['reuniao-tecnicos'], 'chefe'),
   f('Dados', 'apresentações salvas', /apresentac(?:ao|oes)(?: salvas?)?/, 'Uma apresentação pronta para a reunião, montada com os números da análise. Você confere, muda e passa os slides em tela cheia. As antigas ficam no menu do alto, em Apresentações salvas.', 'chefe'),
   f('Dados', 'minhas cobranças', /minhas cobrancas/, 'Tudo que você cobrou a partir de um dado público, e se o número melhorou, piorou ou não mudou. Fica no menu do alto.', 'chefe'),
-  f('Dados', 'alertas de recursos', /alertas?(?: d[aeo]s? (?:recursos?|dinheiro|saude|dados))?$|dinheiro que entrou|recursos/, 'Avisam quando entra dinheiro ou quando um dado foge da média. Aparecem no painel e saem quando você toca no X.', 'chefe'),
+  f('Dados', 'alertas de recursos', /alertas?(?: d[aeo]s? (?:recursos?|dinheiro|saude|dados))?|dinheiro que entrou|recursos/, 'Avisam quando entra dinheiro ou quando um dado foge da média. Aparecem no painel e saem quando você toca no X.', 'chefe'),
   f('Dados', 'dados públicos', /dados? publicos?/, AJUDA.dados + ' No computador, abra Dados públicos no menu do alto. Ou me pergunte, por exemplo: "Como está a dengue?"', 'chefe'),
   // outras telas
-  f('Telas', 'Sala de Comando', /sala de comando|telao|(?:modo )?tv(?: da sala)?$/, AJUDA.sala + ' Abra pelo menu do alto, no computador. Toque em Editar para trocar o que aparece.', 'chefe'),
+  f('Telas', 'Sala de Comando', /sala de comando|telao|\b(?:modo )?tv\b(?: da sala)?/, AJUDA.sala + ' Abra pelo menu do alto, no computador. Toque em Editar para trocar o que aparece.', 'chefe'),
   f('Telas', 'Time em Campo', /time em campo|equipes? de campo/, AJUDA['time-em-campo']), f('Telas', 'Time Resolve', /time resolve|\bchamados?\b/, AJUDA.operacao),
   f('Telas', 'vistorias', /\bvistorias?\b|\binspec(?:ao|oes)\b/, AJUDA.inspecao + ' Toque na unidade para ver as fotos em tela cheia.'),
   f('Telas', 'obras', /(?:monitoramento (?:de |da )?)?\bobras?\b/, AJUDA.obras + ' Uma obra é um monitoramento com local e fotos.'),
