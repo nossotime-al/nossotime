@@ -3400,5 +3400,20 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && /'Copiar link'/.test(ld) && /'Mandar link'/.test(ld) && /'Link copiado'/.test(ld) && !/'(Copy|Copied|Share)[^']*'/.test(ld))
 }
 
+// dono 27/12: "Tá muito grande esse link" — o link que se manda é o curto (site + reunião), sem o cliente nem a secretaria,
+// e quem abre cai na secretaria dele onde a reunião está, com o login e as regras de quem entra de sempre
+{
+  const v = await import(raiz + 'src/lib/salaVideo.ts').catch(() => null), ld = ler('src/telas/LinkDaReuniao.tsx'), ac = ler('src/lib/acesso.ts'), app = ler('src/App.tsx')
+  const longo = v?.linkDaSala('governo-de-alagoas', 'gabinete-governo-de-alagoas', '-P9ro_JybYIETpdHPcx_'), curto = v?.linkParaMandar({ id: '-P9ro_JybYIETpdHPcx_', link: longo })
+  trava('Reunião: o link que se manda é curto e não mostra o cliente nem a secretaria; o de fora vai como está', Boolean(v)
+    && curto === 'https://nossotime.site/#video/-P9ro_JybYIETpdHPcx_' && !/inst=|org=|alagoas/.test(curto) && v.ehLinkDaSala(curto)
+    && v.linkParaMandar({ id: 'x', link: 'https://meet.google.com/a' }) === 'https://meet.google.com/a'
+    && v.reuniaoDoLinkCurto('', '#video/-P9ro_JybYIETpdHPcx_') === '-P9ro_JybYIETpdHPcx_' && v.reuniaoDoLinkCurto('?inst=a&org=b', '#video/x') === '' && v.reuniaoDoLinkCurto('', '#video/x/saude') === ''
+    && /const link = linkParaMandar\(r\)/.test(ld))
+  trava('Reunião: o link curto acha a reunião só nas secretarias da pessoa, antes de escolher a secretaria',
+    /export async function orgaoDaReuniao\(l: OrgaoNT\[\], id: string\)/.test(ac) && /instituicoes\/\$\{o\.inst\}\/orgaos\/\$\{o\.org\}\/reunioes\/\$\{id\}\/quando/.test(ac)
+    && /await orgaoDaReuniao\(l, reuniaoDoLinkCurto\(location\.search, location\.hash\)\)\n\s+if \(!vivo\) return\n[\s\S]{0,400}escolherOrgao\(l\)/.test(app))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

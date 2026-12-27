@@ -18,7 +18,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth'
 import { get, onValue, ref } from 'firebase/database'
 import { auth, db, INST, lerVisita, no, noInst, ORG, sairDaVisita, usarOrgao } from './lib/firebase'
 import { FaixaVisita } from './telas/Visita'
-import { escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
+import { escolherOrgao, linkTimeOperacao, meusOrgaos, orgaoDaReuniao, type OrgaoNT } from './lib/acesso'
 import { type Conversa, escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
 import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
@@ -93,7 +93,7 @@ import { PenteFino } from './telas/PenteFino'
 import { BotaoVideo } from './telas/BotaoVideo'
 import { SalasNaTelaGrande, SalasNoFone } from './telas/Salas'
 import { SalaDeVideo } from './telas/SalaVideo'
-import { podeEntrarNaSala, salaAberta } from './lib/salaVideo'
+import { podeEntrarNaSala, reuniaoDoLinkCurto, salaAberta } from './lib/salaVideo'
 import { SEM_SECS, useOuvirSalas } from './lib/salasAoVivo'
 import { LigarMuse } from './telas/LigarMuse'
 
@@ -135,7 +135,10 @@ export default function App() {
     setEu(lerVisita() ? undefined : perfilGuardado(user.uid))
     let fim = () => {}
     let vivo = true
-    void meusOrgaos(user.uid).then((l) => {
+    void meusOrgaos(user.uid).then(async (l) => {
+      if (!vivo) return
+      // link curto da reunião (dono 27/12): leva para a secretaria da pessoa onde a reunião está
+      await orgaoDaReuniao(l, reuniaoDoLinkCurto(location.search, location.hash))
       if (!vivo) return
       const vis = lerVisita()
       const emVisita = Boolean(vis && vis.inst === INST && vis.org === ORG && !l.some((o) => o.inst === INST && o.org === ORG))
