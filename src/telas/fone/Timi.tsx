@@ -9,8 +9,9 @@ import type { AcaoTimi } from '../../lib/dados'
 import { EscolherPessoas } from '../../ui'
 import { doCampo, quando, type Item, type Reuniao } from '../../lib/modelo'
 import { ORG } from '../../lib/firebase'
-import { conceitosDe, type Conceito } from '../../lib/primeiroUso'
-import { TELAS_TIMI, type Fala } from '../../lib/timi'
+import { conceitosDe, GESTAO, type Conceito } from '../../lib/primeiroUso'
+import type { QuadroTimi } from '../../lib/agente/dados'
+import { telaDoTimi, type Fala } from '../../lib/timi'
 import type { Tipo } from '../../lib/modelo'
 import { tempoDoItem } from './Orbita'
 import { humorDe } from '../../lib/humor'
@@ -21,7 +22,7 @@ import './timi.css'
 /** O rosto no botão do meio da barra de baixo: com aviso novo, ele chama com a cara da notícia. */
 export const RostoTimi = ({ avisos }: { avisos: Notificacao[] }) => <RostoVivo gesto={avisos.length ? gestoDoHumor(humorDe(avisos), 'aviso') : 'parado'} />
 
-const ICONE: Record<string, string> = { Comando: 'enviar', Tarefa: 'enviar', Monitoramento: 'grafico', Obra: 'obra', 'Reunião': 'reunioes', Lembrete: 'relogio' }
+const ICONE: Record<string, string> = { Comando: 'enviar', Tarefa: 'enviar', Monitoramento: 'grafico', Obra: 'obra', 'Reunião': 'reunioes', Lembrete: 'relogio', [GESTAO.nome]: 'alvo' }
 
 const comoFica = (c: Campo, v: string) => (c.tipo === 'data' ? (doCampo(v) ? quando(doCampo(v)) : '') : c.tipo === 'dia' ? v.split('-').reverse().join('/') : c.opcoes ? c.opcoes.find(([o]) => o === v)?.[1] ?? '' : c.pessoas ? c.pessoas.filter((p) => v.split(',').includes(p.id)).map((p) => p.nome).join(', ') : v)
 /** O formulário na conversa (dono 26/12 23h26: "fazer um formulário antes"): o Timi preenche, a pessoa toca na linha que quer mudar e só o botão faz. */
@@ -59,7 +60,13 @@ function Copiar({ texto }: { texto: string }) {
   return <button type="button" className={'tm-copia' + (foi ? ' foi' : '')} aria-label={foi ? 'Mensagem copiada' : 'Copiar a mensagem'} onClick={() => void copia()}><Icone n={foi ? 'ok' : 'copiar'} t={19} /></button>
 }
 
-export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas }: {
+/** Dado público, meta e pente-fino: o número que importa grande, poucas linhas e a fonte miúda. */
+const Quadro = ({ q }: { q: QuadroTimi }) => <div className="tm-quadro">
+  {q.grande && <strong>{q.grande}</strong>}<b>{q.titulo}</b>{q.apoio && <p>{q.apoio}</p>}
+  {q.linhas.length > 0 && <ul>{q.linhas.map((l, k) => <li key={k}><span>{l.nome}</span><b className={'c-' + l.tom}>{l.valor}</b>{l.detalhe && <small>{l.detalhe}</small>}</li>)}</ul>}
+  {q.rodape && <small>{q.rodape}</small>}
+</div>
+export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas, gestao }: { /** chefes e gabinetes */ gestao?: boolean;
   /** perguntou o que ele sabe fazer */ explica: number; escrito: MutableRefObject<Record<string, string>>; tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
   texto: string; setTexto: (t: string) => void; mandar: () => void; pensa: boolean; grava: boolean; segundos: number; mic: ReactNode
   /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; /** botões de um aviso que chegou */ respostas: (f: Fala) => { nome: string; acao: AcaoTimi }[]; responder: (a: AcaoTimi) => void; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; /** ainda buscando o histórico */ abrindo: boolean; /** há falas mais antigas */ antigas?: () => void;
@@ -79,7 +86,7 @@ export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, i
   const irAo = (id?: string) => lista.current?.querySelector(`[data-fala="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   const oDia = (em?: number) => { if (!em) return ''; const d = (x: number) => new Date(x).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }), h = Date.now(); return d(em) === d(h) ? 'Hoje' : d(em) === d(h - 864e5) ? 'Ontem' : d(em) }
   const lendo = Boolean(sabe || sobre) && !grava && !treino, ultima = n - 1, [gesto, setGesto] = useGesto({ grava, pensa, texto, ultima: falas[ultima], abrindo })
-  const oQueSei = <ul className="tm-lista">{conceitosDe(tipo).map((c) => <li key={c.nome}><button type="button" onClick={() => { setSobre(c); setGesto('fala'); scrollTo(0, 0) }}><Icone n={ICONE[c.nome] ?? 'demandas'} t={22} /><span><b>{c.nome}</b><small>{c.frase}</small></span></button></li>)}</ul>
+  const oQueSei = <ul className="tm-lista">{[...conceitosDe(tipo), ...(gestao ? [GESTAO] : [])].map((c) => <li key={c.nome}><button type="button" onClick={() => { setSobre(c); setGesto('fala'); scrollTo(0, 0) }}><Icone n={ICONE[c.nome] ?? 'demandas'} t={22} /><span><b>{c.nome}</b><small>{c.frase}</small></span></button></li>)}</ul>
   return (
     <div className="tm">
       {noInicio ? <section className={'tm-inicio' + (lendo ? ' tm-lendo' : '')}>
@@ -100,11 +107,11 @@ export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, i
               return r ? [{ id, titulo: r.assunto, lado: quando(r.quando).replace(/\/\d{4}, /, ' às ').replace(/\/\d{2}, /, ' às '), cor: 'azul', abre: `#reuniao/${id}` }] : []
             }), vejo = todos === k ? achados : achados.slice(0, 4)
             return <Fragment key={f.id ?? k}>{oDia(f.em) !== oDia(falas[k - 1]?.em) && <small className="tm-dia">{oDia(f.em)}</small>}<div data-fala={f.id} className={'tm-f ' + f.de}>
-              <p>{f.feito && <Icone n="ok" t={20} />}{f.texto}</p>
+              {f.quadro ? <Quadro q={f.quadro} /> : <p>{f.feito && <Icone n="ok" t={20} />}{f.texto}</p>}
               {achados.length > 0 && <div className="tm-achados">{vejo.map((a) => <button key={a.id} type="button" onClick={() => ir(a.abre)}><span>{a.titulo}</span><b className={'c-' + a.cor}>{a.lado}</b></button>)}{vejo.length < achados.length && <button type="button" onClick={() => setTodos(k)}><span>Ver mais {achados.length - vejo.length}</span></button>}</div>}
-              {f.abrir && TELAS_TIMI[f.abrir] && <button type="button" className="tm-abrir" onClick={() => (f.abrir === 'formulario' ? formulario() : ir(TELAS_TIMI[f.abrir!][1]))}>{TELAS_TIMI[f.abrir][0]}</button>}
+              {telaDoTimi(f.abrir) && <button type="button" className="tm-abrir" onClick={() => (f.abrir === 'formulario' ? formulario() : ir(telaDoTimi(f.abrir)![1]))}>{telaDoTimi(f.abrir)![0]}</button>}
               {f.aviso && !ficha && respostas(f).length > 0 && <span className="tm-resp">{respostas(f).map((r) => <button key={r.nome} type="button" disabled={pensa} onClick={() => responder(r.acao)}>{r.nome}</button>)}</span>}
-              {f.texto && !f.montou && <Copiar texto={[f.texto, ...achados.map((a) => `${a.titulo}: ${a.lado}`)].join('\n')} />}
+              {f.texto && !f.montou && !f.reservado && <Copiar texto={[f.texto, ...achados.map((a) => `${a.titulo}: ${a.lado}`)].join('\n')} />}
               {f.montou && k === ultima && ficha && <FichaTimi escrito={escrito} ficha={ficha} confirmar={confirmar} desistir={desistir} ocupado={pensa} online={online} treino={treino} />}
             </div></Fragment>
           })}

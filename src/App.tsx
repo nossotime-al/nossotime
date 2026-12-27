@@ -322,6 +322,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const novosParaMim = useMemo(() => itens.filter((i) => i.status === 'aberto' && !i.iniciado_em && i.criador !== eu.id && i.participantes?.[eu.id] && !soAcompanha(i, eu.id) && i.participantes[eu.id].aceito !== false).length, [itens, eu.id])
   // Dados públicos (Bloco 1): todos os chefes (Prefeito, Governador, Vice, Secretário), o Gabinete e o dono
   const veDados = ehChefe(eu.tipo) || ehGabinetePrefeito(eu.tipo) || governanca || Boolean(eu.dono)
+  // o Timi responde aos chefes e gabinetes sobre dados públicos, metas e pente-fino, no celular e do lado da tela grande (dono 27/12)
+  const gestaoTimi = veDados ? { area: areaDados, topo: areaDados == null, inst: INST, org: ORG } : undefined
   // dono 08/12: uma página do painel para cada dado público (4, 5, 6...), cada uma exclusiva do dado
   // dono 22/12: "quando se clicar em qualquer dado público, qualquer outra configuração do site não deve aparecer (colunas do lado,
   // barra)... sempre com botão de voltar e sair, isso tem que abrir a tela toda, vale pra todas as páginas".
@@ -378,7 +380,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'arquivo-telas') tela = <ArquivoTelas eu={eu} />
   else if (rota === 'ranking') tela = <RankingMes eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
   else if (rota === 'historico') tela = <HistoricoTrimestre eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
-  else if (rota === 'novo') tela = <NovoItem avisos={notificacoes} itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
+  else if (rota === 'novo') tela = <NovoItem avisos={notificacoes} itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} gestao={gestaoTimi} />
   else if (rota === 'item' && largo && lateral === 'B') tela = <div className="dividido"><Caixa itens={itens} filtro="abertos" ir={ir} veTudo={veTudo} notificacoes={notificacoes} /><div className="dividido-det"><ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} /></div></div>
   // B2-13: comando que o topo mandou direto para outra secretaria (#fora/{org}/{id})
   else if (rota === 'fora' && arg) tela = <ItemFora key={hash} eu={eu} org={arg} id={hash.slice(1).split('/')[2] ?? ''} nomeOrg={secs.find((s) => s.org === arg)?.nome ?? 'Secretaria'} ir={ir} />
@@ -514,7 +516,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           </div>
         )})()}
       {/* dono 27/12: o Timi puxa a conversa em qualquer tela e, na tela grande, fica no lugar do Criar */}
-      <Assessor eu={eu} itens={itens} reunioes={reunioes} rota={rota} arg={arg} ir={ir} celular={noCelularAgora} calado={espelho} conversa={(fechar) => <NovoItem doLado={fechar} avisos={notificacoes} itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />} />
+      <Assessor eu={eu} itens={itens} reunioes={reunioes} rota={rota} arg={arg} ir={ir} celular={noCelularAgora} calado={espelho} conversa={(fechar) => <NovoItem doLado={fechar} gestao={gestaoTimi} avisos={notificacoes} itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />} />
       <AvisoVersao />
       {(!dadoNaTelaToda || inicioNaTelaToda) && <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />}
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}

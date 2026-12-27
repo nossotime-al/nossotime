@@ -10,7 +10,7 @@ import type { Fala } from './timi'
 
 export const POR_VEZ = 80
 type Guardavel = Fala & { id: string; em: number }
-const vale = (f: Fala): f is Guardavel => Boolean(f.id && f.em && !f.montou && !f.treino)
+const vale = (f: Fala): f is Guardavel => Boolean(f.id && f.em && !f.montou && !f.treino && !f.reservado)
 const cabe = (f: Guardavel) => { const { id: _id, montou: _m, ...x } = f; return limpo({ ...x, texto: x.texto.slice(0, 4000) }) }
 /** Junta o que está na tela com o que veio do banco, sem repetir, na ordem em que aconteceu. */
 export const juntarFalas = (antigas: Fala[], daTela: Fala[]): Fala[] => { const v = new Map(antigas.map((f) => [f.id, f])); for (const f of daTela) v.set(f.id, f); return [...v.values()].sort((a, b) => (a.em ?? 0) - (b.em ?? 0)) }
