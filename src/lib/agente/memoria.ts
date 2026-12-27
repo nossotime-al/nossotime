@@ -445,16 +445,16 @@ export function chave(dito: string): string {
   return l.length ? `${jeito(b)}|${l.join(' ')}` : ''
 }
 const inteira = (t: string) => base(t).replace(/[^a-z0-9@]+/g, ' ').trim()
-type Mapas = { frase: Map<string, Fato>; chave: Map<string, Fato | null> }
+type Mapas = { frase: Map<string, Fato>; chave: Map<string, Fato> }
 let deCor: Mapas | undefined, todas: Mapas | undefined
 function montar(comJa: boolean): Mapas {
-  const porFrase = new Map<string, Fato>(), porChave = new Map<string, Fato | null>()
+  const porFrase = new Map<string, Fato>(), porChave = new Map<string, Fato>(), dobradas = new Set<string>()
   for (const f of Object.values(MEMORIA).flat()) if (comJa || !f[2]?.ja) for (const q of [f[0], ...(f[2]?.ou ?? [])]) {
     porFrase.set(inteira(q), f)
     // duas perguntas diferentes que ficam iguais sem o enfeite: só vale a frase inteira
-    const c = chave(q), ja = porChave.get(c); porChave.set(c, ja === undefined || ja === f ? f : null)
+    const c = chave(q), ja = porChave.get(c); if (ja && ja !== f) dobradas.add(c); else porChave.set(c, f)
   }
-  return { frase: porFrase, chave: porChave }
+  return { frase: porFrase, chave: new Map([...porChave].filter(([c]) => !dobradas.has(c))) }
 }
 /** O que o Timi decorou sobre isto. null = não é uma pergunta decorada. `ninguem` = as regras não souberam: valem também as que costumam ser delas. */
 export function lembrar(dito: string, chefe: boolean, ninguem = false): { resposta: string; abrir: string } | null {
@@ -474,13 +474,12 @@ function dela(f: Fato, chefe: boolean) {
  * Ninguém soube responder: a pergunta decorada que tem quase as mesmas palavras. Palavra que não está em nenhuma pergunta (nome de gente, de
  * cartão) já é outro assunto, e empate também não vale.
  */
-function maisParecida(c: string, m: Map<string, Fato | null>): Fato | null {
+function maisParecida(c: string, m: Map<string, Fato>): Fato | null {
   const abre = (x: string) => { const [j, l] = x.split('|'); return [j, l.split(' ')] as const }, [jeitoDela, ps] = abre(c)
   if (ps.length < 2) return null
   const todas = new Set([...m.keys()].flatMap((k) => abre(k)[1])); if (!ps.every((p) => todas.has(p))) return null
   let melhor = 0, f: Fato | null = null
   for (const [k, x] of m) {
-    if (!x) continue
     const [j, l] = abre(k), iguais = ps.filter((p) => l.includes(p)).length, nota = iguais < 2 ? 0 : (2 * iguais) / (ps.length + l.length) - (j === jeitoDela ? 0 : !j || !jeitoDela ? 0.05 : 0.2)
     if (nota > melhor) { melhor = nota; f = x } else if (nota === melhor && x !== f) f = null
   }
