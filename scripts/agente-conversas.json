@@ -2115,9 +2115,6 @@
   "manda uma tarefa pra Ana conferir o estoque até sexta": [
    "Tarefa | Nova tarefa | titulo=Conferir o estoque; pessoas=ana; responsavel=ana; prazo=2027-01-01T18:00; nivel=normal"
   ],
-  "cria um monitoramento da reforma da escola com o Carlos até dia 30": [
-   "Monitoramento | Novo monitoramento | titulo=Reforma da escola; pessoas=carlos; responsavel=carlos; prazo=2026-12-30T18:00; nivel=normal"
-  ],
   "qual a população de Maceió?": [
    "Os dados públicos são dos chefes e gabin"
   ],

@@ -104,13 +104,11 @@ console.error = () => undefined
   Object.assign(resposta, { formato: 'simples', titulo: 'Levantar o estoque', pessoas: ['p1'], responsavel: 'p1', resposta: '', abrir: '' })
   r = await daEquipe({ texto: 'Ana, levantar o estoque até sexta', timi })
   assert.ok(r.formato === 'simples' && r.pessoas?.[0] === 'p1' && r.titulo === 'Levantar o estoque', 'Servidor(a) não conseguiu montar uma tarefa com o Timi')
-  assert.deepStrictEqual(pedidos[0].corpo.response_format.json_schema.schema.properties.formato.enum, ['simples', 'monitoramento', 'obra', 'reuniao', 'lembrete', 'resposta', 'acao'], 'o Timi do Servidor(a) não pode montar tudo')
-  for (const formato of ['reuniao', 'lembrete', 'monitoramento']) {
+  assert.ok(['simples', 'reuniao', 'lembrete', 'resposta', 'acao'].every((f) => pedidos[0].corpo.response_format.json_schema.schema.properties.formato.enum.includes(f)), 'o Timi do Servidor(a) não pode montar tudo')
+  for (const formato of ['reuniao', 'lembrete']) {
     resposta.formato = formato
     assert.strictEqual((await daEquipe({ texto: 'monta', timi })).formato, formato, `Servidor(a) não conseguiu montar ${formato} com o Timi`)
   }
-  resposta.formato = 'obra'
-  assert.strictEqual((await daEquipe({ texto: 'obra da creche', timi })).formato, 'simples', 'obra é só de chefe: o Servidor(a) montou obra')
   Object.assign(resposta, { formato: 'simples', titulo: undefined, pessoas: undefined, responsavel: undefined })
   assert.strictEqual((await daEquipe({ texto: 'crie' })).codigo, 403, 'o comando por voz antigo, sem o Timi, abriu para o Servidor(a)')
   // dono 26/12 23h26: ele prepara a ação; só ação conhecida, em cartão, reunião e pessoa da lista

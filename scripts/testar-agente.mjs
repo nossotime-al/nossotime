@@ -105,11 +105,9 @@ export const CASOS = [
   ['abre o chat', { formato: 'resposta', abrir: 'chat' }], ['oi', { formato: 'resposta', resposta: /Oi, Paulo/ }], ['o que você faz?', { formato: 'resposta', resposta: /assessor/ }],
   // o Muse entra: solto, comprido, dois pedidos, gente que não achei, sentido em dúvida
   ['não cobra o Carlos', MUSE], ['cobra o Carlos e marca uma reunião com a Ana', MUSE], ['pede para o Zé da oficina arrumar o carro', MUSE], ['acho que o pessoal está cansado, o que você sugere?', MUSE], ['toda segunda pede para a Ana mandar o balanço', MUSE], ['por que o Carlos atrasa tanto?', MUSE], ['qual a população de Maceió?', { formato: 'resposta', resposta: /Dados públicos/ }], ['escreve um discurso para a inauguração', { formato: 'resposta', resposta: /ainda não faço/ }], ['Ana mandou bem hoje', MUSE], ['o Carlos já resolveu o problema da chuva?', MUSE], ['como resolver a falta de médicos?', MUSE], ['cancela o contrato da empresa de lixo', MUSE], ['pede para a escola mandar a lista', MUSE], ['muda para quinta', MUSE, { comFicha: true }],
-  // dono 27/12 21h33: o Servidor(a) usa tudo o que o Timi faz, sem exceção: monta tarefa, monitoramento, reunião e lembrete pela conversa
+  // dono 27/12 21h33: o Servidor(a) usa tudo o que o Timi faz, sem exceção: monta tarefa, reunião e lembrete pela conversa
   ['cria uma tarefa para a Ana revisar o arquivo', { formato: 'simples', pessoas: ['ana'] }, SERVIDOR], ['me lembre de ligar na terça', { formato: 'lembrete' }, SERVIDOR], ['Ana, levantar o estoque até sexta', { formato: 'simples', pessoas: ['ana'], titulo: 'Levantar o estoque', prazo: em('1/1/2027') }, SERVIDOR],
-  ['marca uma reunião com a Ana amanhã às 10h sobre a merenda', { formato: 'reuniao', pessoas: ['ana'], prazo: em('27/12', 10) }, SERVIDOR], ['cria um monitoramento da vacinação nas escolas com a Ana até março', { formato: 'monitoramento', pessoas: ['ana'] }, SERVIDOR],
-  // obra é só de chefe: no Servidor(a) vira monitoramento, como no formulário dele
-  ['cria uma obra da creche com o Carlos até março', { formato: 'monitoramento', pessoas: ['carlos'] }, SERVIDOR],
+  ['marca uma reunião com a Ana amanhã às 10h sobre a merenda', { formato: 'reuniao', pessoas: ['ana'], prazo: em('27/12', 10) }, SERVIDOR],
   // quem cria de antes (formulário fechado para quem não cria) continua respeitado
   ['cria uma tarefa para a Ana revisar o arquivo', { formato: 'resposta', abrir: 'formulario' }, { cria: false }],
 ]

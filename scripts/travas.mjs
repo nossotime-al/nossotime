@@ -3642,7 +3642,7 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Editar: X, Cancelar e Esc fecham a janela' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
 }
 // Dono 27/12 21h33: "o servidor pode tbm usar as funções que o timi oferece sem exceção agora". O botão de voz saiu; pelo Timi o Servidor(a)
-// monta tarefa, monitoramento, reunião e lembrete (obra, cobrar, dados públicos e metas continuam dos chefes, pelas regras de cada tela).
+// monta tarefa, reunião e lembrete (obra, monitoramento, cobrar, dados públicos e metas continuam dos chefes, pelas regras de cada tela).
 // O teste de verdade de cada função como Servidor(a) está em scripts/testar-agente.mjs (SERVIDOR) e functions/testar-muse.js.
 {
   const novo = ler('src/telas/NovoItem.tsx'), voz = ler('functions/comandoVoz.js'), reg = ler('src/lib/agente/regras.ts')

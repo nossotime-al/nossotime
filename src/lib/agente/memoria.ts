@@ -54,7 +54,7 @@ export const MEMORIA: Record<string, Fato[]> = {
   ],
   'O Timi': [
     ['Quem é você?', 'Sou o Timi, o seu assessor aqui no Nosso Time. Monto comandos, reuniões e lembretes e tiro dúvidas.', { equipe: 'Sou o Timi, o seu assessor aqui no Nosso Time. Monto tarefas, reuniões e lembretes, digo o que está com você e tiro dúvidas do app.', ou: ['Qual o seu nome?', 'Quem é o Timi?'], ja: true }],
-    ['O que você sabe fazer?', 'Monto comando, monitoramento, reunião e lembrete, cobro, mudo prazo e respondo sobre a sua agenda, a equipe, os dados públicos, as metas e o pente-fino.', { equipe: 'Monto tarefa, monitoramento, reunião e lembrete, digo o que está com você e os seus prazos e ensino o app. Também dou ciência, comento, peço prazo e concluo por você.', ou: ['No que você pode me ajudar?', 'Para que você serve?', 'O que você faz?'], ja: true }],
+    ['O que você sabe fazer?', 'Monto comando, monitoramento, reunião e lembrete, cobro, mudo prazo e respondo sobre a sua agenda, a equipe, os dados públicos, as metas e o pente-fino.', { equipe: 'Monto tarefa, reunião e lembrete, digo o que está com você e os seus prazos e ensino o app. Também dou ciência, comento, peço prazo e concluo por você.', ou: ['No que você pode me ajudar?', 'Para que você serve?', 'O que você faz?'], ja: true }],
     ['O que você não faz?', 'Não envio nada sem o seu toque, não leio as suas conversas do Chat e não invento número.'],
     ['Você é uma pessoa ou um robô?', 'Sou um assessor automático do app. Para falar com gente, use o Chat ou o Suporte, no menu do alto.', { ou: ['Você é um robô?', 'Você é uma pessoa de verdade?'] }],
     ['Você envia alguma coisa sozinho?', 'Não. Eu monto, você confere, e só sai quando você toca em Enviar.', { ou: ['Você manda alguma coisa sem eu ver?'] }],
@@ -165,7 +165,7 @@ export const MEMORIA: Record<string, Fato[]> = {
   'Monitoramento e obra': [
     ['O que é um monitoramento?', 'Um trabalho dividido em etapas. Quem recebe conclui cada uma com uma foto ou uma frase, e você vê o que andou.', { equipe: 'Um trabalho dividido em etapas. Você conclui cada uma com uma foto ou uma frase.', ja: true }],
     ['Qual a diferença entre comando e monitoramento?', 'Comando é uma entrega só. Monitoramento é um trabalho maior, com etapas.'],
-    ['Como crio um monitoramento?', 'Me diga: "monitorar a reforma da escola, com o Carlos, até dia 30". Eu monto e você envia.', { ou: ['Como faço um monitoramento?'] }],
+    ['Como crio um monitoramento?', 'Me diga: "monitorar a reforma da escola, com o Carlos, até dia 30". Eu monto e você envia.', { equipe: SO_CHEFE, ou: ['Como faço um monitoramento?'] }],
     ['O que é uma obra no app?', 'Um monitoramento com local e fotos. Ela aparece no mapa da Central.', { ou: ['O que é obra?'] }],
     ['Como acompanho uma obra?', 'Me diga o local e quem cuida: "obra da creche do Benedito Bentes, com o Carlos, até março".', { equipe: SO_CHEFE, ou: ['Como crio uma obra?', 'Como cadastro uma obra?'] }],
     ['Como concluo uma etapa?', 'Abra o monitoramento, toque na etapa e mande uma foto ou uma frase do que foi feito.', { ou: ['Como marco uma etapa como pronta?'] }],

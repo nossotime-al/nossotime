@@ -55,7 +55,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
   const comIa = nucleo, orbita = useOrbita()
   const [modo, setModo] = useState<'escolha' | 'voz' | 'manual'>(() => (comIa && dispositivoAgora() === 'celular' && location.hash === '#novo' && !pre.titulo && !pre.destino ? 'escolha' : 'manual'))
   // dono 26/12: no celular o Timi fica no lugar do Criar para todos. Dono 27/12 21h33: o Servidor(a) usa tudo o que o Timi faz, sem exceção:
-  // ele monta tarefa, monitoramento, reunião e lembrete também, com as regras do formulário dela (obra só de chefe; meta só dos chefes, no Plano)
+  // ele monta tarefa, reunião e lembrete também, com as regras do formulário dela (obra só de chefe; meta só dos chefes, no Plano)
   const [semTimi, setSemTimi] = useState(() => !(dispositivoAgora() === 'celular' && location.hash === '#novo' && !pre.titulo && !pre.destino)), comTimi = orbita && !comIa
   const [titulo, setTitulo] = useState(pre.titulo ?? '')
   const ferias = useFeriasOrgao()
