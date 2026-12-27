@@ -11,12 +11,16 @@ on:
       o_que:
         description: 'O que publicar'
         type: choice
-        options: [regras, funcoes, ia, dominio, sentinela, apagar, senha, espelho, demo, pentefino, muse, whatsapp, codigo-whatsapp, coleta-sp, pente-fino-job, tudo]
+        options: [regras, funcoes, ia, dominio, sentinela, apagar, senha, espelho, demo, pentefino, muse, revisao-muse, whatsapp, codigo-whatsapp, coleta-sp, pente-fino-job, tudo]
         default: regras
       whatsapp_ligado:
         description: 'WhatsApp: mandar para as pessoas (desmarcado = publica desligado)'
         type: boolean
         default: true
+      chave_publica:
+        description: 'Só na opção revisao-muse: chave que cifra a senha (vazio = encerra a conta de teste)'
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -61,7 +65,7 @@ jobs:
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
   funcoes:
-    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras' && inputs.o_que != 'whatsapp' && inputs.o_que != 'coleta-sp' && inputs.o_que != 'pente-fino-job' && inputs.o_que != 'codigo-whatsapp'
+    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras' && inputs.o_que != 'revisao-muse' && inputs.o_que != 'whatsapp' && inputs.o_que != 'coleta-sp' && inputs.o_que != 'pente-fino-job' && inputs.o_que != 'codigo-whatsapp'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -181,6 +185,23 @@ jobs:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+  # Conta de teste da Meta para avaliar o conector do Muse (27/12): só a demonstração, nenhum cliente real.
+  revisao-muse:
+    if: github.event_name == 'workflow_dispatch' && inputs.o_que == 'revisao-muse'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
+        working-directory: functions
+      - run: node conta-revisao-muse.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          CHAVE_PUBLICA: ${{ inputs.chave_publica }}
+          ENCERRAR: ${{ inputs.chave_publica == '' && '1' || '0' }}
   coleta-sp:
     if: github.event_name == 'workflow_dispatch' && (inputs.o_que == 'coleta-sp' || inputs.o_que == 'pente-fino-job')
     runs-on: ubuntu-latest
