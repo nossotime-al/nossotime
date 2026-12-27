@@ -3641,5 +3641,15 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   const p = conferirFecharEdicao(raiz)
   trava('Editar: X, Cancelar e Esc fecham a janela' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
 }
+// Dono 27/12 21h33: "o servidor pode tbm usar as funções que o timi oferece sem exceção agora". O botão de voz saiu; pelo Timi o Servidor(a)
+// monta tarefa, monitoramento, reunião e lembrete (obra, cobrar, dados públicos e metas continuam dos chefes, pelas regras de cada tela).
+// O teste de verdade de cada função como Servidor(a) está em scripts/testar-agente.mjs (SERVIDOR) e functions/testar-muse.js.
+{
+  const novo = ler('src/telas/NovoItem.tsx'), voz = ler('functions/comandoVoz.js'), reg = ler('src/lib/agente/regras.ts')
+  trava('Timi do Servidor(a): o app abre o Timi que monta para todo perfil', /ir, cria: true, gestao,/.test(novo))
+  trava('Timi do Servidor(a): o servidor deixa quem é do órgão montar pelo Timi', /cria = \(await podeCriar\(u, inst, org\)\) \|\| Boolean\(timi && \(await ehDoOrgao\(u, inst, org\)\)\)/.test(voz))
+  trava('Timi do Servidor(a): o que é só de chefe segue o perfil, não o criar', /lembrar\(dito, chefia\(c\), ninguem\)/.test(reg) && /const chefia = \(c: Pick<Contexto, 'vida'>\) => ehNucleo\(c\.vida\.eu\.tipo\)/.test(reg))
+  trava('Timi do Servidor(a): o robô conversa como Servidor(a) de verdade', /export const SERVIDOR = \{ cria: true, podeObra: false, nomeTipo: 'Tarefa'/.test(ler('scripts/testar-agente.mjs')))
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

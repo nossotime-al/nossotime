@@ -16,7 +16,7 @@ const CENTRO = '.orb-painel .orb-giro, .orb-painel .orb-circulo'
 const O_TIMI = '.dock .central, [data-timi=botao]'
 export const LICOES: Licao[] = [
   { id: 'abrir', nome: 'Abrir o que pede você', texto: 'O círculo mostra o mais urgente. Toque em Abrir para ver tudo dele.', rota: '#painel', alvo: /^Abrir$/, em: 'celular' },
-  { id: 'timi', nome: 'Pedir ao Timi', texto: 'Toque no Timi e fale o que precisa. Ele monta, você confere e envia.', rota: '#painel', alvo: O_TIMI, so: 'chefe' },
+  { id: 'timi', nome: 'Pedir ao Timi', texto: 'Toque no Timi e fale o que precisa. Ele monta, você confere e envia.', rota: '#painel', alvo: O_TIMI }, // dono 27/12 21h33: todo perfil
   { id: 'timi-duvida', nome: 'Tirar uma dúvida', texto: 'Toque no Timi e pergunte o que quiser sobre o app.', rota: '#painel', alvo: O_TIMI, so: 'equipe' },
   { id: 'girar', nome: 'Girar o círculo', texto: 'Deslize o dedo no círculo para ver o próximo assunto.', rota: '#painel', alvo: CENTRO, em: 'celular' },
   { id: 'cobrar', nome: 'Cobrar um atraso', texto: AJUDA.cobrar, rota: 'item', alvo: /^Cobrar/, so: 'chefe', botao: 'cobrar' },

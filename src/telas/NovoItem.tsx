@@ -51,10 +51,11 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     try { const x = JSON.parse(sessionStorage.getItem('pre_item') || '{}'); sessionStorage.removeItem('pre_item'); return x } catch { return {} }
   })
   // Comando por voz (dono 08/12, Modelo C): no celular, o botão Comando abre a escolha Por voz / Manual
-  // Dono 21/12: criar com IA (Por voz) é só dos gabinetes e chefes; Servidor(a) vai direto ao formulário manual
+  // Dono 21/12: o botão antigo "Por voz" é só dos gabinetes e chefes. Dono 27/12 21h33: ele foi trocado pelo Timi, que o Servidor(a) usa inteiro
   const comIa = nucleo, orbita = useOrbita()
   const [modo, setModo] = useState<'escolha' | 'voz' | 'manual'>(() => (comIa && dispositivoAgora() === 'celular' && location.hash === '#novo' && !pre.titulo && !pre.destino ? 'escolha' : 'manual'))
-  // dono 26/12: no celular o Timi fica no lugar do Criar para todos. Servidor(a) pergunta a ele; para criar, ele abre o formulário
+  // dono 26/12: no celular o Timi fica no lugar do Criar para todos. Dono 27/12 21h33: o Servidor(a) usa tudo o que o Timi faz, sem exceção:
+  // ele monta tarefa, monitoramento, reunião e lembrete também, com as regras do formulário dela (obra só de chefe; meta só dos chefes, no Plano)
   const [semTimi, setSemTimi] = useState(() => !(dispositivoAgora() === 'celular' && location.hash === '#novo' && !pre.titulo && !pre.destino)), comTimi = orbita && !comIa
   const [titulo, setTitulo] = useState(pre.titulo ?? '')
   const ferias = useFeriasOrgao()
@@ -157,7 +158,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
 
   // celular em Órbita: o microfone já é a primeira tela; "Escrever" abre o formulário de sempre
   if (modo === 'escolha' && !orbita) return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
-  if (doLado || (modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita || doLado ? { avisos, eu, itens, reunioes, membros, online, secretarias, ir, cria: comIa, gestao, chat, criar: (e) => criarEnviar(e, true) } : undefined} escrever={doLado ? () => { doLado(); ir('#novo') } : orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
+  if (doLado || (modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita || doLado ? { avisos, eu, itens, reunioes, membros, online, secretarias, ir, cria: true, gestao, chat, criar: (e) => criarEnviar(e, true) } : undefined} escrever={doLado ? () => { doLado(); ir('#novo') } : orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
     reuniao={(r) => { sessionStorage.setItem('pre_reuniao', JSON.stringify(r)); ir('#reunioes') }}
     lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual'); setSemTimi(true) }} />
 
