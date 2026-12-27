@@ -15,7 +15,7 @@ Fase 2 do ecossistema Nosso Time (Manual v17.2 TRAVADA): gestão estratégica, d
 
 ## O Timi sabe tudo do app
 
-Toda atualização que cria, muda de nome ou tira uma função muda também o manual do Timi, no mesmo PR: `src/lib/agente/manual.ts` (o que é e como se usa) e, se for tela nova, a rota em `scripts/testar-manual.mjs`. As travas reprovam tela, item do menu, opção de Configurações ou botão ensinado que o Timi não saiba explicar. Se a mudança mexe em uma das perguntas decoradas, a resposta muda também em `src/lib/agente/memoria.ts` (as 559 são testadas em `scripts/testar-memoria-timi.mjs`).
+Toda atualização que cria, muda de nome ou tira uma função muda também o manual do Timi, no mesmo PR: `src/lib/agente/manual.ts` (o que é e como se usa) e, se for tela nova, a rota em `scripts/testar-manual.mjs`. As travas reprovam tela, item do menu, opção de Configurações ou botão ensinado que o Timi não saiba explicar. Se a mudança mexe em uma das perguntas decoradas, a resposta muda também em `src/lib/agente/memoria.ts` (as 559 são testadas em `scripts/testar-memoria-timi.mjs`). Os jeitos de pedir tarefa ficam em `src/lib/agente/pedidos.ts`; jeito novo que ele errar entra como uma linha em `scripts/timi-pedidos.mjs` (500, testados em `scripts/testar-pedidos-timi.mjs`).
 
 ## Firebase
 Usa o mesmo projeto do Time em Campo (`timeoperacao-eb6d2`). Os dados do Nosso Time ficam em

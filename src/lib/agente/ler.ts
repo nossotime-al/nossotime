@@ -37,18 +37,25 @@ const DEPOIS = '(?=\\s*(?:$|[,.;:!?)]|\\d|(?:as|a|ao|de|pela|pelo|no|na|com|e|pa
 /** comDe: "a reunião de sexta" conta como dia (perguntas e reuniões); sem isso, "o relatório de sexta" é o nome do relatório. */
 export function lerData(texto: string, agora: number, horaPadrao = 18, comDe = false): Data {
   let b = base(texto)
-  const hoje = diaDe(agora), h0 = new Date(agora - FUSO), ano = h0.getUTCFullYear(), mes = h0.getUTCMonth() + 1, trechos: Trecho[] = [], dias: number[] = []
+  const hoje = diaDe(agora), h0 = new Date(agora - FUSO), ano = h0.getUTCFullYear(), mes = h0.getUTCMonth() + 1, trechos: Trecho[] = [], dias: number[] = [], comAte: [dia: number, trecho: number][] = []
   let exato = 0, vaga = false, confuso = false
   const acha = (re: string, faz: (m: RegExpExecArray) => number | null | 'exato') => {
     for (const m of [...b.matchAll(new RegExp(`(${ANTES})(?:${re})`, 'g'))]) {
-      if (!comDe && /\b(?:de|da|do)\s+$/.test(m[1])) continue
+      // "às 8h de segunda": o dia é da hora; "o relatório de sexta" não é
+      if (!comDe && /\b(?:de|da|do)\s+$/.test(m[1]) && !/\d\s?h(?:oras?)?(?:\d\d)?\s*$/.test(b.slice(0, m.index))) continue
       const d = faz(m as RegExpExecArray); if (d === null) continue
-      if (d !== 'exato') dias.push(d)
-      trechos.push([m.index!, m.index! + m[0].length]); b = b.slice(0, m.index) + '\u0001'.repeat(m[0].length) + b.slice(m.index! + m[0].length)
+      if (d !== 'exato') { dias.push(d); if (/\bate\b/.test(m[0])) comAte.push([d, trechos.length]) }
+      // "da rua A em 48 horas": o A maiúsculo é o nome da rua
+      const letra = /^.*\b[A-Z]\s+/.exec(m.index ? texto.slice(m.index, m.index! + m[1].length) : '')?.[0].length ?? 0
+      trechos.push([m.index! + letra, m.index! + m[0].length]); b = b.slice(0, m.index) + '\u0001'.repeat(m[0].length) + b.slice(m.index! + m[0].length)
     }
   }
-  if (/\btod[oa]s?(?: os| as)? (?:dias?|semanas?|mes(?:es)?|segundas?|tercas?|quartas?|quintas?|sextas?|sabados?|domingos?)\b|\b(?:semanalmente|mensalmente|diariamente|quinzenalmente|mes que vem|proximo mes|cada (?:dia|semana|mes))\b/.test(b)) confuso = true
+  if (/\btod[oa]s?(?: os| as)? (?:dias?|semanas?|mes(?:es)?|segundas?|tercas?|quartas?|quintas?|sextas?|sabados?|domingos?)\b|\b(?:semanalmente|mensalmente|diariamente|quinzenalmente|cada (?:dia|semana|mes))\b/.test(b)) confuso = true
+  const mesQueVem = /\b(?:mes que vem|proximo mes)\b/.test(b)
   acha('depois de amanha\\b', () => hoje + 2)
+  acha('(?:fim|final) do (?:dia|expediente)\\b', () => hoje)
+  acha(`antes de (${SEMANA.join('|')})(?:-feira| feira)?\\b`, (m) => hoje + ((SEMANA.indexOf(m[2]) - ((hoje + 4) % 7) + 7) % 7 || 7) - 1)
+  acha(`primeiro dia util (?:de|do mes de) (${MES})\\b`, (m) => { const mm = MESES.indexOf(m[2]) + 1; let d = dataValida(ano + (mm < mes ? 1 : 0), mm, 1)!; while ([0, 6].includes((d + 4) % 7) || mm === 1 && new Date(d * DIA).getUTCDate() === 1) d++; return d })
   acha('amanha\\b', () => hoje + 1)
   acha('(?:ainda )?hoje(?: mesmo| ainda)?\\b', () => hoje)
   acha(`\\b(?:daqui a|dentro de|em|prazo de)\\s+(${N})\\s*(dias? uteis|dias?|semanas?|horas?|h)\\b`, (m) => {
@@ -82,6 +89,9 @@ export function lerData(texto: string, agora: number, horaPadrao = 18, comDe = f
   acha('(?:semana que vem|proxima semana)\\b', () => { vaga = true; return hoje - ((hoje + 3) % 7) + 11 })
   acha('(?:fim|final) da semana\\b', () => { vaga = true; const s = (hoje + 3) % 7; return hoje + (s <= 4 ? 4 - s : 11 - s) })
 
+  // "reservar para o dia 20 até segunda": o prazo é o do "até"; o outro dia é do assunto
+  if (!comDe && !exato && new Set(dias).size > 1 && comAte.length === 1) { const [q, k] = comAte[0], x = trechos[k]; dias.splice(0, dias.length, q); trechos.splice(0, trechos.length, x) }
+
   const horas: [number, number][] = []
   const achaH = (re: string, faz: (m: RegExpMatchArray) => [number, number] | null) => {
     for (const m of [...b.matchAll(new RegExp(re, 'g'))]) {
@@ -89,14 +99,17 @@ export function lerData(texto: string, agora: number, horaPadrao = 18, comDe = f
       horas.push(h); trechos.push([m.index!, m.index! + m[0].length]); b = b.slice(0, m.index) + '\u0001'.repeat(m[0].length) + b.slice(m.index! + m[0].length)
     }
   }
+  // "as 14 geladeiras" não é hora; "às 14" é
+  const asCoisas = (m: RegExpMatchArray) => !/^\s*(?:até\s+|ate\s+)?à/i.test(texto.slice(m.index!)) && !new RegExp(`^${DEPOIS}`).test(b.slice(m.index! + m[0].length))
   const PERIODO = '(?:\\s*(?:da|de|pela|a)\\s+(manha|tarde|noite)\\b)?', certa = (h: number, p?: string): number => (p === 'manha' ? h : p ? (h < 12 ? h + 12 : h) : h >= 1 && h < 7 ? h + 12 : h)
   achaH('(?:\\b(?:ate|as|ao|a|pelo|pro)\\s+){0,2}\\bmeio[- ]dia(?: e meia)?\\b', (m) => [12, /meia/.test(m[0]) ? 30 : 0])
-  achaH(`(?:\\b(?:ate|as|pelas|a partir das|la pelas)\\s+){0,2}\\b(\\d{1,2})\\s?(?:horas?|hs|hrs|h|:)\\s?(\\d{2})?(?:min)?\\b${PERIODO}`, (m) => [certa(Number(m[1]), m[3]), Number(m[2] ?? 0)])
-  achaH(`(?:\\bate\\s+)?\\b(?:as|pelas)\\s+(${N})(?:\\s+horas?)?(?:\\s+e\\s+(meia|quinze|trinta))?\\b(?![/%])${PERIODO}`, (m) => (num(m[1]) > 23 ? null : [certa(num(m[1]), m[3]), m[2] === 'quinze' ? 15 : m[2] ? 30 : 0]))
+  achaH(`(?:\\b(?:ate|as|pelas|a partir das|la pelas)\\s+){0,2}\\b(\\d{1,2})\\s?(?:horas?|hs|hrs|h|:)\\s?(\\d{2})?(?:min)?\\b${PERIODO}`, (m) => [Number(m[1]) === 6 && !m[3] ? 6 : certa(Number(m[1]), m[3]), Number(m[2] ?? 0)])
+  achaH(`(?:\\bate\\s+)?\\b(?:as|pelas)\\s+(${N})(?:\\s+horas?)?(?:\\s+e\\s+(meia|quinze|trinta))?\\b(?![/%])${PERIODO}`, (m) => (num(m[1]) > 23 || asCoisas(m) ? null : [certa(num(m[1]), m[3]), m[2] === 'quinze' ? 15 : m[2] ? 30 : 0]))
   if (!horas.length) achaH(`\\b(\\d{1,2}|${N}) e (meia|quinze)\\b${PERIODO}`, (m) => (num(m[1]) > 23 || !num(m[1]) ? null : [certa(num(m[1]), m[3] ?? m[4]), m[0].includes('quinze') ? 15 : 30]))
   if (!horas.length) achaH('\\b(?:bem )?cedo\\b', () => [8, 0])
   if (!horas.length) achaH('\\b(?:de|pela|a|na|no periodo da|durante a)\\s+(manha|tarde|noite)\\b', (m) => [m[1] === 'manha' ? 9 : m[1] === 'tarde' ? 15 : 19, 0])
 
+  if (mesQueVem && !(dias.length === 1 && comAte.length === 1)) confuso = true
   if (new Set(dias).size > 1 || horas.length > 1 || (exato && (dias.length || horas.length))) confuso = true
   const h = horas[0], temDia = dias.length > 0 || exato > 0
   let em = exato
