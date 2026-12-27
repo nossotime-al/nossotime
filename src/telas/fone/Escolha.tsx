@@ -1,20 +1,16 @@
 /*
  * Escolher o que mostrar (dono 27/12 1h45, sobre o menu cinza do iPhone: "Melhore isso, cinematográfico").
- * No lugar do menu do aparelho, a tela inteira: um arco de luz com uma parada para cada opção e o número grande. Só no celular.
+ * Dono 27/12 9h19 e 9h20, sobre o arco na tela inteira: "modernizou demais, a tela sai e fica meio que perdido depois" e "já faça o mesmo conserto" nas outras.
+ * Filtros e "Mais opções" abrem de baixo, numa lista, com a tela de antes aparecendo atrás. Só no celular.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from '../../icones'
 import { Ajuda } from '../Ajuda'
-import { Marca } from './Completa'
 import type { CorOrbita } from './Orbita'
 import './escolha.css'
 
 export type OpcaoDaEscolha = { /** o que está escolhido hoje nela ("Normal") */ agora?: string; id: string; nome: string; n?: number; cor?: CorOrbita; /** com ícone, é uma ação: o ícone vai no lugar do número grande */ icone?: string; ajuda?: string; parada?: boolean; /** já está valendo (Vigiando, por exemplo) */ valendo?: boolean }
-
-/** Onde o arco passa, em % da largura, na altura y (0 a 1). */
-const noArco = (y: number) => 3 + 17 * Math.sqrt(Math.max(0, 1 - ((y - 0.5) / 0.56) ** 2))
-const trecho = (de: number, ate: number) => Array.from({ length: 13 }, (_, k) => { const y = de + ((ate - de) * k) / 12; return `${k ? 'L' : 'M'}${noArco(y).toFixed(2)} ${(y * 100).toFixed(2)}` }).join('')
 
 export function Escolha({ nome, valor, opcoes, escolher }: { /** o que está sendo escolhido */ nome: string; valor: string; opcoes: OpcaoDaEscolha[]; escolher: (id: string) => void }) {
   const [aberta, setAberta] = useState(false), botao = useRef<HTMLButtonElement>(null), atual = opcoes.find((o) => o.id === valor) ?? opcoes[0]
@@ -25,7 +21,7 @@ export function Escolha({ nome, valor, opcoes, escolher }: { /** o que está sen
   </>
 }
 
-function Cena({ nome, valor, opcoes, escolher, fechar, notas = [] }: { /** frases que acompanham as opções */ notas?: string[]; nome: string; valor: string; opcoes: OpcaoDaEscolha[]; escolher: (id: string) => void; fechar: () => void }) {
+function Cena({ nome, valor, opcoes, escolher, fechar, notas = [] }: {  /** frases que acompanham as opções */ notas?: string[]; nome: string; valor: string; opcoes: OpcaoDaEscolha[]; escolher: (id: string) => void; fechar: () => void }) {
   const el = useRef<HTMLDivElement>(null), sair = useRef(fechar), [vai, setVai] = useState(valor), indo = useRef<number>(undefined)
   sair.current = fechar
   useEffect(() => {
@@ -41,25 +37,26 @@ function Cena({ nome, valor, opcoes, escolher, fechar, notas = [] }: { /** frase
     addEventListener('keydown', tecla, true)
     return () => { document.body.style.overflow = antes; removeEventListener('keydown', tecla, true); clearTimeout(indo.current) }
   }, [])
-  // a luz chega na opção tocada e a tela sai
+  // a opção tocada acende e a lista desce
   const tocar = (id: string) => { setVai(id); clearTimeout(indo.current); indo.current = window.setTimeout(() => { escolher(id); if (acoes) setVai('') }, id === valor ? 0 : 220) }
-  const acoes = opcoes.some((o) => o.icone), N = opcoes.length, folga = 0.09 / N
+  const acoes = opcoes.some((o) => o.icone)
   return (
-    <div ref={el} className={'es' + (acoes ? ' es-acoes' : '')} tabIndex={-1} role="dialog" aria-modal="true" aria-label={nome}>
-      <header><Marca /><button type="button" className="es-x" aria-label="Fechar" onClick={fechar}><Icone n="fechar" t={24} /></button></header>
-      <div className="es-rola"><div className="es-palco" role={acoes ? 'group' : 'radiogroup'} aria-label={nome} style={{ minHeight: N * 62 }}>
-        {/* a mesma fita duas vezes: a de trás, larga e desfocada, é o brilho */}
-        {['es-brilho', 'es-fita'].map((camada) => <svg key={camada} className={camada} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{opcoes.map((o, k) => <path key={o.id} d={trecho(k / N + folga, (k + 1) / N - folga)}
-          className={`orb-${o.n === 0 ? 'apagada' : o.cor ?? 'azul'}${o.id === vai || o.valendo ? ' on' : ''}`} style={{ animationDelay: `${k * 45}ms` }} />)}</svg>)}
-        {opcoes.map((o, k) => <button key={o.id} type="button" {...(acoes ? { 'aria-pressed': o.valendo } : { role: 'radio', 'aria-checked': o.id === vai })} disabled={o.parada} aria-label={o.n === undefined ? o.nome : `${o.nome}, ${o.n}`}
-          className={`es-op${o.n === 0 ? ' vazia' : ''}${o.id === vai || o.valendo ? ' on' : ''}`} style={{ paddingLeft: `calc(${noArco((k + 0.5) / N).toFixed(2)}% + ${acoes ? 26 : 30}px)`, animationDelay: `${80 + k * 45}ms` }} onClick={() => tocar(o.id)}>
-          {o.icone ? <i className={`orb-${o.cor ?? 'azul'}`}><Icone n={o.icone} t={25} /></i> : o.n !== undefined && <b className={o.n === 0 ? '' : `orb-${o.cor ?? 'azul'}`}>{o.n}</b>}<span>{o.nome}{o.agora && <small>{o.agora}</small>}</span>{o.icone && o.n ? <em>{o.n}</em> : null}{o.ajuda && <Ajuda texto={o.ajuda} />}</button>)}
-      </div>{notas.map((t) => <p key={t} className="es-nota">{t}</p>)}</div>
+    <div className="esf-fundo" onClick={(e) => { if (e.target === e.currentTarget) fechar() }}>
+      <div ref={el} className="esf" tabIndex={-1} role="dialog" aria-modal="true" aria-label={nome}>
+        <header><h2>{nome}</h2><button type="button" className="esf-x" aria-label="Fechar" onClick={fechar}><Icone n="fechar" t={22} /></button></header>
+        <div className="esf-l">
+          <div role={acoes ? 'group' : 'radiogroup'} aria-label={nome}>{opcoes.map((o) => <button key={o.id} type="button" {...(acoes ? { 'aria-pressed': o.valendo } : { role: 'radio', 'aria-checked': o.id === vai })} disabled={o.parada} aria-label={o.n === undefined ? o.nome : `${o.nome}, ${o.n}`}
+            className={[o.n === 0 && 'vazia', (o.id === vai || o.valendo) && 'on', o.cor === 'ruim' && o.icone && 'ruim'].filter(Boolean).join(' ') || undefined} onClick={() => tocar(o.id)}>
+            {o.icone ? <i className={`orb-${o.cor ?? 'azul'}`}><Icone n={o.icone} t={21} /></i> : o.n !== undefined && <b className={o.n === 0 ? undefined : `orb-${o.cor ?? 'azul'}`}>{o.n}</b>}
+            <span>{o.nome}{o.agora && <small>{o.agora}</small>}</span>{o.icone && o.n ? <em>{o.n}</em> : null}{(o.id === vai || o.valendo) && <Icone n="ok" t={22} />}{o.ajuda && <Ajuda texto={o.ajuda} />}</button>)}</div>
+          {notas.map((t) => <p key={t} className="esf-nota">{t}</p>)}
+        </div>
+      </div>
     </div>
   )
 }
 
-/** "Mais opções" de um formulário (dono 27/12 1h59): cada campo guardado é uma parada do arco; o toque traz o campo para a tela. */
+/** "Mais opções" de um formulário (dono 27/12 1h59): cada campo guardado é uma linha; o toque traz o campo para a tela. */
 export const OpcoesDoFormulario = ({ opcoes, escolher, fechar }: { opcoes: OpcaoDaEscolha[]; escolher: (id: string) => void; fechar: () => void }) =>
   createPortal(<Cena nome="Mais opções" valor="" opcoes={opcoes} fechar={fechar} escolher={(id) => { fechar(); escolher(id) }} />, document.body)
 
@@ -99,7 +96,7 @@ const ICONES: [RegExp, string][] = [[/^Datas/, 'reunioes'], [/^Etapas/, 'ok'], [
 const BOTOES = '.it-abas > button, .it-lista > button, .rodape > button, .rodape > .aj-par > button, .acoes-item[data-depois] > .aj-par > button, .acoes-item[data-depois] > .acao-unica button'
 const FICA = 'fica' // data-fica: o toque muda o próprio botão, e a tela continua aberta para a pessoa ver
 
-/** "Mais opções" do comando aberto (dono 27/12 1h54: "Cinematográfica aqui"): lê os botões que o comando tem e mostra todos no arco. Tocar aqui é tocar neles. */
+/** "Mais opções" do comando aberto (dono 27/12 1h54: "Cinematográfica aqui"): lê os botões que o comando tem e mostra todos na lista. Tocar aqui é tocar neles. */
 export function OpcoesDoItem({ fechar }: { fechar: () => void }) {
   const ler = useCallback(() => {
     const alvos = [...document.querySelectorAll<HTMLButtonElement>('.detalhe ' + BOTOES.split(', ').join(', .detalhe '))]
