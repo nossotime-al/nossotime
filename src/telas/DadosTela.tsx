@@ -380,7 +380,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   // dono 22/12: a lista (#dados) mostra só os quadros; escolheu um, ele abre sozinho na tela toda
   // dono 27/12: página que não é da pasta não abre (antes caía nos Dados do IBGE do lugar inteiro); fica a lista
   const novas = paginasRecebidas(recebidos), nova = novas.find((f) => f.id === fonte)
-  const lista = !nova && (!fonte || !FONTES.some((f) => f.id === fonte && !('breve' in f) && abrePara(f, area)))
+  const lista = !fonte || !FONTES.some((f) => f.id === fonte && !('breve' in f) && abrePara(f, area)) && !nova
   const base = `instituicoes_extensoes/${INST}/indicadores`
   const lugar = useNo<Lugar>(`${base}/lugar`)
   const alfa = useNo<Indicador>(`${base}/alfabetizacao`)
@@ -674,7 +674,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   }
   // dono 23/12: o que abre no toque, a cobrança e a pergunta usam o mesmo nome de quadro da análise do time
   const quadroLido = saude && itemSaude ? 'datasus_' + itemSaude : atual
-  const fontesDaLista = [...quadrosDe(FONTES, area), ...(novas as unknown as Fonte[])]
+  const fontesDaLista = quadrosDe(FONTES, area).concat(novas as unknown as Fonte[])
   const inteligente = !lista && !nova && atual !== 'metas' && quem.eu
   const fonteAtual = FONTES.find((f) => f.id === atual)
   const doTopo = { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, areaQuadro: (fonteAtual && 'areas' in fonteAtual ? fonteAtual.areas[0] : null) as string | null, area, quem: { ...quem, areaDoOrgao }, ir,
