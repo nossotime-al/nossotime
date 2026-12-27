@@ -83,7 +83,7 @@ export function perguntaDoQueMandaram(dito: string): 'chefe' | 'topo' | 'todos' 
 }
 
 /** Pergunta de verdade ("quem me enviou comando?"): nunca vira comando nem recheio de um pedido (dono 27/12 12h15). "Ana, pode ver o estoque?" é pedido. */
-export const ehPergunta = (dito: string) => { const b = base(dito).replace(/^(?:timi|oi|ola|e|ei|mas|entao)[ ,]+/, '').trim(); return /^(?:o ?que|oq|qual|quais|quem|de quem|com quem|quando|onde|cade|quant[oa]s?|por ?que)\b/.test(b) || (/\?\s*$/.test(b) && /^(?:tem|tenho|sera que|alguem|como|estou|existe)\b/.test(b)) }
+export const ehPergunta = (dito: string) => { const b = base(dito).replace(/^(?:timi|oi|ola|e|ei|mas|entao)[ ,]+/, '').trim(); return /^(?:o ?que|oq|qual|quais|quem|de quem|com quem|quando|onde|cade|quant[oa]s?|por ?que|como (?:e que )?(?:eu |se |a gente )?(?:funciona|faco|faz|uso|usa|entro|abro|vejo|mexo|consigo|posso))\b/.test(b) || (/\?\s*$/.test(b) && /^(?:tem|tenho|sera que|alguem|como|estou|existe)\b/.test(b)) }
 /** "Quem me mandou convite de reuniões?", "quem me chamou para reunião?" */
 export const quemConvidou = (dito: string) => /^(?:quem|qual|quais|de quem|tem|tenho|recebi)\b.*\bconvites?\b(?: (?:de|para|pra|da|do|das|a|o)*\s*(?:reuni\w+))?|^quem (?:foi que |e que )?me (?:convid|cham|convoc)\w+(?: (?:para|pra|na|em|a|uma|as)*\s*reuni\w+)?/.test(base(dito).trim()) && !/\b(?:acesso|cadastro|servidor)\b/.test(base(dito))
 /** "O que o Paulo me mandou?": o nome dito, para quando essa pessoa não está na equipe. */

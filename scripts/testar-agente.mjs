@@ -1,7 +1,8 @@
 // Frases do dia a dia no agente de regras (dono 27/12): o que ele tem de entender sozinho, o que tem de passar para o Muse, e o que não pode errar.
 // Pessoas e cartões inventados; não toca no banco nem na internet. Rodar: node scripts/testar-agente.mjs (as travas também rodam).
 import { readFileSync, writeFileSync } from 'node:fs'
-import { acoes, ajustarFicha, entender, naoEntendi, sobreQuem, voltaAoAssunto } from './agente-carregar.mjs'
+import { acoes, ajustarFicha, doManual, entender, MANUAL, naoEntendi, sobreQuem, voltaAoAssunto } from './agente-carregar.mjs'
+import { conferirManual } from './testar-manual.mjs'
 import { conferirCalma } from './testar-calma.mjs'
 
 const D = 864e5, H = 3600e3
@@ -204,7 +205,8 @@ export const conferir = () => parado(() => {
   { const x = conversa(['me ajuda', 'Fazer urgente plano de contenção da encosta da favela da grota do arroz, Paula Soares.'])[1]
     if (x.titulo !== 'Novo comando' || x.v.nivel !== 'urgente' || !/^Não achei Paula Soares/.test(x.j.duvida)) falhas.push(['nome no fim fora da lista', x.texto]) }
   const calma = conferirCalma({ base, entender, conversa }); falhas.push(...calma.falhas)
-  return { total: calma.total + Object.values(gravadas).reduce((n, l) => n + Object.keys(l).length, 0) + 2 + CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1 + AGENDA.length + NAO_E_AGENDA.length + 9, falhas }
+  const manual = conferirManual({ conversa, doManual, MANUAL }); falhas.push(...manual.falhas)
+  return { total: calma.total + manual.total + Object.values(gravadas).reduce((n, l) => n + Object.keys(l).length, 0) + 2 + CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1 + AGENDA.length + NAO_E_AGENDA.length + 9, falhas }
 })
 if (process.argv[1]?.endsWith('testar-agente.mjs')) {
   const g = process.argv.indexOf('--gravar')

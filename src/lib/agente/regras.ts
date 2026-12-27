@@ -5,8 +5,9 @@ import { atrasado, dia, doCampo, ehGabinetePrefeito, type Tipo, falta, fechado, 
 import { minhasReunioes, papelNo, quemMandouNome, type VidaTimi } from '../timi'
 import { ehPergunta, MES_DITO, mesDito, metasComigo, quemConvidou, quemMandouDito, perguntaDaAgenda, perguntaDoQueMandaram, type PeriodoDaAgenda } from './agenda'
 import { CALMAS, QUEIXAS, SOCORRO, SOLTAS, calmo, contraGente, ehQueixa, pedeSocorro, xingaColega, falaDele, semOfensa, semSentido, temOfensa } from './calma'
-import { ensinar, explicar } from './explica'
+import { ensinar, explicar, explicarApp, explicarVideo } from './explica'
 import { DEPOIS, PRIMEIRO, outroJeito, semAbreviar } from './jeitos'
+import { doManual, indiceDoManual, textoDoManual } from './manual'
 import { arruma, base, diaDe, lerData, lerPessoas, lerUrgencia, maiuscula, palavras, peloAssunto, semTrechos, type Gente, type Pessoas, type Trecho } from './ler'
 
 /*
@@ -111,6 +112,8 @@ function responderAoAviso(dito: string, c: Contexto, livre: boolean): Entendido 
 function interpretar(dito0: string, c: Contexto): Entendido | null {
   const dito = semAbreviar(dito0.normalize('NFC').replace(/\s+/g, ' ').trim()), t = semComeco(dito, EDUCADO).trim()
   if (/^quem\b.*\bmais\b.*\b(?:comandos?|tarefas?|demandas?|trabalho)\b/.test(base(t))) return perguntasSoltas(t, base(t), c)
+  // "tem como apagar mensagem?": pergunta de como é, não pedido
+  const duvida = /^(?:tem como|da (?:para|pra)|e possivel)\b/.test(base(t)) ? doManual(t) : null; if (duvida) return diz(textoDoManual(duvida, c.vida.eu.tipo))
   const antes = c.pendente ? null : outroJeito(t, PRIMEIRO), r = (antes && ler(antes, c)) || ler(dito, c); if (r || !t) return r
   const outro = outroJeito(t, DEPOIS)
   return (outro && ler(outro, c)) || nomeNoFim(t, c) || perguntasSoltas(t, base(t), c)
@@ -227,6 +230,8 @@ function ler(dito: string, c: Contexto): Entendido | null {
     const r = c.sozinho ? entender(t.slice(0, dois.index), c) : null
     return r && r.j.formato !== 'resposta' ? { ...r, antes: 'Faço um pedido de cada vez. Confira o primeiro e depois me peça o outro:' } : r
   }
+  // "não sei usar o app", "não consigo entrar na videoconferência": é para ensinar
+  if (/^(?:eu )?nao (?:sei|entendo|entendi|consigo|conheco)\b/.test(b)) { const r = aprender(t, b, c); if (r) return r }
   if (/^nao\b/.test(b) && !/^nao (?:me )?(?:deix|esquec)|^nao (?:vou|posso|poderei|vou poder|aceito|aprovo|autorizo)\b.*\b(?:reuniao|prazo|apoio)/.test(b)) return null
   return aprender(t, b, c) ?? navegar(b) ?? configurar(t, b, c) ?? agir(t, b, c) ?? criar(t, b, c, texto) ?? consultar(t, b, c) ?? conversar(t, b, c) ?? soONome(t, b, c)
 }
@@ -391,7 +396,15 @@ function aprender(t: string, b: string, c: Contexto): Entendido | null {
   const tipo = c.vida.eu.tipo
   const dif = /^(?:qual (?:e )?a )?diferenca (?:entre|de) (.+?) (?:e|para|pra) (.+?)[?.!]*$|^o que (?:e|eh|sao) (?:um |uma |o |a )?([a-z]+) e (?:um |uma |o |a )?([a-z]+)[?.!]*$/.exec(b)
   if (dif) { const [x, y] = [dif[1] ?? dif[3], dif[2] ?? dif[4]], ex = explicar(x, tipo), ey = explicar(y, tipo); if (ex && ey) return diz(`${maiuscula(x.replace(/^(?:um|uma|o|a) /, ''))}: ${ex.split('\n')[0]}\n\n${maiuscula(y.replace(/^(?:um|uma|o|a) /, ''))}: ${ey.split('\n')[0]}`) }
-  let m = /^(?:e )?(?:o que (?:e|eh|sao|significa|quer dizer|faz)|oque e|para que serve[m]?|pra que serve[m]?|me explic[ae]|explic[ae]|qual a funcao d[oea]|como funciona[m]?|o que acontece (?:se|quando) (?:eu )?(?:toc|apert|clic)\w*(?: em| no| na)?)\s+/.exec(b)
+  // "o que o Nosso Time faz?", "como eu uso o app?", "não entendo esse sistema" (dono 27/12 12h27)
+  const usa = /^(?:(?:timi|oi|ola|e|me (?:ajuda|ajude|ensina|ensine|explica|explique|mostra|mostre)|explica|explique|nao (?:sei|entendo|entendi)|quero (?:entender|saber|aprender|conhecer)|preciso (?:entender|aprender)|a|para)[ ,]+)*(?:(?:como (?:e que )?(?:eu |se |a gente )?(?:uso|usa|usar|utilizo|utilizar|mexo|mexe|mexer|funciona|que funciona|comeco)|entender|conhecer|usar|mexer|(?:o )?que (?:e|eh|faz)|pr?a que serve|para que serve|fala sobre|sobre)\s+)?(?:n[oa] |n?est[ea] |n?ess[ea] |com |em )?(.+?)(?: (?:faz|serve|funciona))?[?.!]*$/.exec(b)
+  if (usa && !/^(?:tudo|aqui|isso|isto)/.test(usa[1]) && b.split(' ').length > (/^(?:o )?nosso time/.test(b) ? 1 : 2) && !/^(?:o )?(?:site|programa|sistema|plataforma|ferramenta|app|aplicativo)$/.test(b.replace(/[?.!]+$/, ''))) { const r = explicarApp(usa[1].replace(/^(?:o )?que /, ''), tipo); if (r) return diz(r) }
+  // a videoconferência: só a pergunta de como é; "videoconferência amanhã às 10h com a Ana" continua sendo pedido
+  if (/^(?:(?:e|timi|oi|ola)[ ,]+)*(?:como(?! (?:esta|estao|foi|ficou|vai))|(?:o )?que (?:e|eh|sao)|pr?a que|para que|onde|me (?:ensin|expli)\w*|expli\w*|ensin\w*|(?:quero|preciso) (?:aprender|entender|saber)|nao (?:sei|consigo))\b/.test(b) && b.split(' ').length <= 10) { const r = explicarVideo(t); if (r) return diz(r) }
+  // função por função (dono 27/12 12h28)
+  const todas = indiceDoManual(t, tipo); if (todas) return diz(todas)
+  const parte = doManual(t); if (parte) return diz(textoDoManual(parte, tipo))
+  let m = /^(?:e )?(?:o que (?:e|eh|sao|significa|quer dizer|faz)|oque e|para que serve[m]?|pra que serve[m]?|me expli(?:ca|que)(?: (?:sobre|como funciona))?|expli(?:ca|que)|qual a funcao d[oea]|como funciona[m]?|o que acontece (?:se|quando) (?:eu )?(?:toc|apert|clic)\w*(?: em| no| na)?)\s+/.exec(b)
   if (m && !/^(?:o que e|o que sao) (?:urgente|que)/.test(b)) { const r = explicar(t.slice(m[0].length), tipo); return r ? diz(r) : null }
   m = /^(?:como (?:e que )?(?:eu |se |a gente )?(?:faco|faz|fazer|posso|consigo|devo)?|me ensina(?: a| como)?|me ensine(?: a| como)?|ensina(?: a)?|quero aprender a|onde (?:eu |que eu |fica|ficam|vejo|esta o botao)?)\s*/.exec(b)
   if (!m || /^como (?:esta|estao|ta|anda|vai|ficou|foi|estou)\b/.test(b)) return null
