@@ -53,7 +53,8 @@ await caso('Pedro conclui a etapa sem prova', 'pedro', feito('pedro', {}), false
 await caso('Pedro conclui a etapa com uma frase', 'pedro', feito('pedro', { texto: 'Quadra medida: 18 por 32 metros' }), true)
 await caso('Ana (chefe) muda o texto de uma etapa', 'ana', { 'etapas/cartoes/pedido/etapas/e2/texto': 'Comprar o piso novo' }, true)
 await caso('Bia põe mais uma etapa', 'bia', { 'etapas/cartoes/pedido/etapas/e3': { texto: 'Pintar as linhas', ordem: 3 } }, true)
-await update(ref(app('m', 'ana'), IT), { formato: 'monitoramento' })
+// dono 27/12: o formato não muda mais pelo app; o teste troca direto no banco de teste
+await fetch(`http://localhost:9000/${IT}/formato.json?ns=${ns}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify('monitoramento') })
 await caso('no monitoramento nada mudou: a equipe põe etapa', 'pedro', { 'etapas/cartoes/pedido/etapas/e4': { texto: 'Limpar', ordem: 4 } }, true)
 console.log(falhas ? `${falhas} FALHA(S)` : 'tudo certo')
 process.exit(falhas ? 1 : 0)

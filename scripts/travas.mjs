@@ -840,8 +840,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /: <BotaoTimi classe="central/.test(app) && ['Inicio', 'InicioEmCena', 'TopoCheio', 'Palco'].every((f) => { const t = semComentario(ler(`src/telas/inicio/${f}.tsx`)); return /<BotaoTimi classe=/.test(t) && !/>\s*Criar\s*</.test(t) })
     && !/nucleo \? 'Comando' : 'Tarefa'|Novo Comando|Nova Tarefa/.test(central))
   // dono 21/12 (item 9, "sim"): a obra deixou de ser um botão à parte; é a opção "É uma obra" dentro do Monitoramento
-  trava('Opções do Criar com os nomes originais (Criar Monitoramento, Lembrete; obra é opção dentro do Monitoramento)',
-    /\/> Criar Monitoramento<\/button>/.test(novo) && !/Criar Monitoramento de Obra/.test(novo) && /\/> É uma obra<\/label>/.test(novo) && /\/> Lembrete<\/button>/.test(novo)
+  // dono 27/12: "Criar Monitoramento" saiu (virou meta); a obra segue como opção dentro do projeto da Central
+  trava('Opções do Criar com os nomes originais (Lembrete; obra é opção dentro do projeto da Central)',
+    !/Criar Monitoramento/.test(novo) && /\/> É uma obra<\/label>/.test(novo) && /\/> Lembrete<\/button>/.test(novo)
     && !/>\s*Acompanhar( obra)?\s*<|Comando aberto<\/button>/.test(novo))
 }
 // 16) Atualizar (#218 a #221, #225, #228): animação de tela inteira em cada aparência, termina com o nome nossotime.
@@ -2798,7 +2799,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const so = f && f.semObjetivo([{ id: 'p', estado: 'valendo', programas: { g: { itens: { a: true } } } }, { id: 'q', estado: 'proposta', programas: { g: { itens: { b: true } } } }], [it('a', 'monitoramento'), it('b', 'monitoramento'), it('c', 'obra'), it('d', 'simples'), it('e', 'obra', 'resolvido', H - 90 * D), it('h', 'obra', 'cancelado', H)], H)
   trava('Central: todo monitoramento e obra aparece sozinho, e o que não tem objetivo fica no grupo "Sem objetivo"', Boolean(so) && so.id === '_sem_objetivo' && Object.values(so.programas).map((p) => p.nome + ':' + Object.keys(p.itens)).join() === 'Monitoramentos:b,Obras:c' && f.semObjetivo([], [it('d', 'simples')], H) === null && /semObjetivo\(/.test(g) && /semObjetivo\(planos, usados\)/.test(ler('src/telas/gestaoViva.ts')))
   trava('Painel, Caixa e Meus comandos: só comandos para quem tem a Central; quem executa e não tem continua vendo os projetos', /temCentral\(eu\) \? todosItens\.filter\(\(i\) => !monitorado\(i\)/.test(pa) && /: todosItens\), \[todosItens/.test(pa) && /comCentral && monitorado\(i\) && filtroDe !== 'fechados'/.test(ler('src/telas/Caixa.tsx')) && /!\(temCentral\(eu\) && monitorado\(i\)\)/.test(ler('src/telas/ChefeMandou.tsx')) && /<SalaGestao [^>]*itens=\{todosItens\}/.test(pa))
-  trava('Criar: quem tem a Central vê comando e lembrete; projeto nasce no "Novo" da Central', /\{!comCentral && <button[^\n]*Criar Monitoramento/.test(ler('src/telas/NovoItem.tsx')) && /comCentral && location\.hash === '#novo\/projeto'/.test(ler('src/telas/NovoItem.tsx')))
+  trava('Criar: quem tem a Central vê comando e lembrete; projeto nasce no "Novo" da Central', !/Criar Monitoramento/.test(ler('src/telas/NovoItem.tsx')) && /comCentral && location\.hash === '#novo\/projeto'/.test(ler('src/telas/NovoItem.tsx')))
   trava('Central: as metas têm aba própria e o Acompanho não repete os projetos', /\{ k: 'metas', nome: 'Metas' \}/.test(g) && /FolhaMeta/.test(ler('src/telas/CentralMetas.tsx')) && /itens\.filter\(\(i\) => !monitorado\(i\)\)/.test(ler('src/telas/CentralAcompanho.tsx')) && !/QuadroProjetos/.test(g + tela + ler('src/telas/Plano.tsx')))
 }
 
@@ -3650,6 +3651,25 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Timi do Servidor(a): o servidor deixa quem é do órgão montar pelo Timi', /cria = \(await podeCriar\(u, inst, org\)\) \|\| Boolean\(timi && \(await ehDoOrgao\(u, inst, org\)\)\)/.test(voz))
   trava('Timi do Servidor(a): o que é só de chefe segue o perfil, não o criar', /lembrar\(dito, chefia\(c\), ninguem\)/.test(reg) && /const chefia = \(c: Pick<Contexto, 'vida'>\) => ehNucleo\(c\.vida\.eu\.tipo\)/.test(reg))
   trava('Timi do Servidor(a): o robô conversa como Servidor(a) de verdade', /export const SERVIDOR = \{ cria: true, podeObra: false, nomeTipo: 'Tarefa'/.test(ler('scripts/testar-agente.mjs')))
+}
+// Dono 27/12: "retire a função criar monitoramento do app para todos os perfis! Essa função virou meta !!".
+// Nenhum caminho cria monitoramento ou obra solto: Criar, Por voz, Timi (app e servidor), conector, repetição e o banco.
+// Projeto e obra só nascem dentro de uma meta, pelo Novo da Central (#novo/projeto) e pelo Plano.
+{
+  const sc = (f) => semComentario(ler(f))
+  const novo = sc('src/telas/NovoItem.tsx'), voz = sc('src/telas/ComandoVoz.tsx'), timi = sc('src/lib/acoesTimi.ts'), reg = sc('src/lib/agente/regras.ts')
+  const cv = sc('functions/comandoVoz.js'), muse = sc('functions/muse-criar.js'), rep = sc('functions/repeticoes.js'), banco = ler('scripts/regras.mjs')
+  trava('Monitoramento virou meta: o Criar não tem mais "Criar Monitoramento" (todos os perfis)', !/Criar Monitoramento/.test(novo) && !/setFormato\('monitoramento'\)/.test(novo))
+  trava('Monitoramento virou meta: o Criar só manda monitoramento ou obra no projeto da Central', /if \(e\.formato !== 'simples' && !projeto\) throw new Error\(virouMeta\(eu\)\)/.test(novo) && /const projeto = comCentral && /.test(novo))
+  trava('Monitoramento virou meta: o Por voz só monta comando ou tarefa', !/\['monitoramento', 'Monitoramento'\]|\['obra', 'Obras'\]/.test(voz) && /setFormato\('simples'\)/.test(voz) && !/setFormato\(\(\['monitoramento'/.test(voz))
+  trava('Monitoramento virou meta: a ficha de criar do Timi só faz comando ou tarefa', /const formato: Formato = 'simples'/.test(timi) && !/\['monitoramento', 'obra'\]\.includes\(j\.formato\)/.test(timi))
+  trava('Monitoramento virou meta: o Timi explica em vez de montar monitoramento ou obra', !/montado\((?:p\.monitora|formato)\b/.test(reg) && (reg.match(/diz\(virouMeta\(c\.vida\.eu\)\)/g) ?? []).length >= 2)
+  trava('Monitoramento virou meta: o servidor do Por voz e do Timi não monta monitoramento nem obra', /const FORMATOS = \['simples', 'reuniao', 'lembrete'\]/.test(cv) && !/simples\|monitoramento/.test(cv))
+  trava('Monitoramento virou meta: o conector não monta nem envia monitoramento ou obra', !/monitoramento:\s*'Monitoramento'|obra:\s*'Monitoramento de obra'/.test(muse) && /const formato = 'simples'/.test(muse) && /Object\.hasOwn\(NOMES, a\.o_que\)/.test(muse))
+  trava('Monitoramento virou meta: monitoramento que se repetia não gera outro', /if \(item\.formato !== 'simples'\) return null/.test(rep))
+  trava('Monitoramento virou meta: o banco recusa monitoramento ou obra novo de quem não tem Central, e o formato não muda depois',
+    /ou\('data\.exists\(\)', `newData\.child\('formato'\)\.val\(\) === 'simples'`, criaProjeto/.test(banco) && /\(!data\.exists\(\) \|\| newData\.val\(\) === data\.val\(\)\)/.test(banco) && !/criaProjeto = [^\n]*'(?:assessoria|setor)'/.test(banco)
+    && /testar-regras-sem-monitoramento\.mjs/.test(ler('.github/workflows/central-robos.yml')))
 }
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

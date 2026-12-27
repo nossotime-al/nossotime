@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { registrarCobranca, type DadoCobrado } from '../lib/cobrancasDado'
 import { criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
-import { assinatura, diaGrande, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Item, type Membro, type Nivel, type Reuniao } from '../lib/modelo'
+import { virouMeta, assinatura, diaGrande, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Item, type Membro, type Nivel, type Reuniao } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { NovoAberto } from './Abertos'
@@ -102,7 +102,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
   const todosCuidam = formato !== 'simples' && nucleo && Boolean(noPlano)
   const respDoComando = todosCuidam ? escolhidos[0]?.id ?? '' : escolhidos.length === 1 ? escolhidos[0].id : escolhidos.some((m) => m.id === respCmd) ? respCmd : ''
   // sugestão 4 (14/12, desenho A): modelos de cada pessoa; um toque preenche o formulário
-  const modelos = useModelos(eu.id).filter((m) => (nucleo || m.formato !== 'obra') && (!comCentral || (m.formato !== 'simples') === projeto))
+  const modelos = useModelos(eu.id).filter((m) => (m.formato !== 'simples') === projeto)
   const [modeloAtivo, setModeloAtivo] = useState('')
   function aplicarModelo(m: ModeloComando) {
     const ids = new Set(possiveis.map((p) => p.id))
@@ -119,6 +119,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
 
   /** Cria o comando/monitoramento (formulário manual e comando por voz usam o mesmo caminho). */
   async function criarEnviar(e: EnvioComando, /** o Timi confirma na própria conversa, sem trocar de tela */ fica = false): Promise<string> {
+    // dono 27/12: monitoramento virou meta. Só o projeto da Central (dentro de uma meta) nasce como monitoramento ou obra
+    if (e.formato !== 'simples' && !projeto) throw new Error(virouMeta(eu))
     const marcados = possiveis.filter((m) => e.destinos.includes(m.id))
     const dados = {
       tipo, nivel: e.nivel, formato: e.formato, titulo: e.titulo, descricao: e.descricao || undefined, prazo: e.prazo, local: e.local || undefined,
@@ -166,7 +168,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     <div className={'opcoes nv-tipos' + guarda(!aberto && formato === 'simples', 'tipo')} data-parte="tipo" {...fita(true)}>
       <p className="dica aj-linha" style={{ flexBasis: '100%' }}>O que criar<Ajuda chave="formato" /></p>
       <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}><Icone n="avisos" t={20} /> {nomeTipo}</button>
-      {!comCentral && <button type="button" className={'opcao' + (!aberto && formato !== 'simples' ? ' on' : '')} onClick={() => { setAberto(false); if (formato === 'simples') setFormato('monitoramento') }}><Icone n="grafico" t={20} /> Criar Monitoramento</button>}
+      {/* dono 27/12: o botão de criar monitoramento saiu para todos os perfis; virou meta (projeto e obra só pelo Novo da Central) */}
       {lembrete && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}><Icone n="relogio" t={20} /> Lembrete</button>}
     </div>
   )

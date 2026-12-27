@@ -32,6 +32,8 @@ const COPIAR = ['tipo', 'nivel', 'formato', 'titulo', 'descricao', 'local', 'med
 function planejar({ base, inst, org, id, item, agora, novoId, chave, criadorNoOrgao }) {
   const r = item && item.repetir
   if (!r || !r.proxima || r.proxima > agora) return null
+  // dono 27/12: monitoramento e obra viraram meta; um que se repetia não gera outro (fica como está até o dono decidir)
+  if (item.formato !== 'simples') return null
   const fim = { [`${base}/itens/${id}/repetir`]: null }
   if (PARADO.includes(item.status) || !['semana', 'mes'].includes(r.freq)) return { mud: fim, criado: null, motivo: 'parado' }
   // o prazo seguinte depois do prazo deste cartão (pula os que já passaram, se o robô ficou parado)

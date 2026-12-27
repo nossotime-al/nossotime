@@ -61,10 +61,10 @@ export const CASOS = [
   ['bom dia Timi, pede pra Rita revisar o cardápio de sexta até quinta', { formato: 'simples', pessoas: ['rita'], titulo: 'Revisar o cardápio de sexta', prazo: em('31/12') }],
   ['pede pro João ver os carros', { formato: 'resposta', resposta: /João Silva[\s\S]*João Pedro/ }], ['pede pro João Pedro ver as notas', { formato: 'simples', pessoas: ['joaop'], titulo: 'Ver as notas' }],
   ['novo comando', { formato: 'resposta', resposta: /Para quem/ }],
-  // monitoramento e obra
-  ['monitorar a pintura do posto central, com o Carlos, até dia 30', { formato: 'monitoramento', pessoas: ['carlos'], titulo: 'Pintura do posto central', prazo: em('30/12') }],
-  ['cria um monitoramento da vacinação nas escolas com a Ana até março', { formato: 'monitoramento', pessoas: ['ana'], titulo: 'Vacinação nas escolas', prazo: em('31/3/2027') }],
-  ['obra da praça do Jacintinho, com o Carlos, até 15 de março', { formato: 'obra', pessoas: ['carlos'], titulo: 'Praça do Jacintinho', prazo: em('15/3/2027') }],
+  // monitoramento e obra (dono 27/12: viraram meta; o Timi explica e não monta)
+  ['monitorar a pintura do posto central, com o Carlos, até dia 30', { formato: 'resposta', resposta: /^Monitoramento agora é meta/ }],
+  ['cria um monitoramento da vacinação nas escolas com a Ana até março', { formato: 'resposta', resposta: /^Monitoramento agora é meta/ }],
+  ['obra da praça do Jacintinho, com o Carlos, até 15 de março', { formato: 'resposta', resposta: /^Monitoramento agora é meta/ }],
   // reunião
   ['Marca uma reunião com a Rita amanhã às 10h sobre a merenda', { formato: 'reuniao', pessoas: ['rita'], titulo: 'Merenda', prazo: em('27/12', 10) }],
   ['marca reunião com Ana e Carlos na quinta às 3 da tarde na sala 2 sobre volta às aulas', { formato: 'reuniao', pessoas: ['ana', 'carlos'], titulo: 'Volta às aulas', prazo: em('31/12', 15), local: 'Sala 2' }],
