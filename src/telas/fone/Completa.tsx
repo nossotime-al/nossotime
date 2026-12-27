@@ -61,7 +61,7 @@ export function BuscaDemandas({ busca, buscar, filtro, filtros, filtrar, assunto
   return (
     <div className="dem-achar">
       <label className="dem-busca"><Icone n="busca" t={18} /><input className="busca" type="search" placeholder="Buscar" aria-label="Buscar" value={busca} onChange={(e) => buscar(e.target.value)} /></label>
-      {/* dono 27/12 1h45: no lugar do menu cinza do aparelho, a tela inteira com o arco de luz */}
+      {/* dono 27/12 1h45: no lugar do menu cinza do aparelho; 9h19: abre de baixo, com a lista atrás */}
       <Escolha nome="Mostrar" valor={filtro} escolher={filtrar} opcoes={filtros.map(([id, nome, n]) => ({ id, nome, n, cor: COR_DO_FILTRO[id] }))} />
       {assuntos.length > 0 && <Escolha nome="Assunto" valor={assunto} escolher={porAssunto} opcoes={[{ id: '', nome: 'Todos os assuntos' }, ...assuntos.map(([id, nome]) => ({ id, nome }))]} />}
     </div>
@@ -104,6 +104,9 @@ export function AbasDoItem({ aba, mudar, etapas, equipe, historico }: { aba: Aba
   if (aba && aba !== 'comentar') { const [, t, n] = l.find(([id]) => id === aba)!; return <h1 className="it-foco">{t}{n > 0 && <span>{n}</span>}</h1> }
   return <div className="it-abas">{l.filter(([id]) => id !== 'etapas' || etapas).map(([id, t, n]) => <button key={id} type="button" data-parte={id} data-nome={t} data-n={n} aria-expanded={aba === id} onClick={() => mudar(aba === id ? '' : id)}>{t}{n > 0 && <span>{n}</span>}</button>)}</div>
 }
+
+/** Reunião de quem faz a ata: o círculo é do microfone, então o dia, a hora e o lugar vão numa linha só. */
+export const TopoDaAta = ({ quando, assunto }: { quando: string; assunto: string }) => <header className="ata-topo"><p>{quando}</p><h1>{assunto}</h1></header>
 
 /** Reunião aberta: a hora no círculo, o assunto e quem marcou, como no comando. */
 export function TopoDaReuniao({ hora, dia, assunto, sub, ativa, encerrada }: { hora: string; dia: string; assunto: string; sub: string; ativa: boolean; encerrada: boolean }) {

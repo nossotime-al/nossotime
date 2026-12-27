@@ -12,6 +12,7 @@ import { decisoesEsperando, ordemDasReunioes, atasParaFazer, daCentral, situacao
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
 import { ehNucleo, podeMarcar, type DecisaoDaAta, type Membro, type Reuniao } from '../lib/modelo'
 import { useAcao } from '../ui'
+import { Circulo, useOrbita } from './fone/Orbita'
 import './ata.css'
 
 const FUSO = 'America/Maceio'
@@ -68,7 +69,7 @@ export function FazerAta({ r, eu, membros }: { r: Reuniao; eu: Membro; membros: 
   const [passo, setPasso] = useState<Rascunho['passo']>(antes?.passo ?? 'falar'), [escreve, setEscreve] = useState(false), [texto, setTexto] = useState('')
   const [resumo, setResumo] = useState(antes?.resumo ?? r.ata?.texto ?? ''), [decisoes, setDecisoes] = useState<DecisaoDaAta[]>(antes?.decisoes ?? []), [disse, setDisse] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([]), { ocupado, executar, Mensagens, setErro } = useAcao()
-  const [enviada, setEnviada] = useState(false)
+  const [enviada, setEnviada] = useState(false), orbita = useOrbita()
   // reunião gravada em gravador ou no celular: `nome` é o arquivo que já subiu (tentar de novo não envia outra vez)
   const [grav, setGrav] = useState<{ f: File; nome?: string } | null>(null), [pct, setPct] = useState<number | null>(null)
   const tirarGrav = () => { if (grav?.nome) void apagarGravacao(grav.nome); setGrav(null) }
@@ -92,33 +93,59 @@ export function FazerAta({ r, eu, membros }: { r: Reuniao; eu: Membro; membros: 
     setEnviada(true); try { localStorage.removeItem(chave(r.id)) } catch { /* nada a limpar */ }
   })
   const anexos = arquivos.length > 0 && <ul className="nta-arqs">{arquivos.map((f, k) => <li key={k}><Icone n={f.type.startsWith('image/') ? 'camera' : 'documento'} t={16} /><span>{f.name}</span><button type="button" aria-label={`Tirar ${f.name}`} onClick={() => setArquivos(arquivos.filter((_, i) => i !== k))} disabled={ocupado}><Icone n="fechar" t={14} /></button></li>)}</ul>
+  const escolheFotos = <input type="file" accept="image/*" multiple aria-label="Fotos" onChange={(e) => { juntar(e.target.files); e.target.value = '' }} disabled={ocupado} />
+  const escolheDocs = <input type="file" accept="application/pdf" multiple aria-label="Documentos" onChange={(e) => { juntar(e.target.files); e.target.value = '' }} disabled={ocupado} />
+  const escolheGrav = <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.opus,.aac,.flac" onChange={(e) => { porGrav(e.target.files?.[0]); e.target.value = '' }} disabled={ocupado} />
   const botoes = <div className="nta-dois">
-    <label className="nta-bt"><Icone n="camera" t={24} />Fotos<input type="file" accept="image/*" multiple onChange={(e) => { juntar(e.target.files); e.target.value = '' }} disabled={ocupado} /></label>
-    <label className="nta-bt"><Icone n="documento" t={24} />Documentos<input type="file" accept="application/pdf" multiple onChange={(e) => { juntar(e.target.files); e.target.value = '' }} disabled={ocupado} /></label>
+    <label className="nta-bt"><Icone n="camera" t={24} />Fotos{escolheFotos}</label>
+    <label className="nta-bt"><Icone n="documento" t={24} />Documentos{escolheDocs}</label>
   </div>
+  const gravEscolhida = grav && <ul className="nta-arqs nta-grav"><li><Icone n="mic" t={18} /><span>{grav.f.name}<small>{pct !== null ? `Enviando, ${pct}%` : ocupado ? 'Ouvindo a reunião. Pode levar alguns minutos.' : 'Gravação da reunião'}</small></span><button type="button" aria-label="Tirar a gravação" onClick={tirarGrav} disabled={ocupado}><Icone n="fechar" t={14} /></button></li></ul>
+  const campoTexto = <label className="campo">Escreva o que foi decidido<textarea rows={5} value={texto} maxLength={8000} autoFocus onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: Paula publica a licitação até 15 de janeiro." disabled={ocupado} /></label>
+  const mic = <button type="button" className="nta-mic" aria-label={v.gravando ? 'Parar de gravar' : 'Falar o que foi decidido'} aria-pressed={v.gravando} onClick={() => { tirarGrav(); void v.tocar() }} disabled={ocupado}><Icone n={v.gravando ? 'pausa' : 'mic'} t={42} /></button>
+  const oQueOuve = <><b role="status">{v.gravando ? `Ouvindo, ${relogio(v.seg)}` : v.audio ? `Gravado, ${relogio(v.seg)}` : 'Falar o que foi decidido'}</b>
+    <small>{v.gravando ? 'Toque de novo quando terminar' : v.audio ? 'Toque no microfone para gravar de novo' : 'O Nosso Time ouve e escreve'}</small></>
+  const escrever = (v.audio || grav || texto.trim()) && !v.gravando ? <button type="button" className="primario largo" onClick={pronto} disabled={ocupado} aria-busy={ocupado}>{ocupado ? 'O Nosso Time está escrevendo…' : 'Escrever a ata'}</button> : null
+  const irParaAta = (resumo || decisoes.length > 0 || escreve || arquivos.length > 0) && !v.gravando && <button type="button" className="quieto" onClick={() => setPasso('conferir')} disabled={ocupado}>{resumo || decisoes.length ? 'Voltar para a ata' : 'Montar a ata eu mesmo'}</button>
+  const esperando = ocupado && grav ? <p className="dica" role="status">Deixe esta tela aberta até a ata ficar pronta.</p> : null
+  // dono 27/12 "Modernize essa tela": no celular, o microfone no círculo e as outras formas numa lista só.
+  // 9h19: "a tela sai e fica meio que perdido depois": aqui nada abre por cima; todos os botões ficam nesta tela.
+  if (passo === 'falar' && orbita) return (
+    <section className="bloco nta nta-cena" aria-label="Você faz a ata">
+      <h2>Você faz a ata</h2>
+      <p className="nta-sub">Escolha de {r.criador_nome}. {r.quando > Date.now() ? 'Depois da reunião, conte o que foi decidido.' : 'Conte o que foi decidido.'}</p>
+      <div className={'nta-voz' + (v.gravando ? ' on' : '')}>
+        {/* gravando, a volta mostra quanto já foi dos 10 minutos */}
+        <Circulo r={136} trilho={v.gravando ? 16 : undefined} partes={[{ de: 0, ate: v.gravando ? Math.max(0.02, Math.min(1, v.seg / (MAX_MIN * 60))) : 1, cor: v.gravando ? 'ruim' : v.audio ? 'bom' : 'azul', esp: 16 }]}>{mic}</Circulo>
+        {oQueOuve}
+      </div>
+      {!v.gravando && gravEscolhida}{anexos}
+      {escreve && campoTexto}
+      <Mensagens />{esperando}{escrever}
+      {irParaAta}
+      {!v.gravando && <div className="nta-formas">
+        {!grav && <label className="nta-forma"><i><Icone n="enviar" t={20} /></i><span>Enviar gravação da reunião<small>Do gravador ou do celular, em MP3, M4A ou WAV</small></span>{escolheGrav}</label>}
+        <label className="nta-forma"><i><Icone n="camera" t={20} /></i><span>Fotos</span>{fotos > 0 && <em>{fotos}</em>}{escolheFotos}</label>
+        <label className="nta-forma"><i><Icone n="documento" t={20} /></i><span>Documentos</span>{arquivos.length > fotos && <em>{arquivos.length - fotos}</em>}{escolheDocs}</label>
+        {!escreve && <button type="button" className="nta-forma" onClick={() => setEscreve(true)} disabled={ocupado}><i><Icone n="lapis" t={20} /></i><span>Prefiro escrever</span></button>}
+      </div>}
+      <p className="dica">Quem chamou a reunião recebe o aviso quando a ata ficar pronta.</p>
+    </section>
+  )
   if (passo === 'falar') return (
     <section className="bloco nta" aria-label="Você faz a ata">
       <h2>Você faz a ata</h2>
       <p className="nta-sub">Escolha de {r.criador_nome}. {r.quando > Date.now() ? 'Depois da reunião, conte o que foi decidido.' : 'Conte o que foi decidido.'}</p>
-      <div className={'nta-fala' + (v.gravando ? ' on' : '')}>
-        <button type="button" className="nta-mic" aria-label={v.gravando ? 'Parar de gravar' : 'Falar o que foi decidido'} aria-pressed={v.gravando} onClick={() => { tirarGrav(); void v.tocar() }} disabled={ocupado}><Icone n={v.gravando ? 'pausa' : 'mic'} t={42} /></button>
-        <b role="status">{v.gravando ? `Ouvindo, ${relogio(v.seg)}` : v.audio ? `Gravado, ${relogio(v.seg)}` : 'Falar o que foi decidido'}</b>
-        <small>{v.gravando ? 'Toque de novo quando terminar' : v.audio ? 'Toque no microfone para gravar de novo' : 'O Nosso Time ouve e escreve'}</small>
-      </div>
-      {!v.gravando && (grav ? <ul className="nta-arqs nta-grav"><li><Icone n="mic" t={18} /><span>{grav.f.name}<small>{pct !== null ? `Enviando, ${pct}%` : ocupado ? 'Ouvindo a reunião. Pode levar alguns minutos.' : 'Gravação da reunião'}</small></span><button type="button" aria-label="Tirar a gravação" onClick={tirarGrav} disabled={ocupado}><Icone n="fechar" t={14} /></button></li></ul>
-        : <label className="nta-bt nta-larga"><Icone n="mic" t={24} />Enviar gravação da reunião<small>Do gravador ou do celular, em MP3, M4A ou WAV</small><input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.opus,.aac,.flac" onChange={(e) => { porGrav(e.target.files?.[0]); e.target.value = '' }} disabled={ocupado} /></label>)}
+      <div className={'nta-fala' + (v.gravando ? ' on' : '')}>{mic}{oQueOuve}</div>
+      {!v.gravando && (gravEscolhida || <label className="nta-bt nta-larga"><Icone n="mic" t={24} />Enviar gravação da reunião<small>Do gravador ou do celular, em MP3, M4A ou WAV</small>{escolheGrav}</label>)}
       {botoes}{anexos}
-      {escreve ? <label className="campo">Escreva o que foi decidido<textarea rows={5} value={texto} maxLength={8000} autoFocus onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: Paula publica a licitação até 15 de janeiro." disabled={ocupado} /></label>
-        : <button type="button" className="nta-escrever" onClick={() => setEscreve(true)}>Prefiro escrever</button>}
-      <Mensagens />
-      {ocupado && grav ? <p className="dica" role="status">Deixe esta tela aberta até a ata ficar pronta.</p> : null}
-      {(v.audio || grav || texto.trim()) && !v.gravando ? <button type="button" className="primario largo" onClick={pronto} disabled={ocupado} aria-busy={ocupado}>{ocupado ? 'O Nosso Time está escrevendo…' : 'Escrever a ata'}</button> : null}
-      {(resumo || decisoes.length > 0 || escreve || arquivos.length > 0) && !v.gravando && <button type="button" className="quieto" onClick={() => setPasso('conferir')} disabled={ocupado}>{resumo || decisoes.length ? 'Voltar para a ata' : 'Montar a ata eu mesmo'}</button>}
+      {escreve ? campoTexto : <button type="button" className="nta-escrever" onClick={() => setEscreve(true)}>Prefiro escrever</button>}
+      <Mensagens />{esperando}{escrever}{irParaAta}
       <p className="dica">Quem chamou a reunião recebe o aviso quando a ata ficar pronta.</p>
     </section>
   )
   return (
-    <section className="bloco nta" aria-label="Confira a ata">
+    <section className="bloco nta nta-confere" aria-label="Confira a ata">
       <h2>Confira a ata</h2>
       <p className="nta-sub">Tudo pode ser mudado.</p>
       <h3>O que foi decidido</h3>
