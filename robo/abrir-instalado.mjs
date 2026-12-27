@@ -1,12 +1,13 @@
 // Dono 27/12: "Quando a gente clica no aplicativo baixado, ele fica assim branco, ele não entra. Corrija... e trave".
 // Abre o app como o app INSTALADO abre (tela cheia, pelo endereço de início do manifesto, com o service worker ligado):
 // no iPhone (motor do Safari) e no Android (Chrome), primeira vez, de novo (com o service worker já no controle) e depois
-// de fechar e abrir. Falha se a tela ficar em branco ou der erro na tela. Só lê; não entra em conta nenhuma.
-// Uso: INSTALADO_URLS="https://nossotime.site/ https://timeemcampo.site/" node robo/abrir-instalado.mjs
+// de fechar e abrir, sem internet e com o arquivo do app sem chegar. Falha se a tela ficar em branco ou der erro na tela. Só lê; não entra em conta nenhuma.
+// Uso: INSTALADO_URLS="<endereço do app>" node robo/abrir-instalado.mjs
 import { chromium, webkit, devices } from 'playwright'
 
 const urls = (process.env.INSTALADO_URLS || '').split(/\s+/).filter(Boolean)
 const fotos = process.env.INSTALADO_FOTOS || ''
+const semInternet = process.env.INSTALADO_SEM_INTERNET !== '0' // o app guarda cópia e abre sem internet (Time ADM não guarda: 0)
 const comoInstalado = () => {
   // o app aberto pelo ícone: tela cheia (display-mode standalone) e, no iPhone, navigator.standalone
   try { Object.defineProperty(navigator, 'standalone', { get: () => true, configurable: true }) } catch { /* */ }
@@ -57,6 +58,24 @@ for (const url of urls) {
     await p1.close()
     const p2 = await ctx.newPage()
     await vez(p2, 'fechou e abriu')
+    await p2.close()
+    if (semInternet) {
+      await ctx.setOffline(true)
+      const p3 = await ctx.newPage()
+      await vez(p3, 'sem internet')
+      await p3.close()
+      await ctx.setOffline(false)
+    }
+    // o arquivo do app não chega (internet fraca, versão trocada no meio): nunca tela branca parada, aparece "Tentar de novo"
+    const ctx2 = await browser.newContext({ ...disp, locale: 'pt-BR', serviceWorkers: 'block' })
+    await ctx2.addInitScript(comoInstalado)
+    await ctx2.route(/\/assets\/.+\.js(\?|$)/, (r) => r.abort())
+    const p4 = await ctx2.newPage()
+    try {
+      await p4.goto(inicio, { waitUntil: 'domcontentloaded', timeout: 45000 })
+      const avisou = await p4.waitForSelector('#app-arranque button', { timeout: 25000 }).then(() => true).catch(() => false)
+      if (!avisou) erros.push('arquivo do app sem chegar: a tela ficou branca, sem o "Tentar de novo"')
+    } catch (e) { erros.push(`arquivo sem chegar: ${String(e.message).split('\n')[0]}`) }
     await browser.close()
     if (erros.length) { falhas.push(`${new URL(url).host} no ${nome}: ${erros.join(' · ')}`); console.log(`❌ ${url} instalado no ${nome}\n   ${erros.join('\n   ')}`) }
     else console.log(`✅ ${url} instalado no ${nome}: abriu nas três vezes`)

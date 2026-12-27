@@ -53,6 +53,18 @@ jobs:
       - name: Trava da tela branca "Tela protegida" ao abrir e fechar no celular (dono 27/12)
         id: travas_tela_branca
         run: node scripts/trava-tela-branca.mjs
+      # dono 27/12 ("o aplicativo baixado fica branco, não entra... trave"): abre o app como o app instalado abre
+      # (iPhone, Android e computador; primeira vez, de novo, sem internet e com arquivo sem chegar). Ficou branco: não publica.
+      - name: Trava do app instalado abrindo sem tela branca (dono 27/12)
+        id: travas_instalado
+        env:
+          INSTALADO_SEM_INTERNET: "1"
+        run: |
+          npm i --no-save --no-audit --no-fund --prefix robo playwright@1.63.0
+          npx --prefix robo playwright install --with-deps chromium webkit
+          (npx vite preview --port 4173 --strictPort > /tmp/previa.log 2>&1 &)
+          for i in $(seq 40); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 1; done
+          INSTALADO_URLS=http://localhost:4173/ node robo/abrir-instalado.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
@@ -67,7 +79,7 @@ jobs:
         uses: actions/deploy-pages@v4
       - name: Avisar o dono no WhatsApp quando uma trava barrou a publicação
         # dono 13/12: o aviso só sai quando uma trava achou um erro já corrigido de volta; nada foi publicado
-        if: failure() && (steps.travas.outcome == 'failure' || steps.travas_senha.outcome == 'failure' || steps.travas_termo.outcome == 'failure' || steps.travas_ajuda.outcome == 'failure' || steps.travas_tela_branca.outcome == 'failure')
+        if: failure() && (steps.travas.outcome == 'failure' || steps.travas_senha.outcome == 'failure' || steps.travas_termo.outcome == 'failure' || steps.travas_ajuda.outcome == 'failure' || steps.travas_tela_branca.outcome == 'failure' || steps.travas_instalado.outcome == 'failure')
         working-directory: functions
         run: npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null && node aviso-dono-rodar.js
         env:

@@ -85,3 +85,19 @@ export function conferirAviso(raiz, { publico = 'public' } = {}) {
   }
   return p
 }
+
+/** App instalado nunca fica branco parado (dono 27/12: "Quando a gente clica no aplicativo baixado, ele fica assim branco").
+ *  A página carrega o arranque.js antes do app (aviso "Tentar de novo" se o app não abrir), e o service worker nunca
+ *  responde a página no lugar de um arquivo do app. O robô robo/abrir-instalado.mjs abre de verdade antes de publicar. */
+export function conferirAbrir(raiz, { publico = 'public', html = 'index.html' } = {}) {
+  const p = []
+  const ler = (f) => (existsSync(join(raiz, f)) ? readFileSync(join(raiz, f), 'utf8') : '')
+  const idx = ler(html), arr = ler(join(publico, 'arranque.js')), sw = ler(join(publico, 'sw.js'))
+  const iArr = idx.indexOf('<script src="./arranque.js"></script>'), iApp = idx.indexOf('<script type="module"')
+  if (iArr < 0 || iApp < 0 || iArr > iApp) p.push('a página tem de carregar o arranque.js antes do app')
+  if (!/setTimeout\(aviso, 15000\)/.test(arr) || !/Tentar de novo/.test(arr) || !/serviceWorker\.getRegistrations/.test(arr) || !/addEventListener\('error'/.test(arr)) p.push('o arranque.js perdeu o aviso "Tentar de novo" da tela que não abriu')
+  if (/caches\.match\(\s*['"]\.\/['"]\s*\)/.test(sw)) p.push('o service worker voltou a responder a página no lugar de um arquivo (tela branca)')
+  if (/caches\.(open|match)/.test(sw) && (!/req\.mode === 'navigate'/.test(sw) || !/Response\.error\(\)/.test(sw))) p.push('o service worker tem de separar a página dos arquivos e nunca trocar um pelo outro')
+  if (!existsSync(join(raiz, 'robo/abrir-instalado.mjs'))) p.push('sumiu o robô que abre o app instalado (robo/abrir-instalado.mjs)')
+  return p
+}
