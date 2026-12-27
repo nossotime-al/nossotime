@@ -2,6 +2,7 @@
  * Passa pelo mesmo código do app (comandoVoz + ia), com pessoas inventadas e sem tocar no banco, nem publicar nada. Só a Meta é chamada.
  * Confere resposta, ensino, ações e criação (dono 26/12 23h24 a 23h41).
  * Rodar: MUSE_CHAVE=... node functions/testar-timi-real.js (ou o workflow "Testar o Timi com a Meta") */
+// 26/12 23h53: nova rodada depois da regra de redigir sempre o texto da cobrança.
 const Module = require('module')
 
 if (!process.env.MUSE_CHAVE) {

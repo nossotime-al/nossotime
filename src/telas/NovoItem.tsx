@@ -100,6 +100,9 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     setModeloAtivo(m.id); setFormato(m.formato); setNivel(m.nivel); setTitulo(m.titulo); setDescricao(m.descricao ?? '')
     setDestinos(m.destinos.filter((d) => ids.has(d))); setPrazo(prazoDoModelo(m, Date.now())); setLocal(m.local ?? '')
   }
+  // celular (dono 26/12 23h47, "simplificar ao máximo"): o que, para quem e até quando. O resto fica em "Mais opções"; o que já foi preenchido nunca se esconde
+  const [mais, setMais] = useState(false)
+  const guarda = (vazio: boolean) => (orbita && !mais && vazio ? ' nv-guardado' : '')
   const nomeDe = (id: string) => possiveis.find((p) => p.id === id)?.nome ?? ''
 
   /** Cria o comando/monitoramento (formulário manual e comando por voz usam o mesmo caminho). */
@@ -146,7 +149,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual'); setSemTimi(true) }} />
 
   const tipos = (
-    <div className="opcoes">
+    <div className={'opcoes nv-tipos' + guarda(!aberto && formato === 'simples')}>
       <p className="dica aj-linha" style={{ flexBasis: '100%' }}>O que criar<Ajuda chave="formato" /></p>
       <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}><Icone n="avisos" t={20} /> {nomeTipo}</button>
       {!comCentral && <button type="button" className={'opcao' + (!aberto && formato !== 'simples' ? ' on' : '')} onClick={() => { setAberto(false); if (formato === 'simples') setFormato('monitoramento') }}><Icone n="grafico" t={20} /> Criar Monitoramento</button>}
@@ -185,24 +188,24 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
         {/* na tela grande dos estilos novos, o que é de um lado e para quem do outro; no resto, estas duas caixas não mudam nada */}
         <div className="nv-a">
         {secretarias.length > 1 && !topo && (
-          <label className="campo">Qual secretaria vai resolver?
+          <label className={'campo nv-sec' + guarda(!outraSec)}>Qual secretaria vai resolver?
             <select value={sec} onChange={(e) => { setSec(e.target.value); setFormato('simples') }}>
               {secretarias.map((s) => <option key={s.org} value={s.org}>{s.org === ORG ? `${s.nome} (minha)` : s.nome}</option>)}
             </select>
             {outraSec && <small className="dica">Vai para a entrada da outra secretaria. Lá eles aceitam (e resolvem) ou recusam com justificativa. Você acompanha no Painel.</small>}
           </label>
         )}
-        {!outraSec && <ModelosFaixa modelos={modelos} aplicar={aplicarModelo} apagar={(id) => { void apagarModelo(eu.id, id); if (id === modeloAtivo) setModeloAtivo('') }} nomeDe={nomeDe} ativo={modeloAtivo} />}
+        {!outraSec && (!orbita || mais || Boolean(modeloAtivo)) && <ModelosFaixa modelos={modelos} aplicar={aplicarModelo} apagar={(id) => { void apagarModelo(eu.id, id); if (id === modeloAtivo) setModeloAtivo('') }} nomeDe={nomeDe} ativo={modeloAtivo} />}
         {!outraSec && !projeto && tipos}
-        <p className="dica aj-linha">Urgência<Ajuda chave="urgencia" /></p>
-        <div className="opcoes niveis">
+        <p className={'dica aj-linha nv-urg' + guarda(nivel === 'normal')}>Urgência<Ajuda chave="urgencia" /></p>
+        <div className={'opcoes niveis nv-urg' + guarda(nivel === 'normal')}>
           {NIVEIS.map((n) => <button type="button" key={n.n} className={'opcao nivel-' + n.n + (nivel === n.n ? ' on' : '')} onClick={() => setNivel(n.n)}>{n.nome}</button>)}
         </div>
-        <label className="campo">Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required /></label>
-        <div className="campo"><span className="aj-linha">Descrição<Ajuda chave="arroba" /></span><TextoComArroba valor={descricao} mudar={setDescricao} rows={(pre.descricao?.length ?? 0) > 600 ? 12 : 4} pessoas={outraSec ? [] : possiveis} online={online} placeholder="Use @ para marcar alguém" /></div>
+        <label className="campo nv-tit">{orbita ? 'O que precisa ser feito' : 'Título'}<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required /></label>
+        <div className={'campo nv-desc' + guarda(!descricao.trim())}><span className="aj-linha">Descrição<Ajuda chave="arroba" /></span><TextoComArroba valor={descricao} mudar={setDescricao} rows={(pre.descricao?.length ?? 0) > 600 ? 12 : 4} pessoas={outraSec ? [] : possiveis} online={online} placeholder="Use @ para marcar alguém" /></div>
         </div>
         <div className="nv-b">
-        <label className="campo">Prazo<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
+        <label className="campo nv-prazo">Prazo<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
         {/* dono 21/12 (item 9): obra deixou de ser um botão à parte; é um tipo de monitoramento */}
         {formato !== 'simples' && !outraSec && nucleo && (
           <div className="ob-tipo">
@@ -222,7 +225,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
             <small className="dica">{pre.ligar ? `O número “${pre.ligar.nome}” também fica ligado à meta que você escolher.` : 'Dá para ligar depois também, sem perder o que já foi feito.'}</small>
           </label>
         )}
-        {!outraSec && <div className="campo">Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
+        {!outraSec && <div className="campo nv-quem">Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
           <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} soBusca />
         </div>}
         {formato !== 'simples' && !outraSec && escolhidos.length > 1 && (
@@ -240,9 +243,10 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
             <ol><li>{noPlano && nucleo ? 'Os responsáveis e você montam as etapas: põem, mudam e tiram.' : 'Ao enviar, as etapas são criadas sozinhas pelo assunto. Dá para ajustar.'}</li><li>Quem recebe conclui cada etapa com uma foto ou uma frase.</li><li>Você vê quantas etapas já foram feitas e é avisado se for atrasar.</li></ol>
           </div>
         )}
-        {!outraSec && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} />}
+        {!outraSec && (!orbita || mais || arquivos.length > 0) && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} />}
+        {orbita && <button type="button" className="fo-mais nv-mais" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? 'Menos opções' : 'Mais opções'}</button>}
         <div className="md-enviar">
-          {!outraSec && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
+          {!outraSec && (!orbita || mais) && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
           <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? (projeto ? 'obra' : 'Monitoramento de Obras') : formato === 'monitoramento' ? (projeto ? 'projeto' : 'Monitoramento') : nomeTipo}`}</button>
         </div>
         </div>

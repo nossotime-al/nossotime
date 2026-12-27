@@ -25,7 +25,4 @@ html:root[data-fone=orbita][data-sala=timi][data-fone] {
   /* Configurações: as opções dos dois lados do Timi */
   .cfg-orbita > svg, .cfg-centro i { display:none } .cfg-centro { top:calc(var(--espaco) + 62px); width:120px } .cfg-orbita { margin-top:-6px } .cfg-no i { background:var(--acento); color:var(--fo-tinta) }
 
-  /* comando aberto */
-  .it-abas { gap:8px; padding:5px; border:0; border-radius:26px; background:var(--vidro) } .it-abas button { flex:1; min-height:42px; margin:0; border:0; border-radius:21px; font-size:15px } .it-abas button[aria-selected=true] { background:var(--texto); color:var(--fo-3) }
-  .detalhe :is(.it-a, .it-b) > :is(.orb-fatos, .descricao, .it-equipe, .it-hist, .it-resumo:has(.fatos > span + span)) { padding:6px 16px; border-radius:20px; background:var(--vidro) }
 }

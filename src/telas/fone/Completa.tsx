@@ -93,10 +93,11 @@ export function ConfigEmOrbita({ nome, cargo, opcoes, sair }: { nome: string; ca
   </>
 }
 
-export type AbaItem = 'pedido' | 'equipe' | 'historico'
-export function AbasDoItem({ aba, mudar, equipe, historico }: { aba: AbaItem; mudar: (a: AbaItem) => void; equipe: number; historico: number }) {
-  const l: [AbaItem, string, number][] = [['pedido', 'Pedido', 0], ['equipe', 'Equipe', equipe], ['historico', 'Histórico', historico]]
-  return <div className="it-abas" role="tablist" aria-label="Partes deste cartão">{l.map(([id, t, n]) => <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => mudar(id)}>{t}{n > 0 && <span>{n}</span>}</button>)}</div>
+/** O que o cartão tem para ver. '' é tudo fechado; abre um de cada vez, no lugar. */
+export type AbaItem = '' | 'comentar' | 'pedido' | 'etapas' | 'equipe' | 'historico'
+export function AbasDoItem({ aba, mudar, etapas, equipe, historico }: { aba: AbaItem; mudar: (a: AbaItem) => void; etapas: boolean; equipe: number; historico: number }) {
+  const l: [AbaItem, string, number][] = [['pedido', 'Datas e prazo', 0], ['etapas', 'Etapas', 0], ['equipe', 'Equipe', equipe], ['historico', 'Histórico', historico]]
+  return <div className="it-abas">{l.filter(([id]) => id !== 'etapas' || etapas).map(([id, t, n]) => <button key={id} type="button" data-parte={id} aria-expanded={aba === id} onClick={() => mudar(aba === id ? '' : id)}>{t}{n > 0 && <span>{n}</span>}</button>)}</div>
 }
 
 /** Reunião aberta: a hora no círculo, o assunto e quem marcou, como no comando. */

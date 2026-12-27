@@ -38,6 +38,8 @@ export function NovoAberto({ eu, ir, pre }: { eu: Membro; ir: (h: string) => voi
   const [prioridade, setPrioridade] = useState<Prioridade>(pre?.prioridade ?? 'normal')
   const [data, setData] = useState(() => (pre?.data ? diaCampo(pre.data) : hojeCampo()))
   const [arquivos, setArquivos] = useState<File[]>([])
+  // celular (dono 26/12 23h47): nome, data e Criar; o resto em "Mais opções", e o que já foi preenchido não se esconde
+  const orbita = useOrbita(), [mais, setMais] = useState(false), ver = (cheio: boolean) => !orbita || mais || cheio
   const { ocupado, executar, Mensagens } = useAcao()
   return (
     <form className="form ab-form" onSubmit={(e) => {
@@ -51,14 +53,15 @@ export function NovoAberto({ eu, ir, pre }: { eu: Membro; ir: (h: string) => voi
     }}>
       <Mensagens />
       <label className="campo">Nome<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required placeholder="Ex.: Revisar cardápio da merenda" /></label>
-      <label className="campo">Descrição<textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={3} /></label>
-      <div className="campo">Prioridade
+      {ver(Boolean(descricao.trim())) && <label className="campo ab-resto">Descrição<textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={3} /></label>}
+      {ver(prioridade !== 'normal') && <div className="campo ab-resto">Prioridade
         <div className="ab-seg">{PRIORIDADES.map((x) => <button type="button" key={x.p} className={'ab-p-' + x.p + (prioridade === x.p ? ' on' : '')} onClick={() => setPrioridade(x.p)}>{x.nome}</button>)}</div>
-      </div>
+      </div>}
       <label className="campo">Data<input type="date" value={data} onChange={(e) => setData(e.target.value)} required /></label>
-      <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo" />
+      {ver(arquivos.length > 0) && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo" />}
       <p className="ab-nota">{I.circ}<span>Sem responsável e sem ninguém marcado. Vai para as suas <b>Demandas</b> e só você fecha como resolvido.</span></p>
       <button className="primario largo" disabled={ocupado}>{ocupado ? 'Criando…' : 'Criar lembrete'}</button>
+      {orbita && <button type="button" className="fo-mais" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? 'Menos opções' : 'Mais opções'}</button>}
     </form>
   )
 }
