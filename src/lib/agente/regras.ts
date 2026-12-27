@@ -3,7 +3,7 @@ import type { AcaoTimi, ComandoMontado, RespostaTimi } from '../dados'
 import { seloFerias } from '../ferias'
 import { atrasado, dia, doCampo, falta, fechado, nomesResponsaveis, paraCampo, quando, type Item, type Reuniao } from '../modelo'
 import { minhasReunioes, papelNo, quemMandouNome, type VidaTimi } from '../timi'
-import { CALMAS, SOLTAS, calmo, falaDele, semOfensa, semSentido, temOfensa } from './calma'
+import { CALMAS, QUEIXAS, SOCORRO, SOLTAS, calmo, contraGente, ehQueixa, pedeSocorro, falaDele, semOfensa, semSentido, temOfensa } from './calma'
 import { ensinar, explicar } from './explica'
 import { DEPOIS, PRIMEIRO, outroJeito, semAbreviar } from './jeitos'
 import { arruma, base, diaDe, lerData, lerPessoas, lerUrgencia, maiuscula, palavras, peloAssunto, semTrechos, type Gente, type Pessoas, type Trecho } from './ler'
@@ -37,6 +37,8 @@ const VERBO_FORTE = 'cobr(?:a|e|ar)|marc(?:a|ar)|marque|agend(?:a|ar|e)|mand(?:a
 /* ------------------------------------------------------------------ Entrada */
 /** "Estava falando da reunião", "é a resposta da sua pergunta": volta ao que ficou no ar. */
 const VOLTA = /^(?:(?:nao|mas|timi)[, ]+)*(?:(?:eu )?(?:estava|tava|estou|to|tou) (?:falando|respondendo|me referindo)|(?:eu )?(?:falei|falava|respondi|respondia)|(?:e|eh|era|foi) (?:sobre|a resposta|referente|da|do)|sobre|referente)\b.{0,24}\b(?:reuniao|encontro|comando|tarefa|monitoramento|obra|lembrete|mensagem|pergunta|pedido|isso|resposta)\b[^?]{0,20}$/
+/** "para a Ana", "até sexta", "da escola", "é uma obra": completa a palavra que veio antes. */
+const completa = (t: string, c: Contexto) => /^(?:e |eh |foi )?(?:d[aeo]s?|n[ao]s?|para|pra|pro|ao|com|ate) |\b(?:comando|tarefa|reuniao|obra|lembrete|monitoramento)\b/.test(base(t).trim()) || lerData(t, c.agora ?? Date.now()).temDia || lerPessoas(t, gente(c)).achadas.length > 0
 /** Responde sem montar nada. A pergunta que estava no ar continua valendo; a de uma palavra solta, não. */
 function comCalma(l: string[], c: Contexto): Entendido {
   const p = c.pendente?.solta ? undefined : c.pendente, x = calmo(l, c.ultimaFala)
@@ -47,14 +49,19 @@ function comCalma(l: string[], c: Contexto): Entendido {
  * e quando não entende a resposta pergunta de novo, sem jogar fora o que já sabia.
  */
 export function entender(dito: string, c0: Contexto): Entendido | null {
+  if (pedeSocorro(dito)) return { ...diz(SOCORRO), calma: true }
   const { ofendeu, resto } = semOfensa(dito)
   if (ofendeu && resto && !semSentido(resto)) {
     // "você é burro, cobra o Carlos": faz o pedido; se não sobrou pedido de verdade, conversa
     const r = entender(resto, c0); return r && (r.j.formato !== 'resposta' || r.j.itens.length || r.j.abrir || (r.pendente && !r.pendente.solta) || !c0.sozinho) ? r : c0.sozinho ? comCalma(CALMAS, c0) : null
   }
-  if (ofendeu) return comCalma(CALMAS, c0)
+  if (ofendeu) return comCalma(ehQueixa(dito) ? QUEIXAS : CALMAS, c0)
+  // palavrão no meio do pedido ("avisa o Carlos que ele é um idiota") ou contra colega: não aceita e não repete (dono 27/12 11h41)
+  if (temOfensa(dito) || (contraGente(dito) && lerPessoas(dito, gente(c0)).achadas.length > 0)) return comCalma(CALMAS, c0)
+  if (!c0.pendente && /^(?:eu )?(?:nao quero falar com (?:um |uma )?(?:robo|maquina)|quero falar com (?:gente|uma pessoa|um humano|humano|um atendente|atendente|alguem)(?: de verdade)?)[\s.!]*$/.test(base(dito).trim())) return diz('Para falar com uma pessoa da equipe, abra o Chat.', [], 'chat')
   if (semSentido(dito, Boolean(c0.pendente || c0.comFicha))) return comCalma(SOLTAS, c0)
-  const c = c0.pendente?.solta && (QUERO.test(base(dito)) || palavras(dito).length > 4) ? { ...c0, pendente: undefined } : c0
+  // duas falas soltas nunca se juntam num comando: a segunda só completa a primeira se trouxer quem, quando ou "da escola" (dono 27/12 11h37)
+  const c = c0.pendente?.solta && (QUERO.test(base(dito)) || palavras(dito).length > 4 || !completa(dito, c0)) ? { ...c0, pendente: undefined } : c0
   const volta = c.pendente ?? c.anterior
   if (volta?.pergunta && VOLTA.test(base(dito).replace(/\s+/g, ' ').trim())) return diz(`Certo, vamos terminar isso. ${volta.pergunta}`, volta.candidatos ?? [], '', volta)
   const r = responderAoAviso(dito, c, false) ?? interpretar(dito, c) ?? (c.sozinho ? responderAoAviso(dito, c, true) : null)
@@ -144,7 +151,7 @@ function perguntasSoltas(t: string, b: string, c: Contexto): Entendido | null {
     const obra = /^(?:fazer |comecar |iniciar |realizar )?(?:a |o |uma |um )?(?:reform|constru|paviment|recape|ampli|drenagem|calcamento|asfalt|cobertura da|urbaniz)/.test(bs)
     if (palavras(bs).length > 1 && (obra || (s !== arruma(t) && INFINITIVO.test(v1)))) { const x = obra && fazer ? s.slice(fazer[0].length) : s; return entender(`${obra ? 'cria uma obra' : 'cria um comando'}: ${x}`, { ...c, sozinho: true, pendente: undefined }) }
     // uma palavra solta: "reforma"
-    if (palavras(bs).length && palavras(bs).length <= 2 && bs.split(' ').length <= 4 && c.sozinho && !c.comFicha && !c.pendente && !lerPessoas(s, gente(c)).achadas.length) return temOfensa(s) ? comCalma(CALMAS, c) : falaDele(s) ? comCalma(SOLTAS, c) : diz(`O que você quer sobre "${s}"? Diga para quem é e até quando, e eu monto o comando.`, [], '', { texto: `cria um comando: ${s}`, solta: true })
+    if (palavras(bs).length && palavras(bs).length <= 2 && bs.split(' ').length <= 4 && c.sozinho && !c.comFicha && !c.pendente && !lerPessoas(s, gente(c)).achadas.length) return falaDele(s) ? comCalma(SOLTAS, c) : diz('Me conte mais: o que precisa ser feito, para quem e até quando?', [], '', { texto: `cria um comando: ${s}`, solta: true })
   }
   // "como está a segurança em Alagoas?": não há cartão disso
   const cq = /^(?:como (?:e que )?(?:esta|estao|ta|tao|anda|andam|vai|vao)|qual (?:e )?(?:o |a )?(?:indice|numero|taxa|percentual|situacao|media)(?: d[aeo]s?)?|quantos? (?:casos?|obitos?|mortes?|alunos?|leitos?))\s+(?:o |a |os |as )?/.exec(b)
@@ -282,7 +289,7 @@ const campo0 = (campos: Campo[], v: Record<string, string>) => campos.find((c) =
 /** "Muda para as 16h", "tira o Carlos", "e a Ana também": a fala mexe no formulário que está na tela. null = não é sobre ele. */
 export function ajustarFicha(dito: string, campos: Campo[], v: Record<string, string>, agora = Date.now(), mais: { /** o cartão ou a reunião deste formulário */ titulo?: string; /** ninguém mais entendeu: a fala é o texto que falta */ resto?: boolean } = {}): { v: Record<string, string>; mudou: string; /** o que o Timi diz: serve mais de uma pessoa, ou qual linha preencheu */ pergunta?: string } | null {
   const { ofendeu, resto } = semOfensa(dito); if (ofendeu) return resto ? ajustarFicha(resto, campos, v, agora, mais) : null
-  if (semSentido(dito, true)) return null
+  if (pedeSocorro(dito) || semSentido(dito, true) || temOfensa(dito)) return null
   const t = arruma(dito), b = base(t)
   // "a da merenda", com a reunião da merenda aberta: é essa mesma
   if (mais.titulo && /^(?:e |eh |nao[, ]+)?(?:[oa] )?(?:d?[oa]s? |ess[ea] )/.test(b) && !/\?/.test(b) && palavras(b).length && peloAssunto([mais.titulo], t.replace(/^\s*(?:é |não,? )/i, ''), (x) => x).length) return { v, mudou: '' }

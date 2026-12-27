@@ -316,7 +316,7 @@
    "Estou aqui. É só pedir."
   ],
   "você é burro": [
-   "Desculpe se entendi errado. O que você q"
+   "Vamos manter o respeito por aqui. Como p"
   ],
   "quem criou você?": [
    "Sou o Timi, o assistente do Nosso Time. "
@@ -1512,12 +1512,12 @@
   ],
   "hum|Vc tá doido|cobra o Carlos": [
    "Estou aqui. O que você precisa?",
-   "Desculpe se entendi errado. O que você q",
+   "Vamos manter o respeito por aqui. Como p",
    "Cobrança | Mutirão de limpeza | texto=Preciso da posição de \"Mutirão de limpeza\" hoje."
   ],
   "Crie uma reunião|Vc tá doido|com a Rita amanhã às 10h": [
    "Para que dia e hora, e com quem?",
-   "Desculpe se entendi errado. Para que dia",
+   "Vamos manter o respeito por aqui. Para q",
    "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-27T10:00; modo=presencial"
   ],
   "Ana, levantar o estoque até sexta|que merda|muda para segunda": [
@@ -1526,19 +1526,19 @@
    "Comando | Novo comando | titulo=Levantar o estoque; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal"
   ],
   "essa porra atrasou": [
-   "Desculpe se entendi errado. O que você q"
+   "Vamos manter o respeito por aqui. Como p"
   ],
   "Carlos é um idiota": [
-   "Desculpe. Me diga com outras palavras qu"
+   "Vamos manter o respeito por aqui. Como p"
   ],
   "o Marcos está louco": [
-   "Não entendi tudo. É sobre Marcos? Posso  [telhado]"
+   "Vamos manter o respeito por aqui. Como p"
   ],
   "você é burro, eu pedi outra coisa": [
-   "Desculpe se entendi errado. O que você q"
+   "Vamos manter o respeito por aqui. Como p"
   ],
   "seu burro, não era isso": [
-   "Desculpe se entendi errado. O que você q"
+   "Vamos manter o respeito por aqui. Como p"
   ],
   "como está a dengue, seu burro?": [
    "Isso fica em Dados públicos, no menu do "
@@ -1550,15 +1550,18 @@
    "Estou aqui. O que você precisa?"
   ],
   "Porra|Vai tomar no cu|Puta que pariu|Vai tomar no cu caralho": [
-   "Desculpe se entendi errado. O que você q",
+   "Vamos manter o respeito por aqui. Como p",
    "Tudo bem, estou aqui para ajudar. O que ",
    "Percebi que algo não saiu como você quer",
-   "Sem problema. O que posso resolver para "
+   "Vamos com calma. O que posso resolver pa"
   ],
   "Ana, levantar o estoque até sexta|Puta que pariu|Vai tomar no cu caralho": [
    "Comando | Novo comando | titulo=Levantar o estoque; pessoas=ana; responsavel=ana; prazo=2027-01-01T18:00; nivel=normal",
    "Comando | Novo comando | titulo=Levantar o estoque; pessoas=ana; responsavel=ana; prazo=2027-01-01T18:00; nivel=normal",
    "Comando | Novo comando | titulo=Levantar o estoque; pessoas=ana; responsavel=ana; prazo=2027-01-01T18:00; nivel=normal"
+  ],
+  "você errou de novo": [
+   "Desculpe se entendi errado. O que você q"
   ]
  },
  "servidor": {

@@ -21,7 +21,7 @@ import { assuntoDe, type Assunto } from '../lib/agente/dados'
 import { humorDoAviso } from '../lib/humor'
 import { novoId } from '../lib/meuPainel'
 import { marcarNotifLida, type Notificacao } from '../lib/notificacoes'
-import { semOfensa } from '../lib/agente/calma'
+import { semOfensa, temOfensa } from '../lib/agente/calma'
 import { ajustarFicha, sobreQuem, voltaAoAssunto, entender, naoEntendi, type Contexto, type Entendido, type Pendente, perguntaOQueSei } from '../lib/agente/regras'
 import { TEMAS } from '../lib/banco'
 import { fichaDaAcao, fichaDeCriar, podeFazer, esperaResposta, respostasDoAviso, textoDasConfiguracoes, type ComQuemAge, type Ficha } from '../lib/acoesTimi'
@@ -406,7 +406,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     const fi = ficha; if (!fi || enviando.current) return
     if (treino) { setTreino(false); acaba('Pronto, foi um treino e ninguém recebeu nada. No dia a dia é igual: você pede, confere e toca em Enviar.'); return }
     enviando.current = true
-    void executar(async () => { try { if (fi.senha && !(await pedirSenha(fi.senha))) return; await concluir(fi, v) } finally { enviando.current = false } })
+    void executar(async () => { try { if (fi.campos.some((c) => /^(?:texto|longo)$/.test(c.tipo) && temOfensa(v[c.k] ?? ''))) throw new Error('Vamos manter o respeito por aqui. Troque a palavra ofensiva para enviar.'); if (fi.senha && !(await pedirSenha(fi.senha))) return; await concluir(fi, v) } finally { enviando.current = false } })
   }
   function receber(j: ComandoMontado) {
     setR(j); setFormato((['monitoramento', 'obra'].includes(j.formato) ? j.formato : 'simples') as Formato); setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
