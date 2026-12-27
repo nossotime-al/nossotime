@@ -3130,7 +3130,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     && /noCelularAgora && !espelho && !eu\.visita && <><PrimeiroUso/.test(app))
   trava('Celular completo: deitado continua celular, com a mesma tela de em pé', /if \(telaDeCelular\(\)\) return 'celular'/.test(ler('src/lib/bloqueio.ts')) && /pointer: coarse/.test(ler('src/lib/layoutInicio.ts')))
   const janelas = [['Ciencia', 'ci-jan'], ['Cobranca', 'cb-jan'], ['AvisosFixados', 'fx-jan'], ['PerguntaProjeto', 'pp-folha']]
-  trava('Celular completo: janela de aviso com fundo cheio, a marca e o Timi, nunca transparente', janelas.every(([f, c]) => ler(`src/telas/${f}.tsx`).includes(`className="${c}">{orbita && <AltoDaJanela />}`))
+  trava('Celular completo: janela de aviso com fundo cheio, a marca e o Timi, nunca transparente', janelas.every(([f, c]) => ler(`src/telas/${f}.tsx`).replace('<AltoDaJanela gesto="preocupado" />', '<AltoDaJanela />').includes(`className="${c}">{orbita && <AltoDaJanela />}`))
     && /:is\(\.ci-veu, \.cb-veu, \.fx-veu, \.pp-veu\) \{[^}]*background:var\(--fo-3\)/.test(css[0]) && /:is\(\.ci-jan, \.cb-jan, \.fx-jan, \.pp-folha\) \{[^}]*background:radial-gradient\([^;}]*var\(--fo-3\)/.test(css[0]))
   trava('Celular completo: a marca Nosso Time no alto também das telas sem a barra de cima', ['MinhasCobrancas', 'Sala', 'Complementos', 'DadosTela', 'PenteFino'].every((f) => ler(`src/telas/${f}.tsx`).includes('<MarcaNoAlto />')) && /marca-fone/.test(app))
   trava('Celular completo: Configurações em volta do Timi, com todas as opções e o "?" de cada uma', /GRUPOS\.flatMap/.test(aj) && /<ConfigEmOrbita/.test(aj) && /<Ajuda texto=\{o\.ajuda\} \/>/.test(comp) && /Sair do Nosso Time/.test(comp))
