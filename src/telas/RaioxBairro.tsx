@@ -5,6 +5,7 @@ import { abrirComandoPreenchido } from '../lib/preComando'
 import { MIN_MORADORES, mortesTxt, raioxBairros, vezesTxt, type EstruturaBairros, type MoradoresBairros, type MortesBairros } from '../lib/raioxBairro'
 import { LevarParaCentral } from './LevarParaCentral'
 import './raiox-bairro.css'
+import { Ajuda } from './Ajuda'
 
 /*
  * Raio-X do bairro (dono 24/12, Modelo A "Lista e bairro ao lado"): a lista de onde agir primeiro, com o motivo, e o bairro
@@ -61,7 +62,7 @@ export function PainelRaioxBairro({ mortes, moradores, estrutura, central, ir }:
             {b.projetos > 0 && <li><b>{numBR(b.projetos)}</b><span>{b.projetos === 1 ? 'projeto da Prefeitura' : 'projetos da Prefeitura'}</span></li>}
           </ul>
           <div className="rb-bts">
-            <button type="button" className="dp-bt rb-pr" onClick={comando}>Criar comando</button>
+            <button type="button" className="dp-bt rb-pr" onClick={comando}>Criar comando<Ajuda chave="g1-raiox-comando" /></button>
             {central && <LevarParaCentral key={b.chave} meta={{ nome: `Mortes violentas no bairro ${b.nome}`, valor: b.mortes, sentido: 'descer' }} fonte={{ id: 'raioxbairro', nome: `Bairro ${b.nome}` }} resumo={b.motivo} origem="Raio-X do bairro" ir={ir} />}
           </div>
         </div>

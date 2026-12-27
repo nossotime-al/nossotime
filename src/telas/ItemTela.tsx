@@ -189,7 +189,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <div className="linha-botoes">
             <BotaoRelatorio semPeriodo rotulo="Relatório de auditoria" gerar={() => relatorioAuditoria(i, dil)} />
             <button className="quieto" disabled={ocupado} onClick={() => void executar(() => pedirIA('auditoria', i.id).then(() => undefined))}><Icone n="ia" t={15} />{dil.ia ? 'Pedir nova avaliação' : 'Avaliação do time'}</button><Ajuda chave="ia-diligencia" />
-            <button className="quieto" disabled={ocupado} onClick={() => void executar(() => encerrarDiligencia(i.id, eu))}>Encerrar diligência</button>
+            <button className="quieto" disabled={ocupado} onClick={() => void executar(() => encerrarDiligencia(i.id, eu))}>Encerrar diligência <Ajuda chave="g4-encerrar-diligencia" /></button>
           </div>
           {dil.ia && <div className="dil-ia"><p className="dil-ia-tit"><b>Avaliação inicial do time</b> · {quando(dil.ia.em)} · só um auxílio, a decisão é sua</p>
             <TextoEditavel texto={dil.ia.texto} editado={dil.ia.editado} temOriginal={Boolean(dil.ia.original)} salvar={(t) => editarAvaliacao(i.id, eu, dil.ia!, 'salvar', t)} original={() => editarAvaliacao(i.id, eu, dil.ia!, 'original')} apagar={() => editarAvaliacao(i.id, eu, dil.ia!, 'apagar')}>
@@ -289,9 +289,9 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <div className="acoes-item" data-depois={agora || !orbita ? '' : undefined}>
             {principal && !fechaAqui && <span className="aj-par largo"><button className="primario largo grande" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}
             {soChefe && souPart && <small className="dica">Marque as etapas e mande fotos, relatórios e resultados até o prazo. Quem encerra é o chefe.</small>}
-            {registrar && <div className="acao-unica"><button onClick={() => abrir('entrega')}>Registrar o que foi feito</button></div>}
+            {registrar && <div className="acao-unica"><button onClick={() => abrir('entrega')}>Registrar o que foi feito <Ajuda chave="g4-registrar-feito" /></button></div>}
             {parteCmd && <div className="acao-unica"><span className="aj-par"><button onClick={() => abrir('parte')}>Concluí minha parte</button><Ajuda chave="minha-parte" /></span><small className="dica">{atrasado(i) ? 'Está atrasado. ' : ''}Quem fecha é {nomesResponsaveis(i)} (responsável).</small></div>}
-            {extras.length > 0 && <div className="acoes secundarias it-lista">{extras}</div>}
+            {extras.length > 0 && <div className="acoes secundarias it-lista">{extras}<Ajuda chave="g4-item-mais" /></div>}
           </div>
         )
       })()}
@@ -412,7 +412,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         ))}
         {i.arquivado && !guardado.has(i.id) ? <p className="dica" role="status" aria-live="polite">Buscando o histórico guardado…</p>
           : !regs.length && <p className="dica">Sem registros ainda.</p>}
-        {orbita && !painel && (pode || soVe) && aba !== 'comentar' && <button type="button" className="orb-bt it-responder" onClick={() => setAba('comentar')}><Icone n="chat" t={18} />Responder</button>}
+        {orbita && !painel && (pode || soVe) && aba !== 'comentar' && <button type="button" className="orb-bt it-responder" onClick={() => setAba('comentar')}><Icone n="chat" t={18} />Responder <Ajuda chave="g4-responder" /></button>}
         {(pode || soVe) && (!orbita || (aba === 'comentar' && !painel)) && (
           <div className="comentar">
             <p className="dica aj-linha">Comentar<Ajuda texto={`${AJUDA.comentar} ${AJUDA.arroba} ${AJUDA.anexar}`} /></p>

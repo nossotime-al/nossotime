@@ -30,6 +30,7 @@ import { Paginas } from './TelaFixa'
 import type { ItemCena } from './inicio/CenaDados'
 import { CenaDaCentral, itemDoProjeto, tomDoEstado, useCenaDaAba } from './inicio/CenaMetas'
 import './central-arvore.css'
+import { Ajuda } from './Ajuda'
 
 const curta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
 const quando = (t: number) => { const d = new Date(t); return `${d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}, ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` }
@@ -94,7 +95,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
       <button type="button" onClick={verTudo}>Arrumar a pauta e decidir</button>
     </CenaDaCentral></div> : <>{volta}<div className="ca-reun rv">
       <section className="rv-dias" aria-label="Reuniões marcadas">
-        <button type="button" className="gs-sec rv-nova" onClick={() => setMarcando('nova')}><Icone n="mais" t={16} />Marcar reunião</button>
+        <button type="button" className="gs-sec rv-nova" onClick={() => setMarcando('nova')}><Icone n="mais" t={16} />Marcar reunião<Ajuda chave="g1-marcar" /></button>
         {futuras.length ? <Paginas niveis={1} ver={reuniao?.id} nome="Páginas das reuniões"><ol>{futuras.map((r) => { const d = new Date(r.quando), on = r === reuniao; return (
           <li key={r.id}><button type="button" className={on ? 'on' : ''} aria-current={on ? 'true' : undefined} onClick={() => { setQual(r.id); setK(0) }}><strong>{d.toLocaleDateString('pt-BR', { day: '2-digit' })}</strong><span><b>{d.toLocaleDateString('pt-BR', { month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })}</b><small>{d.toLocaleDateString('pt-BR', { weekday: 'long' })}, {hora(r.quando)}</small><small>{nomeMeta(r.meta) ?? r.assunto}</small></span></button></li>) })}</ol></Paginas>
           : <p className="gs-mut">Nenhuma reunião marcada. O dia e a hora são seus: marque uma ou várias até o prazo da meta.</p>}
@@ -102,7 +103,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
       </section>
       <section className="rv-pauta" aria-label="Pauta">
         <div className="rv-cab"><div><h2>{reuniao ? quando(reuniao.quando) : 'Pauta de hoje'}</h2><p className="gs-mut">{reuniao ? (minha ? (reuniao.assuntos ? 'Pauta arrumada por você.' : 'Pauta pronta, do mais grave ao menos. Mude o que quiser.') : `Quem chamou: ${reuniao.criador_nome}.`) + (reuniao.ata_de ? ` ${reuniao.ata_de.nome} faz a ata.` : '') : 'Do mais grave ao menos. Marque a reunião para arrumar a pauta.'}</p></div>
-          {pauta.length > 0 && <button type="button" className="gs-prim" onClick={() => setTela(true)}><Icone n="tv" t={17} />Apresentar na tela</button>}</div>
+          {pauta.length > 0 && <button type="button" className="gs-prim" onClick={() => setTela(true)}><Icone n="tv" t={17} />Apresentar na tela<Ajuda chave="g1-apresentar" /></button>}</div>
         {!pauta.length ? <div className="gs-vazio-c"><Icone n="alvo" t={30} /><b>{reuniao?.assuntos ? 'A pauta está vazia' : 'Tudo no ritmo'}</b><span className="gs-mut">{reuniao?.assuntos ? 'Ponha um projeto ou escreva um assunto.' : 'Quando um projeto sair do ritmo, ele entra aqui sozinho. Para tratar de um mesmo assim, use “Levar à reunião” no projeto.'}</span></div>
           : <Paginas niveis={2} ver={String(n)} nome="Páginas da pauta"><ol className="rv-lista">{pauta.map((y, i) => { const s = y.x && situacaoProjeto(y.x, agora), levou = y.x?.i.plano?.pauta && y.x.i.plano.pauta.em > (ultima?.quando ?? 0) ? y.x.i.plano.pauta.por : ''; return (
             <li key={(y.a.item ?? '') + y.t + i} className={(i === n ? 'on ' : '') + (s ? 'e-' + s.e : '')}>
@@ -174,7 +175,7 @@ function Marcar({ eu, metas, reunioes, membros, muda, fechar }: { eu: Membro; me
         <label>Quem faz a ata<QuemFazAta valor={ataDe} mudar={setAtaDe} membros={membros} eu={eu} trava={ocupado} /></label>
         {ataDe && <p className="gs-mut">A pessoa recebe o aviso e faz a ata na própria tela, por voz, com fotos e documentos.</p>}
         {erro && <p className="erro" role="alert">{erro}</p>}
-        <div className="ca-acoes"><button className="gs-prim" disabled={ocupado} aria-busy={ocupado}>{ocupado ? 'Guardando…' : muda ? 'Guardar' : datas.length > 1 ? `Marcar as ${datas.length}` : 'Marcar'}</button></div>
+        <div className="ca-acoes"><button className="gs-prim" disabled={ocupado} aria-busy={ocupado}>{ocupado ? 'Guardando…' : muda ? 'Guardar' : datas.length > 1 ? `Marcar as ${datas.length}` : 'Marcar'}<Ajuda chave="g1-marcar-ok" /></button></div>
       </form>
     </JanelaCentral>
   )
@@ -210,7 +211,7 @@ function Decidir({ eu, pessoas, sobre, reuniao }: { eu: Membro; pessoas: { m: Me
       <div><BuscaPessoa pessoas={pessoas.map((y) => ({ id: (y.org ?? '') + '/' + y.m.id, nome: y.m.nome, usuario: y.m.usuario, sub: ondeTrabalha(y.m) }))} valor={quem} escolher={setQuem} rotulo="Responsável" vazio="Quem vai fazer" trava={ocupado} />
         <input type="date" aria-label="Até quando" value={ate} min={isoLocal(Date.now())} onChange={(e) => setAte(e.target.value)} disabled={ocupado} /></div>
       {msg && <p className={msg.ok ? 'ca-aviso' : 'erro'} role="status">{msg.t}</p>}
-      <button type="submit" className="gs-prim" disabled={!ok || ocupado} aria-busy={ocupado}>{ocupado ? 'Enviando…' : 'Guardar e avisar'}</button>
+      <button type="submit" className="gs-prim" disabled={!ok || ocupado} aria-busy={ocupado}>{ocupado ? 'Enviando…' : 'Guardar e avisar'}<Ajuda chave="g1-decidir" /></button>
     </form>
   )
 }

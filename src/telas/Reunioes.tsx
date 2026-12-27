@@ -1,4 +1,5 @@
 import { CenaDaReuniao, tempoDaReuniao } from './CenaDoItem'
+import { Ajuda } from './Ajuda'
 import { TopoDaAta, TopoDaReuniao } from './fone/Completa'
 import { pedirSenha } from './PedirSenha'
 import { BotaoCentral, nomeQuem, VigiarNoCartao } from './NaCentral'
@@ -45,7 +46,7 @@ export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; re
   const relatorio = <BotaoRelatorio gerar={(d) => relatorioReunioes(reunioes, d)} />
   return (
     <>
-      <Titulo sobre="AGENDA" titulo="Reuniões"><span className="linha-botoes"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião</button>{!orbita && relatorio}</span></Titulo>
+      <Titulo sobre="AGENDA" titulo="Reuniões"><span className="linha-botoes"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião<Ajuda chave="g5-reu-nova" /></button>{!orbita && relatorio}</span></Titulo>
       {orbita && <ReuniaoEmOrbita lista={abertas} ir={ir} status={status} />}
       {orbita && !abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
       <Mais>
@@ -105,7 +106,7 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre, comSala }: { eu: M
         {modo !== 'online' && <label className="campo">Local<input value={local} onChange={(e) => setLocal(e.target.value)} /></label>}
         {deFora && temSala(modo) && <label className="campo">Link de fora (apague para usar a sala do Nosso Time)<input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet…" /></label>}
         {!editar && <div className="campo">Participantes<EscolherPessoas membros={podem} escolhidos={conv} mudar={setConv} online={online} /></div>}
-        <div className="linha-botoes"><button className="primario" disabled={ocupado}>Salvar</button><button type="button" className="quieto" onClick={fim}>Cancelar</button></div>
+        <div className="linha-botoes"><button className="primario" disabled={ocupado}>Salvar<Ajuda chave="g5-reu-salvar" /></button><button type="button" className="quieto" onClick={fim}>Cancelar</button></div>
       </form>
     </>
   )
@@ -158,8 +159,8 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
       {meu?.status === 'convidado' && r.status !== 'encerrada' && <CartaoReuniao r={r} eu={eu} ir={ir} />}
       {!meu && r.criador !== eu.id && r.status !== 'encerrada' && (
         eu.tipo === 'secretario'
-          ? <button className="primario" disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'participando'))}>Participar</button>
-          : <button disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'pedido'))}>Pedir para participar</button>
+          ? <button className="primario" disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'participando'))}>Participar<Ajuda chave="g5-reu-participar" /></button>
+          : <button disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'pedido'))}>Pedir para participar<Ajuda chave="g5-reu-pedir" /></button>
       )}
       {meu?.status === 'pedido' && <p className="dica">Seu pedido está com {r.criador_nome}.</p>}
 

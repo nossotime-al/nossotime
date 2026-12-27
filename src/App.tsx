@@ -503,6 +503,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           {!temCheiaPropria && <button className="btn quieto btn-cheia" onClick={telaCheia.alternar} title="Tela cheia" aria-label="Tela cheia"><Icone n="tela-cheia" t={18} /></button>}
           <BotaoAtualizar className="btn quieto" />
           <button className="btn quieto menu-btn" data-visita="menu" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}><Icone n="menu" t={20} />{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
+          <Ajuda chave="g6-topo" />
         </div>
       </header>}
         {menuAberto && (!dadoNaTelaToda || inicioNaTelaToda) && (() => { const noCelular = dispositivoAgora() === 'celular'; return (
@@ -513,11 +514,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {!noCelular && <EscolherEstilo depois={() => setMenuAberto(false)} />}
               {/* dono 27/12 11h01: Demandas e Chat saem do menu (painel e Timi abrem). 11h19: "reuniões deve ter" */}
               {!noCelularAgora && <a href="#reunioes" className="menu-item"><Icone n="reunioes" t={20} />Reuniões{reunioesPend > 0 && <span className="menu-conta">{reunioesPend}</span>}</a>}
-              {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
+              {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas<Ajuda chave="g6-menu-alertas" /></button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
-              {!espelho && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app</button>}
-              <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}><Icone n="suporte" t={20} />Suporte</button>
-              {!eu.dono && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte</button>}
+              {!espelho && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app<Ajuda chave="g6-menu-conhecer" /></button>}
+              <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}><Icone n="suporte" t={20} />Suporte<Ajuda chave="g6-menu-suporte" /></button>
+              {!eu.dono && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte<Ajuda chave="g6-menu-mostrar" /></button>}
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)<Ajuda chave="secretarias" /></a>}
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
@@ -533,7 +534,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {!noCelular && veAntessala && <a href="#antessala" className="menu-item"><Icone n="tv" t={20} />Antessala do(a) {cargoChefe()}<Ajuda chave="antessala" /></a>}
               {enviaAvisos && <a href="#avisos" className="menu-item"><Icone n="avisos" t={20} />Avisos<Ajuda chave="avisos" /></a>}
               {/* dono 21/12: a Lixeira saiu da barra do painel para ganhar espaço na tela; fica aqui no menu */}
-              {(rota === 'painel' || rota === 'painel2') && qtdLixeira !== null && <button className="menu-item" onClick={() => { setMenuAberto(false); abrirLixeiraPainel() }}><Icone n="lixeira" t={20} />Lixeira do painel{qtdLixeira > 0 && <span className="menu-conta">{qtdLixeira}</span>}</button>}
+              {(rota === 'painel' || rota === 'painel2') && qtdLixeira !== null && <button className="menu-item" onClick={() => { setMenuAberto(false); abrirLixeiraPainel() }}><Icone n="lixeira" t={20} />Lixeira do painel{qtdLixeira > 0 && <span className="menu-conta">{qtdLixeira}</span>}<Ajuda chave="g6-menu-lixeira" /></button>}
               <a href="#ajustes" className="menu-item"><Icone n="config" t={20} />Configurações<Ajuda chave="ajustes" /></a>
               {/* B3-07 (dono 07/12, Modelo A): o celular é só para agir; dados, ADM e antessala ficam no computador */}
               {noCelular && (veDados || adm || veAntessala) && <p className="balao-pc">Para mais configurações e dados, acesse pela tela do seu computador.<Ajuda chave="cel-pc" /></p>}

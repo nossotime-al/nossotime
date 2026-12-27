@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icone } from '../icones'
 import type { Reuniao } from '../lib/modelo'
 import { linkParaMandar } from '../lib/salaVideo'
+import { Ajuda } from './Ajuda'
 
 const quandoTxt = (q: number) => new Date(q).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 /** O texto que vai junto do link quando a pessoa manda pelo celular. */
@@ -39,6 +40,7 @@ export function LinkDaReuniao({ r, className = 'na-bt' }: { r: Pick<Reuniao, 'id
       <button type="button" className={className} title={link} onClick={() => void tocar()}>
         <Icone n={feito ? 'ok' : celular ? 'enviar' : 'copiar'} t={17} />
         <span aria-live="polite">{feito ? 'Link copiado' : celular ? 'Mandar link' : 'Copiar link'}</span>
+        <Ajuda chave="g6-link-reuniao" />
       </button>
       {manual && <label className="campo link-da-reuniao" style={{ flexBasis: '100%' }}>Link da reunião (toque e copie)<input ref={campo} readOnly value={link} onFocus={(e) => e.currentTarget.select()} style={{ width: '100%' }} /></label>}
     </>

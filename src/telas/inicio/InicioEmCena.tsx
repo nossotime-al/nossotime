@@ -13,6 +13,7 @@ import { CenaDados, type ItemCena } from './CenaDados'
 import { BotaoVideo } from '../BotaoVideo'
 import { useFerramentas } from './ferramentas'
 import { BotaoLayout, JanelaAgir, useAgenda, type Agir, type QuadroInicio } from './Inicio'
+import { Ajuda } from '../Ajuda'
 
 /*
  * A página principal em Órbita, Degraus, Cidade e Capa (dono 24/12 10h52: "coloque 8... para não deixar a página incompleta"). É a mesma cena dos
@@ -59,7 +60,7 @@ export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, po
         alto={<BarraDaCena pagina={1} sino={quadro.sino} menu={quadro.menu} ir={ir}>
           <BotaoTimi classe="ini-bt cheio" />
           <BotaoVideo />
-          {f?.verBlocos && <button type="button" className="ini-bt" title="Meus blocos desta página" onClick={f.verBlocos}><Icone n="unidades" t={19} /><span>Blocos</span><b className="ini-n">{f.quantos}</b></button>}
+          {f?.verBlocos && <button type="button" className="ini-bt" title="Meus blocos desta página" onClick={f.verBlocos}><Icone n="unidades" t={19} /><span>Blocos</span><b className="ini-n">{f.quantos}</b><Ajuda chave="g6-inicio-blocos" /></button>}
           <BotoesDoPainel />
           <BotaoLayout layout={quadro.layout} />
         </BarraDaCena>}

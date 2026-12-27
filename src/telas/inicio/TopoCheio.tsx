@@ -6,6 +6,7 @@ import { BotaoAtualizar } from '../Atualizar'
 import { BotaoLayoutPaginas } from './Palco'
 import { BotaoVideo } from '../BotaoVideo'
 import './topo-cheio.css'
+import { Ajuda } from '../Ajuda'
 
 /**
  * O alto das telas nos estilos novos, no lugar da barra do lado e da barra de cima (dono 24/12 10h47: "os novos layouts todos se abrem em
@@ -27,6 +28,7 @@ export function TopoCheio({ hash, sino, menu, ir, layout }: { hash: string; sino
         {sino}
         <BotaoAtualizar className="ini-bt so-icone" />
         <button type="button" data-visita="menu" className="ini-bt so-icone" onClick={menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
+        <Ajuda chave="g6-topo-cheio" />
       </div>
     </header>
   )

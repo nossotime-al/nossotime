@@ -21,6 +21,7 @@ import { PromessasGestao, type ExtrasPlano } from './Gestao'
 import { usePessoas } from './Responsaveis'
 import type { ItemCena } from './inicio/CenaDados'
 import { CenaDaCentral, useCenaDaAba } from './inicio/CenaMetas'
+import { Ajuda } from './Ajuda'
 
 type Secao = 'metas' | 'projetos' | 'riscos' | 'dinheiro' | 'promessas' | 'decisoes'
 const NOME: Record<Secao, string> = { metas: 'Metas', projetos: 'Projetos', decisoes: 'O que decidir', riscos: 'Riscos', dinheiro: 'Dinheiro', promessas: 'Promessas' }
@@ -93,9 +94,9 @@ function Folha({ eu, membros, topo, projs, metas, extras, promessas, nomeOrg, in
         <div className="rl-prontos" role="radiogroup" aria-label="Relatórios prontos">{PRONTOS.map((r) => <button key={r.t} type="button" role="radio" aria-checked={titulo === r.t} className={titulo === r.t ? 'on' : ''} onClick={() => { setTitulo(r.t); setSecoes(r.sec) }}><b>{r.t}</b><small>{r.sec.map((s) => NOME[s].toLowerCase()).join(', ')}</small></button>)}</div>
         <label className="nmt-c"><span>De qual meta</span><select className="gs-campo" value={de} onChange={(e) => setDe(e.target.value)}><option value="">Todas as metas</option>{l.map((x) => <option key={x.o.p.id} value={x.o.p.id}>{x.m.titulo}</option>)}</select></label>
         <div className="nmt-c"><span>O que entra</span><div className="gs-acoes">{(Object.keys(NOME) as Secao[]).map((s) => <button key={s} type="button" className={'gs-pill' + (tem(s) ? ' on' : '')} aria-pressed={tem(s)} onClick={() => setSecoes((v) => (v.includes(s) ? v.filter((y) => y !== s) : [...v, s]))}>{NOME[s]}</button>)}</div></div>
-        <div className="rl-acoes"><button type="button" className="gs-prim" disabled={!secoes.length || Boolean(fazendo)} onClick={() => { setAviso(''); setEnviando(true) }}><Icone n="enviar" t={17} />Enviar para alguém</button><button type="button" className="gs-sec" disabled={!secoes.length || Boolean(fazendo)} aria-busy={fazendo === 'pdf'} onClick={() => void baixarPdf()}><Icone n="baixar" t={17} />{fazendo === 'pdf' ? 'Gerando…' : 'Baixar PDF'}</button><button type="button" className="gs-sec" disabled={!secoes.length} onClick={baixarCsv}>Excel</button></div>
+        <div className="rl-acoes"><button type="button" className="gs-prim" disabled={!secoes.length || Boolean(fazendo)} onClick={() => { setAviso(''); setEnviando(true) }}><Icone n="enviar" t={17} />Enviar para alguém<Ajuda chave="g6-rel-acoes" /></button><button type="button" className="gs-sec" disabled={!secoes.length || Boolean(fazendo)} aria-busy={fazendo === 'pdf'} onClick={() => void baixarPdf()}><Icone n="baixar" t={17} />{fazendo === 'pdf' ? 'Gerando…' : 'Baixar PDF'}</button><button type="button" className="gs-sec" disabled={!secoes.length} onClick={baixarCsv}>Excel</button></div>
         {aviso && <p className="ca-aviso" role="status">{aviso}</p>}{erro && <p className="erro" role="alert">{erro}</p>}
-        <button type="button" className="gs-link" onClick={() => setProm(true)}>Cadastrar as promessas da gestão</button>
+        <button type="button" className="gs-link" onClick={() => setProm(true)}>Cadastrar as promessas da gestão<Ajuda chave="g6-rel-promessas" /></button>
       </div>
       <div className="rl-ver" ref={caixa} tabIndex={0} aria-label="Como o relatório vai sair">
         <div style={{ zoom: z }}><div className="gs-folha rl-folha" ref={folha}>

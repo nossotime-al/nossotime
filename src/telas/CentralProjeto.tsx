@@ -15,6 +15,7 @@ import { JanelaCentral } from './CentralCaminho'
 import type { ItemCena } from './inicio/CenaDados'
 import { CenaDaCentral, itemDoProjeto, useCenaDaAba } from './inicio/CenaMetas'
 import type { ReactNode } from 'react'
+import { Ajuda } from './Ajuda'
 
 const longa = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
 const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`
@@ -84,7 +85,7 @@ function PorProva({ x, eu, abrir, fechar }: { x: ProjetoG; eu: Membro; abrir: ()
         <input ref={campo} type="file" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx" onChange={(e) => { setArq([...arq, ...(e.target.files ?? [])]); e.target.value = '' }} />
         <div className="ca-acoes"><button type="button" className="gs-sec" onClick={() => campo.current?.click()} disabled={ocupado}><Icone n="clipe" t={16} />Escolher arquivos</button>{arq.map((f, k) => <span key={k} className="gv-arq">{f.name}<button type="button" aria-label={`Tirar ${f.name}`} onClick={() => setArq(arq.filter((_, i) => i !== k))}><Icone n="fechar" t={13} /></button></span>)}</div>
         {erro && <p className="erro" role="alert">{erro}</p>}
-        <div className="ca-acoes"><button type="button" className="gs-prim" disabled={ocupado || (!texto.trim() && !arq.length)} aria-busy={ocupado} onClick={() => void enviar()}>{ocupado ? 'Enviando…' : 'Guardar no projeto'}</button><button type="button" className="gs-link" onClick={abrir}>Marcar uma etapa como feita</button></div>
+        <div className="ca-acoes"><button type="button" className="gs-prim" disabled={ocupado || (!texto.trim() && !arq.length)} aria-busy={ocupado} onClick={() => void enviar()}>{ocupado ? 'Enviando…' : 'Guardar no projeto'}<Ajuda chave="g6-projeto-prova" /></button><button type="button" className="gs-link" onClick={abrir}>Marcar uma etapa como feita</button></div>
       </div>
     </JanelaCentral>
   )

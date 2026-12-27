@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from '../../icones'
+import { Ajuda } from '../Ajuda'
 import { toque } from '../../lib/toque'
 import { useCartaoLimpo } from '../../lib/cartaoLimpo'
 import './abrir.css'
@@ -65,7 +66,7 @@ function Aberto({ titulo, texto, dado, p, todo, lista, cheio, voltar, fechar }: 
           <h2>{p.t}</h2>
           {p.s && <p className="abre-s">{p.s}</p>}
           {(p.q ?? texto) && <p>{p.q ?? texto}</p>}
-          {dado && <button type="button" className="abre-dado" onClick={() => { location.hash = '#dados/' + dado }}>Abrir a página deste dado</button>}
+          {dado && <button type="button" className="abre-dado" onClick={() => { location.hash = '#dados/' + dado }}>Abrir a página deste dado<Ajuda chave="g3-abrir-dado" /></button>}
         </div>
         <div className="abre-l bk"><Inteiro.Provider value={true}>{p.l ? lista(p.l, p.vazio ?? 'Nada por aqui agora.') : cheio}</Inteiro.Provider></div>
       </div>

@@ -3,6 +3,7 @@ import { useOrbita } from './fone/Orbita'
 import { type CSSProperties, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { criarItem, escutarPessoasDe, perguntarAoDado, type RespostaDado, type SecretarioInst } from '../lib/dados'
 import { useDispositivo } from '../lib/bloqueio'
 import { TextoEditavel } from './EditarIA'
@@ -268,7 +269,7 @@ export function BotaoPerguntar({ quadro, nomeQuadro, area }: { quadro: string; n
   const [aberta, setAberta] = useState(false)
   useEffect(() => setAberta(false), [quadro])
   return <>
-    <button className="dp-bt ld-perguntar" onClick={() => setAberta(true)} title="Pergunte sobre este dado"><Icone n="chat" t={18} />Perguntar</button>
+    <button className="dp-bt ld-perguntar" onClick={() => setAberta(true)} title="Pergunte sobre este dado"><Icone n="chat" t={18} />Perguntar<Ajuda chave="g2-ld-perguntar" /></button>
     {aberta && <Folha titulo={nomeQuadro.replace(/:.*$/, '')} sub="Pergunte a este dado" fechar={() => setAberta(false)}><Pergunte quadro={quadro} area={area} /></Folha>}
   </>
 }

@@ -9,6 +9,7 @@ import {
   type Assunto, type ContaAssunto, type CorAssunto,
 } from '../lib/assuntos'
 import './assuntos.css'
+import { Ajuda } from './Ajuda'
 
 export type PEscolher = {
   assuntos: Assunto[]; escolhidos: string[]; mudar: (ids: string[]) => void
@@ -52,7 +53,7 @@ function NovoAssunto({ assuntos, criar, pronto, fechar, inicial = '' }: { assunt
       <div className="as-novo-acoes">
         <button type="button" className="quieto" onClick={fechar}>Cancelar</button>
         <button type="button" className="primario" disabled={indo || nome.trim().length < 2 || Boolean(aviso)} onClick={() => void ir()}>
-          {indo ? 'Criando…' : <><Ponto cor={cor} />Criar {nome.trim() ? `“${limparNome(nome)}”` : ''}</>}
+          {indo ? 'Criando…' : <><Ponto cor={cor} />Criar {nome.trim() ? `“${limparNome(nome)}”` : ''}</>}<Ajuda chave="g1-criar-assunto" />
         </button>
       </div>
     </div>
@@ -141,14 +142,14 @@ export function AssuntosNoItem({ lista, todos, pode, salvar, criar, texto, filtr
         <button type="button" className="primario" disabled={indo} onClick={async () => {
           setIndo(true); setErro('')
           try { await salvar(ed); setEd(null) } catch (x) { setErro(x instanceof Error ? x.message : 'Não deu para salvar agora.') } finally { setIndo(false) }
-        }}>{indo ? 'Salvando…' : 'Salvar assuntos'}</button>
+        }}>{indo ? 'Salvando…' : 'Salvar assuntos'}<Ajuda chave="g1-salvar-assuntos" /></button>
       </div>
     </section>
   )
   return (
     <div className="as-no-item">
       {lista.map((a) => <button key={a.id} type="button" className={'as-chip as-tag-item as-' + a.cor} title={`Ver as demandas de ${a.nome}`} onClick={() => filtrar(a.id)}><Ponto cor={a.cor} />{a.nome}</button>)}
-      {pode && <button type="button" className="as-editar" onClick={() => setEd(lista.map((a) => a.id))}><Icone n="lapis" t={14} />{lista.length ? 'Mudar assuntos' : 'Pôr assunto'}</button>}
+      {pode && <button type="button" className="as-editar" onClick={() => setEd(lista.map((a) => a.id))}><Icone n="lapis" t={14} />{lista.length ? 'Mudar assuntos' : 'Pôr assunto'}<Ajuda chave="g1-assuntos-item" /></button>}
     </div>
   )
 }

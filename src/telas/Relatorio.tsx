@@ -7,6 +7,7 @@ import { no, noInst } from '../lib/firebase'
 import { marcaGuardada } from '../lib/marcaApp'
 import { atrasado, fechado, quando, type Diligencia, type Item, type Reuniao } from '../lib/modelo'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { entregarArquivo } from '../lib/entregarArquivo'
 import { nomeDoPdf, pdfDaFolha } from '../lib/pdfDaFolha'
 import { carimboDeQuem, fundoMarcaDagua, quemEsta } from '../lib/quemGerou'
@@ -54,7 +55,7 @@ export function BotaoRelatorio({ gerar, rotulo = '📄 Gerar relatório', classe
   const [aberto, setAberto] = useState(false)
   return (
     <>
-      <button className={'botao-relatorio ' + classe} aria-label={aria} title={aria} onClick={() => setAberto(true)}>{rotulo}</button>
+      <button className={'botao-relatorio ' + classe} aria-label={aria} title={aria} onClick={() => setAberto(true)}>{rotulo}{typeof rotulo === 'string' && <Ajuda chave="relatorio" />}</button>
       {aberto && <FolhaRelatorio gerar={gerar} fechar={() => setAberto(false)} semPeriodo={semPeriodo} />}
     </>
   )
@@ -144,6 +145,7 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
         <button className={'primario' + (gerandoPdf ? ' rel-gerando' : '')} onClick={() => void pdf()} disabled={gerandoPdf} aria-busy={gerandoPdf}>📄 Salvar PDF</button>
         <BotaoPlanilha dados={planilha} />
         <button onClick={zap}>💬 WhatsApp</button>
+        <Ajuda chave="g2-rel-acoes" />
         <button className="quieto" onClick={fechar} aria-label="Fechar">✕</button>
       </div>
       {erroPdf && <p className="erro rel-erro-pdf" role="alert">{erroPdf}</p>}

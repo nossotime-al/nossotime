@@ -10,6 +10,7 @@ import { destinosNoPlano, escutarPlanos, lerProjeto, ligarAoPlano, type Plano } 
 import { contaEtapas } from '../lib/etapas'
 import { fechado, type Item } from '../lib/modelo'
 import './ritmo.css'
+import { Ajuda } from './Ajuda'
 
 const COR = { bom: 'var(--ok)', reg: 'var(--ouro)', pes: 'var(--alerta)' } as const
 /** Dono 23/12: sem porcentagem. Mostra quantas etapas já foram feitas, quantas eram esperadas hoje e uma frase só. */
@@ -36,7 +37,7 @@ export function LigarAoPlano({ i }: { i: Item }) {
   const [estado, setEstado] = useState<'' | 'gravando' | 'erro'>('')
   useEffect(() => (aberto ? escutarPlanos(setPlanos) : undefined), [aberto])
   const op = destinosNoPlano(planos), orbita = useOrbita()
-  if (!aberto) return <button type="button" onClick={() => setAberto(true)}>{orbita && <Icone n="alvo" t={18} />}Ligar a uma meta</button>
+  if (!aberto) return <button type="button" onClick={() => setAberto(true)}>{orbita && <Icone n="alvo" t={18} />}Ligar a uma meta<Ajuda chave="g1-ligar-meta" /></button>
   return (
     <span className="lp">
       <select aria-label="Meta e grupo" value={esc} onChange={(e) => setEsc(e.target.value)}>
@@ -46,7 +47,7 @@ export function LigarAoPlano({ i }: { i: Item }) {
       <button type="button" className="primario" disabled={!esc || estado === 'gravando'} onClick={() => {
         const [pid, pr] = esc.split('|'); setEstado('gravando')
         ligarAoPlano(i, pid, pr).then(() => setAberto(false), () => setEstado('erro'))
-      }}>{estado === 'gravando' ? 'Ligando…' : 'Ligar'}</button>
+      }}>{estado === 'gravando' ? 'Ligando…' : 'Ligar'}<Ajuda chave="g1-ligar" /></button>
       <button type="button" className="quieto" onClick={() => setAberto(false)}>Cancelar</button>
       {estado === 'erro' && <small className="erro">Não deu para ligar agora.</small>}
     </span>

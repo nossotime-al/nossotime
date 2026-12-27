@@ -29,6 +29,7 @@ import { EscolherResponsavel } from './Responsaveis'
 import { Paginas, useTelaFixa } from './TelaFixa'
 import { CenaDaCentral, itemDoProjeto, piorPrimeiro, useCenaDaAba } from './inicio/CenaMetas'
 import './central-arvore.css'
+import { Ajuda } from './Ajuda'
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const curta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
@@ -92,7 +93,7 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
     <>
       {volta ?? (vistaCena && vista !== 'lista' ? <button type="button" className="gs-sec gv-volta-cena" onClick={() => irVista('lista')}><Icone n="voltar" t={16} />Voltar ao resumo</button> : null)}
       <div className="ca-resumo" role="group" aria-label="Resumo da gestão">
-        <button type="button" className={filtro === 'todos' && vista !== 'dinheiro' && vista !== 'riscos' ? 'on' : ''} onClick={() => { setFiltro('todos'); irVista('lista') }}><b>{n.todos}</b><span>{n.todos === 1 ? 'projeto' : 'projetos'}{objs ? ` em ${objs} ${objs === 1 ? 'meta' : 'metas'}` : ''}{soltos && objs ? `, ${soltos} sem` : soltos ? ' sem meta' : ''}</span></button>
+        <button type="button" className={filtro === 'todos' && vista !== 'dinheiro' && vista !== 'riscos' ? 'on' : ''} onClick={() => { setFiltro('todos'); irVista('lista') }}><b>{n.todos}</b><span>{n.todos === 1 ? 'projeto' : 'projetos'}{objs ? ` em ${objs} ${objs === 1 ? 'meta' : 'metas'}` : ''}{soltos && objs ? `, ${soltos} sem` : soltos ? ' sem meta' : ''}</span><Ajuda chave="g6-arvore-resumo" /></button>
         <button type="button" className={'e-bom' + (filtro === 'ritmo' ? ' on' : '')} aria-pressed={filtro === 'ritmo'} onClick={() => filtrar('ritmo')}><b>{n.ritmo}</b><span>no ritmo</span></button>
         <button type="button" className={'e-reg' + (filtro === 'atrasando' ? ' on' : '')} aria-pressed={filtro === 'atrasando'} onClick={() => filtrar('atrasando')}><b>{n.atrasando}</b><span>atrasando</span></button>
         <button type="button" className={'e-pes' + (filtro === 'atrasado' ? ' on' : '')} aria-pressed={filtro === 'atrasado'} onClick={() => filtrar('atrasado')}><b>{n.atrasado}</b><span>{n.atrasado === 1 ? 'atrasado' : 'atrasados'}</span></button>
@@ -361,7 +362,7 @@ export function Cobranca({ x, eu, para, fechar }: { x: ProjetoG; eu: Membro; par
     <div className="ca-fazer">
       <label><b>Cobrança para {para.join(', ')}</b><textarea rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} disabled={ocupado} /></label>
       {erro && <p className="erro" role="alert">{erro}</p>}
-      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void enviar()} disabled={!texto.trim() || ocupado} aria-busy={ocupado}>{ocupado ? 'Enviando…' : 'Enviar cobrança'}</button><button type="button" className="gs-sec" onClick={() => fechar()} disabled={ocupado}>Cancelar</button></div>
+      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void enviar()} disabled={!texto.trim() || ocupado} aria-busy={ocupado}>{ocupado ? 'Enviando…' : 'Enviar cobrança'}<Ajuda chave="cobrar" /></button><button type="button" className="gs-sec" onClick={() => fechar()} disabled={ocupado}>Cancelar</button></div>
     </div>
   )
 }
@@ -384,7 +385,7 @@ export function OutroPrazo({ x, irmaos, eu, fechar }: { x: ProjetoG; irmaos: Pro
       <p role="status">{!valido && mudou ? 'Escolha uma data que ainda não passou.' : <>{eu2?.atraso ? `No ritmo de hoje, ainda atrasaria ${eu2.atraso} ${eu2.atraso === 1 ? 'dia' : 'dias'}.` : eu2?.fim ? 'No ritmo de hoje, terminaria dentro deste prazo.' : 'Ainda não há avanço para prever o fim.'} {x.plano.id === SEM_OBJETIVO ? '' : sim.folga >= 0 ? `A meta continua dentro do prazo, com ${sim.folga} ${sim.folga === 1 ? 'dia' : 'dias'} de folga.` : `A meta passaria ${-sim.folga} ${sim.folga === -1 ? 'dia' : 'dias'} do prazo.`}</>}</p>
       <p className="gs-mut">É só um teste: nada muda até você confirmar.</p>
       {erro && <p className="erro" role="alert">{erro}</p>}
-      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void gravar()} disabled={!mudou || !valido || ocupado} aria-busy={ocupado}>{ocupado ? 'Gravando…' : 'Confirmar o prazo novo'}</button><button type="button" className="gs-sec" onClick={() => fechar()} disabled={ocupado}>Cancelar</button></div>
+      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void gravar()} disabled={!mudou || !valido || ocupado} aria-busy={ocupado}>{ocupado ? 'Gravando…' : 'Confirmar o prazo novo'}<Ajuda chave="g6-arvore-prazo" /></button><button type="button" className="gs-sec" onClick={() => fechar()} disabled={ocupado}>Cancelar</button></div>
     </div>
   )
 }
@@ -430,7 +431,7 @@ function ResumoReuniao({ o, fechar }: { o: Objetivo; fechar: () => void }) {
   return (
     <div className="ca-fazer" role="region" aria-label="Resumo para a reunião">
       {frases.map((f) => <p key={f}>{f}</p>)}
-      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void navigator.clipboard?.writeText(frases.join(' ')).then(() => setCopiado(true), () => undefined)}>{copiado ? 'Copiado' : 'Copiar o resumo'}</button><button type="button" className="gs-sec" onClick={fechar}>Fechar</button></div>
+      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void navigator.clipboard?.writeText(frases.join(' ')).then(() => setCopiado(true), () => undefined)}>{copiado ? 'Copiado' : 'Copiar o resumo'}<Ajuda chave="g6-arvore-copiar" /></button><button type="button" className="gs-sec" onClick={fechar}>Fechar</button></div>
     </div>
   )
 }

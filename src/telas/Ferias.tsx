@@ -10,6 +10,7 @@ import { ATALHOS, diasFerias, erroFerias, fimDia, inicioDia, isoDia, rotuloDias,
 import { encerrarFerias, escutarFerias, escutarMembros, salvarFerias } from '../lib/dados'
 import { nomeTipo, type Membro } from '../lib/modelo'
 import './ferias.css'
+import { Ajuda } from './Ajuda'
 
 export type Pessoa = { id: string; nome: string; cargo: string; setor?: string }
 export type PFerias = {
@@ -111,7 +112,7 @@ function Salvar({ m, rotulo, depois }: { m: M; rotulo: string; depois?: () => vo
   return (
     <>
       <button type="button" className="primario fe-salvar" disabled={!!m.erro || m.estado === 'salvando'} aria-describedby="fe-erro" onClick={() => void m.salvar(depois)}>
-        {m.estado === 'salvando' ? <><span className="fe-gira" aria-hidden="true" />Salvando…</> : rotulo}
+        {m.estado === 'salvando' ? <><span className="fe-gira" aria-hidden="true" />Salvando…</> : rotulo}<Ajuda chave="g6-ferias-salvar" />
       </button>
       <p id="fe-erro" className={m.estado === 'erro' ? 'fe-falhou' : 'fe-dica'} role={m.estado === 'erro' ? 'alert' : undefined}>{m.estado === 'erro' ? 'Não salvou. Confira a internet e tente de novo.' : m.erro}</p>
     </>
@@ -152,7 +153,7 @@ export function CartaoFerias(p: PFerias) {
       ) : (
         <button type="button" className="fea-vazio" onClick={abrir}>
           <span className="fea-ico" aria-hidden="true"><Icone n="agenda" t={26} /></span>
-          <span><b>Marcar férias</b><small>Escolha os dias e quem recebe seus comandos enquanto você estiver fora.</small></span>
+          <span><b>Marcar férias<Ajuda chave="g6-ferias-marcar" /></b><small>Escolha os dias e quem recebe seus comandos enquanto você estiver fora.</small></span>
           <em aria-hidden="true">›</em>
         </button>
       )}

@@ -49,6 +49,7 @@ import { useIndicador } from './banco/dados'
 import { PlanoTela, type MetaPronta } from './Plano'
 import { fontesDados } from './DadosTela'
 import { PorCima, TelaFixa } from './TelaFixa'
+import { Ajuda } from './Ajuda'
 import './gestao.css'
 import './tela-fixa.css'
 import './central-viva.css'
@@ -260,11 +261,11 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
         {/* dono 24/12 9h36: em Gestão, Acompanho, Reunião, Relatórios e dentro da meta e do projeto também */}
         <BotaoLayoutCentral />
         <div className="ca-criar" role="group" aria-label="Criar na central">
-          {aba === 'acompanho' ? <button type="button" aria-haspopup="dialog" onClick={() => { if (end.cartao) irAba('acompanho'); setEscolhendo(true) }}><Icone n="olho" t={18} />Acompanhar algo</button>
-            : <button type="button" onClick={() => irNova()}><Icone n="mais" t={18} />Nova meta</button>}
+          {aba === 'acompanho' ? <button type="button" aria-haspopup="dialog" onClick={() => { if (end.cartao) irAba('acompanho'); setEscolhendo(true) }}><Icone n="olho" t={18} />Acompanhar algo<Ajuda chave="g3-acompanhar" /></button>
+            : <button type="button" onClick={() => irNova()}><Icone n="mais" t={18} />Nova meta<Ajuda chave="g3-nova-meta" /></button>}
         </div>
       </header>}
-      {esperando.length > 0 && aba === 'metas' && !end.meta && !end.projeto && <div className="gs-espera-aviso" role="note"><span>{esperando.length === 1 ? `Os projetos de “${esperando[0].objetivo}” esperam a sua aprovação.` : `${esperando.length} metas têm projetos esperando a sua aprovação.`}</span><button type="button" className="gs-prim" onClick={() => irNova(esperando[0].para ?? esperando[0].id)}>Ver as sugestões</button></div>}
+      {esperando.length > 0 && aba === 'metas' && !end.meta && !end.projeto && <div className="gs-espera-aviso" role="note"><span>{esperando.length === 1 ? `Os projetos de “${esperando[0].objetivo}” esperam a sua aprovação.` : `${esperando.length} metas têm projetos esperando a sua aprovação.`}</span><button type="button" className="gs-prim" onClick={() => irNova(esperando[0].para ?? esperando[0].id)}>Ver as sugestões<Ajuda chave="g3-ver-sugestoes" /></button></div>}
       {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="ca-corpo">
       {aba === 'acompanho' ? <CentralAcompanho metas={lendo ? [] : lista} abrirMeta={irMeta} eu={eu} aberto={end.cartao} itens={itensUsados} reunioes={reunioes} ind={ind} ir={ir} podeMetas={podeMetas} quem={quem(eu)} escolhendo={escolhendo} setEscolhendo={setEscolhendo} />

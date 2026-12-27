@@ -8,6 +8,7 @@ import { Titulo, useAcao } from '../ui'
 import { AgendaOficial } from './AgendaOficial'
 import type { ConteudoTV } from './ModoTVChefe'
 import './antessala.css'
+import { Ajuda } from './Ajuda'
 
 /*
  * B2-18 (dono, 06/12): quem cuida da antessala do Prefeito/Governador (marcado no convite ou no Time ADM).
@@ -47,14 +48,14 @@ export function Antessala({ eu, gabOrg }: { eu: Membro; gabOrg: string }) {
           <label className="as-opcao"><input type="checkbox" checked={tv.mostrarReunioes} onChange={(e) => setTv({ ...tv, mostrarReunioes: e.target.checked })} /><span><b>Reuniões acontecendo agora</b><small>aparecem com a etiqueta "ao vivo"</small></span></label>
           <label className="campo">Recado na TV<textarea rows={3} maxLength={2000} value={tv.recado} onChange={(e) => setTv({ ...tv, recado: e.target.value })} placeholder={`Ex.: O ${chefe.toLowerCase()} está em reunião. Previsão de atendimento: 10h30.`} /></label>
           <div className="linha-botoes">
-            <button className="primario" disabled={ocupado || !mudou} onClick={() => void executar(async () => { await set(ref(db, caminhoTv), limpo({ ...tv, recado: tv.recado.trim(), por: eu.id, por_nome: eu.nome, em: Date.now() })); setAviso('Pronto: a TV já mostra o novo conteúdo.') })}>{mudou ? 'Salvar na TV' : 'Salvo'}</button>
+            <button className="primario" disabled={ocupado || !mudou} onClick={() => void executar(async () => { await set(ref(db, caminhoTv), limpo({ ...tv, recado: tv.recado.trim(), por: eu.id, por_nome: eu.nome, em: Date.now() })); setAviso('Pronto: a TV já mostra o novo conteúdo.') })}>{mudou ? 'Salvar na TV' : 'Salvo'}<Ajuda chave="g1-tv-salvar" /></button>
             {tv.recado && <button className="quieto" disabled={ocupado} onClick={() => setTv({ ...tv, recado: '' })}>Tirar recado</button>}
           </div>
           <details className="as-ligar">
             <summary>Como ligar a TV</summary>
             <p className="dica">No navegador da TV, abra o endereço abaixo e entre com o seu e-mail e senha do Nosso Time. A TV fica sozinha mostrando a agenda, as reuniões e o recado.</p>
             <code>{linkTv}</code>
-            <button className="quieto" onClick={() => { void navigator.clipboard.writeText(linkTv).catch(() => undefined); setCopiado(true) }}>{copiado ? 'Copiado' : 'Copiar endereço'}</button>
+            <button className="quieto" onClick={() => { void navigator.clipboard.writeText(linkTv).catch(() => undefined); setCopiado(true) }}>{copiado ? 'Copiado' : 'Copiar endereço'}<Ajuda chave="g1-tv-copiar" /></button>
           </details>
         </>}
       </section>

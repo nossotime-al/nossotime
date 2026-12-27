@@ -6,6 +6,7 @@ import { pedirSenha } from './PedirSenha'
  * Cada complemento vira um bloco no painel (câmera ao vivo, painel/página ou link). Só ADM/dono monta.
  */
 import { useState } from 'react'
+import { Ajuda } from './Ajuda'
 import { push, remove } from 'firebase/database'
 import { no } from '../lib/firebase'
 import { useAcao } from '../ui'
@@ -47,7 +48,7 @@ function Formulario({ tipo, fechar }: { tipo: Bloco['tipo']; fechar: () => void 
           if (!(await pedirSenha(`Pôr "${titulo.trim()}" no painel de ${quem === 'nucleo' ? 'todo o Núcleo' : 'todos'}.`))) return
           await push(no('config', 'blocos'), { titulo: titulo.trim().slice(0, 80), url: url.trim().slice(0, 500), tipo, quem, criado_em: Date.now() })
           fechar()
-        })}>Colocar no painel</button>
+        })}>Colocar no painel<Ajuda chave="g2-cp-colocar" /></button>
       </div>
     </div>
   )
@@ -89,7 +90,7 @@ export function Complementos({ ir }: { ir: (h: string) => void }) {
       <aside className="cp-gaveta">
         {fechar}
         <small className="cp-t">COMPLEMENTOS</small>
-        <h1>Adicionar ao painel</h1>
+        <h1>Adicionar ao painel<Ajuda chave="complementos" /></h1>
         {novo ? <Formulario tipo={novo} fechar={() => setNovo(null)} /> : (
           <>
             {TIPOS.map((t) => <button type="button" key={t.tipo} className="cp-l" disabled={cheio} onClick={() => setNovo(t.tipo)}><i>{t.icone}</i><span><b>{t.nome}</b><small>{t.dica}</small></span><em>+</em></button>)}
@@ -113,7 +114,7 @@ export function Complementos({ ir }: { ir: (h: string) => void }) {
         </nav>
         <main>
           {fechar}
-          <h1>Escolha um complemento</h1>
+          <h1>Escolha um complemento<Ajuda chave="complementos" /></h1>
           <p className="cp-s">Cada complemento vira um bloco exclusivo no seu painel.</p>
           {novo ? <Formulario tipo={novo} fechar={() => setNovo(null)} /> : (
             <div className="cp-c-g">
@@ -134,7 +135,7 @@ export function Complementos({ ir }: { ir: (h: string) => void }) {
       <MarcaNoAlto />
       {fechar}
       <small className="cp-t">COMPLEMENTOS DO PAINEL</small>
-      <h1>Monte o seu painel</h1>
+      <h1>Monte o seu painel<Ajuda chave="complementos" /></h1>
       <p className="cp-s">Escolha o que você quer ver todos os dias. Toque para adicionar.</p>
       {novo ? <Formulario tipo={novo} fechar={() => setNovo(null)} /> : (
         <div className="cp-a-g">

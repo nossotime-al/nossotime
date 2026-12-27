@@ -2,7 +2,16 @@
  * Ajuda "?" (dono 07/12, Modelo A): cada cartão e função tem um "?" que abre um balão ao lado explicando.
  * Os textos foram aprovados pelo dono no documento "Textos da ajuda (?)". Mudou lá, muda aqui.
  */
+import { AJUDA_G1 } from './ajuda/g1'
+import { AJUDA_G2 } from './ajuda/g2'
+import { AJUDA_G3 } from './ajuda/g3'
+import { AJUDA_G4 } from './ajuda/g4'
+import { AJUDA_G5 } from './ajuda/g5'
+import { AJUDA_G6 } from './ajuda/g6'
+import { AJUDA_G7 } from './ajuda/g7'
 export const AJUDA: Record<string, string> = {
+  // "?" dos botões principais de cada tela (dono 27/12, "coloca nos principais"), um arquivo por parte do app
+  ...AJUDA_G1, ...AJUDA_G2, ...AJUDA_G3, ...AJUDA_G4, ...AJUDA_G5, ...AJUDA_G6, ...AJUDA_G7,
   // cartões do painel
   numeros: 'O resumo do seu dia: quantos comandos e tarefas estão abertos, atrasados e concluídos. Toque num número para ver a lista.',
   cockpit: 'O que está esperando uma ação sua agora: ciências, cobranças, prazos de hoje e convites de reunião. Resolva daqui de cima para baixo.',

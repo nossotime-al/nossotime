@@ -356,6 +356,7 @@ export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOr
         <button onClick={abrirAdicionar}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
         {!normal && !travado && <button onClick={() => void abrirBanco()}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
       </>}
+      <Ajuda chave="g5-mesa-barra" />
     </div>
   )
   const janela = <>{add && <AdicionarAoPainel fechar={() => setAdd(false)} todas={todas} nomeOrg={nomeOrg} coluna="lado" />}

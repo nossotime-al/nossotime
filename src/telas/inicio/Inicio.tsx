@@ -21,6 +21,7 @@ import { criarCena, type Cena, type Vista } from './cena'
 import { BotaoVideo } from '../BotaoVideo'
 import './inicio.css'
 import './palco.css'
+import { Ajuda } from '../Ajuda'
 
 /*
  * Página principal em tela cheia (dono 24/12: "tela cheia, igual a central... me surpreenda"; 0h50 "faça esse").
@@ -148,7 +149,7 @@ export function JanelaAgir({ a, eu, agora, fechar }: { a: Agir; eu: Membro; agor
         </>}
         <label>{cobrando ? 'Mensagem' : 'Motivo'}<textarea rows={3} autoFocus={cobrando} value={texto} placeholder={cobrando ? '' : 'Fica no histórico e a equipe recebe.'} onChange={(e) => setTexto(e.target.value)} /></label>
         {erro && <p className="ini-erro" role="alert">{erro}</p>}
-        <button type="submit" className="ini-bt forte cheio" disabled={indo || !texto.trim()} aria-busy={indo}>{indo ? 'Enviando…' : cobrando ? (a.itens.length > 1 ? `Enviar ${I.extenso(a.itens.length, 'f')} cobranças` : 'Enviar cobrança') : 'Salvar novo prazo'}</button>
+        <button type="submit" className="ini-bt forte cheio" disabled={indo || !texto.trim()} aria-busy={indo}>{indo ? 'Enviando…' : cobrando ? (a.itens.length > 1 ? `Enviar ${I.extenso(a.itens.length, 'f')} cobranças` : 'Enviar cobrança') : 'Salvar novo prazo'}{cobrando ? <Ajuda chave="g1-cobrar-enviar" /> : <Ajuda chave="g1-prazo-salvar" />}</button>
       </form>
     </div>
   )
@@ -288,7 +289,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
       </div> : <BarraDaCena pagina={1} sino={quadro.sino} menu={quadro.menu} ir={ir}>
         <BotaoTimi classe="ini-bt cheio" />
         <BotaoVideo />
-        {f?.verBlocos && <button type="button" className="ini-bt" title="Meus blocos desta página" onClick={f.verBlocos}><Icone n="unidades" t={19} /><span>Blocos</span><b className="ini-n">{f.quantos}</b></button>}
+        {f?.verBlocos && <button type="button" className="ini-bt" title="Meus blocos desta página" onClick={f.verBlocos}><Icone n="unidades" t={19} /><span>Blocos</span><b className="ini-n">{f.quantos}</b><Ajuda chave="g1-blocos" /></button>}
         <BotoesDoPainel />
         <BotaoLayout layout={quadro.layout} />
       </BarraDaCena>}
@@ -305,8 +306,8 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
             </button>
           )
         })}
-        {!itens.length && <button type="button" className="ini-bt forte ini-primeiro" data-visita="criar" onClick={() => (celular ? ir('#novo') : abrirTimi())}>Pedir ao Timi</button>}
-        <footer className="ini-pe ini-pe-estrada">{celular ? <>{barra}<div className="ini-linha">{reuniao}{avisos && <button type="button" className="ini-link" onClick={() => setVerAvisos(true)}>Avisos</button>}</div></> : <>{ritmo}{reuniao}{barra}</>}</footer>
+        {!itens.length && <button type="button" className="ini-bt forte ini-primeiro" data-visita="criar" onClick={() => (celular ? ir('#novo') : abrirTimi())}>Pedir ao Timi<Ajuda chave="timi" /></button>}
+        <footer className="ini-pe ini-pe-estrada">{celular ? <>{barra}<div className="ini-linha">{reuniao}{avisos && <button type="button" className="ini-link" onClick={() => setVerAvisos(true)}>Avisos<Ajuda chave="g1-avisos-dados" /></button>}</div></> : <>{ritmo}{reuniao}{barra}</>}</footer>
       </section>
 
       {/* ---------- Origem ---------- */}
@@ -364,7 +365,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
             <div className="ini-prox z">{reuniao}</div>
             {!celular && <div className="ini-prox v">{ritmo}</div>}
           </footer>
-        </> : <div className="ini-vazio"><h1>{frase.t}</h1><button type="button" className="ini-bt forte cheio" data-visita="criar" onClick={() => (celular ? ir('#novo') : abrirTimi())}>Pedir ao Timi</button></div>}
+        </> : <div className="ini-vazio"><h1>{frase.t}</h1><button type="button" className="ini-bt forte cheio" data-visita="criar" onClick={() => (celular ? ir('#novo') : abrirTimi())}>Pedir ao Timi<Ajuda chave="timi" /></button></div>}
       </section>
 
       {agir && <JanelaAgir a={agir} eu={eu} agora={agora} fechar={(t) => { setAgir(null); if (t) setFeito(t) }} />}

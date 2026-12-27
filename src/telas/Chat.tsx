@@ -4,6 +4,7 @@ import { enviarAnexoChat, enviarMensagem, escutarConversas, escutarMensagens, es
 import { assinatura, chefeMaior, ehNucleo, nomeTipo, par, podeIniciarChat, quando, type Membro } from '../lib/modelo'
 import { Anexos, Avatar, FileiraSecretarios, Titulo, useAcao } from '../ui'
 import { Icone } from '../icones'
+import { Ajuda } from './Ajuda'
 import { INST, ORG } from '../lib/firebase'
 import { BotoesLigar } from '../chamada/Chamada'
 import { PessoasEmOrbita } from './fone/Telas'
@@ -146,6 +147,7 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
         {texto.trim()
           ? <button className="primario chat-acao" disabled={ocupado} aria-label="Enviar"><Icone n="enviar" t={19} /><span className="chat-acao-t">Enviar</span></button>
           : <button type="button" className={'primario chat-acao' + (gravando ? ' gravando' : '')} disabled={ocupado && !gravando} onClick={() => void audio()} title={gravando ? 'Parar e enviar o áudio' : 'Gravar áudio'} aria-label={gravando ? 'Parar e enviar o áudio' : 'Gravar áudio'} aria-pressed={gravando}>{gravando ? <IcoParar /> : <Icone n="mic" t={19} />}</button>}
+        <Ajuda chave="g3-chat-envio" />
       </form>
     </div>
   )

@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { sairDoEspelho, useEspelho, voltarAoTimeAdm } from '../lib/espelho'
 import { ABA_ESPELHO } from '../lib/espelhoAba'
 import './faixaEspelho.css'
+import { Ajuda } from './Ajuda'
 
 export type ModeloFaixa = 'moldura' | 'capsula' | 'cartao'
 export const MODELO_FAIXA: ModeloFaixa = 'capsula'
@@ -65,7 +66,7 @@ export function FaixaEspelho({ modelo = MODELO_FAIXA, demo }: { modelo?: ModeloF
   const tempo = <span className="fe-tempo" aria-label={`Fecha sozinha em ${falta(restam)}`}>fecha em {falta(restam)}</span>
   const botaoSair = (
     <button type="button" className="fe-bt fe-sair" onClick={sair} disabled={saindo} aria-busy={saindo}>
-      {saindo ? 'Saindo…' : 'Sair'}
+      {saindo ? 'Saindo…' : 'Sair'}<Ajuda chave="g1-espelho-sair" />
     </button>
   )
 

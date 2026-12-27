@@ -12,6 +12,7 @@ import { fraseChegada, type LeituraMeta } from '../../lib/metaCentral'
 import { ordenarMetas, type MetaNaTela } from '../CentralMetas'
 import { CenaDados, MINI, type ItemCena } from './CenaDados'
 import { EscolherLayout } from './Inicio'
+import { Ajuda } from '../Ajuda'
 
 export type VistaCentral = Exclude<LayoutCentral, 'regua'>
 const MINIS: Record<LayoutCentral, ReactNode> = {
@@ -62,5 +63,5 @@ export function caminho({ o, m }: MetaNaTela): ItemCena['lido'] {
 export function CenaMetas({ vista, metas, soltos, abrir, irSoltos }: { vista: VistaCentral; metas: MetaNaTela[]; soltos: number; abrir: (id: string) => void; irSoltos: () => void }) {
   const itens = ordenarMetas(metas).map((x): ItemCena => ({ k: x.m.id, nome: x.m.titulo, valor: x.m.hoje, detalhe: `${x.m.alvo}, ${x.m.quando}`, tom: tomDoEstado(x.m.e), seta: '', acao: x.m.de === 'obra' ? 'Entrar na obra' : 'Entrar na meta', lido: caminho(x) }))
   return <div className="gv-cena"><CenaDados vista={vista} itens={itens} chave="metas" agir={(i) => abrir(i.k)}
-    pe={soltos > 0 && <button type="button" className="gs-link" onClick={irSoltos}>{soltos === 1 ? 'Um projeto ainda não ajuda nenhuma meta' : `${soltos} projetos ainda não ajudam nenhuma meta`}</button>} /></div>
+    pe={soltos > 0 && <button type="button" className="gs-link" onClick={irSoltos}>{soltos === 1 ? 'Um projeto ainda não ajuda nenhuma meta' : `${soltos} projetos ainda não ajudam nenhuma meta`} <Ajuda chave="g4-projetos-soltos" /></button>} /></div>
 }

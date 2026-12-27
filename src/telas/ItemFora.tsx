@@ -5,6 +5,7 @@ import { Anexos, ComArroba, TextoComArroba, Titulo, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { CarimboCiencia } from './Ciencia'
 import { StatusCobrancas } from './Cobranca'
+import { Ajuda } from './Ajuda'
 
 /*
  * B2-13 (dono, 06/12: comando direto): o comando que o Prefeito/Governador, um Vice ou o Gabinete deles mandou para
@@ -42,8 +43,8 @@ export function ItemFora({ eu, org, id, nomeOrg, ir }: { eu: Membro; org: string
       {meu && !fechado(i) && <section className="bloco painel">
         <TextoComArroba rows={2} valor={texto} mudar={setTexto} pessoas={paraArroba} placeholder="Escreva um comentário ou uma cobrança (use @ para marcar)" />
         <p className="linha-botoes">
-          <button disabled={ocupado || !texto.trim()} onClick={() => void executar(async () => { await registrar(i, eu, { tipo: 'comentario', texto: texto.trim() }, {}, org); const mc = marcadosNoTexto(texto, paraArroba); if (mc.length) await marcarPeloArroba(i, eu, mc, texto.trim(), org); setTexto('') })}>Comentar</button>
-          <button className="primario" disabled={ocupado || !texto.trim()} onClick={() => void executar(async () => { await cobrar(i, eu, texto, org); setTexto('') })}>Cobrar</button>
+          <button disabled={ocupado || !texto.trim()} onClick={() => void executar(async () => { await registrar(i, eu, { tipo: 'comentario', texto: texto.trim() }, {}, org); const mc = marcadosNoTexto(texto, paraArroba); if (mc.length) await marcarPeloArroba(i, eu, mc, texto.trim(), org); setTexto('') })}>Comentar<Ajuda chave="comentar" /></button>
+          <button className="primario" disabled={ocupado || !texto.trim()} onClick={() => void executar(async () => { await cobrar(i, eu, texto, org); setTexto('') })}>Cobrar<Ajuda chave="cobrar" /></button>
         </p>
       </section>}
       <section className="bloco"><h2>Histórico</h2>
