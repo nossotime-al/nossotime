@@ -3,6 +3,7 @@
  * continua; ao tocar num projeto aparece aqui quem cuida e cada etapa com a prova, quem mandou e quando.
  * Nada é digitado de novo: são as etapas e as provas do próprio projeto. A tela inteira dele continua a um toque.
  */
+import { abrirNaFoto, filmeDaEtapa, noToque } from '../lib/filmeFotos'
 import { useEffect, useRef, useState } from 'react'
 import { Icone } from '../icones'
 import { diasSemNovidade, porQue, situacaoProjeto } from '../lib/arvore'
@@ -28,7 +29,7 @@ function Etapa({ e, k, agora, parado, cobrar }: { e: EtapaV; k: number; /** é a
     <li className={f ? 'feita' : agora ? (parado > 7 ? 'agora parada' : 'agora') : 'depois'}>
       <i>{f ? <Icone n="ok" t={16} /> : k + 1}</i>
       <div><b>{e.texto}</b><small>{f ? `${f.nome} ${mandou ? `mandou ${mandou}` : 'concluiu'} ${dia(f.em)}` : agora ? (parado > 7 ? `Ninguém informou há ${parado} dias` : 'É a etapa de agora') : 'Vem depois'}</small>{f?.prova?.texto && <p>{f.prova.texto}</p>}</div>
-      {imagem ? <a className="cl-foto" href={imagem.url} target="_blank" rel="noreferrer"><img src={imagem.url} alt={`Foto de ${e.texto}`} loading="lazy" />{fotos > 1 && <span>+{fotos - 1}</span>}</a> : docs[0] ? <a className="gs-sec" href={docs[0].url} target="_blank" rel="noreferrer"><Icone n="documento" t={15} />Abrir</a>
+      {imagem ? <a className="cl-foto" href={imagem.url} target="_blank" rel="noreferrer" onClick={noToque(() => abrirNaFoto('Prova da etapa', [filmeDaEtapa(e)], imagem.url))}><img src={imagem.url} alt={`Foto de ${e.texto}`} loading="lazy" />{fotos > 1 && <span>+{fotos - 1}</span>}</a> : docs[0] ? <a className="gs-sec" href={docs[0].url} target="_blank" rel="noreferrer"><Icone n="documento" t={15} />Abrir</a>
         : agora && cobrar && <button type="button" className="gs-prim" onClick={cobrar.f}>Cobrar {cobrar.nome}</button>}
     </li>
   )

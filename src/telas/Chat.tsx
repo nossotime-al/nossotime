@@ -137,7 +137,7 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
         {msgs.map((m) => (
           <div key={m.id} className={'msg' + (m.de === eu.id ? ' minha' : '')}>
             {m.texto && <p>{m.texto}</p>}
-            {m.anexo && (m.anexo.tipo.startsWith('audio/') ? <audio controls preload="none" src={m.anexo.url} /> : <Anexos lista={[m.anexo]} />)}
+            {m.anexo && (m.anexo.tipo.startsWith('audio/') ? <audio controls preload="none" src={m.anexo.url} /> : <Anexos lista={[m.anexo]} titulo={`Conversa com ${outro.nome}`} />)}
             <small>{quando(m.em)}{m.texto && <button className="mini virar" onClick={() => virarItem(m)} title={nucleo ? 'Transformar em Comando' : 'Transformar em Tarefa'}>➜ {nucleo ? 'Comando' : 'Tarefa'}</button>}</small>
           </div>
         ))}

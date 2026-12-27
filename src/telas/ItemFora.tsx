@@ -1,3 +1,4 @@
+import { filmeDoComando } from '../lib/filmeFotos'
 import { useEffect, useState } from 'react'
 import { cobrar, escutarItemFora, escutarPessoasDe, marcarPeloArroba, registrar, type SecretarioInst } from '../lib/dados'
 import { atrasado, etiquetaFormato, fechado, podeMarcar, quando, rotuloItem, type Item, type Membro } from '../lib/modelo'
@@ -47,9 +48,9 @@ export function ItemFora({ eu, org, id, nomeOrg, ir }: { eu: Membro; org: string
         </p>
       </section>}
       <section className="bloco"><h2>Histórico</h2>
-        {regs.map((r, k) => <div key={k} className="registro"><b>{r.nome}</b> <small>{quando(r.em)}</small>{r.texto && <p><ComArroba texto={r.texto} /></p>}{r.pct !== undefined && <small>{r.pct}%</small>}<Anexos lista={r.anexos} /></div>)}
+        {regs.map((r, k) => <div key={k} className="registro"><b>{r.nome}</b> <small>{quando(r.em)}</small>{r.texto && <p><ComArroba texto={r.texto} /></p>}{r.pct !== undefined && <small>{r.pct}%</small>}<Anexos lista={r.anexos} filme={() => filmeDoComando(i)} titulo={i.tipo === 'comando' ? 'Fotos do comando' : 'Fotos da tarefa'} /></div>)}
         {!regs.length && <p className="dica">Ainda sem registros.</p>}
-        {i.fechamento && <div className="registro"><b>{i.fechamento.nome}</b> <small>fechou em {quando(i.fechamento.em)}</small><p>{i.fechamento.texto}</p><Anexos lista={i.fechamento.anexos} /></div>}
+        {i.fechamento && <div className="registro"><b>{i.fechamento.nome}</b> <small>fechou em {quando(i.fechamento.em)}</small><p>{i.fechamento.texto}</p><Anexos lista={i.fechamento.anexos} filme={() => filmeDoComando(i)} titulo={i.tipo === 'comando' ? 'Fotos do comando' : 'Fotos da tarefa'} /></div>}
       </section>
     </>
   )

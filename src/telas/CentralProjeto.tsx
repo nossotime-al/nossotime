@@ -3,6 +3,7 @@
  * a próxima etapa, as provas e a próxima reunião. Quem cuida põe foto, relatório e resultado até o prazo; quem encerra é o chefe.
  * As ações são as que o app já tem (src/telas/CentralArvore.tsx). O botão Voltar sai do zoom, para o mesmo ponto do caminho.
  */
+import { abrirNaFoto, filmeDoComando, noToque } from '../lib/filmeFotos'
 import { useRef, useState, type CSSProperties } from 'react'
 import { Icone } from '../icones'
 import { rotaItem } from '../lib/foraDoPlano'
@@ -64,7 +65,7 @@ export function CentralProjeto({ x, eu, reunioes, ir, maisPesa, painel }: { x: P
         : <p className="gs-mut gv-semfases">As fases deste projeto ainda não foram criadas. Abra o projeto para escrever as etapas.</p>}
       <div className="gv-proj-pe">
         <div><strong className="gv-pct">{x.l.feito}%</strong><p>{pq.causa}{pq.seNada && <span>{maisPesa ? ' É este projeto que mais segura a meta.' : ` ${pq.seNada}`}</span>}</p>
-          {provas.fotos.length > 0 && <div className="gv-fotos">{provas.fotos.slice(-4).map((a) => <a key={a.url} href={a.url} target="_blank" rel="noreferrer"><img src={a.url} alt={a.nome || `Foto de ${x.i.titulo}`} loading="lazy" /></a>)}</div>}</div>
+          {provas.fotos.length > 0 && <div className="gv-fotos">{provas.fotos.slice(-4).map((a) => <a key={a.url} href={a.url} target="_blank" rel="noreferrer" onClick={noToque(() => abrirNaFoto('Fotos do projeto', [filmeDoComando(x.i)], a.url))}><img src={a.url} alt={a.nome || `Foto de ${x.i.titulo}`} loading="lazy" /></a>)}</div>}</div>
         <dl>{linhas.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
       </div>
       {janelas}

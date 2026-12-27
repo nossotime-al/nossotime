@@ -8,7 +8,7 @@ import { corNota, indice, notaDe } from '../lib/notaVistoria'
 import { useCartaoLimpo } from '../lib/cartaoLimpo'
 import { CartaoQueAbre } from './banco/Abrir'
 import { Lista, listaAberta, Nums } from './banco/cartoes'
-import { BotaoRelatorio } from './Relatorio'
+import { BotaoRelatorio, fotosDasVistorias } from './Relatorio'
 
 /*
  * Visitas de Inspeção do Time em Campo no painel do Nosso Time (Diretriz v15):
@@ -50,6 +50,7 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
   const totalPess = ranking.reduce((n, x) => n + x.pess, 0)
   const visitas = [...feitas].sort((a, b) => b.inspected_on.localeCompare(a.inspected_on))
   const relatorio = <BotaoRelatorio semPeriodo gerar={() => ({
+        fotos: fotosDasVistorias(doRanking.map((x) => filmeDaVistoria(x, { org: ORG, id: x._id, nome: nome(x.unit_id) }))),
         titulo: `Inspeção ${w.das}`, sub: `Pela última visita de cada ${w.Singular.toLowerCase()}`,
         numeros: [{ rotulo: `${w.Plural} inspecionad${w.area === 'infraestrutura' ? 'os' : 'as'}`, valor: ultima.size, cor: 'azul' }, { rotulo: 'Visitas concluídas', valor: feitas.length, cor: 'verde' }, { rotulo: 'Ambientes péssimos', valor: totalPess, cor: 'vermelho' }, { rotulo: 'Em andamento', valor: vs.filter((v) => v.status === 'draft').length, cor: 'ouro' }],
         secoes: [
