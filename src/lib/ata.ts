@@ -3,7 +3,11 @@ import type { Reuniao } from './modelo'
 
 const DIA = 864e5
 /** Reunião da Central: a que é de uma meta ou a de monitoramento dos projetos. */
-export const daCentral = (r: Pick<Reuniao, 'meta' | 'assunto'>) => Boolean(r.meta) || /monitoramento/i.test(r.assunto)
+/** Reunião da meta: a que tem a meta gravada. Dono 27/12: a palavra "monitoramento" no título não basta (uma "Monitoramento da merenda"
+ *  caía na Central); só valem, das antigas, as que o próprio Nosso Time nomeou "Reunião de monitoramento". */
+export const daCentral = (r: Pick<Reuniao, 'meta' | 'assunto'>) => Boolean(r.meta) || /^Reunião de monitoramento\b/.test(r.assunto ?? '')
+/** O nome que aparece: as antigas "Reunião de monitoramento: X" se mostram como "Reunião da meta: X". */
+export const nomeDaReuniao = (a: string) => (a ?? '').replace(/^Reunião de monitoramento: /, 'Reunião da meta: ').replace(/^Reunião de monitoramento dos projetos$/, 'Reunião das metas')
 export type SituacaoAta = { t: string; e: 'bom' | 'reg' | 'pes' | '' }
 /** Decisões que quem chamou a reunião ainda não mandou nem descartou. */
 export const decisoesEsperando = (r: Pick<Reuniao, 'ata'>) => Object.values(r.ata?.decisoes ?? {}).filter((d) => d && !d.item && !d.fora)

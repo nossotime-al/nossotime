@@ -15,7 +15,6 @@
  "src/ProtecaoBloco.tsx": {
   "Tentar de novo": "isento:tentar de novo"
  },
-
  "src/lib/fotoPerfil.tsx": {
   "Trocar foto Colocar foto": "isento:não é botão principal",
   "Tirar": "isento:não é botão principal",
@@ -1102,7 +1101,13 @@
   "Salvar ata": "isento:não é botão principal",
   "Encerrar reunião": "isento:não é botão principal",
   "Editar": "isento:não é botão principal",
-  "Excluir": "isento:não é botão principal"
+  "Excluir": "isento:não é botão principal",
+  "Fechar Ver": "isento:abre e fecha a lista do prometido antes",
+  "Sem responsável": "isento:linha de lista que abre o comando",
+  "+ Marcar reunião": "grupo:g5-reu-nova",
+  ", · Meta": "isento:cartão da faixa que põe a reunião em destaque",
+  "Encerradas e atas ( )": "isento:mostra a lista das encerradas",
+  "·": "isento:linha de lista que abre a reunião"
  },
  "src/telas/RiscoGeologico.tsx": {
   "Mostrar menos Ver todos ( )": "isento:mostrar mais ou menos"
@@ -1234,7 +1239,8 @@
   "Ver todos ( ) em Demandas": "isento:mostrar todos nas Demandas",
   "já que vai ter mais espaço, melhore": "isento:linha de lista que abre o próprio item",
   "A mais atrasada Mais perto do prazo": "isento:não é botão principal",
-  "·": "isento:linha de lista que abre a própria reunião"
+  "·": "isento:linha de lista que abre a própria reunião",
+  "Fazer a ata": "isento:não é botão principal"
  },
  "src/telas/fone/Timi.tsx": {
   "Ver mais": "isento:mostrar mais",

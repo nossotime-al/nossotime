@@ -1648,7 +1648,7 @@ await import('./trava-sem-ligacao.mjs')
   const apCss = ler('src/telas/apresentacao.css'), cabeTx = ler('src/telas/CabeNaTela.tsx'), reTx = ler('src/telas/CentralReuniao.tsx'), arvCss = ler('src/telas/central-arvore.css')
   trava('Apresentação da reunião: cada slide cabe inteiro na tela, sem rolar, e o que não cabe vira outro slide',
     /\.apx-tela \{[^}]*overflow: hidden/.test(apCss) && !/\.apx-tela \{[^}]*overflow: auto/.test(apCss) && /medirCabe\(/.test(ap) && /setMedir\(mais\)/.test(ap) && /new ResizeObserver/.test(ap) && /export function medirCabe/.test(cabeTx)
-    && /<main key=[^\n]*<CabeNaTela>/.test(reTx) && /\.ca-tela main \{ overflow: hidden/.test(arvCss))
+    && /<main key=[^\n]*<CabeNaTela /.test(ler('src/telas/ApresReuniao.tsx')))
   trava('Apresentação da reunião: o fundo é o da própria apresentação em todos os modelos (texto claro nunca sobre branco)', /html:root \.apx\.apx \{ background-color: var\(--apx-bg\) \}/.test(apCss))
   trava('Briefing da apresentação: tudo editável e apagável antes de aprovar (ações, técnicos, prazos, números, listas)',
     /Ajustar o conteúdo/.test(ap) && /function ListaEd/.test(ap) && (ap.match(/<ListaEd /g) ?? []).length >= 5
@@ -1843,10 +1843,11 @@ await import('./trava-sem-ligacao.mjs')
   trava('Central da gestão: verba de fora parada e promessa com % entregue vindo dos projetos', Boolean(fns) && fns.verbaParada({ valor: 1e6, liberado: 1e5, dias: 60 }) === true && fns.verbaParada({ valor: 1e6, liberado: 8e5, dias: 60 }) === false
     && fns.lerPromessa({ itens: { a: true, b: true } }, ps).pct === 35 && fns.lerPromessa({ itens: {} }, ps).pct === null)
   trava('Central da gestão: exportar em Excel (CSV com ; e acentos) e PDF do relatório', Boolean(fns) && fns.csv([['a;b', 'ç']]).startsWith('\ufeff"a;b";ç') && /pdfDaFolha\(copia/.test(gt) && /entregarArquivo\(/.test(gt))
-  trava('Central da gestão: cinco abas (Metas, Gestão, Acompanho, Reunião, Relatórios) e os endereços antigos caem na parte nova', ['metas', 'gestao', 'acompanho', 'reuniao', 'relatorios'].every((k) => gt.includes(`{ k: '${k}', nome:`))
+  // dono 27/12: a aba Reunião saiu da Central e virou a página única de Reuniões; o endereço antigo cai nela
+  trava('Central da gestão: abas Metas, Gestão, Acompanho e Relatórios (a Reunião foi para a página única) e os endereços antigos caem na parte nova', ['metas', 'gestao', 'acompanho', 'relatorios'].every((k) => gt.includes(`{ k: '${k}', nome:`)) && !gt.includes("{ k: 'reuniao', nome:") && /#painel\\\/central\\\/reuniao\/[^\n]*location\.replace\('#reunioes'\)/.test(ler('src/App.tsx'))
     && /const ANTIGOS: Record<string, Vista> = \{ dinheiro: 'dinheiro', riscos: 'riscos', territorio: 'mapa' \}/.test(gt) && /central=\{comCentral \? <SalaGestao /.test(pa))
   trava('Central da gestão: pesquisa em tudo, mapa com fotos e localização, reunião com pauta pronta', /Pesquisar em tudo da gestão ou fazer uma pergunta/.test(gt) && gt.includes('fetch(`https://servicodados.ibge.gov.br/api/v3/malhas/estados/${uf}') && /r\.local && Number\.isFinite\(r\.local\.lat\)/.test(gt)
-    && /criarReuniao\(eu, \{ assunto: \(m \? `Reunião de monitoramento: /.test(gt))
+    && /`Reunião da meta: \$\{m\.objetivo\}`/.test(ler('src/telas/Reunioes.tsx')) && /meta: meta\.id/.test(ler('src/telas/Reunioes.tsx')))
   trava('Central da gestão: funciona sem internet (última leitura guardada no aparelho, com a hora)', /localStorage\.setItem\(CHAVE\(\)/.test(gt) && /sem internet · dados de \$\{hora\(sem\.guardado\.em\)\}/.test(gt) && /localStorage\.setItem\(CHAVE_MALHA/.test(gt))
   trava('Central da gestão: dado público como indicador do objetivo, com a meta das Metas', /planos\/\$\{p\.id\}`\), \{ indicador: nid \}/.test(gt) && /contaMeta\(m, i\.atual, i\.sentido\)/.test(gt))
   trava('Central da gestão: riscos, promessas e índice guardados nas regras do banco', /riscos: \{/.test(rg) && /promessas: \{/.test(rg) && /gestao_indice: \{/.test(rg))
@@ -1879,9 +1880,9 @@ await import('./trava-sem-ligacao.mjs')
     const sep = f && f.separarDecisoes([d('hoje', 'aberto', H + 5 * D, H), d('ok', 'resolvido', H - 5 * D, H - 20 * D), d('venceu', 'andamento', H - 5 * D, H - 20 * D), d('velha', 'resolvido', H - 80 * D, H - 90 * D), { id: 'comum', status: 'aberto', prazo: H }], H)
     trava('Central, reunião: decisão é um comando com responsável e prazo, e a tela diz sozinha se foi cumprida', Boolean(f) && sep.hoje.map((y) => y.id).join() === 'hoje' && sep.antes.map((y) => y.id).join() === 'venceu,ok' && f.lerDecisao(d('v', 'andamento', H - 5 * D, 1), H).t === 'Não cumprida, venceu há 5 dias'
       && f.montarPauta([ubs, { ...mut, i: { ...mut.i, plano: { pauta: { em: H, por: 'J' } } } }], [{ x: ubs }], 0).map((y) => y.i.id).join() === 'mut,ubs'
-      && /da_reuniao: \{/.test(re) && /responsaveis: \[p\.m\.id\]/.test(re) && /'da_reuniao'/.test(ler('src/lib/dados.ts')))
+      && /da_reuniao: \{ id: r\.id/.test(ler('src/telas/Ata.tsx')) && /responsaveis: \[m\.id\]/.test(ler('src/telas/Ata.tsx')) && /'da_reuniao'/.test(ler('src/lib/dados.ts')))
     // a Central abre em tela cheia (camada 900): a apresentação ficava por baixo dela
-    trava('Central, reunião: a apresentação cobre a tela toda, por cima da Central', /\.ca-tela \{ position: fixed; inset: 0; z-index: 9000/.test(css) && /createPortal\([\s\S]{0,80}ca-tela/.test(re))
+    trava('Reunião: a apresentação cobre a tela toda, por cima de tudo', /\.ca-tela \{ position: fixed; inset: 0; z-index: 9000/.test(css) && /return createPortal\(/.test(ler('src/telas/ApresReuniao.tsx')))
     const fia = ler('functions/ia.js')
     trava('Central, pergunte: só chefe, dentro do limite do cliente, só com o que está no banco, sem repetir gasto no mesmo dia', Boolean(f) && f.ehPergunta('o que está travando a Saúde?') && !f.ehPergunta('Reforma da UBS')
       && /'perguntar'\]/.test(fia) && /async function perguntarCentral\(/.test(fia) && /Nunca invente número, nome ou data/.test(fia) && /ja\.dia === hojeMaceio\(\)/.test(fia) && /await comLimite\(inst, prompt, 700/.test(fia) && /pedido: 'perguntar'/.test(ler('src/lib/dados.ts')))
@@ -2730,7 +2731,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const gente = [{ nome: 'José Paulão' }, { nome: 'Maria Paulao' }, { nome: 'José Pantaleão' }, { nome: 'Luiz Souza', usuario: 'luiz.s' }, { nome: "Ana D'Ávila" }], ac = (b) => ap?.acharPessoas(gente, b).map((m) => m.nome.split(' ')[0]).join()
   trava('Busca de pessoa: com ou sem acento, qualquer parte do nome, junto ou separado, e aparecem todos', ac('paulao') === 'José,Maria' && ac('Paulão') === 'José,Maria' && ac('PAULÃO') === 'José,Maria' && ac('jose') === 'José,José' && ac('pantaleao') === 'José' && ac('taleão') === 'José'
     && ac('josepaulao') === 'José' && ac('luis sousa') === 'Luiz' && ac('davila') === 'Ana' && ac('') === 'José,Maria,José,Luiz,Ana' && ac('xpto') === '')
-  const comPessoa = ['Responsaveis', 'Ata', 'CentralRelatorios', 'CentralReuniao', 'Apresentacao'].map((t) => ler(`src/telas/${t}.tsx`))
+  const comPessoa = ['Responsaveis', 'Ata', 'CentralRelatorios', 'Apresentacao'].map((t) => ler(`src/telas/${t}.tsx`))
   trava('Busca de pessoa: a mesma em todo lugar que marca alguém (projeto, meta, ata, decisão, relatório, chat, férias, equipe)', comPessoa.every((t) => /<BuscaPessoa /.test(t) && !/<option key=\{m\.id\}/.test(t)) && ['Chat', 'Ferias', 'EquipeOnline'].every((t) => /acharPessoas\(/.test(ler(`src/telas/${t}.tsx`))) && /acharPessoas\(/.test(ui) && /acharPessoas\(/.test(ler('src/lib/arroba.ts')))
   const cb = await import(raiz + 'src/lib/caber.ts').catch(() => null)
   const cabeEm = (alt) => (z, a) => 300 * z - a * 60 <= alt
@@ -2756,9 +2757,10 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const tf = ler('src/telas/TelaFixa.tsx'), css = ler('src/telas/tela-fixa.css'), g = ler('src/telas/Gestao.tsx'), arv = ler('src/telas/CentralArvore.tsx'), ac = ler('src/telas/CentralAcompanho.tsx'), re = ler('src/telas/CentralReuniao.tsx'), pl = ler('src/telas/Plano.tsx')
   trava('Central: em tela grande ocupa a janela inteira e a página não rola', /<TelaFixa className="gs ca gv" data-tela="central-gestao">/.test(g) && /min-width: 1000px\) and \(min-height: 520px/.test(tf)
     && /\.conteudo\.conteudo-cheio:has\(\.ca-fixa\) \{[^}]*overflow: clip/.test(css) && /\.gs\.ca\.ca-fixa \{[^}]*overflow: clip/.test(css) && /innerHeight \/ r - /.test(tf))
-  trava('Central: o que não cabe vira páginas, em toda aba (nada rola nem fica cortado)', (ler('src/telas/Plano.tsx').match(/<Paginas /g) ?? []).length >= 2 && /<Paginas /.test(ler('src/telas/CentralMetas.tsx')) && (arv.match(/<Paginas /g) ?? []).length >= 2 && (ac.match(/<Paginas /g) ?? []).length >= 2 && (re.match(/<Paginas /g) ?? []).length >= 3)
+  trava('Central: o que não cabe vira páginas, em toda aba (nada rola nem fica cortado)', (ler('src/telas/Plano.tsx').match(/<Paginas /g) ?? []).length >= 2 && /<Paginas /.test(ler('src/telas/CentralMetas.tsx')) && (arv.match(/<Paginas /g) ?? []).length >= 2 && (ac.match(/<Paginas /g) ?? []).length >= 2)
   // 23/12 19h30 (dono): "quem [escolhe] a hora e a disponibilidade é o chefe, não é deixar isso como lei"
-  trava('Central, Reunião: o dia e a hora são escolhidos pelo chefe, sem data pronta', />Marcar reunião</.test(re) && /useState\((?:muda \? [^:]+ : )?''\)/.test(re) && /type="datetime-local"/.test(re) && /quando: q/.test(re) && !/setHours\(9|segunda, 9h/i.test(re) && /Mudar dia e hora/.test(re))
+  { const ru = ler('src/telas/Reunioes.tsx')
+  trava('Reunião: o dia e a hora são escolhidos por quem chama, sem data pronta (um só formulário de marcar)', />\+ Marcar reunião</.test(ru) && /useState\(editar\?\.quando \|\| pre\?\.quando \? paraCampo\([^\n]*\) : ''\)/.test(ru) && /type="datetime-local"/.test(ru) && /if \(!editar && !\(q > Date\.now\(\)\)\) throw/.test(ru) && !/setHours\(9|segunda, 9h|Date\.now\(\) \+ 864e5/i.test(ru)) }
   // 23/12 19h35 (dono): "se eu não quiser mais ter isso, não tem como apagar mais"
   trava('Central: meta, projeto e o que se acompanha têm Apagar à vista', />Apagar meta</.test(arv) && />Apagar projeto</.test(arv) && /title="Deixar de acompanhar"/.test(ac))
   trava('Central: as páginas não trocam sozinhas enquanto alguém mexe, e dá para parar', /PARADO = 40_000/.test(tf) && /if \(!ocupado\(\)\) setP/.test(tf) && /Parar de trocar sozinho/.test(tf))
@@ -2858,8 +2860,9 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('"Fazer diferente": cada apresentação nova muda tudo em relação à anterior e não repete as 60 últimas', l.length === 60 && new Set(l.map(df.chaveVisual)).size === 60 && l.every((v, k) => !k || ['f', 'l', 'a', 'e'].every((d) => v[d] !== l[k - 1][d]))
     // as cores do visual têm que ganhar das cores próprias da apresentação dos técnicos (.apx[data-m=B])
     && /\n\[data-df\]\[data-df-f\]\[data-df-a\] \{/.test(ler('src/telas/diferente.css')))
-  trava('"Fazer diferente" existe em todas as apresentações, e o padrão continua sendo o padrão', /<FazerDiferente tipo="reuniao"/.test(ler('src/telas/CentralReuniao.tsx')) && /<FazerDiferente tipo="tecnicos"/.test(ler('src/telas/Apresentacao.tsx')) && /<FazerDiferente tipo="pente"/.test(ler('src/telas/PenteFino.tsx'))
-    && /fazerDiferente\('painel'\)/.test(me) && /'diferente'/.test(ler('src/telas/banco/botoes.tsx')) && df.atributos(null)['data-df'] === undefined && ['reuniao', 'pente'].every((t) => /useState<Visual \| null>\(null\)/.test(ler(t === 'pente' ? 'src/telas/PenteFino.tsx' : 'src/telas/CentralReuniao.tsx'))))
+  // dono 27/12: a apresentação da reunião é a da própria reunião (ApresReuniao), com a escolha de Modelo no lugar do "Fazer diferente"
+  trava('"Fazer diferente" existe nas apresentações dos técnicos e do pente-fino, a da reunião escolhe o Modelo, e o padrão continua sendo o padrão', /tipo="reuniao"[^\n]*controles=\{<><button[^\n]*Modelo</.test(ler('src/telas/ApresReuniao.tsx')) && /<FazerDiferente tipo="tecnicos"/.test(ler('src/telas/Apresentacao.tsx')) && /<FazerDiferente tipo="pente"/.test(ler('src/telas/PenteFino.tsx'))
+    && /fazerDiferente\('painel'\)/.test(me) && /'diferente'/.test(ler('src/telas/banco/botoes.tsx')) && df.atributos(null)['data-df'] === undefined && /useState<Visual \| null>\(null\)/.test(ler('src/telas/PenteFino.tsx')))
 }
 
 // dono 24/12 (foto): "VAAR do FUNDEB: Este bloco não abriu agora", "Corrija e crie trava". O banco não guarda lista vazia; o teste
@@ -2898,9 +2901,9 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
 
 // dono 24/12 0h28: "também mudar os layouts das apresentações"; 23/12 23h41: "os padrões que hoje já faz, ser o padrão". Três layouts em cena, à escolha.
 {
-  const ly = ler('src/lib/layoutInicio.ts'), av = ler('src/telas/inicio/ApresViva.tsx'), tres = { reuniao: ler('src/telas/CentralReuniao.tsx'), tecnicos: ler('src/telas/Apresentacao.tsx'), pente: ler('src/telas/PenteFino.tsx') }
+  const ly = ler('src/lib/layoutInicio.ts'), av = ler('src/telas/inicio/ApresViva.tsx'), tres = { tecnicos: ler('src/telas/Apresentacao.tsx'), pente: ler('src/telas/PenteFino.tsx') }
   trava('Apresentações: a de sempre continua sendo o padrão, com mais três layouts à escolha', /LAYOUT_APRES_PADRAO: LayoutApres = 'padrao'/.test(ly) && ['padrao', 'caminho', 'parede', 'manchete'].every((l) => new RegExp(`LAYOUTS_APRES[\\s\\S]*id: '${l}'`).test(ly)) && /cel \|\| l === 'padrao' \? null : l/.test(av))
-  trava('Apresentações: as três têm o botão Layout e "Fazer diferente", na de sempre e em cena', Object.entries(tres).every(([t, x]) => new RegExp(`<BotaoLayoutApres /><FazerDiferente tipo="${t}"`).test(x) && new RegExp(`<ApresViva vista=\\{vista\\} tipo="${t}"`).test(x)) && /<BotaoLayoutApres \/>\{controles \?\? <><FazerDiferente tipo=\{tipo\}/.test(av) && /<CabeNaTela /.test(av))
+  trava('Apresentações: a dos técnicos e a do pente-fino têm o botão Layout e "Fazer diferente", na de sempre e em cena (a da reunião tem o Modelo)', Object.entries(tres).every(([t, x]) => new RegExp(`<BotaoLayoutApres /><FazerDiferente tipo="${t}"`).test(x) && new RegExp(`<ApresViva vista=\\{vista\\} tipo="${t}"`).test(x)) && /<BotaoLayoutApres \/>\{controles \?\? <><FazerDiferente tipo=\{tipo\}/.test(av) && /<CabeNaTela /.test(av))
   const m = await import('data:text/javascript,' + encodeURIComponent(['cenaPalco', 'fitas', 'cenaDados', 'cenaApres'].map((f) => stripTypeScriptTypes(ler(`src/telas/inicio/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n')))
   const dentro = (p, W, H) => p.x >= -1 && p.x + p.w <= W + 1 && p.y >= 0 && p.y + p.h <= H + 1, bate = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1
   let ok = true
@@ -2964,7 +2967,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Estilos: os que já existiam não mudam de tela quando entra um novo', JSON.stringify([ld.nascente, ld.historia, ld.numeros]) === JSON.stringify([{ inicio: 'estrada', paginas: 'palco', dados: 'nascente', pente: 'pente', apres: 'caminho', central: 'nascente' }, { inicio: 'um', paginas: 'indice', dados: 'historia', pente: 'historia', apres: 'manchete', central: 'historia' }, { inicio: 'origem', paginas: 'mural', dados: 'numeros', pente: 'numeros', apres: 'parede', central: 'numeros' }]))
   trava('Dados públicos: a escolha do dado tem a cara de cada estilo', ['nascente', 'historia', 'numeros'].every((c) => nit.includes(`html[data-cara=${c}] .ed-dados`)) && /ed-d/.test(ler('src/telas/DadosTela.tsx')))
   trava('Estilos: o fundo das telas cheias é o do estilo, sem a grade do Cockpit', /html\[data-estilo=novo\]:root body \{ background:radial-gradient/.test(fn))
-  trava('Central: Gestão, Acompanho, Reunião, Relatórios, meta e projeto têm cena, com a tela inteira a um toque', ['CentralArvore', 'CentralAcompanho', 'CentralReuniao', 'CentralRelatorios', 'CentralProjeto', 'CentralCaminho'].every((f) => { const x = ler(`src/telas/${f}.tsx`); return /useCenaDaAba\(\)/.test(x) && /<CenaDaCentral /.test(x) && /verTudo/.test(x) }) && /<BotaoLayoutCentral \/><\/header>/.test(ler('src/telas/Plano.tsx')))
+  trava('Central: Gestão, Acompanho, Relatórios, meta e projeto têm cena, com a tela inteira a um toque', ['CentralArvore', 'CentralAcompanho', 'CentralRelatorios', 'CentralProjeto', 'CentralCaminho'].every((f) => { const x = ler(`src/telas/${f}.tsx`); return /useCenaDaAba\(\)/.test(x) && /<CenaDaCentral /.test(x) && /verTudo/.test(x) }) && /<BotaoLayoutCentral \/><\/header>/.test(ler('src/telas/Plano.tsx')))
   const an = ler('src/telas/AnaliseIA.tsx'), pf = ler('src/telas/PenteFino.tsx')
   trava('Análise do time e Reunião com os técnicos abrem no estilo escolhido', /quadrosDaAnalise/.test(an) && /quadrosDaReuniao/.test(an) && /<ApresViva /.test(an))
   trava('Pente-fino: as sete seções têm cena, também Outras fontes, Salvos e Como funciona', /&& !foco\.n \? aba : null/.test(pf) && ["aba === 'outras'", "aba === 'salvos'", "aba === 'fontes'"].every((k) => pf.includes(`if (${k}) {`)) && ['<OutrasFontes ', '<Salvos ', '<Fontes '].every((k) => pf.includes(k)))
@@ -3215,7 +3218,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     trava('Ata no celular e na tela grande: microfone, gravação, fotos, documentos, escrever e voltar para a ata ficam na própria tela, sem janela por cima', ['>{mic}<', 'Enviar gravação da reunião', '{escolheGrav}', '{escolheFotos}', '{escolheDocs}', 'Prefiro escrever', '{escrever}', '{irParaAta}', '<Mensagens />', 'Quem chamou a reunião recebe o aviso'].every((x) => cel.includes(x)) && !/Opcoes|createPortal|fo-mais/.test(cel) && /'Voltar para a ata' : 'Montar a ata eu mesmo'/.test(at)) }
   trava('Ata: decisão só vira comando quando quem chamou a reunião manda', !/criarItem/.test(trechoDe(da, 'export async function enviarAta(', '\n}')) && /const manda = r\.criador === eu\.id/.test(at))
   trava('Ata: erro ao guardar arquivo aparece, e só vê o botão quem consegue gravar', /setErroDoAnexo/.test(reu) && /\{dono && <label className="btn re-anexar">[^\n]*<input type="file"/.test(reu))
-  trava('Página principal: cartão Reuniões da Central e aviso para quem faz a ata', /comCentral \? \[\{ id: 'reunioes-central'/.test(pa) && /id: 'ata-para-fazer'/.test(pa) && /atasParaFazer\(/.test(ler('src/telas/Celular.tsx')) && /<QuemFazAta /.test(cr))
+  trava('Página principal: cartão Reuniões da Central e aviso para quem faz a ata', /comCentral \? \[\{ id: 'reunioes-central'/.test(pa) && /id: 'ata-para-fazer'/.test(pa) && /atasParaFazer\(/.test(ler('src/telas/Celular.tsx')) && /<QuemFazAta /.test(reu))
   // 11h24: "escolha quem vai cuidar do projeto, não tem opção": a lista vinha vazia para quem é do topo (só mostrava secretário, e ninguém do Gabinete)
   const quem = tentar(() => { const m = ler('src/lib/modelo.ts'), pega = (n) => m.slice(m.indexOf('export const ' + n + ' ='), m.indexOf('\n/**', m.indexOf('export const ' + n + ' ='))).replaceAll('export ', '')
     const r = ler('src/lib/responsaveis.ts'), corpo = r.slice(r.indexOf('export const quemPodeCuidar'), r.indexOf('/** "Paula"')).replaceAll('export ', '')
@@ -3232,7 +3235,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     trava('Marcar: o Governador e o Prefeito marcam qualquer pessoa, de qualquer função; o Secretário, qualquer pessoa da secretaria dele', !!quem && nomes(quem.quemPodeCuidar(gab[0], gab, deFora)) === 'ajudante,tecnico,vice,sec,serv'
       && nomes(quem.quemPodeCuidar(g('s1', 'secretario'), [g('s1', 'secretario'), g('s2', 'secretario'), g('a', 'setor'), g('pref', 'prefeito')])) === 'a,s2' && !quem.podeMarcar(g('a', 'setor'), g('s1', 'secretario')) && !quem.podeMarcar(gab[2], gab[1]))
     trava('Marcar: no comentário, no apoio, no repasse, na ata, na reunião e no Timi, o topo alcança todas as secretarias', /const paraApoio = [^\n]*\.\.\.deLonge/.test(ler('src/telas/ItemTela.tsx')) && /const paraRepasse = [^\n]*\.\.\.deLonge/.test(ler('src/telas/ItemTela.tsx')) && /const paraArroba = [^\n]*concat\(deLonge\)/.test(ler('src/telas/ItemTela.tsx'))
-      && [ler('src/telas/Ata.tsx'), ler('src/telas/Apresentacao.tsx')].every((t) => /usePessoas\(/.test(t)) && /escutarPessoasDe\(secs/.test(ler('src/telas/CentralReuniao.tsx')) && /escutarSecretarias\(setSecs\)/.test(ler('src/telas/ItemFora.tsx')) && /const gente = [^\n]*c\.possiveis/.test(ler('src/lib/acoesTimi.ts'))) }
+      && [ler('src/telas/Ata.tsx'), ler('src/telas/Apresentacao.tsx')].every((t) => /usePessoas\(/.test(t)) && /escutarSecretarias\(setSecs\)/.test(ler('src/telas/ItemFora.tsx')) && /const gente = [^\n]*c\.possiveis/.test(ler('src/lib/acoesTimi.ts'))) }
   const conta = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/ata.ts').replace(/^import[^\n]*\n/m, '').replaceAll('export ', '')) + '\nreturn { situacaoAta, ordemDasReunioes, atasParaFazer }')())
   const D = 864e5, x = (id, quando, mais = {}) => ({ id, assunto: 'a', quando, status: 'agendada', ...mais })
   trava('Ata: o cartão diz certo se falta acontecer, se chegou ou se não chegou', !!conta && conta.situacaoAta(x('a', 2 * D), D).t === 'Falta acontecer' && conta.situacaoAta(x('a', D), 3 * D).t === 'Ata não chegou'
@@ -3365,7 +3368,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   {
     const { testarGestao } = await import('./testar-gestao-timi.mjs'), t = testarGestao(), gt = ler('src/telas/gestaoTimi.ts'), da = ler('src/lib/agente/dados.ts'), pf = ler('src/telas/PenteFino.tsx')
     trava(`Timi responde aos chefes e gabinetes sobre dados públicos, metas e pente-fino (${t.total} perguntas)`, t.falhas.length === 0 && t.total >= 60, t.falhas.join(' | ').slice(0, 600))
-    trava('Timi: dados, metas e pente-fino lidos na hora da pergunta, só para quem vê Dados públicos e só da pasta do secretário', /const gestaoTimi = veDados \? \{ area: areaDados/.test(ler('src/App.tsx')) && (ler('src/App.tsx').match(/gestao=\{gestaoTimi\}/g) ?? []).length === 2 && /leituras: leiturasDe\(quadros, area\)/.test(gt) && /fontes: fontesDados\(area\)/.test(gt) && /filter\(\(i\) => daPasta\(i, area\)\)/.test(gt) && !/localStorage|sessionStorage|fetch\(/.test(gt + da) && /timi!\.gestao &&[^\n]*await responderGestao/.test(cv))
+    trava('Timi: dados, metas e pente-fino lidos na hora da pergunta, só para quem vê Dados públicos e só da pasta do secretário', /const gestaoTimi = veDados \? \{ area: areaDados/.test(ler('src/App.tsx')) && (ler('src/App.tsx').match(/gestao=\{gestaoTimi\}/g) ?? []).length === 3 && /leituras: leiturasDe\(quadros, area\)/.test(gt) && /fontes: fontesDados\(area\)/.test(gt) && /filter\(\(i\) => daPasta\(i, area\)\)/.test(gt) && !/localStorage|sessionStorage|fetch\(/.test(gt + da) && /timi!\.gestao &&[^\n]*await responderGestao/.test(cv))
     trava('Timi: o pente-fino só abre com a senha, a resposta não vai para o histórico nem para a IA, não se copia e some em 12 minutos', /const ok = await pedirSenha\('O Timi vai abrir o Pente-fino/.test(pf) && /const d = await abrirPenteComSenha/.test(gt) && /reservado: true, \.\.\.responderPente/.test(gt) && /!f\.treino && !f\.reservado\)/.test(ler('src/lib/conversaTimi.ts')) && /g\.assunto === 'pente' \? 'sobre o pente-fino'/.test(cv) && /!f\.reservado && <Copiar/.test(ler('src/telas/fone/Timi.tsx'))
       && /agora - \(f\.em \?\? 0\) >= PRAZO_PENTE/.test(tl) && /quadro: undefined/.test(tl) && /setInterval\(confere, 5e3\)/.test(cv) && /fecharReservadas\(lerConversa/.test(cv))
   }
@@ -3431,7 +3434,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     && v.ehLinkDaSala(sala) && v.abreLink(sala).href === '#video/-Oabc' && v.abreLink('https://meet.google.com/a').target === '_blank' && !v.ehLinkDaSala('https://x.com/https://nossotime.site/#video/1'))
   trava('Sala de vídeo: Servidor só entra convidado, sem valer o pedido; chefes e gabinetes entram em qualquer uma', Boolean(v) && entra('conv', 'setor') && entra('c', 'setor') && entra('ata', 'setor') && !entra('pediu', 'setor') && !entra('outro', 'setor') && !entra('outro', 'assessoria')
     && ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].every((t) => entra('outro', t)))
-  trava('Toda tela que marca reunião pergunta se é presencial, online ou os dois', ['Reunioes', 'CentralReuniao', 'Plano', 'Apresentacao', 'banco/botoes'].every((x) => /<OndeReuniao /.test(ler(`src/telas/${x}.tsx`))) && /k: 'modo'/.test(ler('src/lib/acoesTimi.ts')) && /linkDaReuniao\(r\.modo, r\.link/.test(ler('src/lib/dados.ts')))
+  trava('Toda tela que marca reunião pergunta se é presencial, online ou os dois', ['Reunioes', 'Plano', 'Apresentacao', 'banco/botoes'].every((x) => /<OndeReuniao /.test(ler(`src/telas/${x}.tsx`))) && /k: 'modo'/.test(ler('src/lib/acoesTimi.ts')) && /linkDaReuniao\(r\.modo, r\.link/.test(ler('src/lib/dados.ts')))
   // 27/12 9h54 e 9h55: as salas acontecendo e o botão exclusivo; "cada layout vai ter o seu modelo, e no celular vai ser o fixo"
   const T = 1e12, sala1 = (id, m, x = {}) => ({ org: 'saude', org_nome: 'Saúde', r: { id, assunto: id, criador: 'c', quando: T - m * 6e4, status: 'ativa', modo: 'online', link: v.linkDaSala('gov-al', 'saude', id), participantes: {}, ...x } })
   const vivas = [sala1('a', 5), sala1('b', 30, { participantes: { serv: { nome: 'S', status: 'convidado' } } }), sala1('velha', 13 * 60), sala1('fim', 5, { status: 'encerrada' }), sala1('pres', 5, { modo: 'presencial', link: undefined }), sala1('cedo', -30, { status: 'agendada' }), sala1('ja', -8, { status: 'agendada' })]
@@ -3557,8 +3560,8 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
 {
   const reu = ler('src/telas/Reunioes.tsx'), ld = ler('src/telas/LinkDaReuniao.tsx')
   trava('Reunião: o link aparece para copiar e mandar, ao lado de Entrar, no celular e na tela grande',
-    (reu.match(/\{r\.link && r\.status !== 'encerrada' && <LinkDaReuniao r=\{r\} \/>\}/g) ?? []).length === 2
-    && (reu.match(/Entrar na reunião online<\/a>/g) ?? []).length === 2
+    (reu.match(/\{r\.link && r\.status !== 'encerrada' && <LinkDaReuniao r=\{r\} \/>\}/g) ?? []).length === 3
+    && (reu.match(/Entrar na reunião online<\/a>/g) ?? []).length === 3
     && /navigator\.clipboard\.writeText\(link\)/.test(ld) && /navigator\.share\(/.test(ld) && /readOnly value=\{link\}/.test(ld)
     && /'Copiar link'/.test(ld) && /'Mandar link'/.test(ld) && /'Link copiado'/.test(ld) && !/'(Copy|Copied|Share)[^']*'/.test(ld))
 }
@@ -3678,6 +3681,26 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Monitoramento virou meta: o banco recusa monitoramento ou obra novo de quem não tem Central, e o formato não muda depois',
     /ou\('data\.exists\(\)', `newData\.child\('formato'\)\.val\(\) === 'simples'`, criaProjeto/.test(banco) && /\(!data\.exists\(\) \|\| newData\.val\(\) === data\.val\(\)\)/.test(banco) && !/criaProjeto = [^\n]*'(?:assessoria|setor)'/.test(banco)
     && /testar-regras-sem-monitoramento\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+}
+
+// ---- 27/12 (dono: "a gente tem praticamente 2 páginas de reuniões... está meio confuso"; escolheu o modelo Palco) ----
+// Reuniões numa página só: a aba Reunião da Central não volta, há um só formulário de marcar, uma só pauta e uma só apresentação,
+// a decisão vira comando pela ata, "Das metas" só para os chefes, e a reunião da meta não é achada pela palavra "monitoramento".
+{
+  const ru = ler('src/telas/Reunioes.tsx'), ge = ler('src/telas/Gestao.tsx'), cr = ler('src/telas/CentralReuniao.tsx'), at = ler('src/lib/ata.ts'), ar = ler('src/lib/arvore.ts'), tl = ler('src/telas/fone/Telas.tsx'), ap = ler('src/App.tsx')
+  const fn = tentar(() => new Function(stripTypeScriptTypes(['daCentral', 'nomeDaReuniao'].map((n) => { const i = at.indexOf('export const ' + n + ' ='); return at.slice(i, at.indexOf('\n', i)).replace('export ', '') }).join('\n')) + '\nreturn { daCentral, nomeDaReuniao }')())
+  trava('Reuniões: uma página só, a aba Reunião da Central não volta', !/CentralReuniao\b(?!\.tsx)/.test(ge.replace(/\/\/.*$/gm, '')) && !/<CentralReuniao /.test(ge) && !/export function CentralReuniao/.test(cr) && !/function (Decidir|Marcar|Apresentar)\b/.test(cr) && /export function pautaDe/.test(cr)
+    && /location\.replace\('#reunioes'\)/.test(ap) && !/#painel\/central\/reuniao'\)/.test(ler('src/telas/Ata.tsx')))
+  trava('Reuniões: tela grande no modelo Palco (próxima em destaque com o anel, pauta ao lado, outras na faixa embaixo)', /if \(!orbita\) return <Palco /.test(ru) && /function Palco\(/.test(ru) && /<Anel r=\{r\} \/>/.test(ru) && /className="rp-doca"/.test(ru) && /<PautaDaReuniao r=\{r\}/.test(ru) && /Encerradas e atas/.test(ru))
+  trava('Reuniões: "Das metas" só para os chefes (quem vê as metas), no celular e na tela grande', /const chefe = Boolean\(gestao\)/.test(ru) && /const filtros = chefe \?/.test(ru) && /useState<Filtro>\(\(\) => \(chefe \? lerFiltro\(\) : 'todas'\)\)/.test(ru))
+  trava('Reuniões: um só Marcar reunião, e a reunião de uma meta (repetida até o prazo) sai do mesmo formulário', (ru.match(/function NovaReuniao\(/g) ?? []).length === 1 && /<SobreAMeta /.test(ru) && /datasAte\(q, cada, meta\.prazo\)/.test(ru) && /<QuemFazAta /.test(ru) && /querMarcar\(\)/.test(ru))
+  trava('Reuniões: a decisão vira comando pela ata, não há um "Guardar e avisar" à parte', !/Guardar e avisar/.test(ru + cr) && /<DecisoesDaAta /.test(ru))
+  trava('Reuniões: a reunião da meta é a que tem a meta gravada; "Monitoramento da merenda" não cai nas das metas', Boolean(fn) && fn.daCentral({ meta: 'm1', assunto: 'Qualquer' }) && fn.daCentral({ assunto: 'Reunião de monitoramento: Subir o aprendizado' }) && !fn.daCentral({ assunto: 'Monitoramento da merenda' }) && !fn.daCentral({ assunto: 'monitoramento das obras' })
+    && /Boolean\(r\.meta\) \|\| \/\^Reunião de monitoramento/.test(ar))
+  trava('Reuniões: as antigas "Reunião de monitoramento" aparecem como "Reunião da meta", e as novas já nascem assim', Boolean(fn) && fn.nomeDaReuniao('Reunião de monitoramento: Subir o aprendizado') === 'Reunião da meta: Subir o aprendizado' && fn.nomeDaReuniao('Equipe da merenda') === 'Equipe da merenda'
+    && !/`Reunião de monitoramento: /.test(ler('src/telas/Plano.tsx') + ru) && /nomeDaReuniao\(r\.assunto\)/.test(tl))
+  trava('Reuniões no celular: só o Órbita, com "Fazer a ata" para quem faz a ata e o prometido antes', /<ReuniaoEmOrbita lista=\{abertas\} ir=\{ir\} status=\{status\} eu=\{eu\} \/>/.test(ru) && /r\.ata_de\?\.id === eu\.id && r\.status !== 'encerrada' && <button[^\n]*>Fazer a ata</.test(tl) && /Prometido antes: \{prometido\.feitas\}/.test(ru))
+  trava('Reuniões, Palco: só as cores do app, para valer em Aurora, Cockpit e Marca', !/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(ler('src/telas/reunioes-palco.css').replace(/\/\*[\s\S]*?\*\//g, '')))
 }
 // Dono 27/12: "Só quem coloca meta é os chefes e na página específica" e "Só chefes criam, com exceção das super secretárias".
 // Cria meta: Secretário, Prefeito/Governador, Vice, a super secretaria e o dono. Só na página Nova meta da Central e nas Metas dos Dados.
