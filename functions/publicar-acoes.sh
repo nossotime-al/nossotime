@@ -19,6 +19,17 @@ evento() { # nome entrada tipo caminho maxinst
     --trigger-event-filters-path-pattern=ref="$4" >/dev/null
   echo "OK $1"
 }
+# Dono 27/12: apagou a meta ou o projeto, sai junto tudo o que era dele (functions/apagar-junto.js). Opção "junto" publica só isso.
+apagar_junto() {
+  evento apagarJuntoProjeto apagarJuntoProjeto deleted '/instituicoes/{inst}/orgaos/{org}/itens/{id}' 3
+  evento apagarJuntoMeta apagarJuntoMeta created '/instituicoes/{inst}/orgaos/{org}/planos/{pid}/apagada' 3
+  evento apagarJuntoVolta apagarJuntoVolta deleted '/instituicoes/{inst}/orgaos/{org}/lixeira/{id}' 3
+}
+if [ "$1" = junto ]; then
+  apagar_junto
+  echo PUBLICADO_OK
+  exit 0
+fi
 # Opção "sentinela" (11/12): publica só o vigia de erros dos apps.
 if [ "$1" = sentinela ]; then
   evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
@@ -166,6 +177,7 @@ evento vigiaApagadoChamado vigiaApagado deleted '/orgaos/{org}/chamados/{id}' 3
 evento vigiaApagadoInspecao vigiaApagado deleted '/orgaos/{org}/inspecoes/{id}' 3
 evento vigiaApagadoItem vigiaApagado deleted '/instituicoes/{inst}/orgaos/{org}/itens/{id}' 3
 evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
+apagar_junto
 evento chamadaPush chamadaPush created '/chamadas_para/{uid}/{id}'
 evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}' 3
 evento feriasCaixa feriasCaixa created '/instituicoes/{inst}/orgaos/{org}/caixa/{uid}/{id}'

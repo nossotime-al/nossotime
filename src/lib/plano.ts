@@ -36,6 +36,8 @@ export type Plano = {
   /** sugestões pedidas para uma meta que já vale: aprovadas, entram nela e este rascunho é arquivado */
   para?: string
   /** como a meta terminou (dono 27/12, src/lib/conclusao.ts); só o chefe grava */
+  /** dono 27/12: apagada pelo chefe; o servidor tira junto as reuniões dela (functions/apagar-junto.js) */
+  apagada?: { em: number; por: string; nome?: string; levou?: { reunioes: number; comandos_da_ata_ficaram: number } }
   conclusao?: Conclusao; /** as fases que passaram, quando a meta continua (dono 27/12) */ fases?: Record<string, Fase>; /** "Ainda não, seguir medindo" */ adiada?: Adiada
 }
 export type DadoNoPlano = { nome: string; resumo?: string; em: number; /** de que leitura pronta ele vem: o valor de hoje se atualiza sozinho no Caminho */ quadro?: string; num?: string }
@@ -156,6 +158,12 @@ export function destinosNoPlano(planos: Plano[]): { pid: string; programa: strin
 }
 export async function arquivarPlano(p: Plano) {
   await update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${p.id}`), { estado: 'arquivado' })
+}
+/** Dono 27/12: apagar a meta leva junto o que era dela. A marca "apagada" faz o servidor (functions/apagar-junto.js)
+ *  mandar as reuniões da meta para a lixeira e tirar os avisos delas, em qualquer app e aparelho. */
+export async function apagarMeta(p: Pick<Plano, 'id'>) {
+  const u = auth.currentUser
+  await update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${p.id}`), { estado: 'arquivado', apagada: { em: Date.now(), por: u?.uid ?? '', nome: (u?.displayName ?? '').slice(0, 120) } })
 }
 export const novoPid = () => push(noPlanos()).key!
 export const souEu = () => auth.currentUser?.uid ?? ''

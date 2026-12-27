@@ -494,6 +494,8 @@
         "functions/alertas.js": "revisado",
         "functions/anatel.js": "revisado",
         "functions/aneel.js": "revisado",
+        "functions/apagar-junto-conta.js": "revisado",
+        "functions/apagar-junto.js": "revisado",
         "functions/apagar.js": "revisado",
         "functions/aparelhos.js": "revisado",
         "functions/arquivo-rodar.js": "revisado",

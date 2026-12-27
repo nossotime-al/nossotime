@@ -143,6 +143,7 @@ functions.cloudEvent('opInspecao', async (ev) => {
 
 // robôs vigias de segurança (registro e alertas)
 require('./vigias')
+require('./apagar-junto') // dono 27/12: apagou a meta ou o projeto, sai junto tudo o que era dele
 require('./semanal')
 require('./passe')
 require('./codigoWhats') // dono 13/12: segunda etapa pelo WhatsApp nos três apps (entrar e ligar)

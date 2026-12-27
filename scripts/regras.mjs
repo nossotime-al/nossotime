@@ -250,6 +250,8 @@ const nossoTime = {
               quando: { '.validate': 'newData.isNumber()' }, em: { '.validate': 'newData.isNumber()' },
               texto: { '.validate': 'newData.isString() && newData.val().length <= 1500' },
             },
+            // dono 27/12: meta apagada. Quem apaga grava a própria marca; o servidor tira junto as reuniões (functions/apagar-junto.js)
+            apagada: { '.validate': e(`newData.parent().child('estado').val() === 'arquivado'`, `newData.child('em').isNumber()`, `newData.child('por').val() === auth.uid`) },
             // a fase que passou, quando o chefe continua a meta (dono 27/12 13h18)
             fases: { $f: { '.validate': e(chefeConclui, `newData.hasChildren(['n', 'res', 'quando', 'em', 'por', 'texto'])`, `newData.child('quando').isNumber()`, `newData.child('texto').val().length <= 1500`) } },
           },
