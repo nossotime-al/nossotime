@@ -3688,5 +3688,18 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && /testar-regras-quem-cria-meta\.mjs/.test(ler('.github/workflows/central-robos.yml')))
   trava('Quem cria meta: o servidor só monta meta nova para chefe e super secretaria', /if \(!antes && !\(await podeCriarMeta\(u, inst, org\)\)\) throw/.test(srv) && !/CHEFES = [^\n]*gabinete/.test(srv))
 }
+// Dono 27/12: "algumas notificações vêm duplicadas, 2, 3 vezes". Cada aviso sai uma vez só, em todos os aparelhos.
+// O teste de verdade (no banco de teste) é functions/testar-avisos-uma-vez.js, que roda antes de publicar.
+{
+  const ind = ler('functions/index.js'), app = ler('src/App.tsx'), ui = ler('src/ui.tsx'), uma = ler('functions/aviso-uma-vez.js')
+  const iP = ind.indexOf("functions.cloudEvent('avisoPush'"), iW = ind.indexOf('await whatsappDoAviso(p[1]', iP), iT = ind.indexOf('primeiraVez(admin.database()', iP)
+  trava('Avisos repetidos: o servidor confere a primeira vez antes do alerta e do WhatsApp', iP >= 0 && iT > iP && iT < iW)
+  trava('Avisos repetidos: o mesmo aparelho gravado duas vezes recebe um alerta só', (ind.match(/tokensUnicos\(Object\.entries\(await tokensDe\(uid\)\)/g) || []).length >= 3 && /function tokensUnicos/.test(uma))
+  trava('Avisos repetidos: alerta do servidor com a etiqueta do aviso (igual à do app aberto)', /tag: 'aviso-' \+ p\[6\]/.test(ind))
+  trava('Avisos repetidos: app aberto não repete o alerta que o servidor já manda, e só uma aba avisa', /if \(!pushNesteAparelho\(eu\.id\) && primeiraVezNoAparelho\(a\.id\)\) void alertar\([^\n]*'aviso-' \+ a\.id\)/.test(app))
+  trava('Avisos repetidos: Salvar trava já no primeiro toque (não grava duas vezes)', /if \(rodando\.current\) return\s+rodando\.current = true/.test(ui))
+  trava('Avisos repetidos: o teste no banco de teste existe', existsSync(raiz + 'functions/testar-avisos-uma-vez.js'))
+  trava('Avisos repetidos: o mesmo evento do banco não avisa duas vezes (inspeção, aviso fixado)', (ind.match(/umaVezPorEvento\(db\(\), ev\)/g) || []).length >= 2)
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

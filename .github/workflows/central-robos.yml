@@ -40,6 +40,8 @@ jobs:
         run: |
           (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null)
           npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-repeticoes.js"
+      - name: Cada aviso sai uma vez só, num banco de teste (dono 27/12)
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-avisos-uma-vez.js"
       - name: Pergunta à equipe e aviso antes do atraso, num banco de teste (dono 23/12)
         # uma pergunta por projeto parado, só em dia útil, sem repetir; o aviso do chefe sai antes do prazo
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-pergunta-projeto.js && node scripts/testar-regras-plano-responsavel.mjs && node scripts/testar-regras-conclusao.mjs && node scripts/testar-regras-varias-secretarias.mjs"

@@ -91,6 +91,11 @@ jobs:
       - run: node functions/testar-muse.js
       # trava da "Entrar como" (13/12): se uma proteção sumiu do servidor, não publica
       - run: node scripts/trava-espelho.mjs
+      # trava (dono 27/12): cada aviso sai uma vez só (reunião, chamado, WhatsApp); se repetir, a publicação para
+      - name: Cada aviso sai uma vez só, num banco de teste
+        run: |
+          (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null)
+          npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-avisos-uma-vez.js"
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
@@ -173,6 +178,11 @@ jobs:
       - name: Trava do termo de uso (dono 27/12)
         run: node scripts/trava-termo.mjs
       - run: node functions/testar-dados-publicos.js
+      # trava (dono 27/12): cada aviso sai uma vez só (reunião, chamado, WhatsApp); se repetir, a publicação para
+      - name: Cada aviso sai uma vez só, num banco de teste
+        run: |
+          (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null)
+          npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-avisos-uma-vez.js"
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2

@@ -22,9 +22,13 @@ export function useAcao() {
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  // dono 27/12: dois toques rápidos em Salvar gravavam duas vezes (reunião repetida e aviso repetido). Trava já no primeiro toque.
+  const rodando = useRef(false)
   async function executar(f: () => Promise<unknown>) {
+    if (rodando.current) return
+    rodando.current = true
     setOcupado(true); setErro(''); setAviso('')
-    try { await f() } catch (e) { setErro(traduzirErro(e)) } finally { setOcupado(false) }
+    try { await f() } catch (e) { setErro(traduzirErro(e)) } finally { rodando.current = false; setOcupado(false) }
   }
   const Mensagens = () => <>{erro && <div role="alert" className="erro">{erro}</div>}{aviso && <div role="status" className="ok-msg">{aviso}</div>}</>
   return { erro, setErro, aviso, setAviso, ocupado, executar, Mensagens }
