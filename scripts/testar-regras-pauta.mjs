@@ -1,11 +1,10 @@
 // Dono 27/12: quem faz a ata preenche a pauta, passa a missão ou pede substituição; ninguém mais faz isso por ela. Rodar:
-// firebase emulators:exec --only database "node scripts/testar-regras-pauta.mjs"
-import { readFileSync } from 'node:fs'
+// firebase emulators:exec --only database --project demo-trava "node scripts/testar-regras-pauta.mjs"
+// As regras vêm do firebase.json: o próprio emulador carrega o arquivo de verdade.
 import { initializeApp } from 'firebase/app'
 import { connectDatabaseEmulator, getDatabase, ref, set, update } from 'firebase/database'
-const ns = 'pauta', B = 'instituicoes/i1/orgaos/o1', dona = { Authorization: 'Bearer owner' }
+const ns = 'demo-trava-default-rtdb', B = 'instituicoes/i1/orgaos/o1', dona = { Authorization: 'Bearer owner' }
 const por = (c, v) => fetch(`http://localhost:9000/${c}.json?ns=${ns}`, { method: 'PUT', headers: dona, body: JSON.stringify(v) })
-await fetch(`http://localhost:9000/.settings/rules.json?ns=${ns}`, { method: 'PUT', headers: dona, body: readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8') })
 const semear = async (extra = {}) => { await por(`${B}/membros`, { chefe: { nome: 'Chefe', tipo: 'secretario', ativo: true }, jose: { nome: 'José', tipo: 'setor', ativo: true }, ana: { nome: 'Ana', tipo: 'setor', ativo: true }, bia: { nome: 'Bia', tipo: 'setor', ativo: true }, saiu: { nome: 'Saiu', tipo: 'setor', ativo: false } })
   await por(`${B}/reunioes/r`, { assunto: 'Meta', criador: 'chefe', quando: 1, status: 'agendada', ata_de: { id: 'jose', nome: 'José' }, participantes: { jose: { nome: 'José', status: 'participando' }, bia: { nome: 'Bia', status: 'convidado' } }, ...extra }) }
 let n = 0, falhas = 0
