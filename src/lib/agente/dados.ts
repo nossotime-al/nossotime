@@ -1,4 +1,5 @@
 import type { ItemResumo, Leitura, NumeroLido } from '../leituraDado'
+import { metasComigo } from './agenda'
 import { fraseChegada, fraseMetas, noMes, type LeituraMeta } from '../metaCentral'
 import { meuNumero } from '../donoDoAssunto'
 import { base } from './ler'
@@ -76,7 +77,7 @@ export function assuntoDe(dito: string, antes?: Assunto): { assunto: Assunto; cl
   if (!b || /^(?:cri|coloc|adicion|cadastr|mud|alter|apag|tir|mand|ped|pec|cobr|marc|agend|lembr|envi|avis)\w* /.test(b)) return null
   const pergunta = PERGUNTA.test(b) || /\?\s*$/.test(dito), curta = qtd <= 5
   if (PENTE.test(b) && (pergunta || curta)) return { assunto: 'pente', claro: true, pergunta }
-  if (COMO_USA.test(b)) return null
+  if (COMO_USA.test(b) || metasComigo(dito)) return null
   if (METAS.test(b) && (pergunta || curta) && !DO_APP.test(b)) return { assunto: 'metas', claro: true, pergunta }
   if (DADOS.test(b) && (pergunta || curta)) return { assunto: 'dados', claro: true, pergunta }
   if (DO_APP.test(b)) return null

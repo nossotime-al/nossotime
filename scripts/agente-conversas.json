@@ -160,7 +160,7 @@
    "1 vence na semana com você. [oficio]"
   ],
   "o que vence hoje?": [
-   "1 vence nesse dia com você. [oficio]"
+   "1 vence hoje com você. [oficio]"
   ],
   "qual o mais atrasado?": [
    "Mutirão de limpeza [mutirao]"
@@ -1007,7 +1007,7 @@
    "Editar | Consertar o telhado da escola | titulo=Consertar o telhado da escola; nivel=urgente"
   ],
   "o que tem pra amanhã?": [
-   "Nada marcado para esse dia."
+   "Você não tem nada marcado amanhã."
   ],
   "marca uma conversa com a Rita depois de amanhã às 14h": [
    "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-28T14:00; modo=presencial"
@@ -1034,7 +1034,7 @@
    "Convidar | Merenda escolar | pessoas=marcos"
   ],
   "essa semana tá puxada?": [
-   "1 prazo vence. [oficio]"
+   "Esta semana: 1 prazo e 1 lembrete. [oficio]"
   ],
   "aprova tudo": [
    "Aprovar novo prazo | Consertar o telhado da escola | "
@@ -1259,7 +1259,7 @@
    "Mensagem | Mensagem no chat | pessoa=rita; texto=Bom dia"
   ],
   "amanhã tem o quê?": [
-   "Nada marcado para esse dia."
+   "Você não tem nada marcado amanhã."
   ],
   "refaz a cobrança do Carlos": [
    "Cobrança | Mutirão de limpeza | texto=Preciso da posição de \"Mutirão de limpeza\" hoje."
