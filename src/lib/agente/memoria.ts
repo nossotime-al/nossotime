@@ -195,7 +195,7 @@ export const MEMORIA: Record<string, Fato[]> = {
   'Reunião': [
     ['Como marco uma reunião?', 'Me diga o assunto, o dia, a hora e quem participa. Ou em Reuniões, toque em + Nova reunião.', { equipe: 'Em Reuniões, toque em + Nova reunião.', abrir: REU, ou: ['Como crio uma reunião?', 'Como agendo uma reunião?', 'Como faço uma reunião?'] }],
     ['Como convido mais gente para a reunião?', 'Abra a reunião e toque em + Convidar mais. Ou me diga: "chama a Rita para a reunião da merenda".', { ou: ['Como adiciono uma pessoa na reunião?'] }],
-    ['Como mudo o horário da reunião?', 'Me diga a reunião e a hora nova. Ou abra e toque em Editar.', { ou: ['Como remarco uma reunião?', 'Como mudo o dia da reunião?'] }],
+    ['Como mudo o horário da reunião?', 'Me diga a reunião e a hora nova. Ou abra e toque em Editar. Todos são avisados e respondem de novo.', { ou: ['Como remarco uma reunião?', 'Como mudo o dia da reunião?'] }],
     ['Como cancelo uma reunião?', 'Me diga qual é. Ou abra a reunião e toque em Excluir. Pede a senha de 6 dígitos.', { ou: ['Como desmarco uma reunião?', 'Como apago uma reunião?'] }],
     ['Como aceito uma reunião?', 'Abra a reunião e toque em Aceitar. Ou me diga: "aceita a reunião".', { ou: ['Como confirmo presença na reunião?', 'Como respondo a um convite?'] }],
     ['Como recuso uma reunião?', 'Abra, toque em Recusar e escreva a justificativa.'],
