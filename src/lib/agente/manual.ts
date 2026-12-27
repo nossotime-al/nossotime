@@ -53,7 +53,7 @@ export const MANUAL: Funcao[] = [
   f('Chat', 'conversa privada', /conversa (?:privada|e privada|sigilosa)|quem (?:ve|le|pode ver|pode ler) (?:a |as |o |os |minhas? |meus? )*(?:conversas?|mensagens|chat)/, 'No Chat, só as duas pessoas leem a conversa. Nem o chefe nem o administrador veem.'),
   f('Chat', 'áudio', /\baudios?\b|mensagem de voz/, 'No Chat, abra a conversa, toque no microfone e fale. Toque de novo para parar.'),
   f('Chat', 'respostas rápidas', /respostas? rapidas?/, 'Frases prontas no Chat, como Ciente e Ok, vou verificar. Na conversa, toque no raio e escolha.'),
-  f('Chat', 'virar comando', /mensagem (?:virar?|em) comando|virar? comando/, 'Uma mensagem do Chat, uma decisão da ata ou uma análise pode virar comando. Toque no botão Comando ao lado dela. O pedido abre preenchido para você conferir.'),
+  f('Chat', 'virar comando', /mensagem (?:virar?|em) comando|virar? comando/, 'Uma decisão da ata ou uma análise pode virar comando. Toque no botão Comando ao lado dela. O pedido abre preenchido para você conferir. Pelo Chat não se envia comando.'),
   // Timi
   f('Timi', 'lição do dia', /lic(?:ao|oes)(?: do dia)?/, 'Uma dica curta por dia, nos primeiros 20 dias, sobre algo que você ainda não usou.'),
   f('Timi', 'conversa com o Timi', /(?:historico da )?(?:nossa )?conversa com (?:o timi|voce)|apagar (?:o que (?:eu )?escrevi|(?:a |uma )?(?:conversa|mensagem|fala))/, 'A nossa conversa é uma só e fica guardada. Para apagar o que você escreveu, toque na lixeira ao lado da fala. O que já foi enviado continua com quem recebeu.'),

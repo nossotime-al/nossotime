@@ -78,7 +78,7 @@ export const AJUDA: Record<string, string> = {
   'g3-pedir-prazo': 'Abre o pedido de nova data, com o motivo. Quem mandou o comando aprova ou nega, e fica no histórico.',
   // Código das 2 etapas (DuasEtapas.tsx)
   // Chat (Chat.tsx)
-  'g3-chat-envio': 'Raio: respostas rápidas prontas.\nClipe: manda foto ou PDF.\nMicrofone: grava áudio; toque de novo para enviar.\n➜ Comando ou Tarefa: transforma a mensagem num pedido.',
+  'g3-chat-envio': 'Raio: respostas rápidas prontas.\nClipe: manda foto ou PDF.\nMicrofone: grava áudio; toque de novo para enviar.',
   // Modelos de comando (Modelos.tsx)
   'g3-salvar-modelo': 'Guarda o que está preenchido como modelo, com um nome. Depois é só tocar nele para começar um igual.',
   // Código das 2 etapas em Configurações (BlocoDuasEtapas.tsx)

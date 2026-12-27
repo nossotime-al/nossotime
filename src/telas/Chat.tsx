@@ -1,7 +1,7 @@
 import { acharPessoas } from '../lib/achaPessoa'
 import { useEffect, useRef, useState } from 'react'
 import { enviarAnexoChat, enviarMensagem, escutarConversas, escutarMensagens, escutarPessoasDe, escutarRespostas, marcarLida, respostaLiberada, type Respostas, type Conversa as ConversaT, type Msg, type SecretarioInst } from '../lib/dados'
-import { assinatura, chefeMaior, ehNucleo, nomeTipo, par, podeIniciarChat, quando, respondeComCredito, textoChatFechado, textoRespostasAcabaram, textoRespostasRestam, type Membro } from '../lib/modelo'
+import { assinatura, chefeMaior, nomeTipo, par, podeIniciarChat, quando, respondeComCredito, textoChatFechado, textoRespostasAcabaram, textoRespostasRestam, type Membro } from '../lib/modelo'
 import { Anexos, Avatar, FileiraSecretarios, Titulo, useAcao } from '../ui'
 import { Icone } from '../icones'
 import { Ajuda } from './Ajuda'
@@ -40,12 +40,12 @@ function ChatAberto({ eu, membros, online, com, ir, gabinete, secretarias = [] }
 
   // abrir uma conversa
   const daqui = membros.find((m) => m.id === com)
-  if (daqui) return <Conversa eu={eu} outro={daqui} on={online.has(daqui.id)} ir={ir} />
+  if (daqui) return <Conversa eu={eu} outro={daqui} on={online.has(daqui.id)} />
   const deSec = gabinete ? pessoas.find((m) => m.id === com) : undefined
-  if (deSec) return <Conversa eu={eu} outro={deSec} on={onFora.has(deSec.id)} ir={ir} org={deSec.org} sub={`${cargoDe(deSec)} · ${deSec.org_nome}`} />
+  if (deSec) return <Conversa eu={eu} outro={deSec} on={onFora.has(deSec.id)} org={deSec.org} sub={`${cargoDe(deSec)} · ${deSec.org_nome}`} />
   // conversa começada pelo Prefeito/Governador (ele não é membro desta secretaria): dá para responder
   const deFora = conversas.find((c) => c.outro === com)
-  if (com && deFora) return <Conversa eu={eu} outro={{ id: deFora.outro, nome: deFora.nome, tipo: 'prefeito', ativo: true }} on={false} ir={ir} sub={`Gabinete do ${chefeMaior()}`} />
+  if (com && deFora) return <Conversa eu={eu} outro={{ id: deFora.outro, nome: deFora.nome, tipo: 'prefeito', ativo: true }} on={false} sub={`Gabinete do ${chefeMaior()}`} />
 
   // conversas já começadas (sempre aparecem e dá para responder)
   const todas = [...conversas, ...Object.values(convSecs).flat()].sort((a, c) => c.em - a.em)
@@ -85,7 +85,7 @@ function ChatAberto({ eu, membros, online, com, ir, gabinete, secretarias = [] }
 const semAcento = (t?: string) => (t ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const cargoDe = (m: Membro) => (m.tipo === 'setor' ? m.setor_nome || 'Servidor(a)' : nomeTipo(m.tipo))
 
-function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; on: boolean; ir: (h: string) => void; org?: string; sub?: string }) {
+function Conversa({ eu, outro, on, org, sub }: { eu: Membro; outro: Membro; on: boolean; org?: string; sub?: string }) {
   const p = par(eu.id, outro.id)
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [texto, setTexto] = useState('')
@@ -97,7 +97,6 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
   // 11/12: só marca lida quando a conversa já tem mensagem; abrir uma conversa vazia gravava uma conversa sem nome
   useEffect(() => escutarMensagens(p, (m) => { setMsgs(m); if (m.length) void marcarLida(eu.id, p, org) }, org), [p, eu.id, org])
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }) }, [msgs.length])
-  const nucleo = ehNucleo(eu.tipo)
   // dono 27/12 22h32: com quem está acima, só se responde depois que essa pessoa manda mensagem, e até 3 vezes por mensagem dela
   // dono 27/12 23h01: as 3 respostas valem 24 horas, contadas da última mensagem do chefe; passou o prazo, a caixa fecha sozinha
   const comCredito = respondeComCredito(eu, outro), [respostas, setRespostas] = useState<Respostas>(null), [agora, setAgora] = useState(Date.now())
@@ -128,11 +127,7 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
     })
   }
 
-  /** Converte a mensagem em Comando (Núcleo) ou Chamado (Setor), já com a pessoa da conversa como destino. */
-  function virarItem(m: Msg) {
-    try { sessionStorage.setItem('pre_item', JSON.stringify({ titulo: m.texto.slice(0, 80), descricao: `Do chat com ${outro.nome} (${quando(m.em)}): ${m.texto}`, destino: outro.id })) } catch { /* */ }
-    ir('#novo')
-  }
+  // dono 27/12 23h21: "Tire enviar comando pelo chat para todos os perfis": a mensagem do chat não vira comando nem tarefa
 
   return (
     <div className="chat">
@@ -142,7 +137,7 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
           <div key={m.id} className={'msg' + (m.de === eu.id ? ' minha' : '')}>
             {m.texto && <p>{m.texto}</p>}
             {m.anexo && (m.anexo.tipo.startsWith('audio/') ? <audio controls preload="none" src={m.anexo.url} /> : <Anexos lista={[m.anexo]} titulo={`Conversa com ${outro.nome}`} />)}
-            <small>{quando(m.em)}{m.texto && <button className="mini virar" onClick={() => virarItem(m)} title={nucleo ? 'Transformar em Comando' : 'Transformar em Tarefa'}>➜ {nucleo ? 'Comando' : 'Tarefa'}</button>}</small>
+            <small>{quando(m.em)}</small>
           </div>
         ))}
         {!msgs.length && <p className="dica">Conversa privada: só vocês dois leem.</p>}

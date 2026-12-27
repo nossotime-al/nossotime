@@ -3771,5 +3771,11 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Chefe acima: o Timi acha o chefe pelo nome, pelo sobrenome junto ou pelo @, e não confunde com colega de mesmo nome', !!ach && ach.acimaNoTexto('manda uma tarefa para a Paula Soares', P)?.id === 'p' && ach.acimaNoTexto('manda pra paula', P)?.id === 'p'
     && !ach.acimaNoTexto('manda pra paula', P, [{ nome: 'Paula Melo' }]) && ach.acimaNoTexto('reunião com @rlima amanhã', P)?.id === 'r' && !ach.acimaNoTexto('manda para o Carlos', P))
 }
+// Dono 27/12 23h21: "Tire enviar comando pelo chat para todos os perfis". A mensagem do chat não vira comando nem tarefa (botão, "?" e Timi).
+{
+  const ch = semComentario(ler('src/telas/Chat.tsx'))
+  trava('Chat: mensagem não vira comando nem tarefa, para nenhum perfil', !/virarItem|className="mini virar"|Transformar em (?:Comando|Tarefa)|pre_item|#novo/.test(ch)
+    && !/➜ Comando/.test(ler('src/lib/ajuda.ts') + ler('functions/ajuda.json') + ler('src/lib/agente/memoria.ts')) && !/Uma mensagem do Chat[^']*pode virar comando/.test(ler('src/lib/agente/manual.ts')))
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
