@@ -23,7 +23,9 @@ async function caso(nome, quem, f, esperado) {
   console.log(certo ? 'OK ' : 'ERRO', nome, '→', ok ? 'leu/gravou' : 'negado')
 }
 await caso('prefeito põe meta do IDEB', 'pref', (d) => set(ref(d, M('ideb_iniciais')), meta('pref')), true)
-await caso('Gabinete do Prefeito põe meta de vacina', 'gp', (d) => set(ref(d, M('vacina_triplice')), meta('gp')), true)
+// dono 27/12: "Só chefes criam, com exceção das super secretárias": o Gabinete do Prefeito deixou de pôr meta
+await caso('Gabinete do Prefeito põe meta de vacina', 'gp', (d) => set(ref(d, M('vacina_triplice')), meta('gp')), false)
+await caso('prefeito põe meta de vacina', 'pref', (d) => set(ref(d, M('vacina_triplice')), meta('pref')), true)
 await caso('servidor lê as metas', 'serv', (d) => get(ref(d, 'instituicoes_extensoes/mcz/metas')), true)
 await caso('secretário de Educação põe meta da pasta dele', 'sec', (d) => set(ref(d, M('abandono')), meta('sec', 'semed')), true)
 await caso('secretário de Educação muda a meta da pasta dele', 'sec', (d) => set(ref(d, M('abandono')), meta('sec', 'semed', { meta: 1.5 })), true)

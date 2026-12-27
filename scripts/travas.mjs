@@ -57,7 +57,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const fs = await import('node:fs')
   const funcoes = fs.readdirSync(raiz + 'functions').filter((f) => f.endsWith('.js') && !/^testar-/.test(f))
   const envios = funcoes.map((f) => [f, ler('functions/' + f)]).filter(([, t]) => /sendEachForMulticast\(/.test(t))
-  trava('Notificações sem inglês: todo envio ao aparelho passa pelo filtro (título e texto)', envios.length >= 6 && envios.every(([, t]) => (t.match(/sendEachForMulticast\(/g) || []).length === (t.match(/data: semInglesDados\(/g) || []).length))
+  // 27/12: eram 6 arquivos que mandam ao aparelho; o da ligação de voz e vídeo saiu (dono pediu para tirar)
+  trava('Notificações sem inglês: todo envio ao aparelho passa pelo filtro (título e texto)', envios.length >= 5 && envios.every(([, t]) => (t.match(/sendEachForMulticast\(/g) || []).length === (t.match(/data: semInglesDados\(/g) || []).length))
   const metas = funcoes.filter((f) => /graph\.facebook\.com\/v\d+\.\d+\/\$\{[A-Z_]+\}\/messages/.test(ler('functions/' + f))).sort().join()
   trava('Notificações sem inglês: toda mensagem do WhatsApp passa pelo filtro (modelo da Meta igual)', metas === 'alertas.js,codigoWhats.js,dono-aviso.js,whatsapp.js'
     && /text: semIngles\(String\(text\)\)/.test(ler('functions/alertas.js')) && /\[titulo, detalhes\]\.map\(\(text\) => \(\{ type: 'text', text: semIngles\(text\) \}\)\)/.test(ler('functions/dono-aviso.js'))
@@ -83,8 +84,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 //    entra nos estilos sem acompanhar a cor escolhida.
 {
   const camada = ler('src/cores-escolhidas.css')
+  // 27/12: as cores da janela da ligação saíram com ela (eram mais de 1.400 regras, ficaram perto de 1.380)
   trava('Cores escolhidas: a camada de cores segue ligada no app todo', /import '\.\/cores-escolhidas\.css'/.test(ler('src/main.tsx'))
-    && /^html:root\[data-tema-banco\] \{/m.test(camada) && (camada.match(/\[data-tema-banco\]/g) ?? []).length > 1400
+    && /^html:root\[data-tema-banco\] \{/m.test(camada) && (camada.match(/\[data-tema-banco\]/g) ?? []).length > 1300
     && /from '\.\.\/\.\.\/lib\/corLegivel'/.test(ler('src/telas/banco/Banco.tsx')) && /'--tb-sobre-acento': textoSobre\(/.test(ler('src/telas/banco/Banco.tsx')))
   const cor = await import(raiz + 'src/lib/corLegivel.ts').catch(() => null)
   const temas = tentar(() => new Function(stripTypeScriptTypes(trecho('src/lib/banco.ts', 'export const TEMAS').replace('export ', '')) + '\nreturn TEMAS')()) || []
@@ -307,16 +309,6 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && (b2e.match(/await desligar\(/g) ?? []).length === 1 && (b2e.match(/await segredoDoApp\(/g) ?? []).length === 1)
 }
 
-// chamada de voz e vídeo (dono 13/12): travas próprias, iguais nos três apps
-// Chamada (13/12): o celular só toca com o app fechado se a chamada existe, é para a pessoa e ainda está tocando;
-// a notificação vale 45 s e não leva nada da conversa.
-{
-  const f = readFileSync(new URL('../functions/chamadas.js', import.meta.url), 'utf8')
-  trava('chamada: aviso no celular confere a chamada antes de tocar', /c\.para !== uid \|\| c\.status !== 'chamando'/.test(f) && /TTL: String\(TEMPO\)/.test(f) && /const TEMPO = 45/.test(f))
-  trava('chamada: servidor da Cloudflare só para quem está logado e para no teto do mês', /await admin\.auth\(\)\.verifyIdToken\(tk\)/.test(f) && /if \(\(Number\(tot\.val\(\)\) \|\| 0\) >= teto\) return res\.json\(\{ iceServers: \[\], motivo: 'teto' \}\)/.test(f) && /const GRATIS_GB = 1000/.test(f))
-  trava('chamada: servidor e contador publicados', /gcloud functions deploy chamadaServidores/.test(readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8')) && readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8').includes("evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}'"))
-  trava('chamada: aviso no celular está publicado junto com as funções', readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8').includes("evento chamadaPush chamadaPush created '/chamadas_para/{uid}/{id}'"))
-}
 // 14/12 (dono, prints do iPhone): o microfone do Por voz funciona igual ao botão Falar do Time em Campo.
 // O toque pede o "Permitir?" do aparelho direto (contexto de áudio nascido no toque, nada esperado antes), sem checagem
 // de permissão, sem "negado" guardado e sem cartão "O microfone está bloqueado" (o dono não quer esse cartão).
@@ -1068,8 +1060,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     /const FONTES = \[\n[^\n]*\n  \{ id: 'metas', nome: 'Metas', icone: 'alvo' \}/.test(dt) && /f\.id !== 'metas' && vePara\(f, area\)/.test(dt)
     && /\['transferencias', 'convenios', 'beneficios'\]\.includes\(atual\) && <BotoesAnalise/.test(dt) && /\{atual === 'metas' && <PainelMetas /.test(dt)
     && /if \(id === 'metas'\) return statusMetas\(/.test(dt) && /alvo: 'M/.test(ler('src/icones.tsx')))
-  trava('Metas: Gabinete põe de todas as pastas, Secretário só da dele, os outros só olham',
-    /const podeMetas = doGabinete \|\| admNoTopo \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
+  // dono 27/12: "Só chefes criam, com exceção das super secretárias": o Gabinete do Prefeito deixou de pôr
+  trava('Metas: chefes do topo e super secretaria põem de todas as pastas, Secretário só da dele, os outros só olham',
+    /const podeMetas = \(doGabinete && podeCriarMeta\(eu\)\) \|\| admNoTopo \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
     && /area=\{areaDados\} podeMetas=\{podeMetas\} \/>/.test(app)
     && /pode === 'pasta' \? ind\.filter\(\(i\) => !metas\?\.\[i\.id\] \|\| metas\[i\.id\]\.org === ORG\)/.test(mt)
     && /if \(pasta\) await anotarNucleo\(uid\)/.test(mt) && /daPasta = [^\n]*area == null \|\| i\.area === area/.test(mt) && /filter\(\(i\) => daPasta\(i, area\)\)/.test(mt))
@@ -1553,7 +1546,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Cliente de demonstração: coleta, conferência da coleta, cobranças e conferência de páginas pulam a demonstração',
     robos.every((f) => (ler(f).match(/c\.status !== 'suspenso'/g) ?? []).length === (ler(f).match(/c\.status !== 'suspenso' && !c\.demo/g) ?? []).length && /!c\.demo/.test(ler(f))))
 }
-await import('../src/chamada/trava.mjs')
+// dono 27/12: a ligação de voz e vídeo saiu dos apps e não pode voltar
+await import('./trava-sem-ligacao.mjs')
 // Item 5 da varredura de dados públicos (dono aprovou 16/12): Criança Alfabetizada, SAEB e estrutura das escolas.
 {
   const ap = ler('src/telas/Aprendizagem.tsx'), dt = ler('src/telas/DadosTela.tsx'), ej = ler('functions/educacao-aprendizagem.js'), ij = ler('functions/inep.js')
@@ -3700,6 +3694,22 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && !/`Reunião de monitoramento: /.test(ler('src/telas/Plano.tsx') + ru) && /nomeDaReuniao\(r\.assunto\)/.test(tl))
   trava('Reuniões no celular: só o Órbita, com "Fazer a ata" para quem faz a ata e o prometido antes', /<ReuniaoEmOrbita lista=\{abertas\} ir=\{ir\} status=\{status\} eu=\{eu\} \/>/.test(ru) && /r\.ata_de\?\.id === eu\.id && r\.status !== 'encerrada' && <button[^\n]*>Fazer a ata</.test(tl) && /Prometido antes: \{prometido\.feitas\}/.test(ru))
   trava('Reuniões, Palco: só as cores do app, para valer em Aurora, Cockpit e Marca', !/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(ler('src/telas/reunioes-palco.css').replace(/\/\*[\s\S]*?\*\//g, '')))
+}
+// Dono 27/12: "Só quem coloca meta é os chefes e na página específica" e "Só chefes criam, com exceção das super secretárias".
+// Cria meta: Secretário, Prefeito/Governador, Vice, a super secretaria e o dono. Só na página Nova meta da Central e nas Metas dos Dados.
+{
+  const sc = (f) => semComentario(ler(f))
+  const mod = sc('src/lib/modelo.ts'), ges = sc('src/telas/Gestao.tsx'), pl = sc('src/telas/Plano.tsx'), lev = sc('src/telas/LevarParaCentral.tsx'), novo = sc('src/telas/NovoItem.tsx')
+  const banco = ler('scripts/regras.mjs'), srv = sc('functions/plano.js')
+  trava('Quem cria meta: só chefes e super secretaria (a regra do app)', /export const podeCriarMeta = [^\n]*ehChefe\(eu!\.tipo\) \|\| \(GOVERNANCA && perfilGovernanca\(eu!\.tipo\)\)/.test(mod) && /definirCriaMeta\(podeCriarMeta\(eu\)\)/.test(sc('src/App.tsx')))
+  trava('Quem cria meta: a Central só mostra "Nova meta" para quem cria', /criaMeta && <button[^\n]*Nova meta/.test(ges) && /nova=\{criaMeta \? \(\) => irNova\(\) : undefined\}/.test(ges) && /if \(!criaMeta\) return/.test(ges))
+  trava('Quem cria meta: a página Nova meta recusa quem não cria', /if \(!podeCriarMeta\(eu\)\) \{ setErro\(SO_CHEFES\); return \}/.test(pl) && /passo === 0 && !podeCriarMeta\(eu\)/.test(pl))
+  trava('Quem cria meta: os Dados públicos não criam meta fora da página (nem no celular)', !/guardarMetaNova|MetaNoCelular/.test(lev) && /const cria = euCriaMeta\(\)/.test(lev) && /cria && !celular && <button/.test(lev))
+  trava('Quem cria meta: o Novo da Central não cria meta da obra', !/NOVA_META|metaDaObra/.test(novo) && !/export async function metaDaObra/.test(sc('src/lib/plano.ts')))
+  trava('Quem cria meta: o banco só deixa chefe e super secretaria criar (planos e Metas dos Dados)',
+    /ou\('data\.exists\(\)', criaMeta\)/.test(banco) && /\(\$\{criaMetaInst\} \|\| \(\$\{logado\} && \$\{NI\}/.test(banco) && !/chefeTopoFixo = [^\n]*gabinete_prefeito/.test(banco)
+    && /testar-regras-quem-cria-meta\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  trava('Quem cria meta: o servidor só monta meta nova para chefe e super secretaria', /if \(!antes && !\(await podeCriarMeta\(u, inst, org\)\)\) throw/.test(srv) && !/CHEFES = [^\n]*gabinete/.test(srv))
 }
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

@@ -196,17 +196,6 @@ functions.cloudEvent('fixadoPush', async (ev) => {
 const { registrarFechamento } = require('./fechamento-indices.js')
 functions.http('fecharIndices', registrarFechamento())
 
-/* ------------------------------------------------------------------ Chamada de voz e vídeo (13/12)
- * O celular toca com o app fechado. Ver chamadas.js.
- */
-const chamadas = require('./chamadas')
-functions.cloudEvent('chamadaPush', async (ev) => {
-  await chamadas.chamadaPush(ev)
-  await chamadas.limparAntigas().catch((e) => console.error('limpar chamadas', e.message))
-})
-functions.http('chamadaServidores', chamadas.chamadaServidores)
-functions.cloudEvent('chamadaUso', chamadas.chamadaUso)
-
 /* ------------------------------------------------------------------ Substituto nas férias (sugestão 7, 14/12)
  * O que entra na caixa de quem está de férias entra também na caixa do substituto. Ver ferias.js.
  */

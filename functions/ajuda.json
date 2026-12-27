@@ -52,7 +52,6 @@
  "g3-apx-controles": "Setas: tela anterior e próxima.\nPassar sozinha ou Pausar: as telas andam sozinhas ou param.\nVersão clara ou Sala de comando: troca entre clara e escura.\nSair: fecha.",
  "g3-cv-falar": "Microfone: segure e fale, ou toque para começar e parar.\nEscrever: abre o formulário.\nAnexar e Foto: juntam arquivo ou foto.\nPronto: o Nosso Time monta para você conferir.",
  "g3-cv-enviar": "Manda para as pessoas escolhidas. Só sai quando você toca aqui.",
- "g3-ch-controles": "Microfone e Câmera: ligam ou desligam.\nVirar: troca a câmera.\nMostrar tela: você escolhe o que mostrar.\nPedir tela: pede para ver a tela do cliente.\nEncerrar: desliga.",
  "g3-pedir-etapas": "Escreva de 2 a 12 etapas, com data se quiser. Quem mandou o comando aprova ou nega. Aprovadas, você conclui uma por uma.",
  "g3-pedir-prazo": "Abre o pedido de nova data, com o motivo. Quem mandou o comando aprova ou nega, e fica no histórico.",
  "g3-chat-envio": "Raio: respostas rápidas prontas.\nClipe: manda foto ou PDF.\nMicrofone: grava áudio; toque de novo para enviar.\n➜ Comando ou Tarefa: transforma a mensagem num pedido.",
