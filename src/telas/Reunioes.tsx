@@ -6,11 +6,14 @@ import { useState } from 'react'
 import { ReuniaoEmOrbita, ReunioesEmLista } from './fone/Telas'
 import { Mais, useOrbita, Sinal } from './fone/Orbita'
 import { criarReuniao, excluirReuniao, mudarReuniao, responderReuniao } from '../lib/dados'
+import { OndeReuniao } from './OndeReuniao'
+import { veioDeNovaSala } from '../lib/salasAoVivo'
+import { abreLink, ehLinkDaSala, linkDaReuniao, linkDaSala, modoDe, temSala } from '../lib/salaVideo'
 import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '../lib/modelo'
 import { Icone } from '../icones'
 import { Avatar, EscolherPessoas, Titulo, useAcao } from '../ui'
 import { enviarVarios } from '../lib/dados'
-import { no } from '../lib/firebase'
+import { INST, no, ORG } from '../lib/firebase'
 import { set as dbSet } from 'firebase/database'
 import { CartaoReuniao } from './Painel'
 import { DecisoesDaAta, FazerAta, TrocarQuemFazAta } from './Ata'
@@ -29,10 +32,11 @@ const STATUS: Record<string, string> = { convidado: 'aguardando resposta', pedid
 
 export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; reunioes: Reuniao[]; membros: Membro[]; online: Set<string>; ir: (h: string) => void }) {
   const [pre] = useState(lerPreReuniao), orbita = useOrbita()
-  const [nova, setNova] = useState(Boolean(pre))
+  const [comSala] = useState(veioDeNovaSala)
+  const [nova, setNova] = useState(Boolean(pre) || comSala)
   const abertas = reunioes.filter((r) => r.status !== 'encerrada').sort((a, b) => a.quando - b.quando)
   const encerradas = reunioes.filter((r) => r.status === 'encerrada').sort((a, b) => b.quando - a.quando)
-  if (nova) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setNova(false)} pre={pre} />
+  if (nova) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setNova(false)} pre={pre} comSala={comSala} />
   const status = (r: Reuniao) => [r.criador_nome, r.participantes?.[eu.id] && STATUS[r.participantes[eu.id].status]].filter(Boolean).join(' · ')
   const relatorio = <BotaoRelatorio gerar={(d) => relatorioReunioes(reunioes, d)} />
   return (
@@ -59,29 +63,33 @@ export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; re
   )
 }
 
-function NovaReuniao({ eu, membros, online, fim, editar, pre }: { eu: Membro; membros: Membro[]; online: Set<string>; fim: () => void; editar?: Reuniao; pre?: PreReuniao }) {
+function NovaReuniao({ eu, membros, online, fim, editar, pre, comSala }: { eu: Membro; membros: Membro[]; online: Set<string>; fim: () => void; editar?: Reuniao; pre?: PreReuniao; /** veio do botão Nova sala */ comSala?: boolean }) {
   const [assunto, setAssunto] = useState(editar?.assunto ?? pre?.assunto ?? '')
   const [pauta, setPauta] = useState(editar?.pauta ?? pre?.pauta ?? '')
   const [data, setData] = useState(paraCampo(editar?.quando ?? (pre?.quando || Date.now() + 864e5)))
   const [local, setLocal] = useState(editar?.local ?? pre?.local ?? '')
-  const [link, setLink] = useState(editar?.link ?? pre?.link ?? '')
+  // link de fora (Meet, Zoom) só aparece se a reunião já veio com um; senão a sala é a do Nosso Time e o link nasce sozinho
+  const deFora = ehLinkDaSala(editar?.link) ? '' : editar?.link ?? pre?.link ?? ''
+  const [link, setLink] = useState(deFora)
+  const [modo, setModo] = useState(modoDe({ modo: editar?.modo ?? (comSala ? 'online' : undefined), link: editar?.link ?? pre?.link, local: editar?.local ?? pre?.local }))
   // participantes que a IA achou: só entram os desta secretaria (a reunião fica nela)
   const podem = membros.filter((m) => m.ativo && m.id !== eu.id)
   const [conv, setConv] = useState<string[]>(() => (pre?.participantes ?? []).filter((id) => podem.some((m) => m.id === id)))
-  const deFora = (pre?.participantes ?? []).filter((id) => !podem.some((m) => m.id === id)).length
+  const outraSec = (pre?.participantes ?? []).filter((id) => !podem.some((m) => m.id === id)).length
   const { ocupado, executar, Mensagens } = useAcao()
   return (
     <>
       <Titulo sobre={eu.tipo === 'secretario' ? 'CARTÃO VERMELHO · só Ciente' : 'CARTÃO AMARELO · Aceitar / Recusar'} titulo={editar ? 'Editar reunião' : 'Nova reunião'} />
-      {pre && <p className="dica">O Nosso Time preencheu a reunião pelo que você falou. Confira e toque em Salvar.{deFora > 0 && ` ${deFora === 1 ? '1 pessoa citada é' : `${deFora} pessoas citadas são`} de outra secretaria e não entra${deFora === 1 ? '' : 'm'} nesta reunião; convide pelo chat ou peça para a secretaria dela marcar.`}</p>}
+      {pre && <p className="dica">O Nosso Time preencheu a reunião pelo que você falou. Confira e toque em Salvar.{outraSec > 0 && ` ${outraSec === 1 ? '1 pessoa citada é' : `${outraSec} pessoas citadas são`} de outra secretaria e não entra${outraSec === 1 ? '' : 'm'} nesta reunião; convide pelo chat ou peça para a secretaria dela marcar.`}</p>}
       <Mensagens />
       <form className="form" onSubmit={(e) => {
         e.preventDefault()
         void executar(async () => {
           if (!assunto.trim()) throw new Error('Escreva o assunto.')
           const q = doCampo(data)
-          const dados = { assunto: assunto.trim(), pauta: pauta.trim() || undefined, quando: q, local: local.trim() || undefined, link: link.trim() || undefined }
-          if (editar) await mudarReuniao(editar.id, dados)
+          const dados = { assunto: assunto.trim(), pauta: pauta.trim() || undefined, quando: q, modo, local: modo === 'online' ? undefined : local.trim() || undefined, link: link.trim() || undefined }
+          // null apaga o que saiu: quem trocou para presencial não pode ficar com o link antigo
+          if (editar) await mudarReuniao(editar.id, { ...dados, pauta: dados.pauta ?? null, local: dados.local ?? null, link: linkDaReuniao(modo, dados.link, linkDaSala(INST, ORG, editar.id)) ?? null })
           else { if (!conv.length) throw new Error('Escolha quem participa.'); await criarReuniao(eu, dados, membros.filter((m) => conv.includes(m.id))) }
           fim()
         })
@@ -89,8 +97,9 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre }: { eu: Membro; me
         <label className="campo">Assunto<input value={assunto} onChange={(e) => setAssunto(e.target.value)} required /></label>
         <label className="campo">Pauta<textarea value={pauta} onChange={(e) => setPauta(e.target.value)} rows={3} /></label>
         <label className="campo">Quando<input type="datetime-local" value={data} onChange={(e) => setData(e.target.value)} required /></label>
-        <label className="campo">Local<input value={local} onChange={(e) => setLocal(e.target.value)} /></label>
-        <label className="campo">Link online (opcional)<input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet…" /></label>
+        <div className="campo">Como vai ser<OndeReuniao valor={modo} mudar={setModo} trava={ocupado} /></div>
+        {modo !== 'online' && <label className="campo">Local<input value={local} onChange={(e) => setLocal(e.target.value)} /></label>}
+        {deFora && temSala(modo) && <label className="campo">Link de fora (apague para usar a sala do Nosso Time)<input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet…" /></label>}
         {!editar && <div className="campo">Participantes<EscolherPessoas membros={podem} escolhidos={conv} mudar={setConv} online={online} /></div>}
         <div className="linha-botoes"><button className="primario" disabled={ocupado}>Salvar</button><button type="button" className="quieto" onClick={fim}>Cancelar</button></div>
       </form>
@@ -114,7 +123,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
   const pedidos = ps.filter(([, p]) => p.status === 'pedido')
   // no celular de quem faz a ata, o microfone vem antes da agenda; com link da reunião online, os botões continuam no alto
   const agendaDepois = orbita && fazAta && !r.link
-  const agenda = (r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" href={r.link} target="_blank" rel="noopener noreferrer">{!orbita && '🔗 '}Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>
+  const agenda = (r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" {...abreLink(r.link)}><Icone n="video" t={18} /> Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>
   return (
     <article className={'detalhe' + (fazAta ? ' faz-ata' : '')}>
       <button className="quieto voltar" onClick={() => history.back()}>‹ Voltar</button>

@@ -1,3 +1,4 @@
+import { abreLink } from '../lib/salaVideo'
 import { resumoCobrancas } from './Cobranca'
 import { VigiarNoCartao } from './NaCentral'
 import { SeloCobrado } from './SeloCobrado'
@@ -108,7 +109,7 @@ function DetalheReuniao({ r, eu, membros, ir }: { r: Reuniao; eu: Membro; membro
       <div className="fo-acoes">
         {pend && r.criador_tipo === 'secretario' && <button className="perigo" onClick={() => void responderReuniao(r.id, eu, 'ciente').then(() => setFeito('Ciente registrado.')).catch((e: Error) => setFeito(e.message))}>Ciente</button>}
         <button className={pend ? '' : 'primario'} onClick={() => { abrirFolha(null); ir('#reuniao/' + r.id) }}>{pend && r.criador_tipo !== 'secretario' ? 'Responder' : 'Abrir a reunião'}</button>
-        {r.link && <a className="btn" href={r.link} target="_blank" rel="noopener noreferrer">Entrar na chamada ↗</a>}
+        {r.link && <a className="btn" {...abreLink(r.link)} onClick={() => abrirFolha(null)}>Entrar na chamada ↗</a>}
         <VigiarNoCartao solto eu={eu} r={r} />
       </div>
     </>

@@ -100,19 +100,19 @@
    "Negar novo prazo | Consertar o telhado da escola | "
   ],
   "marca reunião com Carlos, Ana e Rita dia 5 de janeiro às 14h30 sobre o orçamento": [
-   "Reunião | Nova reunião | titulo=Orçamento; pessoas=carlos,ana,rita; prazo=2027-01-05T14:30"
+   "Reunião | Nova reunião | titulo=Orçamento; pessoas=carlos,ana,rita; prazo=2027-01-05T14:30; modo=presencial"
   ],
   "reunião com o setor de obras amanhã de manhã": [
-   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2026-12-27T09:00"
+   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2026-12-27T09:00; modo=presencial"
   ],
   "marca um encontro com a Helena segunda que vem às 10": [
-   "Reunião | Nova reunião | titulo=Reunião com Helena; prazo=2026-12-28T10:00"
+   "Reunião | Nova reunião | titulo=Reunião com Helena; prazo=2026-12-28T10:00; modo=presencial"
   ],
   "chama a Ana pra uma conversa hoje às 17h": [
-   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-26T17:00"
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-26T17:00; modo=presencial"
   ],
   "marca reunião online com a Ana amanhã 9h": [
-   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T09:00"
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T09:00; modo=presencial"
   ],
   "cancela a reunião da merenda": [
    "Cancelar reunião | Merenda escolar | "
@@ -344,8 +344,8 @@
   ],
   "Marca uma reunião|com a Rita e o Carlos amanhã às 9h|no gabinete": [
    "Para que dia e hora, e com quem?",
-   "Reunião | Nova reunião | titulo=Reunião com Rita e Carlos; pessoas=rita,carlos; prazo=2026-12-27T09:00",
-   "Reunião | Nova reunião | titulo=Reunião com Rita e Carlos; pessoas=rita,carlos; prazo=2026-12-27T09:00; local=Gabinete"
+   "Reunião | Nova reunião | titulo=Reunião com Rita e Carlos; pessoas=rita,carlos; prazo=2026-12-27T09:00; modo=presencial",
+   "Reunião | Nova reunião | titulo=Reunião com Rita e Carlos; pessoas=rita,carlos; prazo=2026-12-27T09:00; local=Gabinete; modo=presencial"
   ],
   "Marca uma reunião|deixa pra lá|quais estão atrasados?": [
    "Para que dia e hora, e com quem?",
@@ -420,7 +420,7 @@
   ],
   "quero uma reunião com a Rita|hj às 16h": [
    "Para que dia e hora?",
-   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-26T16:00"
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-26T16:00; modo=presencial"
   ],
   "cancela a reunião|da merenda|sim": [
    "Cancelar reunião | Merenda escolar | ",
@@ -465,12 +465,12 @@
    "Para que dia e hora, e com quem?",
    "Quem vai participar?",
    "Quem vai participar?",
-   "Reunião | Nova reunião | titulo=Reunião com Marcos; pessoas=marcos; prazo=2026-12-27T14:00"
+   "Reunião | Nova reunião | titulo=Reunião com Marcos; pessoas=marcos; prazo=2026-12-27T14:00; modo=presencial"
   ],
   "Crie uma reunião|online|com a Rita, segunda às 8": [
    "Para que dia e hora, e com quem?",
    "Para que dia e hora, e com quem?",
-   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-28T08:00"
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-28T08:00; modo=presencial"
   ],
   "comando pra Rita|comprar panelas|até dia 8|não, dia 9": [
    "O que Rita precisa fazer, e até quando?",
@@ -503,13 +503,13 @@
    "Comando | Novo comando | titulo=Vistoriar o posto do Benedito; pessoas=ana,carlos; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal"
   ],
   "reunião com Ana, Carlos e Rita terça às 15h sobre carnaval no auditório": [
-   "Reunião | Nova reunião | titulo=Carnaval; pessoas=ana,carlos,rita; prazo=2026-12-29T15:00; local=Auditório"
+   "Reunião | Nova reunião | titulo=Carnaval; pessoas=ana,carlos,rita; prazo=2026-12-29T15:00; local=Auditório; modo=presencial"
   ],
   "marca com o Marcos quinta 8h30": [
-   "Reunião | Nova reunião | titulo=Reunião com Marcos; pessoas=marcos; prazo=2026-12-31T08:30"
+   "Reunião | Nova reunião | titulo=Reunião com Marcos; pessoas=marcos; prazo=2026-12-31T08:30; modo=presencial"
   ],
   "agenda um encontro com a Rita pra falar da merenda sexta 10 horas": [
-   "Reunião | Nova reunião | titulo=Merenda; pessoas=rita; prazo=2027-01-01T10:00"
+   "Reunião | Nova reunião | titulo=Merenda; pessoas=rita; prazo=2027-01-01T10:00; modo=presencial"
   ],
   "desmarca a reunião de amanhã": [
    "Não achei essa reunião. As suas são esta [merenda]"
@@ -673,16 +673,16 @@
    "Comando | Novo comando | titulo=Levantar o estoque; pessoas=carlos; responsavel=carlos; prazo=2026-12-31T18:00; nivel=normal"
   ],
   "marca reunião com a Rita amanhã às 10h|coloca o Marcos também|muda pra 11h|na sala 3": [
-   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-27T10:00",
-   "Reunião | Nova reunião | titulo=Reunião com Rita e Marcos; pessoas=rita,marcos; prazo=2026-12-27T10:00",
-   "Reunião | Nova reunião | titulo=Reunião com Rita e Marcos; pessoas=rita,marcos; prazo=2026-12-27T11:00",
-   "Reunião | Nova reunião | titulo=Reunião com Rita e Marcos; pessoas=rita,marcos; prazo=2026-12-27T11:00; local=Sala 3"
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-27T10:00; modo=presencial",
+   "Reunião | Nova reunião | titulo=Reunião com Rita e Marcos; pessoas=rita,marcos; prazo=2026-12-27T10:00; modo=presencial",
+   "Reunião | Nova reunião | titulo=Reunião com Rita e Marcos; pessoas=rita,marcos; prazo=2026-12-27T11:00; modo=presencial",
+   "Reunião | Nova reunião | titulo=Reunião com Rita e Marcos; pessoas=rita,marcos; prazo=2026-12-27T11:00; local=Sala 3; modo=presencial"
   ],
   "marca reunião com a Rita amanhã às 10h|o que está atrasado?|estava falando da reunião|muda pra 11h": [
-   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-27T10:00",
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-27T10:00; modo=presencial",
    "2 atrasados que você mandou. [mutirao,telhado]",
-   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-27T10:00",
-   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-27T11:00"
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-27T10:00; modo=presencial",
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-27T11:00; modo=presencial"
   ],
   "cria um comando pra Ana fazer o balanço|é urgente|o prazo é dia 5 às 12h|tira a urgência": [
    "Comando | Novo comando | titulo=Fazer o balanço; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal",
@@ -746,7 +746,7 @@
   "Reunião|com o Carlos|sábado que vem às 9h": [
    "Para que dia e hora, e com quem?",
    "Para que dia e hora?",
-   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2027-01-02T09:00"
+   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2027-01-02T09:00; modo=presencial"
   ],
   "Reunião|não sei ainda|deixa": [
    "Para que dia e hora, e com quem?",
@@ -800,8 +800,8 @@
   ],
   "marca reunião com o João terça às 9h|Pedro|muda pra quarta": [
    "Qual João?",
-   "Reunião | Nova reunião | titulo=Reunião com João; pessoas=joaop; prazo=2026-12-29T09:00",
-   "Reunião | Nova reunião | titulo=Reunião com João; pessoas=joaop; prazo=2026-12-30T09:00"
+   "Reunião | Nova reunião | titulo=Reunião com João; pessoas=joaop; prazo=2026-12-29T09:00; modo=presencial",
+   "Reunião | Nova reunião | titulo=Reunião com João; pessoas=joaop; prazo=2026-12-30T09:00; modo=presencial"
   ],
   "preciso que a Ana me mande os números da vacina até amanhã 10h": [
    "Comando | Novo comando | titulo=Mandar os números da vacina; pessoas=ana; responsavel=ana; prazo=2026-12-27T10:00; nivel=normal"
@@ -840,7 +840,7 @@
    "Mudar reunião | Merenda escolar | quando=2026-12-28T09:00; local=Sala 5"
   ],
   "marca comigo e com o Carlos amanhã 15h": [
-   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2026-12-27T15:00"
+   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2026-12-27T15:00; modo=presencial"
   ],
   "adianta a reunião da merenda pra 8h": [
    "Mudar reunião | Merenda escolar | quando=2026-12-28T08:00"
@@ -935,14 +935,14 @@
   ],
   "marca reunião com a Ana|amanhã|às 9|não, às 10": [
    "Para que dia e hora?",
-   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T09:00",
-   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T09:00",
-   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T10:00"
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T09:00; modo=presencial",
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T09:00; modo=presencial",
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T10:00; modo=presencial"
   ],
   "marca reunião amanhã às 9|com a Ana e o Carlos|tira o Carlos": [
    "Quem vai participar?",
-   "Reunião | Nova reunião | titulo=Reunião com Ana e Carlos; pessoas=ana,carlos; prazo=2026-12-27T09:00",
-   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T09:00"
+   "Reunião | Nova reunião | titulo=Reunião com Ana e Carlos; pessoas=ana,carlos; prazo=2026-12-27T09:00; modo=presencial",
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T09:00; modo=presencial"
   ],
   "Ana, contar as seringas até sexta|é para o Marcos também|muito urgente": [
    "Comando | Novo comando | titulo=Contar as seringas; pessoas=ana; responsavel=ana; prazo=2027-01-01T18:00; nivel=normal",
@@ -993,7 +993,7 @@
   ],
   "faz uma reunião com todo mundo|quinta 10h": [
    "Para que dia e hora?",
-   "Reunião | Nova reunião | titulo=Reunião da equipe; pessoas=ana,carlos,marcos,rita,joaos,joaop; prazo=2026-12-31T10:00"
+   "Reunião | Nova reunião | titulo=Reunião da equipe; pessoas=ana,carlos,marcos,rita,joaos,joaop; prazo=2026-12-31T10:00; modo=presencial"
   ],
   "quero marcar férias|dia 5 até dia 20|a Ana fica no lugar": [
    "Férias | Férias e substituto | ",
@@ -1010,7 +1010,7 @@
    "Nada marcado para esse dia."
   ],
   "marca uma conversa com a Rita depois de amanhã às 14h": [
-   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-28T14:00"
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-28T14:00; modo=presencial"
   ],
   "qual a situação do Carlos?": [
    "Achei 2 com esse nome: [mutirao,creche]"
@@ -1082,7 +1082,7 @@
    "Está com Ana Souza. Prazo: 29/12/2026, 1 [vacina]"
   ],
   "marca com a Ana e o Carlos dia 7 às 16h na secretaria": [
-   "Reunião | Nova reunião | titulo=Reunião com Ana e Carlos; pessoas=ana,carlos; prazo=2027-01-07T16:00; local=Secretaria"
+   "Reunião | Nova reunião | titulo=Reunião com Ana e Carlos; pessoas=ana,carlos; prazo=2027-01-07T16:00; local=Secretaria; modo=presencial"
   ],
   "o que eu preciso decidir?": [
    "Esperando você: 1 pedido de mais prazo e [telhado,orcam]"
@@ -1106,7 +1106,7 @@
    "Quem chamou: Paulo Mendes. [merenda]"
   ],
   "marcar reunião de equipe segunda 8h": [
-   "Reunião | Nova reunião | titulo=Reunião da equipe; pessoas=ana,carlos,marcos,rita,joaos,joaop; prazo=2026-12-28T08:00"
+   "Reunião | Nova reunião | titulo=Reunião da equipe; pessoas=ana,carlos,marcos,rita,joaos,joaop; prazo=2026-12-28T08:00; modo=presencial"
   ],
   "Rita, bom trabalho hoje": [
    "Mensagem | Mensagem no chat | pessoa=rita; texto=Bom trabalho hoje"
@@ -1157,7 +1157,7 @@
    "Comando | Novo comando | titulo=Enviar as fotos da obra; pessoas=carlos; responsavel=carlos; prazo=2026-12-26T18:00; nivel=normal"
   ],
   "quero ver a Ana na quinta às 10": [
-   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-31T10:00"
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-31T10:00; modo=presencial"
   ],
   "tem reunião hoje?": [
    "Você não tem reunião hoje."
@@ -1187,7 +1187,7 @@
    "Mensagem | Mensagem no chat | pessoa=carlos; texto=O prazo acabou"
   ],
   "marca com todo mundo sexta às 9h no auditório sobre metas": [
-   "Reunião | Nova reunião | titulo=Metas; pessoas=ana,carlos,marcos,rita,joaos,joaop; prazo=2027-01-01T09:00; local=Auditório"
+   "Reunião | Nova reunião | titulo=Metas; pessoas=ana,carlos,marcos,rita,joaos,joaop; prazo=2027-01-01T09:00; local=Auditório; modo=presencial"
   ],
   "troca a Rita pelo Marcos na frota": [
    "Passar para outra pessoa | Revisar a frota | pessoa=marcos"
@@ -1211,7 +1211,7 @@
    "Ana está online agora."
   ],
   "marca o Carlos pra uma visita na obra terça 8h": [
-   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2026-12-29T08:00"
+   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2026-12-29T08:00; modo=presencial"
   ],
   "o ofício já saiu?": [
    "Está com Paulo Mendes. [oficio]"
@@ -1358,34 +1358,34 @@
    "Obra | Nova obra | titulo=Obra no mercado velho; prazo=2026-12-28T18:00; nivel=normal; local=Mercado velho"
   ],
   "marca reunião com a Ana hj 16h30": [
-   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-26T16:30"
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-26T16:30; modo=presencial"
   ],
   "reuniao c/ Rita e Marcos amanha 9 e meia": [
-   "Reunião | Nova reunião | titulo=Reunião com Rita e Marcos; pessoas=rita,marcos; prazo=2026-12-27T09:30"
+   "Reunião | Nova reunião | titulo=Reunião com Rita e Marcos; pessoas=rita,marcos; prazo=2026-12-27T09:30; modo=presencial"
   ],
   "preciso sentar com o Carlos segunda às 15h pra ver o cronograma": [
-   "Reunião | Nova reunião | titulo=Cronograma; pessoas=carlos; prazo=2026-12-28T15:00"
+   "Reunião | Nova reunião | titulo=Cronograma; pessoas=carlos; prazo=2026-12-28T15:00; modo=presencial"
   ],
   "agenda aí uma reunião de 1 hora com a Rita quarta 14h": [
-   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-30T14:00"
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-30T14:00; modo=presencial"
   ],
   "marca reuniao no teams com o Marcos quinta as 10": [
-   "Reunião | Nova reunião | titulo=Reunião com Marcos; pessoas=marcos; prazo=2026-12-31T10:00; local=Teams"
+   "Reunião | Nova reunião | titulo=Reunião com Marcos; pessoas=marcos; prazo=2026-12-31T10:00; local=Teams; modo=presencial"
   ],
   "bora fazer uma reunião com o Carlos amanhã 11h no meu gabinete": [
-   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2026-12-27T11:00; local=Gabinete"
+   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2026-12-27T11:00; local=Gabinete; modo=presencial"
   ],
   "reunião extraordinária com todos hoje às 18h": [
-   "Reunião | Nova reunião | titulo=Reunião da equipe; pessoas=ana,carlos,marcos,rita,joaos,joaop; prazo=2026-12-26T18:00"
+   "Reunião | Nova reunião | titulo=Reunião da equipe; pessoas=ana,carlos,marcos,rita,joaos,joaop; prazo=2026-12-26T18:00; modo=presencial"
   ],
   "convoca a Ana e a Rita pra reunião dia 8 às 9h, assunto volta às aulas": [
-   "Reunião | Nova reunião | titulo=Volta às aulas; pessoas=ana,rita; prazo=2027-01-08T09:00"
+   "Reunião | Nova reunião | titulo=Volta às aulas; pessoas=ana,rita; prazo=2027-01-08T09:00; modo=presencial"
   ],
   "marca com a Rita pra terça de tarde": [
-   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-29T15:00"
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-29T15:00; modo=presencial"
   ],
   "encontro com Ana Souza dia 30/12 13h na escola Dom Pedro": [
-   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-30T13:00; local=Escola Dom Pedro"
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-30T13:00; local=Escola Dom Pedro; modo=presencial"
   ],
   "me lembra q tenho dentista dia 11 às 15h": [
    "Lembrete | Novo lembrete | titulo=Tenho dentista, às 15:00; dia=2027-01-11; nivel=normal"
@@ -1426,8 +1426,8 @@
   "marca reunião|com Carlos e Marcos|quinta às 9|sobre o almoxarifado": [
    "Para que dia e hora, e com quem?",
    "Para que dia e hora?",
-   "Reunião | Nova reunião | titulo=Reunião com Carlos e Marcos; pessoas=carlos,marcos; prazo=2026-12-31T09:00",
-   "Reunião | Nova reunião | titulo=Almoxarifado; pessoas=carlos,marcos; prazo=2026-12-31T09:00"
+   "Reunião | Nova reunião | titulo=Reunião com Carlos e Marcos; pessoas=carlos,marcos; prazo=2026-12-31T09:00; modo=presencial",
+   "Reunião | Nova reunião | titulo=Almoxarifado; pessoas=carlos,marcos; prazo=2026-12-31T09:00; modo=presencial"
   ],
   "novo monitoramento|merenda do ano|com a Rita|até novembro": [
    "Para quem é o monitoramento, o que preci",
@@ -1454,9 +1454,9 @@
    "Comando | Novo comando | titulo=Contar as cadeiras; pessoas=marcos; responsavel=marcos; prazo=2026-12-28T18:00; nivel=urgente"
   ],
   "marca reunião com a Ana amanhã às 10h|cancela|marca com a Rita então amanhã às 10h": [
-   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T10:00",
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T10:00; modo=presencial",
    "Tudo bem.",
-   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-27T10:00"
+   "Reunião | Nova reunião | titulo=Reunião com Rita; pessoas=rita; prazo=2026-12-27T10:00; modo=presencial"
   ],
   "Carlos, pintar a faixa|o assunto é pintar a faixa de pedestre|até dia 4 ao meio dia": [
    "Comando | Novo comando | titulo=Pintar a faixa; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal",

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { atrasado, fechado, nomesResponsaveis, quando, rotuloItem, type Item, type Membro, type Reuniao } from '../../lib/modelo'
 import { Avatar } from '../../ui'
 import { SeloCobrado } from '../SeloCobrado'
+import { BotaoVideo } from '../BotaoVideo'
 import { AnelPequeno, Circulo, Giro, Grande, Mais, pedirCobranca, primeiroNome, tempoDoItem, type CorOrbita } from './Orbita'
 
 const FUSO = 'America/Maceio'
@@ -44,6 +45,7 @@ export function PainelOrbita({ nome, acoes, outros, abrirItem, ocupado, fazer, p
         </div>
         {n > 1 && <p className="orb-conta">{atual + 1} de {n}</p>}
       </>}
+      <div className="sv-no-painel"><BotaoVideo classe="orb-bt" nome="Videoconferência" /></div>
       {licao}
       <Mais>
         {proximos.length > 0 && <div className="orb-linhas">{proximos.map((y) => { const s = doTempo(y); return (

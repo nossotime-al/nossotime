@@ -4,12 +4,14 @@
  * Decisão da reunião não é função nova: é um comando com responsável e prazo (chega para a pessoa como sempre), marcado com
  * da_reuniao; por isso a tela sabe sozinha se foi cumprida.
  */
+import { OndeReuniao } from './OndeReuniao'
+import { linkDaReuniao, linkDaSala, modoDe } from '../lib/salaVideo'
 import { ondeTrabalha } from '../lib/responsaveis'
 import { BuscaPessoa } from './BuscaPessoa'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
-import { ORG } from '../lib/firebase'
+import { INST, ORG } from '../lib/firebase'
 import { situacaoAta } from '../lib/ata'
 import { QuemFazAta, querMarcar } from './Ata'
 import { criarItem, criarReuniao, mudarReuniao, escolherQuemFazAta, escutarComandosFora, escutarSecretarias, escutarSecretariosDe, type SecretarioInst } from '../lib/dados'
@@ -141,7 +143,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
 
 /** Marca uma reunião ou várias até o prazo da meta. O dia e a hora são de quem chama (dono 23/12 19h30): o campo abre vazio, sem sugestão nossa. */
 function Marcar({ eu, metas, reunioes, membros, muda, fechar }: { eu: Membro; metas: MetaNaTela[]; reunioes: Reuniao[]; membros: Membro[]; muda?: Reuniao; fechar: () => void }) {
-  const [data, setData] = useState(muda ? paraCampo(muda.quando) : ''), [meta, setMeta] = useState(''), [cada, setCada] = useState(0), [chamar, setChamar] = useState(true), [ataDe, setAtaDe] = useState(muda?.ata_de?.id ?? '')
+  const [data, setData] = useState(muda ? paraCampo(muda.quando) : ''), [meta, setMeta] = useState(''), [cada, setCada] = useState(0), [chamar, setChamar] = useState(true), [ataDe, setAtaDe] = useState(muda?.ata_de?.id ?? ''), [modo, setModo] = useState(muda ? modoDe(muda) : 'presencial' as const)
   const [ocupado, setOcupado] = useState(false), [erro, setErro] = useState('')
   const m = metas.find((x) => x.o.p.id === meta), q = data ? doCampo(data) ?? NaN : NaN
   const datas = m && cada && q > 0 ? datasAte(q, cada, m.o.p.prazo) : [q]
@@ -153,8 +155,8 @@ function Marcar({ eu, metas, reunioes, membros, muda, fechar }: { eu: Membro; me
     setOcupado(true)
     try {
       const quemAta = membros.find((y) => y.id === ataDe)
-      if (muda) { await mudarReuniao(muda.id, { quando: q }); if (ataDe !== (muda.ata_de?.id ?? '')) await escolherQuemFazAta({ ...muda, quando: q }, eu, quemAta ?? null) }
-      else for (const [i, d] of datas.entries()) await criarReuniao(eu, { assunto: (m ? `Reunião de monitoramento: ${m.m.titulo}` : 'Reunião de monitoramento dos projetos').slice(0, 140), pauta: '', quando: d, local: '', link: '', ...(m ? { meta: m.o.p.id } : {}), ...(quemAta ? { ata_de: { id: quemAta.id, nome: quemAta.nome } } : {}) }, m && chamar ? cuidam : [], i > 0)
+      if (muda) { await mudarReuniao(muda.id, { quando: q, modo, link: linkDaReuniao(modo, muda.link, linkDaSala(INST, ORG, muda.id)) ?? null }); if (ataDe !== (muda.ata_de?.id ?? '')) await escolherQuemFazAta({ ...muda, quando: q }, eu, quemAta ?? null) }
+      else for (const [i, d] of datas.entries()) await criarReuniao(eu, { assunto: (m ? `Reunião de monitoramento: ${m.m.titulo}` : 'Reunião de monitoramento dos projetos').slice(0, 140), pauta: '', quando: d, modo, local: '', link: '', ...(m ? { meta: m.o.p.id } : {}), ...(quemAta ? { ata_de: { id: quemAta.id, nome: quemAta.nome } } : {}) }, m && chamar ? cuidam : [], i > 0)
       fechar()
     } catch (e) { setErro((e as Error).message || 'Não deu para marcar agora.'); setOcupado(false) }
   }
@@ -168,6 +170,7 @@ function Marcar({ eu, metas, reunioes, membros, muda, fechar }: { eu: Membro; me
           {m && <label>Repetir até o prazo da meta<select className="gs-campo" value={cada} onChange={(e) => setCada(Number(e.target.value))}><option value={0}>Não, só esta</option><option value={7}>Toda semana</option><option value={15}>A cada 15 dias</option><option value={30}>A cada 30 dias</option><option value={60}>A cada 60 dias</option></select></label>}
           {m && cuidam.length > 0 && <label className="rv-chama"><input type="checkbox" checked={chamar} onChange={(e) => setChamar(e.target.checked)} />Chamar quem cuida: {cuidam.map((y) => y.nome.split(' ')[0]).join(', ')}</label>}
           {datas.length > 1 && <p>São {datas.length} reuniões: {datas.map(curta).join('; ')}. Depois você muda ou tira qualquer uma.</p>}</>}
+        <OndeReuniao valor={modo} mudar={setModo} trava={ocupado} />
         <label>Quem faz a ata<QuemFazAta valor={ataDe} mudar={setAtaDe} membros={membros} eu={eu} trava={ocupado} /></label>
         {ataDe && <p className="gs-mut">A pessoa recebe o aviso e faz a ata na própria tela, por voz, com fotos e documentos.</p>}
         {erro && <p className="erro" role="alert">{erro}</p>}

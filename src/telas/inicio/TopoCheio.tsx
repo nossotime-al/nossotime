@@ -4,6 +4,7 @@ import { Icone } from '../../icones'
 import type { LayoutPaginas } from '../../lib/layoutInicio'
 import { BotaoAtualizar } from '../Atualizar'
 import { BotaoLayoutPaginas } from './Palco'
+import { BotaoVideo } from '../BotaoVideo'
 import './topo-cheio.css'
 
 /**
@@ -24,6 +25,7 @@ export function TopoCheio({ rota, hash, telas, sino, menu, ir, layout }: { rota:
       </nav>
       <div className="tc-botoes">
         <BotaoTimi classe="ini-bt tc-criar" />
+        <BotaoVideo />
         <BotaoLayoutPaginas layout={layout} />
         {sino}
         <BotaoAtualizar className="ini-bt so-icone" />

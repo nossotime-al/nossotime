@@ -1,0 +1,13 @@
+/* Presencial, Online ou Os dois (dono 27/12). Só variáveis do app: acompanha o layout, a cor e o celular. */
+.onde-r { margin:8px 0 0 }
+.onde-r .onde-ops { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px }
+.onde-r .onde-ops button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-width:0; min-height:72px; margin:0; padding:10px 4px; border:1.5px solid var(--linha); border-radius:14px; background:none; box-shadow:none; color:var(--texto); font:inherit; font-size:15px; font-weight:600; line-height:1.15; text-transform:none; letter-spacing:0; cursor:pointer }
+.onde-r .onde-ops button[aria-checked=true] { border-color:var(--acento); box-shadow:inset 0 0 0 1px var(--acento); background:color-mix(in srgb, var(--acento) 18%, transparent) }
+.onde-r .onde-ops button[aria-checked=true] svg { color:var(--acento) }
+.onde-r .onde-ops button:focus-visible { outline:3px solid var(--acento); outline-offset:2px }
+.onde-r .onde-dica { display:flex; align-items:flex-start; gap:8px; margin:10px 0 0; font-size:14px; font-weight:500; line-height:1.4; color:var(--suave) }
+.onde-r .onde-dica svg { flex:none; margin-top:2px }
+.video-porta { max-width:520px; margin:0 auto; padding:24px 0; text-align:center }
+.video-porta > svg { color:var(--acento) }
+.video-porta h1 { margin:14px 0 6px; text-wrap:balance }
+.video-porta p { margin:0 0 20px }

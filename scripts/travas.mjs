@@ -3229,5 +3229,52 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     && /if \(!orbita\) return <>\{children\}<\/>/.test(ler('src/telas/fone/Orbita.tsx')))
 }
 
+// Dono 27/12 (9h44 e 9h48): toda reunião escolhe presencial, online ou os dois; online e os dois criam o link da sala sozinhos;
+// Servidor só entra se foi convidado (pedir não basta), chefes e gabinetes entram em qualquer uma.
+{
+  const v = await import(raiz + 'src/lib/salaVideo.ts').catch(() => null), sala = v?.linkDaSala('gov-al', 'saude', '-Oabc')
+  const r = { criador: 'c', ata_de: { id: 'ata', nome: 'A' }, participantes: { conv: { nome: 'x', status: 'convidado' }, pediu: { nome: 'y', status: 'pedido' } } }
+  const entra = (id, tipo) => v.podeEntrarNaSala(r, { id, tipo })
+  trava('Reunião online: o link da sala nasce sozinho; presencial não tem link; link de fora continua', Boolean(v) && v.linkDaReuniao('online', '', sala) === sala && v.linkDaReuniao('dois', undefined, sala) === sala
+    && v.linkDaReuniao('presencial', sala, sala) === undefined && v.linkDaReuniao('online', 'https://meet.google.com/a', sala) === 'https://meet.google.com/a' && v.linkDaReuniao(undefined, '', sala) === undefined
+    && v.ehLinkDaSala(sala) && v.abreLink(sala).href === '#video/-Oabc' && v.abreLink('https://meet.google.com/a').target === '_blank' && !v.ehLinkDaSala('https://x.com/https://nossotime.site/#video/1'))
+  trava('Sala de vídeo: Servidor só entra convidado, sem valer o pedido; chefes e gabinetes entram em qualquer uma', Boolean(v) && entra('conv', 'setor') && entra('c', 'setor') && entra('ata', 'setor') && !entra('pediu', 'setor') && !entra('outro', 'setor') && !entra('outro', 'assessoria')
+    && ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].every((t) => entra('outro', t)))
+  trava('Toda tela que marca reunião pergunta se é presencial, online ou os dois', ['Reunioes', 'CentralReuniao', 'Plano', 'Apresentacao', 'banco/botoes'].every((x) => /<OndeReuniao /.test(ler(`src/telas/${x}.tsx`))) && /k: 'modo'/.test(ler('src/lib/acoesTimi.ts')) && /linkDaReuniao\(r\.modo, r\.link/.test(ler('src/lib/dados.ts')))
+  // 27/12 9h54 e 9h55: as salas acontecendo e o botão exclusivo; "cada layout vai ter o seu modelo, e no celular vai ser o fixo"
+  const T = 1e12, sala1 = (id, m, x = {}) => ({ org: 'saude', org_nome: 'Saúde', r: { id, assunto: id, criador: 'c', quando: T - m * 6e4, status: 'ativa', modo: 'online', link: v.linkDaSala('gov-al', 'saude', id), participantes: {}, ...x } })
+  const vivas = [sala1('a', 5), sala1('b', 30, { participantes: { serv: { nome: 'S', status: 'convidado' } } }), sala1('velha', 13 * 60), sala1('fim', 5, { status: 'encerrada' }), sala1('pres', 5, { modo: 'presencial', link: undefined }), sala1('cedo', -30, { status: 'agendada' }), sala1('ja', -8, { status: 'agendada' })]
+  const ve = (id, tipo) => v.salasQueVejo(vivas, { id, tipo }, T).map((x) => x.r.id).join()
+  trava('Salas acontecendo: chefe vê todas; Servidor só a que foi convidado; reunião presencial, encerrada ou esquecida não aparece', Boolean(v) && ve('p', 'prefeito') === 'ja,a,b' && ve('serv', 'setor') === 'b' && ve('outro', 'setor') === ''
+    && v.portaDaSala(vivas[0], 'saude') === '#video/a' && v.portaDaSala(vivas[0], 'gab') === '#video/a/saude')
+  const salas = ler('src/telas/Salas.tsx'), app = ler('src/App.tsx')
+  trava('Videoconferência: botão exclusivo no celular e em todos os layouts da tela grande', ['src/telas/fone/Telas.tsx', 'src/telas/inicio/Inicio.tsx', 'src/telas/inicio/InicioEmCena.tsx', 'src/telas/inicio/Palco.tsx', 'src/telas/inicio/TopoCheio.tsx', 'src/App.tsx'].every((f) => /<BotaoVideo\b/.test(ler(f))))
+  trava('Salas acontecendo: cada layout tem o seu modelo na tela grande e o celular tem um só', /LAYOUTS_DO_ESTILO\[useEstilo\(\)\]\.dados/.test(salas) && /<CenaDados vista=\{vista\}/.test(salas) && /<AsFitas /.test(salas) && /salasNaTelaToda = rota === 'video' && !arg && !noCelularAgora/.test(app) && /rota === 'video' && !arg\) tela = <SalasNoFone/.test(app))
+  // a sala de vídeo de verdade: quem confere é o servidor, e o passe vale para uma sala só
+  const Mod = (await import('node:module')).default, cr = await import('node:crypto'), antes = Mod._load
+  Mod._load = function (n, ...a) { return n === 'firebase-admin' ? {} : n === '@google-cloud/functions-framework' ? { http() {} } : antes.call(this, n, ...a) }
+  const sv = tentar(() => Mod.createRequire(import.meta.url)('../functions/salaVideo.js')); Mod._load = antes
+  const cargos = ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete', 'setor', 'assessoria'], quem = ['c', 'ata', 'conv', 'pediu', 'outro']
+  trava('Sala de vídeo: o servidor decide igual à tela quem entra e quando a sala está aberta', Boolean(sv) && cargos.every((tipo) => quem.every((id) => sv.podeEntrar(r, id, { tipo, ativo: true }, false) === entra(id, tipo))) && !sv.podeEntrar(r, 'conv', { tipo: 'setor', ativo: false }, false) && !sv.podeEntrar(r, 'c', null, false) && sv.podeEntrar(r, 'x', null, true)
+    && vivas.every((s) => sv.salaAberta(s.r, T) === v.salaAberta(s.r, T)))
+  trava('Sala de vídeo: o passe é assinado, vale 3 horas, para uma sala só, e o nome da sala não diz o assunto nem o cliente', Boolean(sv) && (() => {
+    const { publicKey, privateKey } = cr.generateKeyPairSync('rsa', { modulusLength: 2048 }), nome = sv.nomeDaSala('gov-al', 'saude', 'a')
+    const p = sv.assinar({ conta: 'c', kid: 'c/k', chave: privateKey }, { sala: nome, uid: 'u', nome: 'N', moderador: false, agora: T }), [h, b, s] = p.split('.'), c = JSON.parse(Buffer.from(b, 'base64url'))
+    return cr.createVerify('RSA-SHA256').update(h + '.' + b).verify(publicKey, s, 'base64url') && c.room === nome && c.exp - c.nbf <= 3 * 3600 + 60 && c.context.user.moderator === 'false' && c.context.features.recording === 'false' && !/saude|gov|al\b/.test(nome) && nome !== sv.nomeDaSala('gov-al', 'saude', 'b')
+  })())
+  const { stripTypeScriptTypes: semTipos } = await import('node:module')
+  const po = await import('data:text/javascript,' + encodeURIComponent(['telas/inicio/cenaPalco', 'telas/inicio/fitas', 'video/poses'].map((f) => semTipos(ler(`src/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n'))).catch(() => null)
+  trava('Sala de vídeo: em todo layout, com 1 a 25 pessoas, ninguém sai da tela nem fica por cima de outro', Boolean(po) && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus', 'cidade', 'capa'].every((vista) => [[1440, 810, 1.08], [1920, 1080, 1.33], [1180, 700, 0.82], [1000, 810, 0.8]].every(([W, H, u]) => [false, true].every((tela) => Array.from({ length: 25 }, (_, i) => i + 1).every((n) => {
+    const a = { W, H, u, topo: 96 * u, piso: H - 104 * u }, l = po.posesSala(vista, n, a, tela).lugares
+    const ok = l.length >= 1 && l.length <= n && l.every((x, i) => x.w > 30 && x.h > 30 && x.x >= 0 && x.x + x.w <= W + 1 && x.y >= a.topo - 1 && x.y + x.h <= a.piso + 1 && l.slice(i + 1).every((y) => x.x + x.w <= y.x + 1 || y.x + y.w <= x.x + 1 || x.y + x.h <= y.y + 1 || y.y + y.h <= x.y + 1))
+    if (!ok) console.log('  ', vista, W, n, tela, JSON.stringify(l.map((x) => [x.x, x.y, x.w, x.h].map(Math.round))))
+    return ok
+  })))))
+  trava('Sala de vídeo: quem saiu ou ficou esquecido não conta como "na sala"', Boolean(v) && v.naSalaAgora({ na_sala: { a: { x: { nome: 'A', em: T - 5 } }, saiu: { x: { nome: 'B', em: 0 } }, dois: { x: { nome: 'C', em: 0 }, y: { nome: 'C', em: T } }, velho: { x: { nome: 'D', em: T - 13 * 36e5 } } } }, T).map((p) => p.id).join() === 'a,dois')
+  const tv = ler('src/telas/SalaVideo.tsx'), jt = ler('src/video/jitsi.ts')
+  trava('Sala de vídeo: um modelo por layout na tela grande, um só no celular, e o papel de parede é o logo do Nosso Time', /posesSala\(vista/.test(tv) && /t\.celular \? <NoCelular/.test(tv) && /className="vc-parede"><Marca/.test(tv) && !/jitsi/i.test(tv))
+  trava('Sala de vídeo: sair, fechar a página ou trocar de tela desliga a câmera e o microfone', /'pagehide'/.test(tv) && /removeEventListener\('pagehide', f\); limpar\(\)/.test(tv) && /await soltar\(\); await conf\?\.leave/.test(jt) && /if \(!vivo\(\)\) \{ await soltar\(\)/.test(jt))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

@@ -11,6 +11,7 @@ import { erroFerias, type Ferias } from './ferias'
 import { devolver, type Guardado } from './arquivo'
 import { CORES_ASSUNTO, MAX_ASSUNTOS_ITEM, erroNomeAssunto, idsDoItem, limparNome, type Assunto, type CorAssunto } from './assuntos'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
+import { linkDaReuniao, linkDaSala } from './salaVideo'
 import { assinatura, chefeDoRadar, encerraProjeto, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type DecisaoDaAta } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
@@ -537,13 +538,13 @@ export async function restaurar(x: NaLixeira) {
 export const apagarDeVez = (x: NaLixeira) => remove(no('lixeira', x.id))
 
 /* ---------------------------------------------------------------- reuniões */
-export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pauta' | 'quando' | 'local' | 'link' | 'meta' | 'ata_de'>, convidados: Membro[], /** reuniões seguintes de uma série: sem um aviso para cada uma */ quieta = false) {
+export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pauta' | 'quando' | 'local' | 'link' | 'meta' | 'ata_de' | 'modo'>, convidados: Membro[], /** reuniões seguintes de uma série: sem um aviso para cada uma */ quieta = false) {
   const id = push(no('reunioes')).key!
   const participantes: Reuniao['participantes'] = {}
   for (const m of convidados) participantes[m.id] = { nome: m.nome, status: 'convidado' }
   // quem faz a ata também está na reunião
   if (r.ata_de && !participantes[r.ata_de.id]) participantes[r.ata_de.id] = { nome: r.ata_de.nome, status: 'convidado' }
-  await set(no('reunioes', id), limpo({ ...r, criador: eu.id, criador_nome: eu.nome, criador_tipo: eu.tipo, criada_em: Date.now(), status: 'agendada', participantes }))
+  await set(no('reunioes', id), limpo({ ...r, link: linkDaReuniao(r.modo, r.link, linkDaSala(INST, ORG, id)), criador: eu.id, criador_nome: eu.nome, criador_tipo: eu.tipo, criada_em: Date.now(), status: 'agendada', participantes }))
   const verm = eu.tipo === 'secretario'
   if (!quieta) for (const m of convidados) void avisar(m.id, verm ? `Convocação do(a) Secretário(a): ${r.assunto}` : `Convite de reunião: ${r.assunto}`, eu.nome, undefined, verm, id)
   if (!quieta && r.ata_de) avisarDaAta(eu, r.ata_de.id, r, id)

@@ -285,7 +285,10 @@ export function percentual(i: Item): number {
 }
 
 export type StatusConvidado = 'convidado' | 'pedido' | 'ciente' | 'aceito' | 'recusado' | 'participando'
+/** Dono 27/12: a reunião é presencial, online ou os dois (src/lib/salaVideo.ts). */
+export type ModoReuniao = 'presencial' | 'online' | 'dois'
 export type Reuniao = {
+  modo?: ModoReuniao
   id: string; assunto: string; pauta?: string; quando: number; local?: string; link?: string; anexos?: Anexo[]
   criador: string; criador_nome: string; criador_tipo: Tipo; criada_em: number
   status: 'agendada' | 'ativa' | 'encerrada'
@@ -293,6 +296,8 @@ export type Reuniao = {
   ata?: { texto: string; link?: string; em: number; por: string; /** o que foi decidido: quem chamou a reunião manda cada uma como comando */ decisoes?: DecisaoDaAta[] }
   /** dono 25/12: quem faz a ata, escolhido por quem chamou a reunião; pode gravar a ata, as fotos e os documentos */
   ata_de?: { id: string; nome: string }
+  /** quem está na sala de vídeo agora: pessoa, aparelho */
+  na_sala?: Record<string, Record<string, { nome: string; de?: string; em: number }>>
   /** Central, meta primeiro (dono 23/12): de que meta é a reunião e a pauta que o chefe arrumou (projeto do app ou assunto escrito) */
   meta?: string; assuntos?: AssuntoPauta[]
 }

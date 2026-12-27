@@ -18,6 +18,7 @@ import { BarraDaCena, BotoesDoPainel } from './Barra'
 import { useFerramentas } from './ferramentas'
 import { MINIS } from './minis'
 import { criarCena, type Cena, type Vista } from './cena'
+import { BotaoVideo } from '../BotaoVideo'
 import './inicio.css'
 import './palco.css'
 
@@ -286,6 +287,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
         <button type="button" data-visita="menu" className="ini-bt so-icone" onClick={quadro.menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
       </div> : <BarraDaCena pagina={1} sino={quadro.sino} menu={quadro.menu} ir={ir}>
         <BotaoTimi classe="ini-bt cheio" />
+        <BotaoVideo />
         {f?.verBlocos && <button type="button" className="ini-bt" title="Meus blocos desta página" onClick={f.verBlocos}><Icone n="unidades" t={19} /><span>Blocos</span><b className="ini-n">{f.quantos}</b></button>}
         <BotoesDoPainel />
         <BotaoLayout layout={quadro.layout} />

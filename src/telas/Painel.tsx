@@ -1,3 +1,4 @@
+import { abreLink } from '../lib/salaVideo'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { SeloCobrado } from './SeloCobrado'
 import { EquipeOnline } from './EquipeOnline'
@@ -157,7 +158,7 @@ function ReuniaoAgora({ eu, reunioes, ir, solta }: { eu: Membro; reunioes: Reuni
               <small>{inicio}{r.local ? ' · 📍 ' + r.local : r.link ? ' · online' : ''} · {ps.length} {ps.length === 1 ? 'participante' : 'participantes'} · chamada por {r.criador_nome}</small>
             </button>
             <span className="ra-acoes">
-              {r.link && /^https:\/\//.test(r.link) && <a className="btn primario" href={r.link} target="_blank" rel="noopener noreferrer">▶ Entrar</a>}
+              {r.link && /^https:\/\//.test(r.link) && <a className="btn primario" {...abreLink(r.link)}>▶ Entrar</a>}
               <button className={r.link ? 'quieto' : 'primario'} onClick={() => ir('#reuniao/' + r.id)}>Abrir pauta</button>
             </span>
           </div>

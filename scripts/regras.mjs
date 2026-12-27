@@ -515,7 +515,8 @@ const nossoTime = {
         },
         pedidos_enviados: { '.read': dono, $uid: { '.read': `auth.uid === $uid`, '.write': e(ativo, `auth.uid === $uid`) } },
         reunioes: {
-          '.read': ou(ativo, dono, antessalaGab),
+          // dono 27/12 9h44: Prefeito, Governador, vices e gabinetes deles veem as videoconferências de todas as secretarias
+          '.read': ou(ativo, dono, antessalaGab, gabInst), '.indexOn': ['quando'],
           $id: {
             '.write': ou(
               e(ativo, '!data.exists()', `newData.child('criador').val() === auth.uid`),
@@ -525,6 +526,8 @@ const nossoTime = {
             '.validate': `newData.hasChildren(['assunto', 'criador', 'quando', 'status'])`,
             // dono 25/12: quem chamou a reunião escolhe quem faz a ata (ata_de). Essa pessoa grava a ata, as fotos e os documentos e encerra;
             // o resto da reunião (dia, pauta, convidados, quem faz a ata) continua só de quem chamou e do ADM
+            // dono 27/12: quem está na sala de vídeo agora. Cada um só grava a si mesmo e some ao sair (onDisconnect)
+            na_sala: { $uid: { '.write': e(`auth.uid === $uid`, ou(e(ativo, ou(nucleo, `${B}.child('reunioes').child($id).child('criador').val() === auth.uid`, `${B}.child('reunioes').child($id).child('ata_de').child('id').val() === auth.uid`, `${B}.child('reunioes').child($id).child('participantes').child(auth.uid).child('status').val() !== null && ${B}.child('reunioes').child($id).child('participantes').child(auth.uid).child('status').val() !== 'pedido'`)), gabInst), ou('!newData.exists()', `${B}.child('reunioes').child($id).child('status').exists()`)), $ap: { '.validate': `newData.hasChildren(['nome', 'em']) && newData.child('nome').isString() && newData.child('nome').val().length <= 80 && newData.child('em').isNumber() && (!newData.child('de').exists() || (newData.child('de').isString() && newData.child('de').val().length <= 80))` } } },
             ata: { '.write': fazAta }, anexos: { '.write': fazAta },
             ata_de: { '.validate': e(`newData.hasChildren(['id', 'nome'])`, ou(`newData.child('id').val() === data.child('id').val()`, `${B}.child('membros').child(newData.child('id').val() + '').child('ativo').val() === true`)) },
             status: { '.write': e(fazAta, `newData.val() === 'encerrada'`), '.validate': `newData.val() !== 'encerrada' || (${naoVazio("newData.parent().child('ata').child('texto')")})` },

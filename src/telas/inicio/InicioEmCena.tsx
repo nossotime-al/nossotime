@@ -10,6 +10,7 @@ import type { Item, Membro, Reuniao } from '../../lib/modelo'
 import { abrirFolha } from '../Folha'
 import { BarraDaCena, BotoesDoPainel } from './Barra'
 import { CenaDados, type ItemCena } from './CenaDados'
+import { BotaoVideo } from '../BotaoVideo'
 import { useFerramentas } from './ferramentas'
 import { BotaoLayout, JanelaAgir, useAgenda, type Agir, type QuadroInicio } from './Inicio'
 
@@ -57,6 +58,7 @@ export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, po
       <CenaDados vista={vista} itens={cena} chave="inicio" titulo={frase.t} agir={tocar} extra={maisBotoes}
         alto={<BarraDaCena pagina={1} sino={quadro.sino} menu={quadro.menu} ir={ir}>
           <BotaoTimi classe="ini-bt cheio" />
+          <BotaoVideo />
           {f?.verBlocos && <button type="button" className="ini-bt" title="Meus blocos desta página" onClick={f.verBlocos}><Icone n="unidades" t={19} /><span>Blocos</span><b className="ini-n">{f.quantos}</b></button>}
           <BotoesDoPainel />
           <BotaoLayout layout={quadro.layout} />
