@@ -12,7 +12,7 @@ import { useEstiloFone } from '../../lib/estiloFone'
 import { atrasado, fechado, nomesResponsaveis, rotuloItem, type Item } from '../../lib/modelo'
 import { SeloCobrado } from '../SeloCobrado'
 import { Ajuda } from '../Ajuda'
-import { Circulo, Giro, Grande, pedirCobranca, primeiroNome, tempoDoItem, useOrbita, type CorOrbita } from './Orbita'
+import { Circulo, ContaGiro, Giro, Grande, pedirCobranca, primeiroNome, tempoDoItem, useOrbita, type CorOrbita } from './Orbita'
 import { Escolha } from './Escolha'
 import './completa.css'
 import './resto.css'
@@ -47,7 +47,7 @@ export function DemandasEmOrbita({ lista, atual, mudar, ir, podeCobrar }: { list
         {cobrar && <button type="button" className="orb-bt cheio" onClick={() => { pedirCobranca(i.id); abrir() }}>Cobrar {primeiroNome(i.responsavel_nome)}</button>}
         <button type="button" className={'orb-bt' + (cobrar ? '' : ' cheio')} onClick={abrir}>Abrir</button>
       </div>
-      {volta.length > 1 && <p className="orb-conta">{k + 1} de {lista.length}</p>}
+      <ContaGiro atual={k} n={volta.length} total={lista.length} />
     </section>
   )
 }
