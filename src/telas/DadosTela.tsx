@@ -335,8 +335,11 @@ export const vePara = (f: { id: string; areas?: readonly string[] }, area: strin
   || (area.startsWith('org:') ? cuidaDasContas() && DAS_CONTAS.includes(f.id) : POR_AREA.includes(f.id) || (f.id === 'cauc' && CAUC_DE.includes(area)))
 /** O que abre pelo endereço: o que a pessoa vê, e a alfabetização (página do IBGE) para a Educação, que tem meta dela. */
 const abrePara = (f: { id: string; areas?: readonly string[] }, area: string | null) => vePara(f, area) || (f.id === 'ibge' && area === 'educacao')
+/** Os quadros que a pasta vê, no assunto dela: o benefício da Educação (Pé-de-Meia) ou da Agricultura não abre o assunto "Assistência social". */
+const quadrosDe = (l: readonly Fonte[], area: string | null) => ordenarDados<Fonte>(l.filter((f) => vePara(f, area))
+  .map((f) => (f.id === 'beneficios' && area && area !== 'assistencia-social' ? { ...f, assunto: 'Dinheiro que chega' } as unknown as Fonte : f)), area)
 /** Páginas de dados do painel (dono 08/12: uma página para cada dado, 4, 5, 6...): só as fontes que a pessoa vê, sem as "em breve". */
-export const fontesDados = (area: string | null) => ordenarDados<Fonte>(FONTES.filter((f) => !('breve' in f) && f.id !== 'metas' && vePara(f, area)), area).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string, assunto: ('assunto' in f ? f.assunto : '') as string }))
+export const fontesDados = (area: string | null) => quadrosDe(FONTES.filter((f) => !('breve' in f) && f.id !== 'metas' && vePara(f, area)), area).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string, assunto: ('assunto' in f ? f.assunto : '') as string }))
 
 const num1 = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const pct = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -667,7 +670,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   }
   // dono 23/12: o que abre no toque, a cobrança e a pergunta usam o mesmo nome de quadro da análise do time
   const quadroLido = saude && itemSaude ? 'datasus_' + itemSaude : atual
-  const fontesDaLista = ordenarDados<Fonte>(FONTES.filter((f) => vePara(f, area)), area)
+  const fontesDaLista = quadrosDe(FONTES, area)
   const inteligente = !lista && atual !== 'metas' && quem.eu
   const fonteAtual = FONTES.find((f) => f.id === atual)
   const doTopo = { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, areaQuadro: (fonteAtual && 'areas' in fonteAtual ? fonteAtual.areas[0] : null) as string | null, area, quem: { ...quem, areaDoOrgao }, ir,

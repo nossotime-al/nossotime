@@ -1254,7 +1254,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   // dono 23/12, 19h55: "tira os principais, deixe só por assunto" (vale nas páginas e na lista); Saúde e Educação abrem
   trava('Dados por assunto: para o chefe não há grupo "Principais"; a ordem é a dos assuntos, com Saúde e Educação primeiro',
     blocos[0] === 'Saúde' && blocos[1] === 'Educação' && /if \(area == null\) return \[\.\.\.lista\]/.test(ler('src/lib/ordemDados.ts'))
-    && (dt.match(/ordenarDados<Fonte>\(FONTES\.filter/g) ?? []).length === 2)
+    && /const quadrosDe = [^\n]*=> ordenarDados<Fonte>\(l\.filter/.test(dt) && (dt.match(/= quadrosDe\(FONTES, area\)|=> quadrosDe\(FONTES\.filter/g) ?? []).length === 2)
   trava('Faixas da barra (dono 20/12): só 4 botões, 4 a 28, 29 a 62, 63 a 96 e 97 a 130, e a lista separada por assunto',
     /FAIXAS_DADOS[^=]*= \[\[PAGINAS \+ 1, 28\], \[29, 62\], \[63, 96\], \[97, 999\]\]/.test(me) && /faixas\.map\(\(\[ini, fim\], fx\) =>/.test(me)
     && /paginasDados!\.slice\(ini - PAGINAS - 1, fim - PAGINAS\)/.test(me) && /className="livro-assunto"/.test(me))
@@ -2268,6 +2268,8 @@ await import('../src/chamada/trava.mjs')
   trava('Dados públicos: página de outra pasta não abre pelo endereço, e o CAUC da secretaria é só a parte dela',
     /const lista = !fonte \|\| !FONTES\.some\(\(f\) => f\.id === fonte && !\('breve' in f\) && abrePara\(f, area\)\)/.test(dt) && /const itens = itensDaPasta\(d\?\.itens \?\? \[\], area\)/.test(ler('src/telas/Cauc.tsx'))
     && /\{!area && <PainelPerfil/.test(dt))
+  trava('Time ADM: a entrada fica na secretaria clicada, mesmo com a conta do dono cadastrada em outro órgão',
+    /const pelaAdm = marcaVisitaAdm\(await user\.getIdTokenResult\(\)/.test(app) && /if \(!emVisita && !pelaAdm\) escolherOrgao\(l\)/.test(app))
   trava('Dados públicos: dentro de uma secretaria, até o chefe em visita vê só os dela', /const naSecretaria = Boolean\(gabOrg\) && ORG !== gabOrg && ORG !== govOrg && \(Boolean\(eu\.visita\) \|\| areaDoOrgao\(nomeOrg\) != null\)/.test(app))
   const bc = ler('src/telas/banco/cartoes.tsx')
   trava('Banco do painel: "Dinheiro que chegou" só com a parte da secretaria, e a comparação de cidades só para o topo',

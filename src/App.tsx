@@ -136,11 +136,14 @@ export default function App() {
     setEu(lerVisita() ? undefined : perfilGuardado(user.uid))
     let fim = () => {}
     let vivo = true
-    void meusOrgaos(user.uid).then((l) => {
+    void meusOrgaos(user.uid).then(async (l) => {
+      // dono 27/12: a entrada pelo Time ADM fica na secretaria clicada. Antes, se a conta do dono tinha cadastro em outro órgão
+      // (o Gabinete, por exemplo), o app trocava para ele sozinho e mostrava os dados de lá, com os assuntos de todos.
+      const pelaAdm = marcaVisitaAdm(await user.getIdTokenResult().then((t) => t.claims as Record<string, unknown>).catch(() => undefined), INST, ORG)
       if (!vivo) return
       const vis = lerVisita()
       const emVisita = Boolean(vis && vis.inst === INST && vis.org === ORG && !l.some((o) => o.inst === INST && o.org === ORG))
-      if (!emVisita) escolherOrgao(l)
+      if (!emVisita && !pelaAdm) escolherOrgao(l)
       setOrgaos(l)
       // B2-16: chefe do topo visitando uma secretaria entra com o perfil do Gabinete (Prefeito/Governador, Vice, Gabinete deles)
       const comoTopo = async (): Promise<Membro | null> => {
