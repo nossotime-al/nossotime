@@ -63,7 +63,7 @@ export function botoes(fonte) {
 export function conferirAjuda() {
   const inv = JSON.parse(readFileSync(INV, 'utf8'))
   const ajuda = readdirSync(join(RAIZ, 'src/lib')).filter((n) => /^ajuda.*\.ts$/.test(n)).map((n) => readFileSync(join(RAIZ, 'src/lib', n), 'utf8')).join('\n')
-    + readdirSync(join(RAIZ, 'src/lib/ajuda')).map((n) => readFileSync(join(RAIZ, 'src/lib/ajuda', n), 'utf8')).join('\n')
+
   const existe = (ch) => new RegExp(`(^|[\\s{,])'?${ch.replace(/[-]/g, '\\-')}'?\\s*:`, 'm').test(ajuda)
   const faltam = [], erros = []
   for (const f of arquivos(join(RAIZ, 'src'))) {
