@@ -6,7 +6,7 @@ import { TEMAS, usarTema } from './banco'
 import { darCiencia } from './ciencia'
 import {
   aceitarApoio, adicionarApoio, cancelarItem, cobrancasPendentes, cobrar, comentar, concluirParte, criarReuniao, decidirEtapas, decidirPrazo, editarItem, encerrarFerias, enviarMensagem, excluirItem, excluirReuniao, fecharItem, iniciarItem,
-  monitorar, mudarReuniao, pedirEtapas, pedirPrazo, reabrirItem, recusarApoio, registrar, registrarEntrega, rejeitarItem, repassarItem, responderReuniao, salvarFerias, verCobranca, type AcaoTimi, type ComandoMontado,
+  monitorar, mudarReuniao, pedirEtapas, pedirPrazo, reabrirItem, remarcarReuniao, recusarApoio, registrar, registrarEntrega, rejeitarItem, repassarItem, responderReuniao, salvarFerias, verCobranca, type AcaoTimi, type ComandoMontado,
 } from './dados'
 import { ESTILOS_FONE, escolherEstiloFone, lerEstiloFone, type EstiloFone } from './estiloFone'
 import { fimDia, inicioDia } from './ferias'
@@ -133,7 +133,7 @@ function fichaDeReuniao(a: AcaoTimi, c: ComQuemAge): Ficha | string {
   if (a.acao === 'reuniao_recusar') return !meu ? 'Você não foi chamado para essa reunião.' : cartao(r) === 'vermelho' ? 'É convocação do Secretário: só dá para dar ciência.' : { ...base, nome: 'Recusar reunião', botao: 'Recusar', campos: [texto('Motivo', a.descricao)], fazer: async (v) => { await responderReuniao(r.id, c.eu, 'recusado', v.texto); return { diz: `Recusada: ${r.assunto}. ${r.criador_nome} vai ver o motivo.` } } }
   if (!dona) return `Só quem chamou a reunião (${r.criador_nome}) pode mudar.`
   if (a.acao === 'reuniao_mudar') return { ...base, nome: 'Mudar reunião', botao: 'Salvar', campos: [{ k: 'quando', nome: 'Quando', tipo: 'data', valor: paraCampo(a.prazo || r.quando) }, { k: 'local', nome: 'Onde', tipo: 'texto', valor: a.local || r.local || '', opcional: true }],
-    fazer: async (v) => { await mudarReuniao(r.id, { quando: doCampo(v.quando), local: v.local.trim() || undefined }); return { diz: `Reunião mudada: ${r.assunto}, ${quando(doCampo(v.quando))}.`, itens: [r.id] } } }
+    fazer: async (v) => { await remarcarReuniao(r, c.eu, doCampo(v.quando), { local: v.local.trim() || undefined }); return { diz: `Reunião mudada: ${r.assunto}, ${quando(doCampo(v.quando))}.`, itens: [r.id] } } }
   if (a.acao === 'reuniao_convidar') { const p = c.vida.membros.filter((m) => m.ativo && m.id !== r.criador && !r.participantes?.[m.id]); return { ...base, nome: 'Convidar', botao: 'Convidar', campos: [{ k: 'pessoas', nome: 'Quem', tipo: 'pessoas', valor: a.pessoas.filter((x) => p.some((m) => m.id === x)).join(), pessoas: p }],
     fazer: async (v) => { const q = p.filter((m) => ids(v.pessoas).includes(m.id)); await mudarReuniao(r.id, Object.fromEntries(q.map((m) => [`participantes/${m.id}`, { nome: m.nome, status: 'convidado' }]))); return { diz: `Convidei ${nomes(q)}.` } } } }
   return { ...base, nome: 'Cancelar reunião', botao: 'Cancelar reunião', campos: [], senha: `Excluir a reunião "${r.assunto}". Ela vai para a lixeira e o ADM pode restaurar em até 30 dias.`, fazer: async () => { await excluirReuniao(r.id); return { diz: `Reunião cancelada: ${r.assunto}.` } } }

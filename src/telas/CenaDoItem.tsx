@@ -2,6 +2,7 @@
  * O comando aberto na tela grande (dono 27/12 9h57: "levar toda a experiência do celular para a tela grande"). É a mesma ideia do celular:
  * o tempo enorme, o assunto, um botão e o resto em "Mais opções". Cada layout conta o tempo com o desenho dele.
  */
+import { DataMudou } from './DataDaReuniao'
 import type { CSSProperties, ReactNode } from 'react'
 import { useEstiloDaqui } from '../lib/estilo'
 import { atrasado, cobrado, fechado, nomesResponsaveis, type Item, type Reuniao } from '../lib/modelo'
@@ -82,7 +83,7 @@ export function tempoDaReuniao(r: Pick<Reuniao, 'quando' | 'status'>, agora = Da
 }
 export function CenaDaReuniao({ r, marcas, botoes }: { r: Reuniao; marcas: ReactNode; botoes: ReactNode }) {
   const t = tempoDaReuniao(r), ps = Object.values(r.participantes ?? {}), foram = ps.filter((p) => p.status !== 'convidado' && p.status !== 'pedido' && p.status !== 'recusado').length, fim = r.status === 'encerrada', perto = (r.quando - Date.now()) / (7 * DIA)
-  return <Cena nome="O caminho da reunião" marcas={marcas} titulo={r.assunto} {...t} quem={<><b>{r.criador_nome}</b> marcou{r.local ? ` · ${r.local}` : ''}</>} botoes={botoes} corte={fim || r.status === 'ativa' ? 1 : Math.max(0.12, Math.min(0.95, 1 - perto))} dias={7} passos={[
+  return <Cena nome="O caminho da reunião" marcas={marcas} titulo={r.assunto} {...t} quem={<><b>{r.criador_nome}</b> marcou{r.local ? ` · ${r.local}` : ''}<DataMudou r={r} como="span" /></>} botoes={botoes} corte={fim || r.status === 'ativa' ? 1 : Math.max(0.12, Math.min(0.95, 1 - perto))} dias={7} passos={[
     { nome: 'Convidados', valor: `${ps.length} ${ps.length === 1 ? 'pessoa' : 'pessoas'}`, cor: 'azul', feito: true },
     { nome: 'Confirmaram', valor: `${foram} de ${ps.length}`, cor: foram ? 'azul' : 'apagada', feito: foram > 0 },
     { nome: 'Reunião', valor: `${diaMes(r.quando)}, ${hora(r.quando)}`, cor: r.status === 'agendada' ? 'azul' : 'bom', feito: r.status !== 'agendada' },

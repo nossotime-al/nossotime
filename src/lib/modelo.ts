@@ -308,6 +308,8 @@ export type Reuniao = {
   na_sala?: Record<string, Record<string, { nome: string; de?: string; em: number }>>
   /** Central, meta primeiro (dono 23/12): de que meta é a reunião e a pauta que o chefe arrumou (projeto do app ou assunto escrito) */
   meta?: string; assuntos?: AssuntoPauta[]
+  /** dono 27/12: a data foi mudada depois de marcada; qual era, quem mudou e quando */
+  data_mudou?: { de: number; por: string; em: number }
 }
 export type DecisaoDaAta = { t: string; quem?: string; quem_nome?: string; prazo?: number; /** o comando que nasceu dela */ item?: string; /** quem chamou resolveu não mandar */ fora?: boolean }
 export type AssuntoPauta = { item?: string; t?: string }

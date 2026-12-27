@@ -623,6 +623,9 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, tr.clicave
 .senha-janela { background:var(--cartao); color:var(--texto); border-radius:20px; padding:22px 20px 16px; width:min(380px, calc(100% - 32px)); display:grid; gap:8px; justify-items:center; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.35) }
 .senha-ic { width:34px; height:34px; color:var(--acento) } .senha-janela > b { font-size:18px } .senha-motivo { margin:0; color:var(--suave); font-size:14px }
 .senha-janela .linha-botoes { width:100%; justify-content:flex-end }
+/* dono 27/12: iniciar a reunião em outro dia, e a observação de que a data mudou */
+.senha-janela.outro-dia { gap:10px; padding:26px 20px 18px; outline:0 } .senha-janela.outro-dia .senha-motivo { margin-bottom:6px; font-size:15px; line-height:1.45 } .senha-janela.outro-dia button { width:100%; min-height:48px; margin:0 }
+.data-mudou { margin:10px 0; padding:10px 14px; border-left:3px solid var(--alerta); border-radius:10px; background:color-mix(in srgb, var(--alerta) 10%, transparent); color:var(--texto); font-size:15px; line-height:1.45; text-align:left } span.data-mudou { display:block; max-width:46ch }
 .caixas-pin { position:relative; display:block; margin:6px 0 } .caixas-pin input { position:absolute; inset:0; opacity:0; width:100%; height:100%; font-size:16px }
 .caixas-desenho { display:flex; gap:8px; pointer-events:none } .caixas-desenho i { width:42px; height:52px; border-radius:10px; border:2px solid var(--linha); display:grid; place-items:center; font-style:normal; font-size:26px; background:var(--campo) }
 .caixas-desenho i.on { border-color:var(--acento) } .caixas-desenho i.cur { border-color:var(--acento); box-shadow:0 0 0 3px rgba(79,179,242,.25) }

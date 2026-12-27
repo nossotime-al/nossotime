@@ -14,6 +14,7 @@ import { CORES_ASSUNTO, MAX_ASSUNTOS_ITEM, erroNomeAssunto, idsDoItem, limparNom
 import { cartaoAprovado, erroEtapas, guardarPedidas, lerPedidas, type EtapaPedida, type PedidoEtapas } from './pedirEtapas'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
 import { linkDaReuniao, linkDaSala } from './salaVideo'
+import { camposDaMudanca, dataPorExtenso, emOutroDia, mudouData, quemAvisar } from './reuniaoData'
 import { assinatura, chefeDoRadar, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type DecisaoDaAta } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
@@ -613,6 +614,19 @@ export async function enviarAta(r: Reuniao, eu: Membro, a: { texto: string; link
   if (r.criador !== eu.id) void avisar(r.criador, `Ata pronta: ${r.assunto}`, `${eu.nome} fez a ata.${n ? ` ${n === 1 ? 'Uma decisão espera' : `${n} decisões esperam`} você mandar.` : ''}`, undefined, false, r.id)
 }
 export const mudarReuniao = (id: string, campos: Record<string, unknown>) => update(no('reunioes', id), limpo(campos))
+/** Dono 27/12: mudou a data, todos ficam cientes. Grava a observação, pede a resposta de novo e avisa cada um. Data igual: só grava o resto. */
+export async function remarcarReuniao(r: Reuniao, eu: Pick<Membro, 'id' | 'nome'>, para: number, campos: Record<string, unknown> = {}) {
+  if (!mudouData(r.quando, para)) return mudarReuniao(r.id, { ...campos, quando: r.quando })
+  await mudarReuniao(r.id, { ...campos, ...camposDaMudanca(r, eu, para, Date.now()) })
+  for (const uid of quemAvisar(r, eu.id)) void avisar(uid, `Mudou a data: ${r.assunto}`, `Era ${dataPorExtenso(r.quando)}. Agora é ${dataPorExtenso(para)}. Quem mudou: ${eu.nome}. Abra e responda de novo.`, undefined, r.criador_tipo === 'secretario', r.id)
+}
+/** Iniciar no dia marcado só abre a reunião. Em outro dia, a data passa a ser a de agora e todos são avisados na hora. */
+export async function iniciarReuniao(r: Reuniao, eu: Pick<Membro, 'id' | 'nome'>) {
+  const agora = Date.now()
+  if (!emOutroDia(r, agora)) return mudarReuniao(r.id, { status: 'ativa' })
+  await mudarReuniao(r.id, { status: 'ativa', ...camposDaMudanca(r, eu, agora, agora) })
+  for (const uid of quemAvisar(r, eu.id)) void avisar(uid, `Começou hoje: ${r.assunto}`, `Estava marcada para ${dataPorExtenso(r.quando)} e ${eu.nome} iniciou agora. Abra e responda de novo.`, undefined, true, r.id)
+}
 export const responderReuniao = (id: string, eu: Membro, status: string, justificativa = '') =>
   set(no('reunioes', id, 'participantes', eu.id), limpo({ nome: eu.nome, status, justificativa: justificativa.trim() || undefined, em: Date.now() }))
 export async function excluirReuniao(id: string) {

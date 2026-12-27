@@ -151,9 +151,12 @@ const ICONE: Record<string, string> = {
 }
 const CSS = `
 .tu-raiz{--tu-fundo:#F3F5F9;--tu-folha:#fff;--tu-sup:#F6F8FB;--tu-tinta:#0A2540;--tu-suave:#55657C;--tu-linha:#E1E7F0;--tu-acento:#1B3A8C;--tu-ouro:#D9A637;--tu-verde:#0E7C55;--tu-sombra:0 1px 0 rgba(10,37,64,.04),0 24px 60px -18px rgba(10,37,64,.28);
- position:fixed;inset:0;z-index:2147483000;display:flex;color:var(--tu-tinta);font:15px/1.6 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(70vmax 60vmax at -10% -20%,rgba(27,58,140,.16),transparent 60%),radial-gradient(50vmax 50vmax at 110% 110%,rgba(217,166,55,.14),transparent 60%),var(--tu-fundo);animation:tu-entra .32s cubic-bezier(.2,.8,.2,1)}
+ position:fixed;inset:0;height:100vh;height:100dvh;overflow:hidden;z-index:2147483000;display:flex;color:var(--tu-tinta);font:15px/1.6 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(70vmax 60vmax at -10% -20%,rgba(27,58,140,.16),transparent 60%),radial-gradient(50vmax 50vmax at 110% 110%,rgba(217,166,55,.14),transparent 60%),var(--tu-fundo);animation:tu-entra .32s cubic-bezier(.2,.8,.2,1)}
 .tu-raiz.tu-escuro{--tu-fundo:#061630;--tu-folha:#0B1F3F;--tu-sup:#102A52;--tu-tinta:#F5F8FF;--tu-suave:#9DB3D9;--tu-linha:rgba(143,184,255,.16);--tu-acento:#8FB8FF;--tu-ouro:#ECC35E;--tu-verde:#34D399;--tu-sombra:0 30px 80px -20px rgba(0,0,0,.6)}
-.tu-raiz *{box-sizing:border-box;min-width:0}.tu-raiz h1,.tu-raiz h2,.tu-raiz h3,.tu-raiz h4{font-family:Outfit,Inter,system-ui,sans-serif;letter-spacing:-.02em;margin:0;font-weight:650;line-height:1.2}
+.tu-raiz *{box-sizing:border-box;min-width:0}
+.tu-corpo,.tu-ler,.tu-palco,.tu-etapa,.tu-texto-cx,.tu-trilho{min-height:0}
+.tu-ler,.tu-etapa,.tu-texto-cx,.tu-trilho,.tu-a{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+.tu-barra,.tu-rodape,.tu-chips,.tu-mini{flex:none}.tu-raiz h1,.tu-raiz h2,.tu-raiz h3,.tu-raiz h4{font-family:Outfit,Inter,system-ui,sans-serif;letter-spacing:-.02em;margin:0;font-weight:650;line-height:1.2}
 .tu-raiz p{margin:0 0 .7em}.tu-raiz ul{margin:0 0 .8em;padding-left:1.15em}.tu-raiz li{margin:.28em 0}.tu-raiz li::marker{color:var(--tu-ouro)}.tu-raiz b{font-weight:650}
 .tu-raiz svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .tu-raiz button{font:inherit;cursor:pointer;border-radius:14px;min-height:48px;border:1px solid transparent;transition:background-color .18s,border-color .18s,transform .14s,box-shadow .18s,opacity .18s;-webkit-tap-highlight-color:transparent}

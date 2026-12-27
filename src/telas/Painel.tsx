@@ -1,3 +1,4 @@
+import { DataMudou } from './DataDaReuniao'
 import { abreLink } from '../lib/salaVideo'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { SeloCobrado } from './SeloCobrado'
@@ -71,6 +72,7 @@ export function CartaoReuniao({ r, eu, ir }: { r: Reuniao; eu: Membro; ir: (h: s
       <p className="sobre">{cor === 'vermelho' ? 'CONVOCAÇÃO DO SECRETÁRIO' : 'CONVITE DE REUNIÃO'}</p>
       <button className="link" onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong></button>
       <small>{quando(r.quando)}{r.local ? ' · ' + r.local : ''}{r.link ? ' · online' : ''} · {r.criador_nome}</small>
+      <DataMudou r={r} />
       <Mensagens />
       {cor === 'vermelho'
         ? <button className="perigo largo" disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'ciente'))}>Ciente</button>
