@@ -1546,6 +1546,17 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Cliente de demonstração: coleta, conferência da coleta, cobranças e conferência de páginas pulam a demonstração',
     robos.every((f) => (ler(f).match(/c\.status !== 'suspenso'/g) ?? []).length === (ler(f).match(/c\.status !== 'suspenso' && !c\.demo/g) ?? []).length && /!c\.demo/.test(ler(f))))
 }
+// dono 27/12 ("já olhe função por função"): no anel do Órbita no celular, cada pedaço é um botão na linha do anel;
+// o centro (número grande e título) não pode cobrir a linha, o pedaço que está no centro diz que é o atual, e o robô toca
+// na linha do anel, não no meio da caixa (o meio é o número do centro: eram 10 "não dá para tocar").
+{
+  const o = ler('src/telas/fone/Orbita.tsx'), css = ler('src/telas/fone/orbita.css'), robo = ler('robo-telas/telas.mjs')
+  trava('Órbita: pedaço do anel é botão na linha, mostra qual é o atual, e o centro não cobre a linha',
+    /role="button" aria-label=\{`\$\{k \+ 1\} de \$\{n\}`\} aria-pressed=\{k === atual\}/.test(o) && /className="orb-toque" d=\{arco\(c, r, k \/ n, \(k \+ 1\) \/ n\)\} strokeWidth=\{44\}/.test(o)
+    && /\.orb-circulo \.orb-toque \{ stroke:transparent; pointer-events:stroke/.test(css) && /\.orb-centro \{[^}]*pointer-events:none \}/.test(css)
+    && /const n = cores\.length, c = 170, r = 146/.test(o) && /\.orb-giro \.orb-centro \{ inset:22% 20%/.test(css))
+  trava('Órbita: o robô toca na linha do anel (desenho), num ponto que o toque alcança', /instanceof SVGGeometryElement/.test(robo) && /document\.elementFromPoint\(x, y\)/.test(robo) && !/await alvo\.click\(/.test(robo))
+}
 // dono 27/12: a ligação de voz e vídeo saiu dos apps e não pode voltar
 await import('./trava-sem-ligacao.mjs')
 // Item 5 da varredura de dados públicos (dono aprovou 16/12): Criança Alfabetizada, SAEB e estrutura das escolas.
