@@ -3,13 +3,16 @@ import { createPortal } from 'react-dom'
 import { AJUDA } from '../lib/ajuda'
 import { perguntarAoTimi } from '../lib/timi'
 import { useOrbita } from './fone/Orbita'
+import { TimiVivo, type Gesto } from './fone/TimiVivo'
 import './ajuda.css'
 
-/** "?" com balão ao lado (Modelo A, dono 07/12). Toque abre; toque fora, Esc ou o X fecha. */
+/** "?" com balão ao lado (Modelo A, dono 07/12). Toque abre; toque fora, Esc ou o X fecha.
+ *  Dono 27/12: "quem vai explicar é o bonequinho do time" — o Timi aparece de corpo inteiro ao lado do texto e fala a explicação. */
 export function Ajuda({ chave, texto, className = '' }: { chave?: string; texto?: string; className?: string }) {
   const t = texto ?? (chave ? AJUDA[chave] : '')
   const orbita = useOrbita()
   const [aberto, setAberto] = useState(false)
+  const [gesto, setGesto] = useState<Gesto>('fala')
   const btn = useRef<HTMLSpanElement>(null)
   const bal = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number; seta: number; baixo: boolean; esq?: boolean } | null>(null)
@@ -25,6 +28,7 @@ export function Ajuda({ chave, texto, className = '' }: { chave?: string; texto?
     top = Math.min(Math.max(m, top), H - b.height - m)
     setPos({ left, top, baixo, esq, seta: baixo ? r.left + r.width / 2 - left : r.top + r.height / 2 - top })
   }, [aberto])
+  useEffect(() => { if (!aberto) return; setGesto('fala'); const t = setTimeout(() => setGesto('parado'), 2600); return () => clearTimeout(t) }, [aberto])
   useEffect(() => {
     if (!aberto) return
     const fora = (e: PointerEvent) => { const el = e.target as Node; if (!bal.current?.contains(el) && !btn.current?.contains(el)) setAberto(false) }
@@ -40,11 +44,15 @@ export function Ajuda({ chave, texto, className = '' }: { chave?: string; texto?
       onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); e.preventDefault(); setPos(null); setAberto(!aberto) }}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setPos(null); setAberto(!aberto) } }}>?</span>
     {aberto && createPortal(
-      <div ref={bal} className={'aj-balao' + (pos?.baixo ? ' baixo' : pos?.esq ? ' esq' : '')} role="tooltip" style={pos ? { left: pos.left, top: pos.top, ['--seta' as string]: pos.seta + 'px' } : { visibility: 'hidden', left: 0, top: 0 }}
+      <div ref={bal} className={'aj-balao aj-com-timi' + (pos?.baixo ? ' baixo' : pos?.esq ? ' esq' : '')} role="tooltip" style={pos ? { left: pos.left, top: pos.top, ['--seta' as string]: pos.seta + 'px' } : { visibility: 'hidden', left: 0, top: 0 }}
         onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-        {/* texto com várias linhas ("Botão: o que faz") vira lista: um "?" só explica a fileira inteira, sem poluir a tela */}
-        {t.includes('\n') ? <ul className="aj-lista">{t.split('\n').filter(Boolean).map((l, k) => { const d = l.indexOf(': '); return <li key={k}>{d > 0 ? <><b>{l.slice(0, d)}</b> {l.slice(d + 2)}</> : l}</li> })}</ul> : <p>{t}</p>}
-        {orbita && <button type="button" className="aj-timi" onClick={() => { setAberto(false); perguntarAoTimi(`Me explique melhor: ${t}`) }}>Perguntar ao Timi</button>}<button type="button" className="aj-ok" onClick={() => setAberto(false)}>Entendi</button>
+        <TimiVivo gesto={gesto} className="aj-ator" />
+        <div className="aj-fala">
+          <b className="aj-quem">Timi</b>
+          {/* texto com várias linhas ("Botão: o que faz") vira lista: um "?" só explica a fileira inteira, sem poluir a tela */}
+          {t.includes('\n') ? <ul className="aj-lista">{t.split('\n').filter(Boolean).map((l, k) => { const d = l.indexOf(': '); return <li key={k}>{d > 0 ? <><b>{l.slice(0, d)}</b> {l.slice(d + 2)}</> : l}</li> })}</ul> : <p>{t}</p>}
+          {orbita && <button type="button" className="aj-timi" onClick={() => { setAberto(false); perguntarAoTimi(`Me explique melhor: ${t}`) }}>Perguntar ao Timi</button>}<button type="button" className="aj-ok" onClick={() => setAberto(false)}>Entendi</button>
+        </div>
       </div>, document.body)}
   </>
 }

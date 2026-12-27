@@ -21,3 +21,9 @@ span.aj-b.peca-ajuda-b { width:20px !important; height:20px !important; min-heig
 .aj-par > button:not(.aj-b) { margin:0 }
 .aj-lista { list-style:none; margin:0 0 10px; padding:0; display:grid; gap:8px; max-height:min(52vh,420px); overflow-y:auto; overscroll-behavior:contain }
 .aj-lista li { position:relative; padding-left:11px } .aj-lista li::before { content:''; position:absolute; left:0; top:3px; bottom:3px; width:2px; border-radius:2px; background:currentColor; opacity:.35 } .aj-lista b { display:block; font-size:13.5px; margin-bottom:1px; opacity:.95 }
+/* Dono 27/12: o Timi explica o "?". Ele fica de corpo inteiro ao lado da fala; o balão continua ao lado do "?", sem tampar o botão. */
+.aj-balao.aj-com-timi { display:grid; grid-template-columns:62px minmax(0, 1fr); align-items:end; column-gap:12px; width:min(372px, calc(100vw - 20px)); padding:14px 16px 12px 10px }
+.aj-com-timi .aj-ator { width:62px; align-self:end; margin:0 0 -2px }
+.aj-com-timi .aj-fala { min-width:0 }
+.aj-com-timi .aj-quem { display:block; font-size:12px; font-weight:800; letter-spacing:.02em; opacity:.7; margin:0 0 3px }
+@media (max-width: 420px) { .aj-balao.aj-com-timi { grid-template-columns:50px minmax(0, 1fr); column-gap:10px } .aj-com-timi .aj-ator { width:50px } }

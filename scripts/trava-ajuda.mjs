@@ -80,6 +80,13 @@ export function conferirAjuda() {
       } else if (!s.startsWith('isento:')) erros.push(`${rel}: "${b.nome}" com marcação estranha "${s}"`)
     }
   }
+  // dono 27/12: "quem vai explicar é o bonequinho do time". O balão de todo "?" mostra o Timi falando, ao lado do "?" (nunca por cima do botão)
+  const aj = readFileSync(join(RAIZ, 'src/telas/Ajuda.tsx'), 'utf8')
+  const balao = aj.slice(aj.indexOf('createPortal('), aj.indexOf('document.body)'))
+  if (!/import \{ TimiVivo\b[^}]*\} from '\.\/fone\/TimiVivo'/.test(aj) || !/<TimiVivo gesto=\{gesto\} className="aj-ator" \/>/.test(balao) || !balao.includes("'aj-balao aj-com-timi'") || !/<b className="aj-quem">Timi<\/b>/.test(balao))
+    erros.push('src/telas/Ajuda.tsx: o balão do "?" tem que mostrar o Timi explicando (TimiVivo + "Timi" em cima da fala)')
+  if (!/left = r\.right \+ 12/.test(aj) || !/left = r\.left - 12 - b\.width/.test(aj) || !/top = r\.bottom \+ 10/.test(aj))
+    erros.push('src/telas/Ajuda.tsx: o balão do Timi tem que abrir ao lado ou embaixo do "?", sem tampar o botão')
   return { faltam, erros }
 }
 
