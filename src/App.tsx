@@ -230,7 +230,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Dono 22/12: o Time ADM entrando numa secretaria vê o que a secretaria vê (só a pasta); o lugar inteiro, só no
   // Gabinete do Governador/Prefeito ou na super secretaria. Antes a conta do dono contava como topo em qualquer secretaria.
   const admNoTopo = Boolean(eu.dono) && (ORG === gabOrg || ORG === govOrg)
-  const areaDados = doGabinete || admNoTopo ? null : areaDaPasta(nomeOrg, ORG)
+  // dono 27/12: dentro de uma secretaria, os dados são os dela também para o chefe que a visita e para quem tem perfil de topo
+  // cadastrado nela. O lugar inteiro fica no Gabinete e na super secretaria.
+  const naSecretaria = Boolean(gabOrg) && ORG !== gabOrg && ORG !== govOrg && (Boolean(eu.visita) || areaDoOrgao(nomeOrg) != null)
+  const areaDados = (doGabinete && !naSecretaria) || admNoTopo ? null : areaDaPasta(nomeOrg, ORG)
   // Sugestão 22: metas nos Dados. Gabinete do Prefeito, super secretaria e o dono põem as de todas as pastas; o Secretário,
   // só as da área dele (igual à regra de instituicoes_extensoes/{inst}/metas); os outros só olham.
   const podeMetas = doGabinete || admNoTopo ? 'todas' as const : eu.tipo === 'secretario' && areaDados ? 'pasta' as const : null

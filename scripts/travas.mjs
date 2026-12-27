@@ -1918,7 +1918,7 @@ await import('../src/chamada/trava.mjs')
   const app = ler('src/App.tsx'), pa = ler('src/telas/Painel.tsx'), ia = ler('functions/ia.js')
   const fn = tentar(() => new Function(stripTypeScriptTypes("const sem = (t) => t.normalize('NFD').replace(/\\p{Diacritic}/gu, '').toLowerCase()\n" + trecho('src/telas/DadosTela.tsx', 'export function areaDoOrgao', '\n}').replace('export ', '') + '\n' + trecho('src/telas/DadosTela.tsx', 'export function areaDaPasta', '\n}').replace('export ', '')) + '\nreturn areaDaPasta')())
   trava('Secretaria só com a própria pasta (nome sem área não vê o lugar inteiro)', Boolean(fn) && fn('Secretaria de Estado de Governança', 'gov') === 'org:gov' && fn('SEMED Maceió', 'semed') === 'educacao'
-    && /const areaDados = doGabinete \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
+    && /const areaDados = \(doGabinete && !naSecretaria\) \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
     && /\? null : areaDaPasta\(nomeOrg \?\? '', ORG\)/.test(pa) && /const areaOrg = areaCentral\n  const dadosTodos = areaOrg == null/.test(pa)
     && /: \(areaOrg \|\| require\('\.\/pncp'\)\.areaDoOrgao\(nome\) \|\| `org:\$\{org\}`\)/.test(ia))
 }
@@ -2268,6 +2268,7 @@ await import('../src/chamada/trava.mjs')
   trava('Dados públicos: página de outra pasta não abre pelo endereço, e o CAUC da secretaria é só a parte dela',
     /const lista = !fonte \|\| !FONTES\.some\(\(f\) => f\.id === fonte && !\('breve' in f\) && abrePara\(f, area\)\)/.test(dt) && /const itens = itensDaPasta\(d\?\.itens \?\? \[\], area\)/.test(ler('src/telas/Cauc.tsx'))
     && /\{!area && <PainelPerfil/.test(dt))
+  trava('Dados públicos: dentro de uma secretaria, até o chefe em visita vê só os dela', /const naSecretaria = Boolean\(gabOrg\) && ORG !== gabOrg && ORG !== govOrg && \(Boolean\(eu\.visita\) \|\| areaDoOrgao\(nomeOrg\) != null\)/.test(app))
   const bc = ler('src/telas/banco/cartoes.tsx')
   trava('Banco do painel: "Dinheiro que chegou" só com a parte da secretaria, e a comparação de cidades só para o topo',
     /const rep = !doAno \? undefined : !area \? doAno\.total/.test(bc) && /const conv = area \? r\?\.convenios\?\.por_area\?\.\[area\]\?\.total/.test(bc) && /C\('dados', 'vizinhos',[^\n]*\{ areas: \[\] \}\)/.test(ler('src/lib/banco.ts')))
@@ -2390,7 +2391,7 @@ await import('../src/chamada/trava.mjs')
 {
   const app = ler('src/App.tsx'), pa = ler('src/telas/Painel.tsx'), ia = ler('functions/ia.js'), pf = ler('functions/pente-fino.js')
   trava('Time ADM numa secretaria vê só a pasta dela (topo só no gabinete ou na super secretaria), no app e no servidor',
-    /const admNoTopo = Boolean\(eu\.dono\) && \(ORG === gabOrg \|\| ORG === govOrg\)/.test(app) && /const areaDados = doGabinete \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
+    /const admNoTopo = Boolean\(eu\.dono\) && \(ORG === gabOrg \|\| ORG === govOrg\)/.test(app) && /const areaDados = \(doGabinete && !naSecretaria\) \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
     && (app.match(/<Painel [^\n>]*area=\{areaDados\}/g) || []).length === (app.match(/<Painel /g) || []).length && /const areaCentral = area !== undefined \? area :/.test(pa) && !/const areaCentral = [^\n]*eu\.dono/.test(pa)
     && /async function ehTopoDados\(u, inst, org\) \{\n  const db = admin\.database\(\)\n[^\n]*\n  const adm = await admNoCliente\(db, u, inst, org\)\n  if \(adm != null\) return adm\n  if \(u\.email === DONO/.test(ia)
     && /return org === gab\.val\(\) \|\| org === gov\.val\(\)/.test(ia) && /const adm = await require\('\.\/ia'\)\.admNoCliente\(db, u, inst, org\)\n  if \(adm === true\) return \{ quem: 'topo', area: null \}\n  if \(adm === false\)/.test(pf))
