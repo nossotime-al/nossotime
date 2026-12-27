@@ -1,3 +1,6 @@
+import { ConfigEmOrbita } from './fone/Completa'
+import { useOrbita } from './fone/Orbita'
+import { AJUDA } from '../lib/ajuda'
 import { TEMAS, usarTema, verCorPadrao } from '../lib/banco'
 import { useMeuPainel } from '../lib/meuPainel'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -50,11 +53,11 @@ const IconeCfg = ({ p }: { p: Parte }) => <svg width="22" height="22" viewBox="0
 
 export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const [parte, setParte] = useState<Parte | null>(abrir ?? null)
-  const ap = useAparencia()
+  const ap = useAparencia(), orbita = useOrbita()
   const layoutIni = useLayoutInicio(), estilo = useEstilo()
-  const [largo, setLargo] = useState(() => matchMedia('(min-width:760px)').matches)
+  const [largo, setLargo] = useState(() => matchMedia('(min-width:760px)').matches && !orbita)
   const daPagina1 = LAYOUTS_INICIO.filter((l) => (largo ? INICIO_DO_ESTILO[estilo].includes(l.id) : !comBlocos(l.id)))
-  useEffect(() => { const m = matchMedia('(min-width:760px)'); const f = () => setLargo(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
+  useEffect(() => { const m = matchMedia('(min-width:760px)'); const f = () => setLargo(m.matches && !orbita); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [orbita])
   const [avisoM, setAvisoM] = useState(lerModeloAviso)
   const [vib, setVib] = useState(prefs.vibrar)
   const [som, setSom] = useState(prefs.som)
@@ -127,6 +130,14 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
       {!perfilNoTopo && <button className="quieto largo cfg-sair" onClick={() => void sair()}>Sair do Nosso Time</button>}
     </div>
   )
+  // celular (dono 26/12 22h31): as opções em volta do Timi, cada uma com a situação de agora e o "?" dela. As mesmas da lista
+  const NOME_CURTO: Partial<Record<Parte, string>> = { instalar: 'Instalar o app', duas: 'Entrar em 2 etapas', nome: 'Meu perfil' }
+  const ESTADO_CURTO: Partial<Record<Parte, string>> = { cores: corEscolhida?.titulo ?? 'Cor padrão', instalar: '', senha: '', nome: '', ferias: minhasFerias ? estadoFerias : '', alertas: ativos() ? 'Ligadas' : bloqueados() ? 'Bloqueadas' : 'Desligadas' }
+  if (!aberto && orbita) return <>
+    <div className="cfg-cab"><Titulo titulo="Configurações" /></div>
+    <ConfigEmOrbita nome={eu.nome} cargo={assinatura(eu)} sair={() => void sair()}
+      opcoes={GRUPOS.flatMap(([, ids]) => ids).flatMap((p) => itens.filter(([id]) => id === p)).map(([id, , t, estado]) => ({ id, nome: NOME_CURTO[id] ?? t, estado: ESTADO_CURTO[id] ?? estado, icone: <IconeCfg p={id} />, ajuda: AJUDA['cfg-' + id], abrir: () => setParte(id) }))} />
+  </>
   if (!aberto) return lista
 
   let corpo: ReactNode = null
@@ -195,7 +206,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   else if (aberto === 'alertas') corpo = (
     <>
       <Mensagens />
-      <p className="dica">{ativos() ? '✅ Alertas ativados neste aparelho.' : bloqueados() ? '⛔ Alertas bloqueados. Libere as notificações deste site nos ajustes do aparelho.' : suportado() ? 'Os alertas ainda não foram ativados.' : precisaGuiaIphone() ? 'No iPhone, os alertas precisam do app instalado na Tela de Início. Toque em Ativar Alertas para ver como.' : 'Este navegador não mostra alertas.'}</p>
+      <p className="dica">{ativos() ? (orbita ? '' : '✅ ') + 'Alertas ativados neste aparelho.' : bloqueados() ? (orbita ? '' : '⛔ ') + 'Alertas bloqueados. Libere as notificações deste site nos ajustes do aparelho.' : suportado() ? 'Os alertas ainda não foram ativados.' : precisaGuiaIphone() ? 'No iPhone, os alertas precisam do app instalado na Tela de Início. Toque em Ativar Alertas para ver como.' : 'Este navegador não mostra alertas.'}</p>
       <div className="linha-botoes">
         {!ativos() && <button className="primario" disabled={ocupado} onClick={() => { if (precisaGuiaIphone()) { setGuiaIos(true); return } void executar(async () => { await ativarAlertas(); forca((x) => x + 1) }) }}>Ativar alertas</button>}
         {ativos() && <button disabled={ocupado} onClick={() => void executar(async () => { await alertar('Teste do Nosso Time', 'Se você está vendo isto, os alertas funcionam.'); setAviso('Teste enviado.') })}>Testar alerta</button>}

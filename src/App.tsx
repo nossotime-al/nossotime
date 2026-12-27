@@ -55,6 +55,7 @@ import { Chat } from './telas/Chat'
 import { Adm } from './telas/Adm'
 import { Ajustes } from './telas/Ajustes'
 import { Suporte } from './telas/Suporte'
+import { Marca } from './telas/fone/Completa'
 import { PrimeiroUso } from './telas/PrimeiroUso'
 import { reverPrimeiroUso } from './lib/primeiroUso'
 import { CamadaChamada } from './chamada/Chamada'
@@ -446,10 +447,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {emCena && !dadoNaTelaToda && <TopoCheio rota={rota} hash={hash} ir={ir} layout={layoutPaginas} sino={<SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />} menu={() => setMenuAberto(true)}
         telas={[['caixa', 'Demandas', cartoesNovos], ...(modoPrefeitura || minhaSec ? [['prefeitura', modoPrefeitura ? 'Secretarias' : un.nome, 0] as [string, string, number]] : []), ['reunioes', 'Reuniões', reunioesPend], ['chat', 'Chat', chatsNovos]]} />}
       {!dadoNaTelaToda && !emCena && <header className="topo">
-        <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
+        {noCelularAgora ? <a href="#painel" className="marca-topo marca-fone" title="Início" aria-label="Nosso Time, voltar ao início"><Marca /><small>{logo && <img src={logo} alt="" onError={() => setLogo('')} />}<span>{nomeOrg}</span>{!cidadeNaOrg && marca && <span className="so-deitado">· {marca}</span>}</small></a> : <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
           <span><b>Nosso Time{!cidadeNaOrg && <span className="marca-cidade"> {marca}</span>}</b><small>{nomeOrg}</small></span>
-        </a>
+        </a>}
         {/* numeração das páginas do painel (1, 2, 3 e "4 a 10 · Dados") na barra mais alta, só no computador (dono 08/12) */}
         {(rota === 'painel' || rota === 'painel2') && <div id="paginas-slot" className="paginas-slot" />}
         <div className="topo-acoes">

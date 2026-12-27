@@ -70,7 +70,7 @@ export function LinhaDoItem({ i, abrir, marcas, novidade, pe }: { i: Item; abrir
 
 // ---------- Abrir um comando ----------
 export function TopoDoItem({ i, cobrar, prazo }: { i: Item; cobrar?: () => void; prazo?: () => void }) {
-  const t = tempoDoItem(i), agora = Date.now(), regs = Object.values(i.registros ?? {}), ultima = regs.length ? Math.max(...regs.map((r) => r.em)) : 0
+  const t = tempoDoItem(i), agora = Date.now()
   const no = atrasado(i, agora) && i.criado_em ? Math.max(0.2, Math.min(0.85, (i.prazo - i.criado_em) / Math.max(1, agora - i.criado_em))) : 0
   // atrasado: o azul foi o prazo, o vermelho é o que passou dele. Em dia: quanto do prazo já andou
   const partes = no ? [{ de: 0.02, ate: no - 0.02, cor: 'azul' as const, esp: 18 }, { de: no + 0.02, ate: 0.98, cor: 'ruim' as const, esp: 26 }] : [{ de: 0, ate: t.v, cor: t.cor, esp: 20 }]
@@ -81,12 +81,18 @@ export function TopoDoItem({ i, cobrar, prazo }: { i: Item; cobrar?: () => void;
       <p className="orb-quem">{nomesResponsaveis(i) ? `${nomesResponsaveis(i)} ${Object.keys(i.responsaveis ?? {}).length > 1 ? 'respondem' : 'responde'}` : i.criador_assinatura}</p>
       <SeloCobrado i={i} />
       {(cobrar || prazo) && <div className="orb-botoes">{cobrar && <button type="button" className="orb-bt cheio" onClick={cobrar}>Cobrar {primeiroNome(i.responsavel_nome)}</button>}{prazo && <button type="button" className="orb-bt" onClick={prazo}>Dar prazo</button>}</div>}
+    </section>
+  )
+}
+/** Quando foi enviado, para quando é e a última notícia: ficam na aba Pedido. */
+export function FatosDoItem({ i }: { i: Item }) {
+  const agora = Date.now(), regs = Object.values(i.registros ?? {}), ultima = regs.length ? Math.max(...regs.map((r) => r.em)) : 0
+  return (
       <dl className="orb-fatos">
         <div><dt>Enviado<small>{i.criador_assinatura}</small></dt><dd>{diaLongo(i.criado_em)}</dd></div>
         {Boolean(i.prazo) && <div><dt>{atrasado(i, agora) ? 'Era para' : 'Prazo'}</dt><dd>{diaLongo(i.prazo)}, {hora(i.prazo)}</dd></div>}
         <div><dt>Última notícia</dt><dd>{ultima ? ha(ultima) : 'nenhuma ainda'}</dd></div>
       </dl>
-    </section>
   )
 }
 

@@ -1,3 +1,5 @@
+import { Icone } from '../icones'
+import { useOrbita } from './fone/Orbita'
 /*
  * Dono 21/12 (item 9, peça do Monitoramento): todo monitoramento, dentro ou fora do Plano da gestão, mostra o feito
  * contra o previsto para hoje e avisa antes de atrasar (a mesma conta do Plano: src/lib/plano.ts, lerProjeto).
@@ -33,8 +35,8 @@ export function LigarAoPlano({ i }: { i: Item }) {
   const [esc, setEsc] = useState('')
   const [estado, setEstado] = useState<'' | 'gravando' | 'erro'>('')
   useEffect(() => (aberto ? escutarPlanos(setPlanos) : undefined), [aberto])
-  const op = destinosNoPlano(planos)
-  if (!aberto) return <button type="button" onClick={() => setAberto(true)}>Ligar a uma meta</button>
+  const op = destinosNoPlano(planos), orbita = useOrbita()
+  if (!aberto) return <button type="button" onClick={() => setAberto(true)}>{orbita && <Icone n="alvo" t={18} />}Ligar a uma meta</button>
   return (
     <span className="lp">
       <select aria-label="Meta e grupo" value={esc} onChange={(e) => setEsc(e.target.value)}>
