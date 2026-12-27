@@ -1,5 +1,5 @@
 // 11/12: travas contra erros já corrigidos. Cada uma confere que a correção continua no código; se sumir, a publicação para.
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { levantar, coresDoCss, cauda } from './cores-fixas.mjs'
 process.removeAllListeners('warning') // o aviso de "recurso experimental" do Node não é falha
@@ -1319,15 +1319,43 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     /document\.addEventListener\('visibilitychange', visib\)/.test(pt) && /addEventListener\('blur', blur\)/.test(pt)
     && /e\.key === 'PrintScreen'\) \{ e\.preventDefault\(\); tentouPrint\(\)/.test(pt) && /apagarAreaDeTransferencia\(\); aoPrint\(\)/.test(pt)
     && /\(k === 'p' \|\| k === 's'\)/.test(pt) && /addEventListener\('contextmenu', bloquear, true\)/.test(pt) && /addEventListener\('copy', copiar, true\)/.test(pt))
-  // 27/12 (dono: tela branca "em tudo que é anexo"): abrir o seletor de foto/vídeo/arquivo não deixa a tela branca;
-  // sair do app de verdade (página escondida) continua deixando branca
-  trava('Anexos: abrir Fototeca, câmera ou Arquivos não deixa a tela branca (não volta)',
-    /setTimeout\(\(\) => \{ if \(escolhendoAnexo \|\| /.test(pt)
+  // 27/12 (dono: tela branca "em tudo que é anexo" e depois no "Mandar link": "corrija e trave de uma vez", "para todos"):
+  // nenhuma janela do próprio aparelho que o app abre (anexo, câmera, compartilhar, permissão, colar, alerta, impressão)
+  // deixa a tela branca, em qualquer celular, tablet ou computador; sair do app de verdade continua deixando branca
+  trava('Janelas do aparelho (anexo, compartilhar, câmera, permissões) não deixam a tela branca (não volta)',
+    /setTimeout\(\(\) => \{ if \(janelaDoSistemaAberta\(\) \|\| /.test(pt)
     && /const visib = \(\) => \(document\.visibilityState === 'hidden' \? sair\(\) : voltar\(\)\)/.test(pt)
     && /document\.addEventListener\('click', tocouAnexo, true\)/.test(pt) && /document\.addEventListener\('change', anexoTerminou, true\)/.test(pt)
-    && /document\.addEventListener\('cancel', anexoTerminou, true\)/.test(pt)
-    && /proto\.click = function/.test(pt) && /showPicker = function/.test(pt) && /embrulharSeletor\(\)/.test(pt)
+    && /document\.addEventListener\('cancel', anexoTerminou, true\)/.test(pt) && /embrulharSeletor\(\)/.test(pt)
     && /rotulo\.control \?\? rotulo\.querySelector\('input\[type="file"\]'\)/.test(pt))
+  {
+    // cada função da lista JANELAS_DO_SISTEMA tem que estar embrulhada de verdade
+    const lista = [...(pt.match(/export const JANELAS_DO_SISTEMA = \[([\s\S]*?)\] as const/)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1])
+    const embrulhada = (n) => {
+      const partes = n.split('.'), nome = partes.pop(), dono = partes.join('.')
+      const donoNoCodigo = { '': 'g', navigator: 'nav', 'navigator.mediaDevices': 'nav.mediaDevices', 'navigator.geolocation': 'nav.geolocation', 'navigator.clipboard': 'nav.clipboard', 'navigator.credentials': 'nav.credentials', 'navigator.contacts': 'nav.contacts', Notification: 'g.Notification', DeviceOrientationEvent: 'g.DeviceOrientationEvent', DeviceMotionEvent: 'g.DeviceMotionEvent', HTMLInputElement: 'proto' }[dono]
+      return Boolean(donoNoCodigo) && pt.includes(`embrulhar(${donoNoCodigo}, '${nome}'`)
+    }
+    const faltam = lista.filter((n) => !embrulhada(n))
+    trava('Janelas do aparelho: toda função da lista passa pela regra da tela protegida' + (faltam.length ? ` (faltam: ${faltam.join(', ')})` : ''), lista.length >= 20 && faltam.length === 0)
+    // qualquer código novo que chame função do navegador que abre janela do aparelho tem que estar na lista
+    const SEM_JANELA = new Set(['userAgent', 'maxTouchPoints', 'vibrate', 'clipboard.writeText', 'clipboard.write', 'serviceWorker', 'serviceWorker.ready', 'serviceWorker.register', 'serviceWorker.controller', 'serviceWorker.getRegistration', 'webdriver', 'wakeLock', 'wakeLock.request', 'platform', 'onLine', 'mediaDevices.enumerateDevices', 'mediaDevices', 'language', 'languages', 'standalone', 'connection', 'hardwareConcurrency', 'deviceMemory', 'sendBeacon', 'storage', 'storage.persist', 'storage.estimate', 'permissions', 'permissions.query', 'setAppBadge', 'clearAppBadge', 'locks', 'canShare', 'clipboard', 'geolocation', 'credentials', 'mediaSession', 'userAgentData', 'vendor', 'cookieEnabled', 'doNotTrack'])
+    const naLista = new Set(lista.map((n) => n.replace(/^navigator\./, '')))
+    const andar = (d) => readdirSync(raiz + d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? andar(`${d}/${e.name}`) : [`${d}/${e.name}`]))
+    const fontes = andar('src').filter((a) => /\.(ts|tsx)$/.test(a) && a !== 'src/lib/protecaoTela.ts')
+    const fugidas = []
+    for (const a of fontes) {
+      const t = ler(a)
+      for (const m of t.matchAll(/navigator\??\.([a-zA-Z]+)(?:\??\.([a-zA-Z]+))?/g)) {
+        const n = m[2] ? `${m[1]}.${m[2]}` : m[1]
+        if (!SEM_JANELA.has(n) && !naLista.has(n) && !SEM_JANELA.has(m[1]) && !naLista.has(m[1])) fugidas.push(`${a}: navigator.${n}`)
+        if (m[2] && SEM_JANELA.has(m[1]) && !SEM_JANELA.has(n) && !naLista.has(n)) fugidas.push(`${a}: navigator.${n}`)
+      }
+      for (const m of t.matchAll(/\b(show(?:Open|Save|Directory)[A-Za-z]*Picker)\s*\(/g)) if (!naLista.has(m[1])) fugidas.push(`${a}: ${m[1]}`)
+      for (const m of t.matchAll(/([A-Za-z.?]*)\.requestPermission\s*\(/g)) if (!/(^|\.)(Notification|DeviceOrientationEvent|DeviceMotionEvent)\??$/.test(m[1])) fugidas.push(`${a}: ${m[1]}.requestPermission`)
+    }
+    trava('Janelas do aparelho: nenhum botão novo abre janela do sistema sem passar pela regra (não volta)' + (fugidas.length ? ` (fora da regra: ${fugidas.slice(0, 8).join(' · ')})` : ''), fugidas.length === 0)
+  }
   // 21/12 (dono: "tire a marca d'água dos painéis... de todos os perfis"): nenhuma marca d'água por cima das telas
   trava('Telas sem marca d\'água em todos os perfis (não volta)', !/marca-dagua|fundoMarcaDagua/.test(comp) && !/\.nt-marca-dagua/.test(css) && !/nt-marca-dagua/.test(app))
   trava('Prints: pergunta do suporte e proteção em todas as telas (menos o dono)',
