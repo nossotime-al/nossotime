@@ -2,6 +2,7 @@
 // Pessoas e cartões inventados; não toca no banco nem na internet. Rodar: node scripts/testar-agente.mjs (as travas também rodam).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { acoes, ajustarFicha, entender, naoEntendi, sobreQuem, voltaAoAssunto } from './agente-carregar.mjs'
+import { conferirCalma } from './testar-calma.mjs'
 
 const D = 864e5, H = 3600e3
 /** sábado, 26/12/2026, 10h em Maceió */
@@ -138,14 +139,16 @@ const AVISOS = [
 ]
 /** A conversa como na tela (conversar, em src/telas/ComandoVoz.tsx): com o formulário aberto, a fala mexe nele. Devolve, a cada fala, o que o Timi disse e o formulário. */
 export function conversa(falas, mais = {}) {
-  let ficha = null, deixada, pendente, anterior, ultimos = [], perdido = 0; const c0 = { ...base, ...mais }
+  let ficha = null, deixada, pendente, anterior, ultimaFala, ultimos = [], perdido = 0; const c0 = { ...base, ...mais }
   const age = { eu, vida, veTudo: c0.cria, adm: false, possiveis, nomeTipo: 'Comando', arquivos: [], ir() {}, criar: async () => '' }
   return falas.map((f) => {
     const aberta = ficha, sai = (texto, j) => ({ fala: f, texto, j, nome: ficha?.nome, titulo: ficha?.titulo, v: ficha && Object.fromEntries(ficha.campos.map((c) => [c.k, c.valor])) }); ficha = null
     if (!aberta && !pendente && voltaAoAssunto(f) && deixada) { ficha = deixada; deixada = undefined; return sai('Certo, vamos terminar isso. Confira:') }
     const m = aberta && ajustarFicha(f, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), AGORA, { titulo: aberta.titulo }), poe = (x) => { ficha = { ...aberta, campos: aberta.campos.map((c) => ({ ...c, valor: x.v[c.k] ?? c.valor })) } }
     if (m) { poe(m); return sai(m.pergunta ?? (m.mudou ? `Mudei ${m.mudou}. Confira:` : 'É esse mesmo. Confira:')) }
-    const c = { ...c0, pendente, anterior, ultimos, comFicha: Boolean(aberta), daFicha: aberta?.acao }, r = entender(f, c) ?? entender(f, { ...c, sozinho: true }) ?? (aberta ? null : sobreQuem(f, c) ?? naoEntendi(c, false, perdido, f))
+    const c = { ...c0, pendente, anterior, ultimos, ultimaFala, comFicha: Boolean(aberta), daFicha: aberta?.acao }, r = entender(f, c) ?? entender(f, { ...c, sozinho: true }) ?? (aberta ? null : sobreQuem(f, c) ?? naoEntendi(c, false, perdido, f))
+    if (r?.j.formato === 'resposta') ultimaFala = r.j.resposta
+    if (r?.calma && aberta) { ficha = aberta; return sai(`${r.j.resposta} O formulário continua aqui.`) }
     if (!r) { const x = ajustarFicha(f, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), AGORA, { resto: true }); if (x) { poe(x); return sai(x.pergunta) } ficha = aberta; return sai('Não entendi essa parte. O formulário continua aqui') }
     perdido = /^(?:Não entendi\. |Ainda não entendi)/.test(r.j.resposta ?? '') ? perdido + 1 : 0
     deixada = aberta || undefined; pendente = r.pendente; if (pendente) anterior = pendente; else if (r.j.formato !== 'resposta') anterior = undefined
@@ -173,7 +176,8 @@ export const conferir = () => parado(() => {
   for (const [f, q] of AVISOS) { const c = { ...base, aviso: q.aviso }, r = entender(f, c) ?? entender(f, { ...c, sozinho: true }), e = errado(r, q.sai); if (e) falhas.push([`resposta ao aviso: ${f}`, e]) }
   { const f = 'a parada do gabinete dia 27/01 às 15h', c = { ...base, sozinho: true }, n = [0, 1, 2].map((k) => naoEntendi(base, false, k, f)), r = entender('reunião', { ...c, pendente: n[1].pendente }), l = entender('é um lembrete', { ...c, pendente: n[1].pendente })
     if (new Set(n.map((x) => x.j.resposta)).size < 3 || !r || r.j.formato === 'resposta' && !r.pendente) falhas.push(['não repetir a mesma resposta', r]); if (l?.j.formato !== 'lembrete') falhas.push(['escolheu lembrete', l]) }
-  return { total: Object.values(gravadas).reduce((n, l) => n + Object.keys(l).length, 0) + 2 + CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1, falhas }
+  const calma = conferirCalma({ base, entender, conversa }); falhas.push(...calma.falhas)
+  return { total: calma.total + Object.values(gravadas).reduce((n, l) => n + Object.keys(l).length, 0) + 2 + CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1, falhas }
 })
 if (process.argv[1]?.endsWith('testar-agente.mjs')) {
   const g = process.argv.indexOf('--gravar')

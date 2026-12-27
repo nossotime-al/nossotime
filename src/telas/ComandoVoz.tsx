@@ -21,6 +21,7 @@ import { assuntoDe, type Assunto } from '../lib/agente/dados'
 import { humorDoAviso } from '../lib/humor'
 import { novoId } from '../lib/meuPainel'
 import { marcarNotifLida, type Notificacao } from '../lib/notificacoes'
+import { semOfensa } from '../lib/agente/calma'
 import { ajustarFicha, sobreQuem, voltaAoAssunto, entender, naoEntendi, type Contexto, type Entendido, type Pendente, perguntaOQueSei } from '../lib/agente/regras'
 import { TEMAS } from '../lib/banco'
 import { fichaDaAcao, fichaDeCriar, podeFazer, esperaResposta, respostasDoAviso, textoDasConfiguracoes, type ComQuemAge, type Ficha } from '../lib/acoesTimi'
@@ -349,22 +350,24 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
       setFalas((l) => [...l.map((x) => (x === dela && ouvido?.transcricao ? { ...x, texto: disse } : x)), { de: 'timi', texto, montou: true }]); setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nVocê respondeu: ${texto}`.slice(-3500))
     }
     // "como está o pente-fino?" com uma pergunta ou um formulário do Timi na tela: é outra pergunta, e o formulário espera ("é sobre o comando" volta nele)
-    const semAnexo = !corpo.fotos.length && !corpo.documentos.length, q = timi!.gestao && semAnexo && !treino ? assuntoDe(disse) : null, sobreGestao = Boolean(q?.claro && q.pergunta)
+    const semAnexo = !corpo.fotos.length && !corpo.documentos.length, q = timi!.gestao && semAnexo && !treino ? assuntoDe(semOfensa(disse).resto) : null, sobreGestao = Boolean(q?.claro && q.pergunta)
     if (volta) { reabre(volta, 'Certo, vamos terminar isso. Confira:'); return }
     const muda = aberta && semAnexo && !sobreGestao ? ajustarFicha(disse, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), undefined, { titulo: aberta.titulo }) : null
     if (aberta && muda) { reabre({ ...aberta, aviso: /as pessoas/.test(muda.mudou) ? undefined : aberta.aviso, campos: aberta.campos.map((c) => ({ ...c, valor: muda.v[c.k] ?? c.valor })) }, muda.pergunta ?? (muda.mudou ? `Mudei ${muda.mudou}. Confira:` : 'É esse mesmo. Confira:')); return }
     // os avisos que ele acabou de contar esperam resposta: "aceito" é sobre eles
     const contou: Fala[] = []; for (const f of [...falas].reverse()) { if (f.de !== 'timi' || !f.aviso) break; contou.push(f) }
     let perdido = 0; for (const f of [...falas].reverse()) { if (f.de !== 'timi') continue; if (!/^(?:Não entendi\. |Ainda não entendi)/.test(f.texto)) break; perdido++ }
-    const com: Contexto = { aviso: contou.reverse().flatMap((f) => respostasDe(f.aviso!).map((r) => r.acao)), vida: v, possiveis, cria: timi!.cria, podeObra: nucleo, nomeTipo, cores: TEMAS, pode: (a, i) => podeFazer(a, i, age.eu, age.veTudo, age.adm), ultimos: [...falas].reverse().find((f) => f.de === 'timi' && f.itens?.length)?.itens ?? [], pendente, anterior: anterior.current, comFicha: tinhaFicha, daFicha: aberta ? aberta.acao : undefined }
+    const com: Contexto = { aviso: contou.reverse().flatMap((f) => respostasDe(f.aviso!).map((r) => r.acao)), vida: v, possiveis, cria: timi!.cria, podeObra: nucleo, nomeTipo, cores: TEMAS, pode: (a, i) => podeFazer(a, i, age.eu, age.veTudo, age.adm), ultimos: [...falas].reverse().find((f) => f.de === 'timi' && f.itens?.length)?.itens ?? [], pendente, anterior: anterior.current, comFicha: tinhaFicha, daFicha: aberta ? aberta.acao : undefined, ultimaFala: [...falas].reverse().find((f) => f.de === 'timi')?.texto }
     const comArquivo = corpo.fotos.length + corpo.documentos.length > 0
     if (sobreGestao) com.pendente = undefined
     let entendeu: Entendido | null = comArquivo ? null : entender(disse, com)
+    // xingamento, "hum", "kkk": é conversa, não vira pedido, e o formulário que estava aberto continua ali (dono 27/12 10h40)
+    if (aberta && entendeu?.calma && entendeu.j.formato === 'resposta') { reabre(aberta, `${entendeu.j.resposta} O formulário continua aqui.`); return }
     // dono 27/12 2h10: chefes e gabinetes perguntam aqui dos dados públicos, das metas e do pente-fino, lidos agora. Pedido de fazer algo vem antes,
     // e cartão com aquele nome também: aí o dado público vem logo depois
     const antes = gestao.current; gestao.current = undefined
     const doApp = entendeu && (entendeu.j.formato !== 'resposta' || entendeu.pendente) && !(entendeu.j.formato === 'resposta' && /\?\s*$/.test(disse))
-    const g = timi!.gestao && !comArquivo && (!aberta || sobreGestao) && !treino && !doApp ? await responderGestao(disse, timi!.gestao, v.itens, antes) : null
+    const g = timi!.gestao && !comArquivo && (!aberta || sobreGestao) && !treino && !doApp && !entendeu?.calma ? await responderGestao(semOfensa(disse).resto || disse, timi!.gestao, v.itens, antes) : null
     if (g) {
       const cartao = entendeu?.j.formato === 'resposta' && entendeu.j.itens.length && g.assunto === 'dados' ? entendeu.j : null
       gestao.current = g.assunto; setPendente(undefined); setArquivos([]); if (aberta) deixada.current = aberta
