@@ -135,7 +135,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const descer = (onde: string) => document.querySelector('.detalhe ' + onde)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   // B2-25: comando com responsável: só o responsável e quem criou fecham; os outros concluem a parte
   const comResp = (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i)
-  const principal = pode && !soChefe && !faltamEtapas && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
+  const principal = pode && !soChefe && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador) && !faltamEtapas
   // na tela grande, quando nada pede a vez, o botão do alto é o de fechar
   const fechaAqui = !orbita && aberto && principal && !agora
   // dono 27/12: meta e projeto do Plano não se fecham pelo Timi (é gestão, na tela grande): o balão não oferece fechar

@@ -43,7 +43,7 @@ export function direitos(i: Item, eu: Membro, veTudo: boolean, adm: boolean) {
   const soVe = soAcompanha(i, eu.id), souPart = Boolean(i.participantes?.[eu.id]) && !soVe, souCriador = i.criador === eu.id, aberto = !fechado(i)
   const pode = souPart || souCriador || veTudo || adm, podeGerir = souCriador || (veTudo && !eu.visita) || adm, fora = Boolean(i.org && i.org !== ORG)
   const soChefe = i.formato !== 'simples' && !encerraProjeto(i, eu, veTudo || adm), comResp = (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i)
-  const fecha = aberto && pode && !soChefe && (podeGerir || !etapasQueFaltam(i)) && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
+  const fecha = aberto && pode && !soChefe && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador) && (podeGerir || !etapasQueFaltam(i))
   return { soVe, souPart, souCriador, aberto, pode, podeGerir, fora, fecha,
     parte: aberto && pode && i.formato === 'simples' && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu,
     encerra: aberto && !soChefe && (podeGerir || (pode && (souPart || souCriador))) && (!i.plano || apagaProjeto(i, eu.id)) }
