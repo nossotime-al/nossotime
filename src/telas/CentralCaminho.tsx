@@ -131,11 +131,11 @@ function Caixa({ id, titulo, e, barra, diz, tocar, destaque, etiqueta, on, child
 const linhaDoProjeto = (x: ProjetoG) => { const s = situacaoProjeto(x), d = diasSemNovidade(x); return `${s.e !== 'bom' && d > 7 ? `Parado há ${d} dias` : s.t} · ${temQuemCuide(x.i) ? x.i.responsavel_nome || 'com a equipe' : 'escolha os responsáveis'}` }
 
 /** O caminho de uma meta: projetos, grupos, a meta e o número grande, com a régua do tempo embaixo (dono 23/12 23h44, "Central viva"). */
-export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular }: {
+export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular, concluir, fases = 0, verFases }: {
   eu: Membro; /** a meta aberta */ o: Objetivo; m: LeituraMeta; projs: ProjetoG[]; /** números que pioraram, da área de quem vê */ rs: Resultado[]; extras: ExtrasPlano; area: string | null
   membros: Membro[]; ir: (h: string) => void
   abrirProjeto: (id: string) => void; abrirObjetivo: () => void; irLista: () => void; /** acrescenta projetos e reuniões */ montar: () => void; /** mudar o número ou o prazo */ mudar: () => void
-  /** a frase do alto acompanha a simulação */ aoSimular: (t: string | null) => void
+  /** a frase do alto acompanha a simulação */ aoSimular: (t: string | null) => void; /** a meta já pode ser concluída (só o chefe) */ concluir?: () => void; /** quantas fases já passaram */ fases?: number; verFases?: () => void
 }) {
   const unidades = useUnidades(area)
   const [fazendo, setFazendo] = useState<ProjetoG[] | null>(null)
@@ -155,9 +155,11 @@ export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir,
       itens={[...(sem ? [] : [{ k: o.p.id, nome: m.de === 'projetos' || m.de === 'obra' ? 'Feito até hoje' : `${m.curto}, hoje`, valor: m.hoje, detalhe: `${m.alvo}, ${m.quando}`, tom: tomDoEstado(m.e), seta: '' as const, acao: m.de === 'obra' ? 'Mudar a obra' : 'Mudar a meta', lido: caminho({ o, m }) }]), ...o.ps.map((x) => itemDoProjeto(x, false)).sort(piorPrimeiro)]}
       extra={(i) => { const x = o.ps.find((y) => y.i.id === i.k); return x ? <button type="button" className="ini-bt" onClick={() => { setAviso(''); setFazendo([x]) }}>{temQuemCuide(x.i) ? 'Cobrar' : 'Escolher o responsável'}</button> : null }}>
       {aviso && <span role="status">{aviso}</span>}
+      {concluir && <button type="button" onClick={concluir}>Concluir a meta</button>}
       {ds.length > 0 && <button type="button" onClick={() => { setAviso(''); setFazendo(ds.map((d) => d.x)) }}>Fazer andar agora</button>}
       <button type="button" onClick={montar}>{o.ps.length ? 'Mais projetos e reuniões' : 'O que vamos fazer?'}</button>
       {!sem && <button type="button" onClick={abrirObjetivo}>Sobre a meta</button>}
+      {fases > 0 && <button type="button" onClick={verFases}>Ver a fase {fases}</button>}
       <button type="button" onClick={verTudo}>Ver o caminho e simular</button>
     </CenaDaCentral>
     {painel && <PorCima><div className="cl-veu gs" onClick={(e) => { if (e.target === e.currentTarget) setLado(null) }}>{painel}</div></PorCima>}
@@ -167,9 +169,9 @@ export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir,
     <div className="cc gv-dentro">
       {volta}
       {noLado ? <div className="cc-junto"><div className="cc-esq">
-        <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} ir={ir} abrirLigacao={setLigacao} abrirProjeto={(id) => setLado(id === lado ? null : id)} lado={noLado?.i.id} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} />
+        <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} ir={ir} abrirLigacao={setLigacao} abrirProjeto={(id) => setLado(id === lado ? null : id)} lado={noLado?.i.id} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} concluir={concluir} fases={fases} verFases={verFases} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} />
       </div>{painel}</div> :
-      <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} ir={ir} abrirLigacao={setLigacao} abrirProjeto={(id) => setLado(id === lado ? null : id)} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} />}
+      <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} ir={ir} abrirLigacao={setLigacao} abrirProjeto={(id) => setLado(id === lado ? null : id)} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} concluir={concluir} fases={fases} verFases={verFases} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} />}
       {janelas}
     </div>
   )
@@ -194,7 +196,7 @@ function TemLigacao({ p, r, ir, fechar }: { p: Plano; r: Resultado; ir: (h: stri
 /* ------------------------------------------------------------------ do projeto até o número grande */
 /** Grossura da fita: a do que mais atrasa é a mais grossa, e se vê de longe onde a meta trava. */
 const grossura = (e: Estado, atraso: number) => (e === 'bom' ? 5 : e === 'reg' ? 7 : Math.min(16, 9 + atraso / 12))
-function PeloObjetivo({ lado, o, m, rs, unidades, extras, ir, abrirLigacao, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular, agir, aviso }: { o: Objetivo; m: LeituraMeta; rs: Resultado[]; unidades: Unidade[]; extras: ExtrasPlano; ir: (h: string) => void; /** pista: a pessoa diz se tem ligação */ abrirLigacao: (l: { p: Plano; r: Resultado }) => void; abrirProjeto: (id: string) => void; abrirObjetivo: () => void; irLista: () => void; montar: () => void; mudar: () => void; aoSimular: (t: string | null) => void; agir: (ps: ProjetoG[]) => void; aviso: string; /** o projeto aberto ao lado: o caminho fica só com os projetos e a meta */ lado?: string }) {
+function PeloObjetivo({ lado, o, m, rs, unidades, extras, ir, abrirLigacao, abrirProjeto, abrirObjetivo, irLista, montar, mudar, aoSimular, concluir, fases, verFases, agir, aviso }: { o: Objetivo; concluir?: () => void; fases: number; verFases?: () => void; m: LeituraMeta; rs: Resultado[]; unidades: Unidade[]; extras: ExtrasPlano; ir: (h: string) => void; /** pista: a pessoa diz se tem ligação */ abrirLigacao: (l: { p: Plano; r: Resultado }) => void; abrirProjeto: (id: string) => void; abrirObjetivo: () => void; irLista: () => void; montar: () => void; mudar: () => void; aoSimular: (t: string | null) => void; agir: (ps: ProjetoG[]) => void; aviso: string; /** o projeto aberto ao lado: o caminho fica só com os projetos e a meta */ lado?: string }) {
   const sem = o.p.id === SEM_OBJETIVO, l = lerObjetivo(o.ps)
   const [simula, setSimula] = useState(false)
   const ds = decisoesDeHoje(o.ps).slice(0, 2), ids = ds.map((d) => d.x.i.id)
@@ -239,15 +241,16 @@ function PeloObjetivo({ lado, o, m, rs, unidades, extras, ir, abrirLigacao, abri
   if (!sem && !lado) linhas.push({ de: 'obj', para: 'num', e: eMeta, g: grossura(eMeta, m.chega ? (m.chega - m.prazo) / 864e5 : 0) + 2 })
   const fazer = (d: (typeof ds)[number]) => (semGente(d.x) ? `escolher quem cuida de ${d.x.i.titulo}` : d.acao === 'simular' ? `rever o prazo de ${d.x.i.titulo}` : `cobrar ${d.x.i.titulo}`)
   const frase = ds.map(fazer).join(' e ')
-  const tit = simula ? sim.diz : aviso || (!o.ps.length ? 'Primeiro a meta. Agora, quem faz ela acontecer.' : !ds.length ? 'Nada a cobrar aqui hoje' : daParaSimular ? (sim.folga >= 0 && m.e !== 'bom' ? (ds.length === 1 ? 'Uma ação traz a meta de volta para o prazo' : 'Duas ações trazem a meta de volta para o prazo') : (ds.length === 1 ? 'Uma ação adianta a meta' : 'Duas ações adiantam a meta')) : 'O que mais segura hoje')
-  const diz = simula ? 'É uma simulação: vale se eles voltarem ao ritmo combinado. Nada muda antes de você confirmar.' : !o.ps.length ? 'Escolha os projetos, os responsáveis e os dias das reuniões.' : !ds.length ? 'Todos os projetos seguem no ritmo.' : `${frase.charAt(0).toUpperCase()}${frase.slice(1)}.`
+  const tit = simula ? sim.diz : aviso || (concluir ? 'Esta meta já pode ser concluída' : !o.ps.length ? 'Primeiro a meta. Agora, quem faz ela acontecer.' : !ds.length ? 'Nada a cobrar aqui hoje' : daParaSimular ? (sim.folga >= 0 && m.e !== 'bom' ? (ds.length === 1 ? 'Uma ação traz a meta de volta para o prazo' : 'Duas ações trazem a meta de volta para o prazo') : (ds.length === 1 ? 'Uma ação adianta a meta' : 'Duas ações adiantam a meta')) : 'O que mais segura hoje')
+  const diz = simula ? 'É uma simulação: vale se eles voltarem ao ritmo combinado. Nada muda antes de você confirmar.' : concluir ? 'Confira o resultado e as fotos. Ela vai para o histórico da gestão.' : !o.ps.length ? 'Escolha os projetos, os responsáveis e os dias das reuniões.' : !ds.length ? 'Todos os projetos seguem no ritmo.' : `${frase.charAt(0).toUpperCase()}${frase.slice(1)}.`
   return (
     <>
       <Mapa colunas={colunas} linhas={linhas} chave={o.p.id + ps.length + res.length} tipo={lado ? 'c2 cc-curto' : sem ? 'c2' : ps.length ? 'c4' : 'c3'} />
       {!sem && <Regua m={m} chega={simula ? sim.chega : m.chega} e={eMeta} />}
       <div className="gv-pe">
-        <div className="gv-sug" role={aviso || simula ? 'status' : undefined}><b>{tit}</b><small>{diz}</small></div>
+        <div className="gv-sug" role={aviso || simula ? 'status' : undefined}><b>{tit}</b><small>{diz}{fases > 0 && !simula && <> <button type="button" className="gs-link" onClick={verFases}>Esta é a fase {fases + 1}. Ver a fase {fases}</button></>}</small></div>
         {simula ? <><button type="button" className="gs-sec" onClick={() => ligar(false)}>Desfazer</button><button type="button" className="gs-prim" onClick={() => { agir(ds.map((d) => d.x)); ligar(false) }}>{ds.length === 1 ? 'Fazer agora' : 'Fazer as duas'}</button></>
+          : concluir ? <><button type="button" className="gs-sec" onClick={montar}><Icone n="mais" t={16} />Projeto</button><button type="button" className="gs-prim" onClick={concluir}><Icone n="ok" t={17} />Concluir a meta</button></>
           : !o.ps.length ? <button type="button" className="gs-prim" onClick={montar}>Montar a gestão</button>
           : <>{!sem && <button type="button" className="gs-sec" onClick={montar}><Icone n="mais" t={16} />Projeto</button>}{daParaSimular ? <button type="button" className="gs-prim" onClick={() => ligar(true)}>Ver o que muda</button> : ds.length > 0 && <button type="button" className="gs-prim" onClick={() => agir(ds.map((d) => d.x))}>{ds.length === 1 ? 'Fazer agora' : 'Fazer as duas'}</button>}</>}
       </div>

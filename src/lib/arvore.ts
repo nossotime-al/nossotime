@@ -44,8 +44,10 @@ export function montarArvore(planos: Plano[], projs: ProjetoG[]): Objetivo[] {
 }
 /** Monitoramentos e obras fora de qualquer objetivo valendo, num grupo à parte. Os encerrados há mais de 60 dias saem. null = não há nenhum. */
 export function semObjetivo(planos: Plano[], itens: Item[], agora = Date.now()): Plano | null {
-  const dentro = new Set(planos.filter((p) => p.estado === 'valendo').flatMap((p) => Object.values(p.programas ?? {}).flatMap((g) => Object.keys(g.itens ?? {}))))
-  const l = itens.filter((i) => monitorado(i) && !dentro.has(i.id) && (!fechado(i) || (i.status === 'resolvido' && (i.fechamento?.em ?? 0) > agora - 60 * DIA)))
+  const daMeta = (e: Plano['estado']) => new Set(planos.filter((p) => p.estado === e).flatMap((p) => Object.values(p.programas ?? {}).flatMap((g) => Object.keys(g.itens ?? {}))))
+  // projeto entregue de uma meta concluída já está no histórico dela; o que ficou aberto continua aqui (dono 27/12)
+  const dentro = daMeta('valendo'), doHistorico = new Set([...daMeta('concluida'), ...planos.flatMap((p) => Object.values(p.fases ?? {}).flatMap((f) => Object.keys(f.projetos ?? {})))])
+  const l = itens.filter((i) => monitorado(i) && !dentro.has(i.id) && !(doHistorico.has(i.id) && fechado(i)) && (!fechado(i) || (i.status === 'resolvido' && (i.fechamento?.em ?? 0) > agora - 60 * DIA)))
   if (!l.length) return null
   const programas: NonNullable<Plano['programas']> = {}
   const por = (k: string, nome: string, ordem: number, ls: Item[]) => { if (ls.length) programas[k] = { nome, ordem, itens: Object.fromEntries(ls.map((i) => [i.id, true as const])) } }

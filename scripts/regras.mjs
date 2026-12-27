@@ -79,6 +79,8 @@ const outroPar = "$par.replace(auth.uid + '_', '').replace('_' + auth.uid, '')"
 const chefeTopoAlvo = (uid) => `(${alvoM(uid)}.child('tipo').val() === 'prefeito' || ${alvoM(uid)}.child('tipo').val() === 'vice_prefeito' || (${alvoM(uid)}.child('prefeito').val() === true && ${alvoM(uid)}.child('tipo').val() === 'secretario') || (${temGabOrg} && ${gabM(uid)}.child('ativo').val() === true && (${gabM(uid)}.child('tipo').val() === 'prefeito' || ${gabM(uid)}.child('tipo').val() === 'vice_prefeito')))`
 const chefeTopoEu = `((${logado} && ${temGabOrg} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito')) || (${logado} && (${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || (${eu}.child('prefeito').val() === true && ${tipoEu} === 'secretario'))))`
 const fazAta = `(${ativo} && ${B}.child('reunioes').child($id).child('ata_de').child('id').val() === auth.uid && ${B}.child('reunioes').child($id).child('status').val() !== 'encerrada')`
+// dono 27/12: quem conclui uma meta: o Secretário na pasta dele, o Prefeito/Governador e os Vices
+const chefeConclui = `(${secretario} || ${chefeTopoEu})`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
@@ -238,9 +240,26 @@ const nossoTime = {
         planos: {
           '.read': ou(nucleo, veTudo, doGabinete, gabInst),
           $pid: {
-            '.write': ou(nucleo, doGabinete, gabInst),
+            // dono 27/12: só o chefe conclui a meta, muda como ela terminou ou reabre
+            '.write': e(ou(nucleo, doGabinete, gabInst), ou(`data.child('estado').val() !== 'concluida'`, chefeConclui), ou(`newData.child('estado').val() !== 'concluida'`, `newData.child('conclusao').child('res').isString()`), ou(`!data.child('fases').exists()`, `newData.child('fases').exists()`, chefeConclui)),
             '.validate': e(`newData.child('objetivo').isString()`, `newData.child('objetivo').val().length >= 8`, `newData.child('objetivo').val().length <= 300`, `newData.child('prazo').isNumber()`),
-            estado: { '.validate': `newData.val() === 'montando' || newData.val() === 'proposta' || newData.val() === 'valendo' || newData.val() === 'erro' || newData.val() === 'arquivado'` },
+            estado: { '.validate': `newData.val() === 'montando' || newData.val() === 'proposta' || newData.val() === 'valendo' || newData.val() === 'erro' || newData.val() === 'arquivado' || (newData.val() === 'concluida' && ${chefeConclui} && newData.parent().child('conclusao').child('res').isString())` },
+            conclusao: {
+              '.validate': e(chefeConclui, `newData.hasChildren(['res', 'quando', 'em', 'por', 'texto'])`),
+              res: { '.validate': `newData.val() === 'cumprida' || newData.val() === 'parte' || newData.val() === 'nao'` },
+              quando: { '.validate': 'newData.isNumber()' }, em: { '.validate': 'newData.isNumber()' },
+              texto: { '.validate': 'newData.isString() && newData.val().length <= 1500' },
+            },
+            // a fase que passou, quando o chefe continua a meta (dono 27/12 13h18)
+            fases: { $f: { '.validate': e(chefeConclui, `newData.hasChildren(['n', 'res', 'quando', 'em', 'por', 'texto'])`, `newData.child('quando').isNumber()`, `newData.child('texto').val().length <= 1500`) } },
+          },
+        },
+        // dono 27/12: o período de cada chefe na pasta, para o histórico do ciclo dele. Só o Time ADM grava.
+        ciclos: {
+          '.read': ou(nucleo, veTudo, doGabinete, gabInst),
+          $id: {
+            '.write': dono,
+            '.validate': e(`newData.hasChildren(['nome', 'inicio'])`, `newData.child('nome').isString()`, `newData.child('nome').val().length <= 120`, `newData.child('inicio').isNumber()`, `(!newData.child('fim').exists() || (newData.child('fim').isNumber() && newData.child('fim').val() >= newData.child('inicio').val()))`),
           },
         },
         // Central da gestão (dono 22/12, Sala de Situação): resposta de cada risco, promessas da gestão e o índice de cada dia.

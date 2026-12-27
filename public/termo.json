@@ -1,5 +1,5 @@
 {
-  "versao": "1.0",
+  "versao": "1.1",
   "data": "2026-12-27",
   "empresa": {
     "nome": "Nosso Time",
@@ -55,7 +55,7 @@
         "- Reuniões com pauta, convidados, ata escrita, falada ou feita a partir da gravação da reunião, e videoconferência própria.",
         "- Chat entre duas pessoas, com texto, foto, PDF, áudio e chamada de voz e vídeo.",
         "- Timi, o assistente na tela: responde dúvidas e monta comandos, reuniões e lembretes a partir do que você escreve ou fala. Você confere antes de enviar.",
-        "- Painel, Central da gestão, metas, projetos, relatórios, Sala de Comando e avisos para todos.",
+        "- Painel, Central da gestão, metas com conclusão, fases e histórico por ano, projetos, relatórios, Sala de Comando e avisos para todos.",
         "- Dados públicos da sua cidade ou do seu estado, com alertas de recursos e de saúde, e o pente-fino de contratos e gastos.",
         "- Suporte: conversa e chamada com a equipe do Nosso Time.",
         "**Time em Campo e Time Resolve**",
@@ -146,7 +146,7 @@
       "blocos": [
         "- **Cadastro**: nome, e-mail, cargo, secretaria, setor, @ e data de entrada. Opcionais: foto do perfil e número de WhatsApp.",
         "- **Segurança**: a senha fica só no serviço de login do Google. Da senha de 6 dígitos e dos códigos de entrada o sistema guarda só um resumo que não volta a ser senha. Os códigos valem 5 minutos.",
-        "- **Trabalho**: comandos, tarefas, chamados, monitoramentos, obras, comentários, ciência, cobranças, histórico, reuniões, atas, agenda, férias e lembretes, com o nome de quem fez e a hora.",
+        "- **Trabalho**: comandos, tarefas, chamados, monitoramentos, obras, comentários, ciência, cobranças, histórico, reuniões, atas, agenda, férias e lembretes, com o nome de quem fez e a hora. Das metas concluídas ficam o resultado, o texto e as fotos escolhidas. Do Governador, do Prefeito e do Secretário fica o período no cargo, com início e fim, para separar o histórico de cada gestão.",
         "- **Arquivos**: fotos e PDFs que você anexa (até 15 MB), áudios e anexos do chat.",
         "- **Localização**: o ponto do mapa ao concluir a etapa de uma obra (Nosso Time); a chegada à unidade e o ponto de cada foto da vistoria ou do chamado (Time em Campo). A foto leva desenhados a data, a hora, o endereço e a localização.",
         "- **Vistorias**: fotos com os rostos borrados no aparelho, falas transcritas, notas, nome do vistoriador e, se houver, nome e assinatura do responsável pela unidade. Na notificação sanitária, o CNPJ e os dados do estabelecimento.",
