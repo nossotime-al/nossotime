@@ -50,6 +50,8 @@ jobs:
       - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-fotos.mjs"
       # trava (dono 27/12): o aceite do termo de uso é de cada um, uma vez por versão, e ninguém aceita pelo outro
       - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-termo.mjs"
+      # trava (dono 27/12): dado recebido de outro sistema, cada secretaria lê só o que foi marcado para ela
+      - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-recebidos.mjs"
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
       - run: node publicar-regras.js

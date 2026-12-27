@@ -90,6 +90,7 @@ import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
 import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from './lib/dados'
 import { MinhasCobrancas } from './telas/MinhasCobrancas'
+import { paginasRecebidas, useRecebidos } from './telas/DadosRecebidos'
 import { DadosTela, areaDaPasta, areaDoOrgao, fontesDados } from './telas/DadosTela'
 import { PenteFino } from './telas/PenteFino'
 import { BotaoVideo } from './telas/BotaoVideo'
@@ -354,7 +355,9 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // barra)... sempre com botão de voltar e sair, isso tem que abrir a tela toda, vale pra todas as páginas".
   // Aqui some a barra do topo, o menu lateral e a contagem; só fica o dado, com Voltar e Sair. No celular as páginas 4+ não existem.
   const noCelularAgora = useDispositivo() === 'celular'
-  const fontesDaqui = veDados ? fontesDados(areaDados) : []
+  // dono 27/12: dado que outro sistema manda (Time ADM > Conexões), na página escolhida ou numa página só dele, no fim da lista
+  const recebidos = useRecebidos(veDados, areaDados == null)
+  const fontesDaqui = veDados ? [...fontesDados(areaDados), ...paginasRecebidas(recebidos)] : []
   // dono 22/12: a Central abre direto na tela toda, como os dados e o pente-fino, só com o botão de Voltar
   const veCentral = Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo)
   const centralNaTelaToda = veCentral && rota === 'painel' && arg === 'central' && !noCelularAgora
@@ -405,7 +408,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => { if (rota !== 'video') antesDasSalas.current = hash || '#painel' }, [rota, hash])
   const sairDoDado = () => { vaiSair(); ir('#painel') }
   const quemUsa = { eu, membros: membrosAtivos, secretarias: secs }
-  const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDaqui, pagina: (f, avisos) => <DadosTela quem={quemUsa} avisos={avisos} voltar={voltarDoDado} sair={sairDoDado} fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} /> } : undefined
+  const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDaqui, pagina: (f, avisos) => <DadosTela recebidos={recebidos} quem={quemUsa} avisos={avisos} voltar={voltarDoDado} sair={sairDoDado} fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} /> } : undefined
   const barrasDaCena = { sino: <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />, menu: () => setMenuAberto(true) }
   useEffect(() => { if (!menuAberto) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuAberto(false) }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [menuAberto])
   let tela
@@ -435,7 +438,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'plano' && (veTudo || gabinete)) { if (typeof location !== 'undefined') location.replace('#painel/central/plano'); tela = null }
   // o Pente-fino abre na tela toda, sem o menu e as barras do app (mais abaixo, antes do return do app)
   else if (rota === 'pentefino' && veDados) tela = null
-  else if (rota === 'dados' && veDados) tela = <DadosTela quem={quemUsa} voltar={voltarDoDado} sair={sairDoDado} fonte={arg} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} />
+  else if (rota === 'dados' && veDados) tela = <DadosTela recebidos={recebidos} quem={quemUsa} voltar={voltarDoDado} sair={sairDoDado} fonte={arg} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} />
   else if (rota === 'cobrancas' && veDados) tela = <MinhasCobrancas quem={{ ...quemUsa, areaDoOrgao }} area={areaDados} ir={ir} voltar={() => { vaiVoltar(); ir(antesDasCobrancas.current) }} sair={sairDoDado} />
   // cartão mãe Time em Campo (dono 07/12): tela cheia dos formulários das equipes
   else if (rota === 'campo' && (veTudo || veDados)) tela = <TimeEmCampoTela key={arg ?? ''} todas={(ehGabinetePrefeito(eu.tipo) || doGabinete || Boolean(modoPrefeitura)) && areaDoOrgao(nomeOrg) == null} form={arg} ir={ir} nomes={Object.fromEntries(secs.map((x) => [x.org, x.nome]))} />

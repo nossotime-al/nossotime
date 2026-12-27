@@ -27,6 +27,7 @@ import { Referente } from './Referente'
 import { Icone } from '../icones'
 import type { Indicador } from './DadosPublicos'
 import { BotaoRelatorioTela } from './Relatorio'
+import { QuadroRecebido, naPagina, paginasRecebidas, statusRecebido, type Recebido } from './DadosRecebidos'
 import { ASSUNTOS_SAUDE, RAIOX_IDS, RaioxSaude, statusRaiox, useRaiox } from './RaioxSaude'
 import { EmendasDasCidades, PainelBeneficios, PainelConvenios, PainelTransferencias, statusBeneficios, statusConvenios, statusTransferencias, type Beneficios, type Convenios, type Transferencias } from './RecursosFederais'
 import { useNumerosMeta } from '../lib/numerosMeta'
@@ -375,10 +376,11 @@ function useNo<T>(caminho: string) {
   return v
 }
 
-export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, podeMetas = null, quem }: { /** Modelo A (dono 23/12): quem usa, para a cobrança pronta */ quem: Omit<QuemUsa, 'areaDoOrgao'>; /** sem fonte: a lista de todos os dados */ fonte?: string; /** alertas da página, logo abaixo do topo */ avisos?: ReactNode; /** dono 22/12: volta para a tela de onde veio */ voltar: () => void; /** dono 22/12: sai direto para o painel */ sair: () => void; ir: (h: string) => void; area: string | null; nomeOrg: string; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null }) {
+export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, podeMetas = null, quem, recebidos = [] }: { /** dono 27/12: dados de outros sistemas, na página escolhida no Time ADM */ recebidos?: Recebido[]; /** Modelo A (dono 23/12): quem usa, para a cobrança pronta */ quem: Omit<QuemUsa, 'areaDoOrgao'>; /** sem fonte: a lista de todos os dados */ fonte?: string; /** alertas da página, logo abaixo do topo */ avisos?: ReactNode; /** dono 22/12: volta para a tela de onde veio */ voltar: () => void; /** dono 22/12: sai direto para o painel */ sair: () => void; ir: (h: string) => void; area: string | null; nomeOrg: string; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null }) {
   // dono 22/12: a lista (#dados) mostra só os quadros; escolheu um, ele abre sozinho na tela toda
   // dono 27/12: página que não é da pasta não abre (antes caía nos Dados do IBGE do lugar inteiro); fica a lista
-  const lista = !fonte || !FONTES.some((f) => f.id === fonte && !('breve' in f) && abrePara(f, area))
+  const novas = paginasRecebidas(recebidos), nova = novas.find((f) => f.id === fonte)
+  const lista = !nova && (!fonte || !FONTES.some((f) => f.id === fonte && !('breve' in f) && abrePara(f, area)))
   const base = `instituicoes_extensoes/${INST}/indicadores`
   const lugar = useNo<Lugar>(`${base}/lugar`)
   const alfa = useNo<Indicador>(`${base}/alfabetizacao`)
@@ -506,7 +508,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   // B2-19: o relatório leva o quadro aberto, do jeito que está na tela
   const quadroRef = useRef<HTMLDivElement>(null)
   const atual: string = fonte && !lista ? fonte : 'ibge'
-  const nomeFonte = FONTES.find((f) => f.id === atual)?.nome ?? ''
+  const nomeFonte = nova?.nome ?? FONTES.find((f) => f.id === atual)?.nome ?? ''
+  const recebidosAqui = lista ? [] : naPagina(recebidos, atual), folhaTodaRef = useRef<HTMLDivElement>(null), recebidosRef = useRef<HTMLDivElement>(null)
   const saude = atual === 'datasus' || atual === 'datasus2'
   // dono 23/12: vindo de "Precisa de você hoje", abre o cartão da Saúde e o número certos
   const vindo = useRef<string | null>(null)
@@ -526,6 +529,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   useEffect(() => { scrollTo(0, 0); if (temAberto && !document.fullscreenElement && dispositivoAgora() !== 'celular') entrarCheia() }, [temAberto])
   const minhas = area ? (em?.areas?.[area] ?? null) : null
   const statusDe = (id: string) => {
+    if (novas.some((f) => f.id === id)) return statusRecebido(naPagina(recebidos, id)[0])
     if (id === 'metas') return statusMetas(metas, indicadoresDeMeta(dadosMetas).filter((i) => daPasta(i, area)))
     if (id === 'ibge') return pf?.local?.populacao ? `${numBR(pf.local.populacao)} habitantes` : alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
     if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
@@ -670,8 +674,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   }
   // dono 23/12: o que abre no toque, a cobrança e a pergunta usam o mesmo nome de quadro da análise do time
   const quadroLido = saude && itemSaude ? 'datasus_' + itemSaude : atual
-  const fontesDaLista = quadrosDe(FONTES, area)
-  const inteligente = !lista && atual !== 'metas' && quem.eu
+  const fontesDaLista = [...quadrosDe(FONTES, area), ...(novas as unknown as Fonte[])]
+  const inteligente = !lista && !nova && atual !== 'metas' && quem.eu
   const fonteAtual = FONTES.find((f) => f.id === atual)
   const doTopo = { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, areaQuadro: (fonteAtual && 'areas' in fonteAtual ? fonteAtual.areas[0] : null) as string | null, area, quem: { ...quem, areaDoOrgao }, ir,
     destinos: { pagina: atual, indicadores: () => indicadoresDeMeta(dadosMetas).filter((i) => daPasta(i, area)) } }
@@ -702,7 +706,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       : precisa.map((i) => ({ k: 'p:' + i.quadro, nome: i.nome, valor: i.mostra, detalhe: i.forte, tom: i.tom === 'neutro' ? '' : i.tom, seta: i.seta ?? '', lido: leiturasLista[i.quadro]?.numeros?.find((x) => x.id === i.id), acao: 'Ver este número' }))
     : (escritos ?? []).map((n) => { const x = lidoDe(leitura, n); return { ...n, tom: tomDaTela(n, x), lido: x, acao: n.leva ? 'Abrir' : 'Entender e cobrar' } })
   // página sem número escrito (só texto ou ainda sem coleta) abre como sempre foi
-  const emCena = Boolean(vista) && (lista ? resumo === undefined || itensCena.length > 0 : !escritos || escritos.length > 0)
+  // página só de dado recebido (dono 27/12): abre direto no quadro, sem passar pela cena vazia
+  const emCena = Boolean(vista) && !nova && (lista ? resumo === undefined || itensCena.length > 0 : !escritos || escritos.length > 0)
   // dono 24/12 9h24: "já começa a montar a meta com aquele dado que eu escolhi": vai o número em destaque na cena; na página, o principal
   const emDestaque = useRef('')
   const metaDe = (k: string): PreMeta => {
@@ -769,14 +774,14 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
             Dono 22/12: a análise é um botão só, no topo (antes era uma faixa que repetia a mesma informação do botão).
             Transferências, Convênios e Benefícios põem a deles aqui pelo CabecaDado. */}
         <div className="dp-cab-analise" ref={setLugarAnalise}>
-          {!lista && <>{!(saude && itemSaude) && !['transferencias', 'convenios', 'beneficios'].includes(atual) && <BotoesAnalise key={atual} quadro={atual} nomeQuadro={nomeFonte} area={area} ir={ir} />}
+          {!lista && !nova && <>{!(saude && itemSaude) && !['transferencias', 'convenios', 'beneficios'].includes(atual) && <BotoesAnalise key={atual} quadro={atual} nomeQuadro={nomeFonte} area={area} ir={ir} />}
           {saude && itemSaude && <BotoesAnalise key={itemSaude} quadro={'datasus_' + itemSaude} nomeQuadro={nomeSaude} area={area} ir={ir} />}</>}
         </div>
         <div className="dp-cab-acoes">
           {!lista && <button className="dp-bt ld-b-hoje" onClick={() => ir('#dados')} title="Precisa de você hoje" aria-label="Precisa de você hoje"><Icone n="alerta" t={18} /><span>Precisa de você</span></button>}
           {inteligente && <BotaoPerguntar quadro={quadroLido} nomeQuadro={nomeSaude || nomeFonte} area={area} />}
-          {!lista && <><button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title={'Atualizar agora. ' + AJUDA['atualizar-dados']}><Icone n="atualizar" t={19} /></button>
-          <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${nomeFonte}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
+          {!lista && <>{!nova && <button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title={'Atualizar agora. ' + AJUDA['atualizar-dados']}><Icone n="atualizar" t={19} /></button>}
+          <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => (recebidosAqui.length ? folhaTodaRef.current : quadroRef.current)} titulo={`Dados públicos · ${nomeFonte}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
           {temCentral(quem.eu) && atual !== 'metas' && FONTES.some((f) => f.id === atual) && <LevarParaCentral meta={() => metaDe(emDestaque.current)} fonte={{ id: atual, nome: nomeFonte }} resumo={statusDe(atual)} origem={nomeFonte} ir={ir} />}</>}
           {podeCena && <BotaoLayoutDados layout={layout} />}
           <button className="dp-bt dp-sair" onClick={sair} title="Sair para o painel"><Icone n="fechar" t={18} /><span>Sair</span></button>
@@ -788,14 +793,14 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       {emCena && vista && <CenaDados vista={vista} itens={itensCena} chave={chaveCena} coberta={Boolean(folha || focado)} agir={agir} aoFocar={(k) => { emDestaque.current = k }}
         titulo={lista && resumo ? (todosEmCena ? 'Todos os dados, por assunto' : 'Precisa de você hoje') : undefined}
         extra={(i) => { const p = lista && temCentral(quem.eu) ? precisa.find((x) => 'p:' + x.quadro === i.k) : null; return lista ? p && <MetaDaLinha i={p} classe="ini-bt" ir={ir} /> : <>{temCentral(quem.eu) && atual !== 'metas' && lerNumero(i.valor) != null && <LevarParaCentral classe="ini-bt" meta={() => metaDe(i.k)} fonte={{ id: atual, nome: i.nome }} resumo={i.valor} origem={nomeFonte} ir={ir} />}{temCentral(quem.eu) && ((v) => v && <BotaoVigiar classe="ini-bt" v={v} />)(vigiaDe(i.k))}<button type="button" className="ini-bt" onClick={() => setFolha('1')}>Página inteira</button></> }}
-        pe={lista ? <nav className="cd-assuntos" aria-label="Dados por assunto">{assuntos.map((x) => <button key={x} type="button" onClick={() => setFolha(x)}>{x}<i>{quantos(x)}</i></button>)}<button type="button" onClick={() => setFolha('todos')}>Todos<i>{fontesDaLista.length}</i></button></nav> : !aberto && avisos ? <AlertasDaCena>{avisos}</AlertasDaCena> : undefined} />}
+        pe={lista ? <nav className="cd-assuntos" aria-label="Dados por assunto">{assuntos.map((x) => <button key={x} type="button" onClick={() => setFolha(x)}>{x}<i>{quantos(x)}</i></button>)}<button type="button" onClick={() => setFolha('todos')}>Todos<i>{fontesDaLista.length}</i></button></nav> : <>{recebidosAqui.length > 0 && !aberto && <nav className="cd-assuntos" aria-label="Dados recebidos de outros sistemas">{recebidosAqui.map((r) => <button key={r.id} type="button" onClick={() => { setFolha('1'); requestAnimationFrame(() => recebidosRef.current?.scrollIntoView({ block: 'start' })) }}>{r.traz}<i>{numBR(r.total)}</i></button>)}</nav>}{!aberto && avisos ? <AlertasDaCena>{avisos}</AlertasDaCena> : null}</>} />}
       {focado && emFoco && <div ref={entenderRef} tabIndex={-1} className="dp-folha guarda on entender" role="region" aria-label={`Entender e cobrar: ${emFoco.nome}`}>
         <header className="dp-folha-cab"><b>Entender e cobrar</b><span><button type="button" className="ini-bt" onClick={() => { setEntender(null); setFolha('1') }}><Icone n="documento" t={18} />Página inteira</button><button type="button" className="ini-bt" onClick={() => setEntender(null)}><Icone n="fechar" t={18} />Fechar</button></span></header>
         <EntenderNumero linha={{ nome: focado.nome, valor: focado.valor, detalhe: focado.detalhe, secao: focado.secao }} tom={emFoco.tom} frase={emFoco.lido?.frase || focado.detalhe} {...doTopo} outros={itensCena.filter((x) => x.k !== emFoco.k && !escritos?.find((y) => y.k === x.k)?.leva)} trocar={setEntender} />
       </div>}
       {lista && emCena && <div ref={folhaRef} tabIndex={-1} className={'dp-folha guarda escolhe' + (folha ? ' on' : '')} inert={!folha}>{cabFolha}
         <nav className="ed-assuntos" aria-label="Assuntos">{[...assuntos, 'todos'].map((x) => <button key={x} type="button" className={x === folha ? 'on' : ''} aria-pressed={x === folha} onClick={() => setFolha(x)}><b>{x === 'todos' ? 'Todos' : x}</b><i>{x === 'todos' ? fontesDaLista.length : quantos(x)}</i></button>)}</nav>{grade}</div>}
-      {!lista && <><div ref={folhaRef} tabIndex={emCena ? -1 : undefined} className={'dp-folha' + (emCena ? ' guarda' : '') + (folha ? ' on' : '')} inert={emCena && !folha}>{cabFolha}<div ref={quadroRef} className="dp-conteudo">
+      {!lista && <><div ref={folhaRef} tabIndex={emCena ? -1 : undefined} className={'dp-folha' + (emCena ? ' guarda' : '') + (folha ? ' on' : '')} inert={emCena && !folha}>{cabFolha}<div ref={folhaTodaRef}><div ref={quadroRef} className="dp-conteudo">
       {atual === 'metas' && <PainelMetas dados={dadosMetas} area={area} pode={podeMetas} governo={lugar?.tipo === 'estado'} abrir={(p) => ir('#dados/' + p)} />}
       {atual === 'ibge' && <>{!area && <PainelPerfil pf={pf} lugar={lugar} />}<PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
@@ -910,6 +915,9 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
+      </div>
+        {/* fora do quadro da página: os números que ela já tinha seguem iguais, na cena e na leitura */}
+        {recebidosAqui.length > 0 && !aberto && <div ref={recebidosRef} className="rcb-lista">{recebidosAqui.map((r) => <QuadroRecebido key={r.id} r={r} />)}</div>}
       </div></div>
         {inteligente && <LinhasQueAbrem raiz={quadroRef} {...doTopo} numero={numero} abriu={() => setNumero(null)} />}
       </>}

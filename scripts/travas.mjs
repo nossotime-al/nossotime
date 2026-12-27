@@ -2632,6 +2632,17 @@ await import('../src/chamada/trava.mjs')
   trava('Conexões: nenhum app lê nem grava chaves, impressões e segredos; o resto só o servidor grava',
     ['conexoes_chaves', 'conexoes_privado', 'conexoes_segredos'].every((k) => rg[k] && rg[k]['.read'] === false && rg[k]['.write'] === false)
     && ['conexoes', 'conexoes_registro', 'conexoes_eventos', 'conexoes_barradas'].every((k) => rg[k] && rg[k]['.write'] === false))
+  // dono 27/12: "escolher mais clientes na opção de receber API e dizer para onde vai aquela informação"
+  let destinos = true, listaDePaginas = true
+  try { execFileSync(process.execPath, [new URL('../functions/testar-conexoes-destinos.js', import.meta.url).pathname], { stdio: 'pipe' }) } catch { destinos = false }
+  try { execFileSync(process.execPath, [new URL('./paginas-dados.mjs', import.meta.url).pathname, '--conferir'], { stdio: 'pipe' }) } catch { listaDePaginas = false }
+  trava('Conexões: vários clientes, cada um na página dele, sem dado pessoal na tela, e a falha não apaga o último dado bom', destinos)
+  trava('Conexões: a lista de páginas do Time ADM é a mesma do app (página nova: rode node scripts/paginas-dados.mjs)', listaDePaginas)
+  const dr = ler('src/telas/DadosRecebidos.tsx'), dtl = ler('src/telas/DadosTela.tsx'), rcb = rg.instituicoes_extensoes.$inst.dados_recebidos
+  trava('Dado recebido: quadro próprio na página, fora dos números que ela já tinha, e cada secretaria lê só o dela',
+    /<\/div>\s*\{\/\*[^\n]*\*\/\}\s*\{recebidosAqui\.length > 0 && !aberto && <div ref=\{recebidosRef\} className="rcb-lista">/.test(dtl) && /enviado por \{r\.orgao\}/.test(dr) && /Recebido em \{quando\(r\.em\)\}/.test(dr)
+    && rcb['.write'] === false && /child\('tipo'\)\.val\(\) !== 'setor'/.test(rcb.$org['.read']) && /testar-regras-recebidos/.test(ler('.github/workflows/publicar-firebase.yml'))
+    && ['functions/conexoes-paginas.js', 'functions/paginas-dados.json'].every((f) => ler('.github/workflows/publicar-funcoes-senha.yml').includes(f)))
 }
 
 // 23/12 (dono escolheu o Modelo A, "Frase primeiro"): a leitura no alto de cada dado, a cobrança e a pergunta.
