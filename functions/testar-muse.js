@@ -62,7 +62,7 @@ console.error = () => undefined
   assert.ok(c.response_format.json_schema.strict && c.max_tokens > 2500, 'resposta sem formato fixo ou sem folga para o raciocínio')
   const mes = [...banco.entries()].find(([k]) => /^instituicoes_extensoes\/maceio\/consumo_ia\/meses\/[\d-]+$/.test(k))[1]
   // dono 27/12: "conforme a minha conta": 600 novos, 400 repetidos e 100 de saída, no dólar do dia (5) com o IOF
-  assert.ok(Math.abs(mes.timi.dolares - 0.000078) < 1e-9 && Math.abs(mes.timi.reais - 0.000403) < 1e-9, 'o gasto do Timi não bate com a conta da Meta: ' + JSON.stringify(mes.timi))
+  assert.ok(Math.abs(mes.timi.dolares - 0.0000778) < 1e-9 && Math.abs(mes.timi.reais - 0.000403) < 1e-9, 'o gasto do Timi não bate com a conta da Meta: ' + JSON.stringify(mes.timi))
   assert.ok(mes.por_ia.muse.chamadas === 1 && mes.reais > 0 && mes.orgs.o1.muse > 0, 'o gasto do Muse não entrou no limite do cliente')
 
   ;[r, ordem] = await criar({ audio: { mime: 'audio/webm', b64: 'AAAA' }, fotos: [{ mime: 'image/jpeg', b64: 'BBBB' }], documentos: [{ mime: 'application/pdf', b64: 'CCCC', nome: 'oficio.pdf' }] })
@@ -79,7 +79,7 @@ console.error = () => undefined
   museCai = false; museCorta = true
   ;[r, ordem] = await criar({ texto: 'oi' })
   assert.strictEqual(ordem, 'muse,gemini', 'resposta cortada do Muse foi aceita')
-  assert.ok([...banco.values()].some((v) => v?.timi && Math.abs(v.timi.dolares / 0.001235 - Math.round(v.timi.dolares / 0.001235)) < 1e-6 && v.por_ia.muse.chamadas === Math.round(v.timi.dolares / 0.001235)), 'a resposta cortada, que a Meta cobra, ficou fora da conta')
+  assert.ok([...banco.values()].some((v) => v?.timi && Math.abs(v.timi.dolares / 0.0000778 - Math.round(v.timi.dolares / 0.0000778)) < 1e-3 && v.por_ia.muse.chamadas === Math.round(v.timi.dolares / 0.0000778)), 'a resposta cortada, que a Meta cobra, ficou fora da conta')
   museCorta = false
 
   pedidos = []

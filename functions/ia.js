@@ -185,9 +185,9 @@ async function comLimite(inst, prompt, maxSaida, json = false, onde = {}) {
 }
 /** O gasto do Timi por dia, por pessoa e por órgão, para o quadro do Time ADM. */
 function somaTimi(t, reais, onde, agora = Date.now(), dolares = 0) {
-  const mais = (x) => ({ reais: Math.round(((x?.reais || 0) + reais) * 1e4) / 1e4, chamadas: (x?.chamadas || 0) + 1 })
+  const mais = (x) => ({ reais: Math.round(((x?.reais || 0) + reais) * 1e6) / 1e6, chamadas: (x?.chamadas || 0) + 1 })
   const dia = new Date(agora).toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' }).slice(8)
-  const n = { ...(t || {}), ...mais(t), dolares: Math.round(((t?.dolares || 0) + dolares) * 1e6) / 1e6, dias: { ...(t?.dias || {}), ['d' + dia]: mais(t?.dias?.['d' + dia]) } }
+  const n = { ...(t || {}), ...mais(t), dolares: Math.round(((t?.dolares || 0) + dolares) * 1e8) / 1e8, dias: { ...(t?.dias || {}), ['d' + dia]: mais(t?.dias?.['d' + dia]) } }
   if (idOk(onde.uid)) n.pessoas = { ...(t?.pessoas || {}), [onde.uid]: { ...mais(t?.pessoas?.[onde.uid]), ...(idOk(onde.org) ? { org: onde.org } : {}) } }
   if (idOk(onde.org)) n.orgs = { ...(t?.orgs || {}), [onde.org]: mais(t?.orgs?.[onde.org]) }
   return n
