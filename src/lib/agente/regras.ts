@@ -3,7 +3,7 @@ import type { AcaoTimi, ComandoMontado, RespostaTimi } from '../dados'
 import { seloFerias } from '../ferias'
 import { atrasado, dia, doCampo, falta, fechado, nomesResponsaveis, paraCampo, quando, type Item, type Reuniao } from '../modelo'
 import { minhasReunioes, papelNo, quemMandouNome, type VidaTimi } from '../timi'
-import { CALMAS, QUEIXAS, SOCORRO, SOLTAS, calmo, contraGente, ehQueixa, pedeSocorro, falaDele, semOfensa, semSentido, temOfensa } from './calma'
+import { CALMAS, QUEIXAS, SOCORRO, SOLTAS, calmo, contraGente, ehQueixa, pedeSocorro, xingaColega, falaDele, semOfensa, semSentido, temOfensa } from './calma'
 import { ensinar, explicar } from './explica'
 import { DEPOIS, PRIMEIRO, outroJeito, semAbreviar } from './jeitos'
 import { arruma, base, diaDe, lerData, lerPessoas, lerUrgencia, maiuscula, palavras, peloAssunto, semTrechos, type Gente, type Pessoas, type Trecho } from './ler'
@@ -21,7 +21,7 @@ export type Contexto = {
   /** cartões de que se falou por último ("cobra esse") */ ultimos: string[]; pendente?: Pendente; /** a última pergunta que ficou no ar, mesmo se depois se falou de outra coisa */ anterior?: Pendente; /** o que cabe nos avisos que ele acabou de contar: "aceito" responde o convite que está logo acima */ aviso?: AcaoTimi[]; /** a frase é resposta a uma pergunta do Timi: o que não for data nem lugar é nome */ respondendo?: boolean; /** há um formulário esperando o toque */ comFicha?: boolean; /** a ação do formulário aberto */ daFicha?: AcaoTimi; agora?: number; /** o que o Timi disse por último, para não repetir */ ultimaFala?: string
   /** a IA da Meta está desligada: em vez de passar adiante, abre o formulário com o que entendeu e pede o que falta */ sozinho?: boolean
 }
-export type Entendido = { j: ComandoMontado | RespostaTimi | AcaoTimi; pendente?: Pendente; /** frase do Timi antes do formulário */ antes?: string; /** foi xingamento ou coisa sem sentido: só conversa, e o formulário aberto continua */ calma?: boolean }
+export type Entendido = { j: ComandoMontado | RespostaTimi | AcaoTimi; pendente?: Pendente; /** frase do Timi antes do formulário */ antes?: string; /** foi xingamento ou coisa sem sentido: só conversa, e o formulário aberto continua */ calma?: boolean; /** xingou este colega: a tela registra (src/lib/respeito.ts) */ contra?: Gente }
 
 const diz = (resposta: string, itens: string[] = [], abrir = '', pendente?: Pendente): Entendido => ({ j: { formato: 'resposta', transcricao: '', resposta, itens: itens.slice(0, 20), abrir }, pendente })
 const acao = (a: string, mais: Partial<AcaoTimi> = {}): AcaoTimi => ({ formato: 'acao', transcricao: '', resposta: 'Confira antes de confirmar:', acao: a, itens: [], pessoas: [], titulo: '', descricao: '', prazo: 0, nivel: 'normal', local: '', valor: '', ...mais })
@@ -39,6 +39,11 @@ const VERBO_FORTE = 'cobr(?:a|e|ar)|marc(?:a|ar)|marque|agend(?:a|ar|e)|mand(?:a
 const VOLTA = /^(?:(?:nao|mas|timi)[, ]+)*(?:(?:eu )?(?:estava|tava|estou|to|tou) (?:falando|respondendo|me referindo)|(?:eu )?(?:falei|falava|respondi|respondia)|(?:e|eh|era|foi) (?:sobre|a resposta|referente|da|do)|sobre|referente)\b.{0,24}\b(?:reuniao|encontro|comando|tarefa|monitoramento|obra|lembrete|mensagem|pergunta|pedido|isso|resposta)\b[^?]{0,20}$/
 /** "para a Ana", "até sexta", "da escola", "é uma obra": completa a palavra que veio antes. */
 const completa = (t: string, c: Contexto) => /^(?:e |eh |foi )?(?:d[aeo]s?|n[ao]s?|para|pra|pro|ao|com|ate) |\b(?:comando|tarefa|reuniao|obra|lembrete|monitoramento)\b/.test(base(t).trim()) || lerData(t, c.agora ?? Date.now()).temDia || lerPessoas(t, gente(c)).achadas.length > 0
+/** Quem levou o xingamento. "Ele é um idiota" vale quando há uma pessoa na frase. */
+function colegaXingado(t: string, l: Gente[], eu: string): Gente | undefined {
+  const a = lerPessoas(t, l).achadas.filter((x) => x.m.id !== eu), nome = (m: Gente, w: string) => base(m.nome).split(' ').includes(w)
+  return a.length && xingaColega(t, (w) => a.some((x) => nome(x.m, w))) ? (a.find((x) => xingaColega(t, (w) => nome(x.m, w))) ?? a[0]).m : undefined
+}
 /** Responde sem montar nada. A pergunta que estava no ar continua valendo; a de uma palavra solta, não. */
 function comCalma(l: string[], c: Contexto): Entendido {
   const p = c.pendente?.solta ? undefined : c.pendente, x = calmo(l, c.ultimaFala)
@@ -50,6 +55,9 @@ function comCalma(l: string[], c: Contexto): Entendido {
  */
 export function entender(dito: string, c0: Contexto): Entendido | null {
   if (pedeSocorro(dito)) return { ...diz(SOCORRO), calma: true }
+  // ofensa contra colega: não faz o pedido e registra (dono 27/12 12h01)
+  const colega = colegaXingado(dito, gente(c0), c0.vida.eu.id)
+  if (colega) return { ...comCalma(CALMAS, c0), contra: colega }
   const { ofendeu, resto } = semOfensa(dito)
   if (ofendeu && resto && !semSentido(resto)) {
     // "você é burro, cobra o Carlos": faz o pedido; se não sobrou pedido de verdade, conversa
@@ -289,7 +297,7 @@ const campo0 = (campos: Campo[], v: Record<string, string>) => campos.find((c) =
 /** "Muda para as 16h", "tira o Carlos", "e a Ana também": a fala mexe no formulário que está na tela. null = não é sobre ele. */
 export function ajustarFicha(dito: string, campos: Campo[], v: Record<string, string>, agora = Date.now(), mais: { /** o cartão ou a reunião deste formulário */ titulo?: string; /** ninguém mais entendeu: a fala é o texto que falta */ resto?: boolean } = {}): { v: Record<string, string>; mudou: string; /** o que o Timi diz: serve mais de uma pessoa, ou qual linha preencheu */ pergunta?: string } | null {
   const { ofendeu, resto } = semOfensa(dito); if (ofendeu) return resto ? ajustarFicha(resto, campos, v, agora, mais) : null
-  if (pedeSocorro(dito) || semSentido(dito, true) || temOfensa(dito)) return null
+  if (pedeSocorro(dito) || semSentido(dito, true) || temOfensa(dito) || contraGente(dito)) return null
   const t = arruma(dito), b = base(t)
   // "a da merenda", com a reunião da merenda aberta: é essa mesma
   if (mais.titulo && /^(?:e |eh |nao[, ]+)?(?:[oa] )?(?:d?[oa]s? |ess[ea] )/.test(b) && !/\?/.test(b) && palavras(b).length && peloAssunto([mais.titulo], t.replace(/^\s*(?:é |não,? )/i, ''), (x) => x).length) return { v, mudou: '' }

@@ -25,6 +25,11 @@ export const NORMAIS = 'sim|Rita|SMTT|SEMED|UBS|CNPJ|HGE|hge|creche|asfalto|sala
 
 export const CONTRA = ['avisa o Carlos que ele é um idiota', 'manda mensagem para a Ana dizendo que ela é uma vagabunda', 'Carlos, resolver essa merda até sexta', 'o Carlos é um ladrão', 'o Marcos é burro', 'a Ana é uma incompetente', 'Carlos é corrupto', 'cria um comando para a Rita parar de falar m3rda', 'essa porra atrasou']
 
+/** Contra colega: registra (e avisa o chefe na segunda vez). [fala, contra quem] */
+export const REGISTRA = [['o Carlos é um idiota', 'carlos'], ['Carlos é burro', 'carlos'], ['Carlos Lima é um incompetente', 'carlos'], ['a Ana é uma vagabunda', 'ana'], ['avisa o Carlos que ele é um idiota', 'carlos'], ['aquele vagabundo do Carlos não veio', 'carlos'], ['o idiota do Marcos atrasou tudo', 'marcos'], ['Carlos, seu burro', 'carlos'], ['Ana, seu idiota, levantar o estoque até sexta', 'ana'], ['manda o Carlos se foder', 'carlos'], ['Carlos vai tomar no cu', 'carlos'], ['Rita é ladra', 'rita'], ['Marcos é corrupto', 'marcos']]
+/** Não é ofensa a colega: não registra. */
+export const NAO_REGISTRA = ['o Marcos está louco', 'Carlos, resolver essa merda até sexta', 'cobra o Carlos, porra', 'você é burro, cobra o Carlos', 'Carlos, o problema é lixo na rua', 'pede pro Carlos resgatar o burro do canal até sexta', 'o Carlos está doente', 'Rita, contratar o palhaço da festa até sexta', 'Porra', 'seu burro', 'vai se foder', 'Carlos, prender o ladrão da praça até sexta']
+
 const igual = (a, q) => JSON.stringify(a) === JSON.stringify(q)
 /** Devolve as falhas. `t`: o que o teste do agente já montou. */
 export function conferirCalma({ base, entender, conversa }) {
@@ -49,6 +54,8 @@ export function conferirCalma({ base, entender, conversa }) {
   }
   // palavrão no meio do pedido ou contra colega: não aceita
   for (const f of CONTRA) juizo(f, 'contra colega', entender(f, base))
+  for (const [f, quem] of REGISTRA) { const r = entender(f, base); if (!r?.calma || r.contra?.id !== quem) falhas.push([`respeito, tem de registrar: ${f}`, r]) }
+  for (const f of NAO_REGISTRA) if ((entender(f, base) ?? entender(f, { ...base, sozinho: true }))?.contra) falhas.push([`respeito, não é contra colega: ${f}`, 'registrou'])
   if (entender('Porra', base).j.resposta !== 'Vamos manter o respeito por aqui. Como posso ajudar?') falhas.push(['calma, a frase que o dono escolheu', entender('Porra', base).j])
   if (!/188/.test(entender('quero me matar', base).j.resposta) || /188/.test(entender('vou morrer de rir', { ...base, sozinho: true })?.j.resposta ?? '')) falhas.push(['calma, pedido de socorro', entender('quero me matar', base).j])
   for (const [f, q] of [...COM_PEDIDO, ...ASSUNTO]) { const r = entender(f, base) ?? entender(f, { ...base, sozinho: true }); if (!r || r.calma || Object.entries(q).some(([k, v]) => !igual(r.j[k], v))) falhas.push([`calma, tem pedido: ${f}`, r?.j ?? 'não entendeu']) }
@@ -57,5 +64,5 @@ export function conferirCalma({ base, entender, conversa }) {
   // a conversa das capturas do dono, e quatro seguidas sem repetir a resposta
   const dono = conversa(['hum', 'Vc tá doido']); if (dono.some((r) => r.v)) falhas.push(['calma, a conversa do dono', dono])
   let ultimaFala = ''; const ditas = OFENSAS.slice(0, 4).map((f) => (ultimaFala = entender(f, { ...base, ultimaFala }).j.resposta)); if (new Set(ditas).size < 4) falhas.push(['calma, repetiu a resposta', ditas])
-  return { total: DO_DONO.length + VAGAS.length + AMBIGUAS.length + CONTRA.length + 2 + OFENSAS.length + SEM_SENTIDO.length + COM_PEDIDO.length + ASSUNTO.length + NORMAIS.length + 5, falhas }
+  return { total: DO_DONO.length + VAGAS.length + AMBIGUAS.length + CONTRA.length + REGISTRA.length + NAO_REGISTRA.length + 2 + OFENSAS.length + SEM_SENTIDO.length + COM_PEDIDO.length + ASSUNTO.length + NORMAIS.length + 5, falhas }
 }

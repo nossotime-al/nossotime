@@ -23,12 +23,24 @@ export async function buscarFalas(uid: string, quantas: number): Promise<Fala[]>
 }
 /** O que já está no banco, por id. */
 export type Gravadas = Map<string, string>
-/** Grava só o que mudou desde a última vez. O histórico nunca se apaga daqui: a tela chama quando o pedido terminou, e a fala que deu erro nem chega a ser gravada. */
+/** Grava só o que mudou desde a última vez. Aqui nada se apaga (apagar é só pelo botão, em apagarFalas): a tela chama quando o pedido terminou, e a fala que deu erro nem chega a ser gravada. */
 export async function gravarFalas(uid: string, ja: Gravadas, falas: Fala[]) {
   if (emEspelho()) return
   const m: Record<string, unknown> = {}
   for (const f of falas.filter(vale)) { const t = JSON.stringify(cabe(f)); if (ja.get(f.id) !== t) { ja.set(f.id, t); m[f.id] = JSON.parse(t) } }
   // sem internet ou sem permissão: fica marcada para tentar de novo na próxima fala
   if (Object.keys(m).length) await update(no('timi_conversa', uid), m).catch(() => { for (const id of Object.keys(m)) ja.set(id, '') })
+}
+/** A pessoa apaga o que escreveu (dono 27/12 12h02): sai a fala dela e a resposta que veio logo depois. O que já foi enviado ("feito") e os avisos continuam. */
+export function falasDaPergunta(falas: Fala[], id: string): string[] {
+  const k = falas.findIndex((f) => f.id === id && f.de === 'eu'); if (k < 0) return []
+  const l = [id]; for (const f of falas.slice(k + 1)) { if (f.de === 'eu' || f.aviso) break; if (f.id && !f.feito) l.push(f.id) }
+  return l
+}
+/** Só pelo botão Apagar, e só estas. Se o banco recusar, a tela não tira nada. */
+export async function apagarFalas(uid: string, ja: Gravadas, ids: string[]) {
+  if (emEspelho()) throw new Error('Nesta entrada só dá para ver.')
+  const m: Record<string, null> = {}; for (const id of ids) m[id] = null
+  await update(no('timi_conversa', uid), m); for (const id of ids) ja.delete(id)
 }
 export const lembrarGravadas = (ja: Gravadas, falas: Fala[]) => { for (const f of falas) if (vale(f)) ja.set(f.id, JSON.stringify(cabe(f))) }

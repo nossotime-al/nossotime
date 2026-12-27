@@ -497,6 +497,19 @@ const nossoTime = {
             $id: { '.validate': `newData.hasChildren(['de', 'texto', 'em']) && newData.child('de').val().matches(/^(eu|timi)$/) && newData.child('texto').isString() && newData.child('texto').val().length <= 4000 && newData.child('em').isNumber()` },
           },
         },
+        // Ofensa contra colega no Timi (dono 27/12 12h01): quem, contra quem e quando, sem as palavras. A pessoa registra a dela e ninguém muda
+        // nem apaga; leem a própria pessoa (para contar) e o chefe da secretaria
+        timi_ofensas: {
+          '.read': secretario,
+          $uid: {
+            '.read': `auth.uid === $uid`,
+            $id: {
+              '.write': e(ativo, `auth.uid === $uid`, `!data.exists()`, `newData.exists()`),
+              '.validate': `newData.hasChildren(['contra', 'nome', 'em']) && newData.child('contra').isString() && newData.child('contra').val().length <= 128 && newData.child('nome').isString() && newData.child('nome').val().length <= 120 && newData.child('em').isNumber() && newData.child('em').val() <= now + 60000`,
+              contra: {}, nome: {}, em: {}, $outro: { '.validate': `false` },
+            },
+          },
+        },
         // Avisos fixados (pedido do dono 30/11): ficam na tela ao abrir o app até cada pessoa fechar.
         // Enviam: Prefeito/Vice/Gabinete do Prefeito (ou do Governador), o Time ADM (dono) e,
         // só quando a secretaria é a única contratante (modelo 3), o Secretário dela.
