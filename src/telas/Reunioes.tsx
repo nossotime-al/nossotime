@@ -1,4 +1,4 @@
-import { TopoDaReuniao } from './fone/Completa'
+import { TopoDaAta, TopoDaReuniao } from './fone/Completa'
 import { pedirSenha } from './PedirSenha'
 import { BotaoCentral, nomeQuem, VigiarNoCartao } from './NaCentral'
 import { lerReuniao, temCentral } from '../lib/central'
@@ -9,7 +9,8 @@ import { criarReuniao, excluirReuniao, mudarReuniao, responderReuniao } from '..
 import { OndeReuniao } from './OndeReuniao'
 import { abreLink, ehLinkDaSala, linkDaReuniao, linkDaSala, modoDe, temSala } from '../lib/salaVideo'
 import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '../lib/modelo'
-import { EscolherPessoas, Titulo, useAcao } from '../ui'
+import { Icone } from '../icones'
+import { Avatar, EscolherPessoas, Titulo, useAcao } from '../ui'
 import { enviarVarios } from '../lib/dados'
 import { INST, no, ORG } from '../lib/firebase'
 import { set as dbSet } from 'firebase/database'
@@ -19,7 +20,6 @@ import { AgendaOficial } from './AgendaOficial'
 import { BotaoRelatorio, relatorioReunioes } from './Relatorio'
 import type { PreReuniao } from './ComandoVoz'
 import { NaAgendaA } from './NaAgenda'
-import { Icone } from '../icones'
 import { deReuniao } from '../lib/naAgenda'
 
 /** Reunião falada no botão Criar (Por voz, 14/12): chega pronta e abre o formulário preenchido. */
@@ -119,20 +119,24 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
   const meu = r.participantes?.[eu.id], fazAta = r.ata_de?.id === eu.id && r.status !== 'encerrada'
   const ps = Object.entries(r.participantes ?? {})
   const pedidos = ps.filter(([, p]) => p.status === 'pedido')
+  // no celular de quem faz a ata, o microfone vem antes da agenda; com link da reunião online, os botões continuam no alto
+  const agendaDepois = orbita && fazAta && !r.link
+  const agenda = (r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" {...abreLink(r.link)}><Icone n="video" t={18} /> Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>
   return (
-    <article className="detalhe">
+    <article className={'detalhe' + (fazAta ? ' faz-ata' : '')}>
       <button className="quieto voltar" onClick={() => history.back()}>‹ Voltar</button>
       <div className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Cartão vermelho · Secretário(a)' : 'Cartão amarelo · Inter-setor'}</span>
         <span className="tag">{r.status === 'encerrada' ? 'Encerrada' : r.status === 'ativa' ? 'Ativa agora' : 'Agendada'}</span></div>
-      {orbita ? <TopoDaReuniao ativa={r.status === 'ativa'} encerrada={r.status === 'encerrada'} assunto={r.assunto} sub={`${r.criador_nome}${r.local ? ' · ' + r.local : ''}`}
+      {orbita && fazAta ? <TopoDaAta assunto={r.assunto} quando={[new Date(r.quando).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), r.local].filter(Boolean).join(' · ')} /> : orbita ? <TopoDaReuniao ativa={r.status === 'ativa'} encerrada={r.status === 'encerrada'} assunto={r.assunto} sub={`${r.criador_nome}${r.local ? ' · ' + r.local : ''}`}
         hora={new Date(r.quando).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })} dia={new Date(r.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'long' })} /> : <>
       <h1>{r.assunto}</h1>
       <p className="assinatura">{r.criador_nome} · {quando(r.quando)}{r.local ? ' · ' + r.local : ''}</p></>}
       {/* sugestão 11 (14/12, desenho A): pôr na agenda do celular, ao lado do link da reunião online */}
-      {(r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" {...abreLink(r.link)}><Icone n="video" t={18} /> Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>}
+      {!agendaDepois && agenda}
       {r.pauta && <p className="descricao">{r.pauta}</p>}
       <Mensagens />
       {fazAta && <FazerAta r={r} eu={eu} membros={membros} />}
+      {agendaDepois && agenda}
       {meu?.status === 'convidado' && r.status !== 'encerrada' && <CartaoReuniao r={r} eu={eu} ir={ir} />}
       {!meu && r.criador !== eu.id && r.status !== 'encerrada' && (
         eu.tipo === 'secretario'
@@ -153,7 +157,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
       )}
 
       <section className="bloco"><h2>Participantes</h2>
-        {ps.map(([id, p]) => <div key={id} className="pessoa-linha"><span>{p.nome}<small>{STATUS[p.status]}{p.justificativa ? ` · "${p.justificativa}"` : ''}</small></span></div>)}
+        {ps.map(([id, p]) => <div key={id} className="pessoa-linha">{orbita && <Avatar nome={p.nome} uid={id} />}<span>{p.nome}<small data-status={p.status}>{STATUS[p.status]}{p.justificativa ? ` · "${p.justificativa}"` : ''}</small></span></div>)}
         {dono && r.status !== 'encerrada' && (convidar ? (
           <>
             <EscolherPessoas membros={membros.filter((m) => m.ativo && m.id !== r.criador && !r.participantes?.[m.id])} escolhidos={mais} mudar={setMais} online={online} />
@@ -166,7 +170,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
 
       <section className="bloco"><h2>Fotos e anexos</h2>
         <p className="dica">Foto ou PDF. Aparece para quem está na reunião.</p>
-        {(r.anexos ?? []).map((a) => /^image\//.test(a.tipo) ? <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.nome} style={{ maxWidth: '100%' }} /></a> : <div key={a.url}><a href={a.url} target="_blank" rel="noopener noreferrer">📄 {a.nome}</a><iframe src={a.url} title={a.nome} style={{ width: '100%', height: 420 }} /></div>)}
+        {(r.anexos ?? []).map((a) => /^image\//.test(a.tipo) ? <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.nome} style={{ maxWidth: '100%' }} /></a> : orbita ? <a key={a.url} className="nta-doc" href={a.url} target="_blank" rel="noopener noreferrer"><i><Icone n="documento" t={22} /></i><span>{a.nome}</span></a> : <div key={a.url}><a href={a.url} target="_blank" rel="noopener noreferrer">📄 {a.nome}</a><iframe src={a.url} title={a.nome} style={{ width: '100%', height: 420 }} /></div>)}
         {/* dono 25/12: só vê o botão quem consegue gravar (quem chamou, o ADM e quem faz a ata); erro aparece, não some calado */}
         {erroDoAnexo && <p className="erro" role="alert">{erroDoAnexo}</p>}
         {dono && <input type="file" multiple accept="image/*,application/pdf" onChange={(e) => { const arqs = Array.from(e.target.files ?? []); if (!arqs.length) return; void enviarVarios('reunioes', arqs).then((novos) => dbSet(no('reunioes', r.id, 'anexos'), [...(r.anexos ?? []), ...novos])).then(() => setErroDoAnexo(''), (x: Error) => setErroDoAnexo(/foto ou PDF/i.test(x.message) ? x.message : 'Não deu para guardar o arquivo agora. Tente de novo.')) }} />}
@@ -186,7 +190,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
                 })}>Encerrar reunião</button>
               </div>
             </>
-          ) : <><p className="descricao">{r.ata?.texto}</p>{r.ata?.link && <a href={r.ata.link} target="_blank" rel="noopener noreferrer">🔗 Link da ata</a>}<DecisoesDaAta r={r} eu={eu} membros={membros} ir={ir} /></>}
+          ) : <><p className="descricao">{r.ata?.texto}</p>{r.ata?.link && <a href={r.ata.link} target="_blank" rel="noopener noreferrer">{!orbita && '🔗 '}Link da ata</a>}<DecisoesDaAta r={r} eu={eu} membros={membros} ir={ir} /></>}
         </section>
       )}
 
