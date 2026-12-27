@@ -49,6 +49,9 @@ jobs:
       - name: Pedir mais prazo, regras num banco de teste (sugestão 6, 14/12)
         # quem está no comando não muda o prazo: pede em nome próprio, com justificativa; quem mandou aprova ou nega
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-prazo.mjs"
+      - name: Pedir para fazer o comando em etapas, regras num banco de teste (dono 27/12)
+        # quem recebeu pede; só quem mandou ou o chefe aprova, e só eles mexem nas etapas aprovadas
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-pedido-etapas.mjs"
       - name: Férias e substituto, regras e servidor num banco de teste (sugestão 7, 14/12)
         # só a própria pessoa (ou o ADM) marca; durante as férias o comando chega também ao substituto, sem laço
         run: |

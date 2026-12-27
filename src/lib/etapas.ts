@@ -10,7 +10,7 @@ import type { Anexo } from './modelo'
 
 export type Prova = { texto?: string; anexos?: Anexo[] }
 export type Feito = { uid: string; nome: string; em: number; prova: Prova }
-export type Etapa = { texto: string; ordem: number; feito?: Feito; criado_por?: string }
+export type Etapa = { texto: string; ordem: number; feito?: Feito; criado_por?: string; /** comando em etapas (dono 27/12): dia combinado, opcional */ prazo?: number }
 export type CartaoEtapas = { titulo: string; ordem: number; etapas?: Record<string, Etapa> }
 /** pedida = o app pediu ao criar; gerando = o servidor está com a IA; pronto; erro. */
 export type EstadoIA = { estado: 'pedida' | 'gerando' | 'pronto' | 'erro'; em: number; modelo?: string; erro?: string; por?: string }

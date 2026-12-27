@@ -22,6 +22,7 @@ export const COMO_FAZER: Passo[] = [
   { como: 'cobrar alguém', se: /\bcobr(?:ar|o|a)\b/, so: 'chefe', passos: 'Diga ao Timi "cobra o Carlos do mutirão". Ou abra o comando atrasado e toque em Cobrar. A pessoa vê uma janela até responder, e você vê quando ela viu.' },
   { como: 'responder a uma cobrança', se: /respond\w* .*cobranca/, passos: 'A cobrança abre sozinha na tela: escreva a resposta ali. Ou diga ao Timi o que quer responder.' },
   { como: 'dar ciência', se: /ciencia/, passos: 'Abra o que chegou e toque em Dar ciência, ou diga ao Timi "dá ciência em tudo que chegou". Quem mandou fica sabendo que você viu.' },
+  { como: 'pedir para fazer em etapas', se: /em etapas|pedido de etapas/, passos: 'Abra o comando que você recebeu e toque em Pedir para fazer em etapas (no celular, em Mais opções, Etapas). Escreva cada etapa, com data se quiser, e envie. Quem mandou aprova ou nega.' },
   { como: 'mudar ou pedir mais prazo', se: /prazo/, passos: 'Diga ao Timi qual é, a data nova e o motivo. Quem mandou muda o prazo na hora; quem recebeu faz um pedido, e o chefe aprova ou nega.' },
   { como: 'concluir um comando ou uma tarefa', se: /conclu\w*|finaliz\w*|fech\w*|termin\w*|dar baixa/, passos: 'Abra e toque em Fechar como resolvido, conte como foi resolvido e, se tiver, ponha a foto. Ou diga ao Timi "conclui a tarefa tal" e o que foi feito. Só o responsável, quem criou ou o chefe concluem.' },
   { como: 'cancelar um comando', se: /(?:cancel|encerr)\w*/, passos: 'Abra, toque em Mais opções e em Encerrar sem resolver, com o motivo. Ou peça ao Timi.' },

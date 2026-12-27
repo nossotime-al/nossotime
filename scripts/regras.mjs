@@ -99,6 +99,8 @@ const queimar = e(logado, `data.parent().exists()`, `data.parent().child('usado'
   `data.parent().child('expira_em').val() > now`, `newData.parent().parent().parent().child('membros').child(auth.uid).child('convite').val() === $hash`)
 
 // item (Comando / Chamado / Monitoramento / Obra) depois da gravação, visto a partir de caixa/$uid/$id
+// dono 27/12: comando em etapas. Quem escreve etapa de um comando (simples): quem mandou, o chefe, o topo ou o ADM; ou cartão que ainda não existe
+const decideEtapas = ou(`${B}.child('itens').child($id).child('formato').val() !== 'simples'`, `${B}.child('itens').child($id).child('criador').val() === auth.uid`, veTudo, adm, doGabinete)
 const itemNovo = "newData.parent().parent().parent().child('itens').child($id)"
 const naoVazio = (x) => `${x}.isString() && ${x}.val().length > 0`
 
@@ -290,6 +292,11 @@ const nossoTime = {
             '.validate': e(`newData.hasChildren(['titulo', 'tipo', 'nivel', 'formato', 'criador', 'prazo', 'status'])`,
               // sugestão 6: o pedido de mais prazo só sai por quem pediu (retirar) ou por quem decide
               ou(`!data.child('pedido_prazo').exists()`, `newData.child('pedido_prazo').exists()`, `data.child('pedido_prazo').child('uid').val() === auth.uid`,
+                `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
+              // dono 27/12: o pedido de etapas também só sai por quem pediu ou por quem decide; as etapas aprovadas, só por quem decide
+              ou(`!data.child('pedido_etapas').exists()`, `newData.child('pedido_etapas').exists()`, `data.child('pedido_etapas').child('uid').val() === auth.uid`,
+                `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
+              ou(`data.child('formato').val() !== 'simples'`, `!data.child('etapas').exists()`, `newData.child('etapas').exists()`,
                 `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete)),
             tipo: { '.validate': `newData.val() === 'comando' || newData.val() === 'chamado'` },
             nivel: { '.validate': `newData.val() === 'normal' || newData.val() === 'media' || newData.val() === 'urgente'` },
@@ -347,6 +354,25 @@ const nossoTime = {
               de: { '.validate': 'newData.isNumber()' }, para: { '.validate': 'newData.isNumber()' }, motivo: { '.validate': 'newData.isString()' },
               $outro: { '.validate': false },
             },
+            // dono 27/12: quem recebeu o comando pede para fazer em etapas, em nome próprio; quem mandou (ou o chefe) aprova ou nega
+            pedido_etapas: {
+              '.validate': e(`newData.hasChildren(['uid', 'nome', 'em', 'etapas'])`,
+                ou(e('!data.exists()', `newData.child('uid').val() === auth.uid`, `newData.parent().child('participantes').child(auth.uid).exists()`,
+                  `newData.parent().child('participantes').child(auth.uid).child('papel').val() !== 'acompanha'`),
+                  e(`newData.child('uid').val() === data.child('uid').val()`, `data.child('uid').val() === auth.uid`), adm),
+                `newData.parent().child('formato').val() === 'simples'`, `newData.child('etapas').hasChildren(['e1', 'e2'])`),
+              uid: { '.validate': 'newData.isString()' }, nome: { '.validate': 'newData.isString()' }, em: { '.validate': 'newData.isNumber()' },
+              etapas: {
+                $e: {
+                  '.validate': `$e.matches(/^e([1-9]|1[0-2])$/) && newData.hasChildren(['texto', 'ordem'])`,
+                  texto: { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= 200` },
+                  ordem: { '.validate': 'newData.isNumber()' },
+                  prazo: { '.validate': 'newData.isNumber() && newData.val() <= newData.parent().parent().parent().parent().child(\'prazo\').val()' },
+                  $outro: { '.validate': false },
+                },
+              },
+              $outro: { '.validate': false },
+            },
             // sugestão 5 (dono 14/12): etapas do monitoramento. A IA (servidor) monta; uma etapa só se conclui com prova:
             // texto de pelo menos 8 letras ou uma foto, gravada por quem concluiu (restaurar da lixeira mantém quem foi)
             etapas: {
@@ -358,9 +384,11 @@ const nossoTime = {
                   ordem: { '.validate': 'newData.isNumber()' },
                   etapas: {
                     $e: {
-                      '.validate': `newData.hasChildren(['texto', 'ordem'])`,
-                      texto: { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= 200` },
+                      // dono 27/12: no comando (simples), etapa nova ou mudada só por quem mandou, o chefe ou o ADM; quem recebeu pede
+                      '.validate': e(`newData.hasChildren(['texto', 'ordem'])`, ou('data.exists()', decideEtapas)),
+                      texto: { '.validate': e(`newData.isString() && newData.val().length > 0 && newData.val().length <= 200`, ou('newData.val() === data.val()', decideEtapas)) },
                       ordem: { '.validate': 'newData.isNumber()' },
+                      prazo: { '.validate': e('newData.isNumber()', ou('newData.val() === data.val()', decideEtapas)) },
                       feito: {
                         '.validate': e(`newData.hasChildren(['uid', 'nome', 'em', 'prova'])`, 'newData.child(\'em\').isNumber()',
                           ou(`newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`, `!${B}.child('itens').child($id).exists()`),

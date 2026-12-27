@@ -5,14 +5,15 @@ import { ativarAlertas, prefs } from './alertas'
 import { TEMAS, usarTema } from './banco'
 import { darCiencia } from './ciencia'
 import {
-  aceitarApoio, adicionarApoio, cancelarItem, cobrancasPendentes, cobrar, comentar, concluirParte, criarReuniao, decidirPrazo, editarItem, encerrarFerias, enviarMensagem, excluirItem, excluirReuniao, fecharItem, iniciarItem,
+  aceitarApoio, adicionarApoio, cancelarItem, cobrancasPendentes, cobrar, comentar, concluirParte, criarReuniao, decidirEtapas, decidirPrazo, editarItem, encerrarFerias, enviarMensagem, excluirItem, excluirReuniao, fecharItem, iniciarItem,
   monitorar, mudarReuniao, pedirPrazo, reabrirItem, recusarApoio, registrar, registrarEntrega, rejeitarItem, repassarItem, responderReuniao, salvarFerias, verCobranca, type AcaoTimi, type ComandoMontado,
 } from './dados'
 import { ESTILOS_FONE, escolherEstiloFone, lerEstiloFone, type EstiloFone } from './estiloFone'
 import { fimDia, inicioDia } from './ferias'
 import { MODELOS_AVISO, guardarModeloAviso, lerModeloAviso, type ModeloAviso } from './fixados'
 import { ORG } from './firebase'
-import { apagaProjeto, atrasado, cartao, doCampo, ehNucleo, ehResponsavel, encerraProjeto, fechado, NIVEIS, paraCampo, podeIniciarChat, podeMarcar, quando, soAcompanha, temResponsavel, type Formato, type Item, type Membro, type Nivel } from './modelo'
+import { apagaProjeto, atrasado, cartao, doCampo, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, fechado, NIVEIS, paraCampo, podeIniciarChat, podeMarcar, quando, soAcompanha, temResponsavel, type Formato, type Item, type Membro, type Nivel } from './modelo'
+import { lerPedidas } from './pedirEtapas'
 import { reverPrimeiroUso } from './primeiroUso'
 import type { VidaTimi } from './timi'
 
@@ -37,7 +38,7 @@ export function direitos(i: Item, eu: Membro, veTudo: boolean, adm: boolean) {
   const soVe = soAcompanha(i, eu.id), souPart = Boolean(i.participantes?.[eu.id]) && !soVe, souCriador = i.criador === eu.id, aberto = !fechado(i)
   const pode = souPart || souCriador || veTudo || adm, podeGerir = souCriador || (veTudo && !eu.visita) || adm, fora = Boolean(i.org && i.org !== ORG)
   const soChefe = i.formato !== 'simples' && !encerraProjeto(i, eu, veTudo || adm), comResp = (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i)
-  const fecha = aberto && pode && !soChefe && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
+  const fecha = aberto && pode && !soChefe && (podeGerir || !etapasQueFaltam(i)) && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
   return { soVe, souPart, souCriador, aberto, pode, podeGerir, fora, fecha,
     parte: aberto && pode && i.formato === 'simples' && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu,
     encerra: aberto && !soChefe && (podeGerir || (pode && (souPart || souCriador))) && (!i.plano || apagaProjeto(i, eu.id)) }
@@ -53,7 +54,7 @@ function impede(acao: string, i: Item, d: Direitos, eu: Membro, veTudo: boolean)
   if (d.fora) return 'está em outra secretaria: abra o cartão'
   if (acao === 'prazo') return d.podeGerir || (d.souPart && !i.pedido_prazo) ? '' : d.souPart ? 'já tem um pedido de prazo esperando resposta' : 'você não está nele'
   if (acao === 'editar') return d.podeGerir ? '' : 'só quem mandou ou o chefe edita'
-  if (acao === 'concluir') return d.fecha || d.parte ? '' : 'quem fecha é o responsável ou o chefe'
+  if (acao === 'concluir') return d.fecha || d.parte ? '' : d.souPart && !d.podeGerir && etapasQueFaltam(i) ? 'ainda tem etapa para fazer: abra o cartão e conclua cada uma' : 'quem fecha é o responsável ou o chefe'
   if (acao === 'encerrar') return d.encerra ? '' : 'só quem mandou ou o chefe encerra'
   if (acao === 'ciencia') return !d.souPart || d.souCriador ? 'não foi mandado para você' : i.ciencias?.[eu.id] ? 'você já deu ciência' : ''
   if (acao === 'iniciar') return !d.souPart ? 'não está com você' : i.iniciado_em || i.status !== 'aberto' ? 'já começou' : ''
@@ -62,6 +63,7 @@ function impede(acao: string, i: Item, d: Direitos, eu: Membro, veTudo: boolean)
   if (acao === 'apoio') return d.pode && (d.souPart || d.souCriador) ? '' : 'você não está nele'
   if (acao === 'aceitar_apoio' || acao === 'recusar_apoio') return d.souPart && i.participantes?.[eu.id]?.papel === 'apoio' && i.participantes[eu.id].aceito == null ? '' : 'não há pedido de apoio esperando você'
   if (acao === 'aprovar_prazo' || acao === 'negar_prazo') return !i.pedido_prazo ? 'não há pedido de prazo' : d.podeGerir ? '' : 'só quem mandou ou o chefe decide'
+  if (acao === 'aprovar_etapas' || acao === 'negar_etapas') return !i.pedido_etapas ? 'não há pedido de etapas' : d.podeGerir ? '' : 'só quem mandou ou o chefe decide'
   if (acao === 'monitorar' || acao === 'nao_monitorar') return !veTudo || d.souCriador ? 'você já acompanha o que criou' : Boolean(i.monitores?.[eu.id]) === (acao === 'monitorar') ? 'já está assim' : ''
   return ''
 }
@@ -90,6 +92,8 @@ const NOS_CARTOES: Record<string, AcaoItem> = {
   recusar_apoio: { nome: 'Recusar apoio', botao: 'Recusar', feito: 'Apoio recusado', campos: (a) => [texto('Motivo', a.descricao)], faz: (i, v, _d, c) => recusarApoio(i, c.eu, v.texto) },
   aprovar_prazo: { nome: 'Aprovar novo prazo', botao: 'Aprovar', feito: 'Prazo aprovado', campos: (a) => [texto('Recado', a.descricao, true)], faz: (i, v, _d, c) => decidirPrazo(i, c.eu, true, v.texto) },
   negar_prazo: { nome: 'Negar novo prazo', botao: 'Negar', feito: 'Pedido negado', campos: (a) => [texto('Motivo', a.descricao)], faz: (i, v, _d, c) => decidirPrazo(i, c.eu, false, v.texto) },
+  aprovar_etapas: { nome: 'Aprovar as etapas', botao: 'Aprovar', feito: 'Etapas aprovadas', faz: (i, _v, _d, c) => decidirEtapas(i, c.eu, true, '') },
+  negar_etapas: { nome: 'Negar as etapas', botao: 'Negar', feito: 'Pedido negado', campos: (a) => [texto('Motivo', a.descricao)], faz: (i, v, _d, c) => decidirEtapas(i, c.eu, false, v.texto) },
   monitorar: { nome: 'Monitorar', botao: 'Monitorar', feito: 'Você está monitorando', faz: (i, _v, _d, c) => monitorar(i, c.eu, true) },
   nao_monitorar: { nome: 'Deixar de monitorar', botao: 'Deixar de monitorar', feito: 'Você não monitora mais', faz: (i, _v, _d, c) => monitorar(i, c.eu, false) },
   reabrir: { nome: 'Reabrir', botao: 'Reabrir', feito: 'Reaberto', faz: (i, _v, _d, c) => reabrirItem(i, c.eu) },
@@ -102,8 +106,10 @@ function fichaDeCartoes(a: AcaoTimi, c: ComQuemAge): Ficha | string {
   const olha = itens.map((i) => { const d = direitos(i, c.eu, c.veTudo, c.adm); return { i, d, nao: impede(a.acao, i, d, c.eu, c.veTudo) } }), podem = olha.filter((x) => !x.nao), nao = olha.filter((x) => x.nao)
   const motivos = nao.map((x) => `"${x.i.titulo}": ${x.nao}.`).join('\n')
   if (!podem.length) return `Não dá para fazer isso agora.\n${motivos}`
+  // ninguém aprova sem ler: o formulário mostra as etapas pedidas
+  const pedidas = /_etapas$/.test(a.acao) ? podem.slice(0, 20).map((x) => (podem.length > 1 ? `${x.i.titulo}:\n` : '') + lerPedidas(x.i.pedido_etapas).map((e, k) => `${k + 1}. ${e.texto}${e.prazo ? ` (até ${new Date(e.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })})` : ''}`).join('\n')).join('\n') : ''
   const l = podem.slice(0, 20), pede = a.acao === 'prazo' && !l[0].d.podeGerir
-  return { nome: pede ? 'Pedir mais prazo' : def.nome, titulo: l.length === 1 ? l[0].i.titulo : `${l.length} cartões`, alvos: l.length > 1 ? l.map((x) => x.i.titulo) : undefined, aviso: motivos ? `Ficam de fora:\n${motivos}` : undefined,
+  return { nome: pede ? 'Pedir mais prazo' : def.nome, titulo: l.length === 1 ? l[0].i.titulo : `${l.length} cartões`, alvos: l.length > 1 ? l.map((x) => x.i.titulo) : undefined, aviso: [pedidas, motivos ? `Ficam de fora:\n${motivos}` : ''].filter(Boolean).join('\n') || undefined,
     campos: def.campos?.(a, l[0].i, l[0].d, c) ?? [], botao: pede ? 'Enviar pedido' : def.botao, senha: def.senha ? `Excluir ${plural(l.length, `"${l[0].i.titulo}"`, '# cartões')}. Vai para a lixeira e o ADM pode restaurar em até 30 dias.` : undefined,
     fazer: async (v) => { let n = 0; for (const x of l) { try { await def.faz(x.i, v, x.d, c); n++ } catch (e) { if (!n) throw e; return { diz: `${def.feito} em ${n} de ${l.length}. Parou em "${x.i.titulo}": ${(e as Error).message}` } } } return { diz: `${pede ? 'Pedido de prazo enviado' : def.feito}: ${plural(l.length, l[0].i.titulo, '# cartões')}.` } } }
 }
@@ -187,6 +193,7 @@ export function respostasDoAviso(n: { item?: string; reuniao?: string }, v: Pick
   if (cobrancasPendentes([i], eu.id).length) return [faz('Responder', 'responder_cobranca', i.id)]
   if (pode('aceitar_apoio')) return [faz('Aceitar', 'aceitar_apoio', i.id), faz('Recusar', 'recusar_apoio', i.id)]
   if (pode('aprovar_prazo')) return [faz('Aprovar prazo', 'aprovar_prazo', i.id), faz('Negar', 'negar_prazo', i.id)]
+  if (pode('aprovar_etapas')) return [faz('Aprovar etapas', 'aprovar_etapas', i.id), faz('Negar', 'negar_etapas', i.id)]
   return [...(pode('ciencia') ? [faz('Dar ciência', 'ciencia', i.id)] : []), ...(d.aberto && pode('comentar') ? [faz('Responder', 'comentar', i.id)] : [])]
 }
 

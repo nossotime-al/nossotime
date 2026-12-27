@@ -113,8 +113,8 @@ function responderAoAviso(dito: string, c: Contexto, livre: boolean): Entendido 
     return iguais.length > 1 ? diz('Você está respondendo a qual?', iguais, '', { texto: '', acao: a, candidatos: iguais }) : { j: a }
   }
   if (!livre) {
-    if (SIM.test(b)) return monta(acha(/^(?:reuniao_aceitar|aceitar_apoio|aprovar_prazo|ciencia)$/))
-    const n = NAO.exec(b); if (n && !/\b(?:reuniao|prazo|apoio)\b/.test(b)) return monta(acha(/^(?:reuniao_recusar|recusar_apoio|negar_prazo)$/), maiuscula(arruma(t.slice(n[0].length).replace(/^[\s,]*(?:porque|pois|por que)\s+/i, ''))))
+    if (SIM.test(b)) return monta(acha(/^(?:reuniao_aceitar|aceitar_apoio|aprovar_prazo|aprovar_etapas|ciencia)$/))
+    const n = NAO.exec(b); if (n && !/\b(?:reuniao|prazo|apoio|etapas)\b/.test(b)) return monta(acha(/^(?:reuniao_recusar|recusar_apoio|negar_prazo|negar_etapas)$/), maiuscula(arruma(t.slice(n[0].length).replace(/^[\s,]*(?:porque|pois|por que)\s+/i, ''))))
     return null
   }
   return /\?$/.test(b) || palavras(b).length < 2 ? null : monta(acha(/^(?:responder_cobranca|comentar)$/), maiuscula(t))
@@ -528,6 +528,8 @@ const COM_CARTAO: { re: RegExp; acao: string; frase: string; vazio: string; cort
   { re: /^(?:da|dar|de|dou) (?:a )?(?:minha )?ciencia(?: em| no| na| do| da| de)?\b|^(?:estou )?ciente\b(?: em| do| da| de)?/, acao: 'ciencia', frase: 'Confira e dê a ciência:', vazio: 'Você já deu ciência em tudo que chegou.' },
   { re: /^(?:aprov(?:a|e|ar|o)|aceit(?:a|e|ar|o)|autoriz(?:a|e|ar|o)|liber(?:a|e|ar)) (?:o |a )?(?:pedido de )?(?:mais |novo )?prazo\b/, acao: 'aprovar_prazo', frase: 'Confira o pedido de prazo:', vazio: 'Não há pedido de prazo esperando você.' },
   { re: /^(?:neg(?:a|ue|ar)|recus(?:a|e|ar)|nao (?:aceito|aprovo|autorizo)) (?:o |a )?(?:pedido de )?(?:mais |novo )?prazo\b/, acao: 'negar_prazo', frase: 'Diga o motivo e confirme:', vazio: 'Não há pedido de prazo esperando você.', corta: MOTIVO },
+  { re: /^(?:aprov(?:a|e|ar|o)|aceit(?:a|e|ar|o)|autoriz(?:a|e|ar|o)|liber(?:a|e|ar)) (?:o |a |as )?(?:pedido (?:de |das )?)?etapas\b/, acao: 'aprovar_etapas', frase: 'Confira as etapas pedidas:', vazio: 'Não há pedido de etapas esperando você.' },
+  { re: /^(?:neg(?:a|ue|ar)|recus(?:a|e|ar)|nao (?:aceito|aprovo|autorizo)) (?:o |a |as )?(?:pedido (?:de |das )?)?etapas\b/, acao: 'negar_etapas', frase: 'Diga o motivo e confirme:', vazio: 'Não há pedido de etapas esperando você.', corta: MOTIVO },
   { re: /^(?:aceit(?:a|e|ar)|confirm(?:a|e|ar)) (?:o |a )?(?:pedido de )?(?:apoio|ajuda)\b/, acao: 'aceitar_apoio', frase: 'Confira:', vazio: 'Não há pedido de apoio esperando você.' },
   { re: /^(?:recus(?:a|e|ar)|neg(?:a|ue|ar)) (?:o |a )?(?:pedido de )?(?:apoio|ajuda)\b/, acao: 'recusar_apoio', frase: 'Diga o motivo e confirme:', vazio: 'Não há pedido de apoio esperando você.', corta: MOTIVO },
   { re: /^(?:para de|parar de|deixa de|deixar de|nao quero mais) monitorar\b|^tir(?:a|e|ar) do (?:meu )?radar\b/, acao: 'nao_monitorar', frase: 'Confira:', vazio: 'Você não está monitorando nenhum comando de outra pessoa.' },

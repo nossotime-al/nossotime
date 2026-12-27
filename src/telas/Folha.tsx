@@ -4,7 +4,7 @@ import { VigiarNoCartao } from './NaCentral'
 import { SeloCobrado } from './SeloCobrado'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cobrar, responderReuniao } from '../lib/dados'
-import { semPct, andamento, atrasado, falta, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { semPct, andamento, mostraAndamento, atrasado, falta, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 
 /*
  * Folha de detalhe do painel (29/11/2026): tocar em qualquer número, atrasado, item, reunião ou compromisso
@@ -61,7 +61,7 @@ function DetalheItem({ i, eu, membros, ir }: { i: Item; eu: Membro; membros: Mem
     ['Com quem está', [quem, setor].filter(Boolean).join(' · ') || '—'],
     ['Desde quando', `Criado em ${quando(i.criado_em)} por ${i.criador_nome}` + (i.iniciado_em ? `. Começou em ${quando(i.iniciado_em)}${i.iniciado_nome ? ' por ' + i.iniciado_nome : ''}` : '. Ainda não foi iniciado')],
   ]
-  if (i.formato !== 'simples') campos.push(['Andamento', `${andamento(i)} · ${nomeFormato(i)}${i.local ? ' · ' + i.local : ''}`])
+  if (mostraAndamento(i)) campos.push(['Andamento', `${andamento(i)} · ${nomeFormato(i)}${i.local ? ' · ' + i.local : ''}`])
   if (ult) campos.push(['Última notícia', `${ult.nome} (${quando(ult.em)}): ${ult.texto}`])
   const rc = resumoCobrancas([i])
   if (cobr) campos.push(['Cobranças', `${cobr} cobrança${cobr > 1 ? 's' : ''}${i.ultima_cobranca ? ', a última em ' + quando(i.ultima_cobranca) : ''}${rc.total ? `. Tempo médio até ver: ${rc.mediaTexto}${rc.semVer ? ` · ${rc.semVer} ainda sem ver` : ''}` : ''}`])

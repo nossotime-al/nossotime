@@ -1,6 +1,7 @@
 /* Tipos e regras fixas do Nosso Time (Manual v17.2). Tudo determinístico, sem IA. */
 import type { RepetirItem } from './repeticao'
 import { contaEtapas, type Etapas } from './etapas'
+import type { PedidoEtapas } from './pedirEtapas'
 import type { PedidoPrazo } from './maisPrazo'
 
 /*
@@ -124,6 +125,7 @@ export type Registro = {
   tipo: 'comentario' | 'progresso' | 'validacao' | 'parte' | 'fechamento' | 'rejeicao' | 'cobranca' | 'apoio' | 'reaberto'
     | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega' | 'parte_pct' | 'etapa' | 'etapa_desfeita'
     | 'prazo_pedido' | 'prazo_aprovado' | 'prazo_negado' | 'prazo_retirado' | 'substituto'
+    | 'etapas_pedidas' | 'etapas_aprovadas' | 'etapas_negadas' | 'etapas_retiradas'
   texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
   /** sugestão 6: pedido de mais prazo (prazo de antes e o pedido) */
   de?: number; para?: number
@@ -172,6 +174,8 @@ export type Item = {
   etapas?: Etapas
   /** Sugestão 6 (14/12): pedido de mais prazo aguardando quem mandou (src/lib/maisPrazo.ts). Só um por vez. */
   pedido_prazo?: PedidoPrazo
+  /** Dono 27/12: quem recebeu o comando pediu para fazer em etapas e espera a resposta (src/lib/pedirEtapas.ts). Só um por vez. */
+  pedido_etapas?: PedidoEtapas
   /** Sugestão 9 (14/12): assuntos do cartão (ids da lista da secretaria, no máximo 3; src/lib/assuntos.ts). */
   assuntos?: Record<string, true>
   /** Sugestão 10 (14/12): fechado há mais de 90 dias, com o histórico guardado à parte (src/lib/arquivo.ts). Só o robô marca. */
@@ -264,6 +268,10 @@ export function andamento(i: Item): string {
   const n = Math.max(entregas(i), Object.values(i.registros ?? {}).filter((r) => ['entrega', 'progresso', 'parte_pct', 'parte'].includes(r.tipo)).length)
   return n ? `${n} ${n === 1 ? 'registro' : 'registros'}` : 'sem registros'
 }
+/** Mostra "2 de 5 etapas" no cartão: monitoramento, obra e, desde 27/12, o comando que o chefe aprovou em etapas. */
+export const mostraAndamento = (i: Item) => i.formato !== 'simples' || contaEtapas(i.etapas).total > 0
+/** Comando em etapas (dono 27/12): quantas faltam. Quem recebeu só fecha com todas feitas; quem mandou e o chefe fecham quando quiserem. */
+export const etapasQueFaltam = (i: Item) => { if (i.formato !== 'simples') return 0; const c = contaEtapas(i.etapas); return c.total - c.feitas }
 /** Já andou? (alguma etapa ou registro) */
 export const jaAndou = (i: Item) => percentual(i) > 0 || (!contaEtapas(i.etapas).total && andamento(i) !== 'sem registros')
 

@@ -6,7 +6,7 @@ import { EquipeOnline } from './EquipeOnline'
 import { useEffect, useRef, useState } from 'react'
 import { onValue, push, remove, set, update } from 'firebase/database'
 import { no } from '../lib/firebase'
-import { andamento, atrasado, cargoChefe, ehChefe, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { andamento, mostraAndamento, atrasado, cargoChefe, ehChefe, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { guardarDestaque } from '../lib/visual'
 import { abrirFolha, linhaDoItem, tocavel, type Folha } from './Folha'
 import { iniciais, useAcao } from '../ui'
@@ -78,7 +78,7 @@ function Prioridade({ i, n, agora }: { i: Item; n?: number; ir?: (h: string) => 
       <span className="pe-pri-t">
         <small>{atr ? falta(i.prazo, agora).toUpperCase() : 'URGENTE · ' + falta(i.prazo, agora).toUpperCase()}</small>
         <b>{i.titulo}</b>
-        <em>{nomeFormato(i)}{quem ? ' · ' + quem : ''}{i.formato !== 'simples' ? ` · ${andamento(i)}` : ''}</em>
+        <em>{nomeFormato(i)}{quem ? ' · ' + quem : ''}{mostraAndamento(i) ? ` · ${andamento(i)}` : ''}</em>
         <SeloCobrado i={i} />
       </span>
       <span className="pe-pri-acao">{atr ? 'Cobrar' : 'Abrir'}</span>

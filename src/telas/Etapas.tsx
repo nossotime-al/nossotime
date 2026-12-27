@@ -25,6 +25,8 @@ export type PEtapas = {
   mudarCartao: (cartao: string, titulo: string) => void
 }
 
+/** O dia combinado de uma etapa ainda por fazer (comando em etapas, dono 27/12); vermelho quando passou. */
+const Dia = ({ e }: { e: EtapaV }) => (e.prazo && !e.feito ? <b className={'eta-dia' + (e.prazo < Date.now() ? ' passou' : '')}>até {new Date(e.prazo).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Maceio' })}</b> : null)
 const hora = (t: number) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Maceio' })
 const primeiro = (n: string) => n.trim().split(/\s+/)[0]
 const IcCheck = ({ t = 14 }: { t?: number }) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path className="et-traco" d="M5 12.5l4.5 4.5L19 7.5" /></svg>
@@ -128,10 +130,10 @@ function VerProva({ e, compacta }: { e: EtapaV; compacta?: boolean }) {
 }
 
 /** Desfazer ou tirar: dois toques (o segundo confirma). */
-export function DoisToques({ rotulo, conf: confTxt, acao, className = '' }: { rotulo: string; conf: string; acao: () => void; className?: string }) {
+export function DoisToques({ rotulo, conf: confTxt, acao, className = '', texto = 'Desfazer' }: { rotulo: string; conf: string; acao: () => void; className?: string; texto?: string }) {
   const [conf, setConf] = useState(false)
   useEffect(() => { if (!conf) return; const t = setTimeout(() => setConf(false), 3000); return () => clearTimeout(t) }, [conf])
-  return <button type="button" className={'et-2t ' + className + (conf ? ' conf' : '')} aria-label={conf ? `Confirmar: ${rotulo}` : rotulo} onClick={() => (conf ? acao() : setConf(true))}>{conf ? confTxt : className.includes('x') ? '×' : 'Desfazer'}</button>
+  return <button type="button" className={'et-2t ' + className + (conf ? ' conf' : '')} aria-label={conf ? `Confirmar: ${rotulo}` : rotulo} onClick={() => (conf ? acao() : setConf(true))}>{conf ? confTxt : className.includes('x') ? '×' : texto}</button>
 }
 
 /** Pôr etapa nova num cartão (Enter grava). */
@@ -199,7 +201,7 @@ export function EtapasCartoes(p: PEtapas) {
     <Casca cls="eta" etapas={p.etapas} podeEditar={p.podeEditar} refazerIA={p.refazerIA} adicionar={p.adicionar}
       direita={<span className="eta-topo">{c.total > 0 && <small><b>{c.feitas}</b> de {c.total}</small>}{p.podeEditar && c.total > 0 && <Ajustar on={ajuste} mudar={setAjuste} />}</span>}>
       {c.proxima && <div className="eta-como">
-        <p>{p.podeMarcar ? <>Fez uma etapa? <b>Toque nela, escreva uma frase ou mande uma foto e aperte Concluir.</b> O andamento sobe sozinho.</> : 'Cada etapa é concluída por quem está no monitoramento, com uma frase ou uma foto.'}</p>
+        <p>{p.podeMarcar ? <>Fez uma etapa? <b>Toque nela, escreva uma frase ou mande uma foto e aperte Concluir.</b> O andamento sobe sozinho.</> : 'Cada etapa é concluída por quem está fazendo, com uma frase ou uma foto.'}</p>
         {p.podeMarcar && !ajuste && !aberta && <button type="button" className="eta-prox" onClick={() => setAberta(c.proxima!.id)}><small>Próxima etapa</small><b>{c.proxima.texto}</b></button>}
       </div>}
       <div className="eta-pilha">
@@ -215,8 +217,8 @@ export function EtapasCartoes(p: PEtapas) {
                       {e.feito ? <span className="et-ok" aria-hidden="true"><IcCheck /></span> : <span className="et-trava" aria-hidden="true" />}
                       {ajuste && !e.feito ? <Mudavel valor={e.texto} rotulo={`Texto da etapa ${e.n}`} max={200} mudar={(t) => p.mudarTexto(e, t)} />
                         : !e.feito && p.podeMarcar && !ajuste
-                        ? <button type="button" className="eta-txt" aria-expanded={aqui} onClick={() => setAberta(aqui ? '' : e.id)}><span>{e.texto}</span><small>{aqui ? 'Escreva uma frase ou mande uma foto' : 'Toque quando estiver feita'}</small></button>
-                        : <span className="eta-txt"><span>{e.texto}</span>{!e.feito && <small>Ainda não foi feita</small>}</span>}
+                        ? <button type="button" className="eta-txt" aria-expanded={aqui} onClick={() => setAberta(aqui ? '' : e.id)}><span>{e.texto}</span><small><Dia e={e} />{aqui ? 'Escreva uma frase ou mande uma foto' : 'Toque quando estiver feita'}</small></button>
+                        : <span className="eta-txt"><span>{e.texto}</span>{!e.feito && <small><Dia e={e} />Ainda não foi feita</small>}</span>}
                       {e.feito && p.podeEditar && !ajuste && <DoisToques rotulo={`Desfazer a etapa ${e.texto}`} conf="Desfazer?" acao={() => p.desfazer(e)} />}
                       {ajuste && <Mover e={e} n={cv.etapas.indexOf(e)} total={cv.etapas.length} mover={p.mover} />}
                       {ajuste && !e.feito && <DoisToques className="x" rotulo={`Tirar a etapa ${e.texto}`} conf="Tirar?" acao={() => p.apagar(e)} />}
