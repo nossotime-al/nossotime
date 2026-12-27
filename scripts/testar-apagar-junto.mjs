@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
-const { oQueSaiDoProjeto, oQueSaiDaMeta, oQueSaiDaReuniao, devolverDoProjeto } = require('../functions/apagar-junto-conta.js')
+const { chave, oQueSaiDoProjeto, oQueSaiDaMeta, oQueSaiDaReuniao, devolverDoProjeto } = require('../functions/apagar-junto-conta.js')
 let falhas = 0
 const ok = (c, m) => { if (!c) { falhas++; console.log('FALHOU: ' + m) } else console.log('ok: ' + m) }
 const ler = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
@@ -24,7 +24,8 @@ for (const k of ['caixa/ana/P1', 'caixa/beto/P1', 'riscos/P1', 'promessas/pr/ite
   ok(p.mud[`${b}/${k}`] === null, `projeto apagado: sai ${k}`)
 ok(JSON.stringify(p.mud[`${b}/reunioes/R1/assuntos`]) === JSON.stringify([{ t: 'escrito' }]), 'projeto apagado: sai da pauta, o resto da pauta fica')
 for (const k of ['caixa/ana/P2', 'riscos/P2', 'promessas/pr/itens/P2', 'avisos/ana/a2', 'reunioes/R1', 'reunioes/R3']) ok(!(`${b}/${k}` in p.mud), `projeto apagado: não mexe em ${k}`)
-ok(!('avisos/ana/a1' in p.levou) && p.levou['riscos/P1'] && p.levou['caixa/beto/P1'] === 3, 'lixeira guarda o que saiu (menos aviso), para voltar na restauração')
+ok(Object.keys(p.levou).every((k) => !/[/.#$\[\]]/.test(k)), 'o que a lixeira guarda tem chaves que o banco aceita (sem barra)')
+ok(!(chave('avisos/ana/a1') in p.levou) && p.levou[chave('riscos/P1')] && p.levou[chave('caixa/beto/P1')] === 3, 'lixeira guarda o que saiu (menos aviso), para voltar na restauração')
 
 // restauração devolve o que saiu, sem apagar o que mudou depois
 const depois = { planos: o.planos, reunioes: { R1: { assuntos: [{ t: 'escrito' }, { t: 'novo' }] } } }

@@ -1,12 +1,14 @@
 /* Conta pura do apagar junto (functions/apagar-junto.js). Sem banco: a trava scripts/testar-apagar-junto.mjs confere. */
 const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
 const obj = (v) => (v && typeof v === 'object' ? v : {})
+/** O banco não aceita "/" numa chave: o caminho guardado em levou usa "|" no lugar. */
+const chave = (p) => p.split('/').join('|'), caminhoDaChave = (k) => k.split('|').join('/')
 const listaAssuntos = (a) => (Array.isArray(a) ? a : Object.values(obj(a))).filter(Boolean)
 
 /** O que sai junto quando o projeto {id} sai. o = dados do órgão; b = caminho do órgão. mud vai para o banco; levou volta na restauração. */
 function oQueSaiDoProjeto(o, id, b) {
   const mud = {}, levou = {}
-  const tira = (p, v, guarda = true) => { mud[`${b}/${p}`] = null; if (guarda) levou[p] = v }
+  const tira = (p, v, guarda = true) => { mud[`${b}/${p}`] = null; if (guarda) levou[chave(p)] = v }
   for (const [uid, c] of Object.entries(obj(o.caixa))) if (obj(c)[id] != null) tira(`caixa/${uid}/${id}`, c[id])
   if (obj(o.riscos)[id] != null) tira(`riscos/${id}`, o.riscos[id])
   for (const [k, p] of Object.entries(obj(o.promessas))) if (obj(obj(p).itens)[id]) tira(`promessas/${k}/itens/${id}`, true)
@@ -17,7 +19,7 @@ function oQueSaiDoProjeto(o, id, b) {
   for (const [rid, r] of Object.entries(obj(o.reunioes))) {
     const l = listaAssuntos(obj(r).assuntos)
     const fica = l.filter((a) => a.item !== id)
-    if (fica.length !== l.length) { mud[`${b}/reunioes/${rid}/assuntos`] = fica.length ? fica : null; levou[`reunioes/${rid}/assuntos`] = { volta_item: id } }
+    if (fica.length !== l.length) { mud[`${b}/reunioes/${rid}/assuntos`] = fica.length ? fica : null; levou[chave(`reunioes/${rid}/assuntos`)] = { volta_item: id } }
   }
   // aviso não volta na restauração: só sai
   for (const [uid, av] of Object.entries(obj(o.avisos))) for (const [k, a] of Object.entries(obj(av))) if (obj(a).item === id) tira(`avisos/${uid}/${k}`, null, false)
@@ -51,7 +53,8 @@ function oQueSaiDaReuniao(o, rid, b) {
 /** Na restauração do projeto: devolve o que saiu junto, sem desfazer o que mudou depois. */
 function devolverDoProjeto(o, id, b, levou) {
   const mud = {}
-  for (const [p, v] of Object.entries(obj(levou))) {
+  for (const [k, v] of Object.entries(obj(levou))) {
+    const p = caminhoDaChave(k)
     if (!/^[\w/-]+$/.test(p)) continue
     if (/^reunioes\/[\w-]+\/assuntos$/.test(p)) {
       const rid = p.split('/')[1], r = obj(o.reunioes)[rid]
@@ -64,4 +67,4 @@ function devolverDoProjeto(o, id, b, levou) {
   return mud
 }
 
-module.exports = { oQueSaiDoProjeto, oQueSaiDaMeta, oQueSaiDaReuniao, devolverDoProjeto }
+module.exports = { chave, oQueSaiDoProjeto, oQueSaiDaMeta, oQueSaiDaReuniao, devolverDoProjeto }
