@@ -98,6 +98,8 @@ function LerMesDiaADia($mes) {
   $itens = @{}; $pagos = @{}; $nLinhas = 0
   for ($dia = $ini; $dia -le $fim; $dia = $dia.AddDays(1)) {
     $d = $dia.ToString('dd/MM/yyyy'); $doDia = @{}
+    # corrida de fim de ano (dono 27/12): 22 a 31 de dezembro e 1o a 15 de janeiro
+    $corrida = (($dia.Month -eq 12) -and ($dia.Day -ge 22)) -or (($dia.Month -eq 1) -and ($dia.Day -le 15))
     for ($off = 0; $off -lt 50000; $off += 500) {
       $r = Pagina "$portal/despesa/json-despesa-avancada-filtro/?data_registro_dti_=$d&data_registro_dtf_=$d&visualizar=orgao_descricao&visualizar=nome_favorecido&visualizar=descricao_natureza6&visualizar=descricao_natureza&valor=pago&limit=500&offset=$off"
       foreach ($l in $r.rows) {
@@ -112,13 +114,14 @@ function LerMesDiaADia($mes) {
     }
     foreach ($kp in $doDia.Keys) {
       $v = $doDia[$kp]
-      if (-not $pagos.ContainsKey($kp)) { $pagos[$kp] = @(0.0, 0, 0.0, 0) }
+      if (-not $pagos.ContainsKey($kp)) { $pagos[$kp] = @(0.0, 0, 0.0, 0, 0.0) }
       $p = $pagos[$kp]; $p[0] += $v; $p[1] += 1; if ($v -gt $p[2]) { $p[2] = $v }; if ($v -ge $LIMITE / 2 -and $v -lt $LIMITE) { $p[3] += 1 }
+      if ($corrida) { $p[4] += $v }
     }
   }
   if ($nLinhas -eq 0) { Anota "dia a dia $mes`: o portal ainda nao tem pagamentos deste mes"; return }
   $li = @($itens.Keys | ForEach-Object { $x = $_ -split "`t", 4; , @($x[0], $x[1], $x[2], $x[3], [math]::Round($itens[$_][0], 2), [int]$itens[$_][1]) })
-  $lp = @($pagos.Keys | ForEach-Object { $x = $_ -split "`t", 2; $p = $pagos[$_]; , @($x[0], $x[1], [math]::Round($p[0], 2), [int]$p[1], [math]::Round($p[2], 2), [int]$p[3]) })
+  $lp = @($pagos.Keys | ForEach-Object { $x = $_ -split "`t", 2; $p = $pagos[$_]; , @($x[0], $x[1], [math]::Round($p[0], 2), [int]$p[1], [math]::Round($p[2], 2), [int]$p[3], [math]::Round($p[4], 2)) })
   $completo = ($ini.AddMonths(1).AddDays(60) -lt (Get-Date))
   $resp = Manda @{ inst = $inst; acao = 'itens'; mes = $mes; completo = $completo; itens = $li; pagos = $lp }
   Anota "dia a dia $mes`: $nLinhas linhas, $($resp.itens) combinacoes, $($resp.pagos) empresas por orgao, total $($resp.total)"
