@@ -1,8 +1,9 @@
 import './demandas-grande.css'
 import { semAcento } from '../lib/achaPessoa'
 import { useState } from 'react'
-import { Mais, useOrbita } from './fone/Orbita'
-import { BuscaDemandas, DemandasEmOrbita, EmDia } from './fone/Completa'
+import { useOrbita } from './fone/Orbita'
+import { BuscaDemandas } from './fone/Completa'
+import { DemandasEmGrade } from './fone/Telas'
 import { Icone } from '../icones'
 import { VigiarNoCartao } from './NaCentral'
 import { temCentral } from '../lib/central'
@@ -26,13 +27,19 @@ const FILTROS_CENTRAL = [
   { f: 'abertos', t: 'Em aberto' }, { f: 'atrasados', t: 'Atrasados' }, { f: 'urgentes', t: 'Urgentes' }, { f: 'fechados', t: 'Fechados' }, { f: 'todos', t: 'Todos' }, { f: 'monitorados', t: 'Projetos e obras' },
 ] as const
 
+/** O nome da tela de Demandas de quem manda (dono 27/12): diz o que a lista mostra, nunca "Meus comandos". */
+export const NOME_DA_LISTA: Record<string, string> = {
+  abertos: 'Demandas em aberto', atrasados: 'Demandas atrasadas', urgentes: 'Demandas urgentes', monitoramento: 'Monitoramentos',
+  obras: 'Obras', fechados: 'Demandas fechadas', todos: 'Todas as demandas', monitorados: 'Projetos e obras',
+}
+
 export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { itens: Item[]; filtro: string; ir: (h: string) => void; veTudo: boolean; eu?: Membro; notificacoes?: Notificacao[] }) {
   const novidades = novidadesPorCartao(notificacoes), orbita = useOrbita()
   // Lembretes (dono 14/12): todo perfil que cria lembrete vê a própria lista, inclusive Servidor(a)
   const comLembrete = Boolean(eu && podeLembrete(eu.tipo))
   const abertos = useAbertos(eu && comLembrete ? eu.id : '')
   const meus = Boolean(eu && ehNucleo(eu.tipo))
-  const [busca, setBusca] = useState(''), [vez, setVez] = useState(0)
+  const [busca, setBusca] = useState('')
   // sugestão 9 (14/12, desenho A): filtro por assunto, junto com o da situação; fica guardado na aba
   const todosAssuntos = useAssuntos()
   const [assunto, setAssuntoF] = useState(() => sessionStorage.getItem(FILTRO_ASSUNTO) ?? '')
@@ -73,7 +80,8 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
     const mon = Boolean(i.monitores?.[eu.id]) && i.criador !== eu.id
     return <>{daEquipe && <span className="tag equipe">Do servidor</span>}{mon && <span className="tag mon">Monitorando</span>}</>
   }
-  const nomeLista = meus ? 'Meus comandos' : 'Minhas tarefas'
+  // dono 27/12: a lista junta comandos, tarefas da equipe e o que a pessoa acompanha, então o nome diz o que ela mostra, pelo filtro
+  const nomeLista = meus ? NOME_DA_LISTA[f] ?? 'Demandas em aberto' : 'Minhas tarefas'
   const relatorio = <BotaoRelatorio rotulo={orbita ? <><Icone n="documento" t={17} /> Gerar relatório</> : undefined} gerar={(d) => relatorioItens(lista, d, nomeLista, `${filtros.find((x) => x.f === f)?.t}${nomeAssunto ? ` · assunto: ${nomeAssunto}` : ''}${b ? ` · busca: ${busca}` : ''}`, todosAssuntos)} />
   // dono 26/12 23h29: no celular os lembretes têm a vez deles, sem dividir a tela com os comandos
   if (orbita && filtro === 'meus' && comLembrete && eu) return <div className="dem"><MeusAbertos eu={eu} lista={abertos} /><button type="button" className="fo-mais fo-ir" onClick={() => ir('#caixa')}>Ver os comandos</button></div>
@@ -82,19 +90,20 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
       {comLembrete && eu && (filtro === 'meus' || !filtro) && !orbita && <><Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO' : 'MINHAS DEMANDAS'} titulo="Demandas" /><MeusAbertos eu={eu} lista={abertos} /></>}
       {!orbita && comLembrete && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus lembretes · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
       <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo={nomeLista}>{!orbita && relatorio}</Titulo>
-      {orbita && <DemandasEmOrbita key={f + asF + b} lista={[...comNovidade, ...semNovidade]} atual={vez} mudar={setVez} ir={ir} podeCobrar={veTudo} />}
-      {orbita && !lista.length && <EmDia texto={b ? 'Nada com esse nome.' : f === 'abertos' ? 'Nenhum comando esperando.' : 'Nada aqui.'} />}
-      {/* dono 26/12 23h29: "simplificar ao máximo". No celular, um comando por vez; a busca, um só campo de escolha e a lista ficam em "Mais" */}
-      <Mais aberto={Boolean(filtro && filtro !== 'abertos')}>
-      {orbita ? <BuscaDemandas busca={busca} buscar={(x) => { setVez(0); setBusca(x) }} filtro={f} filtros={[...filtros.map((x): [string, string, number] => [x.f, x.t, conta(x.f)]), ...(comLembrete ? [['meus', 'Meus lembretes', abertos.filter((a) => !a.resolvido_em).length] as [string, string, number]] : [])]} filtrar={(x) => { setVez(0); ir('#caixa/' + x) }}
+      {/* dono 27/12 18h21: "Tirar o anel". O anel grande fica só no Painel; nas Demandas o celular abre direto na lista
+          (prazo na frente), com a busca e o filtro em cima, sem "Mais" */}
+      <>
+      {orbita ? <BuscaDemandas busca={busca} buscar={setBusca} filtro={f} filtros={[...filtros.map((x): [string, string, number] => [x.f, x.t, conta(x.f)]), ...(comLembrete ? [['meus', 'Meus lembretes', abertos.filter((a) => !a.resolvido_em).length] as [string, string, number]] : [])]} filtrar={(x) => ir('#caixa/' + x)}
         assunto={asF} assuntos={[...todosAssuntos.filter((a) => contaAssuntos.get(a.id)?.total || a.id === asF).map((a): [string, string] => [a.id, a.nome]), ...((contaAssuntos.get('')?.total && todosAssuntos.length) || asF === '-' ? [['-', 'Sem assunto'] as [string, string]] : [])]} porAssunto={mudarAssunto} /> : <>
-      <div className="filtros dem-filtros" role="group" aria-label="Filtrar">{filtros.map((x) => <button key={x.f} type="button" aria-pressed={x.f === f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => { setVez(0); ir(x.f === 'monitorados' && dispositivoAgora() !== 'celular' ? '#painel/central' : '#caixa/' + x.f) }}>{x.t}<span className="dem-conta">{conta(x.f)}</span></button>)}</div>
+      <div className="filtros dem-filtros" role="group" aria-label="Filtrar">{filtros.map((x) => <button key={x.f} type="button" aria-pressed={x.f === f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => { ir(x.f === 'monitorados' && dispositivoAgora() !== 'celular' ? '#painel/central' : '#caixa/' + x.f) }}>{x.t}<span className="dem-conta">{conta(x.f)}</span></button>)}</div>
       <div className="dem-linha"><FiltroA assuntos={todosAssuntos} conta={contaAssuntos} ativo={asF} mudar={mudarAssunto} />
       <label className="dem-busca">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input className="busca" type="search" placeholder="Buscar" aria-label="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </label></div></>}
-      {!orbita && !lista.length && <p className="dica">Nada aqui.</p>}
+      {!lista.length && <p className="dica">{orbita && b ? 'Nada com esse nome.' : orbita && f === 'abertos' ? 'Nenhum comando esperando.' : 'Nada aqui.'}</p>}
+      {/* dono 27/12 18h42: "Destaque e grade". No celular, a mais perto do prazo em destaque e as outras em quadros */}
+      {orbita ? <DemandasEmGrade lista={[...comNovidade, ...semNovidade]} podeCobrar={veTudo} ir={ir} novidade={(i) => { const n = novidades.get(i.id); return n && `${motivoCurto(n)}${n.prazo ? '' : ' · ' + quandoCurto(n.em)}` }} /> :
       <div className={'dem-grupos' + (comNovidade.length && semNovidade.length ? ' dois' : '')}>
         {/* B2-03: cartões com novidade sobem para o topo, com o motivo */}
         {comNovidade.length > 0 && <section className="dem-grupo novidade">
@@ -105,9 +114,9 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
           {comNovidade.length > 0 && <p className="nt-sec-caixa">OUTROS</p>}
           {semNovidade.map((i) => <CartaoItem key={i.id} i={i} grande vigiar={<VigiarNoCartao eu={eu} i={i} />} tags={tags(i)} abrir={() => ir('#item/' + i.id)} />)}
         </section>}
-      </div>
+      </div>}
       {orbita && relatorio}
-      </Mais>
+      </>
     </div>
   )
 }

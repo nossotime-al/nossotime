@@ -102,6 +102,6 @@ export function PreviaDoComando({ titulo, prazo, quem, urgente, marcas }: { titu
 export function CenaDoItem({ i, marcas, botoes }: { i: Item; marcas: ReactNode; botoes: ReactNode }) {
   const agora = Date.now(), t = tempoDoItem(i, agora), atr = atrasado(i, agora), quem = nomesResponsaveis(i), varios = Object.keys(i.responsaveis ?? {}).length > 1
   const corte = atr ? Math.max(0.2, Math.min(0.86, (i.prazo - i.criado_em) / Math.max(1, agora - i.criado_em))) : t.v
-  return <Cena nome="O caminho do comando" marcas={marcas} titulo={i.titulo} grande={t.grande} sub={t.sub} cor={t.cor} quem={quem ? <><b>{quem}</b> {varios ? 'respondem' : 'responde'}</> : i.criador_assinatura} botoes={botoes} atr={atr} corte={corte}
+  return <Cena nome="O caminho do comando" marcas={marcas} titulo={i.titulo} grande={t.grande} sub={t.sub} cor={t.cor} quem={quem ? <><b>{quem}</b> {varios ? 'respondem' : i.formato === 'simples' && Object.keys(i.participantes ?? {}).length > 1 ? 'responde e fecha' : 'responde'}</> : i.criador_assinatura} botoes={botoes} atr={atr} corte={corte}
     dias={Math.max(1, Math.round((agora - i.criado_em) / DIA))} passou={atr ? Math.max(1, Math.round((agora - i.prazo) / DIA)) : 0} passos={caminho(i, agora)} />
 }

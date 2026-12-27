@@ -151,11 +151,13 @@ async function tratarPedido(db, chave, b, agora) {
   if (b.acao === 'itens') {
     const linhasOk = (l, n, txt) => Array.isArray(l) && l.length === n && l.every((x, i) => (txt.includes(i) ? typeof x === 'string' : numero(x)))
     if (!MES.test(String(b.mes)) || typeof b.completo !== 'boolean' || !Array.isArray(b.itens) || b.itens.length > 30000 || !Array.isArray(b.pagos) || b.pagos.length > 20000
-      || !b.itens.every((l) => linhasOk(l, 6, [0, 1, 2, 3])) || !b.pagos.every((l) => linhasOk(l, 6, [0, 1])))
+      || !b.itens.every((l) => linhasOk(l, 6, [0, 1, 2, 3])) || !b.pagos.every((l) => linhasOk(l, l.length === 7 ? 7 : 6, [0, 1])))
       return { status: 400, corpo: { erro: 'mês ou linhas inválidos' } }
     const r2 = (v) => Math.round(v * 100) / 100
     const itens = b.itens.map(([o, c, el, sub, t, d]) => [curto(o, 120), curto(c, 140), curto(el, 120), curto(sub, 140), r2(t), Math.round(d)]).filter((l) => l[1] && l[4])
-    const linhas = b.pagos.map(([o, c, t, d, mx, q]) => ({ credor: curto(c, 140), ug: curto(o, 120), valor: r2(t), n: Math.round(d), max: r2(mx), quase: Math.round(q) })).filter((l) => l.credor && l.valor)
+    // 7º campo (dono 27/12, robô novo): o que saiu de 22 a 31 de dezembro (mês 12) ou de 1º a 15 de janeiro (mês 01), para a corrida de fim de ano
+    const corrida = (f) => (f > 0 ? (/-12$/.test(b.mes) ? { fim10: r2(f) } : /-01$/.test(b.mes) ? { jan15: r2(f) } : {}) : {})
+    const linhas = b.pagos.map(([o, c, t, d, mx, q, f]) => ({ credor: curto(c, 140), ug: curto(o, 120), valor: r2(t), n: Math.round(d), max: r2(mx), quase: Math.round(q), ...corrida(Number(f) || 0) })).filter((l) => l.credor && l.valor)
     // os tipos de despesa do mês saem somados dos itens (o filtro de antes continua igual)
     const tipos = new Map()
     for (const [o, , el, sub, t] of itens) { const k = `${o}|${el}|${sub}`; tipos.set(k, (tipos.get(k) || 0) + t) }

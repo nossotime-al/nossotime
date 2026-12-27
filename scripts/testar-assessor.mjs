@@ -7,7 +7,8 @@ const eu = { id: 'eu', nome: 'João Exemplo', tipo: 'prefeito', ativo: true, set
 const item = (id, prazo, criador, com, mais = {}) => ({ id, titulo: `Comando ${id}`, tipo: 'comando', formato: 'simples', nivel: 'normal', status: 'andamento', criado_em: AGORA - 20 * D, prazo: AGORA + prazo, criador, criador_nome: criador === 'eu' ? eu.nome : 'Lia Melo', participantes: { [com[0]]: { nome: com[1], papel: 'destino', em: 0 } }, responsavel: com[0], responsavel_nome: com[1], responsaveis: { [com[0]]: com[1] }, ...mais })
 const reu = (id, min, st = 'aceito') => ({ id, assunto: `Reunião ${id}`, quando: AGORA + min * M, local: 'Sala 2', status: 'agendada', criador: 'lia', criador_nome: 'Lia Melo', participantes: { eu: { nome: eu.nome, status: st, em: 0 } } })
 const MARCOS = ['m', 'Marcos Reis'], EU = ['eu', eu.nome]
-const fala = (s, ditas = []) => assessor.falaDoTimi({ eu, itens: [], reunioes: [], rota: 'painel', agora: AGORA, ...s }, new Set(ditas))
+const FALAS = []
+const fala = (s, ditas = []) => { const x = assessor.falaDoTimi({ eu, itens: [], reunioes: [], rota: 'painel', agora: AGORA, ...s }, new Set(ditas)); FALAS.push([JSON.stringify(s).slice(0, 80), x]); return x }
 const falhas = [], confere = (nome, ok, veio) => { if (!ok) falhas.push(`${nome} | veio: ${JSON.stringify(veio)}`) }
 const diz = (nome, f, re, humor) => confere(nome, f && re.test(`${f.titulo} ${f.texto}`) && (!humor || f.humor === humor), f)
 
@@ -46,6 +47,18 @@ confere('aviso do comando que já está aberto: não repete', fala({ rota: 'item
 diz('mensagem nova no Chat, sem o texto', fala({ rota: 'painel', mensagens: [{ outro: 'm', nome: 'Marcos Reis', em: AGORA, ultimo: 'segredo' }] }), /^(?!.*segredo).*Mensagem nova no Chat\. De Marcos\./)
 diz('duas conversas sem ler', fala({ rota: 'painel', mensagens: [{ outro: 'm', nome: 'Marcos Reis', em: AGORA }, { outro: 'l', nome: 'Lia Costa', em: AGORA - 1 }] }), /Duas conversas sem ler\. De Marcos e Lia\./)
 confere('já no Chat: calado', fala({ rota: 'chat', mensagens: [{ outro: 'm', nome: 'Marcos Reis', em: AGORA }] }) === null)
+
+// dono 27/12: "Quer que eu ajude a fechar?" sem botão de sim. Vence hoje e é comigo: só oferece o que a tela deixa fazer ali
+const hoje = [item('v', 5 * 36e5, 'lia', EU)], pode = (fechar, prazo) => ({ id: 'v', fechar, prazo })
+f = fala({ rota: 'item', arg: 'v', itens: hoje, podeAqui: pode(true, true) })
+confere('vence hoje comigo: Fechar agora e Pedir mais prazo, de verdade', f?.titulo.startsWith('Vence hoje') && f.botoes.map((b) => `${b.nome}:${b.fazer}`).join() === 'Fechar agora:fechar,Pedir mais prazo:prazo', f)
+confere('vence hoje comigo, só posso fechar: só Fechar agora', fala({ rota: 'item', arg: 'v', itens: hoje, podeAqui: pode(true, false) })?.botoes.map((b) => b.fazer).join() === 'fechar')
+confere('vence hoje comigo, monitoramento: Concluir agora', fala({ rota: 'item', arg: 'v', itens: [item('v', 5 * 36e5, 'lia', EU, { formato: 'monitoramento' })], podeAqui: pode(true, false) })?.botoes[0]?.nome === 'Concluir agora')
+f = fala({ rota: 'item', arg: 'v', itens: hoje, podeAqui: pode(false, false) })
+confere('vence hoje comigo e não posso nada aqui: só o aviso, sem botão', f && f.texto === 'Ainda dá tempo.' && f.botoes.length === 0, f)
+confere('o que a tela de outra demanda deixa fazer não vale aqui', fala({ rota: 'item', arg: 'v', itens: hoje, podeAqui: { id: 'x', fechar: true, prazo: true } })?.botoes.length === 0)
+// trava geral: nenhuma fala pergunta sem dar como responder
+for (const [nome, x] of FALAS) if (x && /\?/.test(`${x.titulo} ${x.texto}`) && !x.botoes.length) falhas.push(`pergunta sem botão (${nome}) | veio: ${JSON.stringify(x)}`)
 
 console.log(falhas.length ? falhas.map((x) => 'FALHOU ' + x).join('\n') : 'Timi puxa a conversa: todas as situações certas.')
 if (falhas.length) process.exit(1)

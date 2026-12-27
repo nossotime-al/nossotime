@@ -6,6 +6,7 @@ import {
 import { deleteObject, getDownloadURL, ref as sref, uploadBytes, uploadBytesResumable } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './firebase'
 import { emEspelho } from './espelho'
+import { AVISO_VIDEO, ehVideo } from './semVideo'
 import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
 import { erroFerias, type Ferias } from './ferias'
 import { devolver, type Guardado } from './arquivo'
@@ -58,6 +59,7 @@ export function marcarPresenca(uid: string, nome: string): Unsubscribe {
 
 /* ---------------------------------------------------------------- anexos (Storage) */
 export async function enviarArquivo(pasta: string, arquivo: File): Promise<Anexo> {
+  if (ehVideo(arquivo)) throw new Error(AVISO_VIDEO)
   if (arquivo.size > 15 * 1024 * 1024) throw new Error('Arquivo maior que 15 MB.')
   if (!/^image\//.test(arquivo.type) && arquivo.type !== 'application/pdf') throw new Error('Envie foto ou PDF.')
   const nome = `${Date.now()}-${arquivo.name.replace(/[^\w.-]+/g, '_').slice(-60)}`
@@ -320,12 +322,19 @@ export async function concluirParte(item: Item, eu: Membro, texto: string, fotos
   })
 }
 /** Radar do secretário: cobrança escrita de follow-up em item atrasado. */
+/** Quem recebe a cobrança de uid: colega marcado (não criou e não é responsável) cobra só o responsável; o chefe e quem criou cobram quem faz. */
+export function cobradosPor(item: Pick<Item, 'participantes' | 'criador' | 'formato' | 'pct_parte' | 'responsavel' | 'responsavel_nome' | 'responsaveis'>, uid: string, faz = quemFaz(item)): [string, string][] {
+  const resp = Object.entries(responsaveisDe(item)), comResp = (item.formato === 'simples' || Boolean(item.pct_parte)) && resp.length > 0
+  const colega = comResp && Boolean(item.participantes?.[uid]) && item.criador !== uid && !resp.some(([id]) => id === uid)
+  return (colega ? resp.map(([id, nome]) => [id, nome || item.participantes?.[id]?.nome || ''] as [string, string]) : faz.map(([id, p]) => [id, p.nome] as [string, string])).filter(([id]) => id !== uid)
+}
 export async function cobrar(item: Item, eu: Membro, texto: string, org: string | undefined = item.org) {
   if (!texto.trim()) throw new Error('Escreva a cobrança.')
   // Cobrança séria (dono, 06/12): fica no item com para quem foi; cada um vê uma janela vermelha até dar retorno,
   // e quem cobrou vê a hora em que cada um viu. O celular recebe com prioridade alta e o servidor reenvia em 2 horas.
   const para: Record<string, string> = {}
-  for (const [id, p] of quemFaz(item)) if (id !== eu.id) para[id] = p.nome
+  // dono 27/12: colega marcado no comando cobra o responsável (quem fecha); a cobrança vai só para ele
+  for (const [id, nome] of cobradosPor(item, eu.id, quemFaz(item))) para[id] = nome
   const n = Object.keys(item.cobrancas ?? {}).length + 1
   const cid = push(noDe(org, 'itens', item.id, 'cobrancas')).key!
   const c: Cobranca = { uid: eu.id, nome: eu.nome, assinatura: assinatura(eu), texto: texto.trim(), em: Date.now(), n, para }
@@ -596,6 +605,7 @@ export const escutarMensagens = (p: string, f: (m: Msg[]) => void, org?: string)
 /** Anexo do chat (foto, PDF ou áudio): fica numa pasta que só as duas pessoas da conversa leem. */
 export async function enviarAnexoChat(p: string, arquivo: Blob, nome: string, org?: string): Promise<Anexo> {
   if (arquivo.size > 15 * 1024 * 1024) throw new Error('Arquivo maior que 15 MB.')
+  if (ehVideo({ type: arquivo.type, name: nome })) throw new Error(AVISO_VIDEO)
   const tipo = arquivo.type || 'application/octet-stream'
   if (!/^(image|audio)\//.test(tipo) && tipo !== 'application/pdf') throw new Error('Envie foto, PDF ou áudio.')
   const r = sref(storage, `nossotime/${INST}/${org || ORG}/chats/${p}/${Date.now()}-${nome.replace(/[^\w.-]+/g, '_').slice(-60)}`)

@@ -10,6 +10,7 @@
  */
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
+const { semIngles, semInglesDados, semInglesWhats } = require('./sem-ingles')
 const { tokensDe } = require('./aparelhos')
 
 const DONO = 'bene.jr84@gmail.com'
@@ -96,7 +97,7 @@ async function alertar(titulo, texto, extra) {
   if (!lista.length) return
   const r = await admin.messaging().sendEachForMulticast({
     tokens: lista.map(([, t]) => t.token),
-    data: { titulo, texto, url: './', urgente: '1', tag: 'seg-' + em },
+    data: semInglesDados({ titulo, texto, url: './', urgente: '1', tag: 'seg-' + em }),
     webpush: { headers: { Urgency: 'high', TTL: '86400' } },
   })
   await Promise.all(r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test((x.error && x.error.code) || ''))
@@ -212,12 +213,13 @@ functions.cloudEvent('vigiaErros', async (ev) => {
   if (avisar) {
     const uid = await uidDoDono()
     const titulo = `🤖 Erro no ${APPS[x.app] || x.app}`
-    const texto = `${x.tela || 'tela'}${x.org ? ` · ${x.org}` : ''}: ${String(x.msg).slice(0, 140)}`
+    // 27/12 (dono): no celular também em português simples, como no WhatsApp (o texto técnico do erro vinha em inglês)
+    const texto = `${require('./dono-aviso').ondeErro(x.tela)}${x.org ? `, cliente ${x.org}` : ''}: ${require('./dono-aviso').explicar(x.tipo, x.msg)}.`
     const lista = uid ? Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token) : []
     if (lista.length) {
       await admin.messaging().sendEachForMulticast({
         tokens: lista.map(([, t]) => t.token),
-        data: { titulo, texto, url: './', tag: 'erro-' + sig },
+        data: semInglesDados({ titulo, texto, url: './', tag: 'erro-' + sig }),
         webpush: { headers: { Urgency: 'high', TTL: '86400' } },
       }).catch((e) => console.error('push erro', e.message))
     }

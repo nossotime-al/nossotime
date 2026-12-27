@@ -6,6 +6,7 @@
  * Não manda nada da conversa: só "Fulano está ligando por vídeo".
  */
 const admin = require('firebase-admin')
+const { semIngles, semInglesDados, semInglesWhats } = require('./sem-ingles')
 const { tokensDe } = require('./aparelhos')
 
 const TEMPO = 45 // segundos, igual ao toque no app (TEMPO_TOQUE)
@@ -34,7 +35,7 @@ async function chamadaPush(ev) {
   if (!lista.length) return
   const r = await admin.messaging().sendEachForMulticast({
     tokens: lista.map(([, t]) => t.token),
-    data: { titulo, texto, url: './', urgente: '1', tag: `chamada-${id}` },
+    data: semInglesDados({ titulo, texto, url: './', urgente: '1', tag: `chamada-${id}` }),
     webpush: { headers: { Urgency: 'high', TTL: String(TEMPO) } },
   })
   await Promise.all(r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test((x.error && x.error.code) || ''))

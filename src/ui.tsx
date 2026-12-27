@@ -213,7 +213,7 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, ferias, so
 }
 
 /** Ajuda "?" (dono 07/12): telas com título conhecido ganham o "?" ao lado do nome. */
-const AJUDA_TITULO: [RegExp, string][] = [[/^Demandas$|^Comandos e Tarefas$|^Meus comandos$|^Minhas tarefas$/, 'demandas'], [/^Reuniões$/, 'reunioes'], [/^Chat$/, 'chat'], [/^Configurações$/, 'ajustes'],
+const AJUDA_TITULO: [RegExp, string][] = [[/^Demandas( em aberto| atrasadas| urgentes| fechadas)?$|^Todas as demandas$|^Monitoramentos$|^Obras$|^Projetos e obras$|^Comandos e Tarefas$|^Minhas tarefas$/, 'demandas'], [/^Reuniões$/, 'reunioes'], [/^Chat$/, 'chat'], [/^Configurações$/, 'ajustes'],
   [/^Avisos$|^Novo aviso$/, 'avisos'], [/^Sala de Comando$/, 'sala'], [/^Secretarias$/, 'secretarias'], [/^Antessala/, 'antessala'], [/^Acessos e convites$/, 'adm'], [/^Novo /, 'novo']]
 export const Titulo = ({ sobre, titulo, children, ajuda }: { sobre?: string; titulo: string; children?: ReactNode; ajuda?: string }) => {
   const chave = ajuda ?? AJUDA_TITULO.find(([r]) => r.test(titulo))?.[1]

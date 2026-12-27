@@ -4,9 +4,9 @@
  */
 import { Fragment, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Icone } from '../../icones'
-import { esperaResposta, faltaNaFicha, type Campo, type Ficha } from '../../lib/acoesTimi'
+import { esperaResposta, faltaNaFicha, faltaResponsavel, type Campo, type Ficha } from '../../lib/acoesTimi'
 import type { AcaoTimi } from '../../lib/dados'
-import { EscolherPessoas } from '../../ui'
+import { EscolherArquivos, EscolherPessoas } from '../../ui'
 import { doCampo, quando, type Item, type Reuniao } from '../../lib/modelo'
 import { ORG } from '../../lib/firebase'
 import { conceitosDe, GESTAO, type Conceito } from '../../lib/primeiroUso'
@@ -24,11 +24,11 @@ export const RostoTimi = ({ avisos }: { avisos: Notificacao[] }) => <RostoVivo g
 
 const ICONE: Record<string, string> = { Comando: 'enviar', Tarefa: 'enviar', Monitoramento: 'grafico', Obra: 'obra', 'Reunião': 'reunioes', Lembrete: 'relogio', [GESTAO.nome]: 'alvo' }
 
-const comoFica = (c: Campo, v: string) => (c.tipo === 'data' ? (doCampo(v) ? quando(doCampo(v)) : '') : c.tipo === 'dia' ? v.split('-').reverse().join('/') : c.opcoes ? c.opcoes.find(([o]) => o === v)?.[1] ?? '' : c.pessoas ? c.pessoas.filter((p) => v.split(',').includes(p.id)).map((p) => p.nome).join(', ') : v)
+const comoFica = (c: Campo, v: string, arquivos: File[] = []) => (c.tipo === 'anexo' ? (arquivos.length ? (arquivos.length === 1 ? arquivos[0].name : `${arquivos.length} arquivos`) : '') : c.tipo === 'data' ? (doCampo(v) ? quando(doCampo(v)) : '') : c.tipo === 'dia' ? v.split('-').reverse().join('/') : c.opcoes ? c.opcoes.find(([o]) => o === v)?.[1] ?? '' : c.pessoas ? c.pessoas.filter((p) => v.split(',').includes(p.id)).map((p) => p.nome).join(', ') : v)
 /** O formulário na conversa (dono 26/12 23h26: "fazer um formulário antes"): o Timi preenche, a pessoa toca na linha que quer mudar e só o botão faz. */
-function FichaTimi({ escrito, ficha, confirmar, desistir, ocupado, online, treino }: { /** como o formulário está agora, para a conversa poder mexer nele */ escrito: MutableRefObject<Record<string, string>>; ficha: Ficha; confirmar: (v: Record<string, string>) => void; desistir: () => void; ocupado: boolean; online: Set<string>; treino: boolean }) {
+function FichaTimi({ escrito, ficha, confirmar, desistir, ocupado, online, treino, arquivos = [], mudarArquivos }: { /** os anexos da conversa: o campo Anexo usa os mesmos */ arquivos?: File[]; mudarArquivos?: (f: File[]) => void; /** como o formulário está agora, para a conversa poder mexer nele */ escrito: MutableRefObject<Record<string, string>>; ficha: Ficha; confirmar: (v: Record<string, string>) => void; desistir: () => void; ocupado: boolean; online: Set<string>; treino: boolean }) {
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(ficha.campos.map((c) => [c.k, c.valor])))
-  const [aberto, setAberto] = useState(() => ficha.campos.find((c) => !c.opcional && !c.valor.trim())?.k ?? ''), [todos, setTodos] = useState(false)
+  const [aberto, setAberto] = useState(() => ficha.campos.find((c) => !c.opcional && !c.valor.trim())?.k ?? (faltaResponsavel(ficha, Object.fromEntries(ficha.campos.map((c) => [c.k, c.valor]))) ? ficha.campos.find((c) => c.dasMarcadas)?.k : '') ?? ''), [todos, setTodos] = useState(false)
   useEffect(() => { escrito.current = v; return () => { escrito.current = {} } }, [v])
   const falta = faltaNaFicha(ficha, v), muda = (k: string, x: string) => setV((a) => ({ ...a, [k]: x })), marcadas = (v.pessoas ?? '').split(',').filter(Boolean)
   return (
@@ -37,14 +37,15 @@ function FichaTimi({ escrito, ficha, confirmar, desistir, ocupado, online, trein
       <div className="tm-ficha">{ficha.campos.filter((c) => !c.dasMarcadas || marcadas.length > 1).map((c) => {
         const val = v[c.k] ?? '', opcoes: [string, string][] = c.dasMarcadas ? (c.pessoas ?? []).filter((p) => marcadas.includes(p.id)).map((p) => [p.id, p.nome]) : c.opcoes ?? []
         return <div key={c.k} className={aberto === c.k ? 'on' : ''}>
-          <button type="button" aria-expanded={aberto === c.k} onClick={() => setAberto(aberto === c.k ? '' : c.k)}><span>{c.nome}</span><b className={c.tipo === 'longo' ? 'longo' : ''}>{comoFica(c, val) || (c.opcional ? 'Sem' : 'Falta')}</b></button>
-          {aberto === c.k && (c.tipo === 'longo' ? <textarea rows={3} value={val} maxLength={1500} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
+          <button type="button" aria-expanded={aberto === c.k} onClick={() => setAberto(aberto === c.k ? '' : c.k)}><span>{c.nome}</span><b className={c.tipo === 'longo' ? 'longo' : ''}>{comoFica(c, val, arquivos) || (c.opcional && !c.dasMarcadas ? 'Sem' : 'Falta')}</b></button>
+          {aberto === c.k && (c.tipo === 'anexo' ? (mudarArquivos ? <EscolherArquivos arquivos={arquivos} mudar={mudarArquivos} /> : null) : c.tipo === 'longo' ? <textarea rows={3} value={val} maxLength={1500} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
             : c.tipo === 'data' || c.tipo === 'dia' ? <input type={c.tipo === 'data' ? 'datetime-local' : 'date'} value={val} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
-              : c.tipo === 'escolha' ? <select value={val} aria-label={c.nome} onChange={(e) => { muda(c.k, e.target.value); setAberto('') }}>{opcoes.map(([o, n]) => <option key={o} value={o}>{n}</option>)}</select>
+              : c.tipo === 'escolha' ? <select value={c.dasMarcadas && !marcadas.includes(val) ? '' : val} aria-label={c.nome} onChange={(e) => { muda(c.k, e.target.value); setAberto('') }}>{c.dasMarcadas && !marcadas.includes(val) && <option value="">Escolha quem fecha…</option>}{opcoes.map(([o, n]) => <option key={o} value={o}>{n}</option>)}</select>
                 : c.tipo === 'pessoa' || c.tipo === 'pessoas' ? <EscolherPessoas membros={c.pessoas ?? []} escolhidos={val.split(',').filter(Boolean)} mudar={(l) => muda(c.k, l.join())} online={online} soUma={c.tipo === 'pessoa'} />
                   : <input value={val} maxLength={140} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />)}
         </div> })}</div>
       {ficha.aviso && <p className="tm-falta">{ficha.aviso}</p>}
+      {faltaResponsavel(ficha, v) && <p className="tm-falta">Escolha o responsável. Só ele fecha o comando.</p>}
       <span className="tm-vaiou"><button type="button" className="tm-ok" disabled={ocupado || Boolean(falta)} title={falta} onClick={() => confirmar(v)}>{treino ? `${ficha.botao} (treino)` : ocupado ? 'Um momento…' : ficha.botao}</button><button type="button" disabled={ocupado} onClick={desistir}>Não</button></span>
     </div>
   )
@@ -73,7 +74,7 @@ const Quadro = ({ q, linhas = q.linhas ?? [] }: { q: QuadroTimi; /** o banco nã
   {linhas.length > 0 && <ul>{linhas.map((l, k) => <li key={k}><span>{l.nome}</span><b className={'c-' + l.tom}>{l.valor}</b>{l.detalhe && <small>{l.detalhe}</small>}</li>)}</ul>}
   {q.rodape && <small>{q.rodape}</small>}
 </div>
-export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, apagar, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas, gestao, chat }: { /** tela grande: a porta do Chat, com quantas mensagens estão sem ler; no celular ela fica na barra */ chat?: number; /** chefes e gabinetes */ gestao?: boolean;
+export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, apagar, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas, gestao, chat }: { /** os anexos da conversa, para o campo Anexo do formulário */ arquivos?: File[]; mudarArquivos?: (f: File[]) => void; /** tela grande: a porta do Chat, com quantas mensagens estão sem ler; no celular ela fica na barra */ chat?: number; /** chefes e gabinetes */ gestao?: boolean;
   /** perguntou o que ele sabe fazer */ explica: number; escrito: MutableRefObject<Record<string, string>>; tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
   texto: string; setTexto: (t: string) => void; mandar: () => void; pensa: boolean; grava: boolean; segundos: number; mic: ReactNode
   /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; /** botões de um aviso que chegou */ respostas: (f: Fala) => { nome: string; acao: AcaoTimi }[]; responder: (a: AcaoTimi) => void; /** apaga a fala da pessoa e a resposta dela */ apagar: (id: string) => void; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; /** ainda buscando o histórico */ abrindo: boolean; /** há falas mais antigas */ antigas?: () => void;
@@ -121,7 +122,7 @@ export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, i
               {f.aviso && !ficha && respostas(f).length > 0 && <span className="tm-resp">{respostas(f).map((r) => <button key={r.nome} type="button" disabled={pensa} onClick={() => responder(r.acao)}>{r.nome}</button>)}</span>}
               {f.texto && !f.montou && !f.reservado && <Copiar texto={[f.texto, ...achados.map((a) => `${a.titulo}: ${a.lado}`)].join('\n')} />}
               {f.de === 'eu' && f.id && <Apagar id={f.id} apagar={apagar} ocupado={pensa} />}
-              {f.montou && k === ultima && ficha && <FichaTimi escrito={escrito} ficha={ficha} confirmar={confirmar} desistir={desistir} ocupado={pensa} online={online} treino={treino} />}
+              {f.montou && k === ultima && ficha && <FichaTimi escrito={escrito} ficha={ficha} confirmar={confirmar} desistir={desistir} ocupado={pensa} online={online} treino={treino} arquivos={arquivos} mudarArquivos={mudarArquivos} />}
             </div></Fragment>
           })}
           {pensa && !ficha && <div className="tm-f timi tm-pensa" role="status" aria-label="O Timi está pensando"><i /><i /><i /></div>}
