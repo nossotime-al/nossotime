@@ -423,7 +423,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
   else if (rota === 'video' && !arg) tela = <SalasNoFone eu={eu} ir={ir} />
   else if (rota === 'video') tela = <VideoPorta key={arg} r={reunioes.find((r) => r.id === arg) ?? salasVivas.salas.find((s) => s.r.id === arg)?.r} aqui={reunioes.some((r) => r.id === arg)} eu={eu} chegou={reunioesChegaram && salasVivas.chegou} ir={ir} />
-  else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />
+  else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} reunioes={reunioes} itens={itens} metas={gestaoTimi} />
   else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} gabinete={doGabinete} secretarias={secs} />
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} />
   else if (rota === 'complementos' && adm) tela = <Complementos ir={ir} />

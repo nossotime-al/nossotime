@@ -11,12 +11,14 @@ import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
 import { erroFerias, type Ferias } from './ferias'
 import { devolver, type Guardado } from './arquivo'
 import { CORES_ASSUNTO, MAX_ASSUNTOS_ITEM, erroNomeAssunto, idsDoItem, limparNome, type Assunto, type CorAssunto } from './assuntos'
+import { cartaoAprovado, erroEtapas, guardarPedidas, lerPedidas, type EtapaPedida, type PedidoEtapas } from './pedirEtapas'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
 import { linkDaReuniao, linkDaSala } from './salaVideo'
 import { casaDoProjeto } from './responsaveis'
 import { casas } from './casas'
 import { camposDaMudanca, dataPorExtenso, emOutroDia, mudouData, quemAvisar } from './reuniaoData'
-import { assinatura, chefeDoRadar, encerraProjeto, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type DecisaoDaAta } from './modelo'
+import { assinatura, chefeDoRadar, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
+import { daCentral, quemFazAtaJaEsta } from './ata'
 
 /* ---------------------------------------------------------------- escutas */
 const comId = <T,>(v: unknown): T[] => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
@@ -24,17 +26,17 @@ const comId = <T,>(v: unknown): T[] => Object.entries((v ?? {}) as Record<string
 /** Itens visíveis: o secretário (e o dono) veem tudo; os outros, só o que está na caixa deles. */
 export function escutarItens(uid: string, tudo: boolean, f: (itens: Item[]) => void): Unsubscribe {
   // dono 27/12: projeto que mora em outra secretaria e tem a pessoa como responsável vem junto, com a pasta dele em `org`
-  const fora = new Map<string, Item>(), deFora = new Map<string, Unsubscribe>()
+  const fora = new Map<string, Item | undefined>(), deFora = new Map<string, Unsubscribe | undefined>()
   let daqui: Item[] = []
-  const juntar = () => f([...daqui, ...[...fora.values()].filter((x) => !daqui.some((y) => y.id === x.id))])
+  const juntar = () => f([...daqui, ...[...fora.values()].filter((x): x is Item => Boolean(x)).filter((x) => !daqui.some((y) => y.id === x.id))])
   const pararFora = onValue(noInst('projetos_fora', uid), (s) => {
     const l = Object.entries((s.val() ?? {}) as Record<string, { org?: string }>).filter(([, x]) => x?.org && x.org !== ORG && /^[\w-]{1,80}$/.test(x.org))
-    for (const [id, u] of deFora) if (!l.some(([k]) => k === id)) { u(); deFora.delete(id); fora.delete(id) }
+    for (const [id, u] of deFora) if (u && !l.some(([k]) => k === id)) { u(); deFora.set(id, undefined); fora.set(id, undefined) }
     casas.clear(); for (const [id, x] of l) casas.set(id, x.org!)
-    for (const [id, x] of l) if (!deFora.has(id)) deFora.set(id, onValue(noDe(x.org, 'itens', id), (v) => { if (v.exists()) fora.set(id, { ...(v.val() as Item), id, org: x.org }); else fora.delete(id); juntar() }, () => { fora.delete(id); juntar() }))
+    for (const [id, x] of l) if (!deFora.get(id)) deFora.set(id, onValue(noDe(x.org, 'itens', id), (v) => { fora.set(id, v.exists() ? { ...(v.val() as Item), id, org: x.org } : undefined); juntar() }, () => { fora.set(id, undefined); juntar() }))
     juntar()
   }, () => undefined)
-  const fimFora = () => { pararFora(); deFora.forEach((u) => u()) }
+  const fimFora = () => { pararFora(); deFora.forEach((u) => u?.()) }
   if (tudo) { const fim = onValue(no('itens'), (s) => { daqui = comId<Item>(s.val()); juntar() }); return () => { fim(); fimFora() } }
   const mapa = new Map<string, Item>()
   const escutas = new Map<string, Unsubscribe>()
@@ -50,7 +52,7 @@ export function escutarItens(uid: string, tudo: boolean, f: (itens: Item[]) => v
   return () => { parar(); escutas.forEach((u) => u()); fimFora() }
 }
 export const escutarMembros = (f: (m: Membro[]) => void) => onValue(no('membros'), (s) => f(comId<Membro>(s.val())))
-export const escutarReunioes = (f: (r: Reuniao[]) => void) => onValue(no('reunioes'), (s) => f(comId<Reuniao>(s.val())))
+export const escutarReunioes = (f: (r: Reuniao[]) => void) => onValue(no('reunioes'), (s) => f(comId<Reuniao>(s.val()).map(quemFazAtaJaEsta)))
 export const escutarOnline = (f: (ids: Set<string>) => void) => onValue(no('online'), (s) => f(new Set(Object.keys((s.val() ?? {}) as object))))
 
 /** Presença: marca "online" enquanto o app estiver aberto. */
@@ -199,6 +201,8 @@ export async function recusarApoio(item: Item, eu: Membro, texto: string) {
 
 export async function fecharItem(item: Item, eu: Membro, texto: string, arquivos: File[], chefe = false) {
   if (item.formato !== 'simples' && !encerraProjeto(item, eu, chefe)) throw new Error('Só o chefe encerra o projeto.')
+  const faltam = etapasQueFaltam(item)
+  if (faltam && !chefe && item.criador !== eu.id) throw new Error(`Conclua antes ${faltam === 1 ? 'a etapa que falta' : `as ${faltam} etapas que faltam`}.`)
   if (!texto.trim()) throw new Error('Escreva como foi resolvido.')
   const anexos = arquivos.length ? await enviarVarios(`itens/${item.id}`, arquivos) : undefined
   await registrar(item, eu, { tipo: 'fechamento', texto: texto.trim(), anexos }, {
@@ -261,6 +265,11 @@ export async function concluirEtapa(item: Item, eu: Membro, et: EtapaV, texto: s
   await registrar(item, eu, { tipo: 'etapa', pct, texto: `${et.texto}${t ? ': ' + t : ''}`, anexos, local }, {
     [`${caminhoEt}/feito`]: feito, progresso: pct, status: item.status === 'aberto' ? 'andamento' : item.status, ...extra,
   })
+  // comando em etapas (dono 27/12): quem mandou acompanha cada etapa concluída
+  if (item.formato === 'simples' && item.criador !== eu.id) {
+    const c = contaEtapas(item.etapas), n = c.feitas + 1
+    void avisar(item.criador, `${n >= c.total ? 'Todas as etapas feitas' : 'Etapa concluída'}: ${item.titulo}`, `${eu.nome}: ${et.texto} (${n} de ${c.total})`, item.id)
+  }
 }
 /** Central (dono 23/12): resposta de um toque à pergunta do projeto parado. Atualiza o projeto, fica no histórico e avisa o chefe. */
 export async function responderPergunta(item: Item, eu: Membro, r: { tipo: 'sim' | 'nao' | 'problema'; texto?: string; fotos?: File[]; para?: number }) {
@@ -447,6 +456,34 @@ export async function retirarPedidoPrazo(item: Item, eu: Membro) {
   if (!item.pedido_prazo) return
   await registrar(item, eu, { tipo: 'prazo_retirado', texto: 'Retirou o pedido de mais prazo', de: item.pedido_prazo.de, para: item.pedido_prazo.para }, { pedido_prazo: null })
 }
+/** Dono 27/12: quem recebeu o comando pede para fazer em etapas; quem mandou é avisado. */
+export async function pedirEtapas(item: Item, eu: Membro, lista: EtapaPedida[]) {
+  const erro = erroEtapas(lista, item.prazo)
+  if (erro) throw new Error(erro)
+  if (item.formato !== 'simples' || contaEtapas(item.etapas).total) throw new Error('Este já anda por etapas.')
+  if (item.pedido_etapas) throw new Error('Já tem um pedido de etapas aguardando resposta.')
+  const pedido: PedidoEtapas = { uid: eu.id, nome: eu.nome, em: Date.now(), etapas: guardarPedidas(lista) }, l = lerPedidas(pedido)
+  await registrar(item, eu, { tipo: 'etapas_pedidas', texto: textoDasPedidas(pedido) }, { pedido_etapas: pedido })
+  if (item.criador !== eu.id) avisarNoItem(item, item.criador, `Pedido de etapas: ${item.titulo}`, `${eu.nome} pede para fazer em ${l.length} etapas: ${cabe(textoDasPedidas(pedido))}`, item.nivel === 'urgente')
+}
+/** "1. Medir (até 28/12); 2. Comprar": o pedido inteiro fica escrito no histórico, mesmo se for negado. */
+const textoDasPedidas = (p: PedidoEtapas) => lerPedidas(p).map((e, k) => `${k + 1}. ${e.texto}${e.prazo ? ` (até ${new Date(e.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })})` : ''}`).join('; ')
+/** No aviso cabe um resumo; a lista inteira está no pedido. */
+const cabe = (t: string) => (t.length > 180 ? t.slice(0, 179).trimEnd() + '…' : t)
+/** Quem mandou (ou o chefe / ADM) aprova ou nega. Aprovar põe as etapas no comando; negar exige o motivo. O prazo não muda. */
+export async function decidirEtapas(item: Item, eu: Membro, aprovar: boolean, texto: string) {
+  const p = item.pedido_etapas, t = texto.trim()
+  if (!p) throw new Error('Esse pedido já foi respondido.')
+  if (!aprovar && t.length < 5) throw new Error('Escreva o motivo para negar.')
+  const n = lerPedidas(p).length, mud: Record<string, unknown> = { pedido_etapas: null }
+  if (aprovar) { mud['etapas/cartoes/pedido'] = cartaoAprovado(p); mud.progresso = 0 }
+  await registrar(item, eu, { tipo: aprovar ? 'etapas_aprovadas' : 'etapas_negadas', texto: [aprovar ? `${n} etapas` : '', t].filter(Boolean).join('. ') }, mud)
+  if (p.uid !== eu.id) avisarNoItem(item, p.uid, `${aprovar ? 'Etapas aprovadas' : 'Etapas negadas'}: ${item.titulo}`, aprovar ? `${eu.nome} aprovou as ${n} etapas. ${t || 'Abra e conclua uma por uma'}` : `${eu.nome} negou o pedido: ${t}`)
+}
+/** Quem pediu pode retirar o pedido enquanto ninguém respondeu. */
+export async function retirarPedidoEtapas(item: Item, eu: Membro) {
+  if (item.pedido_etapas) await registrar(item, eu, { tipo: 'etapas_retiradas', texto: 'Retirou o pedido de etapas' }, { pedido_etapas: null })
+}
 /** Repassar: troca quem executa. O prazo original continua o mesmo (não zera). */
 export async function repassarItem(item: Item, eu: Membro, de: string, para: Convidado, motivo: string) {
   if (motivo.trim().length < 5) throw new Error('Escreva o motivo do repasse.')
@@ -512,7 +549,7 @@ async function mudarDeCasa(item: Item, eu: Membro, org: string, quem: { particip
   const deFora = Object.keys(item.participantes ?? {}).filter((uid) => item.participantes![uid].org)
   await update(ref(db), {
     ...Object.fromEntries(deFora.map((uid) => [indiceFora(uid, id), null])),
-    [caminhoDe(org, 'itens', id)]: limpo({ ...resto, ...quem, monitores: undefined, radar: undefined, ciencias: undefined, cobrancas: undefined, ultima_cobranca: undefined, pedido_prazo: undefined, atualizado_em: agora, registros: { ...resto.registros, [push(no('x')).key!]: reg } }),
+    [caminhoDe(org, 'itens', id)]: limpo({ ...resto, ...quem, monitores: undefined, radar: undefined, ciencias: undefined, cobrancas: undefined, ultima_cobranca: undefined, pedido_prazo: undefined, pedido_etapas: undefined, atualizado_em: agora, registros: { ...resto.registros, [push(no('x')).key!]: reg } }),
     ...Object.fromEntries(Object.keys(quem.participantes).map((uid) => [caminhoDe(org, 'caixa', uid, id), agora])), [['instituicoes', INST, 'comandos_enviados', eu.id, id].join('/')]: { org, titulo: item.titulo, em: agora },
     [caminho('planos', pid, 'fora', id)]: org, [caminho('itens', id)]: null, [caminho('caixa', eu.id, id)]: null,
   })
@@ -588,24 +625,39 @@ export async function restaurar(x: NaLixeira) {
 export const apagarDeVez = (x: NaLixeira) => remove(no('lixeira', x.id))
 
 /* ---------------------------------------------------------------- reuniões */
-export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pauta' | 'quando' | 'local' | 'link' | 'meta' | 'ata_de' | 'modo'>, convidados: Membro[], /** reuniões seguintes de uma série: sem um aviso para cada uma */ quieta = false) {
+export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pauta' | 'quando' | 'local' | 'link' | 'meta' | 'ata_de' | 'modo' | 'assuntos'>, convidados: Membro[], /** reuniões seguintes de uma série: sem um aviso para cada uma */ quieta = false) {
   const id = push(no('reunioes')).key!
   const participantes: Reuniao['participantes'] = {}
   for (const m of convidados) participantes[m.id] = { nome: m.nome, status: 'convidado' }
-  // quem faz a ata também está na reunião
-  if (r.ata_de && !participantes[r.ata_de.id]) participantes[r.ata_de.id] = { nome: r.ata_de.nome, status: 'convidado' }
+  // dono 27/12: quem o chefe marca para fazer a ata já faz parte da reunião, sem precisar aceitar
+  if (r.ata_de) participantes[r.ata_de.id] = { nome: r.ata_de.nome, status: 'participando' }
   await set(no('reunioes', id), limpo({ ...r, link: linkDaReuniao(r.modo, r.link, linkDaSala(INST, ORG, id)), criador: eu.id, criador_nome: eu.nome, criador_tipo: eu.tipo, criada_em: Date.now(), status: 'agendada', participantes }))
   const verm = eu.tipo === 'secretario'
-  if (!quieta) for (const m of convidados) void avisar(m.id, verm ? `Convocação do(a) Secretário(a): ${r.assunto}` : `Convite de reunião: ${r.assunto}`, eu.nome, undefined, verm, id)
+  if (!quieta) for (const m of convidados) if (m.id !== r.ata_de?.id) void avisar(m.id, verm ? `Convocação do(a) Secretário(a): ${r.assunto}` : `Convite de reunião: ${r.assunto}`, eu.nome, undefined, verm, id)
   if (!quieta && r.ata_de) avisarDaAta(eu, r.ata_de.id, r, id)
 }
-const avisarDaAta = (eu: Membro, uid: string, r: Pick<Reuniao, 'assunto' | 'quando'>, id: string) =>
-  void avisar(uid, `Você faz a ata: ${r.assunto}`, `Escolha de ${eu.nome}. Reunião em ${new Date(r.quando).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Dá para falar, escrever e mandar fotos e documentos.`, undefined, false, id)
+const avisarDaAta = (eu: Membro, uid: string, r: Pick<Reuniao, 'assunto' | 'quando' | 'meta'>, id: string) =>
+  void avisar(uid, `${daCentral(r) ? 'Você preenche a pauta e faz a ata' : 'Você faz a ata'}: ${r.assunto}`, `Você já está na reunião. Escolha de ${eu.nome}. Reunião em ${new Date(r.quando).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Dá para falar, escrever e mandar fotos e documentos.`, undefined, false, id)
 /** Dono 25/12: quem chamou a reunião escolhe quem faz a ata (ou troca). A pessoa é avisada e a ata aparece na tela dela. */
-export async function escolherQuemFazAta(r: Reuniao, eu: Membro, m: Membro | null) {
-  await update(no('reunioes', r.id), { ata_de: m ? { id: m.id, nome: m.nome } : null, ...(m && !r.participantes?.[m.id] ? { [`participantes/${m.id}`]: { nome: m.nome, status: 'convidado' } } : {}) })
+export async function escolherQuemFazAta(r: Reuniao, eu: Membro, m: Membro | null, /** a pauta que o Nosso Time montou, para a pessoa já começar com ela */ pronta?: AssuntoPauta[]) {
+  await update(no('reunioes', r.id), { ata_de: m ? { id: m.id, nome: m.nome } : null, ata_troca: null, ...(m && !r.assuntos && pronta?.length ? { assuntos: pronta } : {}), ...(m ? { [`participantes/${m.id}`]: { nome: m.nome, status: 'participando' } } : {}) })
   if (m && m.id !== r.ata_de?.id) avisarDaAta(eu, m.id, r, r.id)
 }
+/** Dono 27/12: "pode pedir substituição ou passar para outra pessoa". Passar: a outra já entra na reunião e quem chamou é avisado. */
+export async function passarAta(r: Reuniao, eu: Membro, m: Membro) {
+  await update(no('reunioes', r.id), { ata_de: { id: m.id, nome: m.nome }, ata_troca: null, [`participantes/${m.id}`]: { nome: m.nome, status: 'participando' }, [`participantes/${eu.id}`]: { nome: eu.nome, status: 'participando', em: Date.now() } }) // quem passou continua na reunião
+  avisarDaAta(eu, m.id, r, r.id)
+  if (r.criador !== eu.id && r.criador !== m.id) void avisar(r.criador, `A ata passou para ${m.nome}`, `${eu.nome} passou a ata de “${r.assunto}”. ${m.nome} já está na reunião.`, undefined, false, r.id)
+}
+/** Pedir substituição: quem chamou escolhe outra pessoa ou mantém. Até lá a ata continua com quem pediu. */
+export async function pedirTrocaDaAta(r: Reuniao, eu: Membro, motivo: string) {
+  const por = motivo.trim().slice(0, 299).replace(/([^.!?])$/, '$1.')
+  await update(no('reunioes', r.id), { ata_troca: limpo({ id: eu.id, nome: eu.nome, motivo: por || undefined, em: Date.now() }) })
+  void avisar(r.criador, `${eu.nome} pediu substituição na ata`, `Reunião “${r.assunto}”.${por ? ` Motivo: ${por}` : ''} Abra e escolha quem faz.`, undefined, true, r.id)
+}
+export const tirarPedidoDeTroca = (id: string) => update(no('reunioes', id), { ata_troca: null })
+/** A pauta de quem preenche (ou de quem chamou): a lista inteira. */
+export const guardarPauta = (id: string, l: AssuntoPauta[]) => update(no('reunioes', id), { assuntos: l.length ? l.map((a) => limpo(a)) : [{ t: '' }] })
 /** A ata pronta, por quem ficou de fazer: grava, encerra a reunião e avisa quem chamou. */
 export async function enviarAta(r: Reuniao, eu: Membro, a: { texto: string; link?: string; decisoes: DecisaoDaAta[]; arquivos: File[] }) {
   if (!a.texto.trim()) throw new Error('Escreva o resumo da reunião.')
@@ -1045,6 +1097,8 @@ export async function montarAtaGravacao(reuniao: string, corpo: { texto: string;
 }
 export const montarAtaVoz = (reuniao: string, corpo: { texto: string; audio?: { mime: string; b64: string } }) =>
   chamarIA<AtaMontada>({ tipo: 'ata_voz', reuniao, ...corpo })
+/** Dono 27/12: a pauta falada. Volta cada assunto, com o que decidir e quem conduz; a pessoa confere antes de guardar. */
+export const montarPautaVoz = (reuniao: string, audio: { mime: string; b64: string }) => chamarIA<{ assuntos?: (AssuntoPauta & { /** o assunto que já estava na pauta */ n?: number })[] }>({ tipo: 'ata_voz', parte: 'pauta', reuniao, texto: '', audio })
 /** Dono 24/12: editar o que o Nosso Time escreveu. O servidor guarda o original e quem mudou; não refaz a análise. */
 export type Editado = { por: string; nome: string; em: number }
 export type AcaoEditar = 'salvar' | 'original' | 'apagar'

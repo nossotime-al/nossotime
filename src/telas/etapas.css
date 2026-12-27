@@ -101,3 +101,4 @@ li.aberta .eta-linha .et-trava { color:var(--acento); border-color:var(--acento)
 /* subir e descer (dono 25/12: a equipe monta as etapas) */
 .et-mover { display:inline-flex; flex:none } .et-mover button { display:grid; place-items:center; width:32px; height:32px; min-height:0; padding:0; border:0; border-radius:8px; box-shadow:none; background:none; color:var(--suave); cursor:pointer } .et-mover button:hover { color:var(--texto); background:var(--chip) } .et-mover button:disabled { opacity:.3; cursor:default } .et-mover svg { transform:rotate(90deg) } .et-mover button:first-child svg { transform:rotate(-90deg) }
 @media (max-width:699px) { .eta-linha:has(.et-mover) { flex-wrap:wrap } .eta-linha:has(.et-mover) > .eta-edita { flex:1 1 calc(100% - 50px) } .eta-linha > .et-mover { margin-left:auto } }
+.eta-dia { margin-right:8px; color:var(--texto); font-weight:700 } .eta-dia.passou { color:var(--alerta) }

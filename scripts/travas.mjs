@@ -526,6 +526,33 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('repetição não leva o pedido de prazo', !/pedido_prazo/.test(ler('functions/repeticoes.js')))
   trava(`Pedir mais prazo: só com justificativa, quem mandou decide e fica no histórico${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
+// 27/12: "No comando, quem recebe o comando pode pedir pra fazer em etapas também, o chefe aprova ou não."
+{
+  const erros = [], ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  const mp = ler('src/lib/maisPrazo.ts'), m = tentar(() => new Function(stripTypeScriptTypes((mp + ler('src/lib/pedirEtapas.ts')).replace(/^import [^\n]*\n/gm, '').replace(/^export /gm, '')) + '\nreturn { etapasDoTexto, erroEtapas, guardarPedidas, lerPedidas, cartaoAprovado, ultimaNegada }')())
+  if (!m) erros.push('arquivos')
+  else {
+    const D = 864e5, agora = Date.UTC(2026, 11, 27, 15), P = agora + 5 * D, a = { texto: 'Medir a quadra' }, b = { texto: 'Comprar o piso', prazo: P }
+    ver('pedido certo passa', m.erroEtapas([a, b], P, agora) === '' && m.erroEtapas([a, b, { texto: ' ' }], P, agora) === '')
+    ver('uma etapa só, treze, data passada ou depois do prazo não vão', [[a], Array(13).fill(a), [a, { ...b, prazo: agora - 2 * D }], [a, { ...b, prazo: P + D }], [a, b, { texto: '', prazo: P }]].every((l) => m.erroEtapas(l, P, agora) !== ''))
+    const p = { uid: 'pedro', nome: 'Pedro', em: agora, etapas: m.guardarPedidas([a, { texto: '' }, b]) }, c = m.cartaoAprovado(p)
+    ver('aprovado entra na ordem, com o dia e quem pediu', c.etapas.e1.texto === a.texto && c.etapas.e2.prazo === P && c.etapas.e2.criado_por === 'pedro' && !('prazo' in c.etapas.e1) && !c.etapas.e3)
+    ver('no Timi, uma etapa por linha, sem o número', JSON.stringify(m.etapasDoTexto('1. Medir\n2) Comprar;- Pintar\n\n3 salas limpas').map((x) => x.texto)) === JSON.stringify(['Medir', 'Comprar', 'Pintar', '3 salas limpas']))
+    ver('a resposta "não" some quando há pedido novo', m.ultimaNegada([{ tipo: 'etapas_pedidas', em: 1 }, { tipo: 'etapas_negadas', em: 2 }])?.em === 2 && !m.ultimaNegada([{ tipo: 'etapas_negadas', em: 2 }, { tipo: 'etapas_pedidas', em: 3 }]))
+  }
+  const dados = semComentario(ler('src/lib/dados.ts')), tela = semComentario(ler('src/telas/ItemTela.tsx')), timi = ler('src/lib/acoesTimi.ts')
+  ver('só quem recebeu pede; só quem gerencia decide', /podePedirEtapas = aberto && souPart && !podeGerir && i\.formato === 'simples'/.test(tela) && /podeDecidir=\{podeGerir\} souQuemPediu=\{i\.pedido_etapas/.test(tela))
+  ver('negar pede motivo e o prazo não muda', /!aprovar && t\.length < 5\) throw new Error\('Escreva o motivo para negar\.'\)\s*const n = lerPedidas/.test(dados) && !/mud\.prazo/.test(dados))
+  ver('quem mandou é avisado do pedido e de cada etapa; quem pediu, da resposta', /`Pedido de etapas: /.test(dados) && /'Etapa concluída'/.test(dados) && /'Etapas aprovadas'/.test(dados))
+  ver('quem recebeu só fecha com todas feitas, na tela, na gravação e no Timi', /const principal = [^\n]*souPart \|\| souCriador\) && !faltamEtapas\b/.test(tela) && /if \(faltam && !chefe && item\.criador !== eu\.id\) throw/.test(dados) && /podeGerir \|\| !etapasQueFaltam\(i\)/.test(timi))
+  // dono 27/12 13h14: "Tem que ter as duas opções, tela padrão e timi para tudo"; "o timi é o assessor e avisa tudo"
+  const at = ler('src/lib/acoesTimi.ts'), rt = ler('src/lib/agente/regras.ts')
+  ver('no Timi ninguém aprova sem ver a lista (a ação sem campo faz na hora)', /aprovar_etapas: \{[^\n]*campos: \(a\) => \[texto\('Recado'/.test(at) && /const pedidas = /.test(at) && /\.tm-falta \{[^}]*white-space:pre-line/.test(ler('src/telas/fone/timi.css')))
+  ver('o Timi avisa ao abrir e conta em "o que espera por mim"', /pedidosPara\(s\)/.test(ler('src/lib/assessorTimi.ts')) && (rt.match(/i\.pedido_etapas/g) ?? []).length >= 2)
+  ver('o aviso diz quais são as etapas', /etapas: \$\{cabe\(textoDasPedidas\(pedido\)\)\}/.test(dados))
+  ver('regras testadas no banco de teste antes de entrar', /testar-regras-pedido-etapas\.mjs/.test(ler('.github/workflows/central-robos.yml')) && ler('firebase/database.rules.json').includes('"pedido_etapas"'))
+  trava(`Comando em etapas: quem recebeu pede, quem mandou aprova ou nega${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
 // 14/12 (sugestão 7, desenho A): substituto nas férias. A pessoa marca os dias e quem fica no lugar; enquanto durar,
 // o servidor manda ao substituto tudo o que entrar na caixa dela, sem laço, e no último dia volta ao normal sozinho.
 {
@@ -3584,6 +3611,13 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && m.ehVideo(f('video/quicktime', 'IMG_1.MOV')) && m.ehVideo(f('video/mp4', 'a.mp4')) && m.ehVideo(f('video/3gpp', 'b.3gp')) && m.ehVideo(f('', 'VID_2.MP4')) && m.ehVideo(f('', 'c.webm'))
     && !m.ehVideo(f('image/heic', 'IMG_2.HEIC')) && !m.ehVideo(f('image/jpeg', 'd.jpg')) && !m.ehVideo(f('application/pdf', 'e.pdf')) && !m.ehVideo(f('audio/mp4', 'f.m4a')) && !m.ehVideo(f('audio/x-m4a', 'g.m4a'))
     && m.semVideo([f('image/jpeg', 'a.jpg'), f('video/quicktime', 'b.mov'), f('application/pdf', 'c.pdf')]).map((x) => x.name).join() === 'a.jpg,c.pdf')
+}
+// Dono 27/12: "Instalar app no Android não está funcionando... Corrija... Trave tbm". O manifesto feito na memória (blob:) depois do login
+// era recusado pela proteção do site e pelo Android. Confere manifesto, ícones, service worker e que nada troca o manifesto (scripts/trava-instalar.mjs).
+{
+  const { conferirInstalacao } = await import('./trava-instalar.mjs')
+  const p = conferirInstalacao(raiz)
+  trava('Instalar o app: Android (Chrome, Samsung, Edge), iPhone e computador' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
 }
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

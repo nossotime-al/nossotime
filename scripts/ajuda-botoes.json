@@ -189,7 +189,8 @@
   "pt-BR pt-BR , pt-BR . Você faz a ata": "isento:não é botão principal",
   "Trocar quem faz a ata Escolher quem faz a ata": "isento:não é botão principal",
   "Marcar reunião": "isento:não é botão principal",
-  "Ver todas as atas": "isento:não é botão principal"
+  "Ver todas as atas": "isento:não é botão principal",
+  "pt-BR pt-BR , pt-BR . pediu substituição na ata Você faz a ata": "isento:não é botão principal"
  },
  "src/telas/Atualizar.tsx": {
   "aria:Atualizar o app": "isento:botão só de ícone; a dica já explica"
@@ -707,7 +708,8 @@
   "Enviar": "isento:o ? Comentar logo acima explica",
   "Reabrir": "isento:não é botão principal",
   "Confirmar: parar de repetir Parar de repetir": "isento:não é botão principal",
-  "Excluir": "isento:não é botão principal"
+  "Excluir": "isento:não é botão principal",
+  "Ver o pedido de etapas": "isento:só rola até o pedido de etapas"
  },
  "src/telas/LeituraDado.tsx": {
   "Minhas cobranças": "isento:atalho depois de enviar: abre a lista de cobranças",
@@ -1326,7 +1328,8 @@
   "Abrir": "isento:não é botão principal",
   "aria:Anterior": "isento:anterior",
   "Próximo": "isento:próximo",
-  "classe:ini-prox": "isento:não é botão principal"
+  "classe:ini-prox": "isento:não é botão principal",
+  "Responder o pedido de etapas": "isento:não é botão principal"
  },
  "src/telas/inicio/InicioEmCena.tsx": {
   "Responder o pedido de prazo": "isento:não é botão principal",
@@ -1338,7 +1341,8 @@
   "Reuniões da Central": "isento:não é botão principal",
   "Um pedido de outra secretaria": "isento:não é botão principal",
   "Agora pt-BR America/Maceio": "isento:não é botão principal",
-  "No prazo %": "isento:não é botão principal"
+  "No prazo %": "isento:não é botão principal",
+  "Responder o pedido de etapas": "isento:não é botão principal"
  },
  "src/telas/inicio/Palco.tsx": {
   "Foco ligado: só o que pede ação. Sair do foco": "isento:o texto do botão já explica",
@@ -1393,5 +1397,46 @@
   "Mudar o texto": "isento:não é botão principal",
   "Separando as fotos… Trocar fotos Pôr fotos": "isento:não é botão principal",
   "Trocar fotos": "isento:não é botão principal"
+ },
+ "src/telas/PedirEtapas.tsx": {
+  "Voltar": "isento:voltar",
+  "Salvando… Negar o pedido": "isento:não é botão principal",
+  "Negar": "isento:não é botão principal",
+  "Aprovar": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar",
+  "classe:pe-tira": "isento:tira a etapa da lista",
+  "Mais uma etapa": "isento:acrescenta uma linha",
+  "classe:primario mp-enviar": "isento:não é botão principal"
+ },
+ "src/telas/ApresReuniao.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "sem-texto": "isento:item de lista",
+  "Modelo": "isento:não é botão principal",
+  "Ver a apresentação completa Só a pauta": "isento:não é botão principal",
+  "Fechar": "isento:fechar",
+  "Completa Ver a apresentação completa Só a pauta": "isento:não é botão principal",
+  "Anterior": "isento:passa a tela",
+  "Próximo": "isento:passa a tela"
+ },
+ "src/telas/PautaDaReuniao.tsx": {
+  "sem-texto": "isento:item de lista",
+  "Ver os outros layouts do Nosso Time": "isento:não é botão principal",
+  "Tirar": "isento:opção de uma fileira",
+  "Guardar na pauta": "isento:não é botão principal",
+  "Desistir": "isento:desistir",
+  "Guardar": "isento:não é botão principal",
+  "Subir": "isento:opção de uma fileira",
+  "Descer": "isento:opção de uma fileira",
+  "Fechar": "isento:fechar",
+  "Falta preencher A preencher": "isento:não é botão principal",
+  "aria:Mostrar só este na tela": "isento:não é botão principal",
+  "Pôr na pauta": "isento:não é botão principal",
+  "classe:rpa-mic": "grupo:g5-pauta-falar",
+  "O Nosso Time está escrevendo… Escrever na pauta": "isento:não é botão principal",
+  "Prefiro escrever": "isento:não é botão principal",
+  "Pôr outro assunto": "isento:não é botão principal",
+  "Desistir do pedido": "isento:não é botão principal",
+  "Passar para Passar Pedir a": "isento:não é botão principal",
+  "Manter": "isento:não é botão principal"
  }
 }

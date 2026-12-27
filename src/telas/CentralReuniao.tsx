@@ -40,10 +40,10 @@ const isoLocal = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 6
 type Fora = Item & { org?: string; org_nome?: string }
 /** Um assunto da pauta: um projeto da Central ou uma frase escrita por quem chamou a reunião. */
 type Assunto = { x?: ProjetoG; t: string; a: AssuntoPauta }
-const doProjeto = (x: ProjetoG): Assunto => ({ x, t: x.i.titulo, a: { item: x.i.id } })
+const doProjeto = (x: ProjetoG): Assunto => ({ x, t: x.i.titulo, a: { item: x.i.id, t: x.i.titulo.slice(0, 200) } })
 /** A pauta que o chefe arrumou; enquanto ele não mexe, a que o Nosso Time monta, do mais grave ao menos, só com os projetos da meta. */
 export function pautaDe(r: Reuniao | undefined, projs: ProjetoG[], desde: number): Assunto[] {
-  if (r?.assuntos) return Object.values(r.assuntos).flatMap((a): Assunto[] => { const x = a.item ? projs.find((y) => y.i.id === a.item) : undefined; return x ? [{ x, t: x.i.titulo, a }] : a.t ? [{ t: a.t, a }] : [] })
+  if (r?.assuntos) return Object.values(r.assuntos).flatMap((a): Assunto[] => { const x = a.item ? projs.find((y) => y.i.id === a.item) : undefined; return x ? [{ x, t: a.t || x.i.titulo, a }] : a.t ? [{ t: a.t, a }] : [] })
   const ps = r?.meta ? projs.filter((x) => x.plano.id === r.meta) : projs
   return montarPauta(ps, riscosDe(ps), desde).map(doProjeto)
 }
@@ -135,7 +135,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
         </section>
       </div>
     </div></>}
-      {marcando && <Marcar eu={eu} metas={metas} reunioes={reunioes} membros={membros} muda={marcando === 'mudar' ? reuniao : undefined} fechar={() => setMarcando(null)} />}
+      {marcando && <Marcar eu={eu} metas={metas} reunioes={reunioes} membros={membros} muda={marcando === 'mudar' ? reuniao : undefined} pronta={(r) => pautaDe({ meta: r.meta } as Reuniao, projs, ultima?.quando ?? 0).map((y) => y.a)} fechar={() => setMarcando(null)} />}
       {escolher && <Escolher titulo="Que projeto entra na pauta?" vazio="Nenhum projeto na Central ainda." multiplo opcoes={projs.map((y) => ({ id: y.i.id, t: y.i.titulo, s: `${y.plano.objetivo}, ${situacaoProjeto(y).t.toLowerCase()}`, marcado: pauta.some((z) => z.a.item === y.i.id) }))} escolher={(id) => { const j = pauta.findIndex((z) => z.a.item === id), y = projs.find((z) => z.i.id === id); if (j >= 0) guardar(pauta.filter((_, i) => i !== j)); else if (y) guardar([...pauta, doProjeto(y)]) }} fechar={() => setEscolher(false)} />}
       {tela && x && <Apresentar titulo={reuniao ? `Reunião de ${new Date(reuniao.quando).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}` : 'Reunião de hoje'} pauta={pauta} metas={metas} k={n} mudar={setK} fechar={() => setTela(false)} />}
     </>
@@ -143,7 +143,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
 }
 
 /** Marca uma reunião ou várias até o prazo da meta. O dia e a hora são de quem chama (dono 23/12 19h30): o campo abre vazio, sem sugestão nossa. */
-function Marcar({ eu, metas, reunioes, membros, muda, fechar }: { eu: Membro; metas: MetaNaTela[]; reunioes: Reuniao[]; membros: Membro[]; muda?: Reuniao; fechar: () => void }) {
+function Marcar({ eu, metas, reunioes, membros, muda, pronta, fechar }: { /** a pauta que o Nosso Time monta: quem vai preencher já recebe com ela */ pronta: (r: { meta?: string }) => AssuntoPauta[]; eu: Membro; metas: MetaNaTela[]; reunioes: Reuniao[]; membros: Membro[]; muda?: Reuniao; fechar: () => void }) {
   const [data, setData] = useState(muda ? paraCampo(muda.quando) : ''), [meta, setMeta] = useState(''), [cada, setCada] = useState(0), [chamar, setChamar] = useState(true), [ataDe, setAtaDe] = useState(muda?.ata_de?.id ?? ''), [modo, setModo] = useState(muda ? modoDe(muda) : 'presencial' as const)
   const [ocupado, setOcupado] = useState(false), [erro, setErro] = useState('')
   const m = metas.find((x) => x.o.p.id === meta), q = data ? doCampo(data) ?? NaN : NaN
@@ -156,8 +156,8 @@ function Marcar({ eu, metas, reunioes, membros, muda, fechar }: { eu: Membro; me
     setOcupado(true)
     try {
       const quemAta = membros.find((y) => y.id === ataDe)
-      if (muda) { await remarcarReuniao(muda, eu, q, { modo, link: linkDaReuniao(modo, muda.link, linkDaSala(INST, ORG, muda.id)) ?? null }); if (ataDe !== (muda.ata_de?.id ?? '')) await escolherQuemFazAta({ ...muda, quando: q }, eu, quemAta ?? null) }
-      else for (const [i, d] of datas.entries()) await criarReuniao(eu, { assunto: (m ? `Reunião de monitoramento: ${m.m.titulo}` : 'Reunião de monitoramento dos projetos').slice(0, 140), pauta: '', quando: d, modo, local: '', link: '', ...(m ? { meta: m.o.p.id } : {}), ...(quemAta ? { ata_de: { id: quemAta.id, nome: quemAta.nome } } : {}) }, m && chamar ? cuidam : [], i > 0)
+      if (muda) { await remarcarReuniao(muda, eu, q, { modo, link: linkDaReuniao(modo, muda.link, linkDaSala(INST, ORG, muda.id)) ?? null }); if (ataDe !== (muda.ata_de?.id ?? '')) await escolherQuemFazAta({ ...muda, quando: q }, eu, quemAta ?? null, pronta(muda)) }
+      else for (const [i, d] of datas.entries()) await criarReuniao(eu, { assunto: (m ? `Reunião de monitoramento: ${m.m.titulo}` : 'Reunião de monitoramento dos projetos').slice(0, 140), pauta: '', quando: d, modo, local: '', link: '', ...(m ? { meta: m.o.p.id } : {}), ...(quemAta ? { ata_de: { id: quemAta.id, nome: quemAta.nome }, assuntos: pronta({ meta: m?.o.p.id }) } : {}) }, m && chamar ? cuidam : [], i > 0)
       fechar()
     } catch (e) { setErro((e as Error).message || 'Não deu para marcar agora.'); setOcupado(false) }
   }

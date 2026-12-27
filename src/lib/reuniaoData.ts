@@ -19,8 +19,8 @@ export const mudouData = (de: number, para: number) => Math.floor(de / 6e4) !== 
 
 /** O que a mudança grava: a data nova, a observação da antiga e cada convidado esperando resposta de novo, também quem tinha recusado o outro dia.
  *  Fica como está quem só pediu para participar e quem está mudando a data. */
-export function camposDaMudanca(r: Pick<Reuniao, 'quando' | 'participantes'>, eu: { id: string; nome: string }, quando: number, agora: number) {
-  const refazem = Object.entries(r.participantes ?? {}).filter(([id, p]) => id !== eu.id && p.status !== 'pedido')
+export function camposDaMudanca(r: Pick<Reuniao, 'quando' | 'participantes' | 'ata_de'>, eu: { id: string; nome: string }, quando: number, agora: number) {
+  const refazem = Object.entries(r.participantes ?? {}).filter(([id, p]) => id !== eu.id && id !== r.ata_de?.id && p.status !== 'pedido') // quem faz a ata não precisa aceitar: só fica avisado
   return {
     quando, data_mudou: { de: r.quando, por: eu.nome, em: agora },
     ...Object.fromEntries(refazem.map(([id, p]) => [`participantes/${id}`, { nome: p.nome, status: 'convidado' as const }])),

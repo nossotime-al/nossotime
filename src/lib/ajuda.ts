@@ -76,6 +76,7 @@ export const AJUDA: Record<string, string> = {
   // Etapas (Etapas.tsx)
   // Palco (inicio/Palco.tsx)
   // Mais prazo (MaisPrazo.tsx)
+  'g3-pedir-etapas': 'Escreva de 2 a 12 etapas, com data se quiser. Quem mandou o comando aprova ou nega. Aprovadas, você conclui uma por uma.',
   'g3-pedir-prazo': 'Abre o pedido de nova data, com o motivo. Quem mandou o comando aprova ou nega, e fica no histórico.',
   // Código das 2 etapas (DuasEtapas.tsx)
   // Chat (Chat.tsx)
@@ -111,6 +112,11 @@ export const AJUDA: Record<string, string> = {
   'g5-lado-cobrar': 'Abre um texto de cobrança já pronto para quem cuida desta etapa. Você pode mudar o texto e envia em Enviar cobrança.',
   'g5-lado-resp': 'Escolha quem cuida deste projeto. Essas pessoas recebem o aviso e podem pôr as etapas e as provas.',
   'g5-meta-nova': 'Abre a folha para pôr uma meta num número dos Dados: escolha o dado, quanto quer chegar e até que ano.',
+  'g5-apr-completa': 'Mostra a reunião em tela cheia: o andamento, as etapas concluídas, o próximo passo e a pauta de agora. Passe pelas setas ou arrastando.',
+  'g5-apr-pauta': 'Mostra na tela só os assuntos da pauta, um por vez. Para mostrar um assunto só, toque na telinha ao lado dele.',
+  'g5-pauta-falar': 'Fale os assuntos, o que precisa ser decidido e quem conduz. O Nosso Time escreve e você confere e muda antes de guardar.',
+  'g5-ata-passar': 'Você escolhe quem vai preencher a pauta e fazer a ata. A pessoa já entra na reunião e recebe o aviso. Você continua na reunião.',
+  'g5-ata-trocar': 'Avisa quem marcou a reunião que você não pode fazer a ata. Até a pessoa escolher outra, a ata continua com você.',
   'g5-reu-nova': 'Abre o formulário para marcar uma reunião: assunto, pauta, dia, onde vai ser e quem participa.',
   'g5-reu-salvar': 'Guarda a reunião. Na reunião nova, cada participante escolhido recebe o convite na hora.',
   'g5-reu-participar': 'Você entra na reunião na hora, sem pedir. Quem marcou vê você na lista de participantes.',

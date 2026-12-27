@@ -47,6 +47,7 @@ export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, po
   const maisBotoes = (x: ItemCena) => {
     const i = porId.get(x.k); if (!i) return null
     return <>
+      {i.pedido_etapas && gere(i) && <button type="button" className="ini-bt" onClick={() => ir('#item/' + i.id)}>Responder o pedido de etapas</button>}
       {i.pedido_prazo && gere(i) ? <button type="button" className="ini-bt" onClick={() => ir('#item/' + i.id)}>Responder o pedido de prazo</button> : gere(i) && <button type="button" className="ini-bt" onClick={() => setAgir({ tipo: 'prazo', itens: [i] })}>Dar mais prazo</button>}
       {cobravel(i) && <button type="button" className="ini-bt" onClick={() => ir('#item/' + i.id)}>Abrir</button>}
       {temCentral(eu) && i.formato === 'simples' && <BotaoVigiar classe="ini-bt" v={vigiaDoItem(i, eu)} />}
