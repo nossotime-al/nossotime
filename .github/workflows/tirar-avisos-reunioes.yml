@@ -1,0 +1,21 @@
+name: Tirar avisos das 23 reuniões da lixeira (uma vez)
+# Dono 27/12: o que era da meta ou do projeto apagado sai junto (functions/tirar-avisos-reunioes.js). Registro só com contagens.
+on:
+  push:
+    branches: [tirar-avisos-reunioes]
+permissions:
+  contents: read
+jobs:
+  limpar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
+        working-directory: functions
+      - run: node tirar-avisos-reunioes.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
