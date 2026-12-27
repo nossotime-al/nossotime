@@ -194,7 +194,7 @@ export const esperaResposta = (l: { acao: AcaoTimi }[]) => l.some((r) => r.acao.
 export function fichaDeCriar(j: ComandoMontado, c: ComQuemAge): Ficha {
   if (j.formato === 'reuniao') {
     const p = c.vida.membros.filter((m) => m.ativo && m.id !== c.eu.id), dentro = j.pessoas.filter((x) => p.some((m) => m.id === x)), fora = j.pessoas.length - dentro.length
-    return { nome: 'Reunião', titulo: 'Nova reunião', botao: 'Marcar reunião', aviso: fora ? plural(fora, 'Uma pessoa é de outra secretaria e não entra nesta reunião.', '# pessoas são de outra secretaria e não entram nesta reunião.') : undefined,
+    return { nome: 'Reunião', titulo: 'Nova reunião', botao: 'Marcar reunião', aviso: fora ? plural(fora, 'Uma pessoa é de outra secretaria e não entra nesta reunião.', '# pessoas são de outra secretaria e não entram nesta reunião.') : j.duvida || undefined,
       campos: [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: j.titulo }, { k: 'pessoas', nome: 'Com', tipo: 'pessoas', valor: dentro.join(), pessoas: p }, { k: 'prazo', nome: 'Quando', tipo: 'data', valor: paraCampo(j.prazo || Date.now() + 864e5) }, { k: 'local', nome: 'Onde', tipo: 'texto', valor: j.local || j.link || '', opcional: true }, { ...texto('Pauta', j.descricao, true) }],
       fazer: async (v) => { const q = p.filter((m) => ids(v.pessoas).includes(m.id)), link = /^https:\/\//.test(v.local.trim()) ? v.local.trim() : j.link || undefined; await criarReuniao(c.eu, { assunto: v.titulo.trim(), pauta: v.texto.trim() || undefined, quando: doCampo(v.prazo), local: v.local.trim() && v.local.trim() !== link ? v.local.trim() : undefined, link }, q); return { diz: `Reunião marcada para ${quando(doCampo(v.prazo))} com ${nomes(q)}.` } } }
   }

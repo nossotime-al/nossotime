@@ -1,6 +1,6 @@
 // Frases do dia a dia no agente de regras (dono 27/12): o que ele tem de entender sozinho, o que tem de passar para o Muse, e o que não pode errar.
 // Pessoas e cartões inventados; não toca no banco nem na internet. Rodar: node scripts/testar-agente.mjs (as travas também rodam).
-import { entender } from './agente-carregar.mjs'
+import { ajustarFicha, entender } from './agente-carregar.mjs'
 
 const D = 864e5, H = 3600e3
 /** sábado, 26/12/2026, 10h em Maceió */
@@ -61,7 +61,7 @@ export const CASOS = [
   ['cria um monitoramento da vacinação nas escolas com a Ana até março', { formato: 'monitoramento', pessoas: ['ana'], titulo: 'Vacinação nas escolas', prazo: em('31/3/2027') }],
   ['obra da praça do Jacintinho, com o Carlos, até 15 de março', { formato: 'obra', pessoas: ['carlos'], titulo: 'Praça do Jacintinho', prazo: em('15/3/2027') }],
   // reunião
-  ['Marca uma reunião com a Rita amanhã às 10h sobre a merenda', { formato: 'reuniao', pessoas: ['rita'], titulo: 'A merenda', prazo: em('27/12', 10) }],
+  ['Marca uma reunião com a Rita amanhã às 10h sobre a merenda', { formato: 'reuniao', pessoas: ['rita'], titulo: 'Merenda', prazo: em('27/12', 10) }],
   ['marca reunião com Ana e Carlos na quinta às 3 da tarde na sala 2 sobre volta às aulas', { formato: 'reuniao', pessoas: ['ana', 'carlos'], titulo: 'Volta às aulas', prazo: em('31/12', 15), local: 'Sala 2' }],
   ['agenda uma reunião com a Ana', { formato: 'resposta', resposta: /Para que dia/ }], ['reunião com o Zé amanhã às 9h', MUSE],
   // lembrete
@@ -102,21 +102,52 @@ export const CASOS = [
 ]
 /** Conversas de mais de uma volta: [falas da pessoa, o resultado da última]. */
 export const CONVERSAS = [
+  // dono 27/12 1h51: depois da pergunta do Timi, a fala seguinte é a resposta dela. Nalva não está na lista de propósito
+  [['Crie uma reunião', 'Comigo é Nalva no gabinete as 15h no dia 27/01'], { formato: 'reuniao', pessoas: [], local: 'Gabinete', prazo: em('27/1/2027', 15), duvida: /Não achei Nalva/ }],
+  [['Crie uma reunião', 'Comigo é Rita no gabinete as 15h no dia 27/01'], { formato: 'reuniao', pessoas: ['rita'], local: 'Gabinete', prazo: em('27/1/2027', 15), titulo: 'Reunião com Rita' }],
+  [['Crie uma reunião', 'xpto qwe?', 'Estava falando da reunião', 'eu e a Ana', 'dia 27/01 às 15h'], { formato: 'reuniao', pessoas: ['ana'], prazo: em('27/1/2027', 15) }],
+  [['Crie uma reunião', 'o que está atrasado?', 'estava falando da reunião'], { formato: 'resposta', resposta: /Para que dia e hora, e com quem/ }],
+  [['marca uma reunião', 'dia 27/01 às 15h', 'nalva'], { formato: 'reuniao', prazo: em('27/1/2027', 15), duvida: /Não achei Nalva/ }],
+  [['marca uma reunião', 'com a Nalva', 'pode ser amanhã às 10h'], { formato: 'reuniao', prazo: em('27/12', 10), duvida: /Não achei Nalva/ }],
+  [['marca reunião com a Nalva dia 27/01 às 15h'], { formato: 'reuniao', prazo: em('27/1/2027', 15), duvida: /Não achei Nalva/ }],
+  [['marca uma reunião', 'sobre a merenda com a Rita e o Carlos quinta às 9'], { formato: 'reuniao', pessoas: ['rita', 'carlos'], titulo: 'Merenda' }],
+  [['cria um comando', 'é para a Ana revisar os contratos até sexta'], { formato: 'simples', pessoas: ['ana'], titulo: 'Revisar os contratos' }],
+  [['cria um comando para a Ana', 'levantar o estoque de soro até sexta'], { formato: 'simples', pessoas: ['ana'], titulo: 'Levantar o estoque de soro' }],
+  [['me lembra', 'pagar o fornecedor dia 5'], { formato: 'lembrete', titulo: 'Pagar o fornecedor' }],
+  [['cobra', 'blablabla xis', 'o do telhado'], { formato: 'acao', acao: 'cobrar', itens: ['telhado'] }],
   [['agenda uma reunião com a Ana', 'sexta às 10h'], { formato: 'reuniao', pessoas: ['ana'], prazo: em('1/1/2027', 10) }], [['marca reunião amanhã às 9h sobre merenda', 'Ana e Rita'], { formato: 'reuniao', pessoas: ['ana', 'rita'], titulo: 'Merenda', prazo: em('27/12', 9) }],
   [['cobra', 'o do telhado'], { formato: 'acao', acao: 'cobrar', itens: ['telhado'] }], [['cobra', 'todos'], { formato: 'acao', acao: 'cobrar', itens: ['mutirao', 'telhado'] }], [['cobra', 'o segundo'], { formato: 'acao', itens: ['telhado'] }], [['cobra', 'deixa pra lá'], { formato: 'resposta', resposta: /não fiz nada/ }],
   [['pede pro João ver os carros até sexta', 'Silva'], { formato: 'simples', pessoas: ['joaos'], titulo: 'Ver os carros' }], [['novo comando', 'para a Ana, revisar os contratos até sexta'], { formato: 'simples', pessoas: ['ana'], titulo: 'Revisar os contratos', prazo: em('1/1/2027') }],
+]
+/** o formulário na tela também é uma pergunta (dono 27/12 1h51) */
+const valores = { titulo: 'Reunião com Ana', pessoas: 'ana', prazo: '2027-01-27T15:00', local: 'Gabinete', texto: '' }
+const reuniaoAberta = [{ k: 'titulo', nome: 'Assunto', tipo: 'texto' }, { k: 'pessoas', nome: 'Com', tipo: 'pessoas', pessoas: possiveis }, { k: 'prazo', nome: 'Quando', tipo: 'data' }, { k: 'local', nome: 'Onde', tipo: 'texto', opcional: true }, { k: 'texto', nome: 'Pauta', tipo: 'longo', opcional: true }].map((c) => ({ ...c, valor: valores[c.k] }))
+const FORMULARIO = [
+  ['muda para as 16h', { prazo: '2027-01-27T16:00' }], ['dia 28', { prazo: '2026-12-28T15:00' }], ['na verdade é dia 29/01 às 9h', { prazo: '2027-01-29T09:00' }], ['e o Carlos também', { pessoas: 'ana,carlos', titulo: 'Reunião com Ana e Carlos' }], ['tira a Ana e coloca o Marcos', { pessoas: 'marcos' }],
+  ['não, é com a Rita', { pessoas: 'rita' }], ['vai ser na sala 2', { local: 'Sala 2' }], ['o assunto é vacinas', { titulo: 'Vacinas' }], ['muda o assunto para falta de vacinas', { titulo: 'Falta de vacinas' }],
+  ['o que está atrasado?', null], ['cobra o Carlos do mutirão', null], ['cancela', null],
+]
+const av = (acao, id) => ({ formato: 'acao', transcricao: '', resposta: '', acao, itens: [id], pessoas: [], titulo: '', descricao: '', prazo: 0, nivel: 'normal', local: '', valor: '' })
+const convite = [av('reuniao_aceitar', 'orcam'), av('reuniao_recusar', 'orcam')], cobranca = [av('responder_cobranca', 'oficio')]
+const AVISOS = [
+  ['aceito', { aviso: convite, sai: { acao: 'reuniao_aceitar', itens: ['orcam'] } }], ['vou sim', { aviso: convite, sai: { acao: 'reuniao_aceitar' } }], ['não posso, estou viajando', { aviso: convite, sai: { acao: 'reuniao_recusar', descricao: 'Estou viajando' } }],
+  ['ainda hoje termino de assinar', { aviso: cobranca, sai: { acao: 'responder_cobranca', itens: ['oficio'], descricao: 'Ainda hoje termino de assinar' } }], ['ciente', { aviso: [av('ciencia', 'oficio')], sai: { acao: 'ciencia', itens: ['oficio'] } }],
+  ['pode', { aviso: [av('aprovar_prazo', 'telhado'), av('negar_prazo', 'telhado')], sai: { acao: 'aprovar_prazo' } }], ['o que está atrasado?', { aviso: convite, sai: { formato: 'resposta' } }], ['sim', { aviso: [av('ciencia', 'oficio'), av('ciencia', 'frota')], sai: { formato: 'resposta', resposta: /a qual/ } }],
 ]
 const igual = (a, q) => q instanceof RegExp ? q.test(String(a)) : JSON.stringify(a) === JSON.stringify(q)
 const errado = (r, q) => (q === null ? (r ? r.j : '') : !r ? 'passou para o Muse' : Object.entries(q).some(([k, v]) => !igual(r.j[k], v)) ? r.j : '')
 export function conferir() {
   const falhas = []
   for (const [f, q, mais] of CASOS) { const r = entender(f, { ...base, ...mais }), e = errado(r, q); if (e) falhas.push([f, e]) }
-  for (const [l, q] of CONVERSAS) { let r = null, pendente; for (const f of l) { r = entender(f, { ...base, pendente }); pendente = r?.pendente } const e = errado(r, q); if (e) falhas.push([l.join(' / '), e]) }
-  return { total: CASOS.length + CONVERSAS.length, falhas }
+  for (const [l, q] of CONVERSAS) { let r = null, pendente, anterior; for (const f of l) { const c = { ...base, pendente, anterior }; r = entender(f, c) ?? entender(f, { ...c, sozinho: true }); pendente = r?.pendente; if (pendente) anterior = pendente } const e = errado(r, q); if (e) falhas.push([l.join(' / '), e]) }
+  for (const [f, q] of FORMULARIO) { const r = ajustarFicha(f, reuniaoAberta, valores, AGORA), e = q === null ? (r ? r.v : '') : !r ? 'não mexeu' : Object.entries(q).some(([k, v]) => r.v[k] !== v) ? r.v : ''; if (e) falhas.push([`formulário aberto: ${f}`, e]) }
+  { const m = ajustarFicha('que a reunião atrasou', [{ k: 'pessoa', nome: 'Para', tipo: 'pessoa', valor: 'ana', pessoas: possiveis }, { k: 'texto', nome: 'Mensagem', tipo: 'longo', valor: '' }], { pessoa: 'ana', texto: '' }, AGORA); if (m?.v.texto !== 'A reunião atrasou') falhas.push(['mensagem que faltava', m]) }
+  for (const [f, q] of AVISOS) { const c = { ...base, aviso: q.aviso }, r = entender(f, c) ?? entender(f, { ...c, sozinho: true }), e = errado(r, q.sai); if (e) falhas.push([`resposta ao aviso: ${f}`, e]) }
+  return { total: CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1, falhas }
 }
 if (process.argv[1]?.endsWith('testar-agente.mjs')) {
   const { total, falhas } = conferir()
-  for (const [f, e] of falhas) console.log(`ERRO  ${f}\n      ${typeof e === 'string' ? e : JSON.stringify(e, (k, v) => (v === '' || (Array.isArray(v) && !v.length) ? undefined : k === 'prazo' && v ? new Date(v - 3 * H).toISOString().slice(0, 16) : v))}`)
+  for (const [f, e] of falhas) console.log(`ERRO  ${f}\n      ${typeof e === 'string' ? e : JSON.stringify(e, (k, v) => (v === '' || (Array.isArray(v) && !v.length) ? undefined : k === 'prazo' && v > 0 ? new Date(v - 3 * H).toISOString().slice(0, 16) : v))}`)
   console.log(`${total - falhas.length} de ${total} certas`)
   process.exit(falhas.length ? 1 : 0)
 }
