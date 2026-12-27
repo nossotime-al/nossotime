@@ -5,7 +5,6 @@ import { assinatura, chefeMaior, ehNucleo, nomeTipo, par, podeIniciarChat, quand
 import { Anexos, Avatar, FileiraSecretarios, Titulo, useAcao } from '../ui'
 import { Icone } from '../icones'
 import { Ajuda } from './Ajuda'
-import { INST, ORG } from '../lib/firebase'
 import { PessoasEmOrbita } from './fone/Telas'
 import { useOrbita } from './fone/Orbita'
 import { useEspelho } from '../lib/espelho'
