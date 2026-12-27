@@ -173,8 +173,8 @@
       "blocos": [
         "- **Comandos e tarefas**: quem criou, quem participa e os chefes da pasta. O Gabinete do Prefeito ou do Governador vê os de todas as secretarias.",
         "- **Diligências**: só o chefe.",
-        "- **Chat**: só as duas pessoas da conversa. O chefe e o administrador do órgão não leem. A equipe do Nosso Time vê só a quantidade e o horário das mensagens, sem o texto, a não ser no Entrar como, explicado abaixo.",
-        "- **Conversa com o Timi, lembretes e painel pessoal**: só você. O registro de ofensa a colega também é visto pelo secretário.",
+        "- **Chat**: só as duas pessoas da conversa. Ninguém mais lê: nem o chefe, nem o administrador do órgão, nem a equipe do Nosso Time. A equipe vê só a quantidade e o horário das mensagens, sem o texto.",
+        "- **Conversa com o Timi, lembretes e painel pessoal**: só você, também no Entrar como. O registro de ofensa a colega também é visto pelo secretário.",
         "- **E-mail e WhatsApp**: você e o administrador do seu órgão.",
         "- **Foto do perfil**: qualquer pessoa com conta no sistema.",
         "- **Reuniões, agenda do chefe, férias e quem está online**: as pessoas do seu órgão.",
@@ -182,7 +182,7 @@
         "- **Vistorias, chamados e formulários**: as pessoas ativas da secretaria, o Secretário e o Gabinete.",
         "- **Arquivos anexados**: ficam no Google Cloud e só abrem para quem tem conta no sistema.",
         "- **Equipe do Nosso Time** (dono da plataforma e pessoas convidadas por ele): administra todos os clientes e vê os cadastros, o trabalho, as conversas do suporte, os registros de segurança e os erros.",
-        "- **Entrar como**: para resolver um problema, o dono da plataforma pode abrir o aplicativo exatamente como você o vê, sem a sua senha, por até 1 hora. Nesse modo ele vê o que você vê, inclusive o chat e a conversa com o Timi. Nessa hora o aplicativo não marca você como online nem dá ciência por você. Cada entrada fica registrada por 24 meses, com quem entrou, como quem, quando e por quanto tempo."
+        "- **Entrar como**: para resolver um problema, o dono da plataforma pode abrir o aplicativo como você o vê, sem a sua senha, por até 1 hora. O chat e a conversa com o Timi ficam fechados nesse modo, e ele não aceita o termo, não marca você como online nem dá ciência por você. Cada entrada fica registrada por 24 meses, com quem entrou, como quem, quando e por quanto tempo."
       ]
     },
     {
@@ -332,15 +332,6 @@
       ]
     },
     {
-      "se": "termo(?:s)? de uso|termo d[oe] (?:app|nosso time)|contrato de uso|o que (?:eu )?aceitei|^(?:o )?termo$",
-      "resposta": "As regras e o termo de uso estão no menu, em Termo de uso e privacidade. Ali você lê tudo, vê a versão e quando você aceitou.",
-      "abrir": "termo",
-      "exemplos": [
-        "Onde está o termo de uso?",
-        "O que eu aceitei?"
-      ]
-    },
-    {
       "se": "permiss(?:ao|oes)|(?:pede|pediu|pedindo|usa|usam) (?:a |o |minha |meu )?(?:camera|microfone|localizacao|gps)|por que (?:pede|pediu|quer) (?:a |o )?(?:camera|microfone|localizacao|notificac\\w+)",
       "resposta": "permissoes",
       "abrir": "termo",
@@ -351,7 +342,7 @@
     },
     {
       "se": "(?:quem|alguem) (?:pode )?(?:ve|le|ver|ler|acessa|acessar|olha) (?:o |a |as |os |minhas? |meus? )*(?:chat|conversas?|mensagens|dados)|o chefe (?:ve|le) (?:o |a |meu |minha )*(?:chat|conversas?|mensagens)|o (?:adm|administrador|dono) (?:ve|le)",
-      "resposta": "No chat, só as duas pessoas da conversa leem. O chefe e o administrador do órgão não leem. A única exceção é o Entrar como: para resolver um problema, o dono da plataforma pode abrir o app como você por até 1 hora, e cada entrada fica registrada por 24 meses. Os detalhes estão em Termo de uso e privacidade, em Quem vê o quê.",
+      "resposta": "No chat, só as duas pessoas da conversa leem. Nem o chefe, nem o administrador do órgão, nem a equipe do Nosso Time, nem no Entrar como. Está em Termo de uso e privacidade, em Quem vê o quê.",
       "abrir": "termo",
       "exemplos": [
         "Quem vê o meu chat?",
@@ -361,7 +352,7 @@
     },
     {
       "se": "entrar como|(?:o dono|o suporte|a equipe) (?:pode )?(?:entra|entrar) (?:na minha conta|como eu)",
-      "resposta": "O Entrar como deixa o dono da plataforma abrir o app exatamente como você o vê, sem a sua senha, por até 1 hora, para resolver um problema. Ele vê o que você vê, inclusive o chat e a conversa comigo. Cada entrada fica registrada por 24 meses.",
+      "resposta": "O Entrar como deixa o dono da plataforma abrir o app como você o vê, sem a sua senha, por até 1 hora, para resolver um problema. O chat e a nossa conversa ficam fechados nesse modo. Cada entrada fica registrada por 24 meses.",
       "abrir": "termo",
       "exemplos": [
         "O que é o entrar como?",
@@ -369,16 +360,17 @@
       ]
     },
     {
-      "se": "(?:grava|gravado|gravam|grava\\w*) (?:a |as |o |minha )?(?:reuni\\w+|chamadas?|ligac\\w+|videoconferencia|video)|a reuniao (?:e|fica) gravada",
+      "se": "(?:grava|gravado|gravam|grava\\w*) (?:a |as |o |minha )?(?:reuni\\w+|chamadas?|ligac\\w+|videoconferencia|video)|a reuniao (?:e|fica) gravada|gravac\\w+ d[ae]s? (?:reuni\\w+|chamadas?|ligac\\w+|videoconferencia)",
       "resposta": "As videoconferências e as chamadas não são gravadas. Só a gravação que alguém envia para fazer a ata fica guardada, e ela é apagada assim que a ata fica pronta.",
       "abrir": "termo",
       "exemplos": [
         "A reunião fica gravada?",
-        "Vocês gravam as chamadas?"
+        "Vocês gravam as chamadas?",
+        "O termo fala da gravação da reunião?"
       ]
     },
     {
-      "se": "(?:minha )?localizacao|gps|onde eu (?:estou|estava)|rastrea\\w*|me (?:segue|seguir|rastreia)",
+      "se": "minha localizacao|(?:o app|o sistema|voces?|vcs?) (?:me )?(?:rastreia\\w*|segue\\w*|acompanha\\w*)|onde eu (?:estou|estava)|por que (?:pede|pediu|quer) (?:a )?localizacao",
       "resposta": "A localização só é pedida em momentos certos: no Nosso Time, ao concluir a etapa de uma obra; no Time em Campo, na chegada da vistoria, ao tirar foto com carimbo e no Perto de mim. O app não acompanha você fora disso.",
       "abrir": "termo",
       "exemplos": [
@@ -423,6 +415,25 @@
       ]
     },
     {
+      "se": "(?:quem (?:e|sao) (?:o |a |os )?responsav\\w+ (?:pel[oa]s?|por) (?:meus |os )?dados|controlador|operador de dados|base legal)",
+      "resposta": "secao:papeis",
+      "abrir": "termo",
+      "exemplos": [
+        "Quem é responsável pelos meus dados?",
+        "Qual a base legal?"
+      ]
+    },
+    {
+      "se": "termo(?:s)? de uso|termo d[oe] (?:app|nosso time)|contrato de uso|o que (?:eu )?aceitei|^(?:o )?termo$",
+      "resposta": "As regras e o termo de uso estão no menu, em Termo de uso e privacidade. Ali você lê tudo, vê a versão e quando você aceitou.",
+      "abrir": "termo",
+      "exemplos": [
+        "Onde está o termo de uso?",
+        "O que eu aceitei?"
+      ],
+      "geral": true
+    },
+    {
       "se": "privacidade|lgpd|protecao de dados|meus dados|dados pessoais|o que (?:voces|o app|o sistema|o nosso time) (?:guarda|sabe|coleta)|(?:quais |que )?dados (?:voces |o app |o sistema )?(?:guard|colet)\\w+",
       "resposta": "O sistema guarda o seu cadastro, o que você registra no trabalho, as conversas e alguns registros de uso e segurança. Nada é vendido nem usado para publicidade. A lista completa, quem vê e por quanto tempo estão em Termo de uso e privacidade, no menu.",
       "abrir": "termo",
@@ -430,7 +441,8 @@
         "Quais dados vocês guardam?",
         "E a LGPD?",
         "Política de privacidade"
-      ]
+      ],
+      "geral": true
     }
   ]
 }

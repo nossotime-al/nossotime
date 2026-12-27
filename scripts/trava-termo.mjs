@@ -51,6 +51,20 @@ for (const p of termo.perguntas ?? []) {
   if (!(p.exemplos ?? []).length) falha(`Pergunta do Timi sem exemplo: ${p.se}`)
 }
 
+/* 1b. o Timi sabe o termo de cor (dono 27/12 19h04): cada parte é achada pelo próprio título, e as perguntas prontas respondem */
+if (cob.timi) {
+  const { buscarNoTermo } = await import(join(RAIZ, 'src/termo/termo-app.ts'))
+  for (const s of secoes) { const r = buscarNoTermo(`O que diz o termo sobre ${s.titulo.toLowerCase()}?`); if (!r || (r.parte && r.parte !== s.titulo)) falha(`O Timi não acha a parte "${s.titulo}" do termo (achou ${r?.parte || 'nada'}).`) }
+  for (const p of termo.perguntas) for (const ex of p.exemplos ?? []) if (!buscarNoTermo(ex)) falha(`O Timi não responde "${ex}".`)
+  if (buscarNoTermo('manda o relatório para o Carlos amanhã')) falha('O Timi responde pelo termo a um pedido de trabalho.')
+}
+/* 1c. o que o termo promete sobre o chat no Entrar como vale nas regras do banco e dos arquivos */
+if (cob.espelho_fecha) {
+  const r = ler(cob.espelho_fecha.banco), st = ler(cob.espelho_fecha.arquivos)
+  for (const k of cob.espelho_fecha.nos) { const m = new RegExp(`"${k}": \\{[^]*?"\\.read": "([^"]*)"`).exec(r); if (!m || !m[1].includes('auth.token.espelho == null')) falha(`O termo diz que no Entrar como ${k} fica fechado, mas a regra do banco deixa ler.`) }
+  if (!/chats\/\{par\}\/\{arquivo\}[^}]*allow get:[^;]*espelho/.test(st)) falha('O termo diz que no Entrar como os anexos do chat ficam fechados, mas a regra dos arquivos deixa abrir.')
+}
+
 /* 2. o código */
 const arquivos = []
 const andar = (c) => {
@@ -75,7 +89,8 @@ const RECURSOS = {
 // recursos que não pedem permissão: o termo tem que citar com estas palavras
 const CITADOS = { vibracao: 'vibração', tela_acesa: 'tela acesa', area_transferencia: 'cópia de textos', compartilhar: 'menu de compartilhar', instalar: 'instalação' }
 const achados = new Map()
-for (const [c, t] of conteudo) { if ((!c.startsWith('src/') && !c.startsWith('public/')) || c.startsWith('src/termo/')) continue; for (const [k, re] of Object.entries(RECURSOS)) if (re.test(t)) { if (!achados.has(k)) achados.set(k, c) } }
+// arquivo que só cita as funções do aparelho para outro fim (ex.: a proteção de tela embrulha as janelas para não ficar branca) fica em recursos_ignorar, com o motivo
+for (const [c, t] of conteudo) { if ((!c.startsWith('src/') && !c.startsWith('public/')) || c.startsWith('src/termo/') || cob.recursos_ignorar?.[c]) continue; for (const [k, re] of Object.entries(RECURSOS)) if (re.test(t)) { if (!achados.has(k)) achados.set(k, c) } }
 for (const [k, onde] of achados) {
   if (!cob.permissoes.includes(k)) { falha(`Recurso do aparelho novo no código: ${k} (${onde}). Conte no termo para que serve e ponha em ${COB} > permissoes.`); continue }
   if (CITADOS[k]) { if (!textoSecao('permissoes').toLowerCase().includes(CITADOS[k])) falha(`O termo não cita "${CITADOS[k]}" (${k}) em "O que o aparelho pede".`) }
@@ -137,7 +152,7 @@ for (const [grupo, conf] of Object.entries(cob.arquivos ?? {})) {
 if (cob.original) {
   for (const f of ['src/termo/termo.json', 'src/termo/termo-app.ts']) {
     try {
-      const r = await fetch(`${cob.original}/${f}`, { signal: AbortSignal.timeout(15000) })
+      const r = await fetch(`${cob.original}/${f}?v=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(15000) })
       if (!r.ok) throw new Error(String(r.status))
       if (impressao(await r.text()) !== impressao(ler(f))) falha(`${f} está diferente do original no nossotime. Copie de lá antes de publicar.`)
     } catch (e) { if (process.env.CI) falha(`Não deu para conferir ${f} com o original do nossotime (${e.message}).`); else console.warn(`aviso: sem internet para conferir ${f} com o nossotime`) }

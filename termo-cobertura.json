@@ -1,7 +1,7 @@
 {
   "app": "nossotime",
   "termo_versao": "1.0",
-  "termo_hash": "a1f3c6c37e0ecfc64ec6854c23ae66ea983bd965f913bc2c136cf32235b39131",
+  "termo_hash": "dbc0b0bc75a8f7eb8479858215481560068e42338286d50ea4bb31066192d067",
   "pastas": [
     "src",
     "functions",
@@ -723,5 +723,18 @@
       "pdfjs-dist": "interno",
       "yauzl": "interno"
     }
+  },
+  "recursos_ignorar": {
+    "src/lib/protecaoTela.ts": "Só embrulha as janelas que o aparelho abre, para a tela não ficar branca; não pede nenhum acesso."
+  },
+  "timi": true,
+  "espelho_fecha": {
+    "banco": "firebase/database.rules.json",
+    "arquivos": "firebase/storage.rules",
+    "nos": [
+      "chats",
+      "conversas",
+      "timi_conversa"
+    ]
   }
 }

@@ -82,6 +82,8 @@ const fazAta = `(${ativo} && ${B}.child('reunioes').child($id).child('ata_de').c
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
+// dono 27/12 19h06: no "Entrar como" (marca espelho na entrada) o chat e a conversa com o Timi da pessoa ficam fechados
+const foraDoEspelho = 'auth.token.espelho == null'
 const podeIniciarChat = ou(chefeTopoEu, e(`!${chefeTopoAlvo(outroPar)}`, ou(`${alvoM(outroPar)}.child('tipo').val() !== 'secretario'`, topoEu)))
 // B2-15: quem o Time ADM deixou ver a tela do chefe (uid) lê os comandos dele, só para olhar
 const veTelaDe = (uid) => `(${logado} && root.child('instituicoes').child($inst).child('acesso_telas').child(auth.uid).child(${uid}).exists())`
@@ -491,8 +493,8 @@ const nossoTime = {
         // A conversa da pessoa com o Timi (dono 27/12): uma só, com histórico. Só ela lê e grava a sua
         timi_conversa: {
           $uid: {
-            '.read': `auth.uid === $uid`,
-            '.write': e(ativo, `auth.uid === $uid`),
+            '.read': e(`auth.uid === $uid`, foraDoEspelho),
+            '.write': e(ativo, `auth.uid === $uid`, foraDoEspelho),
             '.indexOn': ['em'],
             $id: { '.validate': `newData.hasChildren(['de', 'texto', 'em']) && newData.child('de').val().matches(/^(eu|timi)$/) && newData.child('texto').isString() && newData.child('texto').val().length <= 4000 && newData.child('em').isNumber()` },
           },
@@ -577,14 +579,14 @@ const nossoTime = {
         // a conversa do Prefeito com um Secretário fica no órgão do Secretário
         chats: {
           $par: {
-            '.read': e(ou(ativo, gabInst), noPar),
-            '.write': e(ou(ativo, gabInst), noPar, ou('data.exists()', podeIniciarChat, dono)),
+            '.read': e(ou(ativo, gabInst), noPar, foraDoEspelho),
+            '.write': e(ou(ativo, gabInst), noPar, ou('data.exists()', podeIniciarChat, dono), foraDoEspelho),
           },
         },
         conversas: {
           $uid: {
-            '.read': `auth.uid === $uid`,
-            $par: { '.write': e(ou(ativo, gabInst), noPar, ou(`$par.beginsWith($uid + '_')`, `$par.endsWith('_' + $uid)`)) },
+            '.read': e(`auth.uid === $uid`, foraDoEspelho),
+            $par: { '.write': e(ou(ativo, gabInst), noPar, ou(`$par.beginsWith($uid + '_')`, `$par.endsWith('_' + $uid)`), foraDoEspelho) },
           },
         },
         // Sugestão 7 (dono, 14/12): férias e substituto. Só a própria pessoa (ou o ADM) marca; quem está no órgão lê, para o

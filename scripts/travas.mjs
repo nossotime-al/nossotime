@@ -3301,7 +3301,8 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     trava('Timi: perguntar o que ele sabe fazer só abre a explicação, nada entra na conversa (dono 27/12 1h30)', /if \(!audio && soExplica\(corpo\.texto\)\) \{ setTexto\(''\); setExplica/.test(cv) && /if \(soExplica\(disse\)\) \{ setFalas\(\(l\) => l\.filter\(\(f\) => f !== dela\)\)/.test(cv) && /if \(explica\) \{ setCasa\(true\)/.test(tl))
     trava('Timi: o robô nunca some enquanto explica, e o Voltar fica sempre à mostra (dono 27/12 1h32)', /<div className="tm-palco"><TimiVivo className="tm-corpo"/.test(tl) && !/!sobre && <TimiVivo/.test(tl) && /\.tm-lendo \.tm-palco \{ position:sticky; top:0/.test(ler('src/telas/fone/timi.css')))
     trava('Timi: notícia ruim, cara de preocupado; notícia boa, cara feliz; o nome do cartão não engana (dono 27/12 1h23)', av('COBRANÇA: x', 'cobranca') === 'ruim' && av('Prazo negado: x', 'outro') === 'ruim' && av('Resolvido: Mutirão atrasado', 'concluido') === 'bom' && av('Prazo aprovado: x', 'outro') === 'bom' && av('Retorno da cobrança: x', 'cobranca') === 'bom' && av('Novo Comando: Cobrança atrasada', 'marcacao') === 'neutro' && av('CAUC: tudo em dia', 'outro', '') === 'bom' && hr('Nada atrasado.') === 'bom' && hr('2 atrasados com você.') === 'ruim')
-    trava('Timi: só a própria pessoa lê e grava a conversa dela', rg['.read'] === '(auth.uid === $uid)' || rg['.read'] === 'auth.uid === $uid', rg['.read'])
+    // dono 27/12 19h06: e fica fechada no "Entrar como" (termo de uso)
+    trava('Timi: só a própria pessoa lê e grava a conversa dela, e nem o Entrar como lê', rg['.read'] === '((auth.uid === $uid) && (auth.token.espelho == null))', rg['.read'])
   }
   // dono 27/12 1h45, sobre o menu cinza do iPhone nas Demandas: "Melhore isso, tem que ser foda! Cinematográfico"
   { const cpt = ler('src/telas/fone/Completa.tsx'), esc = ler('src/telas/fone/Escolha.tsx')

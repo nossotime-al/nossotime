@@ -21,7 +21,7 @@ type Permissao = { nome: string; para: string; quando: string; apps: AppTermo[] 
 export type Termo = {
   versao: string; data: string; empresa: { nome: string; cnpj: string; contato: string }; apps: Record<AppTermo, string>
   regras: string[]; termo: Secao[]; privacidade: Secao[]; permissoes: Record<string, Permissao>
-  perguntas: { se: string; resposta: string; abrir?: string }[]
+  perguntas: { se: string; resposta: string; abrir?: string; geral?: boolean; exemplos?: string[] }[]
 }
 export type TipoPermissao = 'microfone' | 'camera' | 'localizacao' | 'notificacoes' | 'tela' | 'ditado'
 export type Aceite = { versao: string; em?: number; app: AppTermo; aparelho: string; leu_tudo: boolean }
@@ -79,6 +79,59 @@ function blocosHtml(blocos: string[], app?: AppTermo) {
 }
 /** O texto puro de uma seção, para o Timi e as travas. */
 export const textoDaSecao = (s: Secao) => s.blocos.map((b) => preencher(b).replace(/\*\*/g, '').replace(/^- /, '• ')).join('\n')
+
+/* ------------------------------------------------------------------ o Timi sabe o termo de cor */
+/*
+ * Dono 27/12 19h04: "Coloque o Timi pra decorar eles e memorizar". O Timi responde qualquer pergunta sobre as regras, o termo e a
+ * privacidade pelo próprio texto em vigor: 1) as perguntas prontas (termo.json > perguntas); 2) "regra 3"; 3) a parte do termo que
+ * mais combina com a pergunta, com as frases que falam do assunto e o nome da parte. Mudou o termo, muda a resposta.
+ * A trava (scripts/trava-termo.mjs) confere que cada parte do termo é achada pelo próprio título.
+ */
+const sem = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const VAZIAS = new Set('a o as os um uma uns umas de do da dos das no na nos nas em e ou que se me eu voce vc meu minha meus minhas seu sua seus suas por para pra pro com sem ao aos como qual quais quem onde quando porque por que isso isto esse essa este esta tem ter ser sao e foi vai pode posso app aplicativo sistema nosso time timi termo termos uso regra regras politica privacidade diz fala sobre o que lei lgpd parte dados'.split(' '))
+const raiz = (w: string) => w.replace(/(?:mente|coes|cao|oes|ao|res|ns|s|es|a|o|e)$/, '').slice(0, 7)
+const palavras = (t: string) => sem(t).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !VAZIAS.has(w)).map(raiz)
+/** A pergunta fala do termo? (para não roubar pedido de trabalho) */
+export const falaDoTermo = (t: string) => /\b(?:termos? de uso|(?:o|no|do|pelo|neste|nesse) termo(?: (?:diz|fala|permite|deixa|garante|promete|explica|conta))?(?:$| (?:diz|fala|de|sobre|permite|deixa))|regras? de uso|regras? do (?:app|nosso time|sistema)|(?:as|nas|das) regras(?: (?:dizem|falam|permitem|deixam))?(?:$| (?:dizem|falam|sobre|de|permitem|deixam))|politica de privacidade|privacidade|lgpd|protecao de dados|dados pessoais|meus dados|permiss(?:ao|oes) do (?:app|aparelho|celular)|consentimento|o que (?:eu )?aceitei)\b/.test(sem(t))
+type Achado = { resposta: string; parte: string; abrir: string }
+const frasesDa = (s: Secao, app: AppTermo) => s.blocos.flatMap((x) => (x === '{permissoes}' ? listaPermissoes(app).map(([, p]) => `${p.nome}: ${p.para} ${p.quando}`) : [preencher(x).replace(/\*\*/g, '').replace(/^- /, '')])).filter((x) => !/^[^.:]{1,40}$/.test(x) || x.includes(':'))
+const pronta = (p: Termo['perguntas'][number], app: AppTermo): Achado => {
+  if (p.resposta === 'regras') return { parte: 'Regras de uso', abrir: 'termo', resposta: `As regras de uso (versão ${termo.versao}):\n\n${termo.regras.map((x, i) => `${i + 1}. ${preencher(x)}`).join('\n')}\n\nO termo inteiro e a privacidade estão no menu, em Termo de uso e privacidade.` }
+  if (p.resposta === 'permissoes') return { parte: 'O que o aparelho pede e para quê', abrir: 'termo', resposta: `O app só pede acesso ao aparelho quando você toca no botão que precisa dele, e explica antes:\n\n${listaPermissoes(app).map(([, x]) => `${x.nome}: ${x.para}`).join('\n')}\n\nSe você negar, só aquela função deixa de funcionar.` }
+  const sec = /^secao:(.+)$/.exec(p.resposta)?.[1], s = sec ? [...termo.termo, ...termo.privacidade].find((x) => x.id === sec) : null
+  if (s) return { parte: s.titulo, abrir: 'termo', resposta: `${frasesDa(s, app).join('\n')}\n\nIsso está no termo de uso, na parte "${s.titulo}".` }
+  return { parte: '', abrir: p.abrir ?? 'termo', resposta: preencher(p.resposta) }
+}
+const casa = (p: Termo['perguntas'][number], b: string) => { try { return new RegExp(p.se).test(b) } catch { return false } }
+export function buscarNoTermo(pergunta: string, app: AppTermo = 'nossotime'): Achado | null {
+  const b = sem(pergunta).replace(/[?!.,;:"]+/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!b) return null
+  // 1. as perguntas prontas (as gerais ficam para o fim)
+  const certa = termo.perguntas.find((p) => !p.geral && casa(p, b)); if (certa) return pronta(certa, app)
+  // 2. "qual é a regra 3?"
+  const n = /\bregra (?:n(?:umero|o)? ?)?(\d{1,2})\b/.exec(b)
+  if (n) { const i = Number(n[1]) - 1, r = termo.regras[i]; return r ? { parte: 'Regras de uso', abrir: 'termo', resposta: `Regra ${i + 1}: ${preencher(r)}` } : { parte: 'Regras de uso', abrir: 'termo', resposta: `As regras de uso vão de 1 a ${termo.regras.length}.` } }
+  // 3. a parte do termo que mais combina; palavra rara pesa mais
+  const geral = termo.perguntas.find((p) => p.geral && casa(p, b))
+  if (!falaDoTermo(b) && !geral) return null
+  const q = new Set(palavras(b))
+  if (q.size || [...termo.termo, ...termo.privacidade].some((x) => b.includes(sem(x.titulo).replace(/[^a-z0-9 ]+/g, ' ').trim()))) {
+    const todas = [...termo.termo, ...termo.privacidade].map((s) => ({ s, frases: frasesDa(s, app), titulo: new Set(palavras(s.titulo)) }))
+    const df = new Map<string, number>()
+    for (const t of todas) for (const f of t.frases) for (const w of new Set(palavras(f))) df.set(w, (df.get(w) ?? 0) + 1)
+    let melhor: { s: Secao; nota: number; frases: string[] } | null = null
+    for (const t of todas) {
+      const nota = (f: string) => { const w = new Set(palavras(f)); let k = 0; for (const x of q) if (w.has(x)) k += 1 / (df.get(x) ?? 1); return k }
+      const boas = t.frases.map((f) => [f, nota(f)] as const).filter(([, k]) => k > 0).sort((x, y) => y[1] - x[1])
+      let total = boas.slice(0, 3).reduce((s, [, k]) => s + k, 0); for (const x of q) if (t.titulo.has(x)) total += 1.5
+      // a pergunta traz o nome da parte ("o que diz o termo sobre quem vê o quê"): é ela
+      if (b.includes(sem(t.s.titulo).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim())) total += 10
+      if (total > 0.2 && (!melhor || total > melhor.nota)) melhor = { s: t.s, nota: total, frases: boas.slice(0, 3).map(([f]) => f) }
+    }
+    if (melhor) return { parte: melhor.s.titulo, abrir: 'termo', resposta: `${melhor.frases.join('\n')}\n\nIsso está no termo de uso, na parte "${melhor.s.titulo}" (menu, Termo de uso e privacidade).` }
+  }
+  return geral ? pronta(geral, app) : null
+}
 
 /* ------------------------------------------------------------------ estilo */
 const ICONE: Record<string, string> = {
