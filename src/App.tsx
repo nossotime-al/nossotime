@@ -90,6 +90,8 @@ import { DadosTela, areaDaPasta, areaDoOrgao, fontesDados } from './telas/DadosT
 import { PenteFino } from './telas/PenteFino'
 import { BotaoVideo } from './telas/BotaoVideo'
 import { SalasNaTelaGrande, SalasNoFone } from './telas/Salas'
+import { SalaDeVideo } from './telas/SalaVideo'
+import { podeEntrarNaSala, salaAberta } from './lib/salaVideo'
 import { SEM_SECS, useOuvirSalas } from './lib/salasAoVivo'
 import { LigarMuse } from './telas/LigarMuse'
 
@@ -342,6 +344,9 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // só depois da marca do gabinete: antes dela as regras do banco ainda não deixam ler as outras
   const salasVivas = useOuvirSalas(eu, reunioes, nomeOrg, modoPrefeitura && (marcadoGab || Boolean(eu.dono)) ? secs : SEM_SECS)
   const salasNaTelaToda = rota === 'video' && !arg && !noCelularAgora
+  // a sala de vídeo aberta: ocupa a tela toda, no celular e na tela grande
+  const aSala = rota === 'video' && arg ? (reunioes.some((r) => r.id === arg) ? { r: reunioes.find((r) => r.id === arg)!, org: ORG, org_nome: nomeOrg } : salasVivas.salas.find((s) => s.r.id === arg)) : undefined
+  const naSala = aSala && podeEntrarNaSala(aSala.r, eu) && salaAberta(aSala.r, Date.now()) ? aSala : undefined
   const naPagina1 = (!rota || rota === 'painel') && (!arg || arg === '1')
   // dono 24/12: páginas 2 e 3 na mesma pegada (Palco, Mural, Índice). No celular não há páginas 2 e 3.
   const layoutPaginas = useLayoutPaginas()
@@ -356,7 +361,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // dono 23/12: o Pente-fino também ("tô no painel, cliquei no pente fino, ela abre a tela toda por completo, igual ao dado público e à central")
   // dono 24/12 10h47: nos estilos novos "se resolve tudo em tela cheia"; meia tela, com as barras, é só do Cockpit
   const emCena = estilo !== 'cockpit' && !telaDeCelular()
-  const cheiaDeVerdade = dadoNaTelaToda || (rota === 'pentefino' && veDados) || salasNaTelaToda || emCena
+  const cheiaDeVerdade = dadoNaTelaToda || (rota === 'pentefino' && veDados) || salasNaTelaToda || Boolean(naSala) || emCena
   // a tela toda mesmo: esconde também as barras do navegador e do computador (Esc devolve; no celular fica como está)
   useEffect(() => {
     if (!cheiaDeVerdade || noCelularAgora) return
@@ -444,6 +449,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Ficam a proteção de tela, a janela da senha, as chamadas, a faixa de quem está dentro de outra secretaria e a faixa do Time ADM
   // (montada à parte, em src/telas/FaixaEspelho.tsx). Trava em scripts/travas.mjs.
   if (rota === 'pentefino' && veDados) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} soPasta={areaDados != null} eu={eu} /></ProtecaoBloco></>
+  if (naSala) return <>{protecao}<JanelaSenha /><CamadaChamada /><ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalaDeVideo key={naSala.r.id} r={naSala.r} org={naSala.org} orgNome={naSala.org_nome} minhaOrg={nomeOrg} eu={eu} membros={membrosAtivos} online={online} podeConvidar={naSala.org === ORG && (naSala.r.criador === eu.id || adm)} tituloDe={(id) => itens.find((i) => i.id === id)?.titulo} inst={INST} celular={noCelularAgora} voltar={() => ir(salasVivas.salas.length ? '#video' : antesDasSalas.current)} /></div></ProtecaoBloco></>
   if (salasNaTelaToda) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalasNaTelaGrande eu={eu} ir={ir} voltar={() => ir(antesDasSalas.current)} /></div></ProtecaoBloco></>
   if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} eu={eu} area={areaDados} reunioes={reunioes} itens={itens} membros={membros} nomeOrg={nomeOrg} gabinete={gabinete || admNoTopo} todas={modoPrefeitura} />{rota === 'sala' && <FaixaVoltaAnalise rota={rota} ir={ir} />}<CinemaVistoria /></>
   return (

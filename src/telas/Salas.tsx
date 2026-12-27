@@ -4,7 +4,7 @@ import { Avatar } from '../ui'
 import { ORG } from '../lib/firebase'
 import { LAYOUTS_DO_ESTILO, useEstilo } from '../lib/estilo'
 import type { Membro } from '../lib/modelo'
-import { chefeOuGabinete, ehMinhaSala, portaDaSala, tempoDaSala, type SalaAoVivo } from '../lib/salaVideo'
+import { chefeOuGabinete, ehMinhaSala, naSalaAgora, portaDaSala, tempoDaSala, type SalaAoVivo } from '../lib/salaVideo'
 import { pedirNovaSala, useSalas } from '../lib/salasAoVivo'
 import { Marca } from './fone/Completa'
 import { Circulo, Giro, Grande, Mais } from './fone/Orbita'
@@ -19,8 +19,8 @@ import './salas.css'
  * (no Nascente e no Cockpit, As fitas, que ele escolheu); no celular é um modelo só.
  */
 
-const gente = (s: SalaAoVivo) => { const l = Object.entries(s.r.participantes ?? {}).filter(([, p]) => !['pedido', 'recusado'].includes(p.status)).map(([id, p]) => ({ id, nome: p.nome })); return l.some((p) => p.id === s.r.criador) ? l : [{ id: s.r.criador, nome: s.r.criador_nome }, ...l] }
-const pessoas = (s: SalaAoVivo) => { const n = gente(s).length; return n === 1 ? '1 pessoa' : `${n} pessoas` }
+const gente = (s: SalaAoVivo) => { const dentro = naSalaAgora(s.r, Date.now()); if (dentro.length) return dentro; const l = Object.entries(s.r.participantes ?? {}).filter(([, p]) => !['pedido', 'recusado'].includes(p.status)).map(([id, p]) => ({ id, nome: p.nome })); return l.some((p) => p.id === s.r.criador) ? l : [{ id: s.r.criador, nome: s.r.criador_nome }, ...l] }
+const pessoas = (s: SalaAoVivo) => { const n = gente(s).length; return naSalaAgora(s.r, Date.now()).length ? `${n} na sala` : n === 1 ? '1 pessoa' : `${n} pessoas` }
 const Rostos = ({ s }: { s: SalaAoVivo }) => <span className="sv-rostos" aria-hidden="true">{gente(s).slice(0, 3).map((p) => <Avatar key={p.id} nome={p.nome} uid={p.id} />)}</span>
 const novaSala = (ir: (h: string) => void) => { pedirNovaSala(); ir('#reunioes') }
 type Props = { eu: Membro; ir: (h: string) => void }

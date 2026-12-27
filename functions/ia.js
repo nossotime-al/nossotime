@@ -1022,4 +1022,4 @@ functions.http('ia', async (req, res) => {
   }
 })
 
-module.exports = { admNoCliente, gemini, comLimite, museLigado, ehClienteTeste, enxuto, QUADROS, BLOCOS_QUADRO, FONTES_BANCO, lerJson, dadosDoQuadro, analiseDados, iaBanco, editarTexto }
+module.exports = { ehTopoDados, admNoCliente, gemini, comLimite, museLigado, ehClienteTeste, enxuto, QUADROS, BLOCOS_QUADRO, FONTES_BANCO, lerJson, dadosDoQuadro, analiseDados, iaBanco, editarTexto }

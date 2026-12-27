@@ -8,7 +8,7 @@ import type { Plugin } from 'vite'
 
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://*.firebaseio.com https://apis.google.com https://www.google.com https://www.gstatic.com",
+  "script-src 'self' https://8x8.vc https://*.firebaseio.com https://apis.google.com https://www.google.com https://www.gstatic.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",

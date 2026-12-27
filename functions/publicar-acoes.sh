@@ -53,6 +53,26 @@ senha_seis() {
     --trigger-http --allow-unauthenticated >/dev/null
   echo "OK senhaSeis"
 }
+# Opção "video" (27/12, dono): passe da sala de vídeo. A chave particular nasce aqui e fica só na função: ninguém copia nem cola.
+#  Na primeira vez mostra a chave PÚBLICA, para cadastrar na 8x8; o número que a 8x8 devolve vai em functions/sala-video.json. Depois reaproveita a mesma.
+passe_video() {
+  local v env; env=$(mktemp)
+  v=$(gcloud functions describe passeVideo --gen2 --region=us-central1 --format='value(serviceConfig.environmentVariables.VIDEO_CHAVE)' 2>/dev/null || true)
+  if [ -z "$v" ]; then
+    v=$(openssl genrsa -traditional 4096 2>/dev/null | base64 -w0); echo "::add-mask::$v"
+    echo "Chave pública nova, para cadastrar na 8x8:"; echo "$v" | base64 -d | openssl rsa -pubout 2>/dev/null
+  fi
+  VIDEO_CHAVE="$v" node -e 'process.stdout.write(JSON.stringify({VIDEO_CHAVE:process.env.VIDEO_CHAVE,VIDEO_LIMITE:process.env.VIDEO_LIMITE||"25"}))' > "$env"
+  gcloud functions deploy passeVideo $base --entry-point=passeVideo --memory=256Mi --max-instances=5 --timeout=30s \
+    --env-vars-file="$env" --trigger-http --allow-unauthenticated >/dev/null
+  rm -f "$env"
+  echo "OK passeVideo"
+}
+if [ "$1" = video ]; then
+  passe_video
+  echo PUBLICADO_OK
+  exit 0
+fi
 # Opção "conexoes" (22/12, dono): Central de conexões do Time ADM, em São Paulo (os sistemas do governo só abrem do Brasil).
 #  conexoesAdm (crachá do Time ADM), apiNossoTime (pública, só com chave) e conexoesBuscar (privada, a rotina de hora em hora chama).
 conexoes() {
@@ -174,6 +194,7 @@ gcloud scheduler jobs create http relatorio-semanal --location=us-central1 \
 echo "OK relatorioSemanal (segunda 8h)"
 apagar_vistoria
 senha_seis
+passe_video
 pente_fino
 entrar_como
 demo_cliente

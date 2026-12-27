@@ -42,6 +42,8 @@ export const salasQueVejo = (l: SalaAoVivo[], eu: Parameters<typeof podeEntrarNa
   .sort((a, b) => Number(ehMinhaSala(b.r, eu.id)) - Number(ehMinhaSala(a.r, eu.id)) || b.r.quando - a.r.quando || a.r.id.localeCompare(b.r.id))
 /** A pessoa é desta reunião (chamou, faz a ata ou foi convidada e não recusou), e não só pode ver. */
 export const ehMinhaSala = (r: Pick<Reuniao, 'criador' | 'participantes' | 'ata_de'>, uid: string) => r.criador === uid || r.ata_de?.id === uid || !['pedido', 'recusado', undefined].includes(r.participantes?.[uid]?.status)
+/** Quem está na sala de vídeo agora, uma vez cada pessoa. */
+export const naSalaAgora = (r: Pick<Reuniao, 'na_sala'>, agora: number) => Object.entries(r.na_sala ?? {}).flatMap(([id, a]) => { const x = Object.values(a ?? {}).find((v) => v.em > agora - SALA_VALE); return x ? [{ id, nome: x.nome, de: x.de }] : [] })
 export const tempoDaSala = (quando: number, agora: number) => {
   const m = Math.round((agora - quando) / MIN), h = Math.floor(m / 60)
   return m < 0 ? `em ${-m} min` : m < 60 ? `${Math.max(1, m)} min` : m % 60 ? `${h} h ${m % 60} min` : `${h} h`

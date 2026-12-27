@@ -35,5 +35,17 @@ await caso('governador continua lendo a Saúde', 'gover', (d) => get(ref(d, S + 
 // dono 27/12: o topo vê as videoconferências de todas as secretarias
 await caso('governador lê as reuniões da Saúde', 'gover', (d) => get(ref(d, S + '/reunioes')), true)
 await caso('servidor da governança lê as reuniões da Saúde (não pode)', 'servg', (d) => get(ref(d, S + '/reunioes')), false)
+// dono 27/12: quem está na sala de vídeo agora
+await fetch(`http://localhost:9000/${S}/reunioes/r1.json?ns=${ns}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ assunto: 'x', criador: 'secs', quando: 1, status: 'ativa', participantes: { conv: { nome: 'C', status: 'convidado' }, pediu: { nome: 'P', status: 'pedido' } } }) })
+for (const u of ['conv', 'pediu', 'outro']) await fetch(`http://localhost:9000/${S}/membros/${u}.json?ns=${ns}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ nome: u, tipo: 'setor', ativo: true }) })
+const naSala = (u, x = {}) => (d) => set(ref(d, `${S}/reunioes/r1/na_sala/${u}/ap1`), { nome: u, de: 'Saúde', em: 1, ...x })
+await caso('convidado se marca na sala', 'conv', naSala('conv'), true)
+await caso('governador se marca na sala da Saúde', 'gover', naSala('gover'), true)
+await caso('quem só pediu para participar se marca (não pode)', 'pediu', naSala('pediu'), false)
+await caso('servidor não convidado se marca (não pode)', 'outro', naSala('outro'), false)
+await caso('convidado marca outra pessoa (não pode)', 'conv', naSala('secs'), false)
+await caso('marca com texto enorme (não pode)', 'conv', naSala('conv', { de: 'x'.repeat(99) }), false)
+await caso('convidado sai da sala', 'conv', (d) => set(ref(d, `${S}/reunioes/r1/na_sala/conv/ap1`), null), true)
+await caso('aparelho lê ou grava a conta de uso do vídeo (não pode)', 'gover', (d) => get(ref(d, 'video_uso')), false)
 console.log(falhas ? `${falhas} falha(s)` : 'tudo certo')
 process.exit(falhas ? 1 : 0)

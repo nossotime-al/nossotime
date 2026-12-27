@@ -9,7 +9,8 @@ export function VideoPorta({ r, eu, chegou, aqui, ir }: { r?: Reuniao; /** a reu
   const [titulo, texto] = !r || !temSala(modoDe(r)) ? ['Sala não encontrada', 'Esta reunião não tem sala de vídeo ou foi excluída.']
     : !podeEntrarNaSala(r, eu) ? ['Você não foi convidado', 'Só entra nesta sala quem foi convidado para a reunião. Fale com quem chamou.']
     : r.status === 'encerrada' ? ['Reunião encerrada', 'A sala desta reunião já foi fechada.']
-    : [r.assunto, `${quando(r.quando)} · ${r.criador_nome}`]
+    : r.quando > Date.now() ? [r.assunto, `A sala abre 10 minutos antes: ${quando(r.quando - 6e5)}.`]
+    : [r.assunto, 'O horário desta sala já passou.']
   const pode = Boolean(r) && podeEntrarNaSala(r!, eu)
   return (
     <section className="video-porta">

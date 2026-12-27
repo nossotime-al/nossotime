@@ -3236,6 +3236,29 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   const salas = ler('src/telas/Salas.tsx'), app = ler('src/App.tsx')
   trava('Videoconferência: botão exclusivo no celular e em todos os layouts da tela grande', ['src/telas/fone/Telas.tsx', 'src/telas/inicio/Inicio.tsx', 'src/telas/inicio/InicioEmCena.tsx', 'src/telas/inicio/Palco.tsx', 'src/telas/inicio/TopoCheio.tsx', 'src/App.tsx'].every((f) => /<BotaoVideo\b/.test(ler(f))))
   trava('Salas acontecendo: cada layout tem o seu modelo na tela grande e o celular tem um só', /LAYOUTS_DO_ESTILO\[useEstilo\(\)\]\.dados/.test(salas) && /<CenaDados vista=\{vista\}/.test(salas) && /<AsFitas /.test(salas) && /salasNaTelaToda = rota === 'video' && !arg && !noCelularAgora/.test(app) && /rota === 'video' && !arg\) tela = <SalasNoFone/.test(app))
+  // a sala de vídeo de verdade: quem confere é o servidor, e o passe vale para uma sala só
+  const Mod = (await import('node:module')).default, cr = await import('node:crypto'), antes = Mod._load
+  Mod._load = function (n, ...a) { return n === 'firebase-admin' ? {} : n === '@google-cloud/functions-framework' ? { http() {} } : antes.call(this, n, ...a) }
+  const sv = tentar(() => Mod.createRequire(import.meta.url)('../functions/salaVideo.js')); Mod._load = antes
+  const cargos = ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete', 'setor', 'assessoria'], quem = ['c', 'ata', 'conv', 'pediu', 'outro']
+  trava('Sala de vídeo: o servidor decide igual à tela quem entra e quando a sala está aberta', Boolean(sv) && cargos.every((tipo) => quem.every((id) => sv.podeEntrar(r, id, { tipo, ativo: true }, false) === entra(id, tipo))) && !sv.podeEntrar(r, 'conv', { tipo: 'setor', ativo: false }, false) && !sv.podeEntrar(r, 'c', null, false) && sv.podeEntrar(r, 'x', null, true)
+    && vivas.every((s) => sv.salaAberta(s.r, T) === v.salaAberta(s.r, T)))
+  trava('Sala de vídeo: o passe é assinado, vale 3 horas, para uma sala só, e o nome da sala não diz o assunto nem o cliente', Boolean(sv) && (() => {
+    const { publicKey, privateKey } = cr.generateKeyPairSync('rsa', { modulusLength: 2048 }), nome = sv.nomeDaSala('gov-al', 'saude', 'a')
+    const p = sv.assinar({ conta: 'c', kid: 'c/k', chave: privateKey }, { sala: nome, uid: 'u', nome: 'N', moderador: false, agora: T }), [h, b, s] = p.split('.'), c = JSON.parse(Buffer.from(b, 'base64url'))
+    return cr.createVerify('RSA-SHA256').update(h + '.' + b).verify(publicKey, s, 'base64url') && c.room === nome && c.exp - c.nbf <= 3 * 3600 + 60 && c.context.user.moderator === 'false' && c.context.features.recording === 'false' && !/saude|gov|al\b/.test(nome) && nome !== sv.nomeDaSala('gov-al', 'saude', 'b')
+  })())
+  const { stripTypeScriptTypes: semTipos } = await import('node:module')
+  const po = await import('data:text/javascript,' + encodeURIComponent(['telas/inicio/cenaPalco', 'telas/inicio/fitas', 'video/poses'].map((f) => semTipos(ler(`src/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n'))).catch(() => null)
+  trava('Sala de vídeo: em todo layout, com 1 a 25 pessoas, ninguém sai da tela nem fica por cima de outro', Boolean(po) && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus', 'cidade', 'capa'].every((vista) => [[1440, 810, 1.08], [1920, 1080, 1.33], [1180, 700, 0.82], [1000, 810, 0.8]].every(([W, H, u]) => [false, true].every((tela) => Array.from({ length: 25 }, (_, i) => i + 1).every((n) => {
+    const a = { W, H, u, topo: 96 * u, piso: H - 104 * u }, l = po.posesSala(vista, n, a, tela).lugares
+    const ok = l.length >= 1 && l.length <= n && l.every((x, i) => x.w > 30 && x.h > 30 && x.x >= 0 && x.x + x.w <= W + 1 && x.y >= a.topo - 1 && x.y + x.h <= a.piso + 1 && l.slice(i + 1).every((y) => x.x + x.w <= y.x + 1 || y.x + y.w <= x.x + 1 || x.y + x.h <= y.y + 1 || y.y + y.h <= x.y + 1))
+    if (!ok) console.log('  ', vista, W, n, tela, JSON.stringify(l.map((x) => [x.x, x.y, x.w, x.h].map(Math.round))))
+    return ok
+  })))))
+  const tv = ler('src/telas/SalaVideo.tsx'), jt = ler('src/video/jitsi.ts')
+  trava('Sala de vídeo: um modelo por layout na tela grande, um só no celular, e o papel de parede é o logo do Nosso Time', /posesSala\(vista/.test(tv) && /t\.celular \? <NoCelular/.test(tv) && /className="vc-parede"><Marca/.test(tv) && !/jitsi/i.test(tv))
+  trava('Sala de vídeo: sair, fechar a página ou trocar de tela desliga a câmera e o microfone', /'pagehide'/.test(tv) && /removeEventListener\('pagehide', f\); limpar\(\)/.test(tv) && /await soltar\(\); await conf\?\.leave/.test(jt) && /if \(!vivo\(\)\) \{ await soltar\(\)/.test(jt))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
