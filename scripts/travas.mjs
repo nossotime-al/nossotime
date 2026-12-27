@@ -3173,7 +3173,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   // dono 27/12 1h06: "não quero a opção de nova conversa, é uma conversa só, pra se ver o histórico... você não pode perder ela"
   {
     const tl = ler('src/telas/fone/Timi.tsx'), ct = ler('src/lib/conversaTimi.ts'), rg = JSON.parse(ler('firebase/database.rules.json')).rules.instituicoes.$inst.orgaos.$org.timi_conversa?.$uid ?? {}
-    trava('Timi: uma conversa só, sem "Nova conversa", com o histórico guardado na conta da pessoa', !/Nova conversa|recomecar/i.test(tl) && /gravarFalas\(timi\.eu\.id/.test(cv) && /buscarFalas\(timi\.eu\.id/.test(cv) && /for \(const id of minhas\)/.test(ct))
+    trava('Timi: uma conversa só, sem "Nova conversa", com o histórico guardado na conta da pessoa', !/Nova conversa|recomecar/i.test(tl) && /gravarFalas\(timi\.eu\.id/.test(cv) && /buscarFalas\(timi\.eu\.id/.test(cv) && /historico\.pronto && !ocupado\) void gravarFalas/.test(cv) && !/remove\(|= null|\bset\(no/.test(ct))
     trava('Timi: aviso sem resposta volta para a conversa mesmo já lido no sino, e o alto mostra quantos esperam', /!n\.lido \|\| espera\(n\)/.test(cv) && /sem resposta/.test(tl))
     trava('Timi: ver o que ele sabe fazer não entra na conversa e volta para a tela inicial (dono 27/12 1h12)', !/explicar=/.test(cv) && /onClick=\{\(\) => setSobre\(c\)\}/.test(tl) && /setSobre\(null\); setSabe\(false\) \}\}>Voltar</.test(tl) && /Ver a conversa/.test(tl))
     trava('Timi: só a própria pessoa lê e grava a conversa dela', rg['.read'] === '(auth.uid === $uid)' || rg['.read'] === 'auth.uid === $uid', rg['.read'])

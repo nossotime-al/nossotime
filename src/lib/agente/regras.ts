@@ -3,7 +3,7 @@ import { seloFerias } from '../ferias'
 import { atrasado, dia, falta, fechado, nomesResponsaveis, quando, type Item, type Reuniao } from '../modelo'
 import { minhasReunioes, papelNo, quemMandouNome, type VidaTimi } from '../timi'
 import { ensinar, explicar } from './explica'
-import { arruma, base, diaDe, lerData, lerPessoas, lerUrgencia, maiuscula, palavras, peloAssunto, semTrechos, type Data, type Gente, type Pessoas, type Trecho } from './ler'
+import { arruma, base, diaDe, lerData, lerPessoas, lerUrgencia, maiuscula, palavras, peloAssunto, semTrechos, type Gente, type Pessoas, type Trecho } from './ler'
 
 /*
  * O agente de regras do Nosso Time (dono 27/12): é o PRINCIPAL da conversa com o Timi. Grátis, na hora, dentro do celular, sem IA e sem mandar

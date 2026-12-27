@@ -173,7 +173,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   const [treino, setTreino] = useState(() => Boolean(timi) && chegouTreino())
   const setFalas = (f: (l: Fala[]) => Fala[]) => setLista((l) => f(l).map((x, k) => (x.id ? x : Object.assign(x, { id: novoId(), em: Date.now() + k / 1000, ...(treino ? { treino: true } : {}) }))))
   // o histórico: as últimas falas ao abrir, as mais antigas a um toque
-  const [historico, setHistorico] = useState<{ pronto: boolean; quantas: number; mais: boolean }>({ pronto: !timi, quantas: POR_VEZ, mais: false }), gravadas = useRef<Gravadas>({ ja: new Map(), minhas: new Set() })
+  const [historico, setHistorico] = useState<{ pronto: boolean; quantas: number; mais: boolean }>({ pronto: !timi, quantas: POR_VEZ, mais: false }), gravadas = useRef<Gravadas>(new Map())
   useEffect(() => {
     if (!timi) return
     let vivo = true
@@ -183,7 +183,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     void buscarFalas(timi.eu.id, historico.quantas).then(chega, () => chega([])).finally(() => clearTimeout(espera))
     return () => { vivo = false; clearTimeout(espera) }
   }, [historico.quantas])
-  useEffect(() => { if (timi && historico.pronto) void gravarFalas(timi.eu.id, gravadas.current, falas) }, [falas, historico.pronto])
+  useEffect(() => { if (timi && historico.pronto && !ocupado) void gravarFalas(timi.eu.id, gravadas.current, falas) }, [falas, historico.pronto, ocupado])
   useEffect(() => { if (timi) { setConversa(lerConversa(timi.eu.id).antes); const p = chegouPergunta(); if (p) setTexto(p) } }, [])
   // no treino o pedido já vem escrito: é só tocar em enviar
   useEffect(() => { if (treino && possiveis.length && !falas.some((f) => f.treino)) setTexto((t) => t || EXEMPLO_TREINO(possiveis[0].nome.split(' ')[0])) }, [treino, possiveis.length])
