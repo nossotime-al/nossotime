@@ -67,7 +67,9 @@ const pessoas = [{ id: 'p1', nome: 'Ana Souza', cargo: 'Diretora de Saúde' }, {
   console.log(JSON.stringify(r, null, 2))
   console.log(`::notice title=Timi::FUNCIONOU em ${((Date.now() - inicio) / 1000).toFixed(1)} s, custo R$ ${mes.reais.toFixed(4)}: "${r.titulo}", prazo ${r.prazo}`)
   process.exit(0)
-})().catch((e) => {
+})().catch(async (e) => {
+  // modelo que saiu do ar ou mudou de nome: mostra os que esta conta pode usar
+  if (/model_not_found/.test(daMeta)) daMeta += ' | modelos da conta: ' + await buscar('https://api.meta.ai/v1/models', { headers: { Authorization: `Bearer ${process.env.MUSE_CHAVE}` } }).then(async (r) => ((await r.json()).data || []).map((m) => m.id).join(', ')).catch((x) => x.message)
   console.log(`::error title=Timi::${(e.message + ' | ' + daMeta).split(process.env.MUSE_CHAVE).join('***').replace(/\s+/g, ' ')}`)
   process.exit(1)
 })
