@@ -780,7 +780,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const app = semComentario(ler('src/App.tsx')), novo = semComentario(ler('src/telas/NovoItem.tsx'))
   const central = (app.match(/<a href="#novo" className=\{'central'[\s\S]*?<\/a>/) ?? [''])[0]
   // dono 26/12: no celular o botão é o Timi; no computador continua "Criar"
-  trava('Botão central: Timi no celular e "Criar" na tela grande, para todos (não volta para Comando/Tarefa)', /aria-label=\{noCelularAgora \? 'Timi, seu assessor' : 'Criar'\}/.test(central) && /<span>\{noCelularAgora \? 'Timi' : 'Criar'\}<\/span>/.test(central) && /noCelularAgora \? <RostoTimi \/>/.test(central)
+  trava('Botão central: Timi no celular e "Criar" na tela grande, para todos (não volta para Comando/Tarefa)', /aria-label=\{noCelularAgora \? 'Timi, seu assessor' : 'Criar'\}/.test(central) && /<span>\{noCelularAgora \? 'Timi' : 'Criar'\}<\/span>/.test(central) && /noCelularAgora \? <RostoTimi avisos=\{notificacoes/.test(central)
     && !/nucleo \? 'Comando' : 'Tarefa'|Novo Comando|Nova Tarefa/.test(central))
   // dono 21/12 (item 9, "sim"): a obra deixou de ser um botão à parte; é a opção "É uma obra" dentro do Monitoramento
   trava('Opções do Criar com os nomes originais (Criar Monitoramento, Lembrete; obra é opção dentro do Monitoramento)',
@@ -3176,6 +3176,11 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     trava('Timi: uma conversa só, sem "Nova conversa", com o histórico guardado na conta da pessoa', !/Nova conversa|recomecar/i.test(tl) && /gravarFalas\(timi\.eu\.id/.test(cv) && /buscarFalas\(timi\.eu\.id/.test(cv) && /historico\.pronto && !ocupado\) void gravarFalas/.test(cv) && !/remove\(|= null|\bset\(no/.test(ct))
     trava('Timi: aviso sem resposta volta para a conversa mesmo já lido no sino, e o alto mostra quantos esperam', /!n\.lido \|\| espera\(n\)/.test(cv) && /sem resposta/.test(tl))
     trava('Timi: ver o que ele sabe fazer não entra na conversa e volta para a tela inicial (dono 27/12 1h12)', !/explicar=/.test(cv) && /onClick=\{\(\) => setSobre\(c\)\}/.test(tl) && /setSobre\(null\); setSabe\(false\) \}\}>Voltar</.test(tl) && /Ver a conversa/.test(tl))
+    const vv = ler('src/telas/fone/TimiVivo.tsx'), vc = ler('src/telas/fone/timi-vivo.css')
+    trava('Timi se mexe conforme os avisos e a conversa, e respeita quem pede menos movimento (dono 27/12 1h16)', ['oi', 'ouvindo', 'pensando', 'fala', 'aviso', 'feliz', 'preocupado', 'feito', 'duvida'].every((g) => vc.includes(`[data-gesto=${g}]`)) && /ultima\.aviso \? gestoDoHumor/.test(vv) && /gestoDoHumor\(humorDe\(avisos\), 'aviso'\)/.test(tl) && /TimiVivo gesto=\{gesto\}/.test(ler('src/telas/fone/Completa.tsx')) && vc.indexOf('animation:') > vc.indexOf('prefers-reduced-motion:no-preference'))
+    const { humorDoAviso: hu, humorDaResposta: hr } = await import('data:text/javascript,' + encodeURIComponent((await import('node:module')).stripTypeScriptTypes(ler('src/lib/humor.ts'))))
+    const av = (titulo, tipo, item = 'x') => hu({ titulo, tipo, item })
+    trava('Timi: notícia ruim, cara de preocupado; notícia boa, cara feliz; o nome do cartão não engana (dono 27/12 1h23)', av('COBRANÇA: x', 'cobranca') === 'ruim' && av('Prazo negado: x', 'outro') === 'ruim' && av('Resolvido: Mutirão atrasado', 'concluido') === 'bom' && av('Prazo aprovado: x', 'outro') === 'bom' && av('Retorno da cobrança: x', 'cobranca') === 'bom' && av('Novo Comando: Cobrança atrasada', 'marcacao') === 'neutro' && av('CAUC: tudo em dia', 'outro', '') === 'bom' && hr('Nada atrasado.') === 'bom' && hr('2 atrasados com você.') === 'ruim')
     trava('Timi: só a própria pessoa lê e grava a conversa dela', rg['.read'] === '(auth.uid === $uid)' || rg['.read'] === 'auth.uid === $uid', rg['.read'])
   }
   trava('Celular: o Voltar do comando fica sempre no alto', /\.detalhe > \.voltar \{[^}]*order:-9 !important/.test(ler('src/telas/fone/completa.css')))

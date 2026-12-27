@@ -43,7 +43,7 @@ export function JanelaCobranca({ eu, itens, ir }: { eu: Membro; itens: Item[]; i
   const quem = c.assinatura || c.nome
   return createPortal(
     <div className="cb-veu" role="alertdialog" aria-modal="true" aria-labelledby="cb-tit">
-      <div className="cb-jan">{orbita && <AltoDaJanela />}
+      <div className="cb-jan">{orbita && <AltoDaJanela gesto="preocupado" />}
         <header>
           <span className="cb-tag"><Icone n="relogio" t={18} /> COBRANÇA{c.n > 1 ? ` · ${c.n}ª VEZ` : ''}{lista.length > 1 ? ` · 1 de ${lista.length}` : ''}</span>
           <h3 id="cb-tit"><button className="cb-abrir" onClick={() => ir('#item/' + item.id)}>{item.titulo}</button></h3>

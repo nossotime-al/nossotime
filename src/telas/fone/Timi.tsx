@@ -13,14 +13,13 @@ import { conceitosDe, type Conceito } from '../../lib/primeiroUso'
 import { TELAS_TIMI, type Fala } from '../../lib/timi'
 import type { Tipo } from '../../lib/modelo'
 import { tempoDoItem } from './Orbita'
-import timi from '../../assets/timi/timi.webp'
-import pronto from '../../assets/timi/rosto-pronto.webp'
-import pensando from '../../assets/timi/rosto-pensando.webp'
-import ouvindo from '../../assets/timi/rosto-ouvindo.webp'
+import { humorDe } from '../../lib/humor'
+import type { Notificacao } from '../../lib/notificacoes'
+import { gestoDoHumor, RostoVivo, TimiVivo, useGesto } from './TimiVivo'
 import './timi.css'
 
-/** O rosto no botão do meio da barra de baixo. */
-export const RostoTimi = () => <img className="tm-rosto" src={pronto} alt="" />
+/** O rosto no botão do meio da barra de baixo: com aviso novo, ele chama com a cara da notícia. */
+export const RostoTimi = ({ avisos }: { avisos: Notificacao[] }) => <RostoVivo gesto={avisos.length ? gestoDoHumor(humorDe(avisos), 'aviso') : 'parado'} />
 
 const ICONE: Record<string, string> = { Comando: 'enviar', Tarefa: 'enviar', Monitoramento: 'grafico', Obra: 'obra', 'Reunião': 'reunioes', Lembrete: 'relogio' }
 
@@ -68,18 +67,18 @@ export function ConversaTimi({ tipo, falas, itens, reunioes, ir, formulario, tex
   const irAo = (id?: string) => lista.current?.querySelector(`[data-fala="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   const oDia = (em?: number) => { if (!em) return ''; const d = (x: number) => new Date(x).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }), h = Date.now(); return d(em) === d(h) ? 'Hoje' : d(em) === d(h - 864e5) ? 'Ontem' : d(em) }
   const oQueSei = <ul className="tm-lista">{conceitosDe(tipo).map((c) => <li key={c.nome}><button type="button" onClick={() => setSobre(c)}><Icone n={ICONE[c.nome] ?? 'demandas'} t={22} /><span><b>{c.nome}</b><small>{c.frase}</small></span></button></li>)}</ul>
-  const rosto = grava ? ouvindo : pensa ? pensando : pronto, ultima = n - 1
+  const ultima = n - 1, [gesto, setGesto] = useGesto({ grava, pensa, texto, ultima: falas[ultima], abrindo })
   return (
     <div className="tm">
       {noInicio ? <section className="tm-inicio">
-        {!sobre && <img className="tm-corpo" src={timi} alt="Timi" />}
+        {!sobre && <TimiVivo className="tm-corpo" gesto={gesto} tocar={() => setGesto(gesto === 'oi' ? 'feito' : 'oi')} />}
         {sobre && !grava ? <div className="tm-sobre"><Icone n={ICONE[sobre.nome] ?? 'demandas'} t={34} /><h1>{sobre.nome}</h1><p>{sobre.frase} {sobre.detalhes.join(' ')}</p><p className="ex">Por exemplo: {sobre.exemplo}</p><button type="button" className="tm-sei" onClick={() => { setSobre(null); setSabe(false) }}>Voltar</button></div> : <>
         <h1>{grava ? <>Estou <em>ouvindo.</em></> : treino ? <>Vamos <em>treinar.</em></> : <>Fale. <em>O Timi resolve.</em></>}</h1>
         {treino ? <p>Ninguém recebe nada. Toque em enviar.</p> : <button type="button" className="tm-sei" aria-expanded={sabe} onClick={() => setSabe(!sabe)}>O que eu sei fazer</button>}
         {sabe && !treino && oQueSei}
         {n > 0 && !sabe && !treino && <button type="button" className="tm-sei" onClick={() => setCasa(false)}>Ver a conversa</button>}</>}
       </section> : <>
-        <header className="tm-cab"><img src={rosto} alt="" /><h1>Timi</h1>{esperam.length > 0 && <button type="button" onClick={() => irAo(esperam[0].id)}>{esperam.length} sem resposta</button>}</header>
+        <header className="tm-cab"><RostoVivo gesto={gesto} /><h1>Timi</h1>{esperam.length > 0 && <button type="button" onClick={() => irAo(esperam[0].id)}>{esperam.length} sem resposta</button>}</header>
         <div ref={lista} className="tm-falas" role="log" aria-live="polite">
           {antigas && <button type="button" className="tm-antigas" onClick={antigas}>Ver mais antigas</button>}
           {falas.map((f, k) => {

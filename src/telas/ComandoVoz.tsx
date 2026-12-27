@@ -16,6 +16,7 @@ import { montarComandoVoz, pedirAoTimi, type AcaoTimi, type ComandoMontado, type
 import { chegouPergunta, chegouTreino, contextoTimi, guardarConversa, lerConversa, type Fala, type VidaTimi } from '../lib/timi'
 import { vidaAgora, type BaseTimi } from '../lib/vidaTimi'
 import { buscarFalas, gravarFalas, juntarFalas, lembrarGravadas, POR_VEZ, type Gravadas } from '../lib/conversaTimi'
+import { humorDoAviso } from '../lib/humor'
 import { novoId } from '../lib/meuPainel'
 import { marcarNotifLida, type Notificacao } from '../lib/notificacoes'
 import { entender, naoEntendi, type Contexto, type Entendido, type Pendente } from '../lib/agente/regras'
@@ -302,7 +303,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     const alvo = (n: Notificacao) => n.item || n.reuniao
     // o nome do cartão já aparece embaixo: a frase não repete
     const conta = (n: Notificacao) => { const nome = timi.itens.find((i) => i.id === n.item)?.titulo ?? timi.reunioes.find((r) => r.id === n.reuniao)?.assunto; return nome && n.frase.endsWith(' ' + nome) ? `${n.frase.slice(0, -nome.length).trim()}, ${chegouEm(n.em)}:` : `${n.frase}, ${chegouEm(n.em)}.` }
-    setFalas((l) => [...l, ...novos.map((n, k): Fala => ({ id: `av-${n.id}`, em: Date.now() + k / 1000, de: 'timi', texto: conta(n), itens: alvo(n) ? [alvo(n)!] : [], aviso: { id: n.id, item: n.item, reuniao: n.reuniao } }))])
+    setFalas((l) => [...l, ...novos.map((n, k): Fala => ({ id: `av-${n.id}`, em: Date.now() + k / 1000, de: 'timi', texto: conta(n), itens: alvo(n) ? [alvo(n)!] : [], aviso: { humor: humorDoAviso(n), id: n.id, item: n.item, reuniao: n.reuniao } }))])
     setConversa((c) => `${c}${c ? '\n' : ''}${novos.map((n) => `Você avisou a pessoa: ${n.frase}${alvo(n) ? ` (id ${alvo(n)})` : ''}`).join('\n')}`.slice(-3500))
   }, [timi?.avisos, treino, ocupado, ficha, historico.pronto])
   /** Tocou em um botão do aviso. Sem nada a preencher, já faz; senão abre o formulário. */
