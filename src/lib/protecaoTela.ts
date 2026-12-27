@@ -6,7 +6,9 @@
  *    transferência é trocada por texto vazio e o app pergunta se é para mostrar ao suporte (aoPrint);
  *  - imprimir (Ctrl+P), salvar página (Ctrl+S), copiar, recortar, botão direito e arrastar imagem bloqueados.
  * O dono não tem nada disso. Marca d'água e janela "É para o suporte?" ficam em src/telas/ProtecaoTela.tsx.
- * Trava: scripts/travas.mjs.
+ * 27/12 (dono: tela branca "em tudo que é anexo"): abrir o seletor de foto/vídeo/arquivo do celular tira o foco da página,
+ * mas não é sair do app. Enquanto o seletor de anexo está aberto, a perda de foco não deixa a tela branca;
+ * sair de verdade (página escondida, trocar de app, tela inicial) continua deixando branca. Trava: scripts/travas.mjs.
  */
 
 type Motivo = 'fora' | 'tecla' | 'print'
@@ -28,19 +30,50 @@ export function apagarAreaDeTransferencia() {
   try { void navigator.clipboard?.writeText(' ').catch(() => undefined) } catch { /* sem permissão: segue */ }
 }
 
+/** campo de anexo (foto, vídeo, arquivo): tocar nele, num rótulo dele ou chamar .click()/.showPicker() abre o seletor do sistema */
+const ehCampoDeAnexo = (el: unknown): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'file'
+const anexoDoToque = (t: EventTarget | null): HTMLInputElement | null => {
+  if (!(t instanceof Element)) return null
+  if (ehCampoDeAnexo(t)) return t
+  const rotulo = t.closest('label')
+  const alvo = rotulo ? (rotulo.control ?? rotulo.querySelector('input[type="file"]')) : null
+  return ehCampoDeAnexo(alvo) ? alvo : null
+}
+// seletor de anexo aberto agora (some ao voltar o foco, ao escolher ou ao cancelar)
+let escolhendoAnexo = false
+export const anexoAberto = () => escolhendoAnexo
+const abriuAnexo = () => { escolhendoAnexo = true }
+const fechouAnexo = () => { escolhendoAnexo = false }
+// .click() e .showPicker() feitos pelo código (botão "Escolher arquivos", foto do perfil) também contam, mesmo fora da página
+let embrulhado = false
+function embrulharSeletor() {
+  if (embrulhado || typeof HTMLInputElement === 'undefined') return
+  embrulhado = true
+  const proto = HTMLInputElement.prototype
+  const clicar = proto.click
+  proto.click = function (this: HTMLInputElement) { if (ehCampoDeAnexo(this) && !this.disabled) abriuAnexo(); return clicar.call(this) }
+  const mostrar = (proto as { showPicker?: () => void }).showPicker
+  if (mostrar) (proto as { showPicker?: () => void }).showPicker = function (this: HTMLInputElement) { if (ehCampoDeAnexo(this) && !this.disabled) abriuAnexo(); return mostrar.call(this) }
+}
+
 /** Liga a proteção (não chamar para o dono). Devolve a função que desliga. */
 export function ligarProtecao(aoPrint: () => void): () => void {
   const html = document.documentElement
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
   html.classList.add('nt-protegido')
   let tFoco: ReturnType<typeof setTimeout> | undefined
+  embrulharSeletor()
   const sair = () => { clearTimeout(tFoco); cobrir('fora') }
-  const voltar = () => { clearTimeout(tFoco); tFoco = setTimeout(() => { if (document.visibilityState === 'visible' && document.hasFocus()) { descobrir('fora'); descobrir('tecla') } }, 120) }
+  const voltar = () => { clearTimeout(tFoco); tFoco = setTimeout(() => { if (document.visibilityState === 'visible' && document.hasFocus()) { fechouAnexo(); descobrir('fora'); descobrir('tecla') } }, 120) }
+  // página escondida é sair de verdade, mesmo com o seletor de anexo aberto
   const visib = () => (document.visibilityState === 'hidden' ? sair() : voltar())
   const blur = () => {
     // clicar num vídeo do painel (iframe) tira o foco da página: não é sair do app
-    setTimeout(() => { if (document.activeElement?.tagName === 'IFRAME' || ehTelaDeTv()) return; if (!document.hasFocus()) sair() }, 0)
+    // abrir o seletor de foto/vídeo/arquivo (Fototeca, câmera, Arquivos) também não é sair do app
+    setTimeout(() => { if (escolhendoAnexo || document.activeElement?.tagName === 'IFRAME' || ehTelaDeTv()) return; if (!document.hasFocus()) sair() }, 0)
   }
+  const tocouAnexo = (e: Event) => { if (anexoDoToque(e.target)) abriuAnexo() }
+  const anexoTerminou = (e: Event) => { if (ehCampoDeAnexo(e.target)) fechouAnexo() }
   const tentouPrint = () => { cobrir('print'); apagarAreaDeTransferencia(); aoPrint() }
   const teclaDesce = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey
@@ -66,6 +99,7 @@ export function ligarProtecao(aoPrint: () => void): () => void {
   document.addEventListener('visibilitychange', visib)
   addEventListener('blur', blur); addEventListener('focus', voltar); addEventListener('pagehide', sair); addEventListener('pageshow', voltar)
   addEventListener('keydown', teclaDesce, true); addEventListener('keyup', teclaSobe, true); addEventListener('pointerdown', toque, true)
+  document.addEventListener('click', tocouAnexo, true); document.addEventListener('change', anexoTerminou, true); document.addEventListener('cancel', anexoTerminou, true)
   document.addEventListener('copy', copiar, true); document.addEventListener('cut', copiar, true)
   document.addEventListener('contextmenu', bloquear, true); document.addEventListener('dragstart', arrastar, true)
   addEventListener('beforeprint', imprimir); addEventListener('afterprint', posImprimir)
@@ -74,6 +108,7 @@ export function ligarProtecao(aoPrint: () => void): () => void {
     document.removeEventListener('visibilitychange', visib)
     removeEventListener('blur', blur); removeEventListener('focus', voltar); removeEventListener('pagehide', sair); removeEventListener('pageshow', voltar)
     removeEventListener('keydown', teclaDesce, true); removeEventListener('keyup', teclaSobe, true); removeEventListener('pointerdown', toque, true)
+    document.removeEventListener('click', tocouAnexo, true); document.removeEventListener('change', anexoTerminou, true); document.removeEventListener('cancel', anexoTerminou, true); fechouAnexo()
     document.removeEventListener('copy', copiar, true); document.removeEventListener('cut', copiar, true)
     document.removeEventListener('contextmenu', bloquear, true); document.removeEventListener('dragstart', arrastar, true)
     removeEventListener('beforeprint', imprimir); removeEventListener('afterprint', posImprimir)
