@@ -1,5 +1,6 @@
-import { update } from 'firebase/database'
-import { no } from './firebase'
+import { ref, update } from 'firebase/database'
+import { casas } from './casas'
+import { db, INST, no } from './firebase'
 import { fechado, soAcompanha, type Item, type Membro, type Tipo } from './modelo'
 
 /*
@@ -34,7 +35,7 @@ export function contagem(l: Item[]) {
 
 export async function darCiencia(eu: Membro, ids: string[]) {
   const em = Date.now()
-  await Promise.all(ids.map((id) => update(no('itens', id, 'ciencias'), { [eu.id]: { nome: eu.nome, em } })))
+  await Promise.all(ids.map((id) => update(casas.has(id) ? ref(db, `instituicoes/${INST}/orgaos/${casas.get(id)}/itens/${id}/ciencias`) : no('itens', id, 'ciencias'), { [eu.id]: { nome: eu.nome, em } })))
 }
 
 /** Para o chefe: quem do item deu ciência e quem falta. */

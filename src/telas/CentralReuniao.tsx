@@ -14,8 +14,8 @@ import { Icone } from '../icones'
 import { INST, ORG } from '../lib/firebase'
 import { situacaoAta } from '../lib/ata'
 import { QuemFazAta, querMarcar } from './Ata'
-import { criarItem, criarReuniao, mudarReuniao, remarcarReuniao, escolherQuemFazAta, escutarComandosFora, escutarSecretarias, escutarSecretariosDe, type SecretarioInst } from '../lib/dados'
-import { doCampo, paraCampo, type AssuntoPauta, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { criarItem, criarReuniao, mudarReuniao, remarcarReuniao, escolherQuemFazAta, escutarComandosFora, escutarSecretarias, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
+import { doCampo, paraCampo, podeMarcar, type AssuntoPauta, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { DIA, riscosDe, type ProjetoG } from '../lib/gestao'
 import { cobrancaPronta, diasSemNovidade, ehMonitoramento, lerDecisao, montarPauta, porQue, SEM_OBJETIVO, separarDecisoes, situacaoProjeto } from '../lib/arvore'
 import { datasAte, fraseChegada } from '../lib/metaCentral'
@@ -63,13 +63,13 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
   const { cena, verTudo, volta } = useCenaDaAba(), [quer, setQuer] = useState<'dias' | 'pauta' | 'hoje' | 'antes' | null>(null)
   const [marcando, setMarcando] = useState<'nova' | 'mudar' | null>(() => (querMarcar() ? 'nova' : null))
   const [escolher, setEscolher] = useState(false), [frase, setFrase] = useState(''), [erro, setErro] = useState('')
-  // o topo decide com os secretários: eles entram na lista, e o que foi mandado para a pasta deles volta para cá
+  // o topo decide com qualquer pessoa, de qualquer secretaria e função (dono 27/12 17h14): elas entram na lista, e o que foi mandado para a pasta deles volta para cá
   const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
   const [secretarios, setSecretarios] = useState<SecretarioInst[]>([])
   const [fora, setFora] = useState<Fora[]>([])
   const deFora = topo
   useEffect(() => (deFora ? escutarSecretarias((l) => setSecs(l.filter((s) => s.org !== ORG))) : undefined), [deFora])
-  useEffect(() => (secs.length ? escutarSecretariosDe(secs, (l) => setSecretarios(l)) : undefined), [secs])
+  useEffect(() => (secs.length ? escutarPessoasDe(secs, (l) => setSecretarios(l.filter((m) => podeMarcar(eu, m)))) : undefined), [secs, eu])
   useEffect(() => (secs.length ? escutarComandosFora(eu.id, secs, setFora) : undefined), [secs, eu.id])
   const dec = separarDecisoes<Fora>([...itens, ...fora], agora)
   const n = Math.min(k, Math.max(0, pauta.length - 1)), x = pauta[n]

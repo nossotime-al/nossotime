@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Icone } from '../icones'
 import { definirResponsaveis, escutarPessoasDe, escutarSecretarias, type SecretarioInst } from '../lib/dados'
-import { listaCartoes } from '../lib/etapas'
 import { ORG } from '../lib/firebase'
 import { euTopo, responsaveisDe, type Item, type Membro } from '../lib/modelo'
 import { BuscaPessoa } from './BuscaPessoa'
 import { Ajuda } from './Ajuda'
-import { daMesmaPasta, listaNomes, ondeTrabalha, quemPodeCuidar, sugerirPessoa, temQuemCuide, type Pessoa } from '../lib/responsaveis'
+import { listaNomes, ondeTrabalha, quemPodeCuidar, sugerirPessoa, temQuemCuide, type Pessoa } from '../lib/responsaveis'
 
 /** O topo escolhe entre as pessoas do Gabinete e de todas as secretarias; os outros, entre as da própria pasta. */
 export function usePessoas(eu: Membro, membros: Membro[], topo: boolean): Pessoa[] {
@@ -19,21 +18,20 @@ export function usePessoas(eu: Membro, membros: Membro[], topo: boolean): Pessoa
 
 /** As pessoas que servem para este projeto: as da secretaria onde ele está; o topo, no projeto que ele criou, também passa para outra secretaria. */
 function usePessoasDoProjeto(item: Item, eu: Membro, membros: Membro[]) {
-  const passa = !item.org && item.criador === eu.id && Boolean(item.plano?.pid) && (euTopo(eu) || Boolean(eu.dono)) && !listaCartoes(item.etapas).some((c) => c.feitas > 0)
+  const passa = Boolean(item.plano?.pid) && (euTopo(eu) || Boolean(eu.dono))
   const daqui = usePessoas(eu, membros, passa), [deLa, setDeLa] = useState<SecretarioInst[]>([])
-  useEffect(() => (item.org ? escutarPessoasDe([{ org: item.org, nome: '' }], (l) => setDeLa(l)) : undefined), [item.org])
-  return useMemo(() => (item.org ? quemPodeCuidar(eu, [], deLa) : daqui).filter((m) => m.id !== item.criador), [item.org, item.criador, deLa, daqui, eu])
+  useEffect(() => (item.org && !passa ? escutarPessoasDe([{ org: item.org, nome: '' }], (l) => setDeLa(l)) : undefined), [item.org, passa])
+  return useMemo(() => (item.org && !passa ? quemPodeCuidar(eu, [], deLa) : daqui).filter((m) => m.id !== item.criador), [item.org, item.criador, passa, deLa, daqui, eu])
 }
 
 /** Quem cuida do projeto: uma ou várias pessoas. Dono 25/12: "eu posso escolher vários responsáveis"; "o responsável não pode ser ele": quem cria não aparece. */
 export function SeletorPessoas({ pessoas, ids, mudar, rotulo, trava }: { pessoas: Pessoa[]; ids: string[]; mudar: (ids: string[]) => void; rotulo: string; trava?: boolean }) {
-  const postas = ids.map((id) => pessoas.find((m) => m.id === id)).filter((m): m is Pessoa => Boolean(m)), dali = daMesmaPasta(pessoas, ids), restam = dali.filter((m) => !ids.includes(m.id))
+  const postas = ids.map((id) => pessoas.find((m) => m.id === id)).filter((m): m is Pessoa => Boolean(m)), restam = pessoas.filter((m) => !ids.includes(m.id))
   if (!pessoas.length) return <p className="gs-mut rp-vazio">Ainda não há outra pessoa cadastrada para escolher. Peça ao ADM para convidar a equipe; quem entrar aparece aqui.</p>
   return (
     <div className="rp-varios">
-      {postas.length > 0 && <div className="rp-postas">{postas.map((m) => <span key={m.id}>{m.nome}<button type="button" aria-label={`Tirar ${m.nome}`} onClick={() => mudar(ids.filter((id) => id !== m.id))} disabled={trava}><Icone n="fechar" t={14} /></button></span>)}</div>}
+      {postas.length > 0 && <div className="rp-postas">{postas.map((m) => <span key={m.id}>{m.nome}{postas.some((x) => x.org !== m.org) && <small>{ondeTrabalha(m)}</small>}<button type="button" aria-label={`Tirar ${m.nome}`} onClick={() => mudar(ids.filter((id) => id !== m.id))} disabled={trava}><Icone n="fechar" t={14} /></button></span>)}</div>}
       {restam.length > 0 && <BuscaPessoa pessoas={restam.map((m) => ({ id: m.id, nome: m.nome, usuario: m.usuario, sub: ondeTrabalha(m) }))} escolher={(id) => mudar([...postas.map((m) => m.id), id])} rotulo={rotulo} vazio={postas.length ? 'Pôr mais um responsável' : 'Escolher quem vai cuidar'} trava={trava} />}
-      {postas.length > 0 && dali.length < pessoas.length && <small className="gs-mut">Num projeto, todos são da mesma secretaria ou do mesmo gabinete.</small>}
     </div>
   )
 }
@@ -49,7 +47,7 @@ export function EscolherResponsavel({ item, eu, membros, fechar }: { item: Item;
   const igual = postas.length === atuais.length && postas.every((m) => atuais.includes(m.id))
   const gravar = async () => {
     setOcupado(true); setErro('')
-    try { await definirResponsaveis(item, eu, postas, postas[0]?.org); fechar(`${listaNomes(postas.map((m) => m.nome))} ${postas.length === 1 ? 'ficou como responsável e recebeu' : 'ficaram como responsáveis e receberam'} o aviso.`) }
+    try { await definirResponsaveis(item, eu, postas); fechar(`${listaNomes(postas.map((m) => m.nome))} ${postas.length === 1 ? 'ficou como responsável e recebeu' : 'ficaram como responsáveis e receberam'} o aviso.`) }
     catch (e) { setErro((e as { code?: string }).code ? 'Não deu para gravar agora. Tente de novo.' : (e as Error).message); setOcupado(false) }
   }
   return (

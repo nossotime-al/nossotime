@@ -12,10 +12,13 @@ export const quemPodeCuidar = (eu: Membro, membros: Membro[], deFora: Secretario
   const daqui: Pessoa[] = membros.filter(serve).sort(nome)
   return [...daqui, ...deFora.filter((m) => serve(m) && !daqui.some((x) => x.id === m.id)).sort((a, b) => a.org_nome.localeCompare(b.org_nome, 'pt-BR') || nome(a, b))]
 }
-/** O projeto mora numa pasta só: escolhida a primeira pessoa, as outras são da mesma pasta (quem é de outra secretaria não abre o projeto de lá). */
-export const daMesmaPasta = (pessoas: Pessoa[], ids: string[]): Pessoa[] => {
-  const um = pessoas.find((m) => ids.includes(m.id))
-  return um ? pessoas.filter((m) => (m.org ?? '') === (um.org ?? '')) : pessoas
+/**
+ * Onde o projeto mora (dono 27/12 17h09: pode juntar pessoas de secretarias diferentes). Todos da mesma pasta: nela. Misturado: na pasta de
+ * quem criou. Quem é de outra abre pelo índice projetos_fora. '' = a pasta em uso.
+ */
+export const casaDoProjeto = (ms: Pick<Pessoa, 'org'>[], aqui: string): string => {
+  const casas = [...new Set(ms.map((m) => m.org || aqui))]
+  return casas.length === 1 && casas[0] !== aqui ? casas[0] : ''
 }
 /** "Paula", "Paula e José", "Paula, José e Rita". */
 export const listaNomes = (l: string[]) => (l.length < 2 ? l[0] ?? '' : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`)
