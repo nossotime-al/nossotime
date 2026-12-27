@@ -25,12 +25,13 @@ export const enderecoSemChave = (caminho: string) => `https://firebasestorage.go
 let pegarCracha: () => Promise<string | null> = async () => null
 const blobs = new Map<string, Promise<Blob>>()
 const locais = new Map<string, Promise<string>>()
+const falhas = new WeakSet<Promise<unknown>>()
 let fetchOriginal: typeof fetch = (...a) => fetch(...a)
 
 /** O arquivo, pedido ao servidor com o crachá de quem está no app (guardado na memória da aba). */
 export function arquivoDoAnexo(caminho: string): Promise<Blob> {
   let p = blobs.get(caminho)
-  if (!p) {
+  if (!p || falhas.has(p)) { // o que falhou é pedido de novo na próxima vez
     p = (async () => {
       const t = await pegarCracha()
       if (!t) throw new Error('Entre no app para ver o arquivo.')
@@ -39,7 +40,8 @@ export function arquivoDoAnexo(caminho: string): Promise<Blob> {
       return r.blob()
     })()
     blobs.set(caminho, p)
-    p.catch(() => blobs.delete(caminho)) // tenta de novo na próxima vez
+    const este = p
+    este.catch(() => falhas.add(este))
   }
   return p
 }
@@ -48,10 +50,11 @@ const reserva = (e: unknown, original: string) => !(e as { barrado?: boolean })?
 /** Endereço local (blob:) do anexo, para pôr numa foto, áudio ou janela. */
 export function enderecoLocal(caminho: string): Promise<string> {
   let p = locais.get(caminho)
-  if (!p) {
+  if (!p || falhas.has(p)) {
     p = arquivoDoAnexo(caminho).then((b) => URL.createObjectURL(b))
     locais.set(caminho, p)
-    p.catch(() => locais.delete(caminho))
+    const este = p
+    este.catch(() => falhas.add(este))
   }
   return p
 }
