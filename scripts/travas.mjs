@@ -3576,5 +3576,12 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && !m.ehVideo(f('image/heic', 'IMG_2.HEIC')) && !m.ehVideo(f('image/jpeg', 'd.jpg')) && !m.ehVideo(f('application/pdf', 'e.pdf')) && !m.ehVideo(f('audio/mp4', 'f.m4a')) && !m.ehVideo(f('audio/x-m4a', 'g.m4a'))
     && m.semVideo([f('image/jpeg', 'a.jpg'), f('video/quicktime', 'b.mov'), f('application/pdf', 'c.pdf')]).map((x) => x.name).join() === 'a.jpg,c.pdf')
 }
+// Dono 27/12: "Instalar app no Android não está funcionando... Corrija... Trave tbm". O manifesto feito na memória (blob:) depois do login
+// era recusado pela proteção do site e pelo Android. Confere manifesto, ícones, service worker e que nada troca o manifesto (scripts/trava-instalar.mjs).
+{
+  const { conferirInstalacao } = await import('./trava-instalar.mjs')
+  const p = conferirInstalacao(raiz)
+  trava('Instalar o app: Android (Chrome, Samsung, Edge), iPhone e computador' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
