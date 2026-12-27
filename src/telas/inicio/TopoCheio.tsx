@@ -3,6 +3,7 @@ import { Icone } from '../../icones'
 import type { LayoutPaginas } from '../../lib/layoutInicio'
 import { BotaoAtualizar } from '../Atualizar'
 import { BotaoLayoutPaginas } from './Palco'
+import { BotaoVideo } from '../BotaoVideo'
 import './topo-cheio.css'
 
 /**
@@ -23,6 +24,7 @@ export function TopoCheio({ rota, hash, telas, sino, menu, ir, layout }: { rota:
       </nav>
       <div className="tc-botoes">
         {rota !== 'novo' && <a href="#novo" data-visita="criar" className="ini-bt tc-criar"><Icone n="mais" t={19} /><span>Criar</span></a>}
+        <BotaoVideo />
         <BotaoLayoutPaginas layout={layout} />
         {sino}
         <BotaoAtualizar className="ini-bt so-icone" />

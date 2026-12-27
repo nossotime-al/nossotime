@@ -88,6 +88,9 @@ import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from 
 import { MinhasCobrancas } from './telas/MinhasCobrancas'
 import { DadosTela, areaDaPasta, areaDoOrgao, fontesDados } from './telas/DadosTela'
 import { PenteFino } from './telas/PenteFino'
+import { BotaoVideo } from './telas/BotaoVideo'
+import { SalasNaTelaGrande, SalasNoFone } from './telas/Salas'
+import { SEM_SECS, useOuvirSalas } from './lib/salasAoVivo'
 import { LigarMuse } from './telas/LigarMuse'
 
 const useHash = () => {
@@ -335,6 +338,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // dono 24/12 0h42: "tela cheia viu, igual a central": a página 1 (Estrada, Origem, Um por vez) também ocupa a tela toda.
   // No celular a barra de baixo continua.
   const layoutInicio = useLayoutInicio()
+  // dono 27/12: as salas de vídeo acontecendo; o topo vê as de todas as secretarias
+  // só depois da marca do gabinete: antes dela as regras do banco ainda não deixam ler as outras
+  const salasVivas = useOuvirSalas(eu, reunioes, nomeOrg, modoPrefeitura && (marcadoGab || Boolean(eu.dono)) ? secs : SEM_SECS)
+  const salasNaTelaToda = rota === 'video' && !arg && !noCelularAgora
   const naPagina1 = (!rota || rota === 'painel') && (!arg || arg === '1')
   // dono 24/12: páginas 2 e 3 na mesma pegada (Palco, Mural, Índice). No celular não há páginas 2 e 3.
   const layoutPaginas = useLayoutPaginas()
@@ -349,7 +356,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // dono 23/12: o Pente-fino também ("tô no painel, cliquei no pente fino, ela abre a tela toda por completo, igual ao dado público e à central")
   // dono 24/12 10h47: nos estilos novos "se resolve tudo em tela cheia"; meia tela, com as barras, é só do Cockpit
   const emCena = estilo !== 'cockpit' && !telaDeCelular()
-  const cheiaDeVerdade = dadoNaTelaToda || (rota === 'pentefino' && veDados) || emCena
+  const cheiaDeVerdade = dadoNaTelaToda || (rota === 'pentefino' && veDados) || salasNaTelaToda || emCena
   // a tela toda mesmo: esconde também as barras do navegador e do computador (Esc devolve; no celular fica como está)
   useEffect(() => {
     if (!cheiaDeVerdade || noCelularAgora) return
@@ -367,6 +374,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Minhas cobranças (dono 23/12): Voltar leva para a tela de onde a pessoa veio (o dado, o painel ou o menu)
   const antesDasCobrancas = useRef('#painel')
   useEffect(() => { if (!['cobrancas', 'novo', 'item', 'fora'].includes(rota)) antesDasCobrancas.current = hash || '#painel' }, [rota, hash])
+  const antesDasSalas = useRef('#painel')
+  useEffect(() => { if (rota !== 'video') antesDasSalas.current = hash || '#painel' }, [rota, hash])
   const sairDoDado = () => { vaiSair(); ir('#painel') }
   const quemUsa = { eu, membros: membrosAtivos, secretarias: secs }
   const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDaqui, pagina: (f, avisos) => <DadosTela quem={quemUsa} avisos={avisos} voltar={voltarDoDado} sair={sairDoDado} fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} /> } : undefined
@@ -385,7 +394,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'tela-chefe' && arg) tela = <TelaChefe key={arg} eu={eu} chefe={arg} ir={ir} />
   else if (rota === 'item') tela = <ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} />
   else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
-  else if (rota === 'video') tela = <VideoPorta key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} chegou={reunioesChegaram} ir={ir} />
+  else if (rota === 'video' && !arg) tela = <SalasNoFone eu={eu} ir={ir} />
+  else if (rota === 'video') tela = <VideoPorta key={arg} r={reunioes.find((r) => r.id === arg) ?? salasVivas.salas.find((s) => s.r.id === arg)?.r} aqui={reunioes.some((r) => r.id === arg)} eu={eu} chegou={reunioesChegaram && salasVivas.chegou} ir={ir} />
   else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />
   else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} gabinete={doGabinete} secretarias={secs} />
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} />
@@ -434,6 +444,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Ficam a proteção de tela, a janela da senha, as chamadas, a faixa de quem está dentro de outra secretaria e a faixa do Time ADM
   // (montada à parte, em src/telas/FaixaEspelho.tsx). Trava em scripts/travas.mjs.
   if (rota === 'pentefino' && veDados) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} soPasta={areaDados != null} eu={eu} /></ProtecaoBloco></>
+  if (salasNaTelaToda) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalasNaTelaGrande eu={eu} ir={ir} voltar={() => ir(antesDasSalas.current)} /></div></ProtecaoBloco></>
   if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} eu={eu} area={areaDados} reunioes={reunioes} itens={itens} membros={membros} nomeOrg={nomeOrg} gabinete={gabinete || admNoTopo} todas={modoPrefeitura} />{rota === 'sala' && <FaixaVoltaAnalise rota={rota} ir={ir} />}<CinemaVistoria /></>
   return (
     <div className={'app' + (dadoNaTelaToda && !inicioNaTelaToda ? ' app-dado' : '') + (emCena && !dadoNaTelaToda ? ' sem-barras' : '')} data-lateral={dadoNaTelaToda ? undefined : lateral}>
@@ -467,6 +478,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         <div className="topo-acoes">
           {/* dono 21/12: saem do topo os botões "Sala de Comando" e "Início" para a contagem das páginas caber fixa, sem barra de rolar.
               A Sala de Comando segue no menu; o início segue na marca (logo) do topo. */}
+          <BotaoVideo classe="so-desktop btn quieto" />
           {veDados && <a href="#apresentacoes" className="so-desktop btn quieto btn-apres" title="Apresentações salvas"><Icone n="tv" t={18} /><span>Apresentações</span></a>}
           <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />
           {/* dono 21/12: no painel, o botão de tela cheia fica aqui (cheia-slot), separado do sino, e não mais na contagem das páginas */}

@@ -28,3 +28,23 @@ export function podeEntrarNaSala(r: Pick<Reuniao, 'criador' | 'participantes' | 
   const p = r.participantes?.[eu.id]
   return Boolean(p) && p!.status !== 'pedido' // pediu para participar e ninguém aprovou: ainda não é convidado
 }
+
+/** Uma sala acontecendo, com a secretaria dela (o topo vê as de todas; dono 27/12 9h44). */
+export type SalaAoVivo = { r: Reuniao; org: string; org_nome: string }
+const MIN = 6e4
+/** Reunião esquecida aberta não fica "acontecendo" para sempre: a mesma régua da Sala de Comando. */
+export const SALA_VALE = 12 * 60 * MIN
+/** A sala abre 10 minutos antes da hora; sem ninguém iniciar a reunião, sai da lista 90 minutos depois. */
+export const salaAberta = (r: Pick<Reuniao, 'link' | 'modo' | 'local' | 'status' | 'quando'>, agora: number) => ehLinkDaSala(r.link) && temSala(modoDe(r)) && r.status !== 'encerrada'
+  && r.quando > agora - SALA_VALE && (r.status === 'ativa' || (r.quando <= agora + 10 * MIN && r.quando >= agora - 90 * MIN))
+/** As salas que esta pessoa pode ver agora: a que ela participa primeiro, depois a mais recente. */
+export const salasQueVejo = (l: SalaAoVivo[], eu: Parameters<typeof podeEntrarNaSala>[1], agora: number) => l.filter((s) => salaAberta(s.r, agora) && podeEntrarNaSala(s.r, eu))
+  .sort((a, b) => Number(ehMinhaSala(b.r, eu.id)) - Number(ehMinhaSala(a.r, eu.id)) || b.r.quando - a.r.quando || a.r.id.localeCompare(b.r.id))
+/** A pessoa é desta reunião (chamou, faz a ata ou foi convidada e não recusou), e não só pode ver. */
+export const ehMinhaSala = (r: Pick<Reuniao, 'criador' | 'participantes' | 'ata_de'>, uid: string) => r.criador === uid || r.ata_de?.id === uid || !['pedido', 'recusado', undefined].includes(r.participantes?.[uid]?.status)
+export const tempoDaSala = (quando: number, agora: number) => {
+  const m = Math.round((agora - quando) / MIN), h = Math.floor(m / 60)
+  return m < 0 ? `em ${-m} min` : m < 60 ? `${Math.max(1, m)} min` : m % 60 ? `${h} h ${m % 60} min` : `${h} h`
+}
+/** O endereço da porta. Sala de outra secretaria leva a secretaria junto. */
+export const portaDaSala = (s: Pick<SalaAoVivo, 'org'> & { r: Pick<Reuniao, 'id'> }, orgDaqui: string) => '#video/' + s.r.id + (s.org === orgDaqui ? '' : '/' + s.org)

@@ -32,5 +32,8 @@ await caso('secretário da governança manda comando para a Saúde', 'secg', (d)
 await caso('secretário da governança cobra num comando da Saúde', 'secg', (d) => update(ref(d, S + '/itens/s1'), { 'registros/r1': { tipo: 'cobranca', texto: 'x', uid: 'secg', nome: 'SG', em: 1 }, ultima_cobranca: 1 }), true)
 await caso('secretário da governança muda a config da instituição (não pode)', 'secg', (d) => set(ref(d, 'instituicoes/al/config/governanca_org'), 'saude'), false)
 await caso('governador continua lendo a Saúde', 'gover', (d) => get(ref(d, S + '/itens')), true)
+// dono 27/12: o topo vê as videoconferências de todas as secretarias
+await caso('governador lê as reuniões da Saúde', 'gover', (d) => get(ref(d, S + '/reunioes')), true)
+await caso('servidor da governança lê as reuniões da Saúde (não pode)', 'servg', (d) => get(ref(d, S + '/reunioes')), false)
 console.log(falhas ? `${falhas} falha(s)` : 'tudo certo')
 process.exit(falhas ? 1 : 0)

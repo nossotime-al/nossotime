@@ -1,0 +1,27 @@
+/* Videoconferência: o botão exclusivo e as salas acontecendo (dono 27/12). Cores só pelas variáveis do app. */
+.sv-botao { text-decoration:none; --sv:color-mix(in oklch, var(--acento), aquamarine 55%) }
+.sv-botao.sv-botao.sv-botao { box-shadow:inset 0 0 0 1.5px var(--sv); background:color-mix(in srgb, var(--sv) 14%, var(--fundo)); color:var(--texto) }
+.sv-botao.sv-agora.sv-agora.sv-agora { background:var(--ok) !important; color:var(--fundo) !important; box-shadow:0 0 22px color-mix(in srgb, var(--ok) 45%, transparent) !important }
+html[data-tema-banco=claro] .sv-botao.sv-agora.sv-agora.sv-agora { color:var(--cartao) !important }
+.sv-n { font-style:normal; font-size:.86em; font-weight:700; min-width:1.6em; padding:1px .45em; border-radius:99px; text-align:center; background:var(--sv); color:var(--fundo) }
+.topo-acoes .sv-botao { display:inline-flex; align-items:center; gap:.5em; white-space:nowrap }
+
+/* tela grande */
+.ini.sv-tela, .sv-cheia .ini { height:100dvh !important }
+.sv-barra .sv-marca { position:absolute; left:50%; transform:translateX(-50%); width:calc(var(--u) * 190px) }
+.sv-conta { position:absolute; left:calc(var(--u) * 58px); font-size:calc(var(--u) * 176px); font-weight:740; letter-spacing:-.06em; line-height:.86 !important }
+.sv-frase { position:absolute; left:calc(var(--u) * 60px); width:calc(34% - var(--u) * 20px) } .sv-frase p, .sv-vazia p { margin-top:calc(var(--u) * 12px) !important; font-size:calc(var(--u) * 18px); color:color-mix(in srgb, var(--suave) 60%, var(--texto)) }
+.ini .sv-frase h1 { font-size:calc(var(--u) * 34px) } .sv-frase .ini-bt { margin-top:calc(var(--u) * 20px) !important }
+.sv-linha { position:absolute; right:calc(var(--u) * 40px); display:flex; align-items:center; gap:calc(var(--u) * 22px) } .sv-linha > div { flex:1; min-width:0 }
+.sv-linha b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:calc(var(--u) * 21px); line-height:1.12; letter-spacing:-.02em } .sv-linha small { display:block; margin-top:2px; font-size:calc(var(--u) * 14.5px) !important; line-height:1.2 }
+.ini .sv-linha button.ini-bt { min-height:calc(var(--u) * 42px); padding:0 calc(var(--u) * 34px) }
+.sv-rostos { display:flex; flex:none } .sv-rostos .avatar { flex:none; display:grid; place-items:center; border-radius:50%; overflow:hidden; background:color-mix(in srgb, var(--acento) 34%, var(--fundo)); color:var(--texto); width:calc(var(--u, 1) * 40px); height:calc(var(--u, 1) * 40px); margin:0; font-size:calc(var(--u, 1) * 14px); border:2px solid var(--fundo) } .sv-rostos .avatar + .avatar { margin-left:calc(var(--u, 1) * -11px) }
+.sv-vazia { position:absolute; left:0; right:0; top:28%; text-align:center } .ini .sv-vazia h1 { font-size:calc(var(--u) * 60px) }
+.sv-c0 { color:var(--a) } .sv-c1 { color:color-mix(in oklch, var(--a), aquamarine 55%) } .sv-c2 { color:color-mix(in oklch, var(--a), magenta 38%) } .sv-c3 { color:var(--g) } .sv-c4 { color:var(--y) }
+@media (max-width:1000px) { .sv-linha .sv-rostos { display:none } .ini .sv-linha button.ini-bt { padding:0 calc(var(--u) * 20px) } }
+
+/* celular: um modelo só */
+.sv-fone .orb-roda > g:nth-child(5n+2) .orb-azul { color:color-mix(in oklch, var(--acento), aquamarine 55%) } .sv-fone .orb-roda > g:nth-child(5n+3) .orb-azul { color:color-mix(in oklch, var(--acento), magenta 38%) } .sv-fone .orb-roda > g:nth-child(5n+4) .orb-azul { color:var(--ok) } .sv-fone .orb-roda > g:nth-child(5n+5) .orb-azul { color:var(--ouro) }
+.sv-centro { display:flex; flex-direction:column; align-items:center; gap:4px } .sv-centro small { font-size:14.5px; color:var(--fo-sub, var(--suave)) }
+.sv-fone .sv-rostos { justify-content:center; margin:6px 0 0 } .sv-fone .sv-rostos .avatar { flex:none; display:grid; place-items:center; border-radius:50%; overflow:hidden; background:color-mix(in srgb, var(--acento) 34%, var(--fundo)); color:var(--texto); width:46px; height:46px; font-size:15px }
+.sv-no-painel { display:flex; justify-content:center; margin:12px 0 0 } .sv-no-painel .sv-botao { width:min(100%, 305px); min-height:54px; border-radius:27px; border:0 !important; box-shadow:inset 0 0 0 2px var(--sv); background:color-mix(in srgb, var(--sv) 14%, var(--fundo)) !important; text-decoration:none }

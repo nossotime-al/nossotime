@@ -7,6 +7,7 @@ import { ReuniaoEmOrbita, ReunioesEmLista } from './fone/Telas'
 import { Mais, useOrbita, Sinal } from './fone/Orbita'
 import { criarReuniao, excluirReuniao, mudarReuniao, responderReuniao } from '../lib/dados'
 import { OndeReuniao } from './OndeReuniao'
+import { veioDeNovaSala } from '../lib/salasAoVivo'
 import { abreLink, ehLinkDaSala, linkDaReuniao, linkDaSala, modoDe, temSala } from '../lib/salaVideo'
 import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '../lib/modelo'
 import { Icone } from '../icones'
@@ -31,10 +32,11 @@ const STATUS: Record<string, string> = { convidado: 'aguardando resposta', pedid
 
 export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; reunioes: Reuniao[]; membros: Membro[]; online: Set<string>; ir: (h: string) => void }) {
   const [pre] = useState(lerPreReuniao), orbita = useOrbita()
-  const [nova, setNova] = useState(Boolean(pre))
+  const [comSala] = useState(veioDeNovaSala)
+  const [nova, setNova] = useState(Boolean(pre) || comSala)
   const abertas = reunioes.filter((r) => r.status !== 'encerrada').sort((a, b) => a.quando - b.quando)
   const encerradas = reunioes.filter((r) => r.status === 'encerrada').sort((a, b) => b.quando - a.quando)
-  if (nova) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setNova(false)} pre={pre} />
+  if (nova) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setNova(false)} pre={pre} comSala={comSala} />
   const status = (r: Reuniao) => [r.criador_nome, r.participantes?.[eu.id] && STATUS[r.participantes[eu.id].status]].filter(Boolean).join(' · ')
   const relatorio = <BotaoRelatorio gerar={(d) => relatorioReunioes(reunioes, d)} />
   return (
@@ -61,7 +63,7 @@ export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; re
   )
 }
 
-function NovaReuniao({ eu, membros, online, fim, editar, pre }: { eu: Membro; membros: Membro[]; online: Set<string>; fim: () => void; editar?: Reuniao; pre?: PreReuniao }) {
+function NovaReuniao({ eu, membros, online, fim, editar, pre, comSala }: { eu: Membro; membros: Membro[]; online: Set<string>; fim: () => void; editar?: Reuniao; pre?: PreReuniao; /** veio do botão Nova sala */ comSala?: boolean }) {
   const [assunto, setAssunto] = useState(editar?.assunto ?? pre?.assunto ?? '')
   const [pauta, setPauta] = useState(editar?.pauta ?? pre?.pauta ?? '')
   const [data, setData] = useState(paraCampo(editar?.quando ?? (pre?.quando || Date.now() + 864e5)))
@@ -69,7 +71,7 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre }: { eu: Membro; me
   // link de fora (Meet, Zoom) só aparece se a reunião já veio com um; senão a sala é a do Nosso Time e o link nasce sozinho
   const deFora = ehLinkDaSala(editar?.link) ? '' : editar?.link ?? pre?.link ?? ''
   const [link, setLink] = useState(deFora)
-  const [modo, setModo] = useState(modoDe({ modo: editar?.modo, link: editar?.link ?? pre?.link, local: editar?.local ?? pre?.local }))
+  const [modo, setModo] = useState(modoDe({ modo: editar?.modo ?? (comSala ? 'online' : undefined), link: editar?.link ?? pre?.link, local: editar?.local ?? pre?.local }))
   // participantes que a IA achou: só entram os desta secretaria (a reunião fica nela)
   const podem = membros.filter((m) => m.ativo && m.id !== eu.id)
   const [conv, setConv] = useState<string[]>(() => (pre?.participantes ?? []).filter((id) => podem.some((m) => m.id === id)))

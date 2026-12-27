@@ -9,6 +9,7 @@ import { useFerramentas } from './ferramentas'
 import { EdicaoDeHoje } from './EdicaoDeHoje'
 import { EscolherLayout, MINI } from './Inicio'
 import './inicio.css'
+import { BotaoVideo } from '../BotaoVideo'
 import './palco.css'
 
 /*
@@ -129,6 +130,7 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, ir }: {
         <BarraDaCena pagina={pagina} sino={quadro.sino} menu={quadro.menu} ir={ir}>
           {quadro.voltar && <button type="button" className="ini-bt cheio" onClick={quadro.voltar}><Icone n="voltar" t={19} /><span>Voltar</span></button>}
           {vista === 'mural' && so && n === 1 && <button type="button" className="ini-bt cheio" onClick={() => setSo('')}><Icone n="voltar" t={19} /><span>Ver todos</span></button>}
+          <BotaoVideo />
           <BotoesDoPainel />
           {quadro.botaoLayout ?? <BotaoLayoutPaginas layout={quadro.layout} />}
         </BarraDaCena>

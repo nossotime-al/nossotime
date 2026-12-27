@@ -3227,6 +3227,15 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   trava('Sala de vídeo: Servidor só entra convidado, sem valer o pedido; chefes e gabinetes entram em qualquer uma', Boolean(v) && entra('conv', 'setor') && entra('c', 'setor') && entra('ata', 'setor') && !entra('pediu', 'setor') && !entra('outro', 'setor') && !entra('outro', 'assessoria')
     && ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].every((t) => entra('outro', t)))
   trava('Toda tela que marca reunião pergunta se é presencial, online ou os dois', ['Reunioes', 'CentralReuniao', 'Plano', 'Apresentacao', 'banco/botoes'].every((x) => /<OndeReuniao /.test(ler(`src/telas/${x}.tsx`))) && /k: 'modo'/.test(ler('src/lib/acoesTimi.ts')) && /linkDaReuniao\(r\.modo, r\.link/.test(ler('src/lib/dados.ts')))
+  // 27/12 9h54 e 9h55: as salas acontecendo e o botão exclusivo; "cada layout vai ter o seu modelo, e no celular vai ser o fixo"
+  const T = 1e12, sala1 = (id, m, x = {}) => ({ org: 'saude', org_nome: 'Saúde', r: { id, assunto: id, criador: 'c', quando: T - m * 6e4, status: 'ativa', modo: 'online', link: v.linkDaSala('gov-al', 'saude', id), participantes: {}, ...x } })
+  const vivas = [sala1('a', 5), sala1('b', 30, { participantes: { serv: { nome: 'S', status: 'convidado' } } }), sala1('velha', 13 * 60), sala1('fim', 5, { status: 'encerrada' }), sala1('pres', 5, { modo: 'presencial', link: undefined }), sala1('cedo', -30, { status: 'agendada' }), sala1('ja', -8, { status: 'agendada' })]
+  const ve = (id, tipo) => v.salasQueVejo(vivas, { id, tipo }, T).map((x) => x.r.id).join()
+  trava('Salas acontecendo: chefe vê todas; Servidor só a que foi convidado; reunião presencial, encerrada ou esquecida não aparece', Boolean(v) && ve('p', 'prefeito') === 'ja,a,b' && ve('serv', 'setor') === 'b' && ve('outro', 'setor') === ''
+    && v.portaDaSala(vivas[0], 'saude') === '#video/a' && v.portaDaSala(vivas[0], 'gab') === '#video/a/saude')
+  const salas = ler('src/telas/Salas.tsx'), app = ler('src/App.tsx')
+  trava('Videoconferência: botão exclusivo no celular e em todos os layouts da tela grande', ['src/telas/fone/Telas.tsx', 'src/telas/inicio/Inicio.tsx', 'src/telas/inicio/InicioEmCena.tsx', 'src/telas/inicio/Palco.tsx', 'src/telas/inicio/TopoCheio.tsx', 'src/App.tsx'].every((f) => /<BotaoVideo\b/.test(ler(f))))
+  trava('Salas acontecendo: cada layout tem o seu modelo na tela grande e o celular tem um só', /LAYOUTS_DO_ESTILO\[useEstilo\(\)\]\.dados/.test(salas) && /<CenaDados vista=\{vista\}/.test(salas) && /<AsFitas /.test(salas) && /salasNaTelaToda = rota === 'video' && !arg && !noCelularAgora/.test(app) && /rota === 'video' && !arg\) tela = <SalasNoFone/.test(app))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

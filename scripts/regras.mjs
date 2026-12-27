@@ -515,7 +515,8 @@ const nossoTime = {
         },
         pedidos_enviados: { '.read': dono, $uid: { '.read': `auth.uid === $uid`, '.write': e(ativo, `auth.uid === $uid`) } },
         reunioes: {
-          '.read': ou(ativo, dono, antessalaGab),
+          // dono 27/12 9h44: Prefeito, Governador, vices e gabinetes deles veem as videoconferências de todas as secretarias
+          '.read': ou(ativo, dono, antessalaGab, gabInst), '.indexOn': ['quando'],
           $id: {
             '.write': ou(
               e(ativo, '!data.exists()', `newData.child('criador').val() === auth.uid`),
