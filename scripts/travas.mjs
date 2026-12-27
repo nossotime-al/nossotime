@@ -3525,8 +3525,8 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && /faltaResponsavel\(ficha, v\) && <p className="tm-falta">/.test(tm) && /responsavel: p\.pessoas\.length === 1 \? p\.pessoas\[0\] : ''/.test(rg) && /pessoas, responsavel: pessoas\.length === 1 \? pessoas\[0\] : '',/.test(rg) && /novo\.responsavel = l\.length === 1 \? l\[0\] : ''/.test(rg) && /novo\.responsavel = id; tr\.push/.test(rg))
   // dono 27/12: no formulário do Timi, o campo do texto do comando se chama Descrição, como na tela de comando (não "Pedido")
   trava('Timi: o campo do texto do comando se chama Descrição', /texto\('Descrição', j\.descricao, true\)\]/.test(at) && !/texto\('Pedido', j\.descricao/.test(at))
-  // c) só o responsável (e quem mandou) fecha; os outros veem quem é e, no atraso, cobram só dele
-  trava('Responsável: os outros marcados veem quem fecha e, no atraso, cobram só o responsável', /const principal = pode && !soChefe && \(comResp \? souCriador \|\| ehResponsavel\(i, eu\.id\) \|\| veTudo/.test(it)
+  // c) só o responsável fecha o comando (dono 27/12: quem mandou não fecha, cobra); os outros veem quem é e, no atraso, cobram só dele
+  trava('Responsável: os outros marcados veem quem fecha e, no atraso, cobram só o responsável', /const principal = pode && !soChefe && \(i\.formato === 'simples' \? fechaOComando\(i, eu\.id\) : comResp \? souCriador \|\| ehResponsavel\(i, eu\.id\) \|\| veTudo/.test(it)
     && /const colegaCobra = aberto && souPart && !soAcompanha\(i, eu\.id\) && !souCriador && [^\n]*temResponsavel\(i\) && !ehResponsavel\(i, eu\.id\) && atrasado\(i\)/.test(it) && /\|\| colegaCobra\)/.test(it)
     && /' · quem fecha' : ''/.test(it) && /'responde e fecha'/.test(ler('src/telas/CenaDoItem.tsx'))
     && /for \(const \[id, nome\] of cobradosPor\(item, eu\.id, quemFaz\(item\)\)\) para\[id\] = nome/.test(ler('src/lib/dados.ts')) && /const colega = comResp && Boolean\(item\.participantes\?\.\[uid\]\) && item\.criador !== uid && !resp\.some/.test(ler('src/lib/dados.ts')))
