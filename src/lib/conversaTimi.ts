@@ -6,7 +6,7 @@
 import { get, limitToLast, orderByChild, query, update } from 'firebase/database'
 import { emEspelho } from './espelho'
 import { limpo, no } from './firebase'
-import type { Fala } from './timi'
+import { falaInteira, type Fala } from './timi'
 
 export const POR_VEZ = 80
 type Guardavel = Fala & { id: string; em: number }
@@ -19,7 +19,7 @@ export const juntarFalas = (antigas: Fala[], daTela: Fala[]): Fala[] => { const 
 export async function buscarFalas(uid: string, quantas: number): Promise<Fala[]> {
   if (emEspelho()) return []
   const s = await get(query(no('timi_conversa', uid), orderByChild('em'), limitToLast(quantas)))
-  return Object.entries((s.val() ?? {}) as Record<string, Omit<Guardavel, 'id'>>).map(([id, f]) => ({ ...f, id })).sort((a, b) => a.em - b.em)
+  return Object.entries((s.val() ?? {}) as Record<string, Omit<Guardavel, 'id'>>).sort(([, a], [, b]) => a.em - b.em).map(([id, f]) => falaInteira({ ...f, id }))
 }
 /** O que já está no banco, por id. */
 export type Gravadas = Map<string, string>
