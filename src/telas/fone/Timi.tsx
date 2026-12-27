@@ -67,17 +67,17 @@ export function ConversaTimi({ explica, tipo, falas, itens, reunioes, ir, formul
   useEffect(() => { if (n && !noInicio) { fim.current?.scrollIntoView({ block: 'end', behavior: abriu.current ? 'smooth' : 'auto' }); abriu.current = true } }, [ultimoId, pensa, noInicio])
   const irAo = (id?: string) => lista.current?.querySelector(`[data-fala="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   const oDia = (em?: number) => { if (!em) return ''; const d = (x: number) => new Date(x).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }), h = Date.now(); return d(em) === d(h) ? 'Hoje' : d(em) === d(h - 864e5) ? 'Ontem' : d(em) }
-  const oQueSei = <ul className="tm-lista">{conceitosDe(tipo).map((c) => <li key={c.nome}><button type="button" onClick={() => setSobre(c)}><Icone n={ICONE[c.nome] ?? 'demandas'} t={22} /><span><b>{c.nome}</b><small>{c.frase}</small></span></button></li>)}</ul>
-  const ultima = n - 1, [gesto, setGesto] = useGesto({ grava, pensa, texto, ultima: falas[ultima], abrindo })
+  const lendo = Boolean(sabe || sobre) && !grava && !treino, ultima = n - 1, [gesto, setGesto] = useGesto({ grava, pensa, texto, ultima: falas[ultima], abrindo })
+  const oQueSei = <ul className="tm-lista">{conceitosDe(tipo).map((c) => <li key={c.nome}><button type="button" onClick={() => { setSobre(c); setGesto('fala'); scrollTo(0, 0) }}><Icone n={ICONE[c.nome] ?? 'demandas'} t={22} /><span><b>{c.nome}</b><small>{c.frase}</small></span></button></li>)}</ul>
   return (
     <div className="tm">
-      {noInicio ? <section className="tm-inicio">
-        {!sobre && <TimiVivo className="tm-corpo" gesto={gesto} tocar={() => setGesto(gesto === 'oi' ? 'feito' : 'oi')} />}
-        {sobre && !grava ? <div className="tm-sobre"><Icone n={ICONE[sobre.nome] ?? 'demandas'} t={34} /><h1>{sobre.nome}</h1><p>{sobre.frase} {sobre.detalhes.join(' ')}</p><p className="ex">Por exemplo: {sobre.exemplo}</p><button type="button" className="tm-sei" onClick={() => { setSobre(null); setSabe(false) }}>Voltar</button></div> : <>
+      {noInicio ? <section className={'tm-inicio' + (lendo ? ' tm-lendo' : '')}>
+        {/* o Timi é o protagonista (dono 27/12 1h32): fica na tela também enquanto explica, com o Voltar sempre à mostra */}
+        <div className="tm-palco"><TimiVivo className="tm-corpo" gesto={gesto} tocar={() => setGesto(gesto === 'oi' ? 'feito' : 'oi')} />{lendo && <button type="button" className="tm-volta" onClick={() => { setSobre(null); setSabe(false); scrollTo(0, 0) }}><Icone n="voltar" t={20} />Voltar</button>}</div>
+        {sobre && !grava ? <div className="tm-sobre"><h1>{sobre.nome}</h1><p>{sobre.frase} {sobre.detalhes.join(' ')}</p><p className="ex">Por exemplo: {sobre.exemplo}</p></div> : lendo ? <><h1>O que eu <em>sei fazer.</em></h1>{oQueSei}</> : <>
         <h1>{grava ? <>Estou <em>ouvindo.</em></> : treino ? <>Vamos <em>treinar.</em></> : <>Fale. <em>O Timi resolve.</em></>}</h1>
-        {treino ? <p>Ninguém recebe nada. Toque em enviar.</p> : <button type="button" className="tm-sei" aria-expanded={sabe} onClick={() => setSabe(!sabe)}>O que eu sei fazer</button>}
-        {sabe && !treino && oQueSei}
-        {n > 0 && !sabe && !treino && <button type="button" className="tm-sei" onClick={() => setCasa(false)}>Ver a conversa</button>}</>}
+        {treino ? <p>Ninguém recebe nada. Toque em enviar.</p> : <button type="button" className="tm-sei" onClick={() => setSabe(true)}>O que eu sei fazer</button>}
+        {n > 0 && !treino && <button type="button" className="tm-sei" onClick={() => setCasa(false)}>Ver a conversa</button>}</>}
       </section> : <>
         <header className="tm-cab"><RostoVivo gesto={gesto} /><h1>Timi</h1>{esperam.length > 0 && <button type="button" onClick={() => irAo(esperam[0].id)}>{esperam.length} sem resposta</button>}</header>
         <div ref={lista} className="tm-falas" role="log" aria-live="polite">
