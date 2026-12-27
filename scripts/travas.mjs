@@ -3609,6 +3609,9 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   const { conferirInstalacao } = await import('./trava-instalar.mjs')
   const p = conferirInstalacao(raiz)
   trava('Instalar o app: Android (Chrome, Samsung, Edge), iPhone e computador' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
+  // dono 27/12 (print do Android): o aviso aparecia como um quadrado branco na barra de cima; tem de ser a logo em branco, fundo transparente
+  const a = (await import('./trava-instalar.mjs')).conferirAviso(raiz)
+  trava('Aviso no Android: logo do Nosso Time na barra de cima, não quadrado branco' + (a.length ? ` — ${a.join('; ')}` : ''), a.length === 0)
 }
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
