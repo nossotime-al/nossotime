@@ -54,7 +54,7 @@ import { Arrastavel } from './telas/Arrastavel'
 import { ItemFora } from './telas/ItemFora'
 import { TelaChefe } from './telas/TelaChefe'
 import { ItemTela } from './telas/ItemTela'
-import { Reunioes, ReuniaoTela } from './telas/Reunioes'
+import { FILTRO_REUNIOES, Reunioes, ReuniaoTela } from './telas/Reunioes'
 import { Chat } from './telas/Chat'
 import { Adm } from './telas/Adm'
 import { Ajustes } from './telas/Ajustes'
@@ -423,7 +423,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'fora' && arg) tela = <ItemFora key={hash} eu={eu} org={arg} id={hash.slice(1).split('/')[2] ?? ''} nomeOrg={secs.find((s) => s.org === arg)?.nome ?? 'Secretaria'} ir={ir} />
   else if (rota === 'tela-chefe' && arg) tela = <TelaChefe key={arg} eu={eu} chefe={arg} ir={ir} />
   else if (rota === 'item') tela = <ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} />
-  else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
+  else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} itens={itens} adm={adm} gestao={gestaoTimi} />
   else if (rota === 'video' && !arg) tela = <SalasNoFone eu={eu} ir={ir} />
   else if (rota === 'video') tela = <VideoPorta key={arg} r={reunioes.find((r) => r.id === arg) ?? salasVivas.salas.find((s) => s.r.id === arg)?.r} aqui={reunioes.some((r) => r.id === arg)} eu={eu} chegou={reunioesChegaram && salasVivas.chegou} ir={ir} />
   else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} reunioes={reunioes} itens={itens} metas={gestaoTimi} />
@@ -448,6 +448,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
   else if (rota === 'prefeitura' && minhaSec) tela = <Secretaria s={{ org: ORG, nome: nomeOrg }} itens={itens} unidades={un.nome} />
   else if (rota === 'premium' && (veTudo || gabinete)) tela = <Painel area={areaDados} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
+  // dono 27/12: a aba Reunião da Central virou a página única de Reuniões; o endereço antigo cai nela, nas das metas
+  else if (rota === 'painel' && arg === 'central' && /^#painel\/central\/reuniao/.test(location.hash)) { try { sessionStorage.setItem(FILTRO_REUNIOES, 'metas') } catch { /* abre em Todas */ } location.replace('#reunioes'); tela = null }
   // Central de monitoramento (dono 21/12): #painel/central, entre a página 3 e os dados
   else if (rota === 'painel' && arg === 'central') tela = <Painel key="pg-central" area={areaDados} pagina={PAGINA_CENTRAL} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
   else if (rota === 'painel2' || (rota === 'painel' && Number(arg) > 1)) tela = <Painel area={areaDados} palco={naPagina23 ? { layout: layoutPaginas, ...barrasDaCena } : undefined} key={'pg' + (rota === 'painel2' ? 2 : Number(arg))} pagina={rota === 'painel2' ? 2 : Math.min(3 + (paginasDados?.fontes.length ?? 0), Number(arg))} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />

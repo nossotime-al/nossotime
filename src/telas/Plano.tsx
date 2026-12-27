@@ -268,7 +268,7 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
       }
       // as pessoas daqui que cuidam de algum projeto são convidadas; o aviso vai só na primeira reunião
       const conv = membros.filter((m) => m.id !== eu.id && ordem.some((x) => quem[x.id]?.includes(m.id) && (!pessoas.find((y) => y.id === m.id)?.org || pessoas.find((y) => y.id === m.id)?.org === ORG)))
-      for (const [k, d] of datas.entries()) await criarReuniao(eu, { assunto: `Reunião de monitoramento: ${p.objetivo}`.slice(0, 140), quando: doCampo(d.q) ?? 0, pauta: '', modo, local: '', link: '', meta: p.id }, conv, k > 0)
+      for (const [k, d] of datas.entries()) await criarReuniao(eu, { assunto: `Reunião da meta: ${p.objetivo}`.slice(0, 140), quando: doCampo(d.q) ?? 0, pauta: '', modo, local: '', link: '', meta: p.id }, conv, k > 0)
       abrir(p.id)
     } catch (e) { setErro((e as Error).message || 'Não deu para concluir agora. O que já foi criado está na meta.') } finally { setOcupado(false) }
   }

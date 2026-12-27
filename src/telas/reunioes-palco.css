@@ -1,0 +1,61 @@
+/* Reuniões numa página só, modelo Palco (dono 27/12). Só as cores do app (variáveis), para valer em Aurora, Cockpit e Marca. */
+.rp { display:flex; flex-direction:column; gap:22px }
+.rp .linha-botoes { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+.rp-filtro { display:inline-flex; gap:4px; padding:4px; border-radius:16px; border:1px solid var(--linha); background:color-mix(in srgb, var(--cartao) 70%, transparent) }
+.rp-filtro > button { min-height:40px; margin:0; padding:0 16px; border:0; border-radius:12px; background:none; color:var(--suave); font:inherit; font-weight:650; cursor:pointer; transition:background-color .16s ease, color .16s ease }
+.rp-filtro > button.on { background:var(--primario); color:var(--primario-t) }
+.rp-filtro > button:focus-visible, .rp button:focus-visible, .rp a:focus-visible { outline:2px solid var(--acento); outline-offset:2px }
+
+.rp-palco { display:flex; flex-wrap:wrap; gap:28px; align-items:stretch }
+.rp-cena { flex:1 1 360px; max-width:480px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:30px 26px; text-align:center;
+  border-radius:28px; border:1px solid var(--linha); background:radial-gradient(120% 80% at 50% 0, color-mix(in srgb, var(--acento) 16%, transparent), transparent 70%), var(--cartao); box-shadow:var(--sombra) }
+.rp-cena h2 { margin:0; font-size:26px; line-height:1.2; letter-spacing:-.01em }
+.rp-marca { display:inline-flex; align-items:center; gap:8px; padding:4px 14px; border-radius:99px; font-size:13px; font-weight:700; color:var(--acento); background:color-mix(in srgb, var(--acento) 14%, transparent) }
+.rp-marca i { font-style:normal; color:var(--suave); font-weight:600 }
+.rp-sub { margin:0; color:var(--suave) }
+.rp-botoes { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:4px }
+.rp-botoes > button, .rp-botoes > a { min-height:46px; border-radius:99px }
+
+.rp-anel { position:relative; width:250px; max-width:70vw; aspect-ratio:1 }
+.rp-anel svg { position:absolute; inset:0; width:100%; height:100% }
+.rp-anel circle, .rp-prometido circle { fill:none; stroke-linecap:round }
+.rp-anel .rp-trilho { stroke:color-mix(in srgb, var(--acento) 16%, transparent); stroke-width:12 }
+.rp-anel .rp-arco { stroke:var(--acento); stroke-width:12; transition:stroke-dasharray .6s ease }
+.rp-anel.viva .rp-arco { stroke:var(--ok) }
+.rp-anel-meio { position:absolute; inset:18%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px }
+.rp-anel-meio small { color:var(--suave); font-weight:600; font-size:14px; line-height:1.3 }
+.rp-anel-meio b { font-size:clamp(44px, 5vw, 66px); line-height:1.05; font-weight:650; font-variant-numeric:tabular-nums; letter-spacing:-.02em }
+
+.rp-lado { flex:999 1 460px; min-width:0; display:flex; flex-direction:column; gap:14px }
+.rp-pauta-livre { padding:22px 24px; border-radius:22px; border:1px solid var(--linha); background:var(--cartao) }
+.rp-pauta-livre h2 { margin:0 0 8px; font-size:20px }
+.rp-gente { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px }
+.rp-gente > span { display:inline-flex; align-items:center; gap:8px; padding:6px 12px 6px 6px; border-radius:99px; background:color-mix(in srgb, var(--acento) 8%, transparent); font-weight:600 }
+.rp-gente small { color:var(--suave); font-weight:500 }
+
+.rp-prometido { display:flex; align-items:center; gap:16px; padding:14px 18px; border-radius:20px; border:1px solid color-mix(in srgb, var(--ok) 40%, transparent); background:color-mix(in srgb, var(--ok) 7%, var(--cartao)) }
+.rp-prometido svg { flex:none; width:46px; height:46px }
+.rp-prometido .rp-trilho { stroke:color-mix(in srgb, var(--acento) 16%, transparent); stroke-width:6 }
+.rp-prometido .rp-feito { stroke:var(--ok); stroke-width:6 }
+.rp-prometido > span { flex:1; display:flex; flex-direction:column }
+.rp-prometido small { color:var(--suave) }
+.rp-prometido > button { min-height:44px; padding:0 18px; border-radius:99px }
+.rp-prometido-lista { display:flex; flex-direction:column; gap:6px }
+.rp-prometido-lista > button { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:52px; padding:8px 16px; border-radius:14px; border:1px solid var(--linha); background:var(--cartao); color:var(--texto); font:inherit; text-align:left; cursor:pointer }
+.rp-prometido-lista span { display:flex; flex-direction:column } .rp-prometido-lista small { color:var(--suave) }
+.rp-prometido-lista em { font-style:normal; font-weight:700; font-size:13px; white-space:nowrap }
+.rp-prometido-lista .e-bom { color:var(--ok) } .rp-prometido-lista .e-reg { color:var(--ouro) } .rp-prometido-lista .e-pes { color:var(--alerta) }
+
+.rp-doca { display:flex; gap:10px; overflow-x:auto; padding:4px 2px 8px; scrollbar-width:thin }
+.rp-doca > button { flex:none; display:flex; align-items:center; gap:12px; min-height:60px; margin:0; padding:8px 18px 8px 8px; border-radius:18px; border:1px solid var(--linha); background:var(--cartao); color:var(--texto); font:inherit; text-align:left; cursor:pointer; transition:border-color .16s ease, transform .12s ease }
+.rp-doca > button:hover { border-color:var(--acento) }
+.rp-doca > button:active { transform:scale(.97) }
+.rp-doca > button > b { display:grid; place-items:center; width:44px; height:44px; border-radius:13px; background:color-mix(in srgb, var(--acento) 12%, transparent); font-size:18px; font-variant-numeric:tabular-nums }
+.rp-doca > button.meta { border-color:color-mix(in srgb, var(--ouro) 55%, transparent) }
+.rp-doca > button.meta > b { background:color-mix(in srgb, var(--ouro) 16%, transparent); color:var(--ouro) }
+.rp-doca > button > span { display:flex; flex-direction:column; max-width:240px } .rp-doca small { color:var(--suave); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.rp-doca > .rp-enc { padding:0 20px; border-style:dashed; color:var(--suave); font-weight:650 }
+.rp-encerradas { display:flex; flex-direction:column; gap:6px }
+.rp-vazio { display:flex; flex-direction:column; align-items:center; gap:14px; padding:60px 20px; border-radius:28px; border:1px dashed var(--linha); color:var(--suave); text-align:center }
+.rp-vazio b { color:var(--texto); font-size:19px }
+@media (prefers-reduced-motion: reduce) { .rp * { transition:none !important } }

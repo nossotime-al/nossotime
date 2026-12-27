@@ -213,7 +213,7 @@ export function ReunioesDaCentral({ eu, reunioes, membros, ir }: { eu: Membro; r
   const todas = ordemDasReunioes(reunioes.filter(daCentral)), l = todas.slice(0, 4)
   return (
     <section className="bloco nta-cartao">
-      <h2>Reuniões da Central</h2>
+      <h2>Reuniões das metas</h2>
       {!l.length && <p className="dica">Nenhuma reunião marcada. O dia e a hora são seus.</p>}
       {l.map((r) => { const s = situacaoAta(r), d = new Date(r.quando), aberta = r.status !== 'encerrada'; return (
         <div key={r.id} className="nta-reun">
@@ -224,10 +224,10 @@ export function ReunioesDaCentral({ eu, reunioes, membros, ir }: { eu: Membro; r
           </button>
           {aberta && r.criador === eu.id && (trocando === r.id ? <TrocarQuemFazAta r={r} eu={eu} membros={membros} /> : <button type="button" className="nta-trocar" onClick={() => setTrocando(r.id)}>{r.ata_de ? 'Trocar quem faz a ata' : 'Escolher quem faz a ata'}</button>)}
         </div>) })}
-      <p className="linha-botoes"><button type="button" className="primario" onClick={() => { try { sessionStorage.setItem(MARCAR, '1') } catch { /* abre a Central do mesmo jeito */ } ir('#painel/central/reuniao') }}>Marcar reunião</button><button type="button" onClick={() => ir('#reunioes')}>Ver todas as atas</button></p>
+      <p className="linha-botoes"><button type="button" className="primario" onClick={() => { try { sessionStorage.setItem(MARCAR, '1') } catch { /* abre Reuniões do mesmo jeito */ } ir('#reunioes') }}>Marcar reunião</button><button type="button" onClick={() => ir('#reunioes')}>Ver todas as atas</button></p>
     </section>
   )
 }
-/** O botão da página principal abre a Central já no formulário de marcar. */
+/** O botão da página principal abre Reuniões já no formulário de marcar (dono 27/12: uma página só). */
 export const MARCAR = 'nt_marcar_reuniao'
 export const querMarcar = () => { try { const s = sessionStorage.getItem(MARCAR); sessionStorage.removeItem(MARCAR); return s === '1' } catch { return false } }

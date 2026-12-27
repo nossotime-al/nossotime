@@ -5,7 +5,12 @@ import { TopoDaAta, TopoDaReuniao } from './fone/Completa'
 import { pedirSenha } from './PedirSenha'
 import { BotaoCentral, nomeQuem, VigiarNoCartao } from './NaCentral'
 import { lerReuniao, temCentral } from '../lib/central'
-import { useState } from 'react'
+import { daCentral, nomeDaReuniao } from '../lib/ata'
+import { lerDecisao, separarDecisoes } from '../lib/arvore'
+import { datasAte } from '../lib/metaCentral'
+import { useGestaoViva } from './gestaoViva'
+import './reunioes-palco.css'
+import { useState, type ReactNode } from 'react'
 import { OpcoesDoItem } from './fone/Escolha'
 import { maiuscula } from '../lib/inicio'
 import { ReuniaoEmOrbita, ReunioesEmLista } from './fone/Telas'
@@ -21,7 +26,7 @@ import { enviarVarios } from '../lib/dados'
 import { INST, no, ORG } from '../lib/firebase'
 import { set as dbSet } from 'firebase/database'
 import { CartaoReuniao } from './Painel'
-import { DecisoesDaAta, FazerAta, TrocarQuemFazAta } from './Ata'
+import { DecisoesDaAta, FazerAta, QuemFazAta, querMarcar, TrocarQuemFazAta } from './Ata'
 import { AgendaOficial } from './AgendaOficial'
 import { BotaoRelatorio, relatorioReunioes } from './Relatorio'
 import type { PreReuniao } from './ComandoVoz'
@@ -39,43 +44,138 @@ function lerPreReuniao(): PreReuniao | undefined {
 
 const STATUS: Record<string, string> = { convidado: 'aguardando resposta', pedido: 'pediu para participar', ciente: 'ciente', aceito: 'aceitou', recusado: 'recusou', participando: 'participando' }
 
-export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; reunioes: Reuniao[]; membros: Membro[]; online: Set<string>; ir: (h: string) => void }) {
+/** Dono 27/12: quem chega pelo endereço antigo da aba Reunião da Central abre Reuniões já nas das metas. */
+export const FILTRO_REUNIOES = 'nt_filtro_reunioes'
+type Filtro = 'todas' | 'metas'
+const lerFiltro = (): Filtro => { try { const x = sessionStorage.getItem(FILTRO_REUNIOES); sessionStorage.removeItem(FILTRO_REUNIOES); return x === 'metas' ? 'metas' : 'todas' } catch { return 'todas' } }
+const DIA_MS = 864e5
+const horaDe = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })
+const diaDe = (t: number) => new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: 'numeric', month: 'long' })
+const diaCurto = (t: number) => new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit' })
+const semanaCurta = (t: number) => maiuscula(new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'short' }).replace('.', ''))
+
+/*
+ * Reuniões numa página só (dono 27/12: "a gente tem praticamente 2 páginas de reuniões... está meio confuso"; escolheu o modelo Palco).
+ * As reuniões do time e as das metas ficam aqui; a aba Reunião da Central saiu. Um só Marcar reunião, uma só pauta e uma só
+ * apresentação (as da própria reunião), e a decisão vira comando pela ata. "Das metas" só os chefes veem.
+ */
+export function Reunioes({ eu, reunioes, membros, online, ir, itens = [], adm = false, gestao }: { eu: Membro; reunioes: Reuniao[]; membros: Membro[]; online: Set<string>; ir: (h: string) => void; itens?: Item[]; adm?: boolean; /** só para quem vê as metas (os chefes) */ gestao?: Gestao }) {
   const [pre] = useState(lerPreReuniao), orbita = useOrbita()
   const [comSala] = useState(veioDeNovaSala)
-  const [nova, setNova] = useState(Boolean(pre) || comSala)
-  const abertas = reunioes.filter((r) => r.status !== 'encerrada').sort((a, b) => a.quando - b.quando)
-  const encerradas = reunioes.filter((r) => r.status === 'encerrada').sort((a, b) => b.quando - a.quando)
-  if (nova) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setNova(false)} pre={pre} comSala={comSala} />
+  const [nova, setNova] = useState(() => Boolean(pre) || comSala || querMarcar())
+  const chefe = Boolean(gestao)
+  const [filtro, setFiltro] = useState<Filtro>(() => (chefe ? lerFiltro() : 'todas'))
+  const ver = (r: Reuniao) => filtro === 'todas' || daCentral(r)
+  const abertas = reunioes.filter((r) => r.status !== 'encerrada' && ver(r)).sort((a, b) => a.quando - b.quando)
+  const encerradas = reunioes.filter((r) => r.status === 'encerrada' && ver(r)).sort((a, b) => b.quando - a.quando)
+  if (nova) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setNova(false)} pre={pre} comSala={comSala} gestao={gestao} itens={itens} />
   const status = (r: Reuniao) => [r.criador_nome, r.participantes?.[eu.id] && STATUS[r.participantes[eu.id].status]].filter(Boolean).join(' · ')
   const relatorio = <BotaoRelatorio gerar={(d) => relatorioReunioes(reunioes, d)} />
+  const filtros = chefe ? <div className={orbita ? 'orb-pilulas' : 'rp-filtro'} role="group" aria-label="Quais reuniões">{([['todas', 'Todas'], ['metas', 'Das metas']] as const).map(([id, nome]) => <button key={id} type="button" aria-pressed={filtro === id} className={filtro === id ? 'on' : undefined} onClick={() => setFiltro(id)}>{nome}</button>)}</div> : null
+  const prometido = chefe ? prometidoDe(abertas[0] ?? encerradas[0], reunioes, itens) : null
+  if (!orbita) return <Palco eu={eu} abertas={abertas} encerradas={encerradas} reunioes={reunioes} itens={itens} membros={membros} adm={adm} gestao={gestao} ir={ir} filtros={filtros} relatorio={relatorio} marcar={() => setNova(true)} status={status} vazio={filtro === 'metas' ? 'Nenhuma reunião das metas marcada. O dia e a hora são seus.' : 'Nenhuma reunião marcada.'} />
   return (
     <>
-      <Titulo sobre="AGENDA" titulo="Reuniões"><span className="linha-botoes"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião<Ajuda chave="g5-reu-nova" /></button>{!orbita && relatorio}</span></Titulo>
-      {orbita && <ReuniaoEmOrbita lista={abertas} ir={ir} status={status} />}
-      {orbita && !abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
+      <Titulo sobre="AGENDA" titulo="Reuniões"><span className="linha-botoes"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião<Ajuda chave="g5-reu-nova" /></button></span></Titulo>
+      {filtros}
+      <ReuniaoEmOrbita lista={abertas} ir={ir} status={status} eu={eu} />
+      {!abertas.length && <p className="dica">{filtro === 'metas' ? 'Nenhuma reunião das metas marcada.' : 'Nenhuma reunião marcada.'}</p>}
+      {prometido && prometido.l.length > 0 && <p className="dica rp-prometido-fone">Prometido antes: {prometido.feitas} de {prometido.l.length} {prometido.feitas === 1 ? 'cumprida' : 'cumpridas'}</p>}
       <Mais>
-      {orbita && abertas.length > 1 && <ReunioesEmLista lista={abertas} ir={ir} status={status} />}
+      {abertas.length > 1 && <ReunioesEmLista lista={abertas} ir={ir} status={status} />}
       <AgendaOficial eu={eu} />
-      {!orbita && !abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
-      {!orbita && abertas.map((r) => { const t = tempoDaReuniao(r); return (
-        <button key={r.id} className={'item it-tempo reuniao-mini ' + cartao(r)} data-cor={t.cor} onClick={() => ir('#reuniao/' + r.id)}>
-          <span className="l1"><b className="it-num">{t.grande}</b><VigiarNoCartao eu={eu} r={r} /></span>
-          <small className="it-sub">{t.sub}</small><strong>{r.assunto}</strong><small className="resp-cartao">{[r.local, r.criador_nome].filter(Boolean).join(' · ')}</small>
-          <span className="it-marcas"><em>{cartao(r) === 'vermelho' ? 'Secretário(a)' : 'Inter-setor'}</em>{r.participantes?.[eu.id] && <em>{maiuscula(STATUS[r.participantes[eu.id].status])}</em>}</span>
-        </button>) })}
       {encerradas.length > 0 && <details className="bloco"><summary>Encerradas ({encerradas.length})</summary>
-        {encerradas.map((r) => <button key={r.id} className="item" onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · ata registrada</small></button>)}
+        {encerradas.map((r) => <button key={r.id} className="item" onClick={() => ir('#reuniao/' + r.id)}><strong>{nomeDaReuniao(r.assunto)}</strong><small>{quando(r.quando)} · ata registrada</small></button>)}
       </details>}
-      {orbita && relatorio}
+      {relatorio}
       </Mais>
     </>
   )
 }
 
-function NovaReuniao({ eu, membros, online, fim, editar, pre, comSala }: { eu: Membro; membros: Membro[]; online: Set<string>; fim: () => void; editar?: Reuniao; pre?: PreReuniao; /** veio do botão Nova sala */ comSala?: boolean }) {
+/** O combinado nas reuniões passadas da mesma meta (ou de todas as metas): o que foi cumprido e o que venceu. Vem dos comandos que a ata mandou. */
+function prometidoDe(r: Reuniao | undefined, reunioes: Reuniao[], itens: Item[]) {
+  if (!r || !daCentral(r)) return null
+  const daMeta = new Set(reunioes.filter((x) => (r.meta ? x.meta === r.meta : daCentral(x))).map((x) => x.id))
+  const l = separarDecisoes(itens).antes.filter((i) => daMeta.has(i.da_reuniao?.id ?? ''))
+  return { l, feitas: l.filter((i) => lerDecisao(i).k === 'cumprida').length, vencidas: l.filter((i) => lerDecisao(i).k === 'vencida') }
+}
+
+/** Quanto falta: o anel enche nos 7 dias antes da reunião e fica cheio quando ela começa. */
+function Anel({ r }: { r: Reuniao }) {
+  const agora = Date.now(), min = Math.round((r.quando - agora) / 6e4), ativa = r.status === 'ativa'
+  const k = ativa ? 1 : Math.max(0.04, Math.min(1, 1 - (r.quando - agora) / (7 * DIA_MS))), c = 2 * Math.PI * 112
+  const hoje = new Date(r.quando).toDateString() === new Date(agora).toDateString()
+  const falta = ativa ? 'acontecendo agora' : min > 0 && min < 60 ? `daqui a ${min} min` : min >= 60 && hoje ? `hoje, daqui a ${Math.round(min / 60)} h` : hoje ? 'hoje' : min < 0 ? 'já passou da hora' : diaDe(r.quando)
+  return (
+    <div className={'rp-anel' + (ativa ? ' viva' : '')}>
+      <svg viewBox="0 0 250 250" aria-hidden="true"><circle className="rp-trilho" cx="125" cy="125" r="112" /><circle className="rp-arco" cx="125" cy="125" r="112" strokeDasharray={`${(k * c).toFixed(1)} ${c.toFixed(1)}`} transform="rotate(-90 125 125)" /></svg>
+      <div className="rp-anel-meio"><small>{falta}</small><b>{horaDe(r.quando)}</b>{!(min > 0 && min >= 60 * 24) || hoje ? <small>{diaDe(r.quando)}</small> : null}</div>
+    </div>
+  )
+}
+
+type PropsPalco = { eu: Membro; abertas: Reuniao[]; encerradas: Reuniao[]; reunioes: Reuniao[]; itens: Item[]; membros: Membro[]; adm: boolean; gestao?: Gestao; ir: (h: string) => void; filtros: ReactNode; relatorio: ReactNode; marcar: () => void; status: (r: Reuniao) => string; vazio: string }
+/** Modelo Palco (tela grande): a próxima reunião em destaque, com a hora no anel; a pauta ao lado; as outras numa faixa embaixo. */
+function Palco({ eu, abertas, encerradas, reunioes, itens, membros, adm, gestao, ir, filtros, relatorio, marcar, status, vazio }: PropsPalco) {
+  const [qual, setQual] = useState<string | null>(null), [verEnc, setVerEnc] = useState(false), [verProm, setVerProm] = useState(false)
+  const r = abertas.find((x) => x.id === qual) ?? abertas[0]
+  const ps = r ? Object.values(r.participantes ?? {}) : [], meu = r?.participantes?.[eu.id]
+  const prom = gestao ? prometidoDe(r, reunioes, itens) : null, feitas = prom?.feitas ?? 0, total = prom?.l.length ?? 0
+  const outras = abertas.filter((x) => x !== r)
+  return (
+    <div className="rp">
+      <Titulo sobre="AGENDA" titulo="Reuniões"><span className="linha-botoes">{filtros}{relatorio}<button className="primario" onClick={marcar}>+ Marcar reunião<Ajuda chave="g5-reu-nova" /></button></span></Titulo>
+      {r ? <div className="rp-palco">
+        <section className="rp-cena" aria-label="A próxima reunião">
+          <span className="rp-marca">{daCentral(r) ? 'Reunião da meta' : cartao(r) === 'vermelho' ? 'Secretário(a)' : 'Inter-setor'}{meu && <i>{maiuscula(STATUS[meu.status])}</i>}</span>
+          <Anel r={r} />
+          <h2>{daCentral(r) ? nomeDaReuniao(r.assunto).replace(/^Reunião da meta: /, '') : r.assunto}</h2>
+          <p className="rp-sub">{[r.local || (r.link ? 'Online' : ''), r.ata_de ? `${r.ata_de.id === eu.id ? 'Você faz' : r.ata_de.nome + ' faz'} a ata` : '', `${ps.length} ${ps.length === 1 ? 'pessoa' : 'pessoas'}`].filter(Boolean).join(' · ')}</p>
+          <div className="rp-botoes">
+            {r.link && <a className="btn primario" {...abreLink(r.link)}><Icone n="video" t={18} /> Entrar na reunião online</a>}
+            {r.link && r.status !== 'encerrada' && <LinkDaReuniao r={r} />}
+            <button type="button" className={r.link ? '' : 'primario'} onClick={() => ir('#reuniao/' + r.id)}>{meu?.status === 'convidado' ? 'Responder ao convite' : r.ata_de?.id === eu.id ? 'Fazer a ata' : 'Abrir a reunião e a ata'}</button>
+            <VigiarNoCartao eu={eu} r={r} />
+          </div>
+        </section>
+        <section className="rp-lado" aria-label="Pauta">
+          {comPauta(r) ? <PautaDaReuniao r={r} eu={eu} membros={membros} adm={adm} reunioes={reunioes} itens={itens} gestao={gestao} />
+            : <div className="rp-pauta-livre"><h2>Pauta</h2>{r.pauta ? <p className="descricao">{r.pauta}</p> : <p className="dica">Sem pauta escrita. Quem chamou põe a pauta na reunião.</p>}
+              <div className="rp-gente">{Object.entries(r.participantes ?? {}).slice(0, 8).map(([id, p]) => <span key={id}><Avatar nome={p.nome} uid={id} />{p.nome.split(' ')[0]}<small data-status={p.status}>{STATUS[p.status]}</small></span>)}</div></div>}
+          {prom && total > 0 && <div className="rp-prometido">
+            <svg viewBox="0 0 44 44" role="img" aria-label={`${feitas} de ${total} cumpridas`}><circle className="rp-trilho" cx="22" cy="22" r="18" /><circle className="rp-feito" cx="22" cy="22" r="18" strokeDasharray={`${((feitas / total) * 113.1).toFixed(1)} 113.1`} transform="rotate(-90 22 22)" /></svg>
+            <span><b>Prometido antes: {feitas} de {total} {feitas === 1 ? 'cumprida' : 'cumpridas'}</b><small>{prom.vencidas.length ? `${prom.vencidas.length === 1 ? 'Uma venceu' : `${prom.vencidas.length} venceram`}: ${prom.vencidas[0].titulo}${prom.vencidas[0].responsavel_nome ? `, com ${prom.vencidas[0].responsavel_nome.split(' ')[0]}` : ''}.` : 'Nada vencido.'}</small></span>
+            <button type="button" aria-expanded={verProm} onClick={() => setVerProm(!verProm)}>{verProm ? 'Fechar' : 'Ver'}</button>
+          </div>}
+          {prom && verProm && <div className="rp-prometido-lista">{prom.l.map((i) => { const s = lerDecisao(i); return <button key={i.id} type="button" onClick={() => ir('#item/' + i.id)}><span><b>{i.titulo}</b><small>{i.responsavel_nome || 'Sem responsável'}</small></span><em className={'e-' + s.e}>{s.t}</em></button> })}</div>}
+        </section>
+      </div> : <div className="rp-vazio"><Icone n="reunioes" t={34} /><b>{vazio}</b><button type="button" className="primario" onClick={marcar}>+ Marcar reunião</button></div>}
+      {(outras.length > 0 || encerradas.length > 0) && <nav className="rp-doca" aria-label="Outras reuniões">
+        {outras.map((x) => <button key={x.id} type="button" className={daCentral(x) ? 'meta' : undefined} onClick={() => { setQual(x.id); setVerProm(false) }}>
+          <b>{diaCurto(x.quando)}</b><span><strong>{semanaCurta(x.quando)}, {horaDe(x.quando)}{daCentral(x) ? ' · Meta' : ''}</strong><small>{nomeDaReuniao(x.assunto).replace(/^Reunião da meta: /, '')}</small><small>{status(x)}</small></span></button>)}
+        {encerradas.length > 0 && <button type="button" className="rp-enc" aria-expanded={verEnc} onClick={() => setVerEnc(!verEnc)}>Encerradas e atas ({encerradas.length})</button>}
+      </nav>}
+      {verEnc && <div className="rp-encerradas">{encerradas.map((x) => <button key={x.id} type="button" className="item" onClick={() => ir('#reuniao/' + x.id)}><strong>{nomeDaReuniao(x.assunto)}</strong><small>{quando(x.quando)} · {x.ata ? 'ata registrada' : 'sem ata'}</small></button>)}</div>}
+      <AgendaOficial eu={eu} />
+    </div>
+  )
+}
+
+/** Dono 27/12: um só formulário de marcar. Para os chefes, a reunião pode ser de uma meta, repetida até o prazo dela. */
+function SobreAMeta({ gestao, itens, valor, mudar }: { gestao: Gestao; itens: Item[]; valor: string; mudar: (m: { id: string; objetivo: string; prazo: number; cuidam: string[] } | null) => void }) {
+  const g = useGestaoViva(gestao.topo, itens, gestao.area)
+  const metas = g.arvore.filter((o) => !o.p.id.startsWith('_'))
+  if (!metas.length) return null
+  return <label className="campo">É de uma meta?<select value={valor} onChange={(e) => { const o = metas.find((x) => x.p.id === e.target.value); mudar(o ? { id: o.p.id, objetivo: o.p.objetivo, prazo: o.p.prazo, cuidam: [...new Set(o.ps.flatMap((x) => Object.keys(x.i.participantes ?? {})))] } : null) }}>
+    <option value="">Não, é uma reunião comum</option>{metas.map((o) => <option key={o.p.id} value={o.p.id}>{o.p.objetivo}</option>)}</select></label>
+}
+
+function NovaReuniao({ eu, membros, online, fim, editar, pre, comSala, gestao, itens = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; fim: () => void; editar?: Reuniao; pre?: PreReuniao; /** veio do botão Nova sala */ comSala?: boolean; /** chefe: pode marcar a reunião de uma meta */ gestao?: Gestao; itens?: Item[] }) {
   const [assunto, setAssunto] = useState(editar?.assunto ?? pre?.assunto ?? '')
   const [pauta, setPauta] = useState(editar?.pauta ?? pre?.pauta ?? '')
-  const [data, setData] = useState(paraCampo(editar?.quando ?? (pre?.quando || Date.now() + 864e5)))
+  // dono 23/12: o dia e a hora são de quem chama; o campo abre vazio, sem data pronta nossa (só a que veio falada ou a da reunião em edição)
+  const [data, setData] = useState(editar?.quando || pre?.quando ? paraCampo((editar?.quando ?? pre?.quando)!) : '')
   const [local, setLocal] = useState(editar?.local ?? pre?.local ?? '')
   // link de fora (Meet, Zoom) só aparece se a reunião já veio com um; senão a sala é a do Nosso Time e o link nasce sozinho
   const deFora = ehLinkDaSala(editar?.link) ? '' : editar?.link ?? pre?.link ?? ''
@@ -85,6 +185,14 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre, comSala }: { eu: M
   const podem = membros.filter((m) => m.ativo && m.id !== eu.id)
   const [conv, setConv] = useState<string[]>(() => (pre?.participantes ?? []).filter((id) => podem.some((m) => m.id === id)))
   const outraSec = (pre?.participantes ?? []).filter((id) => !podem.some((m) => m.id === id)).length
+  // dono 27/12: um só formulário. A reunião de uma meta (dos chefes) ganha o nome, quem cuida dos projetos e a repetição até o prazo
+  const [meta, setMeta] = useState<{ id: string; objetivo: string; prazo: number; cuidam: string[] } | null>(null), [cada, setCada] = useState(0), [ataDe, setAtaDe] = useState('')
+  const escolherMeta = (m: typeof meta) => {
+    setMeta(m); setCada(0)
+    if (m) { setAssunto((a) => (!a.trim() || /^Reunião da meta: /.test(a) ? `Reunião da meta: ${m.objetivo}`.slice(0, 140) : a)); setConv((c) => [...new Set([...c, ...m.cuidam.filter((id) => podem.some((x) => x.id === id))])]) }
+    else setAssunto((a) => (/^Reunião da meta: /.test(a) ? '' : a))
+  }
+  const q0 = doCampo(data) ?? NaN, datas = meta && cada && q0 > 0 ? datasAte(q0, cada, meta.prazo) : [q0]
   const { ocupado, executar, Mensagens } = useAcao()
   return (
     <>
@@ -96,19 +204,28 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre, comSala }: { eu: M
         void executar(async () => {
           if (!assunto.trim()) throw new Error('Escreva o assunto.')
           const q = doCampo(data)
+          if (!editar && !(q > Date.now())) throw new Error(data ? 'Escolha um dia e uma hora que ainda não passaram.' : 'Escolha o dia e a hora.')
           const dados = { assunto: assunto.trim(), pauta: pauta.trim() || undefined, quando: q, modo, local: modo === 'online' ? undefined : local.trim() || undefined, link: link.trim() || undefined }
           // null apaga o que saiu: quem trocou para presencial não pode ficar com o link antigo
           if (editar) await remarcarReuniao(editar, eu, q, { ...dados, pauta: dados.pauta ?? null, local: dados.local ?? null, link: linkDaReuniao(modo, dados.link, linkDaSala(INST, ORG, editar.id)) ?? null })
-          else { if (!conv.length) throw new Error('Escolha quem participa.'); await criarReuniao(eu, dados, membros.filter((m) => conv.includes(m.id))) }
+          else {
+            if (!conv.length && !meta) throw new Error('Escolha quem participa.')
+            const quemAta = membros.find((m) => m.id === ataDe), lista = meta && cada ? datasAte(q, cada, meta.prazo) : [q]
+            for (const [i, d] of lista.entries()) await criarReuniao(eu, { ...dados, quando: d, ...(meta ? { meta: meta.id } : {}), ...(quemAta ? { ata_de: { id: quemAta.id, nome: quemAta.nome } } : {}) }, membros.filter((m) => conv.includes(m.id)), i > 0)
+          }
           fim()
         })
       }}>
+        {!editar && gestao && <SobreAMeta gestao={gestao} itens={itens} valor={meta?.id ?? ''} mudar={escolherMeta} />}
         <label className="campo">Assunto<input value={assunto} onChange={(e) => setAssunto(e.target.value)} required /></label>
         <label className="campo">Pauta<textarea value={pauta} onChange={(e) => setPauta(e.target.value)} rows={3} /></label>
         <label className="campo">Quando<input type="datetime-local" value={data} onChange={(e) => setData(e.target.value)} required /></label>
         <div className="campo">Como vai ser<OndeReuniao valor={modo} mudar={setModo} trava={ocupado} /></div>
         {modo !== 'online' && <label className="campo">Local<input value={local} onChange={(e) => setLocal(e.target.value)} /></label>}
         {deFora && temSala(modo) && <label className="campo">Link de fora (apague para usar a sala do Nosso Time)<input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet…" /></label>}
+        {!editar && meta && <label className="campo">Repetir até o prazo da meta<select value={cada} onChange={(e) => setCada(Number(e.target.value))}><option value={0}>Não, só esta</option><option value={7}>Toda semana</option><option value={15}>A cada 15 dias</option><option value={30}>A cada 30 dias</option><option value={60}>A cada 60 dias</option></select></label>}
+        {!editar && datas.length > 1 && <p className="dica">São {datas.length} reuniões: {datas.map((d) => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')).join('; ')}. Depois você muda ou tira qualquer uma.</p>}
+        {!editar && <div className="campo"><QuemFazAta valor={ataDe} mudar={setAtaDe} membros={membros} eu={eu} trava={ocupado} /></div>}
         {!editar && <div className="campo">Participantes<EscolherPessoas membros={podem} escolhidos={conv} mudar={setConv} online={online} /></div>}
         <div className="linha-botoes"><button className="primario" disabled={ocupado}>Salvar<Ajuda chave="g5-reu-salvar" /></button><button type="button" className="quieto" onClick={fim}>Cancelar</button></div>
       </form>

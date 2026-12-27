@@ -165,7 +165,7 @@ export function agrupar(projs: ProjetoG[], de: (x: ProjetoG) => string): Grupo[]
 }
 
 /* ------------------------------------------------------------------ reunião: pauta e decisões */
-export const ehMonitoramento = (r: Pick<Reuniao, 'assunto'>) => /monitoramento/i.test(r.assunto)
+export const ehMonitoramento = (r: Pick<Reuniao, 'assunto' | 'meta'>) => Boolean(r.meta) || /^Reunião de monitoramento\b/.test(r.assunto ?? '') // dono 27/12: só as que o Nosso Time nomeou; a reunião da meta nova tem a meta gravada
 /** Pauta pronta: o que a pessoa levou à reunião primeiro, depois os fora do ritmo, do mais grave ao menos. */
 export function montarPauta(projs: ProjetoG[], riscos: { x: ProjetoG }[], ultima = 0, max = 8): ProjetoG[] {
   const levados = projs.filter((x) => (x.i.plano?.pauta?.em ?? 0) > ultima).sort((a, b) => a.i.plano!.pauta!.em - b.i.plano!.pauta!.em)
