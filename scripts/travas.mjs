@@ -3158,13 +3158,29 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   const citados = ['Quero monitorar', 'Fechar como resolvido', 'Encerrar sem resolver', 'Passar ou pedir apoio', 'Dar ciência', 'Mais opções', 'Histórico', 'Nova reunião', 'Salvar ata', 'Gerar relatório', 'Meus lembretes', 'Conhecer o app', 'Suporte', 'Dados públicos', 'Gerar link de convite', 'Formulário']
   trava('Timi ensina tudo: passo a passo de cada função, com os nomes dos botões que existem', (cf.match(/como: '/g) ?? []).length >= 30 && citados.every((b) => cf.includes(b) && telasTimi.includes(b)) && /manualDoApp\(v\.eu\.tipo\)/.test(tl) && /ENSINE, com o passo a passo/.test(srv), citados.filter((b) => !cf.includes(b) || !telasTimi.includes(b)).join())
   // dono 26/12 23h39: "alguém me marcou... lá na conversa também você pode responder"
-  trava('Timi avisa: conta na conversa quem marcou, cobrou ou convidou, e a resposta sai dali', /timi\.avisos\.filter\(\(n\) => !n\.lido/.test(cv) && /<NovoItem avisos=\{notificacoes\}/.test(ler('src/App.tsx')) && ['ciencia', 'comentar', 'responder_cobranca', 'aceitar_apoio', 'aprovar_prazo', 'reuniao_aceitar', 'reuniao_recusar'].every((a) => at.slice(at.indexOf('function respostasDoAviso')).includes(`'${a}'`)) && /avisosNovos > 0/.test(ler('src/App.tsx')))
+  trava('Timi avisa: conta na conversa quem marcou, cobrou ou convidou, e a resposta sai dali', /timi\.avisos\.filter\(\(n\) =>[^\n]*\(!n\.lido \|\|/.test(cv) && /<NovoItem avisos=\{notificacoes\}/.test(ler('src/App.tsx')) && ['ciencia', 'comentar', 'responder_cobranca', 'aceitar_apoio', 'aprovar_prazo', 'reuniao_aceitar', 'reuniao_recusar'].every((a) => at.slice(at.indexOf('function respostasDoAviso')).includes(`'${a}'`)) && /avisosNovos > 0/.test(ler('src/App.tsx')))
   trava('Timi sabe: contas feitas pelo app, só as reuniões da pessoa e nunca o texto das conversas', /fatos: resumoDaVida\(v, agora\)/.test(tl) && /const minhas = minhasReunioes\(v\.reunioes, uid\)/.test(tl) && !/ultima_msg|c\.texto_ultima|\.previa/.test(tl) && /responda AQUI, na conversa/.test(srv))
   trava('Timi: nada sai sem a pessoa tocar em Enviar, treino não manda nada, Servidor(a) cria pelo formulário', /if \(treino\) \{ setTreino\(false\); acaba\([^\n]*; return \}\s*enviando\.current = true/.test(cv) && /comTimi = orbita && !comIa/.test(ler('src/telas/NovoItem.tsx'))
     && /if \(timi && \(!cria \|\| j\.formato === 'resposta'\)\) return/.test(ler('functions/comandoVoz.js')) && /Perguntar ao Timi/.test(ler('src/telas/Ajuda.tsx')))
   // dono 27/12 0h17: gasto conforme a conta da Meta, e o teste pago só roda à mão
   { const iaf = ler('functions/ia.js'), tt = ler('.github/workflows/testar-timi.yml')
     trava('Custo do Timi: modelo mais barato da Meta que não treina com os dados, preço da Meta, dólar do dia com IOF, e o teste pago só à mão', /function custoMuse\(u\)/.test(iaf) && /: 'muse-ember-1\.1'\n/.test(iaf) && /coleta_status\/dolar'/.test(iaf) && /guardarDolar\(db\(\)/.test(ler('functions/coleta.js')) && /await cobraMuse\(e\.conta\)/.test(iaf) && /somaTimi\(v\?\.timi, reais, onde, Date\.now\(\), dolares\)/.test(iaf) && !/^\s*push:/m.test(tt)) }
+  // dono 27/12: "o nosso agente, o robô de regra, vai ser o principal"; a IA da Meta "configurada, mas desligada"
+  {
+    const { conferir } = await import('./testar-agente.mjs'), t = conferir(), ag = ['ler', 'regras', 'explica'].map((f) => ler(`src/lib/agente/${f}.ts`)).join('\n'), acoesDoAgente = doServidor.filter((a) => !new RegExp(`'${a}'`).test(ag))
+    trava(`Agente de regras: entende as ${t.total} frases do dia a dia e as conversas`, t.falhas.length === 0 && t.total >= 120, t.falhas.map(([f]) => f).join(' | '))
+    trava('Agente de regras: sabe fazer tudo que o Timi com a IA fazia', acoesDoAgente.length === 0, acoesDoAgente.join())
+    trava('Agente de regras: é o titular, responde dentro do celular, e a IA da Meta só entra no que ele não entendeu', !/fetch\(|chamarIA|https?:\/\/api/.test(ag) && /comArquivo \? null : entender\(disse, com\)/.test(cv) && /const daMeta = entendeu \? null : await aoTimi/.test(cv) && /sozinho: true \}\) \?\? naoEntendi/.test(cv))
+    trava('IA da Meta desligada até o comando do dono: só liga com o valor do botão do Time ADM', /val\(\) === 'meta'/.test(ler('functions/ia.js')) && /if \(!\(await museLigado\(org\)\)\) return \{ formato: 'desligado'/.test(ler('functions/comandoVoz.js')))
+  }
+  // dono 27/12 1h06: "não quero a opção de nova conversa, é uma conversa só, pra se ver o histórico... você não pode perder ela"
+  {
+    const tl = ler('src/telas/fone/Timi.tsx'), ct = ler('src/lib/conversaTimi.ts'), rg = JSON.parse(ler('firebase/database.rules.json')).rules.instituicoes.$inst.orgaos.$org.timi_conversa?.$uid ?? {}
+    trava('Timi: uma conversa só, sem "Nova conversa", com o histórico guardado na conta da pessoa', !/Nova conversa|recomecar/i.test(tl) && /gravarFalas\(timi\.eu\.id/.test(cv) && /buscarFalas\(timi\.eu\.id/.test(cv) && /historico\.pronto && !ocupado\) void gravarFalas/.test(cv) && !/remove\(|= null|\bset\(no/.test(ct))
+    trava('Timi: aviso sem resposta volta para a conversa mesmo já lido no sino, e o alto mostra quantos esperam', /!n\.lido \|\| espera\(n\)/.test(cv) && /sem resposta/.test(tl))
+    trava('Timi: ver o que ele sabe fazer não entra na conversa e volta para a tela inicial (dono 27/12 1h12)', !/explicar=/.test(cv) && /onClick=\{\(\) => setSobre\(c\)\}/.test(tl) && /setSobre\(null\); setSabe\(false\) \}\}>Voltar</.test(tl) && /Ver a conversa/.test(tl))
+    trava('Timi: só a própria pessoa lê e grava a conversa dela', rg['.read'] === '(auth.uid === $uid)' || rg['.read'] === 'auth.uid === $uid', rg['.read'])
+  }
   trava('Celular: o Voltar do comando fica sempre no alto', /\.detalhe > \.voltar \{[^}]*order:-9 !important/.test(ler('src/telas/fone/completa.css')))
   // dono 26/12 23h45 e 23h47: "simplificar ao máximo, não mudar as configurações e as funções"
   { const itf = ler('src/telas/ItemTela.tsx'), nvf = ler('src/telas/NovoItem.tsx'), abf = ler('src/telas/Abertos.tsx'), cpf = ler('src/telas/fone/completa.css')

@@ -1,0 +1,17 @@
+// Abre o agente de regras (TypeScript) no Node, com o banco trocado por peças vazias. Usado pelas travas e por scripts/testar-agente.mjs.
+import { existsSync } from 'node:fs'
+import { registerHooks, stripTypeScriptTypes } from 'node:module'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+const VAZIO = 'data:text/javascript,' + encodeURIComponent('const f = () => undefined; export const get = f, ref = f, set = f, update = f, onValue = f, db = {}, caminho = f, ORG = "o1"')
+const h = registerHooks({
+  resolve(e, c, n) {
+    if (e.startsWith('firebase') || e === './firebase' || e === '../firebase') return { url: VAZIO, shortCircuit: true }
+    if (/^\.\.?\//.test(e) && c.parentURL?.startsWith('file:') && c.parentURL.includes('/src/')) { const u = new URL(e + '.ts', c.parentURL); if (existsSync(fileURLToPath(u))) return { url: u.href, shortCircuit: true } }
+    return n(e, c)
+  },
+  load(u, c, n) { return u.startsWith('file:') && u.endsWith('.ts') ? { format: 'module', shortCircuit: true, source: stripTypeScriptTypes(readFileSync(fileURLToPath(u), 'utf8')) } : n(u, c) },
+})
+export const { entender } = await import(new URL('../src/lib/agente/regras.ts', import.meta.url))
+export const modelo = await import(new URL('../src/lib/modelo.ts', import.meta.url))
+h.deregister()
