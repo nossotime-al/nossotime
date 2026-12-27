@@ -3383,7 +3383,9 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Anel do celular mostra que gira: pontos, número e dica "Deslize para girar"', /export function ContaGiro/.test(orb) && /className="orb-dica"/.test(orb) && /Deslize para girar/.test(orb)
     && /const \{ dica, girou \} = useDica\(cores\.length\), mudar = \(k: number\) => \{ girou\(\); mudarAqui\(k\) \}/.test(orb)
     && (tel.match(/<ContaGiro /g) || []).length === 2 && /<ContaGiro atual=\{k\} n=\{volta\.length\} total=\{lista\.length\} \/>/.test(com)
-    && !/className="orb-conta">\{/.test(tel + com) && /\.orb-pontos i\.on/.test(css) && /prefers-reduced-motion[^\n]*\.orb-dica \{ animation:none \}/.test(css))
+    && !/className="orb-conta">\{/.test(tel + com) && /\.orb-pontos i\.on/.test(css) && /prefers-reduced-motion[^\n]*\.orb-dica \{ animation:none \}/.test(css)
+    // 18h01: a contagem fica discreta e no eixo do anel: a linha inteira centra, sem caixa (a margem do celular zerava o centro)
+    && /\.orb-pontos \{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:0; border:0/.test(css) && !/\.orb-pontos \{[^}]*border:1px/.test(css))
   // embaixo da logo vai o cliente ("Alagoas", "Maceió"), nunca o local da pessoa; o nome do cliente não sai do local
   trava('Topo: embaixo da logo só o cliente, nunca o local da pessoa', /const marca = marcaNome \|\| marcaDoOrgao \|\| nomeDaMarca\(nomeInst\)/.test(ap) && !/nomeDaMarca\(nomeOrg\)/.test(ap)
     && !/<small>\{nomeOrg\}<\/small>/.test(ap) && !/<span>\{nomeOrg\}<\/span>/.test(ap) && (ap.match(/<span><b>Nosso Time<\/b>\{marca && <small>\{marca\}<\/small>\}<\/span>/g) || []).length === 2)
@@ -3413,6 +3415,19 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Reunião: o link curto acha a reunião só nas secretarias da pessoa, antes de escolher a secretaria',
     /export async function orgaoDaReuniao\(l: OrgaoNT\[\], id: string\)/.test(ac) && /instituicoes\/\$\{o\.inst\}\/orgaos\/\$\{o\.org\}\/reunioes\/\$\{id\}\/quando/.test(ac)
     && /await orgaoDaReuniao\(l, reuniaoDoLinkCurto\(location\.search, location\.hash\)\)\n\s+if \(!vivo\) return\n[\s\S]{0,400}escolherOrgao\(l\)/.test(app))
+// Dono 27/12 18h10: o que vai dentro do anel cabe nele em qualquer aparelho, sem poluição (palavra proporcional, título em 2 linhas, 1 linha embaixo)
+{
+  const css = ler('src/telas/fone/orbita.css')
+  trava('Anel: o conteúdo de dentro cabe no anel e acompanha o tamanho dele', /\.orb-giro \{ container-type:inline-size \}/.test(css) && /\.orb-giro \.orb-centro \{ inset:22% 20%/.test(css)
+    && /\.orb-giro \.orb-grande \{ max-width:100%; overflow:hidden; font-size:clamp\([^)]*cqw/.test(css) && /\.orb-giro \.orb-tit \{ -webkit-line-clamp:2/.test(css) && /\.orb-giro \.orb-abre small \{[^}]*-webkit-line-clamp:1/.test(css))
+}
+
+// Dono 27/12 18h12: na lista das Demandas a linha não repete o anel; o prazo vem na frente (lista A)
+{
+  const tel = ler('src/telas/fone/Telas.tsx'), css = ler('src/telas/fone/orbita.css')
+  const linha = tel.slice(tel.indexOf('export function LinhaDoItem'), tel.indexOf('// ---------- Abrir um comando'))
+  trava('Lista das Demandas: sem o anel repetido, prazo na frente', linha.length > 0 && !/<AnelPequeno/.test(linha) && /<span className="orb-item-prazo"><b className=\{'orb-t-' \+ t\.cor\}>\{t\.grande\}<\/b>/.test(linha)
+    && linha.indexOf('orb-item-prazo') < linha.indexOf('orb-item-t') && /\.orb-item-prazo \{ flex:none/.test(css))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
