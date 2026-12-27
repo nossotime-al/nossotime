@@ -12,6 +12,7 @@ import { auth, db, ORG } from './lib/firebase'
 import { ligarSentinela } from './lib/sentinela'
 import { sairPorInatividade } from './lib/inatividade'
 import { entrarComPasse } from './lib/passe'
+import { chegouDoMuse } from './lib/muse'
 import { montarFaixaEspelho } from './telas/FaixaEspelho'
 import './estilo.css'
 import './aparencias.css'
@@ -33,6 +34,7 @@ abrirNoEstilo()
 aplicarLayoutPainel()
 registrarAplicativo()
 void entrarComPasse()
+chegouDoMuse()
 sairPorInatividade(auth, 8)
 createRoot(document.getElementById('root')!).render(<StrictMode><Protecao><App /></Protecao></StrictMode>)
 montarFaixaEspelho()
