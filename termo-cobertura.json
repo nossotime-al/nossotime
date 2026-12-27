@@ -1,7 +1,7 @@
 {
   "app": "nossotime",
-  "termo_versao": "1.3",
-  "termo_hash": "17c4bcb7179e826ed3973fa74042fd5720f8731d43da148b72f636836d95b617",
+  "termo_versao": "1.4",
+  "termo_hash": "703ebf1dcd2dee3ce6f6b1d867be9826c5dd23f9a930fc28794f34ef91824645",
   "pastas": [
     "src",
     "functions",
@@ -12,7 +12,7 @@
     "public",
     "index.html"
   ],
-  "ignorar_hosts": "^(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|metadata\\.google\\.internal|schemas\\.openxmlformats\\.org|(?:www\\.)?w3\\.org|purl\\.org|exemplo.*|example\\.com|mal\\.com|site\\.qualquer|x\\.com|.*\\.example|ns\\.adobe\\.com|schemas\\.microsoft\\.com)$",
+  "ignorar_hosts": "^(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|metadata\\.google\\.internal|schemas\\.openxmlformats\\.org|(?:www\\.)?w3\\.org|purl\\.org|exemplo.*|example\\.com|mal\\.com|[ax]\\.gov\\.br|site\\.qualquer|x\\.com|.*\\.example|ns\\.adobe\\.com|schemas\\.microsoft\\.com)$",
   "permissoes": [
     "vibracao",
     "tela_acesa",
@@ -240,6 +240,7 @@
       "instituicoes_extensoes/$inst/aniversariantes": "dados",
       "instituicoes_extensoes/$inst/consumo_ia": "dados",
       "instituicoes_extensoes/$inst/conexoes": "dados",
+      "instituicoes_extensoes/$inst/dados_recebidos": "terceiros",
       "instituicoes_extensoes/$inst/analises_ia": "dados",
       "instituicoes_extensoes/$inst/analises_vistas": "dados",
       "instituicoes_extensoes/$inst/apresentacoes": "dados",
@@ -354,6 +355,7 @@
         "src/telas/CriarTela.tsx": "revisado",
         "src/telas/CvliBairros.tsx": "revisado",
         "src/telas/DadosPublicos.tsx": "revisado",
+        "src/telas/DadosRecebidos.tsx": "terceiros",
         "src/telas/DadosTela.tsx": "revisado",
         "src/telas/DataDaReuniao.tsx": "revisado",
         "src/telas/Desatualizado.tsx": "revisado",
@@ -537,6 +539,7 @@
         "functions/comparar.js": "revisado",
         "functions/conab.js": "revisado",
         "functions/conclusao-meta.js": "revisado",
+        "functions/conexoes-paginas.js": "terceiros",
         "functions/conexoes.js": "revisado",
         "functions/conferencia-coleta.js": "revisado",
         "functions/conferir-paginas.js": "revisado",
@@ -690,6 +693,7 @@
         "functions/testar-arquivo.js": "revisado",
         "functions/testar-ata-voz.js": "revisado",
         "functions/testar-conector-muse.js": "revisado",
+        "functions/testar-conexoes-destinos.js": "revisado",
         "functions/testar-conexoes.js": "revisado",
         "functions/testar-custo.js": "revisado",
         "functions/testar-dados-publicos.js": "revisado",

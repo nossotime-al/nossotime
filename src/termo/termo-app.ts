@@ -6,7 +6,7 @@
  * guardam uma cópia que a trava (scripts/trava-termo.mjs) confere a cada publicação. Ele não usa React: desenha por cima do app,
  * com o próprio estilo, para valer igual em qualquer tela.
  *
- *  - exigirAceite: depois de entrar, se a pessoa ainda não aceitou a versão atual, mostra o termo e só deixa seguir com o aceite.
+ *  - exigirAceite: depois de entrar, se a pessoa nunca aceitou, mostra o termo e só deixa seguir com o aceite.
  *    O aceite fica em termo_aceites/{uid}/v{versão} com a hora do servidor, o app e o tipo de aparelho. No "Entrar como" não pede
  *    e não grava (o dono nunca aceita por ninguém; a regra do banco também barra).
  *  - instalarPermissoes: antes de o aparelho perguntar (microfone, câmera, localização, notificações, tela, ditado), explica para
@@ -388,13 +388,21 @@ const semPortao = () => { try { return navigator.webdriver === true || new URLSe
 
 let aceiteVisto: Aceite | null = null
 export const aceiteDaPessoa = () => aceiteVisto
-/** Lê o aceite guardado (para mostrar em #termo). */
-export async function lerAceite(uid: string, banco: Banco): Promise<Aceite | null> {
-  try { const v = await comPrazo(banco.ler(`termo_aceites/${uid}/${chaveVersao()}`), 6000) as Aceite | null; if (v?.versao) aceiteVisto = v; return v?.versao ? v : null } catch { return null }
+/** O aceite mais novo da pessoa. null = nunca aceitou; 'falhou' = não deu para ler (sem sinal, internet lenta), que não é a mesma coisa. */
+async function maisNovo(uid: string, banco: Banco): Promise<Aceite | null | 'falhou'> {
+  try {
+    const l = Object.values((await comPrazo(banco.ler(`termo_aceites/${uid}`), 6000) as Record<string, Aceite> | null) ?? {}).filter((a) => a?.versao)
+    const v = l.reduce<Aceite | null>((m, a) => (!m || maior(a.versao, m.versao) ? a : m), null)
+    if (v) aceiteVisto = v
+    return v
+  } catch { return 'falhou' }
 }
+/** Lê o aceite guardado (para mostrar em #termo). */
+export async function lerAceite(uid: string, banco: Banco): Promise<Aceite | null> { const v = await maisNovo(uid, banco); return v === 'falhou' ? null : v }
 
 /**
- * Depois do login: resolve quando a pessoa aceitou a versão atual (ou já tinha aceitado). Se ela recusar, chama sair().
+ * Depois do login: resolve quando a pessoa já aceitou uma vez, em qualquer versão, ou aceita agora. Se ela recusar, chama sair().
+ * Se a leitura falhar, vale o que este aparelho já guardou: internet lenta não pede de novo o que a pessoa já aceitou.
  * Gravação que falhar (sem internet) fica guardada no aparelho e vai na próxima abertura, sem prender a pessoa.
  */
 export async function exigirAceite(o: Banco & { app: AppTermo; uid: string; espelho: boolean; sair: () => void; desenho?: 'a' | 'b' | 'c' }): Promise<void> {
@@ -404,9 +412,13 @@ export async function exigirAceite(o: Banco & { app: AppTermo; uid: string; espe
   // aceite que ficou no aparelho sem internet: manda agora
   const pend = lerLocal(PENDENTE(o.uid))
   if (pend) { try { const d = JSON.parse(pend) as { k: string; dados: Aceite }; await comPrazo(o.gravar(`termo_aceites/${o.uid}/${d.k}`, d.dados), 6000); porLocal(PENDENTE(o.uid), null) } catch { /* tenta na próxima */ } }
-  const ja = await lerAceite(o.uid, o)
-  if (ja) { porLocal(LOCAL(o.uid), termo.versao); porLocal(PENDENTE(o.uid), null); return }
-  if (lerLocal(LOCAL(o.uid)) === termo.versao && lerLocal(PENDENTE(o.uid))) return
+  // dono 27/12 18h05: quem aceitou uma vez nunca mais vê o pedido; o aceite de qualquer versão vale para as próximas
+  const noAparelho = Boolean(lerLocal(LOCAL(o.uid)))
+  let ja = await maisNovo(o.uid, o)
+  if (ja === 'falhou' && !noAparelho) ja = await maisNovo(o.uid, o) // aparelho novo com internet ruim: mais uma tentativa antes de pedir
+  if (ja === 'falhou') { if (noAparelho) return }
+  else if (ja) { porLocal(LOCAL(o.uid), ja.versao); porLocal(PENDENTE(o.uid), null); return }
+  else if (noAparelho && lerLocal(PENDENTE(o.uid))) return
   return new Promise<void>((pronto) => {
     const desenho = o.desenho ?? DESENHO_ACEITE
     const { r, fechar } = camada(`tu-${desenho}`, 'Termo de uso e privacidade')
