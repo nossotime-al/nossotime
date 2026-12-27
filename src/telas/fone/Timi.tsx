@@ -4,7 +4,7 @@
  */
 import { Fragment, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Icone } from '../../icones'
-import { esperaResposta, faltaNaFicha, type Campo, type Ficha } from '../../lib/acoesTimi'
+import { esperaResposta, faltaNaFicha, faltaResponsavel, type Campo, type Ficha } from '../../lib/acoesTimi'
 import type { AcaoTimi } from '../../lib/dados'
 import { EscolherPessoas } from '../../ui'
 import { doCampo, quando, type Item, type Reuniao } from '../../lib/modelo'
@@ -28,7 +28,7 @@ const comoFica = (c: Campo, v: string) => (c.tipo === 'data' ? (doCampo(v) ? qua
 /** O formulário na conversa (dono 26/12 23h26: "fazer um formulário antes"): o Timi preenche, a pessoa toca na linha que quer mudar e só o botão faz. */
 function FichaTimi({ escrito, ficha, confirmar, desistir, ocupado, online, treino }: { /** como o formulário está agora, para a conversa poder mexer nele */ escrito: MutableRefObject<Record<string, string>>; ficha: Ficha; confirmar: (v: Record<string, string>) => void; desistir: () => void; ocupado: boolean; online: Set<string>; treino: boolean }) {
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(ficha.campos.map((c) => [c.k, c.valor])))
-  const [aberto, setAberto] = useState(() => ficha.campos.find((c) => !c.opcional && !c.valor.trim())?.k ?? ''), [todos, setTodos] = useState(false)
+  const [aberto, setAberto] = useState(() => ficha.campos.find((c) => !c.opcional && !c.valor.trim())?.k ?? (faltaResponsavel(ficha, Object.fromEntries(ficha.campos.map((c) => [c.k, c.valor]))) ? ficha.campos.find((c) => c.dasMarcadas)?.k : '') ?? ''), [todos, setTodos] = useState(false)
   useEffect(() => { escrito.current = v; return () => { escrito.current = {} } }, [v])
   const falta = faltaNaFicha(ficha, v), muda = (k: string, x: string) => setV((a) => ({ ...a, [k]: x })), marcadas = (v.pessoas ?? '').split(',').filter(Boolean)
   return (
@@ -37,14 +37,15 @@ function FichaTimi({ escrito, ficha, confirmar, desistir, ocupado, online, trein
       <div className="tm-ficha">{ficha.campos.filter((c) => !c.dasMarcadas || marcadas.length > 1).map((c) => {
         const val = v[c.k] ?? '', opcoes: [string, string][] = c.dasMarcadas ? (c.pessoas ?? []).filter((p) => marcadas.includes(p.id)).map((p) => [p.id, p.nome]) : c.opcoes ?? []
         return <div key={c.k} className={aberto === c.k ? 'on' : ''}>
-          <button type="button" aria-expanded={aberto === c.k} onClick={() => setAberto(aberto === c.k ? '' : c.k)}><span>{c.nome}</span><b className={c.tipo === 'longo' ? 'longo' : ''}>{comoFica(c, val) || (c.opcional ? 'Sem' : 'Falta')}</b></button>
+          <button type="button" aria-expanded={aberto === c.k} onClick={() => setAberto(aberto === c.k ? '' : c.k)}><span>{c.nome}</span><b className={c.tipo === 'longo' ? 'longo' : ''}>{comoFica(c, val) || (c.opcional && !c.dasMarcadas ? 'Sem' : 'Falta')}</b></button>
           {aberto === c.k && (c.tipo === 'longo' ? <textarea rows={3} value={val} maxLength={1500} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
             : c.tipo === 'data' || c.tipo === 'dia' ? <input type={c.tipo === 'data' ? 'datetime-local' : 'date'} value={val} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
-              : c.tipo === 'escolha' ? <select value={val} aria-label={c.nome} onChange={(e) => { muda(c.k, e.target.value); setAberto('') }}>{opcoes.map(([o, n]) => <option key={o} value={o}>{n}</option>)}</select>
+              : c.tipo === 'escolha' ? <select value={c.dasMarcadas && !marcadas.includes(val) ? '' : val} aria-label={c.nome} onChange={(e) => { muda(c.k, e.target.value); setAberto('') }}>{c.dasMarcadas && !marcadas.includes(val) && <option value="">Escolha quem fecha…</option>}{opcoes.map(([o, n]) => <option key={o} value={o}>{n}</option>)}</select>
                 : c.tipo === 'pessoa' || c.tipo === 'pessoas' ? <EscolherPessoas membros={c.pessoas ?? []} escolhidos={val.split(',').filter(Boolean)} mudar={(l) => muda(c.k, l.join())} online={online} soUma={c.tipo === 'pessoa'} />
                   : <input value={val} maxLength={140} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />)}
         </div> })}</div>
       {ficha.aviso && <p className="tm-falta">{ficha.aviso}</p>}
+      {faltaResponsavel(ficha, v) && <p className="tm-falta">Escolha o responsável. Só ele fecha o comando.</p>}
       <span className="tm-vaiou"><button type="button" className="tm-ok" disabled={ocupado || Boolean(falta)} title={falta} onClick={() => confirmar(v)}>{treino ? `${ficha.botao} (treino)` : ocupado ? 'Um momento…' : ficha.botao}</button><button type="button" disabled={ocupado} onClick={desistir}>Não</button></span>
     </div>
   )

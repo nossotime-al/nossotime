@@ -204,16 +204,28 @@ export function fichaDeCriar(j: ComandoMontado, c: ComQuemAge): Ficha {
   if (j.formato === 'lembrete') return { nome: 'Lembrete', titulo: 'Novo lembrete', botao: 'Salvar lembrete',
     campos: [{ k: 'titulo', nome: 'Lembrar de', tipo: 'texto', valor: j.titulo }, { k: 'dia', nome: 'Dia', tipo: 'dia', valor: paraCampo(j.prazo || Date.now()).slice(0, 10) }, { k: 'nivel', nome: 'Prioridade', tipo: 'escolha', valor: j.prioridade || 'normal', opcoes: PRIORIDADES.map((x) => [x.p, x.nome]) }],
     fazer: async (v) => { await criarAberto(c.eu.id, { titulo: v.titulo.trim(), descricao: j.descricao && j.descricao !== v.titulo ? j.descricao : undefined, prioridade: v.nivel as Prioridade, data: inicioDia(v.dia) }, c.arquivos); return { diz: `Lembrete salvo: ${v.titulo.trim()}.` } } }
-  const formato = (['monitoramento', 'obra'].includes(j.formato) ? j.formato : 'simples') as Formato, resp = j.pessoas.includes(j.responsavel) ? j.responsavel : j.pessoas[0] ?? ''
+  const formato = (['monitoramento', 'obra'].includes(j.formato) ? j.formato : 'simples') as Formato, resp = j.pessoas.length === 1 ? j.pessoas[0] : j.pessoas.includes(j.responsavel) ? j.responsavel : '' /* dono 27/12: várias pessoas, ninguém vira responsável sozinho */
   return { nome: formato === 'obra' ? 'Obra' : formato === 'monitoramento' ? 'Monitoramento' : c.nomeTipo, titulo: `Nov${formato === 'obra' || (formato === 'simples' && c.nomeTipo === 'Tarefa') ? 'a' : 'o'} ${formato === 'obra' ? 'obra' : formato === 'monitoramento' ? 'monitoramento' : c.nomeTipo.toLowerCase()}`, botao: 'Enviar', aviso: j.pessoas.length ? undefined : j.duvida || undefined,
     campos: [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: j.titulo }, { k: 'pessoas', nome: 'Para', tipo: 'pessoas', valor: j.pessoas.join(), pessoas: c.possiveis }, { k: 'responsavel', nome: 'Responsável', tipo: 'escolha', valor: resp, dasMarcadas: true, opcional: true, pessoas: c.possiveis }, { k: 'prazo', nome: 'Prazo', tipo: 'data', valor: j.prazo ? paraCampo(j.prazo) : `${paraCampo(Date.now() + 2 * 864e5).slice(0, 10)}T18:00` }, { k: 'nivel', nome: 'Urgência', tipo: 'escolha', valor: j.nivel, opcoes: NIVEIS.map((n) => [n.n, n.nome]) },
       ...(formato === 'obra' ? [{ k: 'local', nome: 'Local', tipo: 'texto' as const, valor: j.local }] : []), texto('Pedido', j.descricao, true)],
-    fazer: async (v) => { const l = ids(v.pessoas); const id = await c.criar({ formato, nivel: v.nivel as Nivel, titulo: v.titulo.trim(), descricao: v.texto.trim(), prazo: doCampo(v.prazo), destinos: l, responsavel: l.includes(v.responsavel) ? v.responsavel : l[0], local: (v.local ?? '').trim(), arquivos: c.arquivos }); return { diz: `Enviado para ${nomes(c.possiveis.filter((m) => l.includes(m.id)))}. Prazo: ${quando(doCampo(v.prazo))}.`, itens: id ? [id] : [] } } }
+    fazer: async (v) => { const l = ids(v.pessoas); const id = await c.criar({ formato, nivel: v.nivel as Nivel, titulo: v.titulo.trim(), descricao: v.texto.trim(), prazo: doCampo(v.prazo), destinos: l, responsavel: respDaFicha(l, v.responsavel), local: (v.local ?? '').trim(), arquivos: c.arquivos }); return { diz: `Enviado para ${nomes(c.possiveis.filter((m) => l.includes(m.id)))}. Prazo: ${quando(doCampo(v.prazo))}.`, itens: id ? [id] : [] } } }
+}
+/** Dono 27/12: uma pessoa marcada é a responsável; várias, só a que foi escolhida (quem fecha o comando). */
+export function respDaFicha(l: string[], resp: string): string {
+  if (l.length === 1) return l[0]
+  if (!l.includes(resp)) throw new Error('Escolha o responsável. Só ele fecha o comando.')
+  return resp
+}
+/** Mais de uma pessoa marcada e o responsável ainda não escolhido (ou saiu da lista). */
+export const faltaResponsavel = (f: Ficha, v: Record<string, string>) => {
+  const l = (v.pessoas ?? '').split(',').filter(Boolean)
+  return l.length > 1 && f.campos.some((x) => x.dasMarcadas && !l.includes(v[x.k] ?? ''))
 }
 /** Falta algo no formulário? Vazio = pode ir. */
 export function faltaNaFicha(f: Ficha, v: Record<string, string>): string {
   const c = f.campos.find((x) => !x.opcional && !String(v[x.k] ?? '').trim())
   if (c) return `Falta preencher: ${c.nome.toLowerCase()}.`
+  if (faltaResponsavel(f, v)) return 'Escolha o responsável. Só ele fecha o comando.'
   const d = f.campos.find((x) => x.tipo === 'data' && !(doCampo(v[x.k]) > Date.now()))
   return d ? 'Escolha uma data daqui para a frente.' : ''
 }

@@ -96,7 +96,9 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const podeIniciar = aberto && souPart && !i.iniciado_em && i.status === 'aberto'
   const convite = aberto && souPart && i.participantes?.[eu.id]?.papel === 'apoio' && i.participantes?.[eu.id]?.aceito == null
   // celular (dono 26/12 23h45, "simplificar ao máximo"): um botão, o do momento; os outros continuam em "Mais opções"
-  const podeCobrarJa = aberto && pode && veTudo && (atrasado(i) || Boolean(eu.visita))
+  // dono 27/12: o colega marcado vê quem é o responsável e cobra dele o fechamento quando atrasar (a cobrança vai só para o responsável)
+  const colegaCobra = aberto && souPart && !soAcompanha(i, eu.id) && !souCriador && (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i) && !ehResponsavel(i, eu.id) && atrasado(i)
+  const podeCobrarJa = aberto && pode && ((veTudo && (atrasado(i) || Boolean(eu.visita))) || colegaCobra)
   const abrir = (x: Painel) => {
     fechar(); setPainel(x)
     if (x === 'editar') setEd({ titulo: i.titulo, descricao: i.descricao ?? '', nivel: i.nivel, prazo: new Date(i.prazo - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) })
@@ -198,7 +200,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {/* sugestão 3 (14/12): comando que se repete; mostra a regra e quando chega o próximo */}
         {i.repetir && <span className="it-repete"><Sinal icone="atualizar" sempre="🔁" /> {frase(i.prazo, i.repetir)} · <b>próximo chega em {diaCurto(i.repetir.proxima)}</b>{i.repetir.ate ? ` · até ${diaCurto(i.repetir.ate)}` : ''}</span>}
         {i.iniciado_em && <Cronometro desde={i.iniciado_em} ate={aberto ? 0 : (i.fechamento?.em ?? i.rejeicao?.em ?? i.cancelamento?.em ?? i.atualizado_em ?? 0)} quem={i.iniciado_nome} />}
-        {orbita && i.formato !== 'simples' && <span><Sinal icone="pessoa" sempre="👤" /> {Object.keys(i.responsaveis ?? {}).length > 1 ? 'Responsáveis' : 'Responsável'}: <b>{nomesResponsaveis(i) || 'sem responsável'}</b></span>}
+        {orbita && (i.formato !== 'simples' || (temResponsavel(i) && Object.keys(i.participantes ?? {}).length > 1)) && <span><Sinal icone="pessoa" sempre="👤" /> {Object.keys(i.responsaveis ?? {}).length > 1 ? 'Responsáveis' : 'Responsável'}: <b>{nomesResponsaveis(i) || 'sem responsável'}</b>{i.formato === 'simples' && temResponsavel(i) ? ' · quem fecha' : ''}</span>}
       </div>
       </section>
       {/* dono 21/12 (item 9): todo monitoramento mostra o previsto x realizado pela data e avisa antes de atrasar */}
@@ -281,7 +283,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             {principal && !fechaAqui && <span className="aj-par largo"><button className="primario largo grande" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}
             {soChefe && souPart && <small className="dica">Marque as etapas e mande fotos, relatórios e resultados até o prazo. Quem encerra é o chefe.</small>}
             {registrar && <div className="acao-unica"><button onClick={() => abrir('entrega')}>Registrar o que foi feito</button></div>}
-            {parteCmd && <div className="acao-unica"><span className="aj-par"><button onClick={() => abrir('parte')}>Concluí minha parte</button><Ajuda chave="minha-parte" /></span><small className="dica">Quem fecha é {nomesResponsaveis(i)} (responsável).</small></div>}
+            {parteCmd && <div className="acao-unica"><span className="aj-par"><button onClick={() => abrir('parte')}>Concluí minha parte</button><Ajuda chave="minha-parte" /></span><small className="dica">{atrasado(i) ? 'Está atrasado. ' : ''}Quem fecha é {nomesResponsaveis(i)} (responsável).</small></div>}
             {extras.length > 0 && <div className="acoes secundarias it-lista">{extras}</div>}
           </div>
         )
@@ -354,6 +356,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       {painel === 'cobrar' && (
         <section className="bloco painel">
           <h2>Cobrança escrita<Ajuda chave="cobrar" /></h2>
+          {colegaCobra && <small className="dica">Vai só para {nomesResponsaveis(i)}, o responsável que fecha o comando.</small>}
           <textarea placeholder="Escreva a cobrança" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await cobrar(i, eu, texto); fechar() })}>Enviar cobrança</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
         </section>

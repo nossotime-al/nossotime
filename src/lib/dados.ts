@@ -320,12 +320,19 @@ export async function concluirParte(item: Item, eu: Membro, texto: string, fotos
   })
 }
 /** Radar do secretário: cobrança escrita de follow-up em item atrasado. */
+/** Quem recebe a cobrança de uid: colega marcado (não criou e não é responsável) cobra só o responsável; o chefe e quem criou cobram quem faz. */
+export function cobradosPor(item: Pick<Item, 'participantes' | 'criador' | 'formato' | 'pct_parte' | 'responsavel' | 'responsavel_nome' | 'responsaveis'>, uid: string, faz = quemFaz(item)): [string, string][] {
+  const resp = Object.entries(responsaveisDe(item)), comResp = (item.formato === 'simples' || Boolean(item.pct_parte)) && resp.length > 0
+  const colega = comResp && Boolean(item.participantes?.[uid]) && item.criador !== uid && !resp.some(([id]) => id === uid)
+  return (colega ? resp.map(([id, nome]) => [id, nome || item.participantes?.[id]?.nome || ''] as [string, string]) : faz.map(([id, p]) => [id, p.nome] as [string, string])).filter(([id]) => id !== uid)
+}
 export async function cobrar(item: Item, eu: Membro, texto: string, org: string | undefined = item.org) {
   if (!texto.trim()) throw new Error('Escreva a cobrança.')
   // Cobrança séria (dono, 06/12): fica no item com para quem foi; cada um vê uma janela vermelha até dar retorno,
   // e quem cobrou vê a hora em que cada um viu. O celular recebe com prioridade alta e o servidor reenvia em 2 horas.
   const para: Record<string, string> = {}
-  for (const [id, p] of quemFaz(item)) if (id !== eu.id) para[id] = p.nome
+  // dono 27/12: colega marcado no comando cobra o responsável (quem fecha); a cobrança vai só para ele
+  for (const [id, nome] of cobradosPor(item, eu.id, quemFaz(item))) para[id] = nome
   const n = Object.keys(item.cobrancas ?? {}).length + 1
   const cid = push(noDe(org, 'itens', item.id, 'cobrancas')).key!
   const c: Cobranca = { uid: eu.id, nome: eu.nome, assinatura: assinatura(eu), texto: texto.trim(), em: Date.now(), n, para }
