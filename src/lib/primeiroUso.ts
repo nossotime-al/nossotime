@@ -36,10 +36,10 @@ export const PARADAS: Parada[] = [
   { alvo: 'menu', nome: 'Menu', texto: 'O resto do app fica aqui: Configurações, Suporte e as outras telas. Para rever esta visita, toque em Conhecer o app.' },
   { alvo: 'ajuda', nome: 'O ponto de interrogação', texto: 'Ficou em dúvida em um botão? Toque no "?" ao lado dele e leia o que ele faz.' },
 ]
-/** As paradas desta tela. Nos layouts em tela cheia não há barra: quem abre Demandas, Reuniões e Chat é o Timi, e a parada dele diz isso. */
+/** As paradas desta tela. Nos layouts em tela cheia não há barra: quem abre Demandas e Chat é o Timi, e a parada dele diz isso; Reuniões está no menu. */
 export function paradasDaqui(): Parada[] {
   const l = PARADAS.filter((p) => acharAlvo(p.alvo)), semBarra = !l.some((p) => p.alvo === 'demandas')
-  return l.map((p) => (p.alvo === 'criar' && semBarra ? { ...p, texto: `${p.texto} Ele também abre as Demandas, as Reuniões e o Chat: é só pedir.` } : p))
+  return l.map((p) => (p.alvo === 'criar' && semBarra ? { ...p, texto: `${p.texto} Ele também abre as Demandas e o Chat: é só pedir.` } : p))
 }
 /** O elemento da parada que está à vista agora (o mesmo botão pode existir na barra de baixo e na do lado). */
 export function acharAlvo(alvo: string): HTMLElement | null {
