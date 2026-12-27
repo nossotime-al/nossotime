@@ -79,7 +79,9 @@ function impede(acao: string, i: Item, d: Direitos, eu: Membro, veTudo: boolean)
 export const podeFazer = (acao: string, i: Item, eu: Membro, veTudo: boolean, adm: boolean) => !impede(acao, i, direitos(i, eu, veTudo, adm), eu, veTudo)
 type AcaoItem = { nome: string; botao: string; feito: string; senha?: boolean; campos?: (a: AcaoTimi, i: Item, d: Direitos, c: ComQuemAge) => Campo[]; faz: (i: Item, v: Record<string, string>, d: Direitos, c: ComQuemAge) => Promise<unknown> }
 const chefe = (c: ComQuemAge) => c.veTudo || c.adm
-const alvosDePassar = (c: ComQuemAge, i: Item) => c.vida.membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (ehNucleo(c.eu.tipo) || m.tipo === 'setor') && podeMarcar(c.eu, m))
+/** A equipe daqui e, para o topo, as pessoas de todas as secretarias (dono 27/12 17h14). No projeto que mora em outra pasta, só quem já é de lá decide. */
+const gente = (c: ComQuemAge, i: Item): Pessoa[] => (i.org ? [] : [...c.vida.membros, ...c.possiveis.filter((m) => !c.vida.membros.some((x) => x.id === m.id))])
+const alvosDePassar = (c: ComQuemAge, i: Item) => gente(c, i).filter((m) => m.ativo && !i.participantes?.[m.id] && (ehNucleo(c.eu.tipo) || m.tipo === 'setor') && podeMarcar(c.eu, m))
 const NOS_CARTOES: Record<string, AcaoItem> = {
   cobrar: { nome: 'Cobrança', botao: 'Enviar cobrança', feito: 'Cobrança enviada', campos: (a, i) => [texto('Mensagem', a.descricao || (a.itens.length > 1 ? 'Preciso da posição deste comando hoje.' : `Preciso da posição de "${i.titulo}" hoje.`))], faz: (i, v, _d, c) => cobrar(i, c.eu, v.texto) },
   prazo: { nome: 'Novo prazo', botao: 'Salvar prazo', feito: 'Prazo resolvido', campos: (a, i) => [{ k: 'prazo', nome: 'Novo prazo', tipo: 'data', valor: paraCampo(a.prazo || i.prazo) }, texto('Motivo', a.descricao)],
@@ -93,9 +95,9 @@ const NOS_CARTOES: Record<string, AcaoItem> = {
   comentar: { nome: 'Comentário', botao: 'Comentar', feito: 'Comentário enviado', campos: (a) => [texto('Comentário', a.descricao)], faz: (i, v, d, c) => (d.fora ? registrar(i, c.eu, { tipo: 'comentario', texto: v.texto }, {}, i.org) : comentar(i, c.eu, v.texto)) },
   registrar: { nome: 'Registrar o que foi feito', botao: 'Registrar', feito: 'Registrado', campos: (a) => [texto('O que foi feito', a.descricao), anexo('Anexo')], faz: (i, v, _d, c) => registrarEntrega(i, c.eu, v.texto, c.arquivos) },
   passar: { nome: 'Passar para outra pessoa', botao: 'Passar', feito: 'Repassado', campos: (a, i, _d, c) => { const p = alvosDePassar(c, i); return [{ k: 'pessoa', nome: 'Para', tipo: 'pessoa', valor: a.pessoas.find((x) => p.some((m) => m.id === x)) ?? '', pessoas: p }, texto('Motivo', a.descricao)] },
-    faz: async (i, v, d, c) => { const para = c.vida.membros.find((m) => m.id === v.pessoa); if (!para) throw new Error('Escolha para quem vai.'); await repassarItem(i, c.eu, d.souPart ? c.eu.id : (Object.entries(i.participantes ?? {}).find(([, p]) => p.papel === 'destino')?.[0] ?? ''), para, v.texto) } },
+    faz: async (i, v, d, c) => { const para = gente(c, i).find((m) => m.id === v.pessoa); if (!para) throw new Error('Escolha para quem vai.'); await repassarItem(i, c.eu, d.souPart ? c.eu.id : (Object.entries(i.participantes ?? {}).find(([, p]) => p.papel === 'destino')?.[0] ?? ''), para, v.texto) } },
   apoio: { nome: 'Pedir apoio', botao: 'Pedir apoio', feito: 'Apoio pedido', campos: (a, i, _d, c) => { const p = alvosDePassar(c, i).filter((m) => m.id !== i.criador); return [{ k: 'pessoas', nome: 'Quem ajuda', tipo: 'pessoas', valor: a.pessoas.filter((x) => p.some((m) => m.id === x)).join(), pessoas: p }] },
-    faz: (i, v, _d, c) => adicionarApoio(i, c.eu, c.vida.membros.filter((m) => ids(v.pessoas).includes(m.id))) },
+    faz: (i, v, _d, c) => adicionarApoio(i, c.eu, gente(c, i).filter((m) => ids(v.pessoas).includes(m.id))) },
   aceitar_apoio: { nome: 'Aceitar apoio', botao: 'Aceitar', feito: 'Apoio aceito', faz: (i, _v, _d, c) => aceitarApoio(i, c.eu) },
   recusar_apoio: { nome: 'Recusar apoio', botao: 'Recusar', feito: 'Apoio recusado', campos: (a) => [texto('Motivo', a.descricao)], faz: (i, v, _d, c) => recusarApoio(i, c.eu, v.texto) },
   aprovar_prazo: { nome: 'Aprovar novo prazo', botao: 'Aprovar', feito: 'Prazo aprovado', campos: (a) => [texto('Recado', a.descricao, true)], faz: (i, v, _d, c) => decidirPrazo(i, c.eu, true, v.texto) },

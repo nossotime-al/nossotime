@@ -1,0 +1,93 @@
+/*
+ * A janela das fotos por dentro de cada layout (dono 27/12: "não é só as fotos, é o layout dentro dela" e "deixar uma padrão e, quando quiser,
+ * com os layouts do app também"). Quem escolhe é a pessoa, no botão Layout da própria janela: data-janela no .cin; sem ele é o Padrão, de
+ * cinema-vistoria.css. Só no computador. As cores e o fundo são os do app; cada layout dá o lugar da foto, do texto e das próximas fotos:
+ *  - Nascente: a foto no centro, sobre as fitas, e a próxima de lado.  - História: a fita leva do texto à foto.
+ *  - Números: a contagem enorme e a régua em cima da foto.             - Origem: caixas ligadas por fitas.
+ *  - Mural: ladrilhos encaixados, o do texto na cor da situação.       - Órbita: a foto no círculo e as próximas em volta.
+ *  - Degraus: texto, foto e próxima, cada um mais abaixo.              - Cidade: cada foto é um prédio na mesma rua.
+ *  - Capa: a manchete de ponta a ponta e a foto embaixo dela.
+ * Tocar na foto continua mostrando ela inteira.
+ */
+.cin-fitas { display:none }
+@media (min-width:821px) {
+  html .cin[data-janela] { --e1:var(--en-1, color-mix(in srgb, var(--acento) 26%, var(--fundo))); --e2:var(--en-2, color-mix(in srgb, var(--acento) 9%, var(--fundo))); --chao:var(--en-3, var(--fundo)); --chao-2:var(--e2); --borda:var(--en-borda, color-mix(in srgb, var(--acento) 34%, var(--linha))); --vidro:var(--en-vidro, color-mix(in srgb, var(--cartao) 74%, transparent));
+    --desenho:radial-gradient(62% 52% at 56% 12%, var(--e1) 0, var(--e2) 42%, var(--chao) 100%); --c-fundo:var(--chao); --c-texto:var(--texto); --c-sombra:var(--chao); --c-verm:var(--alerta); --c-ouro:var(--ouro); --c-verde:var(--ok); --c-azul:var(--acento);
+    --f1:var(--acento); --f2:color-mix(in oklch, var(--acento), magenta 38%); --f3:color-mix(in oklch, var(--acento), aquamarine 55%); --cima:calc(88px * var(--zc)); --baixo:calc(146px * var(--zc)); --m:calc(40px * var(--zc)); --r:18px; background:var(--desenho), var(--chao) }
+  html .cin[data-janela] .cin-veu { display:none }
+  html .cin[data-janela] h2 { font-family:inherit; font-size:calc(50 * var(--u)); letter-spacing:-.04em }
+  html .cin[data-janela][data-quadro=abertura] h2 { font-size:calc(50 * var(--u)) }
+  html .cin[data-janela] .cin-bt { background:var(--vidro); box-shadow:inset 0 0 0 1.5px var(--borda) } html .cin[data-janela] .cin-notas { background:var(--vidro) }
+  html .cin[data-janela] .cin-seta { background:var(--vidro); box-shadow:inset 0 0 0 1.5px var(--borda) }
+
+  html .cin[data-janela] .cin-fitas { display:block; position:absolute; left:0; top:0; width:100%; height:calc(100% - var(--baixo)); pointer-events:none; transition:opacity .4s; & path { fill:none; vector-effect:non-scaling-stroke; stroke-linecap:round; stroke-width:9 } & path:first-child { stroke-width:26; opacity:.2 }
+    & g { stroke:var(--f1) } & g:nth-child(2) { stroke:var(--f3) } & g:nth-child(3) { stroke:var(--f2) } }
+
+  /* a foto tem o lugar dela; --e, --d, --s e --i são as bordas (esquerda, direita, em cima, embaixo) */
+  html .cin[data-janela]:not(.cin-limpa) { & .cin-palco { inset:0 }
+    & .cin-q { --e:46%; --d:var(--m); --s:var(--cima); --i:var(--baixo); inset:var(--s) var(--d) var(--i) var(--e); border-radius:var(--r); background:var(--chao-2); transition:opacity .6s ease }
+    & .cin-q[data-pos="0"] { z-index:2 } & .cin-q[data-pos="-1"] { opacity:0 }
+    & .cin-q .cin-foto, & .cin-q[data-pe] .cin-foto { inset:0; left:0; right:0; width:100%; height:100%; max-width:none } & .cin-q figcaption { inset:0; padding:20px; text-align:center }
+  }
+  html .cin[data-janela][data-quadro=abertura] .cin-q[data-pos="0"] .cin-foto { opacity:1 }
+  /* o texto ao lado da foto, sem nunca passar por cima dela */
+  html .cin[data-janela] .cin-texto.cin-texto { left:var(--m); top:var(--cima); bottom:var(--baixo); width:calc(41% - var(--m)); display:flex; flex-direction:column; justify-content:center; overflow:hidden }
+  html .cin[data-janela] .cin-texto > * { flex:none } html .cin[data-janela] .cin-texto .cin-desc { -webkit-line-clamp:4 }
+
+  html .cin[data-janela=nascente]:not(.cin-limpa) {
+    & .cin-q { --e:31%; --d:23%; box-shadow:0 0 0 1.5px var(--borda), 0 24px 70px var(--chao) } & .cin-q[data-pos="1"] { --e:80%; --d:-6%; --s:calc(var(--cima) + 13%); --i:calc(var(--baixo) + 13%); opacity:1; filter:brightness(.62); transform:perspective(900px) rotateY(-24deg) }
+    & .cin-q[data-pos="0"]::after { content:''; position:absolute; left:0; right:0; bottom:0; height:9px; background:var(--t); box-shadow:0 0 34px 6px var(--t) }
+  }
+  html .cin[data-janela=nascente] .cin-texto.cin-texto { bottom:calc(var(--baixo) + 17%); width:calc(28.5% - var(--m)) } html .cin.cin[data-janela=nascente] h2 { font-size:calc(33 * var(--u)); -webkit-line-clamp:3 } html .cin.cin[data-janela=nascente] .cin-desc { -webkit-line-clamp:3 }
+  html .cin[data-janela=nascente] .cin-g > div { gap:0 } html .cin[data-janela=nascente] .cin-m { border-radius:0 } html .cin[data-janela=nascente] .cin-m::after { height:9px } html .cin[data-janela=nascente] .cin-m[aria-current] { box-shadow:none } html .cin[data-janela=nascente] .cin-m[aria-current]::after { height:14px; box-shadow:0 0 30px 8px var(--t) }
+
+  html .cin[data-janela=historia] { --baixo:calc(168px * var(--zc)) } html .cin[data-janela=historia]:not(.cin-limpa) .cin-q { box-shadow:0 0 0 1.5px var(--borda) }
+  html .cin[data-janela=historia] .cin-texto.cin-texto { top:calc(var(--cima) + 6%); bottom:calc(var(--baixo) + 8%); & h2 { font-size:calc(42 * var(--u)); -webkit-line-clamp:3 } }
+  html .cin[data-janela=historia] .cin-tira { gap:0 } html .cin[data-janela=historia] .cin-g { position:relative; padding:34px 22px 0 0 } html .cin[data-janela=historia] .cin-g::before { content:''; position:absolute; left:0; right:0; top:11px; height:6px; background:color-mix(in srgb, var(--acento) 55%, var(--chao)) } html .cin[data-janela=historia] .cin-g::after { content:''; position:absolute; left:0; top:3px; width:22px; height:22px; border-radius:50%; background:var(--t) } html .cin[data-janela=historia] .cin-g[data-on]::after { box-shadow:0 0 0 4px var(--c-texto) }
+  html .cin[data-janela=historia] .cin-m { height:56px; border-radius:0 } html .cin[data-janela=historia] .cin-m::after { display:none } html .cin[data-janela=historia] .cin-seta { margin-top:58px; height:56px } html .cin[data-janela=historia] .cin-conta { margin-top:58px }
+
+  html .cin[data-janela=numeros] { --r:0px } html .cin[data-janela=numeros]:not(.cin-limpa) .cin-q { border-top:12px solid var(--t) } html .cin[data-janela=numeros] .cin-texto.cin-texto { top:calc(var(--cima) + 216 * var(--u)); justify-content:flex-end; & h2 { font-size:calc(40 * var(--u)); -webkit-line-clamp:2 } & .cin-desc { -webkit-line-clamp:3 } }
+  html .cin[data-janela=numeros] .cin-conta { position:absolute; left:calc(var(--m) / var(--zc)); bottom:calc((100vh - var(--cima)) / var(--zc) - 1em); margin:0; font-size:calc(150 * var(--u) / var(--zc)); line-height:1; letter-spacing:-.07em; color:var(--c-texto) } html .cin[data-janela=numeros] .cin-conta small { font-size:.32em; letter-spacing:-.03em } html .cin[data-janela=numeros] .cin-m { border-radius:0 }
+  html .cin[data-janela=numeros] .cin-onde { padding-top:12px; border-top:4px solid var(--t) }
+
+  html .cin[data-janela=origem]:not(.cin-limpa) .cin-q { box-shadow:0 0 0 3px var(--t); --s:calc(var(--cima) + 4px); --d:calc(var(--m) + 3px) }
+  html .cin[data-janela=origem] .cin-texto.cin-texto { top:calc(var(--cima) + 6%); bottom:calc(var(--baixo) + 6%); width:calc(38% - var(--m)); padding:0 calc(26 * var(--u)); border:3px solid var(--borda); border-radius:18px; background:var(--chao-2) } html .cin.cin[data-janela=origem] h2 { font-size:calc(36 * var(--u)); -webkit-line-clamp:3 }
+  html .cin[data-janela=origem] .cin-tira { gap:0 } html .cin[data-janela=origem] .cin-g { position:relative; padding:22px 18px 0 0 } html .cin[data-janela=origem] .cin-g::before { content:''; position:absolute; left:0; right:0; top:0; height:4px; background:var(--borda) } html .cin[data-janela=origem] .cin-g::after { content:''; position:absolute; left:0; top:0; width:4px; height:20px; background:var(--t) } html .cin[data-janela=origem] :is(.cin-seta, .cin-conta) { margin-top:46px }
+
+  html .cin[data-janela=mural] { --r:4px } html .cin[data-janela=mural]:not(.cin-limpa) {
+    & .cin-q { --e:33%; --d:24.6% } & .cin-q:is([data-pos="1"], [data-pos="2"]) { --e:76%; --d:var(--m); --i:calc(50% + (var(--baixo) - var(--cima)) / 2 + 4px); opacity:1; filter:brightness(.8) } & .cin-q[data-pos="2"] { --s:calc(50% - (var(--baixo) - var(--cima)) / 2 + 4px); --i:var(--baixo) }
+  }
+  html .cin[data-janela=mural] .cin-texto.cin-texto { width:calc(32.4% - var(--m)); padding:calc(28 * var(--u)); border-radius:4px; background:var(--t); color:var(--chao); justify-content:flex-end; & h2 { font-size:calc(42 * var(--u)) } & :is(.cin-onde span, .cin-info, .cin-sit, .cin-sit span) { color:inherit } & .cin-sit i { background:currentColor } }
+  html .cin[data-janela=mural] .cin-m { border-radius:0 }
+
+  html .cin[data-janela=orbita]:not(.cin-limpa) { --o:min(100vh - var(--cima) - var(--baixo), 40vw);
+    & .cin-q { --x:62%; --y:calc(var(--cima) + var(--o) / 2); --l:var(--o); inset:auto; left:calc(var(--x) - var(--l) / 2); top:calc(var(--y) - var(--l) / 2); width:var(--l); height:var(--l); border-radius:50% } & .cin-q[data-pos="0"] { box-shadow:0 0 0 9px var(--t), 0 0 60px 6px color-mix(in srgb, var(--t) 45%, transparent) }
+    & .cin-q[data-pe] .cin-foto { object-fit:cover }
+    & .cin-q:is([data-pos="1"], [data-pos="2"], [data-pos="3"]) { --l:calc(var(--o) * .25); --x:calc(62% + var(--o) * .68); --y:calc(var(--cima) + var(--o) * .2); opacity:.85; box-shadow:0 0 0 5px var(--borda) } & .cin-q[data-pos="2"] { --x:calc(62% + var(--o) * .76); --y:calc(var(--cima) + var(--o) * .52) } & .cin-q[data-pos="3"] { --x:calc(62% + var(--o) * .68); --y:calc(var(--cima) + var(--o) * .84) }
+  }
+  html .cin[data-janela=orbita] .cin-m { width:74px; height:74px; border-radius:50% } html .cin[data-janela=orbita] .cin-m::after { inset:0; height:auto; border-radius:50%; background:none; box-shadow:inset 0 0 0 5px var(--t) }
+
+  html .cin[data-janela=degraus] { --r:0px } html .cin[data-janela=degraus]:not(.cin-limpa) { & .cin-q { --e:32%; --d:22%; --s:calc(var(--cima) + 36px); border-top:8px solid var(--t); box-shadow:0 -4px 26px -4px var(--t) } & .cin-q[data-pos="1"] { --e:78%; --d:var(--m); --s:calc(var(--cima) + 84px); opacity:.65; border-color:var(--f2); box-shadow:none } }
+  html .cin[data-janela=degraus] .cin-texto.cin-texto { width:calc(32% - var(--m)); padding:0 calc(24 * var(--u)); border-top:8px solid var(--f3); background:var(--chao-2) } html .cin.cin[data-janela=degraus] h2 { font-size:calc(38 * var(--u)) }
+  html .cin[data-janela=degraus] .cin-tira { gap:0; padding-top:30px } html .cin[data-janela=degraus] .cin-g { padding:7px 14px 0 0; border-top:6px solid var(--t) } html .cin[data-janela=degraus] .cin-g:nth-child(3n+1) { transform:translateY(-22px) } html .cin[data-janela=degraus] .cin-g:nth-child(3n+2) { transform:translateY(-11px) } html .cin[data-janela=degraus] .cin-m { border-radius:0; height:62px } html .cin[data-janela=degraus] .cin-m::after { display:none }
+
+  html .cin[data-janela=cidade] { --r:3px } html .cin[data-janela=cidade]:not(.cin-limpa) {
+    & .cin-q { --e:38%; --d:24%; border-top:14px solid var(--t) } & .cin-q[data-pos="1"] { --e:77.5%; --d:12.5%; --s:calc(var(--cima) + 24%); opacity:.75 } & .cin-q[data-pos="2"] { --e:89%; --d:1.5%; --s:calc(var(--cima) + 12%); opacity:.75 }
+    & .cin-palco::after { content:''; position:absolute; left:0; right:0; bottom:calc(var(--baixo) - 7px); height:7px; background:var(--t); z-index:3 }
+  }
+  html .cin[data-janela=cidade] .cin-texto.cin-texto { width:calc(36% - var(--m)) } html .cin.cin[data-janela=cidade] h2 { font-size:calc(42 * var(--u)) }
+  html .cin[data-janela=cidade] .cin-g { padding:9px 14px 0 0; border-top:6px solid var(--t) } html .cin[data-janela=cidade] .cin-m { border-radius:0 } html .cin[data-janela=cidade] .cin-m::after { height:12px; background:var(--t); mask:var(--janelas) 0 0 / 90px auto }
+
+  html .cin[data-janela=capa] { --r:0px; --man:calc(150 * var(--u)) } html .cin[data-janela=capa]:not(.cin-limpa) .cin-q { --e:var(--m); --d:36%; --s:calc(var(--cima) + var(--man) + 12px) }
+  html .cin[data-janela=capa]:not(.cin-limpa) .cin-palco::before { content:''; position:absolute; left:var(--m); right:var(--m); top:calc(var(--cima) - 6px); height:9px; background:var(--t) }
+  html .cin[data-janela=capa] .cin-texto.cin-texto { left:calc(64% + 26px); right:var(--m); width:auto; top:calc(var(--cima) + var(--man) + 12px); justify-content:flex-start; overflow:visible; & h2 { position:absolute; right:0; bottom:100%; width:calc(100vw - 2 * var(--m)); height:var(--man); margin:0; padding:0; display:flex; align-items:center; font-size:calc(72 * var(--u)); font-weight:800; letter-spacing:-.055em; line-height:.96; overflow:hidden } }
+  html .cin[data-janela=capa] .cin-texto > p { margin-bottom:12px } html .cin[data-janela=capa] .cin-onde { padding-bottom:12px; border-bottom:2px solid var(--borda) }
+  html .cin[data-janela=capa] .cin-g { position:relative; padding-top:20px } html .cin[data-janela=capa] .cin-g::before { content:''; position:absolute; left:0; top:0; width:52px; height:8px; background:var(--t) } html .cin[data-janela=capa] .cin-m { border-radius:0 }
+
+  /* a foto inteira: some tudo em volta */
+  html .cin[data-janela].cin-limpa :is(.cin-fitas) { opacity:0 }
+
+  /* o botão Layout e a escolha, em qualquer janela */
+  .cin-lay { width:min(340px, 100%) } .cin-lay ol { display:grid; align-content:start; gap:4px } .cin-lay.cin-un li button { align-items:center; min-height:62px } .cin-lay svg { flex:none; width:64px; height:38px; fill:none; stroke-linecap:round; & .cc { fill:color-mix(in srgb, var(--c-texto) 30%, var(--c-fundo)) } & .tc { fill:var(--c-azul) } & .z { stroke:var(--c-azul); stroke-width:4 } & .l { stroke:var(--c-texto); stroke-width:4 } } .cin-lay [aria-pressed=true] { box-shadow:inset 0 0 0 2.5px var(--c-azul) }
+}
+@media (max-width:820px) { .cin-bt-lay, .cin-lay.cin-lay { display:none } }

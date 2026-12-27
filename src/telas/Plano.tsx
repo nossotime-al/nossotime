@@ -17,7 +17,7 @@ import { alvoDe, datasAte, fraseDaMeta, mostrar, noMes, type MetaDoPlano, type N
 import { listaCartoes, type CartaoEtapas } from '../lib/etapas'
 import { doCampo, paraCampo, type Membro } from '../lib/modelo'
 import { ORG } from '../lib/firebase'
-import { sugerirPessoa } from '../lib/responsaveis'
+import { casaDoProjeto, sugerirPessoa } from '../lib/responsaveis'
 import { SeletorPessoas, usePessoas } from './Responsaveis'
 import { JanelaCentral } from './CentralCaminho'
 import { numeroDoPre, type PreMeta } from './LevarParaCentral'
@@ -260,7 +260,7 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
         const de = rascunho.current ? planos.find((x) => x.id === rascunho.current) ?? p : p
         await aprovarPlano(de, eu, emGrupos(ordem), async (titulo, descricao, fim, k, j) => {
           // chefe de outra pasta: o projeto nasce lá, para ele marcar as etapas (a Central do topo lê de volta)
-          const ms = pessoas.filter((x) => quem[ordem[k].id]?.includes(x.id)), org = ms[0]?.org
+          const ms = pessoas.filter((x) => quem[ordem[k].id]?.includes(x.id)), org = casaDoProjeto(ms, ORG) || undefined
           const id = await criarItem(eu, { tipo: 'comando', nivel: 'normal', formato: j.formato ?? 'monitoramento', titulo, descricao, prazo: fim, local: j.local?.trim() || undefined, responsaveis: ms.map((m) => m.id) }, ms, [], org, true)
           return { id, org }
         }, p.estado === 'valendo' ? p : undefined)

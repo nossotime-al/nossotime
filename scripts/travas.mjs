@@ -517,7 +517,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const dados = semComentario(ler('src/lib/dados.ts')), tela = semComentario(ler('src/telas/ItemTela.tsx')), regras = ler('firebase/database.rules.json')
   ver('pedir confere a justificativa e não deixa dois pedidos', /const m = motivo\.trim\(\), erro = erroPedido\(/.test(dados) && /if \(item\.pedido_prazo\) throw/.test(dados))
   ver('aprovar grava o prazo novo; negar pede motivo', /pedido_prazo: null, \.\.\.\(aprovar \? \{ prazo: p\.para \} : \{\}\)/.test(dados) && /!aprovar && t\.length < 5/.test(dados))
-  ver('quem mandou é avisado do pedido e quem pediu, da resposta', /avisar\(item\.criador, `Pedido de mais prazo/.test(dados) && /avisar\(p\.uid, /.test(dados))
+  ver('quem mandou é avisado do pedido e quem pediu, da resposta', /avisarNoItem\(item, item\.criador, `Pedido de mais prazo/.test(dados) && /avisarNoItem\(item, p\.uid, `\$\{aprovar \? 'Prazo aprovado'/.test(dados))
   ver('só quem está no comando pede; só quem gerencia decide', /podeDecidirPrazo = aberto && podeGerir/.test(tela) && /podePedirPrazo = aberto && souPart && !podeGerir && !i\.pedido_prazo/.test(tela) && /<PrazoA /.test(tela))
   ver('regra: o prazo só muda por quem mandou ou o chefe', /"prazo": \{\s*"\.validate": "\(\(newData\.val\(\) === data\.val\(\)\) \|\| \(!data\.exists\(\)\) \|\| \(data\.parent\(\)\.child\('criador'\)\.val\(\) === auth\.uid\)/.test(regras))
   ver('regra: pedido em nome próprio, com justificativa de 10 letras', regras.includes('"pedido_prazo"') && regras.includes("newData.child('motivo').val().length >= 10") && regras.includes("newData.child('de').val() === newData.parent().child('prazo').val()"))
@@ -3224,11 +3224,20 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   // 11h24: "escolha quem vai cuidar do projeto, não tem opção": a lista vinha vazia para quem é do topo (só mostrava secretário, e ninguém do Gabinete)
   const quem = tentar(() => { const m = ler('src/lib/modelo.ts'), pega = (n) => m.slice(m.indexOf('export const ' + n + ' ='), m.indexOf('\n/**', m.indexOf('export const ' + n + ' ='))).replaceAll('export ', '')
     const r = ler('src/lib/responsaveis.ts'), corpo = r.slice(r.indexOf('export const quemPodeCuidar'), r.indexOf('/** "Paula"')).replaceAll('export ', '')
-    return new Function(stripTypeScriptTypes("let GOVERNANCA = false; const ehGabinetePrefeito = (t: string) => ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(t)\n" + ['ehTopo', 'euTopo', 'podeMarcar', 'podeCuidar', 'ehChefeTopo'].map(pega).join('\n') + '\n' + corpo) + '\nreturn { quemPodeCuidar, daMesmaPasta }')() })
+    return new Function(stripTypeScriptTypes("let GOVERNANCA = false; const ehGabinetePrefeito = (t: string) => ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(t)\n" + ['ehTopo', 'euTopo', 'podeMarcar', 'podeCuidar', 'ehChefeTopo'].map(pega).join('\n') + '\n' + corpo) + '\nreturn { quemPodeCuidar, casaDoProjeto, podeMarcar }')() })
   const g = (id, tipo, mais = {}) => ({ id, nome: id, tipo, ativo: true, ...mais }), nomes = (l) => l.map((x) => x.id).join()
   const deFora = [g('sec', 'secretario', { org: 's', org_nome: 'S' }), g('serv', 'setor', { org: 's', org_nome: 'S' })], gab = [g('gov', 'prefeito'), g('vice', 'vice_prefeito'), g('ajudante', 'gabinete_prefeito'), g('tecnico', 'setor')]
-  trava('Central: a lista de quem cuida traz a equipe do Gabinete e das secretarias, nunca quem cria nem o chefe maior', !!quem && nomes(quem.quemPodeCuidar(gab[0], gab, deFora)) === 'ajudante,tecnico,sec,serv'
-    && nomes(quem.quemPodeCuidar(g('s1', 'secretario'), [g('s1', 'secretario'), g('s2', 'secretario'), g('a', 'setor')])) === 'a' && nomes(quem.daMesmaPasta([...gab.slice(2), ...deFora], ['sec'])) === 'sec,serv')
+  trava('Central: a lista de quem cuida traz a equipe do Gabinete e das secretarias, nunca quem cria nem o chefe maior', !!quem && nomes(quem.quemPodeCuidar(gab[2], gab, deFora)) === 'tecnico,sec,serv')
+  // dono 27/12 17h09 "tentei colocar mais de uma pessoa como responsável e não foi": a segunda pessoa só podia ser da mesma secretaria
+  { const nv = ler('src/telas/NovoItem.tsx'), rg = ler('scripts/regras.mjs')
+    trava('Central: o mesmo projeto junta responsáveis de secretarias diferentes, na criação e depois', !!quem && quem.casaDoProjeto([deFora[0], { ...deFora[1], org: 'outra' }], 'gab') === '' && quem.casaDoProjeto(deFora, 'gab') === 's' && !/daMesmaPasta/.test(re + ler('src/telas/Plano.tsx') + nv)
+      && /projetos_fora/.test(da) && /projetos_fora: \{ \$uid/.test(rg) && /deOutraCasa\('data'\)/.test(rg) && /todosCuidam/.test(nv) && /testar-regras-varias-secretarias/.test(ler('.github/workflows/central-robos.yml')))
+    trava('Escolher pessoa: a lista abre colada no campo também na Central e no telão, que usam zoom', /offsetWidth && c\.width \/ campo\.current!\.offsetWidth/.test(ler('src/telas/BuscaPessoa.tsx')) && /left: c\.left \/ z/.test(ler('src/telas/BuscaPessoa.tsx')))
+    // dono 27/12 17h14 "o gov marca qualquer pessoa do governo independente de onde ele esteja e qual a função dele"; "mesma coisa o prefeito e secretário dentro da sua competência"
+    trava('Marcar: o Governador e o Prefeito marcam qualquer pessoa, de qualquer função; o Secretário, qualquer pessoa da secretaria dele', !!quem && nomes(quem.quemPodeCuidar(gab[0], gab, deFora)) === 'ajudante,tecnico,vice,sec,serv'
+      && nomes(quem.quemPodeCuidar(g('s1', 'secretario'), [g('s1', 'secretario'), g('s2', 'secretario'), g('a', 'setor'), g('pref', 'prefeito')])) === 'a,s2' && !quem.podeMarcar(g('a', 'setor'), g('s1', 'secretario')) && !quem.podeMarcar(gab[2], gab[1]))
+    trava('Marcar: no comentário, no apoio, no repasse, na ata, na reunião e no Timi, o topo alcança todas as secretarias', /const paraApoio = [^\n]*\.\.\.deLonge/.test(ler('src/telas/ItemTela.tsx')) && /const paraRepasse = [^\n]*\.\.\.deLonge/.test(ler('src/telas/ItemTela.tsx')) && /const paraArroba = [^\n]*concat\(deLonge\)/.test(ler('src/telas/ItemTela.tsx'))
+      && [ler('src/telas/Ata.tsx'), ler('src/telas/Apresentacao.tsx')].every((t) => /usePessoas\(/.test(t)) && /escutarPessoasDe\(secs/.test(ler('src/telas/CentralReuniao.tsx')) && /escutarSecretarias\(setSecs\)/.test(ler('src/telas/ItemFora.tsx')) && /const gente = [^\n]*c\.possiveis/.test(ler('src/lib/acoesTimi.ts'))) }
   const conta = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/ata.ts').replace(/^import[^\n]*\n/m, '').replaceAll('export ', '')) + '\nreturn { situacaoAta, ordemDasReunioes, atasParaFazer }')())
   const D = 864e5, x = (id, quando, mais = {}) => ({ id, assunto: 'a', quando, status: 'agendada', ...mais })
   trava('Ata: o cartão diz certo se falta acontecer, se chegou ou se não chegou', !!conta && conta.situacaoAta(x('a', 2 * D), D).t === 'Falta acontecer' && conta.situacaoAta(x('a', D), 3 * D).t === 'Ata não chegou'
@@ -3503,7 +3512,9 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
 {
   const ni = ler('src/telas/NovoItem.tsx'), at = ler('src/lib/acoesTimi.ts'), tm = ler('src/telas/fone/Timi.tsx'), rg = ler('src/lib/agente/regras.ts'), it = ler('src/telas/ItemTela.tsx'), cv = ler('src/telas/ComandoVoz.tsx')
   // a) tela de comando: o campo do responsável aparece também no comando simples com 2+ marcados, e o envio exige a escolha
-  trava('Responsável: Novo Comando pede o responsável sempre que há mais de uma pessoa (comando simples também)', /\{!outraSec && escolhidos\.length > 1 && \(\s*<label className="campo nv-resp"/.test(ni) && /if \(!respDoComando\) throw/.test(ni) && /respDoComando = escolhidos\.length === 1 \? escolhidos\[0\]\.id : escolhidos\.some\(\(m\) => m\.id === respCmd\) \? respCmd : ''/.test(ni) && /if \(!respFinal\) throw/.test(cv))
+  trava('Responsável: Novo Comando pede o responsável sempre que há mais de uma pessoa (comando simples também)', /\{!outraSec && escolhidos\.length > 1 && !todosCuidam && \(\s*<label className="campo nv-resp"/.test(ni)
+    // só o projeto que entra numa meta dispensa a escolha: ali todos os marcados são responsáveis (dono 27/12 17h09)
+    && /const todosCuidam = formato !== 'simples' && nucleo && Boolean\(noPlano\)\n/.test(ni) && /if \(!respDoComando\) throw/.test(ni) && /respDoComando = todosCuidam \? escolhidos\[0\]\?\.id \?\? '' : escolhidos\.length === 1 \? escolhidos\[0\]\.id : escolhidos\.some\(\(m\) => m\.id === respCmd\) \? respCmd : ''/.test(ni) && /if \(!respFinal\) throw/.test(cv))
   // b) Timi: várias pessoas, ninguém vira responsável sozinho; a ficha não envia sem a escolha
   const f = tentar(() => new Function(stripTypeScriptTypes(trecho('src/lib/acoesTimi.ts', 'export function respDaFicha', "\n}\n") + trecho('src/lib/acoesTimi.ts', 'export const faltaResponsavel', "\n}\n")).replaceAll('export ', '') + '\nreturn { respDaFicha, faltaResponsavel }')())
   const ficha = { campos: [{ k: 'pessoas' }, { k: 'responsavel', dasMarcadas: true }] }
@@ -3620,6 +3631,15 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   const { conferirInstalacao } = await import('./trava-instalar.mjs')
   const p = conferirInstalacao(raiz)
   trava('Instalar o app: Android (Chrome, Samsung, Edge), iPhone e computador' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
+  // dono 27/12 (print do Android): o aviso aparecia como um quadrado branco na barra de cima; tem de ser a logo em branco, fundo transparente
+  const a = (await import('./trava-instalar.mjs')).conferirAviso(raiz)
+  trava('Aviso no Android: logo do Nosso Time na barra de cima, não quadrado branco' + (a.length ? ` — ${a.join('; ')}` : ''), a.length === 0)
+}
+// Dono 27/12 (fotos): "Esse botão de fechar está bugado! Corrija e trave", "Cancelar tbm" (scripts/trava-fechar-edicao.mjs).
+{
+  const { conferirFecharEdicao } = await import('./trava-fechar-edicao.mjs')
+  const p = conferirFecharEdicao(raiz)
+  trava('Editar: X, Cancelar e Esc fecham a janela' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
 }
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

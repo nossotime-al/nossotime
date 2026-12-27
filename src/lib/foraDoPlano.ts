@@ -4,6 +4,7 @@
  * marcar as etapas. O plano guarda onde está em planos/{pid}/fora/{item} = secretaria; aqui a Central do topo lê de volta.
  */
 import { useEffect, useMemo, useState } from 'react'
+import { casas } from './casas'
 import { escutarItemFora } from './dados'
 import type { Item } from './modelo'
 import type { Plano } from './plano'
@@ -22,4 +23,4 @@ export function useItensFora(planos: Plano[] | null): Item[] {
   return useMemo(() => Object.values(l), [l])
 }
 /** Endereço do projeto no app: o da pasta em uso ou o de outra secretaria. */
-export const rotaItem = (i: Pick<Item, 'id' | 'org'>) => (i.org ? `#fora/${i.org}/${i.id}` : `#item/${i.id}`)
+export const rotaItem = (i: Pick<Item, 'id' | 'org'>) => (i.org && !casas.has(i.id) ? `#fora/${i.org}/${i.id}` : `#item/${i.id}`)

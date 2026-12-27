@@ -48,9 +48,11 @@ function lerRitmo(item, agora) {
 /** Cobrar não conta como novidade (igual à Central). */
 const diasParado = (item, agora) => Math.floor((agora - Math.max((item.plano && item.plano.inicio) || item.criado_em, ...semBuraco(item.registros).filter((r) => r.tipo !== 'cobranca').map((r) => r.em || 0))) / DIA)
 
+const casaDe = (item, u) => { const o = item.participantes && item.participantes[u] && item.participantes[u].org; return typeof o === 'string' && /^[\w-]{1,80}$/.test(o) ? o : '' }
 /** Quem responde pelo projeto: os responsáveis; sem eles, quem recebeu. Nunca quem mandou, e só quem está ativo. */
 function quemResponde(item, membros) {
-  const ativo = (u) => u !== item.criador && membros[u] && membros[u].ativo === true
+  // dono 27/12: responsável de outra secretaria também é perguntado (a pasta dele está em participantes/{uid}/org)
+  const ativo = (u) => u !== item.criador && ((membros[u] && membros[u].ativo === true) || Boolean(casaDe(item, u)))
   const resp = Object.entries(item.responsaveis || {}).filter(([u]) => ativo(u))
   if (resp.length) return Object.fromEntries(resp.map(([u, n]) => [u, String(n)]))
   if (item.responsavel && ativo(item.responsavel)) return { [item.responsavel]: item.responsavel_nome || membros[item.responsavel].nome || '' }
@@ -107,7 +109,7 @@ function planejar({ base, itens, chefeDe, membros, agora, chave, onde = {} }) {
     const quem = Object.keys(p.para)
     if (!quem.length) continue
     mud[`${la.base}/itens/${id}/pergunta`] = p
-    for (const u of quem) { nPerg[u] = (nPerg[u] || 0) + 1; mud[`${la.base}/avisos/${u}/${chave()}`] = avisoPergunta(i, id, p) }
+    for (const u of quem) { nPerg[u] = (nPerg[u] || 0) + 1; const o = casaDe(i, u); mud[`${o ? la.base.replace(/[^/]+$/, o) : la.base}/avisos/${u}/${chave()}`] = avisoPergunta(i, id, p) }
     conta.perguntas++
   }
   for (const { id, i } of [...l].sort((a, b) => (b.r.atraso || 0) - (a.r.atraso || 0))) {

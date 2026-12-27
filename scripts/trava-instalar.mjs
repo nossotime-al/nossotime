@@ -63,3 +63,25 @@ export function conferirInstalacao(raiz, { publico = 'public', html = 'index.htm
   if (csp && !/"worker-src 'self'/.test(csp)) p.push("a proteção do site deixou de permitir o service worker do próprio site (worker-src 'self')")
   return p
 }
+
+/** Ícone do aviso na barra de cima do Android (dono 27/12: "Essa notificação branca aí quadrada no Android é do nosso time, coloca a logo nosso").
+ *  O Android pinta de branco tudo o que não é transparente: o ícone tem de ser a logo em branco sobre fundo transparente. */
+export function conferirAviso(raiz, { publico = 'public' } = {}) {
+  const p = []
+  const ler = (f) => (existsSync(join(raiz, f)) ? readFileSync(join(raiz, f), 'utf8') : '')
+  const arquivos = [...fontesDe(raiz, 'src'), ...fontesDe(raiz, publico)].map((f) => [f, ler(f)]).filter(([, t]) => /showNotification\(/.test(t))
+  for (const [f, t] of arquivos) {
+    const n = (t.match(/showNotification\(/g) || []).length, b = (t.match(/badge: '\.?\/?icones\/aviso-badge\.png'/g) || []).length
+    if (b < n) p.push(`${f}: aviso sem a logo da barra do Android (badge icones/aviso-badge.png)`)
+  }
+  if (arquivos.length) {
+    const f = join(raiz, publico, 'icones/aviso-badge.png')
+    if (!existsSync(f)) p.push('sumiu o ícone do aviso (icones/aviso-badge.png)')
+    else {
+      const b = readFileSync(f)
+      // PNG com transparência (tipo de cor 6), pelo menos 72 px
+      if (b.toString('latin1', 1, 4) !== 'PNG' || b[25] !== 6 || b.readUInt32BE(16) < 72 || b.readUInt32BE(16) !== b.readUInt32BE(20)) p.push('o ícone do aviso tem de ser PNG quadrado com fundo transparente, de 72 px ou mais')
+    }
+  }
+  return p
+}

@@ -32,6 +32,7 @@ await caso('apoio: participante adiciona secretário depois', 'serv2', B + 'i1/p
 await caso('apoio: participante adiciona servidor depois', 'serv2', B + 'i1/participantes/serv3x', { nome: 'X', papel: 'apoio' }, true)
 await caso('prefeito (também na secretaria) marca secretário', 'pref', B + 'j1', I('pref', ['sec']), true)
 await caso('gabinete do prefeito marca secretário', 'gp', B + 'j2', I('gp', ['sec']), true)
-await caso('prefeito marca vice', 'pref', B + 'j3', I('pref', ['vice']), false)
+// dono 27/12 17h14: o Governador e o Prefeito marcam qualquer pessoa, também o Vice
+await caso('prefeito marca vice', 'pref', B + 'j3', { ...I('pref', ['vice']), participantes: { vice: { nome: 'vice', papel: 'destino', org: 'gab' } } }, true)
 console.log(falhas ? `${falhas} FALHA(S)` : 'tudo certo')
 process.exit(falhas ? 1 : 0)

@@ -427,6 +427,8 @@
   "aria:Abertura da unidade": "isento:não é botão principal",
   "aria:Próxima foto": "isento:seta próxima",
   "aria:Fechar a lista": "isento:fechar",
+  "Layout": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar",
   "Mostrar os dados": "isento:não é botão principal",
   "aria:Abertura": "isento:não é botão principal"
  },

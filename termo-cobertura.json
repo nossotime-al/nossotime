@@ -199,6 +199,7 @@
       "conexoes_segredos": "dados",
       "termo_aceites": "dados",
       "termo_permissoes": "dados",
+      "instituicoes/$inst/projetos_fora": "dados",
       "instituicoes/$inst/orgaos/$org/config": "dados",
       "instituicoes/$inst/orgaos/$org/privado": "dados",
       "instituicoes/$inst/orgaos/$org/membros": "dados",
