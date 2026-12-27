@@ -138,7 +138,7 @@ function novaTarefa(dito: string, c: Contexto): Entendido | null {
   const p = lerPedido(dito, c.possiveis, c.agora ?? Date.now()); if (!p) return null
   if (!c.cria) return diz(PELO_FORMULARIO, [], 'formulario')
   const [titulo, descricao] = tituloEPedido(p.titulo)
-  return { j: montado(p.monitora ? 'monitoramento' : 'simples', { titulo, descricao, pessoas: p.pessoas, responsavel: p.pessoas[0] ?? '', prazo: p.prazo, nivel: p.nivel, duvida: p.pessoas.length ? '' : 'Escolha para quem vai.' }) }
+  return { j: montado(p.monitora ? 'monitoramento' : 'simples', { titulo, descricao, pessoas: p.pessoas, responsavel: p.pessoas.length === 1 ? p.pessoas[0] : '', prazo: p.prazo, nivel: p.nivel, duvida: p.pessoas.length ? '' : 'Escolha para quem vai.' }) }
 }
 /** "não, cinco", "melhor dez dias" */
 const OUTRA_CONTA = '(?:nao|na verdade|melhor|alias)[, ]+(?:melhor |sao |mais |bota |coloca )*(\\d{1,2}|uma?|dois|duas|tres|quatro|cinco|seis|sete|oito|dez|quinze)(?: (dias?|semanas?))?[.!]?$'
@@ -402,12 +402,18 @@ export function ajustarFicha(dito: string, campos: Campo[], v: Record<string, st
     if (l.length === 1) return ajustarFicha(l[0].nome, campos, v, agora)
     if (l.length > 1 && l.length < 6) return { v, mudou: '', pergunta: `Qual ${maiuscula(ws[0])}? ${lista(l.map((m) => m.nome + (m.setor_nome ? ` (${m.setor_nome})` : ''))).replace(/ e (?=[^,]*$)/, ' ou ')}?` }
   }
-  if (cp && ps?.achadas.length) {
+  // dono 27/12: "a responsável é a Paula" escolhe quem fecha (e marca a pessoa, se ainda não estava)
+  const cr = campo('responsavel')
+  if (cr && cp && ps?.achadas.length === 1 && /\b(?:responsavel|quem fecha|fecha (?:o|a) (?:comando|tarefa))\b/.test(b)) {
+    const id = ps.achadas[0].m.id, ha = (v[cp.k] ?? '').split(',').filter(Boolean)
+    if (!ha.includes(id)) { novo[cp.k] = [...ha, id].join(); disse.push('as pessoas') }
+    novo.responsavel = id; tr.push(ps.achadas[0].trecho); disse.push('o responsável')
+  } else if (cp && ps?.achadas.length) {
     const novas = ps.achadas.map((p) => p.m.id), ha = (v[cp.k] ?? '').split(',').filter(Boolean), verbo = (p: { trecho: Trecho }) => /^(?:tir|remov|sem$)/.test([...b.slice(0, p.trecho[0]).matchAll(new RegExp(`\\b(?:${MUDAR}|sem)\\b`, 'g'))].at(-1)?.[0] ?? ''), saem = ps.achadas.filter(verbo).map((p) => p.m.id), troca = cp.tipo === 'pessoa' || /^(?:nao|na verdade|errei|para|pra|troc\w*|mud\w*)\b/.test(b)
     const l = saem.length ? [...new Set([...ha, ...novas])].filter((x) => !saem.includes(x)) : troca ? novas : [...new Set([...ha, ...novas])]
     novo[cp.k] = cp.tipo === 'pessoa' ? novas[0] : l.join(); tr.push(...ps.achadas.map((p) => p.trecho)); disse.push('as pessoas')
     if (/^Reunião com /.test(v.titulo ?? '') && !novo.titulo && l.length) novo.titulo = `Reunião com ${lista(l.map((x) => primeiro(cp.pessoas?.find((m) => m.id === x)?.nome ?? '')).filter(Boolean))}`
-    if (campo('responsavel') && !l.includes(v.responsavel)) novo.responsavel = l[0] ?? ''
+    if (campo('responsavel') && !l.includes(v.responsavel)) novo.responsavel = l.length === 1 ? l[0] : ''
   }
   const lo = campo('local') && /\b(?:na|no|em|pelo|pela)\s+((?:sala|gabinete|auditorio|escola|secretaria|prefeitura|palacio|posto|unidade|hospital|meet|zoom|teams)\b(?:\s+(?!(?:com|para|pra|as|amanha|hoje|dia|e)\b)[a-z0-9]+){0,3})/.exec(b.replace(/./g, (x, k) => (tr.some(([a, z]) => k >= a && k < z) ? '\u0001' : x)))
   if (lo) { novo.local = maiuscula(t.slice(lo.index + lo[0].length - lo[1].length, lo.index + lo[0].length)); tr.push([lo.index, lo.index + lo[0].length]); disse.push('o local') }
@@ -821,7 +827,7 @@ function criarComando(t: string, b: string, c: Contexto, agora: number, texto0: 
   const y = formato !== 'simples' ? maiuscula(x.replace(/^(?:os|as|o|a)\s+/i, '')) : pessoas.length && /^(?:o|a|os|as|um|uma)\s/i.test(x) ? `Enviar ${x.charAt(0).toLowerCase()}${x.slice(1)}` : x
   // "fazer uma obra na praça central": o lugar vai no campo dele e no nome
   const lugar = formato === 'obra' && /^(?:na|no|em)\s+/i.exec(y), [titulo, descricao] = tituloEPedido(lugar ? `Obra ${y.charAt(0).toLowerCase()}${y.slice(1)}` : y)
-  return { j: montado(formato, { titulo, descricao, pessoas, responsavel: pessoas[0] ?? '', prazo: d.confuso ? 0 : d.quando, nivel, local: lugar ? maiuscula(y.slice(lugar[0].length)) : '', duvida: pessoas.length ? '' : naoAchei || estranho ? `Não achei ${estranho || 'essa pessoa'} na sua lista. Escolha para quem vai.` : 'Escolha para quem vai.' }) }
+  return { j: montado(formato, { titulo, descricao, pessoas, responsavel: pessoas.length === 1 ? pessoas[0] : '', prazo: d.confuso ? 0 : d.quando, nivel, local: lugar ? maiuscula(y.slice(lugar[0].length)) : '', duvida: pessoas.length ? '' : naoAchei || estranho ? `Não achei ${estranho || 'essa pessoa'} na sua lista. Escolha para quem vai.` : 'Escolha para quem vai.' }) }
 }
 
 /* ------------------------------------------------------------------ Consultar */

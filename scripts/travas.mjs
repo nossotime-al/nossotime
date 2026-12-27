@@ -3312,5 +3312,26 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
 // 27/12: uma trava passou a precisar do React e barrou a publicação das regras e das funções, porque só o site instalava as bibliotecas
 trava('Publicação: todo robô que roda as travas instala as bibliotecas do app antes', (await import('node:fs')).readdirSync(raiz + '.github/workflows').every((f) => ler('.github/workflows/' + f).split(/\n  [\w-]+:\n/).every((job) => { const t = job.search(/node scripts\/travas\.mjs/); return t < 0 || job.slice(0, t).includes('npm ci') })))
 
+// dono 27/12: "No comando, se for marcado mais de uma pessoa, tem que ter o responsável dele, o responsável é quem vai fechar o comando,
+// os outros usuários marcados vão ver quem é o responsável, até pra cobrar dele o fechamento" ("Em ambas as possibilidades": tela de comando e Timi)
+{
+  const ni = ler('src/telas/NovoItem.tsx'), at = ler('src/lib/acoesTimi.ts'), tm = ler('src/telas/fone/Timi.tsx'), rg = ler('src/lib/agente/regras.ts'), it = ler('src/telas/ItemTela.tsx'), cv = ler('src/telas/ComandoVoz.tsx')
+  // a) tela de comando: o campo do responsável aparece também no comando simples com 2+ marcados, e o envio exige a escolha
+  trava('Responsável: Novo Comando pede o responsável sempre que há mais de uma pessoa (comando simples também)', /\{!outraSec && escolhidos\.length > 1 && \(\s*<label className="campo nv-resp"/.test(ni) && /if \(!respDoComando\) throw/.test(ni) && /respDoComando = escolhidos\.length === 1 \? escolhidos\[0\]\.id : escolhidos\.some\(\(m\) => m\.id === respCmd\) \? respCmd : ''/.test(ni) && /if \(!respFinal\) throw/.test(cv))
+  // b) Timi: várias pessoas, ninguém vira responsável sozinho; a ficha não envia sem a escolha
+  const f = tentar(() => new Function(stripTypeScriptTypes(trecho('src/lib/acoesTimi.ts', 'export function respDaFicha', "\n}\n") + trecho('src/lib/acoesTimi.ts', 'export const faltaResponsavel', "\n}\n")).replaceAll('export ', '') + '\nreturn { respDaFicha, faltaResponsavel }')())
+  const ficha = { campos: [{ k: 'pessoas' }, { k: 'responsavel', dasMarcadas: true }] }
+  trava('Responsável: no Timi, com mais de uma pessoa, o responsável é escolhido (não cai no primeiro) e sem ele não envia', Boolean(f)
+    && f.respDaFicha(['a'], '') === 'a' && f.respDaFicha(['a', 'b'], 'b') === 'b' && tentar(() => (f.respDaFicha(['a', 'b'], ''), true)) === false
+    && f.faltaResponsavel(ficha, { pessoas: 'a,b', responsavel: '' }) && !f.faltaResponsavel(ficha, { pessoas: 'a,b', responsavel: 'b' }) && !f.faltaResponsavel(ficha, { pessoas: 'a', responsavel: '' }) && f.faltaResponsavel(ficha, { pessoas: 'a,b', responsavel: 'c' })
+    && /resp = j\.pessoas\.length === 1 \? j\.pessoas\[0\] : j\.pessoas\.includes\(j\.responsavel\) \? j\.responsavel : ''/.test(at) && /responsavel: respDaFicha\(l, v\.responsavel\)/.test(at) && /if \(faltaResponsavel\(f, v\)\) return/.test(at)
+    && /faltaResponsavel\(ficha, v\) && <p className="tm-falta">/.test(tm) && /responsavel: p\.pessoas\.length === 1 \? p\.pessoas\[0\] : ''/.test(rg) && /pessoas, responsavel: pessoas\.length === 1 \? pessoas\[0\] : '',/.test(rg) && /novo\.responsavel = l\.length === 1 \? l\[0\] : ''/.test(rg) && /novo\.responsavel = id; tr\.push/.test(rg))
+  // c) só o responsável (e quem mandou) fecha; os outros veem quem é e, no atraso, cobram só dele
+  trava('Responsável: os outros marcados veem quem fecha e, no atraso, cobram só o responsável', /const principal = pode && !soChefe && \(comResp \? souCriador \|\| ehResponsavel\(i, eu\.id\) \|\| veTudo/.test(it)
+    && /const colegaCobra = aberto && souPart && !soAcompanha\(i, eu\.id\) && !souCriador && [^\n]*temResponsavel\(i\) && !ehResponsavel\(i, eu\.id\) && atrasado\(i\)/.test(it) && /\|\| colegaCobra\)/.test(it)
+    && /' · quem fecha' : ''/.test(it) && /'responde e fecha'/.test(ler('src/telas/CenaDoItem.tsx'))
+    && /for \(const \[id, nome\] of cobradosPor\(item, eu\.id, quemFaz\(item\)\)\) para\[id\] = nome/.test(ler('src/lib/dados.ts')) && /const colega = comResp && Boolean\(item\.participantes\?\.\[uid\]\) && item\.criador !== uid && !resp\.some/.test(ler('src/lib/dados.ts')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
