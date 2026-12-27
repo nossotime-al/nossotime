@@ -12,7 +12,7 @@ const comoInstalado = () => {
   try { Object.defineProperty(navigator, 'standalone', { get: () => true, configurable: true }) } catch { /* */ }
   const orig = window.matchMedia.bind(window)
   window.matchMedia = (q) => {
-    if (/display-mode:\s*standalone/.test(q)) { const m = orig('(min-width: 0px)'); return Object.assign(Object.create(Object.getPrototypeOf(m)), { matches: true, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false } }) }
+    if (/display-mode:\s*standalone/.test(q)) return { matches: true, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false } }
     return orig(q)
   }
 }
