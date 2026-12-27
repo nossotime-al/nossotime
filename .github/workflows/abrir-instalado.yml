@@ -1,0 +1,31 @@
+# Dono 27/12: o app instalado abria com a tela branca. Este robô abre os três apps como o app instalado abre
+# (iPhone com o motor do Safari, Android e computador; primeira vez, de novo e depois de fechar). Falha se ficar branco.
+name: App instalado abre
+on:
+  push:
+    branches: [claude/app-instalado-branco]
+    paths: [robo/abrir-instalado.mjs, .github/workflows/abrir-instalado.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  abrir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: robo }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Preparar os navegadores
+        run: |
+          npm i --no-save --no-audit --no-fund --prefix robo playwright@1.63.0
+          npx --prefix robo playwright install --with-deps chromium webkit
+      - name: Abrir os apps como instalados
+        env:
+          INSTALADO_URLS: https://nossotime.site/ https://timeemcampo.site/ https://timeadm.site/
+          INSTALADO_FOTOS: fotos
+        run: mkdir -p fotos && node robo/abrir-instalado.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: fotos-app-instalado, path: fotos, if-no-files-found: ignore }
