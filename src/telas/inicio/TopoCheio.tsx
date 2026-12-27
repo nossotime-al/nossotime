@@ -9,9 +9,10 @@ import './topo-cheio.css'
 
 /**
  * O alto das telas nos estilos novos, no lugar da barra do lado e da barra de cima (dono 24/12 10h47: "os novos layouts todos se abrem em
- * tela cheia... se resolve tudo em tela cheia"). É a mesma linha das páginas 1 a 3; o que ficava nas barras está no botão de menu.
+ * tela cheia... se resolve tudo em tela cheia"). É a mesma linha das páginas 1 a 3; sem a linha das outras telas
+ * (dono 27/12 11h03, sobre Reuniões: "Aqui também"): quem leva a elas são os cartões do painel e o Timi.
  */
-export function TopoCheio({ rota, hash, telas, sino, menu, ir, layout }: { rota: string; hash: string; /** vazio esconde a linha das telas */ telas: [string, string, number][]; sino: ReactNode; menu: () => void; ir: (h: string) => void; layout: LayoutPaginas }) {
+export function TopoCheio({ hash, sino, menu, ir, layout }: { hash: string; sino: ReactNode; menu: () => void; ir: (h: string) => void; layout: LayoutPaginas }) {
   // Voltar anda pelas telas por onde a pessoa passou; sem nenhuma antes, vai para o painel
   const passos = useRef<string[]>([])
   useEffect(() => { const p = passos.current; if (p.at(-2) === hash) p.pop(); else if (p.at(-1) !== hash) p.push(hash) }, [hash])
@@ -19,10 +20,6 @@ export function TopoCheio({ rota, hash, telas, sino, menu, ir, layout }: { rota:
   return (
     <header className="tc">
       <button type="button" className="ini-bt tc-voltar" onClick={voltar}><Icone n="voltar" t={19} /><span>Voltar</span></button>
-      {telas.length > 0 && <nav className="tc-telas" aria-label="Telas">
-        <a href="#painel">Painel</a>
-        {telas.map(([r, nome, novos]) => <a key={r} href={'#' + r} className={rota === r ? 'on' : ''} aria-current={rota === r ? 'page' : undefined}>{nome}{novos > 0 && <i>{novos}</i>}</a>)}
-      </nav>}
       <div className="tc-botoes">
         <BotaoTimi classe="ini-bt tc-criar" />
         <BotaoVideo />

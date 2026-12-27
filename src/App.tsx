@@ -19,7 +19,7 @@ import { get, onValue, ref } from 'firebase/database'
 import { auth, db, INST, lerVisita, no, noInst, ORG, sairDaVisita, usarOrgao } from './lib/firebase'
 import { FaixaVisita } from './telas/Visita'
 import { escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
-import { escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
+import { type Conversa, escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
 import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
@@ -202,10 +202,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [menuAberto, setMenuAberto] = useState(false)
   const [suporteAberto, setSuporteAberto] = useState(false)
   const [bloqueioAberto, setBloqueioAberto] = useState(false)
-  const [chatsNovos, setChatsNovos] = useState(0)
+  const [chatsSemLer, setChatsSemLer] = useState<Conversa[]>([]), chatsNovos = chatsSemLer.length
   const estilo = useEstilo()
   useEffect(() => { void registrarMeuEmail(eu.id, auth.currentUser?.email) }, [eu.id])
-  useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
+  useEffect(() => escutarConversas(eu.id, (c) => setChatsSemLer(c.filter((x) => !x.lida))), [eu.id])
   // dono 13/12: chamadas de voz e vídeo (suporte e chat) tocam em qualquer tela do app
   useEffect(() => ligarChamadas(eu), [eu.id])
   // Prefeito e Vice veem tudo do Gabinete do Prefeito; o Secretário, tudo da secretaria dele
@@ -445,8 +445,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <i><Icone n={icone} /></i>{nome}{extra > 0 && <b className="contador">{extra}</b>}
     </a>
   )
-  // dono 27/12 10h58 e 11h00: no Novo Comando e nas Configurações da tela grande fica só a própria tela; Painel, Demandas, Secretarias, Reuniões e Chat saem dali
-  const soEstaTela = ['novo', 'ajustes'].includes(rota) && !noCelularAgora
+  // dono 27/12 10h58 a 11h03: na tela grande, fora do painel fica só a própria tela; Painel, Demandas, Secretarias, Reuniões e Chat saem dali (nos layouts em tela cheia não há essa linha em lugar nenhum)
+  const soEstaTela = !['painel', 'painel2'].includes(rota) && !noCelularAgora
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
   // dono 15/12: proteção contra prints em todas as telas (menos o dono)
   const protecao = <ProtecaoTela dono={Boolean(eu.dono)} nome={eu.nome} orgao={ORG} />
@@ -478,8 +478,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {dadoNaTelaToda && !inicioNaTelaToda && (centralNaTelaToda
         ? <button className="btn dado-saida" onClick={() => ir(veioDe.current.startsWith('#painel/central') ? '#painel' : veioDe.current)}><Icone n="voltar" t={18} />Voltar</button>
         : <button className="btn dado-saida" onClick={sairDoDado}><Icone n="fechar" t={18} />Sair</button>)}
-      {emCena && !dadoNaTelaToda && <TopoCheio rota={rota} hash={hash} ir={ir} layout={layoutPaginas} sino={<SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />} menu={() => setMenuAberto(true)}
-        telas={soEstaTela ? [] : [['caixa', 'Demandas', cartoesNovos], ...(modoPrefeitura || minhaSec ? [['prefeitura', modoPrefeitura ? 'Secretarias' : un.nome, 0] as [string, string, number]] : []), ['reunioes', 'Reuniões', reunioesPend], ['chat', 'Chat', chatsNovos]]} />}
+      {emCena && !dadoNaTelaToda && <TopoCheio hash={hash} ir={ir} layout={layoutPaginas} sino={<SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />} menu={() => setMenuAberto(true)} />}
       {!dadoNaTelaToda && !emCena && <header className="topo">
         {noCelularAgora ? <a href="#painel" className="marca-topo marca-fone" title="Início" aria-label="Nosso Time, voltar ao início"><Marca /><small>{logo && <img src={logo} alt="" onError={() => setLogo('')} />}<span>{nomeOrg}</span>{!cidadeNaOrg && marca && <span className="so-deitado">· {marca}</span>}</small></a> : <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
@@ -535,7 +534,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           </div>
         )})()}
       {/* dono 27/12: o Timi puxa a conversa em qualquer tela e, na tela grande, fica no lugar do Criar */}
-      <Assessor eu={eu} itens={itens} reunioes={reunioes} rota={rota} arg={arg} ir={ir} celular={noCelularAgora} calado={espelho} conversa={(fechar) => <NovoItem doLado={fechar} gestao={gestaoTimi} avisos={notificacoes} itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />} />
+      <Assessor eu={eu} itens={itens} reunioes={reunioes} rota={rota} arg={arg} ir={ir} celular={noCelularAgora} calado={espelho} mensagens={chatsSemLer} conversa={(fechar) => <NovoItem doLado={fechar} chat={chatsNovos} gestao={gestaoTimi} avisos={notificacoes} itens={itens} reunioes={reunioes} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />} />
       <AvisoVersao />
       {(!dadoNaTelaToda || inicioNaTelaToda) && <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />}
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
