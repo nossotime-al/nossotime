@@ -2077,13 +2077,13 @@
    "Pedir mais prazo | Responder ao ofício do Ministério Público | prazo=2026-12-26T14:00; texto=A impressora quebrou"
   ],
   "manda um comando pro Carlos limpar a rua": [
-   "Para criar, use o formulário. Ele está a"
+   "Tarefa | Nova tarefa | titulo=Limpar a rua; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal"
   ],
   "cria um comando": [
-   "Para criar, use o formulário. Ele está a"
+   "Para quem é o comando, o que precisa ser"
   ],
   "me lembra de levar os papéis amanhã 8h": [
-   "Para criar, use o formulário. Ele está a"
+   "Lembrete | Novo lembrete | titulo=Levar os papéis, às 08:00; dia=2026-12-27; nivel=normal"
   ],
   "não vou na reunião de orçamento, estou de licença": [
    "Recusar reunião | Orçamento 2027 | texto=Estou de licença"
@@ -2095,7 +2095,7 @@
    "Comentário | Revisar a frota | texto=Estou com problema"
   ],
   "marca uma reunião com o Paulo amanhã 10h": [
-   "Para marcar, toque em + Nova reunião."
+   "Reunião | Nova reunião | titulo=Reunião com Paulo; prazo=2026-12-27T10:00; modo=presencial"
   ],
   "quem criou você?": [
    "Sou o Timi, o assistente do Nosso Time. "
@@ -2111,6 +2111,21 @@
   ],
   "muda a letra para grande": [
    "Isso eu ainda não faço. Eu cuido dos seu"
+  ],
+  "manda uma tarefa pra Ana conferir o estoque até sexta": [
+   "Tarefa | Nova tarefa | titulo=Conferir o estoque; pessoas=ana; responsavel=ana; prazo=2027-01-01T18:00; nivel=normal"
+  ],
+  "qual a população de Maceió?": [
+   "Os dados públicos são dos chefes e gabin"
+  ],
+  "cobra o Carlos": [
+   "Não dá para fazer isso agora. [mutirao]"
+  ],
+  "o que você sabe fazer?": [
+   "Me peça como você falaria com um colega:"
+  ],
+  "quem é você?": [
+   "Me peça como você falaria com um colega:"
   ]
  }
 }

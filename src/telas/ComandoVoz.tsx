@@ -142,7 +142,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   /** celular em Órbita: o formulário de sempre fica a um toque, na mesma tela */ escrever?: () => void
   ferias?: Record<string, Ferias>; nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
   reuniao: (r: PreReuniao) => void; lembrete: (l: PreLembrete) => void
-  /** celular (dono 26/12): o Timi no lugar do Criar. Servidor(a) pergunta; criar com ele é só dos gabinetes e chefes */
+  /** celular (dono 26/12): o Timi no lugar do Criar. Dono 27/12 21h33: todo perfil cria com ele, o Servidor(a) também */
   timi?: BaseTimi & { /** avisos da pessoa: os não lidos ele conta na conversa */ avisos: Notificacao[]; ir: (h: string) => void; cria: boolean; /** chefes e gabinetes: responde sobre dados públicos, metas e pente-fino (dono 27/12) */ gestao?: GestaoTimi; /** tela grande: mensagens do Chat sem ler */ chat?: number; criar: (e: EnvioComando) => Promise<string> }
 }) {
   const { ocupado, executar, Mensagens, setErro } = useAcao()

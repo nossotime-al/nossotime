@@ -9,7 +9,8 @@ import { DADOS, responde } from './testar-gestao-timi.mjs'
 import { NA_HORA } from './timi-500.mjs'
 
 const { MEMORIA, chave, lembrar } = memoria
-const servidor = { ...chefe, cria: false, podeObra: false, vida: { ...chefe.vida, eu: { ...chefe.vida.eu, tipo: 'setor' }, membros: chefe.vida.membros.map((m) => (m.id === 'eu' ? { ...m, tipo: 'setor' } : m)) } }
+// dono 27/12 21h33: o Servidor(a) usa tudo o que o Timi faz (cria também), como o app monta
+const servidor = { ...chefe, cria: true, podeObra: false, nomeTipo: 'Tarefa', vida: { ...chefe.vida, eu: { ...chefe.vida.eu, tipo: 'setor' }, membros: chefe.vida.membros.map((m) => (m.id === 'eu' ? { ...m, tipo: 'setor' } : m)) } }
 // os nomes de verdade das páginas de dados, e não os do exemplo
 const nomes = new Map([...readFileSync(new URL('../src/telas/DadosTela.tsx', import.meta.url), 'utf8').matchAll(/\{ id: '([^']+)', nome: '([^']+)'[^\n]*?assunto: '([^']+)' \}/g)].map((m) => [m[1], { id: m[1], nome: m[2], assunto: m[3] }]))
 // a alfabetização vem do INEP e não está no exemplo
@@ -17,9 +18,10 @@ const alfa = { em: 1, fonte: 'INEP', plural: '', coletado_em: Date.UTC(2026, 11,
 const dados = { ...DADOS, fontes: [...nomes.values()], leituras: { ...DADOS.leituras, aprendizagem: alfa } }
 
 /** O caminho de src/telas/ComandoVoz.tsx (conversar), com dados de exemplo. */
+const ehChefe = (c) => c.vida.eu.tipo !== 'setor'
 export function perguntar(t, c = chefe) {
   const e = entender(t, c)
-  if (c.cria && !e?.calma && !e?.sei && !(e && (e.j.formato !== 'resposta' || e.pendente) && !(e.j.formato === 'resposta' && /\?\s*$/.test(t)))) { const g = responde(t, dados); if (g) return { de: g.assunto, texto: g.texto ?? '', abrir: g.abrir ?? '' } }
+  if (ehChefe(c) && !e?.calma && !e?.sei && !(e && (e.j.formato !== 'resposta' || e.pendente) && !(e.j.formato === 'resposta' && /\?\s*$/.test(t)))) { const g = responde(t, dados); if (g) return { de: g.assunto, texto: g.texto ?? '', abrir: g.abrir ?? '' } }
   const r = e ?? entender(t, { ...c, sozinho: true }) ?? sobreQuem(t, c)
   if (!r) return { de: 'não sabe', texto: naoEntendi(c, false, 0, t).j.resposta, abrir: '' }
   return { de: r.j.formato !== 'resposta' ? 'virou pedido' : r.sei ? 'memória' : 'app', texto: r.j.resposta ?? '', abrir: r.j.abrir ?? '' }
@@ -33,15 +35,15 @@ export function testarMemoria(ver = false) {
   for (const [tema, fatos] of Object.entries(MEMORIA)) for (const [q, resposta, mais = {}] of fatos) {
     unica(q)
     for (const texto of [resposta, mais.equipe].filter(Boolean)) if (texto.length > 190 || /—|\bIA\b|Gemini|Meta AI|undefined/.test(texto)) falhas.push(`"${q}" → resposta longa ou com palavra proibida`)
-    if (mais.ja) { for (const c of [chefe, servidor]) for (const dito of [q, ...(mais.ou ?? [])]) { const r = perguntar(dito, c); if (['não sabe', 'virou pedido'].includes(r.de) || NAO_SEI.test(r.texto) || lembrar(dito, c.cria)) falhas.push(`"${dito}" (${c.cria ? 'chefe' : 'servidor'}) → ${r.de}: ${r.texto}`) } }
+    if (mais.ja) { for (const c of [chefe, servidor]) for (const dito of [q, ...(mais.ou ?? [])]) { const r = perguntar(dito, c); if (['não sabe', 'virou pedido'].includes(r.de) || NAO_SEI.test(r.texto) || lembrar(dito, ehChefe(c))) falhas.push(`"${dito}" (${ehChefe(c) ? 'chefe' : 'servidor'}) → ${r.de}: ${r.texto}`) } }
     else for (const [c, certa] of [[chefe, resposta], [servidor, mais.equipe ?? resposta]]) for (const dito of [q, ...(mais.ou ?? []), q.replace(/[?,]/g, '').toLowerCase(), `Oi Timi, ${q}`]) {
-      const r = perguntar(dito, c); if (r.texto !== certa) falhas.push(`"${dito}" (${c.cria ? 'chefe' : 'servidor'}) → ${r.de}: ${r.texto}`)
+      const r = perguntar(dito, c); if (r.texto !== certa) falhas.push(`"${dito}" (${ehChefe(c) ? 'chefe' : 'servidor'}) → ${r.de}: ${r.texto}`)
     }
     lista.push({ tema, pergunta: q, resposta, equipe: mais.equipe ?? '', tipo: 'decorada' })
   }
   for (const [tema, [quem, de, l]] of Object.entries(NA_HORA)) for (const q of l) {
     unica(q); if (lembrar(q, true)) falhas.push(`"${q}" muda todo dia e não pode vir da memória`)
-    for (const c of quem === 'todos' ? [chefe, servidor] : [chefe]) { const r = perguntar(q, c); if (ver) console.log(`\n> ${q}${c.cria ? '' : ' (servidor)'}\n[${r.de}${r.abrir ? ' → ' + r.abrir : ''}] ${r.texto}`); if (['não sabe', 'virou pedido', 'memória'].includes(r.de) || NAO_SEI.test(r.texto)) falhas.push(`"${q}" (${c.cria ? 'chefe' : 'servidor'}) → ${r.de}: ${r.texto}`) }
+    for (const c of quem === 'todos' ? [chefe, servidor] : [chefe]) { const r = perguntar(q, c); if (ver) console.log(`\n> ${q}${ehChefe(c) ? '' : ' (servidor)'}\n[${r.de}${r.abrir ? ' → ' + r.abrir : ''}] ${r.texto}`); if (['não sabe', 'virou pedido', 'memória'].includes(r.de) || NAO_SEI.test(r.texto)) falhas.push(`"${q}" (${ehChefe(c) ? 'chefe' : 'servidor'}) → ${r.de}: ${r.texto}`) }
     lista.push({ tema, pergunta: q, resposta: '', equipe: '', quem, de, tipo: 'na hora' })
   }
   // um dia de trabalho (dono 27/12 12h39): a resposta tem que ser a da pergunta, e não uma parecida

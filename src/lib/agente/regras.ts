@@ -1,7 +1,7 @@
 import type { Campo } from '../acoesTimi'
 import type { AcaoTimi, ComandoMontado, RespostaTimi } from '../dados'
 import { seloFerias } from '../ferias'
-import { atrasado, dia, doCampo, ehGabinetePrefeito, type Tipo, falta, fechado, nomesResponsaveis, paraCampo, quando, type Item, type Reuniao } from '../modelo'
+import { atrasado, dia, doCampo, ehGabinetePrefeito, ehNucleo, type Tipo, falta, fechado, nomesResponsaveis, paraCampo, quando, type Item, type Reuniao } from '../modelo'
 import { minhasReunioes, papelNo, quemMandouNome, type VidaTimi } from '../timi'
 import { ehPergunta, MES_DITO, mesDito, metasComigo, quemConvidou, quemMandouDito, perguntaDaAgenda, perguntaDoQueMandaram, type PeriodoDaAgenda } from './agenda'
 import { CALMAS, QUEIXAS, SOCORRO, SOLTAS, calmo, contraGente, ehQueixa, pedeSocorro, xingaColega, falaDele, semOfensa, semSentido, temOfensa } from './calma'
@@ -21,7 +21,7 @@ import { arruma, base, diaDe, lerData, lerPessoas, lerUrgencia, maiuscula, palav
  */
 export type Pendente = { /** uma palavra solta: se a fala seguinte já é um pedido inteiro, vale ela */ solta?: boolean; /** o que o Timi perguntou, para perguntar de novo sem perder o pedido */ pergunta?: string; /** "é uma reunião, um comando ou um lembrete?" */ tipo?: boolean; /** já perguntou de novo uma vez */ denovo?: boolean; /** o pedido até aqui: a resposta da pessoa completa este texto */ texto: string; /** faltou quem participa: "Ana e Carlos" vira "com Ana e Carlos" */ gente?: boolean; /** "qual deles?" */ acao?: AcaoTimi; candidatos?: string[]; /** "qual Ana?": onde está o nome no texto */ troca?: { de: number; ate: number; opcoes: Gente[] } }
 export type Contexto = {
-  vida: VidaTimi; possiveis: Gente[]; /** gabinete ou chefe: cria pela conversa */ cria: boolean; podeObra: boolean; nomeTipo: string; cores: { id: string; titulo: string }[]
+  vida: VidaTimi; possiveis: Gente[]; /** cria pela conversa (dono 27/12 21h33: todo perfil, o Servidor(a) também) */ cria: boolean; podeObra: boolean; nomeTipo: string; cores: { id: string; titulo: string }[]
   /** a mesma regra dos botões: esta pessoa pode fazer isto neste cartão? */ pode: (acao: string, i: Item) => boolean
   /** cartões de que se falou por último ("cobra esse") */ ultimos: string[]; pendente?: Pendente; /** a última pergunta que ficou no ar, mesmo se depois se falou de outra coisa */ anterior?: Pendente; /** o que cabe nos avisos que ele acabou de contar: "aceito" responde o convite que está logo acima */ aviso?: AcaoTimi[]; /** a frase é resposta a uma pergunta do Timi: o que não for data nem lugar é nome */ respondendo?: boolean; /** há um formulário esperando o toque */ comFicha?: boolean; /** a ação do formulário aberto */ daFicha?: AcaoTimi; agora?: number; /** o que o Timi disse por último, para não repetir */ ultimaFala?: string
   /** a IA da Meta está desligada: em vez de passar adiante, abre o formulário com o que entendeu e pede o que falta */ sozinho?: boolean
@@ -54,9 +54,11 @@ function comCalma(l: string[], c: Contexto): Entendido {
   const p = c.pendente?.solta ? undefined : c.pendente, x = calmo(l, c.ultimaFala)
   return { ...diz(p?.pergunta ? `${x.split(/(?<=\.) /)[0]} ${p.pergunta}` : x, p?.candidatos ?? [], '', p), calma: true }
 }
+/** Gabinete ou chefe: o que é só deles no app (cobrar, dados públicos, obra, metas). Criar pela conversa não é mais só deles (dono 27/12 21h33). */
+const chefia = (c: Pick<Contexto, 'vida'>) => ehNucleo(c.vida.eu.tipo)
 /** A resposta que ele sabe de cor. A pergunta que estava no ar continua valendo. */
 function decorada(dito: string, c: Contexto, ninguem = false): Entendido | null {
-  const x = lembrar(dito, c.cria, ninguem)
+  const x = lembrar(dito, chefia(c), ninguem)
   return x && { ...diz(x.resposta, [], x.abrir, c.pendente?.solta ? undefined : c.pendente), sei: true }
 }
 /**
@@ -222,7 +224,7 @@ function perguntasSoltas(t: string, b: string, c: Contexto): Entendido | null {
   }
   // "como está a segurança em Alagoas?": não há cartão disso
   const cq = /^(?:como (?:e que )?(?:esta|estao|ta|tao|anda|andam|vai|vao)|qual (?:e )?(?:o |a )?(?:indice|numero|taxa|percentual|situacao|media)(?: d[aeo]s?)?|quantos? (?:casos?|obitos?|mortes?|alunos?|leitos?))\s+(?:o |a |os |as )?/.exec(b)
-  if (cq && c.sozinho && palavras(b.slice(cq[0].length)).length && !sobreQuem(t, c)) return diz(`Não achei nenhum comando sobre "${arruma(t.slice(/^quant/.test(b) ? 0 : cq[0].length).replace(/[\s?!.]+$/, ''))}".${c.cria ? ' Se é um número da cidade ou do Estado, ele fica em Dados públicos, no menu do alto.' : ''}`)
+  if (cq && c.sozinho && palavras(b.slice(cq[0].length)).length && !sobreQuem(t, c)) return diz(`Não achei nenhum comando sobre "${arruma(t.slice(/^quant/.test(b) ? 0 : cq[0].length).replace(/[\s?!.]+$/, ''))}".${chefia(c) ? ' Se é um número da cidade ou do Estado, ele fica em Dados públicos, no menu do alto.' : ''}`)
   if (/^(?:repete|repita|repetir|nao entendi|como assim|o que|que|hein|e agora|e ai|explica melhor)[\s?!.]*$/.test(b)) return diz(c.anterior?.pergunta ?? `Me diga para quem é, o que fazer e até quando. ${c.cria ? 'Por exemplo: "Ana, levantar o estoque até sexta".' : 'Por exemplo: "O que eu tenho para hoje?"'}`)
   if (/^quem (?:te )?(?:criou|fez|inventou|programou)(?: (?:voce|vc|o timi))?[\s?!.]*$|^qual (?:e )?(?:o )?seu nome/.test(b)) return diz('Sou o Timi, o assistente do Nosso Time. Eu preparo e você confere.')
   if (/\b(?:burro|idiota|inutil|pessimo|horrivel|nao presta|nao entende|nao serve|nao funciona|ta errado|esta errado|nao foi isso|nao era isso|nao e isso|errou)\b/.test(b) && palavras(b).length <= 6) return diz('Desculpe. Me diga com outras palavras que eu tento de novo, ou preencha pelo formulário.', [], 'formulario')
@@ -291,10 +293,10 @@ export function sobreQuem(dito: string, c: Contexto): Entendido | null {
   if (l.length && l.length <= 3) return diz(l.length === 1 ? `Não entendi tudo. É sobre "${l[0].titulo}"?\n${umCartao(l[0], 'como', v.eu.id, agora)}\nPosso cobrar, mudar o prazo, comentar ou concluir. É só dizer.` : 'Não entendi tudo. É sobre qual destes, e o que eu faço?', l.map((i) => i.id))
   const q = p.achadas.length === 1 ? p.achadas[0].m : null; if (!q) return null
   const dela = v.itens.filter((i) => !fechado(i) && estaCom(i, q.id)).sort(porPrazo)
-  return diz(`Não entendi tudo. É sobre ${primeiro(q.nome)}? ${c.cria ? 'Posso mandar uma mensagem, criar um comando, marcar uma reunião ou cobrar.' : 'Posso mandar uma mensagem.'} É só dizer.`, dela.slice(0, 5).map((i) => i.id))
+  return diz(`Não entendi tudo. É sobre ${primeiro(q.nome)}? ${chefia(c) ? 'Posso mandar uma mensagem, criar um comando, marcar uma reunião ou cobrar.' : c.cria ? `Posso mandar uma mensagem, criar ${c.nomeTipo === 'Tarefa' ? 'uma tarefa' : 'um comando'} ou marcar uma reunião.` : 'Posso mandar uma mensagem.'} É só dizer.`, dela.slice(0, 5).map((i) => i.id))
 }
 /** Ninguém entendeu e a IA da Meta está desligada: diz isso e mostra como pedir. */
-export function naoEntendi(c: Pick<Contexto, 'cria' | 'pendente'>, comArquivo = false, vezes = 0, dito = ''): Entendido {
+export function naoEntendi(c: Pick<Contexto, 'cria' | 'pendente' | 'vida'>, comArquivo = false, vezes = 0, dito = ''): Entendido {
   if (comArquivo) return diz('Não leio foto nem documento. Me diga para quem é, o que fazer e até quando: o arquivo vai junto.')
   // pergunta não vira comando: diz o que sabe responder (dono 27/12 12h15)
   if (ehPergunta(dito)) return vezes > 1 ? diz('Não consegui entender essa pergunta. Nas Demandas você acha tudo pelo nome.', [], 'demandas') : diz(vezes ? 'Ainda não entendi. Pergunte pelo nome da pessoa ou do assunto, por exemplo:\n"O que está com o Carlos?"\n"Como está o mutirão?"' : 'Não entendi. Sei responder perguntas assim:\n"Qual a minha agenda amanhã?"\n"Quem me mandou comando?"\n"O que está atrasado?"')
@@ -302,7 +304,7 @@ export function naoEntendi(c: Pick<Contexto, 'cria' | 'pendente'>, comArquivo = 
   if (vezes && !c.cria) return diz('Ainda não entendi. Diga o nome do cartão e o que quer fazer com ele, ou abra as Demandas.', [], 'demandas')
   if (vezes > 1 || c.pendente) return diz('Não consegui entender. Pelo formulário você preenche do seu jeito.', [], 'formulario')
   if (vezes) return diz('Ainda não entendi. É uma reunião, um comando, uma obra ou um lembrete?', [], '', { texto: dito, tipo: true, pergunta: 'É uma reunião, um comando, uma obra ou um lembrete?' })
-  return diz(c.cria ? 'Não entendi. Me diga de outro jeito, por exemplo:\n"Ana, levantar o estoque até sexta"\n"Cobra o Carlos do mutirão"\n"O que está atrasado?"' : 'Não entendi. Me diga de outro jeito, por exemplo:\n"O que eu tenho para hoje?"\n"Conclui o relatório"\n"Como peço mais prazo?"')
+  return diz(chefia(c) ? 'Não entendi. Me diga de outro jeito, por exemplo:\n"Ana, levantar o estoque até sexta"\n"Cobra o Carlos do mutirão"\n"O que está atrasado?"' : c.cria ? 'Não entendi. Me diga de outro jeito, por exemplo:\n"Ana, levantar o estoque até sexta"\n"O que eu tenho para hoje?"\n"Como peço mais prazo?"' : 'Não entendi. Me diga de outro jeito, por exemplo:\n"O que eu tenho para hoje?"\n"Conclui o relatório"\n"Como peço mais prazo?"')
 }
 
 function cumprimento(b: string, c: Contexto): Entendido {
@@ -312,8 +314,9 @@ function cumprimento(b: string, c: Contexto): Entendido {
 }
 /** Perguntou o que o Timi sabe fazer: a tela abre a explicação e nada entra na conversa (dono 27/12 1h30). */
 export const perguntaOQueSei = (t: string) => /^(?:timi[, ]+)?(?:me (?:diz|diga|fala|mostra|explica) )?o que (?:e que )?(?:(?:voce|vc|tu|o timi) (?:faz|sabe(?: fazer)?|pode fazer|consegue fazer)|eu (?:sei fazer|posso (?:te )?pedir))[\s?!.]*$/.test(base(t.trim()))
-const capacidades = (c: Contexto) => (c.cria
+const capacidades = (c: Contexto) => (chefia(c)
   ? 'Me peça como você falaria com um assessor:\n"Ana, levantar o estoque de vacinas até sexta"\n"Cobra o Carlos"\n"Marca reunião com a Ana amanhã às 10h sobre a merenda"\n"O que está atrasado?"\n"O que é ciência?"'
+  : c.cria ? 'Me peça como você falaria com um colega:\n"Ana, levantar o estoque de vacinas até sexta"\n"Marca reunião com a Ana amanhã às 10h sobre a merenda"\n"Me lembra de ligar para o Conselho na terça"\n"O que eu tenho para hoje?"\n"Pede mais prazo no mutirão até sexta"'
   : 'Me peça como você falaria com um colega:\n"O que eu tenho para hoje?"\n"Dá ciência em tudo"\n"Pede mais prazo no mutirão até sexta"\n"Quais são minhas reuniões?"\n"O que é ciência?"')
 
 /* ------------------------------------------------------------------ Continuação: "qual deles?", "para que dia?" */
@@ -845,7 +848,7 @@ const DA_PERGUNTA = /\b(?:quant[oa]s?|quais|qual|quem|onde|quando|cade|como|tenh
 function consultar(t: string, b: string, c: Contexto): Entendido | null {
   const { vida: v } = c, agora = c.agora ?? Date.now(), uid = v.eu.id
   // dados públicos, relatório e análise têm tela própria: não é daqui
-  if (/\b(?:dados? publicos?|dados d[aoe]|ibge|analise|relatorio|fundeb|emendas?|repasses?|populacao|dengue|arrecadacao)\b/.test(b)) return !/relatorio|analise/.test(b) && !peloAssunto(v.itens, t, (i) => i.titulo).length && PERGUNTA.test(b) ? diz(c.cria ? 'Isso fica em Dados públicos, no menu do alto. Lá cada quadro tem os números e a análise do time.' : 'Os dados públicos são dos chefes e gabinetes.') : /^(?:(?:gera|gerar|quero|faz|me da|ver|abre|mostra)\b.*)?\brelatorio\b/.test(b) && palavras(b).length <= 4 ? diz(ensinar('relatorio', v.eu.tipo)!) : null
+  if (/\b(?:dados? publicos?|dados d[aoe]|ibge|analise|relatorio|fundeb|emendas?|repasses?|populacao|dengue|arrecadacao)\b/.test(b)) return !/relatorio|analise/.test(b) && !peloAssunto(v.itens, t, (i) => i.titulo).length && PERGUNTA.test(b) ? diz(chefia(c) ? 'Isso fica em Dados públicos, no menu do alto. Lá cada quadro tem os números e a análise do time.' : 'Os dados públicos são dos chefes e gabinetes.') : /^(?:(?:gera|gerar|quero|faz|me da|ver|abre|mostra)\b.*)?\brelatorio\b/.test(b) && palavras(b).length <= 4 ? diz(ensinar('relatorio', v.eu.tipo)!) : null
   if (/^(?:me atualiz\w+|(?:me )?(?:da|faz|de|mostra) (?:um |o )?resumo|resumo|novidades|alguma novidade|tem novidade|como (?:estou|esta (?:o )?meu dia|ta (?:o )?meu dia|estao as coisas)|(?:o )?que (?:eu )?(?:tenho|tem|ha)(?: (?:para|pra|de))?(?: (?:hoje|agora|fazer|resolver|pendente|mim|novo|importante|urgente))*|o que (?:esta|ta|e) (?:pendente|urgente|esperando)(?: (?:hoje|comigo|por mim))?|minhas? pendencias?|minha agenda(?: de hoje)?|meu dia|o que (?:eu )?(?:preciso|devo|falta) (?:fazer|resolver)(?: hoje| agora)?)[\s?.!]*$/.test(b)) { const r = resumo(c); return diz(r.texto, r.itens) }
   if (/^(?:me )?(?:(?:da|faz|mostra) )?(?:um |o )?resumo da semana/.test(b)) return agendaDe(c, perguntaDaAgenda('minha agenda da semana', agora)!)
   const r = consultaPessoas(b, c) ?? consultaReunioes(t, b, c, agora) ?? consultaAvulsas(b, c, agora); if (r) return r
