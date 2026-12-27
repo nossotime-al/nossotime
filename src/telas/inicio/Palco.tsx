@@ -4,6 +4,7 @@ import { extenso, maiuscula } from '../../lib/inicio'
 import { escolherLayoutPaginas, LAYOUTS_PAGINAS, type LayoutPaginas } from '../../lib/layoutInicio'
 import { AjusteDeEspaco } from '../CartaoPainel'
 import { criarCenaPalco, LARGURA, posesCapaB, posesCidadeB, posesDegrausB, posesIndice, posesMural, posesOrbitaB, posesOrigemB, posesPalco, type CenaPalco, type VistaPalco } from './cenaPalco'
+import { BotaoTimi } from '../Assessor'
 import { BarraDaCena, BotoesDoPainel } from './Barra'
 import { useFerramentas } from './ferramentas'
 import { EdicaoDeHoje } from './EdicaoDeHoje'
@@ -129,6 +130,7 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, ir }: {
         <BarraDaCena pagina={pagina} sino={quadro.sino} menu={quadro.menu} ir={ir}>
           {quadro.voltar && <button type="button" className="ini-bt cheio" onClick={quadro.voltar}><Icone n="voltar" t={19} /><span>Voltar</span></button>}
           {vista === 'mural' && so && n === 1 && <button type="button" className="ini-bt cheio" onClick={() => setSo('')}><Icone n="voltar" t={19} /><span>Ver todos</span></button>}
+          <BotaoTimi classe="ini-bt cheio" />
           <BotoesDoPainel />
           {quadro.botaoLayout ?? <BotaoLayoutPaginas layout={quadro.layout} />}
         </BarraDaCena>
