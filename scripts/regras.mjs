@@ -85,6 +85,8 @@ const chefeTopoEu = `((${logado} && ${temGabOrg} && ${MG}.child('ativo').val() =
 const fazAta = `(${ativo} && ${B}.child('reunioes').child($id).child('ata_de').child('id').val() === auth.uid && ${B}.child('reunioes').child($id).child('status').val() !== 'encerrada')`
 // dono 27/12: quem conclui uma meta: o Secretário na pasta dele, o Prefeito/Governador e os Vices
 const chefeConclui = `(${secretario} || ${chefeTopoEu})`
+/** Quem cria projeto de meta na Central (a mesma lista de temCentral no app): secretário, gabinete, o topo e o dono. */
+const criaProjeto = `((${ativo} && (${tipoEu} === 'secretario' || ${tipoEu} === 'gabinete' || ${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || ${tipoEu} === 'gabinete_prefeito')) || ${doGabinete} || ${dono})`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 // dono 27/12 17h09 ("tentei colocar mais de uma pessoa como responsável e não foi"): no projeto da Central o topo junta pessoas de
@@ -334,6 +336,9 @@ const nossoTime = {
               e(ativo, 'data.exists()', '!newData.exists()', ou(`data.child('criador').val() === auth.uid`, dono)),
             ),
             '.validate': e(`newData.hasChildren(['titulo', 'tipo', 'nivel', 'formato', 'criador', 'prazo', 'status'])`,
+              // dono 27/12: "retire a função criar monitoramento ... Essa função virou meta". Monitoramento e obra novos só nascem
+              // como projeto de uma meta, pela Central de quem tem Central (secretário, gabinete, topo e dono). Restaurar da lixeira segue valendo.
+              ou('data.exists()', `newData.child('formato').val() === 'simples'`, criaProjeto, `${B}.child('lixeira').child('item_' + $id).exists()`),
               // sugestão 6: o pedido de mais prazo só sai por quem pediu (retirar) ou por quem decide
               ou(`!data.child('pedido_prazo').exists()`, `newData.child('pedido_prazo').exists()`, `data.child('pedido_prazo').child('uid').val() === auth.uid`,
                 `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
@@ -344,7 +349,8 @@ const nossoTime = {
                 `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete)),
             tipo: { '.validate': `newData.val() === 'comando' || newData.val() === 'chamado'` },
             nivel: { '.validate': `newData.val() === 'normal' || newData.val() === 'media' || newData.val() === 'urgente'` },
-            formato: { '.validate': `newData.val() === 'simples' || newData.val() === 'monitoramento' || newData.val() === 'obra'` },
+            // dono 27/12: o formato não muda depois de criado (um comando não vira monitoramento por fora)
+            formato: { '.validate': `(newData.val() === 'simples' || newData.val() === 'monitoramento' || newData.val() === 'obra') && (!data.exists() || newData.val() === data.val())` },
             criador: { '.validate': 'newData.val() === data.val() || !data.exists()' },
             // fechar como resolvido exige texto; rejeitar exige justificativa
             status: { '.validate': e(

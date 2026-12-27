@@ -1,7 +1,7 @@
 import type { Campo } from '../acoesTimi'
 import type { AcaoTimi, ComandoMontado, RespostaTimi } from '../dados'
 import { seloFerias } from '../ferias'
-import { atrasado, dia, doCampo, ehGabinetePrefeito, ehNucleo, type Tipo, falta, fechado, nomesResponsaveis, paraCampo, quando, type Item, type Reuniao } from '../modelo'
+import { virouMeta, atrasado, dia, doCampo, ehGabinetePrefeito, ehNucleo, type Tipo, falta, fechado, nomesResponsaveis, paraCampo, quando, type Item, type Reuniao } from '../modelo'
 import { minhasReunioes, papelNo, quemMandouNome, type VidaTimi } from '../timi'
 import { ehPergunta, MES_DITO, mesDito, metasComigo, quemConvidou, quemMandouDito, perguntaDaAgenda, perguntaDoQueMandaram, type PeriodoDaAgenda } from './agenda'
 import { CALMAS, QUEIXAS, SOCORRO, SOLTAS, calmo, contraGente, ehQueixa, pedeSocorro, xingaColega, falaDele, semOfensa, semSentido, temOfensa } from './calma'
@@ -141,9 +141,10 @@ function interpretar(dito0: string, c: Contexto): Entendido | null {
 /** Os jeitos de pedir uma tarefa (pedidos.ts), já no formulário. */
 function novaTarefa(dito: string, c: Contexto): Entendido | null {
   const p = lerPedido(dito, c.possiveis, c.agora ?? Date.now()); if (!p) return null
+  if (p.monitora) return diz(virouMeta(c.vida.eu)) // dono 27/12: monitoramento virou meta
   if (!c.cria) return diz(PELO_FORMULARIO, [], 'formulario')
   const [titulo, descricao] = tituloEPedido(p.titulo)
-  return { j: montado(p.monitora ? 'monitoramento' : 'simples', { titulo, descricao, pessoas: p.pessoas, responsavel: p.pessoas.length === 1 ? p.pessoas[0] : '', prazo: p.prazo, nivel: p.nivel, duvida: p.pessoas.length ? '' : 'Escolha para quem vai.' }) }
+  return { j: montado('simples', { titulo, descricao, pessoas: p.pessoas, responsavel: p.pessoas.length === 1 ? p.pessoas[0] : '', prazo: p.prazo, nivel: p.nivel, duvida: p.pessoas.length ? '' : 'Escolha para quem vai.' }) }
 }
 /** "não, cinco", "melhor dez dias" */
 const OUTRA_CONTA = '(?:nao|na verdade|melhor|alias)[, ]+(?:melhor |sao |mais |bota |coloca )*(\\d{1,2}|uma?|dois|duas|tres|quatro|cinco|seis|sete|oito|dez|quinze)(?: (dias?|semanas?))?[.!]?$'
@@ -792,8 +793,8 @@ function criarReuniao(t: string, b: string, c: Contexto, agora: number): Entendi
 function criarComando(t: string, b: string, c: Contexto, agora: number, texto0: string): Entendido | null {
   const intro = INTRO.exec(b), pede = intro ? null : PEDE.exec(b), quero = !intro && !pede ? /^(?:quero|preciso|necessito) que\s+/.exec(b) : null, mon = !intro ? /^(?:monitor(?:a|e|ar)|acompanh(?:a|e|ar))\s+/.exec(b) : null
   if (intro && intro[1] === 'lembrete') return null
-  let formato: 'simples' | 'monitoramento' | 'obra' = mon || intro?.[1].startsWith('monitoramento') ? 'monitoramento' : 'simples'
-  if (intro?.[1] === 'obra' || intro?.[1] === 'monitoramento de obra' || (formato === 'monitoramento' && /\bobras?\b/.test(b))) formato = c.podeObra ? 'obra' : 'monitoramento'
+  // dono 27/12: monitoramento e obra viraram meta; o Timi explica e não monta
+  if (mon || intro?.[1] === 'obra' || intro?.[1].startsWith('monitoramento')) return diz(virouMeta(c.vida.eu))
   let corpo = t.slice((intro ?? pede ?? quero ?? mon)?.[0].length ?? 0), estranho = ''
   // "Nalva, comprar água": respondeu para quem é, e essa pessoa não está na lista
   if (c.respondendo) { const e = /^[\s,]*(?:(?:para|pra|pro)\s+(?:o |a )?)?(\p{Lu}\p{L}+)\s*,\s*/u.exec(corpo); if (e && !INFINITIVO.test(base(e[1])) && !lerPessoas(e[1], c.possiveis).achadas.length && !lerPessoas(e[1], c.possiveis).duvida) { estranho = e[1]; corpo = corpo.slice(e[0].length) } }
@@ -802,7 +803,7 @@ function criarComando(t: string, b: string, c: Contexto, agora: number, texto0: 
   // quem recebe: no começo, ou depois de para/com. "o relatório da Ana" não manda para a Ana
   const comPara = ps.achadas.some((p) => p.trecho[0] === 0 || ['para', 'pra', 'pro', 'ao'].includes(p.antes))
   let naoAchei = false
-  const recebe = ps.achadas.filter((p, k) => p.trecho[0] === 0 || /^\W*$/.test(corpo.slice(0, p.trecho[0])) || (Boolean(intro) && /[,:]\s*(?:[oa] )?$/.test(corpo.slice(0, p.trecho[0])) && /^\s*(?:,|$)/.test(corpo.slice(p.trecho[1]))) || ['para', 'pra', 'pro', 'ao', 'aos', 'responsavel'].includes(p.antes) || (p.antes === 'com' && (!comPara || Boolean(mon) || formato !== 'simples')) || (k > 0 && ['e', ',', 'mais'].includes(p.antes) && corpo.slice(ps.achadas[k - 1].trecho[1], p.trecho[0]).trim().length <= 8))
+  const recebe = ps.achadas.filter((p, k) => p.trecho[0] === 0 || /^\W*$/.test(corpo.slice(0, p.trecho[0])) || (Boolean(intro) && /[,:]\s*(?:[oa] )?$/.test(corpo.slice(0, p.trecho[0])) && /^\s*(?:,|$)/.test(corpo.slice(p.trecho[1]))) || ['para', 'pra', 'pro', 'ao', 'aos', 'responsavel'].includes(p.antes) || (p.antes === 'com' && (!comPara || Boolean(mon))) || (k > 0 && ['e', ',', 'mais'].includes(p.antes) && corpo.slice(ps.achadas[k - 1].trecho[1], p.trecho[0]).trim().length <= 8))
   // "um comando pra equipe toda preencher o ponto"
   const te = /\b(?:para|pra|com|a) (?:(?:toda )?a? ?(?:equipe|turma)(?: toda| inteira)?|todo mundo|todos(?: da equipe)?|o time(?: todo)?)\b/.exec(br); if (te && !recebe.length && intro) { const l = c.possiveis.filter((x) => c.vida.membros.some((m) => m.id === x.id && m.ativo)); if (l.length && l.length <= 30) recebe.push(...l.map((x) => ({ m: x, trecho: [te.index, te.index + te[0].length] as Trecho, antes: 'para' }))) }
   // "quero um relatório da Ana sobre vacinas": quem faz é a Ana
@@ -830,13 +831,12 @@ function criarComando(t: string, b: string, c: Contexto, agora: number, texto0: 
   let x = assunto(semTrechos(corpo, [...(d.confuso ? [] : d.trechos), ...u.trechos, ...recebe.map((p) => p.trecho)]).replace(/^[\s,:]*preciso (?:que |d[eoa]s? )?/i, (x) => (/que /i.test(x) ? '' : 'entregar ')))
   // "quero que o Marcos conte as caixas": conte vira contar
   const sj = quero && /^([a-zà-ý]+?)(gu|qu|c)?e(m)?(?=\s)/i.exec(x); if (sj && !CONJ[base(x.split(' ')[0])] && !INFINITIVO.test(base(x.split(' ')[0]))) x = `${sj[1]}${({ gu: 'g', qu: 'c', c: 'ç' } as Record<string, string>)[sj[2]] ?? ''}ar${x.slice(sj[0].length)}`
-  const pessoas = recebe.map((p) => p.m.id), nome = formato === 'obra' ? 'a obra' : formato === 'monitoramento' ? 'o monitoramento' : 'o comando'
+  const pessoas = recebe.map((p) => p.m.id), nome = 'o comando'
   if (palavras(x).length === 0) return intro || pessoas.length ? diz(pessoas.length ? `O que ${lista(recebe.map((p) => primeiro(p.m.nome)))} ${pessoas.length > 1 ? 'precisam' : 'precisa'} fazer, e até quando?` : `Para quem é ${nome}, o que precisa ser feito e até quando?`, [], '', { texto: intro ? t : `manda ${t.replace(/^(?:manda|pede)\s+/i, '')}` }) : null
-  // "solicita à Ana o relatório": o verbo que faltou. No monitoramento o nome fica sem artigo
-  const y = formato !== 'simples' ? maiuscula(x.replace(/^(?:os|as|o|a)\s+/i, '')) : pessoas.length && /^(?:o|a|os|as|um|uma)\s/i.test(x) ? `Enviar ${x.charAt(0).toLowerCase()}${x.slice(1)}` : x
-  // "fazer uma obra na praça central": o lugar vai no campo dele e no nome
-  const lugar = formato === 'obra' && /^(?:na|no|em)\s+/i.exec(y), [titulo, descricao] = tituloEPedido(lugar ? `Obra ${y.charAt(0).toLowerCase()}${y.slice(1)}` : y)
-  return { j: montado(formato, { titulo, descricao, pessoas, responsavel: pessoas.length === 1 ? pessoas[0] : '', prazo: d.confuso ? 0 : d.quando, nivel, local: lugar ? maiuscula(y.slice(lugar[0].length)) : '', duvida: pessoas.length ? '' : naoAchei || estranho ? `Não achei ${estranho || 'essa pessoa'} na sua lista. Escolha para quem vai.` : 'Escolha para quem vai.' }) }
+  // "solicita à Ana o relatório": o verbo que faltou
+  const y = pessoas.length && /^(?:o|a|os|as|um|uma)\s/i.test(x) ? `Enviar ${x.charAt(0).toLowerCase()}${x.slice(1)}` : x
+  const [titulo, descricao] = tituloEPedido(y)
+  return { j: montado('simples', { titulo, descricao, pessoas, responsavel: pessoas.length === 1 ? pessoas[0] : '', prazo: d.confuso ? 0 : d.quando, nivel, local: '', duvida: pessoas.length ? '' : naoAchei || estranho ? `Não achei ${estranho || 'essa pessoa'} na sua lista. Escolha para quem vai.` : 'Escolha para quem vai.' }) }
 }
 
 /* ------------------------------------------------------------------ Consultar */

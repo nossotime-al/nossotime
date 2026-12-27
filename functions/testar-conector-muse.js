@@ -121,7 +121,10 @@ async function main() {
   confere('caixas, visto e aviso', (await ler('instituicoes/mcz/orgaos/semed/caixa/ana/' + id1)) && (await ler('instituicoes/mcz/orgaos/semed/caixa/sec/' + id1)) && (await ler('instituicoes/mcz/visualizacoes/ana/' + id1)) && Object.values(await ler('instituicoes/mcz/orgaos/semed/avisos/ana'))[0].titulo === 'URGENTE: Comprar telhas')
   confere('o mesmo código não envia duas vezes', (await usar(sec.access_token, 'enviar', { codigo: m1.codigo })).isError === true)
   confere('quem enviou já vê na lista', (await titulos(sec.access_token)).includes('Comprar telhas'))
-  const m2 = (await usar(pref.access_token, 'montar', { o_que: 'monitoramento', titulo: 'Volta às aulas', pessoas: ['semed/sec', 'sms/saude'], responsavel: 'semed/sec' })).structuredContent
+  // dono 27/12: monitoramento e obra viraram meta; o conector recusa
+  const mm = await usar(pref.access_token, 'montar', { o_que: 'monitoramento', titulo: 'Volta às aulas', pessoas: ['semed/sec'] })
+  confere('monitoramento e obra não se montam mais (viraram meta)', mm.isError === true && (await usar(sec.access_token, 'montar', { o_que: 'obra', titulo: 'Quadra', pessoas: ['semed/ana'] })).isError === true, { mm })
+  const m2 = (await usar(pref.access_token, 'montar', { o_que: 'comando', titulo: 'Volta às aulas', pessoas: ['semed/sec', 'sms/saude'], responsavel: 'semed/sec' })).structuredContent
   const e2 = (await usar(pref.access_token, 'enviar', { codigo: m2?.codigo })).structuredContent
   confere('prefeito manda para duas secretarias, um em cada', e2?.criados.length === 2 && e2.criados.every((x) => x.abrir?.includes('#fora/')) && Object.keys(await ler('instituicoes/mcz/comandos_enviados/pref')).length === 3, { m2, e2 })
   const m3 = (await usar(sec.access_token, 'montar', { o_que: 'reuniao', titulo: 'Merenda', descricao: 'Cardápio', pessoas: ['semed/ana', 'semed/beto'], quando: '2027-01-12 14:00' })).structuredContent

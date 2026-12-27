@@ -852,7 +852,6 @@
  },
  "src/telas/NovoItem.tsx": {
   "sem-texto": "grupo:urgencia",
-  "Criar Monitoramento": "grupo:formato",
   "Lembrete": "grupo:formato"
  },
  "src/telas/ObrasFederais.tsx": {
