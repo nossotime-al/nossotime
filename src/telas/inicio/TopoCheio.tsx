@@ -22,11 +22,11 @@ export function TopoCheio({ rota, hash, telas, sino, menu, ir, layout }: { rota:
         {telas.map(([r, nome, novos]) => <a key={r} href={'#' + r} className={rota === r ? 'on' : ''} aria-current={rota === r ? 'page' : undefined}>{nome}{novos > 0 && <i>{novos}</i>}</a>)}
       </nav>
       <div className="tc-botoes">
-        {rota !== 'novo' && <a href="#novo" className="ini-bt tc-criar"><Icone n="mais" t={19} /><span>Criar</span></a>}
+        {rota !== 'novo' && <a href="#novo" data-visita="criar" className="ini-bt tc-criar"><Icone n="mais" t={19} /><span>Criar</span></a>}
         <BotaoLayoutPaginas layout={layout} />
         {sino}
         <BotaoAtualizar className="ini-bt so-icone" />
-        <button type="button" className="ini-bt so-icone" onClick={menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
+        <button type="button" data-visita="menu" className="ini-bt so-icone" onClick={menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
       </div>
     </header>
   )

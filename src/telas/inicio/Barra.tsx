@@ -18,7 +18,7 @@ export function BarraDaCena({ pagina, sino, menu, ir, children }: { pagina: numb
       <div className="ini-botoes">
         {children}
         {sino}
-        <button type="button" className="ini-bt so-icone" onClick={menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
+        <button type="button" data-visita="menu" className="ini-bt so-icone" onClick={menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
       </div>
     </div>
   )

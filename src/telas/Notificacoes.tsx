@@ -50,7 +50,7 @@ export function SinoNotificacoes({ uid, lista, ir }: { uid: string; lista: Notif
   const novas = lista.filter((n) => !n.lido), antes = lista.filter((n) => n.lido).slice(0, 30)
   return (
     <>
-      <button className="btn quieto nt-sino" aria-label={`Notificações${naoLidas ? `: ${naoLidas} não lidas` : ''}`} title="Notificações" onClick={() => setAberto(true)}>
+      <button className="btn quieto nt-sino" data-visita="sino" aria-label={`Notificações${naoLidas ? `: ${naoLidas} não lidas` : ''}`} title="Notificações" onClick={() => setAberto(true)}>
         <Icone n="alerta" t={20} />{naoLidas > 0 && <b className="nt-cont">{naoLidas > 99 ? '99+' : naoLidas}</b>}
       </button>
       {aberto && createPortal(

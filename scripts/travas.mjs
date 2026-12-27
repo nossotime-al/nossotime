@@ -2147,10 +2147,11 @@ await import('../src/chamada/trava.mjs')
   const { join } = await import('node:path')
   const andar = (d) => readdirSync(join(raiz, d)).flatMap((f) => { const p = d + '/' + f; return statSync(join(raiz, p)).isDirectory() ? andar(p) : f.endsWith('.tsx') ? [p] : [] })
   const janelas = [...new Set(andar('src').flatMap((f) => [...ler(f).matchAll(/<(?:div|section|form|aside|article)[^>]*(?:role="dialog"[^>]*className="([^" ]+)|className="([^" ]+)[^"]*"[^>]*role="dialog")/g)].map((m) => m[1] || m[2])))]
-  const veus = /veu|fundo|overlay|^pf-show$|^dp-|^gs-janela$/
+  // pu: apresentação da marca, com fundo próprio (conferido abaixo). pv: a visita escurece o app de propósito, e a fala dela é branca
+  const veus = /veu|fundo|overlay|^pf-show$|^dp-|^gs-janela$|^p[uv]$/, uso = ler('src/telas/primeiro-uso.css')
   const fora = janelas.filter((c) => !veus.test(c) && !regra.includes('.' + c))
   trava('Janelas por cima da tela com fundo sólido nos três modelos' + (fora.length ? ' — sem fundo sólido: ' + fora.join(', ') : ''),
-    ['aurora', 'cockpit', 'marca'].every(solida) && regra.length > 0 && fora.length === 0 && /--janela:var\(--tb-cartao\)/.test(ler('src/telas/banco/banco.css')))
+    ['aurora', 'cockpit', 'marca'].every(solida) && regra.length > 0 && fora.length === 0 && /background:#030a1f url\(/.test(uso) && /\.pv-fala \{ background:#fff;/.test(uso) && /--janela:var\(--tb-cartao\)/.test(ler('src/telas/banco/banco.css')))
 }
 
 // Dono 22/12 ("Tem muita informação aqui! Tá poluído" → escolheu "Triagem"): a Mesa de investigação fica no modelo Triagem.
@@ -3101,6 +3102,19 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   trava('Pente-fino: "Virar comando" é o chefe pedindo tudo o que a explicação sugeriu, no prazo dela', tudo && PEDIDOS.length >= 15 && /comandoDoPente\(frase\(titulo\), x\)/.test(pf) && /abrirComandoPreenchido\(c\.titulo, c\.descricao, c\.prazo\)/.test(pf))
   trava('Pente-fino: o recado da regra vira pedido do chefe', naVozDoChefe('A: x. Pedir o contrato e conferir se foi publicado.') === 'A: x. Quero o contrato e quero saber se foi publicado.' && naVozDoChefe('Pode ser parcela: conferir as notas.') === 'Pode ser parcela: quero conferir as notas.'
     && vencePente('15 dias', 0) === 15 * 864e5 && vencePente('', 0) === undefined)
+}
+
+// Dono 26/12 22h21 a 22h28: a pessoa não conhece os botões, então o Timi explica cada coisa e depois acende cada botão ("1 e 2 juntos").
+// Dá para pular e rever; o texto de cada botão é o do "?"; todo botão da visita continua marcado nas telas.
+{
+  const pu = semComentario(ler('src/lib/primeiroUso.ts')), tela = semComentario(ler('src/telas/PrimeiroUso.tsx')), app = semComentario(ler('src/App.tsx'))
+  const todas = ['src/App.tsx', 'src/telas/Notificacoes.tsx', 'src/telas/Atualizar.tsx', 'src/telas/inicio/Barra.tsx', 'src/telas/inicio/TopoCheio.tsx', 'src/telas/inicio/Inicio.tsx', 'src/telas/inicio/InicioEmCena.tsx'].map(ler)
+  const marcado = (a) => todas.some((t) => t.includes(`data-visita="${a}"`))
+  trava('Primeiro uso: explica comando, monitoramento, obra, reunião e lembrete, e depois cada botão', ['Comando', 'Monitoramento', 'Obra', 'Reunião', 'Lembrete', 'Tarefa'].every((n) => pu.includes(`nome: '${n}'`))
+    && /AJUDA\.demandas/.test(pu) && /AJUDA\.novo/.test(pu) && /'Agora, os botões'/.test(tela) && /<PrimeiroUso eu=\{eu\} ir=\{ir\} \/>/.test(app))
+  trava('Primeiro uso: os botões da visita continuam marcados em todas as barras', ['criar', 'menu', 'sino', 'layout', 'atualizar'].every(marcado) && /className="ini-seq"/.test(ler('src/telas/inicio/Barra.tsx')) && /, \.ini-seq'/.test(pu) && /caixa: 'demandas'/.test(app)
+    && todas.slice(3).every((t) => !/#novo/.test(t) || /data-visita="criar"/.test(t)))
+  trava('Primeiro uso: dá para pular, sair com Esc e rever no menu, e fica guardado na conta', />Pular</.test(tela) && /Já conheço, entrar direto/.test(tela) && /'Escape'/.test(tela) && /reverPrimeiroUso\(\)/.test(app) && /Conhecer o app/.test(app) && /'conheceu_app'/.test(pu))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

@@ -1,0 +1,56 @@
+/* Primeiro uso com o Timi (dono 26/12, modelos 1 e 2 juntos). Cores próprias: é a apresentação da marca, igual em qualquer layout. */
+.pu, .pv { position:fixed; inset:0; z-index:1900; color:#fff; font-family:inherit; box-sizing:border-box }
+.pu *, .pv * { box-sizing:border-box }
+.pu { display:flex; flex-direction:column; overflow:auto; overscroll-behavior:contain; padding:max(26px, env(safe-area-inset-top)) 24px max(22px, env(safe-area-inset-bottom));
+  background:#030a1f url(../assets/timi/sala-celular.webp) 50% 0 / 100% auto no-repeat }
+.pu::before { content:''; position:fixed; inset:0; background:linear-gradient(rgba(2,6,18,.6), rgba(2,6,18,0) 17%, rgba(2,6,18,0) 40%, rgba(2,6,18,.86) 60%, #020612) }
+.pu > * { position:relative }
+.pu-marca { display:grid; justify-items:center; gap:6px; margin-top:12px } .pu-marca img { width:min(76vw, 320px); height:auto; display:block } .pu-marca span { font-size:16px; font-weight:600; color:#dbe7fb }
+.pu-texto { margin-top:auto; padding-top:44vw; animation:pu-in .28s ease-out }
+.pu h1 { margin:0; color:#fff; font-size:clamp(34px, 11vw, 48px); font-weight:800; line-height:1.03; letter-spacing:-.045em; text-wrap:balance }
+.pu h1 em { font-style:normal; color:#f2c35a } .pu:not(:has(.pu-ola)) h1 em { font-size:min(1.32em, calc(150vw / var(--n, 8))) }
+.pu-ola { text-align:center } .pu-ola h1 em { display:block } .pu-ola p { margin:16px 0 0; font-size:18px; line-height:1.42; color:#dbe7fb }
+.pu-texto small { font-size:18px; font-weight:600; color:#c9d7ef }
+.pu-frase { margin:8px 0 0; font-size:clamp(16.5px, 4.75vw, 20px); font-weight:700; line-height:1.32; color:#fff }
+.pu-cartao { margin-top:14px; padding:14px 18px; border-radius:20px; background:#0b1c48; border:1.5px solid #3b6fc4 }
+.pu-cartao b { font-size:14.5px; color:#7cc4ff } .pu-cartao p { margin:4px 0 0; font-size:17px; font-weight:600; line-height:1.36; color:#fff }
+.pu-cartao ul { margin:10px 0 0; padding:0; list-style:none; display:grid; gap:5px } .pu-cartao li { font-size:15.5px; line-height:1.36; color:#d5e2f8 }
+.pu-pe { margin-top:18px; display:grid; gap:12px }
+.pu-pontos { display:flex; justify-content:center; gap:7px } .pu-pontos i { width:9px; height:9px; border-radius:9px; background:#ffffff4d; transition:width .2s } .pu-pontos i.on { width:30px; background:#f2c35a }
+.pu button, .pv button { font:inherit; border:0; cursor:pointer; min-height:44px; box-shadow:none }
+.pu .pu-ir, .pv .pu-ir { border-radius:99px; padding:14px 24px; font-size:17.5px; font-weight:800; background:#7cc4ff; color:#04112b }
+.pu .pu-ir:focus-visible, .pv button:focus-visible, .pu-sai button:focus-visible { outline:3px solid #f2c35a; outline-offset:2px }
+.pu-sai { display:flex; justify-content:center; gap:10px } .pu-sai button { background:none; color:#d5e2f8; font-size:15.5px; font-weight:700; padding:0 14px }
+/* celular baixo: o Timi sobe um pouco e o texto cabe sem rolar */
+@media (max-width:899px) and (max-height:760px) {
+  .pu { background-position:50% -34px; padding-bottom:12px } .pu-marca { margin-top:0 } .pu-marca img { width:210px } .pu-marca span { display:none }
+  .pu-texto { padding-top:0 } .pu h1 { font-size:33px } .pu-frase { font-size:18px; margin-top:6px } .pu-cartao { padding:11px 15px; margin-top:10px } .pu-cartao ul { display:none } .pu-pe { gap:6px; margin-top:12px } .pu .pu-ir { padding:11px 20px }
+}
+@media (min-width:900px) {
+  .pu { background-image:url(../assets/timi/sala-tela.webp); background-size:cover; background-position:50% 30%; padding:36px 48px 30px; display:grid; grid-template:auto 1fr auto / 1fr }
+  .pu::before { background:linear-gradient(rgba(2,6,18,.5), transparent 32%, transparent 62%, rgba(2,6,18,.88)) }
+  .pu-marca { justify-self:start; justify-items:start; margin:0 } .pu-marca img { width:clamp(250px, 23vw, 380px) } .pu-marca span { font-size:18px }
+  .pu-texto { margin:0; padding:0; align-self:center; display:grid; grid-template-columns:minmax(0, 33vw) minmax(0, 29vw); justify-content:space-between; align-items:center }
+  .pu-texto:not(.pu-ola) { grid-template-rows:1fr auto 1fr } .pu-texto small { align-self:end } .pu-frase { align-self:start }
+  .pu-texto > :not(.pu-cartao) { grid-column:1 } .pu-texto small { font-size:21px } .pu h1 { font-size:clamp(44px, 4.6vw, 78px) }
+  .pu:not(:has(.pu-ola)) h1 em { font-size:min(1.5em, calc(52vw / var(--n, 8))) } .pu-frase { font-size:clamp(20px, 1.8vw, 28px); margin-top:14px }
+  .pu-cartao { grid-column:2; grid-row:1 / span 3; margin:0; padding:26px 28px } .pu-cartao b { font-size:17px } .pu-cartao p { font-size:clamp(18px, 1.5vw, 23px); margin-top:8px } .pu-cartao ul { margin-top:18px; padding-top:18px; border-top:1px solid #3b6fc4; gap:9px } .pu-cartao li { font-size:17px }
+  .pu-ola { text-align:left } .pu-ola p { font-size:21px }
+  .pu-pe { margin:0; display:flex; align-items:center; gap:22px } .pu-pontos { position:absolute; left:50%; transform:translateX(-50%) } .pu-sai { order:-1; margin-right:auto } .pu-sai button { font-size:17px }
+}
+@keyframes pu-in { from { opacity:0; transform:translateY(10px) } }
+
+/* a visita: tudo escuro, só o botão da vez aceso */
+.pv { overflow:hidden } .pv-espera { background:rgba(3,9,28,.86) }
+.pv-luz { position:absolute; border-radius:18px; border:3px solid #f2c35a; box-shadow:0 0 0 6px rgba(242,195,90,.28), 0 0 0 200vmax rgba(3,9,28,.86); transition:all .22s ease-out } .pv-luz.pv-sem { left:50%; top:-20px; width:0; height:0; border:0 }
+.pv-cx { position:absolute; left:14px; right:14px; margin:0 auto; max-width:560px }
+.pv-timi { display:block; height:min(24vh, 200px); width:auto; margin:0 auto 4px; pointer-events:none } .pv-cx[data-lado="baixo"] { display:flex; flex-direction:column } .pv-cx[data-lado="baixo"] .pv-timi { order:2; margin:10px auto 0 }
+.pv-fala { background:#fff; color:#0b1f3f; border-radius:22px; padding:18px 20px 16px; box-shadow:0 24px 60px rgba(0,0,0,.45) }
+.pv-marca { display:block; width:150px; height:auto; margin-bottom:12px }
+.pv-fala h2 { margin:0; font-size:27px; font-weight:800; letter-spacing:-.025em; line-height:1.1; color:#0b1f3f } .pv-fala p { margin:8px 0 0; font-size:17.5px; line-height:1.42; color:#22365a }
+.pv-pe { display:flex; align-items:center; gap:8px; margin-top:16px } .pv-pe small { font-size:14.5px; font-weight:700; color:#50617f; white-space:nowrap } .pv-pe span { margin-left:auto; display:flex }
+.pv .pv-pe span button { background:none; color:#33435f; font-size:15px; font-weight:700; padding:0 9px } .pv .pv-pe .pu-ir { background:#1558c0; color:#fff; font-size:16.5px; padding:11px 20px; white-space:nowrap }
+@media (min-width:900px) {
+  .pv-cx, .pv-cx[data-lado="baixo"] { display:flex; flex-direction:row; align-items:flex-end; gap:16px; right:auto; margin:0; width:700px; max-width:none; left:clamp(20px, calc(var(--meio) - 350px), calc(100vw - 720px)) } .pv-cx .pv-timi { order:2 !important; height:230px; margin:0 !important } .pv-fala { flex:1; padding:24px 26px 20px }
+}
+@media (prefers-reduced-motion:reduce) { .pu-texto { animation:none } .pv-luz, .pu-pontos i { transition:none } }
