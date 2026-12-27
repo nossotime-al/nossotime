@@ -125,7 +125,8 @@ const ymd = (d) => d.toISOString().slice(0, 10)
 const VERSAO_PAGOS = 2
 /**
  * Soma os pagamentos de um mês por credor e unidade gestora (o mês inteiro vira poucas linhas). rep: [dia, valor, vezes] do mesmo
- * valor pago em ordens de pagamento diferentes no mesmo dia; fim10: o que saiu de 22 a 31 de dezembro.
+ * valor pago em ordens de pagamento diferentes no mesmo dia; fim10: o que saiu de 22 a 31 de dezembro; jan15: o que saiu de 1º a 15
+ * de janeiro (dono 27/12, "Fazer os dois": o gasto de dezembro pago em janeiro entra na corrida de fim de ano).
  */
 function somarPagos(linhas) {
   const m = new Map(), ordens = new Map()
@@ -137,6 +138,7 @@ function somarPagos(linhas) {
     x.valor += v; x.n++
     const dia = String(l.data || '').slice(0, 10)
     if (/-12-(2[2-9]|3[01])$/.test(dia)) x.fim10 = Math.round(((x.fim10 || 0) + v) * 100) / 100
+    if (/-01-(0[1-9]|1[0-5])$/.test(dia)) x.jan15 = Math.round(((x.jan15 || 0) + v) * 100) / 100
     if (v >= sinaisMod.MIN_REPETIDO && dia && l.numeroPagamento) { const o = `${k}|${dia}|${v}`; const g = ordens.get(o) || { k, dia, v, nums: new Set() }; g.nums.add(l.numeroPagamento); ordens.set(o, g) }
     m.set(k, x)
   }

@@ -17,7 +17,7 @@ const MINIMO = { estado: SOBRA_MINIMA, municipio: SOBRA_MINIMA }
 const EXPLICA = {
   empresa: 'Recebeu num mês muito mais que o normal, mesmo contando o que estava atrasado.',
   repetido: 'O mesmo valor saiu mais de uma vez no mesmo dia, para a mesma empresa e pelo mesmo órgão.',
-  fim_de_ano: 'Metade ou mais do dinheiro do semestre saiu nos 10 últimos dias do ano.',
+  fim_de_ano: 'Metade ou mais do dinheiro do semestre saiu entre 22 de dezembro e 15 de janeiro.',
   domina: 'Uma empresa só leva metade ou mais do que o órgão paga a empresas.',
 }
 

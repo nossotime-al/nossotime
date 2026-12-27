@@ -1119,7 +1119,7 @@ function numeroCurva(c: Curva) {
   const p = c.sinais.join(' ').match(/(\d+)ª/)
   return p ? `${p[1]}ª maior` : 'Nova'
 }
-const rodapeCurva = (c: Curva) => (c.regra === 'nova' ? `desde ${mesBr(c.mes)}` : c.regra === 'domina' ? 'do que o órgão paga a empresas' : c.regra === 'fim_de_ano' && !c.criterio ? 'nos 10 últimos dias do ano' : c.regra === 'repetido' ? `${reais(c.media)} cada, em ${mesBr(c.mes)}` : `normal ${reais(c.media)}`)
+const rodapeCurva = (c: Curva) => (c.regra === 'nova' ? `desde ${mesBr(c.mes)}` : c.regra === 'domina' ? 'do que o órgão paga a empresas' : c.regra === 'fim_de_ano' && !c.criterio ? 'de 22 de dezembro a 15 de janeiro' : c.regra === 'repetido' ? `${reais(c.media)} cada, em ${mesBr(c.mes)}` : `normal ${reais(c.media)}`)
 /** Linha do mês a mês, com o ponto no mês do caso; sem os meses, duas barras (o normal e o mês do caso). */
 function LinhaMeses({ c }: { c: Curva }) {
   const ms = Object.entries(c.meses ?? {}).map(([m, v]) => [m, n0(v)] as const).filter(([m]) => /^\d{4}-\d{2}$/.test(m)).sort(([x], [y]) => x.localeCompare(y))

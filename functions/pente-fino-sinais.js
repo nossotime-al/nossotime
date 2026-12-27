@@ -4,7 +4,8 @@
  *  - fora do ritmo: recebeu num mês mais que o dobro do normal dela JÁ SOMADO o que deixou de receber nos meses logo antes
  *    (dono: "às vezes ela não recebe um mês, acumula para o segundo, acumula para o terceiro"), com R$ 1 milhão ou mais de sobra;
  *  - mesmo valor pago mais de uma vez no mesmo dia pelo mesmo órgão (ordens de pagamento diferentes, R$ 50 mil ou mais);
- *  - correria de fim de ano: metade ou mais do que recebeu de junho a dezembro saiu nos 10 últimos dias do ano (R$ 1 milhão ou mais);
+ *  - correria de fim de ano: metade ou mais do que recebeu de junho a 15 de janeiro saiu de 22/12 a 15/01 (R$ 1 milhão ou mais); vale o
+ *    dezembro mais novo e diz se já tinha acontecido antes (dono 27/12, "Fazer os dois");
  *  - uma empresa domina o órgão: leva metade ou mais do que ele paga a empresas (órgão com R$ 5 milhões ou mais).
  * Folha, INSS, previdência, bancos e outros órgãos NÃO saem (dono 23/12: "se isso importa, não tem que tirar não"): vão para o
  * bloco de órgãos, separados das empresas. Um caso é grave com 2 sinais de tipos diferentes ou com 1 gritante.
@@ -105,9 +106,10 @@ function sinaisDosPagamentos(pagos, { antes = {}, agora = Date.now(), chaveCredo
     const orgao = ORGAO_OU_FOLHA.test(sem(l.credor))
     if (!orgao && UG_DE_FORA.test(sem(l.ug))) continue
     const chave = `${orgao ? 'o' : 'e'}|${k}`
-    const x = credores.get(chave) || { k, credor: l.credor, orgao, total: 0, meses: {}, ugs: new Map(), rep: [], fim: {} }
+    const x = credores.get(chave) || { k, credor: l.credor, orgao, total: 0, meses: {}, ugs: new Map(), rep: [], fim: {}, jan: {} }
     x.meses[m] = (x.meses[m] || 0) + v
     if (l.fim10) x.fim[m] = (x.fim[m] || 0) + l.fim10
+    if (l.jan15) x.jan[m] = (x.jan[m] || 0) + l.jan15
     if (m >= primeiro) {
       x.total += v
       x.ugs.set(l.ug, (x.ugs.get(l.ug) || 0) + v)
@@ -142,12 +144,22 @@ function sinaisDosPagamentos(pagos, { antes = {}, agora = Date.now(), chaveCredo
         flags.push({ tipo: 'repetido', peso: 25, nivel: 'atencao', nome: 'Mesmo valor pago mais de uma vez no dia', texto: `${m.ug} pagou ${m.n} vezes ${reais(m.valor)} no dia ${m.dia.split('-').reverse().join('/')}${x.rep.length > 1 ? ` (e mais ${x.rep.length - 1} ${x.rep.length === 2 ? 'dia igual' : 'dias iguais'} no período)` : ''}. Pode ser parcela ou serviço diferente: conferir as notas para não ter pagamento em dobro.` })
         casos.push({ regra: 'repetido', mes: m.mes, valor: m.valor * m.n, media: m.valor, vezes: m.n, a_mais: extra })
       }
-      for (const dez of fechados.concat(meses.includes(atual) ? [atual] : []).filter((m) => m.endsWith('-12') && x.fim[m])) {
-        const janela = meses.filter((m) => m >= `${dez.slice(0, 4)}-06` && m <= dez).reduce((t, m) => t + (x.meses[m] || 0), 0)
-        if (x.fim[dez] < SOBRA_MINIMA || x.fim[dez] < FATIA * janela) continue
-        flags.push({ tipo: 'fim_de_ano', peso: 20, nivel: 'atencao', nome: 'Correria de fim de ano', texto: `${reais(x.fim[dez])} dos ${reais(janela)} recebidos no segundo semestre de ${dez.slice(0, 4)} saíram nos 10 últimos dias do ano. Conferir se o que foi pago já estava entregue.` })
-        casos.push({ regra: 'fim_de_ano', mes: dez, valor: x.fim[dez], media: 0, vezes: x.fim[dez] / janela, a_mais: x.fim[dez] })
-        break
+      // dono 27/12 ("Fazer os dois"): a corrida vai de 22 de dezembro a 15 de janeiro (o gasto de dezembro pago em janeiro conta) e
+      // vale o dezembro mais novo; se o de antes também correu, o texto diz que se repetiu
+      const corridas = []
+      for (const dez of meses.filter((m) => m.endsWith('-12') && m <= atual)) {
+        const jan = `${Number(dez.slice(0, 4)) + 1}-01`
+        const emJan = x.jan[jan] || 0, valor = (x.fim[dez] || 0) + emJan
+        if (!valor) continue
+        const janela = meses.filter((m) => m >= `${dez.slice(0, 4)}-06` && m <= dez).reduce((t, m) => t + (x.meses[m] || 0), 0) + emJan
+        if (valor < SOBRA_MINIMA || valor < FATIA * janela) continue
+        corridas.push({ dez, valor, janela, emJan })
+      }
+      const c = corridas[corridas.length - 1]
+      if (c) {
+        const ano = c.dez.slice(0, 4), antes = corridas.slice(0, -1).map((o) => `dezembro de ${o.dez.slice(0, 4)}`)
+        flags.push({ tipo: 'fim_de_ano', peso: 20, nivel: 'atencao', nome: 'Correria de fim de ano', ...(antes.length ? { repetiu: antes } : {}), texto: `${reais(c.valor)} dos ${reais(c.janela)} recebidos de junho de ${ano} a 15 de janeiro de ${Number(ano) + 1} saíram entre 22 de dezembro e 15 de janeiro${c.emJan ? ` (${reais(c.emJan)} já em janeiro: gasto do fim do ano pago depois)` : ''}.${antes.length ? ` A mesma corrida já tinha acontecido em ${antes.join(' e ')}.` : ''} Conferir se o que foi pago já estava entregue.` })
+        casos.push({ regra: 'fim_de_ano', mes: c.dez, valor: c.valor, media: 0, vezes: c.valor / c.janela, a_mais: c.valor })
       }
       for (const p of (dominio.get(x.k) || []).slice(0, 1)) {
         flags.push({ tipo: 'domina', peso: 15, nivel: 'atencao', nome: 'Uma empresa domina o órgão', texto: `Leva ${Math.round(p.fatia * 100)}% de tudo o que ${p.ug} paga a empresas (${reais(p.valor)} de ${reais(p.total)}). Conferir se houve disputa.` })
