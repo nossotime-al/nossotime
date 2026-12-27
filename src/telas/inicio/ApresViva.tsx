@@ -83,11 +83,11 @@ export function ApresViva({ vista, tipo, titulo, quadros, k: k0, ir, fechar, vis
   if (!q) return null
   const px = (c: { x: number; y: number; w: number; h: number }): CSSProperties => ({ transform: `translate(${Math.round(c.x)}px, ${Math.round(c.y)}px)`, width: c.w, height: c.h })
   return createPortal(
-    <div ref={raiz} className={'ini av av-' + vista} role="dialog" aria-modal="true" aria-label={(controles ? '' : 'Apresentação: ') + titulo} style={{ '--u': u } as CSSProperties} {...atributos(visual)}
+    <div ref={raiz} className={'ini av av-' + vista} role="dialog" aria-modal="true" aria-label={(controles ? '' : 'Apresentação: ') + titulo} style={{ '--u': u } as CSSProperties} data-sem-layout={semLayout || undefined} {...atributos(visual)}
       onTouchStart={(e) => { x0.current = e.touches[0].clientX }} onTouchEnd={(e) => { if (x0.current == null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (Math.abs(d) > 60) andar(d < 0 ? 1 : -1) }}>
       <canvas className="ini-brilho" aria-hidden="true" /><canvas className="ini-fitas" aria-hidden="true" /><canvas className="ini-luz" aria-hidden="true" />
       {quadros.map((x, i) => <i key={x.k} className={'ini-cor av-t-' + (x.tom || 'a')} data-corfita={i} />)}
-      <header className="av-cab"><b>{titulo}</b><span className="av-ctl">{!semLayout && <BotaoLayoutApres />}{controles ?? <><FazerDiferente tipo={tipo} visual={visual} mudar={setVisual} classe="ini-bt" /><button type="button" className="ini-bt" onClick={fechar}><Icone n="fechar" t={18} />Fechar</button></>}</span></header>
+      <header className="av-cab"><b>{titulo}</b><span className="av-ctl"><BotaoLayoutApres />{controles ?? <><FazerDiferente tipo={tipo} visual={visual} mudar={setVisual} classe="ini-bt" /><button type="button" className="ini-bt" onClick={fechar}><Icone n="fechar" t={18} />Fechar</button></>}</span></header>
       <main className="av-caixa" style={px(cena.caixa)}><CabeNaTela key={vista + q.k + roupa} className="av-entra"><article className={'av-q av-c-' + (q.tom || 'a') + (q.valor ? ' com-valor' : '')} aria-live="polite">
         <p className="av-olho">{q.olho}</p>
         {q.valor && <strong className="av-valor">{q.valor}</strong>}

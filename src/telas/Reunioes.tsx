@@ -116,7 +116,7 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre, comSala }: { eu: M
   )
 }
 
-export function ReuniaoTela({ r, eu, membros, online, adm, ir, reunioes, itens, gestao }: { reunioes: Reuniao[]; itens: Item[]; /** só para quem vê as metas */ gestao?: Gestao; r?: Reuniao; eu: Membro; membros: Membro[]; online: Set<string>; adm: boolean; ir: (h: string) => void }) {
+export function ReuniaoTela({ r, eu, membros, online, adm, ir, reunioes, itens, metas }: { reunioes: Reuniao[]; itens: Item[]; /** só para quem vê as metas */ metas?: Gestao; r?: Reuniao; eu: Membro; membros: Membro[]; online: Set<string>; adm: boolean; ir: (h: string) => void }) {
   const orbita = useOrbita()
   const [editar, setEditar] = useState(false)
   const [ata, setAta] = useState(r?.ata?.texto ?? '')
@@ -143,7 +143,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir, reunioes, itens, 
   const comAta = dono || Boolean(r.ata) || fazAta, comP = comPauta(r), antes = r.status === 'agendada' && r.quando > Date.now()
   // antes da reunião a missão é a pauta; na hora dela e depois, a ata
   const vendo = lado || (comP && (antes || !comAta) ? 'pauta' : comAta ? 'ata' : 'gente'), lados: [string, string, number][] = [...(comP ? [['pauta', 'Pauta', 0] as [string, string, number]] : []), ...(comAta ? [['ata', 'Ata', 0] as [string, string, number]] : []), ['gente', 'Participantes', ps.length], ['anexos', 'Anexos', r.anexos?.length ?? 0]]
-  const pauta = comP ? <PautaDaReuniao r={r} eu={eu} membros={membros} adm={adm} reunioes={reunioes} itens={itens} gestao={gestao} /> : null
+  const pauta = comP ? <PautaDaReuniao r={r} eu={eu} membros={membros} adm={adm} reunioes={reunioes} itens={itens} gestao={metas} /> : null
   const comRodape = (dono && r.status !== 'encerrada') || temCentral(eu)
   return (
     <article className={'detalhe' + (fazAta ? ' faz-ata' : '')} data-cena={orbita ? undefined : ''} data-lado={orbita ? undefined : vendo}>
