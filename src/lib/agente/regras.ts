@@ -8,6 +8,7 @@ import { CALMAS, QUEIXAS, SOCORRO, SOLTAS, calmo, contraGente, ehQueixa, pedeSoc
 import { ensinar, explicar, explicarApp, explicarVideo } from './explica'
 import { DEPOIS, PRIMEIRO, outroJeito, semAbreviar } from './jeitos'
 import { lembrar } from './memoria'
+import { lerPedido } from './pedidos'
 import { doManual, indiceDoManual, textoDoManual } from './manual'
 import { arruma, base, diaDe, lerData, lerPessoas, lerUrgencia, maiuscula, palavras, peloAssunto, semTrechos, type Gente, type Pessoas, type Trecho } from './ler'
 
@@ -124,12 +125,20 @@ function interpretar(dito0: string, c: Contexto): Entendido | null {
   if (/^quem\b.*\bmais\b.*\b(?:comandos?|tarefas?|demandas?|trabalho)\b/.test(base(t))) return perguntasSoltas(t, base(t), c)
   // "tem como apagar mensagem?": pergunta de como é, não pedido
   const duvida = /^(?:tem como|da (?:para|pra)|e possivel)\b/.test(base(t)) ? doManual(t) : null; if (duvida) return diz(textoDoManual(duvida, c.vida.eu.tipo))
+  const tarefa = c.pendente ? null : novaTarefa(dito, c); if (tarefa) return tarefa
   const antes = c.pendente ? null : outroJeito(t, PRIMEIRO)
   // "o que foi concluído hoje?", "o que está comigo?": a resposta certa mora nas perguntas soltas
   if (!c.pendente && /^(?:o )?que (?:(?:eu )?conclui|foi (?:concluido|resolvido|feito))\b.*\b(?:hoje|ontem|semana)\b|^o que (?:esta comigo|aconteceu (?:hoje|ontem|essa semana))\?$/.test(base(antes ?? t))) { const p = perguntasSoltas(antes ?? t, base(antes ?? t), c); if (p) return p }
   const r = (antes && (ler(antes, c) || perguntasSoltas(antes, base(antes), c))) || ler(dito, c); if (r || !t) return r
   const outro = outroJeito(t, DEPOIS)
   return (outro && ler(outro, c)) || nomeNoFim(t, c) || perguntasSoltas(t, base(t), c)
+}
+/** Os jeitos de pedir uma tarefa (pedidos.ts), já no formulário. */
+function novaTarefa(dito: string, c: Contexto): Entendido | null {
+  const p = lerPedido(dito, c.possiveis, c.agora ?? Date.now()); if (!p) return null
+  if (!c.cria) return diz(PELO_FORMULARIO, [], 'formulario')
+  const [titulo, descricao] = tituloEPedido(p.titulo)
+  return { j: montado(p.monitora ? 'monitoramento' : 'simples', { titulo, descricao, pessoas: p.pessoas, responsavel: p.pessoas[0] ?? '', prazo: p.prazo, nivel: p.nivel, duvida: p.pessoas.length ? '' : 'Escolha para quem vai.' }) }
 }
 const LUGAR_NO_FIM = /^(?:vila|jardim|santa|santo|sao|bairro|rua|avenida|alto|cidade|conjunto|barra|praia|serra|boa|bom|ponta|pajucara|benedito|tabuleiro|cruz|centro|parque|residencial|loteamento|grota|favela|escola|hospital|posto|creche|secretaria|zona|lagoa|chao|feitosa|clima|rio|antares|petropolis|trapiche|vergel)\b/
 /** "Fazer urgente o plano da encosta, Paula Soares" (dono 27/12 12h21): o nome veio no fim. É o mesmo pedido com o nome na frente. */
@@ -196,6 +205,8 @@ function perguntasSoltas(t: string, b: string, c: Contexto): Entendido | null {
   if (/\bvenc\w* (?:primeiro|antes|logo)\b|\bproxim[oa] (?:a vencer|vencimento|prazo)\b/.test(b)) { const i = abertos.find((x) => !atrasado(x, agora) && papelNo(x, uid) !== 'da equipe'); return diz(i ? `${i.titulo}\n${umCartao(i, 'quando vence', uid, agora)}` : 'Nada com prazo pela frente.', i ? [i.id] : []) }
   const qm = /^quando (?:foi que )?(?:eu )?(?:mandei|criei|pedi|enviei|abri|recebi|chegou)\s+/.exec(b); if (qm) { const l = peloAssunto(v.itens, t.slice(qm[0].length), (i) => i.titulo); if (l.length === 1) return diz(`${l[0].titulo}: criado por ${l[0].criador === uid ? 'você' : primeiro(l[0].criador_nome)} em ${quando(l[0].criado_em)}.`, [l[0].id]) }
   if (/^como (?:esta|ta|anda|vai) (?:o |a |meu |minha )?(?:time|equipe|turma|pessoal|secretaria)[\s?!.]*$/.test(b)) { const at = abertos.filter((i) => atrasado(i, agora)); return diz(abertos.length ? `${situacoes(abertos, agora)}.` : 'Nada em aberto.', at.map((i) => i.id)) }
+  // "já liguei para o Conselho": era um lembrete
+  const ja = /^(?:eu )?ja [a-z]+(?:ei|i|iz)\s+/.exec(b); if (ja) { const l = peloAssunto(v.abertos.filter((x) => !x.resolvido_em), t.slice(ja[0].length), (x) => x.titulo); if (l.length === 1) return { j: acao('lembrete_feito', { itens: [l[0].id], resposta: 'Confira:' }) }; const f = t.slice(ja[0].length); if (!/\?\s*$/.test(t) && acharAlvos(f, abertos.filter((i) => estaCom(i, uid)), c).length === 1) return ler(`conclui ${f}`, c) }
   // "vamos fazer a reforma da escola": é coisa nova, monta e pergunta só para quem (dono 27/12 9h39)
   if (c.cria && !/\?\s*$/.test(t)) {
     const s = arruma(semComeco(t, QUERO)), bs = base(s), fazer = /^(?:fazer|realizar|executar|comecar|iniciar|providenciar) (?:a |o |as |os |uma |um )?(?=[a-z])/.exec(bs), v1 = bs.split(' ')[0]
@@ -208,8 +219,6 @@ function perguntasSoltas(t: string, b: string, c: Contexto): Entendido | null {
   const cq = /^(?:como (?:e que )?(?:esta|estao|ta|tao|anda|andam|vai|vao)|qual (?:e )?(?:o |a )?(?:indice|numero|taxa|percentual|situacao|media)(?: d[aeo]s?)?|quantos? (?:casos?|obitos?|mortes?|alunos?|leitos?))\s+(?:o |a |os |as )?/.exec(b)
   if (cq && c.sozinho && palavras(b.slice(cq[0].length)).length && !sobreQuem(t, c)) return diz(`Não achei nenhum comando sobre "${arruma(t.slice(/^quant/.test(b) ? 0 : cq[0].length).replace(/[\s?!.]+$/, ''))}".${c.cria ? ' Se é um número da cidade ou do Estado, ele fica em Dados públicos, no menu do alto.' : ''}`)
   if (/^(?:repete|repita|repetir|nao entendi|como assim|o que|que|hein|e agora|e ai|explica melhor)[\s?!.]*$/.test(b)) return diz(c.anterior?.pergunta ?? `Me diga para quem é, o que fazer e até quando. ${c.cria ? 'Por exemplo: "Ana, levantar o estoque até sexta".' : 'Por exemplo: "O que eu tenho para hoje?"'}`)
-  // "já liguei para o Conselho": era um lembrete
-  const ja = /^(?:eu )?ja [a-z]+(?:ei|i|iz)\s+/.exec(b); if (ja) { const l = peloAssunto(v.abertos.filter((x) => !x.resolvido_em), t.slice(ja[0].length), (x) => x.titulo); if (l.length === 1) return { j: acao('lembrete_feito', { itens: [l[0].id], resposta: 'Confira:' }) } }
   if (/^quem (?:te )?(?:criou|fez|inventou|programou)(?: (?:voce|vc|o timi))?[\s?!.]*$|^qual (?:e )?(?:o )?seu nome/.test(b)) return diz('Sou o Timi, o assistente do Nosso Time. Eu preparo e você confere.')
   if (/\b(?:burro|idiota|inutil|pessimo|horrivel|nao presta|nao entende|nao serve|nao funciona|ta errado|esta errado|nao foi isso|nao era isso|nao e isso|errou)\b/.test(b) && palavras(b).length <= 6) return diz('Desculpe. Me diga com outras palavras que eu tento de novo, ou preencha pelo formulário.', [], 'formulario')
   if (/\b(?:piada|poema|musica|receita|previsao do tempo|vai chover|clima|temperatura|futebol|jogo|noticias?|loteria|horoscopo|traduz\w*|traducao|(?:tamanho da )?letras?|fonte)\b/.test(b) || /\b(?:escrev\w*|redig\w*|faz|fazer|elabor\w*)\b.*\b(?:oficio|carta|discurso|texto|e-?mail|memorando|portaria)\b/.test(b)) return diz('Isso eu ainda não faço. Eu cuido dos seus comandos, reuniões, lembretes, mensagens e avisos.')

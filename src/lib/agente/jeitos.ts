@@ -8,6 +8,7 @@ type Jeito = [RegExp, (g: (n: number) => string, m: RegExpExecArray) => string |
 
 /** Escrita de celular: "q", "vc", "hj", "p/". */
 export const semAbreviar = (t: string) => t.replace(/(^|[\s,])(q|n|vc|vcs|hj|amh|tb|tbm|pq|msg|qdo|qnd|qto|obg|blz|dps|cmg|ngm|td|tds)(?=$|[\s,.!?])/gi, (_, a: string, w: string) => a + ({ q: 'que', n: 'não', vc: 'você', vcs: 'vocês', hj: 'hoje', amh: 'amanhã', tb: 'também', tbm: 'também', pq: 'porque', msg: 'mensagem', qdo: 'quando', qnd: 'quando', qto: 'quanto', obg: 'obrigado', blz: 'beleza', dps: 'depois', cmg: 'comigo', ngm: 'ninguém', td: 'tudo', tds: 'todos' } as Record<string, string>)[w.toLowerCase()]).replace(/(^|\s)p\/\s*/gi, '$1para ').replace(/(^|\s)c\/\s*/gi, '$1com ')
+  .replace(/((?:ped|fal|mand|diz|pass)\p{L}*) p (?=\p{L})/giu, '$1 para ')
   // "marca aí", "reunião de 1 hora", "no meu gabinete": não mudam o pedido
   .replace(/^((?:marc|agend|cri|faz|anot|cobr|mand|p[õo]e|bot)\p{L}*) a[íi](?=\s)/iu, '$1').replace(/(reuni[ãa]o) (?:de|com) (?:\d+|uma|duas|meia) (?:horas?|minutos?|min)(?=\s)/i, '$1').replace(/\b(n[oa]) (?:meu|minha|nosso|nossa) (?=gabinete|sala|secretaria)/gi, '$1 ')
   // "Ana, por favor, mande a lista": a gentileza não entra no assunto
@@ -20,6 +21,14 @@ const PEDIR = '(?:ped|solicit|quero|precis|gostaria|queria)'
 const VERBO = /^(?:[a-z]{2,}(?:ar|er|ir)|que|para|pra)\b/
 /** Valem antes das regras: a frase seria entendida como outra coisa. */
 export const PRIMEIRO: Jeito[] = [
+  // dos 500 pedidos (dono 27/12 13h03)
+  [/^(?:(?:cri|faz|fac|anot|abr)\w* )?(?:uma )?tarefa (?:para|pra) mim\s*[:,]?\s*(.+)$/, (g) => `me lembra de ${g(1)}`], [/^(?:eu )?(?:preciso|tenho que) (?:me )?lembrar d[aeo] (.+)$/, (g) => `me lembra de ${g(1)}`],
+  [/^(?:bot|coloc|poe|anot)\w* na minha agenda (?:para |pra )?(?:[oa] )?(?!reuniao)(.+)$/, (g) => `me lembra de ${g(1)}`],
+  [/^(?:ped|cobr|quer)\w* (?:uma )?(?:posicao|retorno|resposta) d([oa]s?) (.+?)(?: (?:para|pra|pro|ao) (?:o |a )?[a-z]+(?: [a-z]+)?)?[.!]?$/, (g) => `cobra ${g(1)} ${g(2)}`], [/^d[ae]r? uma cobrada n([oa]) (.+)$/, (g) => `cobra ${g(1)} ${g(2)}`],
+  [/^(aceit|aprov|autoriz)\w* o (?:mais )?prazo que (?:o |a )?([a-z]+(?: [a-z]+)?) pediu[.!]?$/, (g) => `aprova o prazo do ${g(2)}`],
+  [/^(?:[oa]s? )?(.+?) nao (?:acabou|terminou|ficou pront[oa]|foi resolvid[oa]),? (?:(?:pode )?reabr[aei]r?)[.!]?$/, (g) => `reabre ${g(1)}`],
+  [/^(?:o |a )?[a-z]+(?: [a-z]+)? nao (?:vai |esta |ta )?(?:da|dar|dando|consegue dar) conta d([oa]s?) (.+?)[,.] (?:passa|manda|deixa) (?:para|pra|pro|com) (.+)$/, (g) => `passa ${g(1)} ${g(2)} para ${g(3)}`],
+  [/^(?:respond|escrev)\w* n([oa]) (.+?) que (.+)$/, (g) => `comenta n${g(1)} ${g(2)} que ${g(3)}`], [/^(?:eu )?preciso de (mais \d+ (?:dias?|semanas?)) (?:para|pra|n[oa]) (?:[oa] )?(.+)$/, (g) => `pede ${g(1)} para ${g(2)}`],
   // o que é da pessoa, de outros jeitos (dono 27/12 12h46)
   [/^quem (?:ainda )?(?:nao (?:fez|entregou|concluiu|terminou|cumpriu)|atrasou|(?:esta|ta) (?:com|em) atraso)(?: (?:o |a |ainda|nada|tarefa|comando|parte|dele|dela|que |eu |mandei|pedi)*)?[\s?!.]*$/, () => 'quem está atrasado?'],
   [/^(?:o )?que (?:foi que )?(?:eu )?(?:mandei|pedi) (?:e|que) (?:ainda )?(?:nao|ninguem) (?:fizeram|fez|foi feito|entregaram|entregou|cumpriram|concluiram)[\s?!.]*$/, () => 'o que mandei que está atrasado?'],

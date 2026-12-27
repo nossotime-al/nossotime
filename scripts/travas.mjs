@@ -3186,7 +3186,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     trava('Custo do Timi: modelo mais barato da Meta que não treina com os dados, preço da Meta, dólar do dia com IOF, e o teste pago só à mão', /function custoMuse\(u\)/.test(iaf) && /: 'muse-ember-1\.1'\n/.test(iaf) && /coleta_status\/dolar'/.test(iaf) && /guardarDolar\(db\(\)/.test(ler('functions/coleta.js')) && /await cobraMuse\(e\.conta\)/.test(iaf) && /somaTimi\(v\?\.timi, reais, onde, Date\.now\(\), dolares\)/.test(iaf) && !/^\s*push:/m.test(tt)) }
   // dono 27/12: "o nosso agente, o robô de regra, vai ser o principal"; a IA da Meta "configurada, mas desligada"
   {
-    const { conferir } = await import('./testar-agente.mjs'), t = conferir(), ag = ['ler', 'regras', 'explica', 'jeitos', 'calma', 'memoria'].map((f) => ler(`src/lib/agente/${f}.ts`)).join('\n'), acoesDoAgente = doServidor.filter((a) => !new RegExp(`'${a}'`).test(ag))
+    const { conferir } = await import('./testar-agente.mjs'), t = conferir(), ag = ['ler', 'regras', 'explica', 'jeitos', 'calma', 'memoria', 'pedidos'].map((f) => ler(`src/lib/agente/${f}.ts`)).join('\n'), acoesDoAgente = doServidor.filter((a) => !new RegExp(`'${a}'`).test(ag))
     trava(`Agente de regras: entende as ${t.total} frases do dia a dia e as conversas`, t.falhas.length === 0 && t.total >= 120, t.falhas.map(([f]) => f).join(' | '))
     const { conferirNovidades } = await import('./testar-manual.mjs'), { conversa } = await import('./testar-agente.mjs'), nv = conferirNovidades({ conversa, ler })
     trava(`Timi: sabe explicar toda tela, item do menu, opção de Configurações e botão ensinado (${nv.total}); novidade entra no manual junto (dono 27/12 12h38)`, nv.falhas.length === 0 && nv.contagem.menu >= 14 && nv.contagem.ajustes >= 9 && nv.contagem.botoes >= 9 && nv.contagem.rotas >= 25, nv.falhas.join(' | ') || JSON.stringify(nv.contagem))
@@ -3209,6 +3209,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   }
   // dono 27/12 12h: "faça uma lista do que o usuário possivelmente pode perguntar ao Timi para ele decorar... Quero 500 perguntas"
   {
+    { const { testarPedidos } = await import('./testar-pedidos-timi.mjs'), p = testarPedidos(); trava(`Timi: monta certo os ${p.total} jeitos de pedir tarefa, com quem, o quê, até quando e a urgência (dono 27/12 13h03)`, p.falhas.length === 0 && p.total >= 500, p.falhas.join(' | ')) }
     const { testarMemoria } = await import('./testar-memoria-timi.mjs'), t = testarMemoria()
     trava(`Timi: memória com ${t.total} perguntas, cada uma com a resposta certa para chefe e Servidor(a), e pedido nunca cai nela`, t.falhas.length === 0 && t.total >= 500, t.falhas.join(' | ').slice(0, 600))
   }
