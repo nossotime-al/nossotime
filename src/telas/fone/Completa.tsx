@@ -9,10 +9,8 @@ import { TimiVivo, type Gesto } from './TimiVivo'
 import timi from '../../assets/timi/timi.webp'
 import { Icone } from '../../icones'
 import { useEstiloFone } from '../../lib/estiloFone'
-import { atrasado, fechado, nomesResponsaveis, rotuloItem, type Item } from '../../lib/modelo'
-import { SeloCobrado } from '../SeloCobrado'
 import { Ajuda } from '../Ajuda'
-import { Circulo, Giro, Grande, pedirCobranca, primeiroNome, tempoDoItem, useOrbita, type CorOrbita } from './Orbita'
+import { Circulo, Grande, useOrbita, type CorOrbita } from './Orbita'
 import { Escolha } from './Escolha'
 import './completa.css'
 import './resto.css'
@@ -27,42 +25,14 @@ export const MarcaNoAlto = () => (useOrbita() ? <div className="marca-alto"><Mar
 /** O alto das janelas de aviso: a marca e o Timi, para a pessoa saber quem está falando. */
 export const AltoDaJanela = ({ gesto = 'aviso' }: { gesto?: Gesto }) => <div className="jan-alto" aria-hidden="true"><Marca /><TimiVivo gesto={gesto} className="jan-timi" /></div>
 
-const MAX = 12
-/** Demandas: o que está na lista, um de cada vez no círculo. Vale para o filtro escolhido. */
-export function DemandasEmOrbita({ lista, atual, mudar, ir, podeCobrar }: { lista: Item[]; atual: number; mudar: (k: number) => void; ir: (h: string) => void; podeCobrar: boolean }) {
-  const sala = useEstiloFone() === 'sala', volta = lista.slice(0, MAX), k = Math.min(atual, volta.length - 1), i = volta[k]
-  if (!i) return null
-  if (sala) return (
-    <section className="dem-sala" role="group" aria-label="Demandas da lista">{volta.map((x) => { const y = tempoDoItem(x); return (
-      <button key={x.id} type="button" onClick={() => ir('#item/' + x.id)}><Grande t={y.grande} cor={y.cor} />{y.sub && <small>{y.sub}</small>}<b>{x.titulo}</b><small>{nomesResponsaveis(x) || rotuloItem(x)}</small>{x.nivel === 'urgente' && !fechado(x) && <em className="orb-t-ruim">Urgente</em>}</button>) })}</section>
-  )
-  const t = tempoDoItem(i), abrir = () => ir('#item/' + i.id), cobrar = podeCobrar && atrasado(i)
-  return (
-    <section className="dem-orbita" aria-label="Um por vez">
-      <Giro cores={volta.map((x) => tempoDoItem(x).cor)} atual={k} mudar={mudar} nome="Demandas da lista">
-        <button type="button" className="orb-abre" onClick={abrir}><Grande t={t.grande} cor={t.cor} />{t.sub && <small>{t.sub}</small>}<b className="orb-tit">{i.titulo}</b><small>{nomesResponsaveis(i) || rotuloItem(i)}</small></button>
-      </Giro>
-      <SeloCobrado i={i} />
-      <div className="orb-botoes">
-        {cobrar && <button type="button" className="orb-bt cheio" onClick={() => { pedirCobranca(i.id); abrir() }}>Cobrar {primeiroNome(i.responsavel_nome)}</button>}
-        <button type="button" className={'orb-bt' + (cobrar ? '' : ' cheio')} onClick={abrir}>Abrir</button>
-      </div>
-      {volta.length > 1 && <p className="orb-conta">{k + 1} de {lista.length}</p>}
-    </section>
-  )
-}
-
-/** Nada esperando: o círculo cheio, uma frase e pronto. */
-export const EmDia = ({ texto }: { texto: string }) => <section className="dem-orbita"><Circulo partes={[{ de: 0, ate: 1, cor: 'bom', esp: 16 }]}><Grande t="Em dia" cor="bom" /><small>{texto}</small></Circulo></section>
-
 const COR_DO_FILTRO: Record<string, CorOrbita> = { atrasados: 'ruim', urgentes: 'atencao', fechados: 'bom' }
 /** Achar um comando no celular: uma busca e uma escolha, no lugar das fileiras de botões. */
 export function BuscaDemandas({ busca, buscar, filtro, filtros, filtrar, assunto, assuntos, porAssunto }: { busca: string; buscar: (t: string) => void; filtro: string; filtros: [string, string, number][]; filtrar: (f: string) => void; assunto: string; assuntos: [string, string][]; porAssunto: (id: string) => void }) {
   return (
     <div className="dem-achar">
       <label className="dem-busca"><Icone n="busca" t={18} /><input className="busca" type="search" placeholder="Buscar" aria-label="Buscar" value={busca} onChange={(e) => buscar(e.target.value)} /></label>
-      {/* dono 27/12 1h45: no lugar do menu cinza do aparelho; 9h19: abre de baixo, com a lista atrás */}
-      <Escolha nome="Mostrar" valor={filtro} escolher={filtrar} opcoes={filtros.map(([id, nome, n]) => ({ id, nome, n, cor: COR_DO_FILTRO[id] }))} />
+      {/* dono 27/12 18h42 ("Destaque e grade"): o que mostrar vira uma fileira de pílulas com o número, que corre para o lado */}
+      <div className="orb-pilulas" role="group" aria-label="Mostrar">{filtros.map(([id, nome, n]) => <button key={id} type="button" aria-pressed={id === filtro} className={id === filtro ? 'on' : undefined} onClick={() => { if (id !== filtro) filtrar(id) }}>{nome}<b className={n && id !== filtro && COR_DO_FILTRO[id] ? 'orb-t-' + COR_DO_FILTRO[id] : undefined}>{n}</b></button>)}</div>
       {assuntos.length > 0 && <Escolha nome="Assunto" valor={assunto} escolher={porAssunto} opcoes={[{ id: '', nome: 'Todos os assuntos' }, ...assuntos.map(([id, nome]) => ({ id, nome }))]} />}
     </div>
   )

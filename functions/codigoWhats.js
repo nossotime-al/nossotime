@@ -18,6 +18,7 @@
  */
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
+const { semInglesWhats } = require('./sem-ingles')
 const crypto = require('crypto')
 
 const APPS = {
@@ -72,7 +73,7 @@ async function mandarWhats(fone, codigo, app) {
       components: [{ type: 'body', parameters: [`Código de entrada do ${app}`, `${codigo}. Vale 5 minutos. Não passe para ninguém`].map((text) => ({ type: 'text', text })) }] }
   const r = await fetch(`https://graph.facebook.com/v21.0/${WHATSAPP_NUMERO_ID}/messages`, {
     method: 'POST', headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', to: fone.replace(/\D/g, ''), type: 'template', template }),
+    body: JSON.stringify({ messaging_product: 'whatsapp', to: fone.replace(/\D/g, ''), type: 'template', template: semInglesWhats({ template }).template }),
   })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) console.log(`codigoWhats: Meta recusou, código ${j.error?.code ?? r.status}`)

@@ -1,0 +1,39 @@
+// Dono 27/12: "Isso é um comando que tem que ser fechado com anexo e comentário... o Timi só pede pra escrever". O Timi fecha do jeito da tela:
+// o mesmo nome, o mesmo texto obrigatório e o mesmo anexo. No aviso de prazo, oferece fechar e pedir mais prazo, com a hora do prazo (não a do aviso).
+// Meta e projeto do Plano da gestão o Timi não fecha ("é coisa de gestão, em tela grande"). Não toca no banco. Rodar: node scripts/testar-fechar-timi.mjs
+import { readFileSync } from 'node:fs'
+import { acoes } from './agente-carregar.mjs'
+const ler = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8')
+const D = 864e5, AGORA = Date.now()
+const eu = { id: 'jp', nome: 'Jose Paulao', tipo: 'setor', ativo: true }, lia = { id: 'lia', nome: 'Lia Melo', tipo: 'secretario', ativo: true }
+const item = (id, mais = {}) => ({ id, titulo: `Comando ${id}`, tipo: 'comando', formato: 'simples', nivel: 'normal', status: 'andamento', criado_em: AGORA - 2 * D, prazo: AGORA + 5 * 36e5, criador: 'lia', criador_nome: 'Lia Melo',
+  participantes: { jp: { nome: eu.nome, papel: 'destino', em: 0 } }, responsavel: 'jp', responsavel_nome: eu.nome, responsaveis: { jp: eu.nome }, ...mais })
+const itens = [item('c'), item('p', { participantes: { jp: { nome: eu.nome, papel: 'destino', em: 0 }, ana: { nome: 'Ana', papel: 'destino', em: 0 } }, responsavel: 'ana', responsavel_nome: 'Ana', responsaveis: { ana: 'Ana' } }),
+  item('m', { formato: 'monitoramento', criador: 'jp', participantes: {} , responsavel: undefined, responsaveis: undefined }), item('pl', { formato: 'monitoramento', criador: 'jp', plano: { pid: 'x', programa: 'y', inicio: AGORA - D } }), item('ps', { plano: { pid: 'x', programa: 'y', inicio: AGORA - D } })]
+const vida = { eu, itens, reunioes: [], membros: [eu, lia], abertos: [], online: new Set(), conversas: [], avisos: [], fixados: [], ferias: {} }
+const age = { eu, vida, veTudo: false, adm: false, possiveis: [], nomeTipo: 'Comando', arquivos: [], ir() {}, criar: async () => '' }
+const acao = (a, id) => ({ formato: 'acao', transcricao: '', resposta: '', acao: a, itens: [id], pessoas: [], titulo: '', descricao: '', prazo: 0, nivel: 'normal', local: '', valor: '' })
+const falhas = [], confere = (nome, ok, veio) => { if (!ok) falhas.push(`${nome} | veio: ${JSON.stringify(veio)}`) }
+const ficha = (a, id, quem = age) => acoes.fichaDaAcao(acao(a, id), quem), campos = (f) => typeof f === 'string' ? f : f.campos.map((c) => `${c.k}:${c.nome}${c.opcional ? '?' : ''}`).join()
+let f = ficha('concluir', 'c')
+confere('comando com responsável: Fechar como resolvido, botão Fechar, como na tela', f.nome === 'Fechar como resolvido' && f.botao === 'Fechar' && campos(f) === 'texto:Como foi resolvido,anexo:Anexo?', f.nome + ' ' + campos(f))
+f = ficha('concluir', 'p')
+confere('colega no comando: Concluir minha parte, justificativa e foto', f.nome === 'Concluir minha parte' && campos(f) === 'texto:Justificativa,anexo:Foto?', f.nome + ' ' + campos(f))
+f = ficha('concluir', 'm', { ...age, veTudo: true })
+confere('monitoramento: Concluir o monitoramento, com anexo', f.nome === 'Concluir o monitoramento' && campos(f) === 'texto:Como foi resolvido,anexo:Anexo?', typeof f === 'string' ? f : f.nome + ' ' + campos(f))
+f = ficha('registrar', 'm', { ...age, veTudo: true })
+confere('registrar o que foi feito: com anexo, como na tela', campos(f) === 'texto:O que foi feito,anexo:Anexo?', campos(f))
+for (const a of ['concluir', 'encerrar', 'excluir']) for (const id of ['pl', 'ps']) { const x = ficha(a, id, { ...age, veTudo: true, adm: true }); confere(`Plano da gestão (${id}): o Timi não faz ${a}, só aponta a tela grande`, typeof x === 'string' && x.includes(acoes.NO_PLANO), x) }
+const nomes = (n) => acoes.respostasDoAviso(n, vida, false, false).map((r) => `${r.nome}:${r.acao.acao}`).join()
+confere('aviso de prazo comigo: Fechar agora, Pedir mais prazo e Comentar', nomes({ item: 'c', prazo: true }) === 'Fechar agora:concluir,Pedir mais prazo:prazo,Comentar:comentar', nomes({ item: 'c', prazo: true }))
+confere('aviso de prazo, colega: Concluir minha parte', nomes({ item: 'p', prazo: true }).startsWith('Concluir minha parte:concluir'), nomes({ item: 'p', prazo: true }))
+confere('aviso de prazo do Plano: não oferece fechar', !/concluir/.test(nomes({ item: 'ps', prazo: true })), nomes({ item: 'ps', prazo: true }))
+confere('outro aviso continua como era: ciência e Responder', nomes({ item: 'c' }) === 'Dar ciência:ciencia,Responder:comentar', nomes({ item: 'c' }))
+// o anexo escolhido no formulário vai junto ao fechar, e a tela mostra o campo
+const at = ler('src/lib/acoesTimi.ts'), cv = ler('src/telas/ComandoVoz.tsx'), tm = ler('src/telas/fone/Timi.tsx')
+confere('o anexo do formulário chega no fechamento', /fazer: async \(v, arquivos\) => \{ const cc = arquivos \? \{ \.\.\.c, arquivos \} : c;/.test(at) && /await def\.faz\(x\.i, v, x\.d, cc\)/.test(at) && /fi\.fazer\(v, arquivos\)/.test(cv))
+confere('o formulário do Timi mostra o anexo', /c\.tipo === 'anexo' \? \(mudarArquivos \? <EscolherArquivos arquivos=\{arquivos\} mudar=\{mudarArquivos\} \/>/.test(tm) && /<ConversaTimi arquivos=\{arquivos\} mudarArquivos=\{setArquivos\}/.test(cv))
+confere('aviso de prazo diz a hora do prazo, não a do aviso', /const quandoDiz = \(n: Notificacao\) => \{ const p = n\.prazo \?/.test(cv) && /quandoDiz\(n\)/.test(cv) && !/conta = [^\n]*chegouEm\(n\.em\)/.test(cv) && /a\.prazo \? 'hoje' : quando\(a\.em\)/.test(ler('src/lib/timi.ts')))
+confere('o Timi sabe: fechar é concluir, e meta e Plano não fecha', /Metas e projetos do Plano da gestão: você avisa como estão, mas não fecha/.test(ler('functions/timi.js')))
+console.log(falhas.length ? falhas.map((x) => 'FALHOU ' + x).join('\n') : 'O Timi fecha como a tela, e não fecha meta nem Plano.')
+if (falhas.length) process.exit(1)

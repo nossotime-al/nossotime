@@ -24,6 +24,7 @@ import { AgendaOficial } from './AgendaOficial'
 import { BotaoRelatorio, relatorioReunioes } from './Relatorio'
 import type { PreReuniao } from './ComandoVoz'
 import { NaAgendaA } from './NaAgenda'
+import { LinkDaReuniao } from './LinkDaReuniao'
 import { deReuniao } from '../lib/naAgenda'
 
 /** Reunião falada no botão Criar (Por voz, 14/12): chega pronta e abre o formulário preenchido. */
@@ -128,7 +129,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
   const pedidos = ps.filter(([, p]) => p.status === 'pedido')
   // no celular de quem faz a ata, o microfone vem antes da agenda; com link da reunião online, os botões continuam no alto
   const agendaDepois = orbita && fazAta && !r.link
-  const agenda = (r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" {...abreLink(r.link)}><Icone n="video" t={18} /> Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>
+  const agenda = (r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" {...abreLink(r.link)}><Icone n="video" t={18} /> Entrar na reunião online</a>}{r.link && r.status !== 'encerrada' && <LinkDaReuniao r={r} />}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>
   const marcas = <><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Cartão vermelho · Secretário(a)' : 'Cartão amarelo · Inter-setor'}</span>
         <span className="tag">{r.status === 'encerrada' ? 'Encerrada' : r.status === 'ativa' ? 'Ativa agora' : 'Agendada'}</span></>
   const comAta = dono || Boolean(r.ata) || fazAta, vendo = lado || (comAta ? 'ata' : 'gente'), lados: [string, string, number][] = [...(comAta ? [['ata', 'Ata', 0] as [string, string, number]] : []), ['gente', 'Participantes', ps.length], ['anexos', 'Anexos', r.anexos?.length ?? 0]]
@@ -142,6 +143,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
         hora={new Date(r.quando).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })} dia={new Date(r.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'long' })} /> : <>
         <CenaDaReuniao r={r} marcas={marcas} botoes={<>
           {r.link && r.status !== 'encerrada' && <a className="orb-bt cheio" {...abreLink(r.link)}><Icone n="video" t={20} /> Entrar na reunião online</a>}
+          {r.link && r.status !== 'encerrada' && <LinkDaReuniao r={r} />}
           {dono && r.status === 'agendada' && <button type="button" className={'orb-bt' + (r.link ? '' : ' cheio')} disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { status: 'ativa' }))}>Iniciar agora</button>}
           {r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}
           {comRodape && <button type="button" className="orb-bt" aria-haspopup="dialog" onClick={() => setOpcoes(true)}>Mais opções</button>}

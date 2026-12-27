@@ -9,10 +9,11 @@ import { lerPedidas } from './pedirEtapas'
 import { atrasado, cobrado, dia, encerraProjeto, fechado, responsaveisDe, type Item, type Membro, type Reuniao } from './modelo'
 import type { Notificacao } from './notificacoes'
 import { minhasReunioes, papelNo } from './timi'
+import type { Fazer, PodeAqui } from './fazerAqui'
 
-export type BotaoDaFala = { nome: string; /** vai para esta tela */ ir?: string; /** abre a cobrança deste comando */ cobrar?: string; /** leva a pergunta para a conversa */ pergunta?: string; /** a lição do dia: mostrar onde fica, ou dizer que já sabe */ licao?: 'ver' | 'sei' }
+export type BotaoDaFala = { nome: string; /** vai para esta tela */ ir?: string; /** abre a cobrança deste comando */ cobrar?: string; /** leva a pergunta para a conversa */ pergunta?: string; /** a lição do dia: mostrar onde fica, ou dizer que já sabe */ licao?: 'ver' | 'sei'; /** abre o passo na tela da demanda (fechar, pedir mais prazo) */ fazer?: Fazer }
 export type FalaDoTimi = { /** a mesma situação não se repete */ id: string; titulo: string; texto: string; humor: Humor; /** a fala do dia, ao abrir */ abertura?: boolean; botoes: BotaoDaFala[] }
-export type Situacao = { eu: Membro; itens: Item[]; reunioes: Reuniao[]; /** os que chegaram com o app aberto e ainda não foram lidos */ avisos?: Notificacao[]; /** conversas do Chat com mensagem sem ler; só na tela grande, que não tem mais a barra com o Chat */ mensagens?: { outro: string; nome: string; em: number }[]; rota: string; arg?: string; agora?: number; /** acabou de abrir o app */ abriu?: boolean; /** a lição de hoje, só na tela grande: no celular ela já está no Painel */ licao?: { id: string; nome: string } }
+export type Situacao = { eu: Membro; itens: Item[]; reunioes: Reuniao[]; /** os que chegaram com o app aberto e ainda não foram lidos */ avisos?: Notificacao[]; /** conversas do Chat com mensagem sem ler; só na tela grande, que não tem mais a barra com o Chat */ mensagens?: { outro: string; nome: string; em: number }[]; rota: string; arg?: string; agora?: number; /** acabou de abrir o app */ abriu?: boolean; /** a lição de hoje, só na tela grande: no celular ela já está no Painel */ licao?: { id: string; nome: string }; /** o que a tela da demanda aberta deixa fazer ali */ podeAqui?: PodeAqui | null }
 
 const DIA = 864e5, HORA = 36e5
 const primeiro = (n?: string) => (n ?? '').trim().split(/\s+/)[0] || 'A pessoa'
@@ -47,6 +48,12 @@ function aoAbrir(s: Situacao, agora: number): FalaDoTimi {
   return { abertura: true, id: `abrir-${dia(agora)}-${cumprimento(agora)}`, titulo: `${cumprimento(agora)}, ${primeiro(s.eu.nome)}.`, texto: partes.join(' '), humor: pior ? 'ruim' : vencem.length || reu.length || pede.length ? 'neutro' : 'bom', botoes }
 }
 
+/** Dono 27/12: só oferece o que a tela deixa fazer ali; nada liberado, nenhum botão (e nenhuma pergunta sem botão). */
+function fazerAqui(s: Situacao, i: Item): BotaoDaFala[] {
+  const p = s.podeAqui?.id === i.id ? s.podeAqui : null; if (!p) return []
+  return [...(p.fechar ? [{ nome: i.formato === 'simples' ? 'Fechar agora' : 'Concluir agora', fazer: 'fechar' as const }] : []), ...(p.prazo ? [{ nome: 'Pedir mais prazo', fazer: 'prazo' as const }] : [])]
+}
+
 /** Entrou em uma demanda: atrasada preocupa, perto do prazo avisa, resolvida alegra. */
 function naDemanda(s: Situacao, agora: number): FalaDoTimi | null {
   const i = s.itens.find((x) => x.id === s.arg); if (!i) return null
@@ -63,7 +70,7 @@ function naDemanda(s: Situacao, agora: number): FalaDoTimi | null {
     return { id: `atraso-${i.id}-${dia(agora)}`, titulo: `Isto me preocupa: ${t} de atraso.`, texto: `${quem ? `Está com ${quem}. ` : 'Está sem responsável. '}${porque}`, humor: 'ruim', botoes: [...(cobra ? [{ nome: `Cobrar ${nomes[0]}`, cobrar: i.id }] : [])] }
   }
   const resta = i.prazo - agora
-  if (dia(i.prazo) === dia(agora) || resta < 2 * DIA) return { id: `perto-${i.id}-${dia(agora)}`, titulo: dia(i.prazo) === dia(agora) ? `Vence hoje, às ${hora(i.prazo)}.` : dia(i.prazo) === dia(agora + DIA) ? 'Vence amanhã.' : 'Faltam 2 dias.', texto: minha ? 'Ainda dá tempo. Quer que eu ajude a fechar?' : `Está com ${quem || 'ninguém ainda'}.${falta ? ` ${quem} ainda não confirmou que viu.` : ''}`, humor: 'neutro', botoes: cobra ? [{ nome: `Perguntar a ${nomes[0]}`, cobrar: i.id }] : [] }
+  if (dia(i.prazo) === dia(agora) || resta < 2 * DIA) return { id: `perto-${i.id}-${dia(agora)}`, titulo: dia(i.prazo) === dia(agora) ? `Vence hoje, às ${hora(i.prazo)}.` : dia(i.prazo) === dia(agora + DIA) ? 'Vence amanhã.' : 'Faltam 2 dias.', texto: minha ? 'Ainda dá tempo.' : `Está com ${quem || 'ninguém ainda'}.${falta ? ` ${quem} ainda não confirmou que viu.` : ''}`, humor: 'neutro', botoes: minha ? fazerAqui(s, i) : cobra ? [{ nome: `Perguntar a ${nomes[0]}`, cobrar: i.id }] : [] }
   return null
 }
 

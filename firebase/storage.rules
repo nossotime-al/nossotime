@@ -40,8 +40,9 @@ service firebase.storage {
     }
     // chat privado: foto, PDF e áudio que só as duas pessoas da conversa ("uidA_uidB") leem
     match /nossotime/{inst}/{org}/chats/{par}/{arquivo} {
-      allow get: if request.auth != null && request.auth.uid in par.split('_');
-      allow create: if request.auth != null && request.auth.uid in par.split('_')
+      // dono 27/12 19h06: no "Entrar como" (marca espelho na entrada) os anexos do chat da pessoa ficam fechados
+      allow get: if request.auth != null && request.auth.uid in par.split('_') && request.auth.token.get('espelho', null) == null;
+      allow create: if request.auth != null && request.auth.uid in par.split('_') && request.auth.token.get('espelho', null) == null
         && request.resource.size < 15 * 1024 * 1024
         && (request.resource.contentType.matches('image/.*') || request.resource.contentType.matches('audio/.*')
             || request.resource.contentType == 'application/pdf');

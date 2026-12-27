@@ -21,6 +21,7 @@
  */
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
+const { semInglesWhats } = require('./sem-ingles')
 const crypto = require('crypto')
 
 const db = () => admin.database()
@@ -36,7 +37,7 @@ async function enviar(fone, corpo) {
   const { WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID } = process.env
   const r = await fetch(`https://graph.facebook.com/v21.0/${WHATSAPP_NUMERO_ID}/messages`, {
     method: 'POST', headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', to: fone, ...corpo }),
+    body: JSON.stringify({ messaging_product: 'whatsapp', to: fone, ...semInglesWhats(corpo) }),
   }).catch(() => null)
   if (!r || !r.ok) console.error('whatsapp envio falhou', r && r.status, r && (await r.text().catch(() => '')))
 }

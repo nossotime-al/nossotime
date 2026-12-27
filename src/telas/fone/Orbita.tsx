@@ -49,7 +49,8 @@ export function AnelPequeno({ v, cor, t = 62, esp = 8, children }: { v: number; 
 }
 
 /** Vários em volta, um no centro: deslize para girar, ou toque no pedaço. */
-export function Giro({ cores, atual, mudar, nome, children }: { cores: CorOrbita[]; atual: number; mudar: (k: number) => void; nome: string; children: ReactNode }) {
+export function Giro({ cores, atual, mudar: mudarAqui, nome, children }: { cores: CorOrbita[]; atual: number; mudar: (k: number) => void; nome: string; children: ReactNode }) {
+  const { dica, girou } = useDica(cores.length), mudar = (k: number) => { girou(); mudarAqui(k) }
   const n = cores.length, c = 170, r = 146, x0 = useRef<number | null>(null), [volta, setVolta] = useState(atual)
   // gira pelo caminho mais curto, sem dar a volta inteira ao passar do último para o primeiro
   useEffect(() => setVolta((v) => { const d = (((atual - v) % n) + n) % n; return v + (d > n / 2 ? d - n : d) }), [atual, n])
@@ -65,8 +66,27 @@ export function Giro({ cores, atual, mudar, nome, children }: { cores: CorOrbita
         </g>)}
       </g></svg>
       <div className="orb-centro">{children}</div>
+      {dica && <span className="orb-dica" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11" /><path d="M12 10.5V9a1.5 1.5 0 0 1 3 0v2" /><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.5 15a1.5 1.5 0 0 1 2.5-1.6L9 16" /></svg>Deslize para girar</span>}
     </div>
   )
+}
+
+/*
+ * Dono 27/12 (opção B): "isso gira, mas só sabe quem descobre". Embaixo do anel, um ponto por item, o atual comprido, e o número.
+ * No anel, a dica "Deslize para girar" até a pessoa girar uma vez; depois não volta mais neste aparelho.
+ */
+export const CHAVE_GIROU = 'nt-anel-girou'
+const jaGirou = () => { try { return localStorage.getItem(CHAVE_GIROU) === '1' } catch { return true } }
+const marcarGirou = () => { try { localStorage.setItem(CHAVE_GIROU, '1') } catch { /* fica só nesta vez */ } dispatchEvent(new Event(CHAVE_GIROU)) }
+function useDica(n: number) {
+  const [girou, setGirou] = useState(jaGirou)
+  useEffect(() => { const f = () => setGirou(true); addEventListener(CHAVE_GIROU, f); return () => removeEventListener(CHAVE_GIROU, f) }, [])
+  return { dica: n > 1 && !girou, girou: () => { if (!girou) marcarGirou() } }
+}
+/** Quantos há no anel e qual está no centro. */
+export function ContaGiro({ atual, n, total = n }: { atual: number; n: number; /** quando a lista tem mais do que cabe no anel */ total?: number }) {
+  if (n < 2) return null
+  return <p className="orb-conta orb-pontos"><span aria-hidden="true">{Array.from({ length: n }, (_, k) => <i key={k} className={k === atual ? 'on' : undefined} />)}</span>{atual + 1} de {total}</p>
 }
 
 const DIA = 864e5
