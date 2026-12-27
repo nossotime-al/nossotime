@@ -1359,5 +1359,11 @@
   "classe:pb-li": "isento:pessoa da lista de busca",
   "Todo o setor": "isento:opção da lista de busca",
   "+": "isento:pessoa da lista para escolher"
+ },
+ "src/telas/EscolhaAnexo.tsx": {
+  "sem-texto": "isento:clipe; explicado no \"?\" da barra onde ele fica",
+  "Álbum de fotos Fotos que já estão no aparelho": "isento:opção com explicação escrita embaixo",
+  "Documento PDF do aparelho ou da nuvem": "isento:opção com explicação escrita embaixo",
+  "Cancelar": "isento:fecha"
  }
 }
