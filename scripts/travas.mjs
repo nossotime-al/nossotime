@@ -3630,5 +3630,28 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   const p = conferirFecharEdicao(raiz)
   trava('Editar: X, Cancelar e Esc fecham a janela' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
 }
+// Dono 27/12 13h18 e 17h07 (modelo A, "uma estrada por pessoa"): cada responsável com as suas tarefas em cada etapa do projeto da Central.
+// As permissões são conferidas no banco de teste (scripts/testar-regras-etapa-do-time.mjs); aqui, as contas e as telas.
+{
+  const semImport = (c) => c.replace(/^import .*$/gm, '')
+  const et = semImport(ler('src/lib/etapaTime.ts')).replace(/responsaveisDe\(i\)/g, '(i.responsaveis ?? {})')
+  const m = await import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(et))).catch(() => null)
+  const gente = [{ id: 'a', nome: 'Ana Lima' }, { id: 'b', nome: 'Bia Reis' }], f = { uid: 'a', nome: 'Ana Lima', em: 1, prova: {} }
+  const card = (x) => ({ titulo: 'E', ordem: 1, etapas: x }), item = (c, p) => ({ criador: 'chefe', responsaveis: { a: 'Ana Lima', b: 'Bia Reis', chefe: 'Chefe' }, etapas: { cartoes: { c1: c } }, proxima: p })
+  trava('Etapa do time: só passa quando TODOS os responsáveis concluem as suas tarefas', Boolean(m)
+    && !m.etapaCompleta(card({ x: { texto: 't', ordem: 1, de: 'a', feito: f } }), gente) && !m.etapaCompleta(card({ x: { texto: 't', ordem: 1, de: 'a', feito: f }, y: { texto: 't', ordem: 2, de: 'b' } }), gente)
+    && m.etapaCompleta(card({ x: { texto: 't', ordem: 1, de: 'a', feito: f }, y: { texto: 't', ordem: 2, de: 'b', feito: f } }), gente) && m.genteDo(item(card({}))).map((p) => p.id).join() === 'a,b')
+  trava('Etapa do time: a proposta vale com o aprovo de todos, na versão que está na tela', Boolean(m)
+    && !m.passouATodos({ versao: 2, aprovou: { a: 2 } }, gente) && !m.passouATodos({ versao: 3, aprovou: { a: 2, b: 3 } }, gente) && m.passouATodos({ versao: 3, aprovou: { a: 3, b: 3 } }, gente))
+  const muda = m?.mudancasDaTroca(item(card({ x: { texto: 't', ordem: 1, de: 'a', feito: f }, y: { texto: 't', ordem: 2, de: 'a' } }), { versao: 5, aprovou: { b: 5 }, ideias: { a: { texto: 'x', em: 1 } }, tarefas: { t1: { de: 'a', texto: 'k', ordem: 1 } } }), 'a', 'c') ?? {}
+  trava('Trocar integrante: quem entra herda as tarefas abertas e o que foi concluído continua no nome de quem fez', muda['etapas/cartoes/c1/etapas/y/de'] === 'c' && !('etapas/cartoes/c1/etapas/x/de' in muda)
+    && muda['proxima/tarefas/t1/de'] === 'c' && muda['proxima/aprovou'] === null && muda['proxima/versao'] > 5 && /mudancasDaTroca\(item, id, entram\[k\]\?\.id\)/.test(ler('src/lib/dados.ts')))
+  const tela = ler('src/telas/EtapaDoTime.tsx'), dd = ler('src/lib/dados.ts'), it = ler('src/telas/ItemTela.tsx'), cp = ler('src/telas/CentralProjeto.tsx')
+  trava('Etapa do time: concluir pede a explicação e só o dono da tarefa conclui', /if \(et\.de && et\.de !== eu\.id\) throw/.test(dd) && /if \(et\.de && t\.length < MIN_PROVA\) throw/.test(dd) && /concluir \? t\.trim\(\)\.length < MIN_PROVA/.test(tela))
+  trava('Etapa do time: foto e documento só dentro da tarefa, nunca soltos no projeto', /\{doTime \? <small className="dica">[^<]*<\/small> : <EscolherArquivos arquivos=\{anexosCom\}/.test(it) && /!comEtapas && !doTime &&/.test(it) && /ehDoTime\(x\.i\) \? <button/.test(cp))
+  trava('Etapa do time: a tarefa é achada pela etapa e pelo número juntos (t1 existe em toda etapa)', /const chave = \(t[^)]*\) => `\$\{t\.cartao\}\/\$\{t\.id\}`/.test(tela) && /chave\(x\.t\) === aberta\.id/.test(tela))
+  trava('Etapa do time: a tela não fala em IA nem usa emoji', !/\bIA\b/.test(tela.replace(/\/\*[\s\S]*?\*\//g, '')) && !/\p{Extended_Pictographic}/u.test(tela))
+  trava('Etapa do time: as regras entram na conferência de toda mudança', /testar-regras-etapa-do-time\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /testar-proxima-etapa\.js/.test(ler('.github/workflows/central-robos.yml')))
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

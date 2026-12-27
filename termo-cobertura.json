@@ -1,7 +1,7 @@
 {
   "app": "nossotime",
-  "termo_versao": "1.2",
-  "termo_hash": "f7e7c3d795079de0261274eed997ee75ab08fdf5597e8883a1a93ddb58873d80",
+  "termo_versao": "1.3",
+  "termo_hash": "17c4bcb7179e826ed3973fa74042fd5720f8731d43da148b72f636836d95b617",
   "pastas": [
     "src",
     "functions",
@@ -434,6 +434,7 @@
         "src/telas/PautaNaAta.tsx": "revisado",
         "src/telas/PedidosExternos.tsx": "revisado",
         "src/telas/PedirEtapas.tsx": "funcoes",
+        "src/telas/EtapaDoTime.tsx": "funcoes",
         "src/telas/PedirSenha.tsx": "revisado",
         "src/telas/PenteFino.tsx": "revisado",
         "src/telas/PerguntaProjeto.tsx": "revisado",
@@ -565,6 +566,8 @@
         "functions/erros-whatsapp-rodar.js": "revisado",
         "functions/espelho.js": "revisado",
         "functions/etapas.js": "revisado",
+        "functions/proxima-etapa.js": "analise",
+        "functions/testar-proxima-etapa.js": "revisado",
         "functions/exportacoes.js": "revisado",
         "functions/farmacia-popular.js": "revisado",
         "functions/fbsp.js": "revisado",
