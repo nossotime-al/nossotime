@@ -41,6 +41,13 @@ function oQueSaiDaMeta(o, pid, b, quem, agora) {
   return { mud, reunioes, ficam }
 }
 
+/** O que sai junto quando a reunião {rid} sai (apagada à mão ou junto com a meta): os avisos dela. */
+function oQueSaiDaReuniao(o, rid, b) {
+  const mud = {}
+  for (const [uid, av] of Object.entries(obj(o.avisos))) for (const [k, a] of Object.entries(obj(av))) if (obj(a).reuniao === rid) mud[`${b}/avisos/${uid}/${k}`] = null
+  return mud
+}
+
 /** Na restauração do projeto: devolve o que saiu junto, sem desfazer o que mudou depois. */
 function devolverDoProjeto(o, id, b, levou) {
   const mud = {}
@@ -57,4 +64,4 @@ function devolverDoProjeto(o, id, b, levou) {
   return mud
 }
 
-module.exports = { oQueSaiDoProjeto, oQueSaiDaMeta, devolverDoProjeto }
+module.exports = { oQueSaiDoProjeto, oQueSaiDaMeta, oQueSaiDaReuniao, devolverDoProjeto }

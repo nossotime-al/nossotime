@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
-const { oQueSaiDoProjeto, oQueSaiDaMeta, devolverDoProjeto } = require('../functions/apagar-junto-conta.js')
+const { oQueSaiDoProjeto, oQueSaiDaMeta, oQueSaiDaReuniao, devolverDoProjeto } = require('../functions/apagar-junto-conta.js')
 let falhas = 0
 const ok = (c, m) => { if (!c) { falhas++; console.log('FALHOU: ' + m) } else console.log('ok: ' + m) }
 const ler = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
@@ -42,6 +42,23 @@ ok(m.mud[`${b}/avisos/ana/a3`] === null && !(`${b}/avisos/beto/b1` in m.mud), 'm
 ok(!(`${b}/reunioes/R2` in m.mud) && !(`${b}/reunioes/R3` in m.mud), 'meta apagada: reunião de outra meta ou solta fica')
 ok(m.ficam.length === 1 && !(`${b}/itens/C1` in m.mud), 'meta apagada: comando nascido da ata não sai (é de outra pessoa)')
 
+// reunião apagada (à mão ou pela meta): saem só os avisos dela
+const rr = oQueSaiDaReuniao(o, 'R1', b)
+ok(rr[`${b}/avisos/ana/a3`] === null && Object.keys(rr).length === 1, 'reunião apagada: saem os avisos dela e nada mais')
+
+// nada pode ficar apontando para o que saiu: aplica tudo e procura sobra
+const aplica = (base, mud) => { const c = JSON.parse(JSON.stringify(base)); for (const [k, v] of Object.entries(mud)) { const p = k.slice(b.length + 1).split('/'); let x = c; for (const s of p.slice(0, -1)) x = x[s] ??= {}; if (v === null) delete x[p.at(-1)]; else x[p.at(-1)] = v } return c }
+let depoisTudo = aplica(o, { ...oQueSaiDoProjeto(o, 'P1', b).mud, [`${b}/itens/P1`]: null })
+const dm = oQueSaiDaMeta(depoisTudo, 'M1', b, { uid: 'ana' }, 1)
+depoisTudo = aplica(depoisTudo, dm.mud)
+for (const rid of dm.reunioes) depoisTudo = aplica(depoisTudo, oQueSaiDaReuniao(depoisTudo, rid, b))
+const fora = new Set(['P1', ...dm.reunioes]), sobra = []
+for (const [uid, c] of Object.entries(depoisTudo.caixa ?? {})) for (const id of Object.keys(c)) if (fora.has(id)) sobra.push('painel ' + uid)
+for (const av of Object.values(depoisTudo.avisos ?? {})) for (const a of Object.values(av)) if (fora.has(a.item) || fora.has(a.reuniao)) sobra.push('aviso')
+for (const r of Object.values(depoisTudo.reunioes ?? {})) { if (r.meta === 'M1') sobra.push('reunião da meta'); for (const a of r.assuntos ?? []) if (fora.has(a.item)) sobra.push('pauta') }
+for (const p of Object.values(depoisTudo.planos ?? {})) for (const g of Object.values(p.programas ?? {})) for (const id of Object.keys(g.itens ?? {})) if (fora.has(id)) sobra.push('ligação na meta')
+ok(!sobra.length, 'meta e projeto apagados: nada fica apontando para eles' + (sobra.length ? ` (sobrou: ${sobra.join(', ')})` : ''))
+
 // o caminho de apagar continua ligado no servidor, em todos os aparelhos
 const arv = ler('src/telas/CentralArvore.tsx'), plano = ler('src/lib/plano.ts')
 const apagarObj = arv.slice(arv.indexOf('function ApagarObjetivo'), arv.indexOf('function ApagarObjetivo') + 1500)
@@ -49,7 +66,7 @@ ok(/apagarMeta\(o\.p\)/.test(apagarObj) && !/arquivarPlano/.test(apagarObj), 'ap
 ok(/apagada:\s*\{\s*em:/.test(plano), 'apagarMeta grava a marca apagada')
 ok(/require\('\.\/apagar-junto'\)/.test(ler('functions/index.js')), 'servidor carrega o apagar junto')
 const pub = ler('functions/publicar-acoes.sh')
-for (const f of ['apagarJuntoProjeto', 'apagarJuntoMeta', 'apagarJuntoVolta']) ok(new RegExp(`evento ${f} ${f} `).test(pub), `publicação inclui ${f}`)
+for (const f of ['apagarJuntoProjeto', 'apagarJuntoMeta', 'apagarJuntoVolta', 'apagarJuntoReuniao']) ok(new RegExp(`evento ${f} ${f} `).test(pub), `publicação inclui ${f}`)
 ok(/^apagar_junto$/m.test(pub.slice(pub.indexOf('if [ "$1" != ia ]'))), 'publicação completa (funcoes/tudo) inclui o apagar junto')
 ok(/junto_de/.test(ler('functions/vigias.js')), 'vigia não conta o que foi junto como exclusão em massa')
 

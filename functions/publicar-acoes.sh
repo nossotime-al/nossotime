@@ -24,6 +24,7 @@ apagar_junto() {
   evento apagarJuntoProjeto apagarJuntoProjeto deleted '/instituicoes/{inst}/orgaos/{org}/itens/{id}' 3
   evento apagarJuntoMeta apagarJuntoMeta created '/instituicoes/{inst}/orgaos/{org}/planos/{pid}/apagada' 3
   evento apagarJuntoVolta apagarJuntoVolta deleted '/instituicoes/{inst}/orgaos/{org}/lixeira/{id}' 3
+  evento apagarJuntoReuniao apagarJuntoReuniao deleted '/instituicoes/{inst}/orgaos/{org}/reunioes/{id}' 3
 }
 if [ "$1" = junto ]; then
   apagar_junto
