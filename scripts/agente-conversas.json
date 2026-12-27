@@ -70,13 +70,13 @@
    "Cobrança | Mutirão de limpeza | texto=O prefeito perguntou"
   ],
   "já entreguei o ofício": [
-   "Concluir | Responder ao ofício do Ministério Público | "
+   "Fechar como resolvido | Responder ao ofício do Ministério Público | "
   ],
   "terminei a revisão da frota": [
-   "Concluir | Revisar a frota | "
+   "Fechar como resolvido | Revisar a frota | "
   ],
   "fecha o ofício": [
-   "Concluir | Responder ao ofício do Ministério Público | "
+   "Fechar como resolvido | Responder ao ofício do Ministério Público | "
   ],
   "encerra o mutirão, não vai mais ser feito": [
    "Encerrar sem resolver | Mutirão de limpeza | texto=Não vai mais ser feito"
@@ -377,7 +377,7 @@
   ],
   "conclui|o ofício": [
    "Qual deles? Diga o nome ou \"todos\". [mutirao,telhado,oficio,vacina,frota,creche]",
-   "Concluir | Responder ao ofício do Ministério Público | "
+   "Fechar como resolvido | Responder ao ofício do Ministério Público | "
   ],
   "quais estão atrasados?|cobra o primeiro": [
    "2 atrasados que você mandou. [mutirao,telhado]",
@@ -587,7 +587,7 @@
    "Passar para outra pessoa | Levantar o estoque de vacinas | pessoa=marcos"
   ],
   "conclui o ofício, foi protocolado hoje": [
-   "Concluir | Responder ao ofício do Ministério Público | texto=Foi protocolado hoje"
+   "Fechar como resolvido | Responder ao ofício do Ministério Público | texto=Foi protocolado hoje"
   ],
   "cancela o mutirão porque choveu": [
    "Encerrar sem resolver | Mutirão de limpeza | texto=Choveu"
@@ -699,8 +699,8 @@
    "Lembrete | Novo lembrete | titulo=Ligar pro banco; dia=2027-01-01; nivel=normal"
   ],
   "conclui o ofício|foi protocolado hoje": [
-   "Concluir | Responder ao ofício do Ministério Público | ",
-   "Concluir | Responder ao ofício do Ministério Público | texto=Foi protocolado hoje"
+   "Fechar como resolvido | Responder ao ofício do Ministério Público | ",
+   "Fechar como resolvido | Responder ao ofício do Ministério Público | texto=Foi protocolado hoje"
   ],
   "cancela o mutirão|choveu muito": [
    "Encerrar sem resolver | Mutirão de limpeza | ",
@@ -885,7 +885,7 @@
    "Aprovar novo prazo | Consertar o telhado da escola | "
   ],
   "fecha o telhado": [
-   "Concluir | Consertar o telhado da escola | "
+   "Fechar como resolvido | Consertar o telhado da escola | "
   ],
   "devolve o ofício": [
    "Passar para quem?"
@@ -1115,7 +1115,7 @@
    "Com Marcos: 1 atrasado. [telhado]"
   ],
   "fecha o mutirão, já foi feito": [
-   "Concluir | Mutirão de limpeza | texto=Já foi feito"
+   "Fechar como resolvido | Mutirão de limpeza | texto=Já foi feito"
   ],
   "manda um lembrete pra Ana levar os papéis amanhã": [
    "Comando | Novo comando | titulo=Levar os papéis; pessoas=ana; responsavel=ana; prazo=2026-12-27T18:00; nivel=normal"
@@ -1196,7 +1196,7 @@
    "Responder ao ofício do Ministério Públic [oficio]"
   ],
   "fiz a frota": [
-   "Concluir | Revisar a frota | "
+   "Fechar como resolvido | Revisar a frota | "
   ],
   "Rita, lista das escolas sem merendeira até amanhã 12h": [
    "Comando | Novo comando | titulo=Enviar lista das escolas sem merendeira; pessoas=rita; responsavel=rita; prazo=2026-12-27T12:00; nivel=normal"
@@ -1676,13 +1676,13 @@
    "Dar ciência | Responder ao ofício do Ministério Público | "
   ],
   "já fiz a revisão da frota, pode baixar": [
-   "Concluir | Revisar a frota | "
+   "Fechar como resolvido | Revisar a frota | "
   ],
   "finalizei a frota ontem de noite": [
-   "Concluir | Revisar a frota | "
+   "Fechar como resolvido | Revisar a frota | "
   ],
   "terminei tudo do ofício, manda pra conferir": [
-   "Concluir | Responder ao ofício do Ministério Público | "
+   "Fechar como resolvido | Responder ao ofício do Ministério Público | "
   ],
   "arquiva o mutirão": [
    "Encerrar sem resolver | Mutirão de limpeza | "
@@ -1802,8 +1802,8 @@
   ],
   "conclui|a frota|pneus trocados": [
    "Qual deles? Diga o nome ou \"todos\". [mutirao,telhado,oficio,vacina,frota,creche]",
-   "Concluir | Revisar a frota | ",
-   "Concluir | Revisar a frota | texto=Pneus trocados"
+   "Fechar como resolvido | Revisar a frota | ",
+   "Fechar como resolvido | Revisar a frota | texto=Pneus trocados"
   ],
   "comenta na creche|o pedreiro faltou": [
    "Comentário | Reforma da creche Ana Maria | ",
@@ -2071,7 +2071,7 @@
    "1 vence hoje. [oficio,telhado,mutirao]"
   ],
   "já entreguei o ofício": [
-   "Concluir | Responder ao ofício do Ministério Público | "
+   "Fechar como resolvido | Responder ao ofício do Ministério Público | "
   ],
   "preciso de mais prazo no ofício, a impressora quebrou": [
    "Pedir mais prazo | Responder ao ofício do Ministério Público | prazo=2026-12-26T14:00; texto=A impressora quebrou"

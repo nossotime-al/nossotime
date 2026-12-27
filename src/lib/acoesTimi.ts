@@ -21,8 +21,8 @@ import type { VidaTimi } from './timi'
  * A IA só diz QUAL ação e com que dados. Aqui vira um formulário pronto na conversa; nada acontece antes de a pessoa tocar no botão dele.
  * Cada ação usa a mesma função e a mesma regra de quem pode do botão da tela: o Timi nunca pode mais do que a pessoa.
  */
-export type Campo = { k: string; nome: string; tipo: 'texto' | 'longo' | 'data' | 'dia' | 'pessoa' | 'pessoas' | 'escolha'; valor: string; opcoes?: [string, string][]; pessoas?: Pessoa[]; opcional?: boolean; /** escolha entre as pessoas já marcadas; some quando há só uma */ dasMarcadas?: boolean }
-export type Ficha = { /** a ação que montou este formulário: "não, o mutirão" troca o cartão */ acao?: AcaoTimi; nome: string; titulo: string; alvos?: string[]; aviso?: string; campos: Campo[]; botao: string; senha?: string; fazer: (v: Record<string, string>) => Promise<{ diz: string; itens?: string[] }> }
+export type Campo = { k: string; nome: string; /** anexo: foto ou PDF, como o botão de anexo da tela */ tipo: 'texto' | 'longo' | 'data' | 'dia' | 'pessoa' | 'pessoas' | 'escolha' | 'anexo'; valor: string; opcoes?: [string, string][]; pessoas?: Pessoa[]; opcional?: boolean; /** escolha entre as pessoas já marcadas; some quando há só uma */ dasMarcadas?: boolean }
+export type Ficha = { /** a ação que montou este formulário: "não, o mutirão" troca o cartão */ acao?: AcaoTimi; nome: string; titulo: string; alvos?: string[]; aviso?: string; campos: Campo[]; botao: string; senha?: string; /** arquivos: os anexos escolhidos no formulário */ fazer: (v: Record<string, string>, arquivos?: File[]) => Promise<{ diz: string; itens?: string[] }> }
 export type Pessoa = Membro & { org?: string; org_nome?: string }
 export type Envio = { formato: Formato; nivel: Nivel; titulo: string; descricao: string; prazo: number; destinos: string[]; responsavel: string; local: string; arquivos: File[] }
 export type ComQuemAge = { eu: Membro; vida: VidaTimi; veTudo: boolean; adm: boolean; possiveis: Pessoa[]; nomeTipo: string; arquivos: File[]; ir: (h: string) => void; criar: (e: Envio) => Promise<string> }
@@ -30,6 +30,10 @@ export type ComQuemAge = { eu: Membro; vida: VidaTimi; veTudo: boolean; adm: boo
 const ids = (v: string) => v.split(',').filter(Boolean)
 const nomes = (l: { nome: string }[]) => l.map((m) => m.nome).join(', ')
 const texto = (nome: string, valor = '', opcional = false): Campo => ({ k: 'texto', nome, tipo: 'longo', valor, opcional })
+/** Dono 27/12: o Timi fecha do jeito da tela; onde a tela tem anexo, o formulário dele também tem (mesmo nome, mesma regra). */
+const anexo = (nome: string): Campo => ({ k: 'anexo', nome, tipo: 'anexo', valor: '', opcional: true })
+/** Dono 27/12: meta e projeto do Plano da gestão não se fecham pelo Timi ("é coisa de gestão, em tela grande"); ele só avisa. */
+export const NO_PLANO = 'é do Plano da gestão: isso se faz na tela grande, na Central'
 const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios.replace('#', String(n)))
 
 /** O que a pessoa pode em cada cartão: a mesma conta dos botões de src/telas/ItemTela.tsx. */
@@ -46,6 +50,7 @@ type Direitos = ReturnType<typeof direitos>
 /** Por que esta ação não cabe neste cartão. Vazio = pode. */
 function impede(acao: string, i: Item, d: Direitos, eu: Membro, veTudo: boolean): string {
   if (acao === 'reabrir') return d.aberto ? 'ainda está aberto' : d.souPart || d.souCriador ? '' : 'só quem está nele reabre'
+  if (acao === 'excluir' && i.plano) return NO_PLANO
   if (acao === 'excluir') return d.fora ? 'está em outra secretaria' : d.souCriador || (eu.dono && veTudo) ? '' : 'só quem criou exclui'
   if (!d.aberto && acao !== 'comentar') return 'já está fechado'
   if (acao === 'cobrar') return d.fora ? (d.souCriador ? '' : 'só quem mandou cobra') : !(d.pode && veTudo) ? 'cobrar é só do chefe' : atrasado(i) || eu.visita ? '' : 'ainda está no prazo'
@@ -53,6 +58,7 @@ function impede(acao: string, i: Item, d: Direitos, eu: Membro, veTudo: boolean)
   if (d.fora) return 'está em outra secretaria: abra o cartão'
   if (acao === 'prazo') return d.podeGerir || (d.souPart && !i.pedido_prazo) ? '' : d.souPart ? 'já tem um pedido de prazo esperando resposta' : 'você não está nele'
   if (acao === 'editar') return d.podeGerir ? '' : 'só quem mandou ou o chefe edita'
+  if (['concluir', 'encerrar', 'excluir'].includes(acao) && i.plano) return NO_PLANO
   if (acao === 'concluir') return d.fecha || d.parte ? '' : 'quem fecha é o responsável ou o chefe'
   if (acao === 'encerrar') return d.encerra ? '' : 'só quem mandou ou o chefe encerra'
   if (acao === 'ciencia') return !d.souPart || d.souCriador ? 'não foi mandado para você' : i.ciencias?.[eu.id] ? 'você já deu ciência' : ''
@@ -76,12 +82,12 @@ const NOS_CARTOES: Record<string, AcaoItem> = {
     faz: (i, v, d, c) => (d.podeGerir ? editarItem(i, c.eu, { prazo: doCampo(v.prazo) }, v.texto) : pedirPrazo(i, c.eu, doCampo(v.prazo), v.texto)) },
   editar: { nome: 'Editar', botao: 'Salvar', feito: 'Mudança salva', campos: (a, i) => [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: a.titulo || i.titulo }, { k: 'nivel', nome: 'Urgência', tipo: 'escolha', valor: a.valor === 'nivel' ? a.nivel : i.nivel, opcoes: NIVEIS.map((n) => [n.n, n.nome]) }, texto('Motivo da mudança', a.descricao)],
     faz: (i, v, _d, c) => editarItem(i, c.eu, { titulo: v.titulo.trim(), nivel: v.nivel as Nivel }, v.texto) },
-  concluir: { nome: 'Concluir', botao: 'Concluir', feito: 'Concluído', campos: (a) => [texto('Como foi resolvido', a.descricao)], faz: (i, v, d, c) => (d.fecha ? fecharItem(i, c.eu, v.texto, c.arquivos, chefe(c)) : concluirParte(i, c.eu, v.texto, c.arquivos)) },
+  concluir: { nome: 'Concluir', botao: 'Concluir', feito: 'Concluído', campos: (a, _i, d) => (d.fecha ? [texto('Como foi resolvido', a.descricao), anexo('Anexo')] : [texto('Justificativa', a.descricao), anexo('Foto')]), faz: (i, v, d, c) => (d.fecha ? fecharItem(i, c.eu, v.texto, c.arquivos, chefe(c)) : concluirParte(i, c.eu, v.texto, c.arquivos)) },
   encerrar: { nome: 'Encerrar sem resolver', botao: 'Encerrar', feito: 'Encerrado', campos: (a) => [texto('Por que não vai ser feito', a.descricao)], faz: (i, v, d, c) => (d.podeGerir ? cancelarItem(i, c.eu, v.texto) : rejeitarItem(i, c.eu, v.texto, chefe(c))) },
   ciencia: { nome: 'Dar ciência', botao: 'Dar ciência', feito: 'Ciência dada', faz: (i, _v, _d, c) => darCiencia(c.eu, [i.id]) },
   iniciar: { nome: 'Iniciar', botao: 'Iniciar', feito: 'Iniciado', faz: (i, _v, _d, c) => iniciarItem(i, c.eu) },
   comentar: { nome: 'Comentário', botao: 'Comentar', feito: 'Comentário enviado', campos: (a) => [texto('Comentário', a.descricao)], faz: (i, v, d, c) => (d.fora ? registrar(i, c.eu, { tipo: 'comentario', texto: v.texto }, {}, i.org) : comentar(i, c.eu, v.texto)) },
-  registrar: { nome: 'Registrar o que foi feito', botao: 'Registrar', feito: 'Registrado', campos: (a) => [texto('O que foi feito', a.descricao)], faz: (i, v, _d, c) => registrarEntrega(i, c.eu, v.texto, c.arquivos) },
+  registrar: { nome: 'Registrar o que foi feito', botao: 'Registrar', feito: 'Registrado', campos: (a) => [texto('O que foi feito', a.descricao), anexo('Anexo')], faz: (i, v, _d, c) => registrarEntrega(i, c.eu, v.texto, c.arquivos) },
   passar: { nome: 'Passar para outra pessoa', botao: 'Passar', feito: 'Repassado', campos: (a, i, _d, c) => { const p = alvosDePassar(c, i); return [{ k: 'pessoa', nome: 'Para', tipo: 'pessoa', valor: a.pessoas.find((x) => p.some((m) => m.id === x)) ?? '', pessoas: p }, texto('Motivo', a.descricao)] },
     faz: async (i, v, d, c) => { const para = c.vida.membros.find((m) => m.id === v.pessoa); if (!para) throw new Error('Escolha para quem vai.'); await repassarItem(i, c.eu, d.souPart ? c.eu.id : (Object.entries(i.participantes ?? {}).find(([, p]) => p.papel === 'destino')?.[0] ?? ''), para, v.texto) } },
   apoio: { nome: 'Pedir apoio', botao: 'Pedir apoio', feito: 'Apoio pedido', campos: (a, i, _d, c) => { const p = alvosDePassar(c, i).filter((m) => m.id !== i.criador); return [{ k: 'pessoas', nome: 'Quem ajuda', tipo: 'pessoas', valor: a.pessoas.filter((x) => p.some((m) => m.id === x)).join(), pessoas: p }] },
@@ -102,10 +108,11 @@ function fichaDeCartoes(a: AcaoTimi, c: ComQuemAge): Ficha | string {
   const olha = itens.map((i) => { const d = direitos(i, c.eu, c.veTudo, c.adm); return { i, d, nao: impede(a.acao, i, d, c.eu, c.veTudo) } }), podem = olha.filter((x) => !x.nao), nao = olha.filter((x) => x.nao)
   const motivos = nao.map((x) => `"${x.i.titulo}": ${x.nao}.`).join('\n')
   if (!podem.length) return `Não dá para fazer isso agora.\n${motivos}`
-  const l = podem.slice(0, 20), pede = a.acao === 'prazo' && !l[0].d.podeGerir
-  return { nome: pede ? 'Pedir mais prazo' : def.nome, titulo: l.length === 1 ? l[0].i.titulo : `${l.length} cartões`, alvos: l.length > 1 ? l.map((x) => x.i.titulo) : undefined, aviso: motivos ? `Ficam de fora:\n${motivos}` : undefined,
-    campos: def.campos?.(a, l[0].i, l[0].d, c) ?? [], botao: pede ? 'Enviar pedido' : def.botao, senha: def.senha ? `Excluir ${plural(l.length, `"${l[0].i.titulo}"`, '# cartões')}. Vai para a lixeira e o ADM pode restaurar em até 30 dias.` : undefined,
-    fazer: async (v) => { let n = 0; for (const x of l) { try { await def.faz(x.i, v, x.d, c); n++ } catch (e) { if (!n) throw e; return { diz: `${def.feito} em ${n} de ${l.length}. Parou em "${x.i.titulo}": ${(e as Error).message}` } } } return { diz: `${pede ? 'Pedido de prazo enviado' : def.feito}: ${plural(l.length, l[0].i.titulo, '# cartões')}.` } } }
+  const l = podem.slice(0, 20), pede = a.acao === 'prazo' && !l[0].d.podeGerir, i0 = l[0].i
+  const nome = pede ? 'Pedir mais prazo' : a.acao === 'concluir' ? (!l[0].d.fecha ? 'Concluir minha parte' : i0.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento') : def.nome
+  return { nome, titulo: l.length === 1 ? l[0].i.titulo : `${l.length} cartões`, alvos: l.length > 1 ? l.map((x) => x.i.titulo) : undefined, aviso: motivos ? `Ficam de fora:\n${motivos}` : undefined,
+    campos: def.campos?.(a, l[0].i, l[0].d, c) ?? [], botao: pede ? 'Enviar pedido' : a.acao === 'concluir' && l[0].d.fecha ? 'Fechar' : def.botao, senha: def.senha ? `Excluir ${plural(l.length, `"${l[0].i.titulo}"`, '# cartões')}. Vai para a lixeira e o ADM pode restaurar em até 30 dias.` : undefined,
+    fazer: async (v, arquivos) => { const cc = arquivos ? { ...c, arquivos } : c; let n = 0; for (const x of l) { try { await def.faz(x.i, v, x.d, cc); n++ } catch (e) { if (!n) throw e; return { diz: `${def.feito} em ${n} de ${l.length}. Parou em "${x.i.titulo}": ${(e as Error).message}` } } } return { diz: `${pede ? 'Pedido de prazo enviado' : def.feito}: ${plural(l.length, l[0].i.titulo, '# cartões')}.` } } }
 }
 
 function fichaDeReuniao(a: AcaoTimi, c: ComQuemAge): Ficha | string {
@@ -177,7 +184,7 @@ function montarFicha(a: AcaoTimi, c: ComQuemAge): Ficha | string {
 }
 
 /** Do aviso que chegou, o que dá para responder ali mesmo (dono 26/12 23h39: "alguém me marcou... na conversa você pode responder"). No máximo dois botões. */
-export function respostasDoAviso(n: { item?: string; reuniao?: string }, v: Pick<VidaTimi, 'eu' | 'itens' | 'reunioes'>, veTudo: boolean, adm: boolean): { nome: string; acao: AcaoTimi }[] {
+export function respostasDoAviso(n: { item?: string; reuniao?: string; /** "o prazo vence hoje" */ prazo?: boolean }, v: Pick<VidaTimi, 'eu' | 'itens' | 'reunioes'>, veTudo: boolean, adm: boolean): { nome: string; acao: AcaoTimi }[] {
   const eu = v.eu, faz = (nome: string, acao: string, id: string) => ({ nome, acao: { formato: 'acao' as const, transcricao: '', resposta: '', acao, itens: [id], pessoas: [], titulo: '', descricao: '', prazo: 0, nivel: 'normal' as const, local: '', valor: '' } })
   const r = n.reuniao ? v.reunioes.find((x) => x.id === n.reuniao) : undefined
   if (r) return r.status === 'encerrada' || r.participantes?.[eu.id]?.status !== 'convidado' ? [] : cartao(r) === 'vermelho' ? [faz('Dar ciência', 'reuniao_aceitar', r.id)] : [faz('Aceitar', 'reuniao_aceitar', r.id), faz('Recusar', 'reuniao_recusar', r.id)]
@@ -187,6 +194,8 @@ export function respostasDoAviso(n: { item?: string; reuniao?: string }, v: Pick
   if (cobrancasPendentes([i], eu.id).length) return [faz('Responder', 'responder_cobranca', i.id)]
   if (pode('aceitar_apoio')) return [faz('Aceitar', 'aceitar_apoio', i.id), faz('Recusar', 'recusar_apoio', i.id)]
   if (pode('aprovar_prazo')) return [faz('Aprovar prazo', 'aprovar_prazo', i.id), faz('Negar', 'negar_prazo', i.id)]
+  // dono 27/12: no aviso de prazo, o que fecha de verdade (como a tela) e o pedido de mais prazo; meta e Plano só avisam
+  if (n.prazo && d.aberto) return [...(pode('concluir') ? [faz(d.fecha ? (i.formato === 'simples' ? 'Fechar agora' : 'Concluir agora') : 'Concluir minha parte', 'concluir', i.id)] : []), ...(pode('prazo') && !d.podeGerir ? [faz('Pedir mais prazo', 'prazo', i.id)] : []), ...(pode('comentar') ? [faz('Comentar', 'comentar', i.id)] : [])]
   return [...(pode('ciencia') ? [faz('Dar ciência', 'ciencia', i.id)] : []), ...(d.aberto && pode('comentar') ? [faz('Responder', 'comentar', i.id)] : [])]
 }
 

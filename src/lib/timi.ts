@@ -17,7 +17,7 @@ import { andamento, assinatura, atrasado, cobrado, dia, ehNucleo, falta, fechado
  * o app já mostra a esta pessoa (as regras do banco decidem) e NADA de outra: das reuniões, só as dela; das conversas, só com quem e se há
  * mensagem nova, nunca o texto. As contas são feitas aqui, pelo código, para o número que ele fala ser o mesmo da tela.
  */
-export type VidaTimi = { eu: Membro; itens: Item[]; reunioes: Reuniao[]; membros: Membro[]; online: Set<string>; abertos: Aberto[]; conversas: Conversa[]; avisos: { frase: string; em: number; lido?: boolean }[]; fixados: Fixado[]; ferias: Record<string, Ferias> }
+export type VidaTimi = { eu: Membro; itens: Item[]; reunioes: Reuniao[]; membros: Membro[]; online: Set<string>; abertos: Aberto[]; conversas: Conversa[]; avisos: { frase: string; em: number; lido?: boolean; prazo?: boolean }[]; fixados: Fixado[]; ferias: Record<string, Ferias> }
 export type PedidoTimi = { ajuda: string; cargo: string; fatos: string; itens: { id: string; titulo: string; com: string; de: string; prazo: string; situacao: string; tipo: string; papel: string; mais: string }[]; reunioes: { id: string; linha: string }[]; lembretes: { id: string; linha: string }[]; config: string }
 const MAX = 160, MAX_REUNIOES = 40, DIA = 864e5
 const curto = (t: unknown, n: number) => { const x = String(t ?? '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1) + '…' : x }
@@ -60,7 +60,7 @@ export function resumoDaVida(v: VidaTimi, agora = Date.now()): string {
     `REUNIÕES da pessoa: ${proximas.length} pela frente, ${proximas.filter((r) => dia(r.quando) === dia(agora)).length} hoje, ${proximas.filter((r) => r.participantes?.[uid]?.status === 'convidado').length} esperando a resposta dela, ${minhas.length} no total. Atas para ela fazer: ${minhas.filter((r) => r.ata_de?.id === uid && r.status !== 'encerrada').length}.`,
     l(`LEMBRETES em aberto (${lembretes.length})`, lembretes.map((a) => `${curto(a.titulo, 100)}, para ${dia(a.data)}`)),
     l(`CONVERSAS do chat (${novas.length} com mensagem nova; o texto só no Chat)`, [...novas, ...v.conversas.filter((c) => c.lida)].map((c) => `${c.nome}, última em ${quando(c.em)}${c.lida ? '' : ', mensagem nova'}`), 12),
-    l('ÚLTIMOS AVISOS que chegaram', [...v.avisos].sort((a, b) => b.em - a.em).map((a) => `${quando(a.em)}: ${curto(a.frase, 140)}${a.lido ? '' : ' (não lido)'}`), 15),
+    l('ÚLTIMOS AVISOS que chegaram', [...v.avisos].sort((a, b) => b.em - a.em).map((a) => `${a.prazo ? 'hoje' : quando(a.em)}: ${curto(a.frase, 140)}${a.lido ? '' : ' (não lido)'}`), 15),
     l('COMUNICADOS no ar', fix.map((a) => `${curto(a.titulo, 90)}: ${curto(a.texto, 160)} (de ${a.por_cargo || a.por_nome})`), 6),
     `FÉRIAS: ${seloFerias(v.ferias[uid], agora) || 'a pessoa não tem férias marcadas'}. ${v.membros.filter((m) => m.id !== uid && seloFerias(v.ferias[m.id], agora)).slice(0, 12).map((m) => `${m.nome}: ${seloFerias(v.ferias[m.id], agora)}`).join('; ')}`,
     l('CHEFES E GABINETE', chefes.map((m) => `${m.nome}, ${nomeTipo(m.tipo)}`), 15),
@@ -124,7 +124,7 @@ export const treinarComTimi = () => { por(TREINO, '1'); location.hash = '#novo' 
 export const chegouPergunta = () => levar(PERGUNTA)
 export const chegouTreino = () => levar(TREINO) === '1'
 
-export type Fala = { /** quem dá é a tela, ao pôr na conversa (src/lib/conversaTimi.ts) */ id?: string; em?: number; /** foi treino: não fica no histórico */ treino?: boolean; /** veio do pente-fino: nunca vai para o histórico, não se copia e some da tela em 12 minutos */ reservado?: boolean; /** número grande e linhas no lugar do texto corrido */ quadro?: QuadroTimi; de: 'eu' | 'timi'; texto: string; itens?: string[]; abrir?: string; montou?: boolean; /** virou feito: a linha verde no lugar do formulário */ feito?: boolean; /** o aviso que chegou: ele conta e a pessoa responde ali */ aviso?: { /** a cara do Timi ao contar */ humor?: Humor; id: string; item?: string; reuniao?: string } }
+export type Fala = { /** quem dá é a tela, ao pôr na conversa (src/lib/conversaTimi.ts) */ id?: string; em?: number; /** foi treino: não fica no histórico */ treino?: boolean; /** veio do pente-fino: nunca vai para o histórico, não se copia e some da tela em 12 minutos */ reservado?: boolean; /** número grande e linhas no lugar do texto corrido */ quadro?: QuadroTimi; de: 'eu' | 'timi'; texto: string; itens?: string[]; abrir?: string; montou?: boolean; /** virou feito: a linha verde no lugar do formulário */ feito?: boolean; /** o aviso que chegou: ele conta e a pessoa responde ali */ aviso?: { /** a cara do Timi ao contar */ humor?: Humor; id: string; item?: string; reuniao?: string; /** "o prazo vence hoje": oferece fechar e pedir prazo */ prazo?: boolean } }
 /** O banco não guarda lista vazia: a resposta de um número só (sem linhas) voltava do histórico sem o campo, e a tela do Timi não abria (dono 27/12 12h57). */
 export const falaInteira = (f: Fala): Fala => (f.quadro ? { ...f, quadro: { ...f.quadro, linhas: f.quadro.linhas ?? [] } } : f)
 const FECHOU = 'O pente-fino fechou. Pergunte de novo para abrir com a senha.'
