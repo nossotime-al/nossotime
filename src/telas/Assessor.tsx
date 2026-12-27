@@ -11,6 +11,7 @@ import type { Item, Membro, Reuniao } from '../lib/modelo'
 import type { Notificacao } from '../lib/notificacoes'
 import { aprendeuLicao, licaoDeHoje, useEnsino } from '../lib/ensino'
 import { guardarPergunta, perguntarAoTimi } from '../lib/timi'
+import { pedirFazer, podeAqui } from '../lib/fazerAqui'
 import { pedirCobranca } from './fone/Orbita'
 import { verLicao } from './fone/Ensino'
 import { RostoTimi } from './fone/Timi'
@@ -59,7 +60,7 @@ export function Assessor({ eu, itens, reunioes, rota, arg, ir, celular, calado =
     // sem nada carregado ainda, espera um pouco mais: não dizer "tudo em dia" antes da hora
     let t = setTimeout(function olhar() {
       if (temJanela()) { t = setTimeout(olhar, 1500); return }
-      const f = falaDoTimi({ eu, itens, reunioes, avisos: naoLidos.filter((n) => n.em > desde.current), mensagens: celular ? [] : mensagens, rota, arg, abriu: abriu.current && (!rota || rota === 'painel'), licao }, new Set(lerDitas()))
+      const f = falaDoTimi({ eu, itens, reunioes, avisos: naoLidos.filter((n) => n.em > desde.current), mensagens: celular ? [] : mensagens, rota, arg, abriu: abriu.current && (!rota || rota === 'painel'), licao, podeAqui: rota === 'item' ? podeAqui(arg) : null }, new Set(lerDitas()))
       if (!f) return
       if (f.abertura) abriu.current = false
       guardarDita(f.id); setFala(f)
@@ -77,6 +78,7 @@ export function Assessor({ eu, itens, reunioes, rota, arg, ir, celular, calado =
   const tocar = (b: BotaoDaFala) => {
     setFala(null)
     if (b.licao) { if (licao) { if (b.licao === 'ver') verLicao(licao); else aprendeuLicao(licao.id) } return }
+    if (b.fazer) { if (arg) pedirFazer(arg, b.fazer); return }
     if (b.cobrar) { pedirCobranca(b.cobrar); ir('#item/' + b.cobrar) } else if (b.pergunta) { if (celular) perguntarAoTimi(b.pergunta); else { guardarPergunta(b.pergunta); abrirTimi() } } else if (b.ir) ir(b.ir)
   }
   const lugar = celular ? 'celular' : cena ? 'cena' : 'botao'

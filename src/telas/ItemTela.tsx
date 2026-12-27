@@ -5,7 +5,7 @@ import { lerItem, temCentral } from '../lib/central'
 import { SeloCobrado } from './SeloCobrado'
 import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FatosDoItem, TopoDoItem } from './fone/Telas'
 import { AbasDoItem, type AbaItem } from './fone/Completa'
 import { OpcoesDoItem } from './fone/Escolha'
@@ -24,6 +24,7 @@ import { diaCurto, frase } from '../lib/repeticao'
 import { contaEtapas } from '../lib/etapas'
 import { EtapasCartoes } from './Etapas'
 import { PrazoA } from './MaisPrazo'
+import { ouvirFazer, registrarPodeAqui, type Fazer } from '../lib/fazerAqui'
 import { CenaDoItem } from './CenaDoItem'
 import { diasEntre, historicoPrazo, rotuloDias } from '../lib/maisPrazo'
 import { decidirPrazo, pedirPrazo, retirarPedidoPrazo } from '../lib/dados'
@@ -55,6 +56,10 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   // celular: "Cobrar" no Painel já chega na cobrança escrita, e o que se abre numa tela comprida vem para a vista
   // o Timi também manda cobrar com o comando já aberto
   useEffect(() => { const f = () => { if (idCarregado && veioCobrar(idCarregado)) setPainel('cobrar') }; f(); addEventListener(CHAVE_COBRAR, f); return () => removeEventListener(CHAVE_COBRAR, f) }, [idCarregado])
+  // dono 27/12: o balão do Timi ("Fechar agora", "Pedir mais prazo") abre o passo aqui; a tela diz ao balão o que a pessoa pode fazer
+  const fazerAgora = useRef<(f: Fazer) => void>(undefined), [pedirPrazoJa, setPedirPrazoJa] = useState(0)
+  useEffect(() => (idCarregado ? ouvirFazer(({ id, f }) => { if (id === idCarregado) fazerAgora.current?.(f) }) : undefined), [idCarregado])
+  useEffect(() => () => registrarPodeAqui(null), [])
   useEffect(() => { if (painel && (orbita || painel === 'cobrar')) document.querySelector('.detalhe .painel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [painel, orbita])
   const ferias = useFeriasOrgao()
   const todosAssuntos = useAssuntos()
@@ -126,6 +131,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const principal = pode && !soChefe && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
   // na tela grande, quando nada pede a vez, o botão do alto é o de fechar
   const fechaAqui = !orbita && aberto && principal && !agora
+  registrarPodeAqui({ id: i.id, fechar: aberto && principal, prazo: podePedirPrazo })
+  fazerAgora.current = (f) => { if (f === 'fechar' && aberto && principal) abrir('fechar'); else if (f === 'prazo' && podePedirPrazo) { fechar(); setPedirPrazoJa((n) => n + 1) } }
   const marcas = <>
         {i.nivel === 'urgente' && aberto && <span className="tag u">URGENTE</span>}
                 {i.nivel === 'media' && <span className="tag">Média</span>}
@@ -211,7 +218,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           quemDecide={i.criador_nome || 'quem mandou'} podePedir={podePedirPrazo} podeDecidir={podeDecidirPrazo} souQuemPediu={i.pedido_prazo?.uid === eu.id}
           pedir={(para, motivo) => pedirPrazo(i, eu, para, motivo)}
           decidir={(ok, t) => decidirPrazo(i, eu, ok, t)}
-          retirar={() => retirarPedidoPrazo(i, eu)} />
+          retirar={() => retirarPedidoPrazo(i, eu)} abrirJa={pedirPrazoJa} />
       )}
 
       {/* sugestão 5 (14/12, desenho A): etapas do monitoramento montadas pela IA; cada etapa só se conclui com prova */}

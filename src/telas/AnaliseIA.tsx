@@ -1,4 +1,5 @@
 import { AJUDA } from '../lib/ajuda'
+import { paraCampo, prazoDoTexto } from '../lib/modelo'
 import { vaiSair } from '../lib/paginaDado'
 import { useEffect, useRef, useState } from 'react'
 import { limitToLast, onValue, orderByKey, query, ref, set } from 'firebase/database'
@@ -91,8 +92,10 @@ export function BotoesAnalise({ quadro, nomeQuadro, area, ir }: { quadro: string
 
 const chaveLinha = (quem: string, oque: string) => quem + '|' + oque
 // dono 21/12: guarda de onde o comando veio, para o formulário e o comando criado mostrarem "Voltar"
-const virarComando = (ir: (h: string) => void, titulo: string, descricao: string, volta: { quadro: string; escopo: string; aba: 'analise' | 'reuniao'; nome: string; analise: string; linha: string }) => {
-  try { sessionStorage.setItem('pre_item', JSON.stringify({ titulo: titulo.slice(0, 80), descricao })) } catch { /* */ }
+// dono 27/12: o prazo da linha vai para o campo de prazo, não só para o texto (antes ficava o padrão de 2 dias e o Timi dizia "vence hoje")
+const virarComando = (ir: (h: string) => void, titulo: string, descricao: string, ate: string, volta: { quadro: string; escopo: string; aba: 'analise' | 'reuniao'; nome: string; analise: string; linha: string }) => {
+  const p = prazoDoTexto(ate)
+  try { sessionStorage.setItem('pre_item', JSON.stringify({ titulo: titulo.slice(0, 80), descricao, ...(p ? { prazo: paraCampo(p) } : {}) })) } catch { /* */ }
   guardarVolta({ ...volta, hash: location.hash || '#painel', saude: volta.quadro.startsWith('datasus_') ? volta.quadro.slice(8) : null })
   ir('#novo')
 }
@@ -124,7 +127,7 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
   const pedirR = async () => { if (r?.editado && !refazer) { setRefazer(true); setErroR('Você revisou este resumo. Toque de novo em Preparar para trocar pelo texto novo.'); return } setRefazer(false); setGerandoR(true); setErroR(''); try { await pedirReuniao(quadro, a.id, escopo) } catch (e) { setErroR((e as Error).message) } finally { setGerandoR(false) } }
   const feitas = linhasFeitas(a.id)
   const comando = (quem: string, oque: string, ate: string) => virarComando(ir, oque,
-    `${aba === 'reuniao' ? 'Da reunião com o time de técnicos' : 'Da análise do time'} de ${nomeQuadro} (${dia(a.em)}): ${oque}. ${aba === 'reuniao' ? 'Técnico' : 'Cobrar de'}: ${quem}. ${aba === 'reuniao' ? 'Prazo' : 'Até'}: ${ate}.`,
+    `${aba === 'reuniao' ? 'Da reunião com o time de técnicos' : 'Da análise do time'} de ${nomeQuadro} (${dia(a.em)}): ${oque}. ${aba === 'reuniao' ? 'Técnico' : 'Cobrar de'}: ${quem}. ${aba === 'reuniao' ? 'Prazo' : 'Até'}: ${ate}.`, ate,
     { quadro, escopo, aba, nome: nomeQuadro, analise: a.id, linha: chaveLinha(quem, oque) })
   const botaoCmd = (quem: string, oque: string, ate: string) => feitas.has(chaveLinha(quem, oque))
     ? <button className="ai-cmd feito" title="Já virou comando. Toque para criar outro." onClick={() => comando(quem, oque, ate)}>✓ Já virou comando</button>

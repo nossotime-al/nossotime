@@ -17,6 +17,8 @@ export type PMaisPrazo = {
   pedir: (para: number, motivo: string) => Promise<void>
   decidir: (aprovar: boolean, texto: string) => Promise<void>
   retirar: () => Promise<void>
+  /** dono 27/12: o balão do Timi pediu para abrir o pedido; muda a cada toque */
+  abrirJa?: number
 }
 
 const FUSO = 'America/Maceio'
@@ -148,8 +150,9 @@ export function PrazoA(x: PMaisPrazo) {
   const folha = useRef<HTMLDialogElement>(null)
   const [verHist, setVerHist] = useState(false)
   const r = resumoPrazo(x.historico, x.prazo)
-  const abrir = () => { p.limpar(); folha.current?.showModal() }
+  const abrir = () => { p.limpar(); if (!folha.current?.open) folha.current?.showModal() }
   const fechar = () => folha.current?.close()
+  useEffect(() => { if (x.abrirJa && !x.pedido && x.podePedir) abrir() }, [x.abrirJa])
   const ped = x.pedido
   return (
     <div className="mp mp-a">
