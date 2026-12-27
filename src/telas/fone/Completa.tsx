@@ -97,11 +97,12 @@ export function ConfigEmOrbita({ nome, cargo, opcoes, sair }: { nome: string; ca
   </>
 }
 
-/** O que o cartão tem para ver. '' é tudo fechado; abre um de cada vez, no lugar. */
+/** O que o cartão tem para ver. '' é tudo fechado; um de cada vez, com a tela só para ele. */
 export type AbaItem = '' | 'comentar' | 'pedido' | 'etapas' | 'equipe' | 'historico'
 export function AbasDoItem({ aba, mudar, etapas, equipe, historico }: { aba: AbaItem; mudar: (a: AbaItem) => void; etapas: boolean; equipe: number; historico: number }) {
   const l: [AbaItem, string, number][] = [['pedido', 'Datas e prazo', 0], ['etapas', 'Etapas', 0], ['equipe', 'Equipe', equipe], ['historico', 'Histórico', historico]]
-  return <div className="it-abas">{l.filter(([id]) => id !== 'etapas' || etapas).map(([id, t, n]) => <button key={id} type="button" data-parte={id} aria-expanded={aba === id} onClick={() => mudar(aba === id ? '' : id)}>{t}{n > 0 && <span>{n}</span>}</button>)}</div>
+  if (aba && aba !== 'comentar') { const [, t, n] = l.find(([id]) => id === aba)!; return <h1 className="it-foco">{t}{n > 0 && <span>{n}</span>}</h1> }
+  return <div className="it-abas">{l.filter(([id]) => id !== 'etapas' || etapas).map(([id, t, n]) => <button key={id} type="button" data-parte={id} data-nome={t} data-n={n} aria-expanded={aba === id} onClick={() => mudar(aba === id ? '' : id)}>{t}{n > 0 && <span>{n}</span>}</button>)}</div>
 }
 
 /** Reunião aberta: a hora no círculo, o assunto e quem marcou, como no comando. */

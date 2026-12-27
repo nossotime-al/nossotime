@@ -50,6 +50,7 @@ const P: Record<string, string> = {
   mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
   clipe: 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7',
+  copiar: 'M9 9h11v11H9zM15 9V4H4v11h5',
   lapis: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   enviar: 'M4 12l16-8-6 16-2-7z',
   // linha do tempo dos dados (dono 23/12): igual e dois elos (andaram juntos)
