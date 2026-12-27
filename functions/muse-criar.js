@@ -163,7 +163,7 @@ module.exports = ({ lerComo, gravarComo, pessoa, erro, txt, horaDe, quando, link
         const pedido = JSON.parse(r.pedido), p = await conferirPedido(uid, { ...pedido, quando: undefined, ...(pedido.o_que === 'reuniao' ? { quando: '2999-01-01' } : {}) })
         if (r.quando < Date.now() && pedido.o_que !== 'lembrete') throw erro(400, 'Esse horário já passou. Monte de novo.')
         p.quandoMs = r.quando
-        const f = { reuniao: criarReuniao, lembrete: criarLembrete }[pedido.o_que] || criarComando, feitos = await f(pedido, p)
+        const feitos = pedido.o_que === 'reuniao' ? await criarReuniao(pedido, p) : pedido.o_que === 'lembrete' ? await criarLembrete(pedido, p) : await criarComando(pedido, p)
         esquecer(uid)
         if (feitos.every((x) => x.nao_enviado)) throw erro(403, 'Não foi enviado: ' + feitos[0].nao_enviado)
         return { enviado: true, o_que: NOMES[pedido.o_que], titulo: p.titulo, quando: quando(r.quando), criados: feitos }
