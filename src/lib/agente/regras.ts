@@ -10,6 +10,7 @@ import { DEPOIS, PRIMEIRO, outroJeito, semAbreviar } from './jeitos'
 import { lembrar } from './memoria'
 import { lerPedido } from './pedidos'
 import { doManual, indiceDoManual, textoDoManual } from './manual'
+import { sobreOTermo } from './termo'
 import { arruma, base, diaDe, lerData, lerPessoas, lerUrgencia, maiuscula, palavras, peloAssunto, semTrechos, type Gente, type Pessoas, type Trecho } from './ler'
 
 /*
@@ -66,6 +67,8 @@ export function entender(dito: string, c0: Contexto): Entendido | null {
   if (pedeSocorro(dito)) return { ...diz(SOCORRO), calma: true }
   // o que ele já sabe de cor: responde, e a pergunta ou o formulário que estava na tela continua
   const deCor = decorada(dito, c0); if (deCor) return deCor
+  // "Quais as regras?", "quem vê o meu chat?", "por que pede o microfone?": responde pelo termo de uso (dono 27/12 17h52)
+  if (!c0.pendente && !c0.comFicha) { const t = sobreOTermo(dito); if (t) return diz(t.resposta, [], t.abrir) }
   // ofensa contra colega: não faz o pedido e registra (dono 27/12 12h01)
   const colega = colegaXingado(dito, gente(c0), c0.vida.eu.id)
   if (colega) return { ...comCalma(CALMAS, c0), contra: colega }
