@@ -3610,5 +3610,11 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   const p = conferirInstalacao(raiz)
   trava('Instalar o app: Android (Chrome, Samsung, Edge), iPhone e computador' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
 }
+// Dono 27/12 (fotos): "Esse botão de fechar está bugado! Corrija e trave", "Cancelar tbm" (scripts/trava-fechar-edicao.mjs).
+{
+  const { conferirFecharEdicao } = await import('./trava-fechar-edicao.mjs')
+  const p = conferirFecharEdicao(raiz)
+  trava('Editar: X, Cancelar e Esc fecham a janela' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

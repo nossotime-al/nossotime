@@ -154,7 +154,8 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
     if (editando === 'analise') { setQual(0); if (analises.length < 2) setAba(null) }
     return true
   }
-  const janelaEd = pe && <JanelaEditar key={editando + a.id} titulo={editando === 'reuniao' ? 'Editar o resumo da reunião' : 'Editar a análise do time'} sub={`${nomeQuadro}, ${hora(editando === 'reuniao' ? r?.em : a.em)}`}
+  // dono 27/12 (foto): o X e o Cancelar não fechavam. A key era igual à da ApresViva, irmã dela no fim desta tela, e o React deixava a janela presa
+  const janelaEd = pe && <JanelaEditar key={'editar-' + editando + a.id} titulo={editando === 'reuniao' ? 'Editar o resumo da reunião' : 'Editar a análise do time'} sub={`${nomeQuadro}, ${hora(editando === 'reuniao' ? r?.em : a.em)}`}
     campos={pe.campos} dados={{ ...pe.d, [listaCmd]: marcadas((pe.d as Record<string, unknown>)[listaCmd]) }} editado={pe.d!.editado}
     salvar={salvarEd} original={() => editarAnalise(editando!, 'original', onde)} apagar={apagarEd} rotuloApagar={editando === 'reuniao' ? 'Apagar o resumo' : 'Apagar a análise'} fechar={() => setEditando(null)} />
   const podeEditar = aba === 'analise' || Boolean(r)
