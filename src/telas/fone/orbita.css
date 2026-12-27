@@ -154,3 +154,21 @@ html:root[data-fone=orbita][data-fone] {
 .orb-pontos i { display:block; width:6px; height:6px; border-radius:3px; background:var(--fo-borda, color-mix(in srgb, var(--acento) 52%, var(--fundo))); opacity:.7; transition:width .3s, background-color .3s, opacity .3s }
 .orb-pontos i.on { width:16px; background:var(--acento); opacity:1 }
 @media (prefers-reduced-motion: reduce) { .orb-pontos i { transition:none } .orb-dica { animation:none } }
+
+/* Dono 27/12 18h10: "quero o conteúdo dentro [do anel] responsivo e sem muita poluição". O que vai no centro cabe sempre no
+   quadrado de dentro do anel e cresce ou diminui com ele (cqw = largura do anel), em qualquer aparelho:
+   palavra grande proporcional, título em até 2 linhas e uma linha só embaixo, sem encostar no anel. */
+html:root[data-fone=orbita][data-fone] .orb-giro { container-type:inline-size }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-centro { inset:22% 20%; gap:2px }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-abre { gap:2px; width:100%; max-width:100% }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-grande { max-width:100%; overflow:hidden; font-size:clamp(26px, 14cqw, 54px) }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-grande[data-tam=m] { font-size:clamp(22px, 11cqw, 42px) }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-grande[data-tam=p] { font-size:clamp(18px, 8.4cqw, 31px) }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-tit { -webkit-line-clamp:2; max-width:100%; font-size:clamp(14px, 5.2cqw, 18px) }
+html:root[data-fone=orbita][data-fone] .orb-giro .orb-abre small { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; max-width:100%; font-size:clamp(12px, 4cqw, 14px) }
+
+/* Dono 27/12 18h12 (lista A): a linha da lista não repete o anel. O prazo é a primeira coluna, grande e na cor dele; o nome ao lado. */
+html:root[data-fone=orbita][data-fone] .orb-item { gap:14px }
+html:root[data-fone=orbita][data-fone] .orb-item-prazo { flex:none; width:clamp(72px, 22vw, 92px); display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0 }
+html:root[data-fone=orbita][data-fone] .orb-item-prazo b { max-width:100%; font-size:clamp(20px, 6.4vw, 26px); font-weight:700; line-height:1; letter-spacing:-.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums }
+html:root[data-fone=orbita][data-fone] .orb-item-prazo small { font-size:12px; line-height:1.2; color:var(--fo-sub) }
