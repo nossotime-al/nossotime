@@ -2,9 +2,9 @@
   "versao": "1.0",
   "data": "2026-12-27",
   "empresa": {
-    "nome": "[RAZÃO SOCIAL DA EMPRESA DO NOSSO TIME]",
-    "cnpj": "[CNPJ]",
-    "contato": "[E-MAIL DO ENCARREGADO DE DADOS]"
+    "nome": "Nosso Time",
+    "cnpj": "",
+    "contato": ""
   },
   "apps": {
     "nossotime": "Nosso Time",
@@ -29,7 +29,7 @@
       "blocos": [
         "O Nosso Time é uma plataforma de gestão pública contratada por prefeituras, governos e secretarias (o órgão). Ela reúne três aplicativos: o **Nosso Time** (gestão, comandos, reuniões e dados públicos), o **Time em Campo** (vistorias e chamados de manutenção, que também abre como Time Resolve) e o **Time ADM** (painel de administração da plataforma).",
         "Este termo vale para todas as pessoas que usam qualquer um dos três aplicativos. Ao tocar em Aceitar, você declara que leu e concorda com este termo e com a política de privacidade logo abaixo.",
-        "Responsável pela plataforma: {empresa}, CNPJ {cnpj}."
+        "Responsável pela plataforma: Nosso Time."
       ]
     },
     {
@@ -257,7 +257,7 @@
         "Você pode pedir para saber quais dados seus estão guardados, corrigir, pedir cópia, tirar o consentimento das funções opcionais e pedir a exclusão do que a lei permitir apagar.",
         "- Corrija nome, foto, @ e WhatsApp em Configurações, Meu perfil.",
         "- Apague as suas falas na conversa com o Timi pela lixeira ao lado de cada fala.",
-        "- Para os outros pedidos, fale com o administrador do seu órgão ou com o Suporte, no menu do aplicativo, ou escreva para {contato}.",
+        "- Para os outros pedidos, fale com o administrador do seu órgão ou com o Suporte, no menu do aplicativo.",
         "Os pedidos de exclusão são respondidos em até 15 dias. Os registros que o órgão público precisa guardar por lei ficam, sempre que possível, sem identificar você."
       ]
     }
