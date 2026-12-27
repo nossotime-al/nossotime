@@ -28,15 +28,13 @@ export async function atualizarAgora(aoTravar?: () => void) {
   location.replace(u.toString())
 }
 
-/** Depois que a versão nova abriu, tira do aparelho os arquivos das versões antigas. */
+/** Depois que a versão nova abriu, limpa o que ficou das versões antigas e guarda de novo a página aberta (para abrir com a internet parada). */
 async function limparVersoesAntigas() {
   try {
     if (!('caches' in window)) return
-    const emUso = new Set([...performance.getEntriesByType('resource').map((e) => e.name), ...[...document.querySelectorAll<HTMLScriptElement>('script[src]')].map((e) => e.src)])
-    for (const nome of await caches.keys()) {
-      const c = await caches.open(nome)
-      for (const q of await c.keys()) if (new URL(q.url).searchParams.has('v') || q.url.includes('/versao.json') || (q.url.includes('/assets/') && !emUso.has(q.url))) await c.delete(q)
-    }
+    const emUso = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin) && u.includes('/assets/'))
+    await Promise.all((await caches.keys()).map((k) => caches.delete(k)))
+    await Promise.all(['./', ...new Set(emUso)].map((u) => fetch(u))) // o sw.js guarda cada resposta
   } catch { /* fica para a próxima */ }
 }
 
@@ -53,8 +51,9 @@ export function useVersaoNova() {
   useEffect(() => {
     let vivo = true
     const conferir = () => void versaoPublicada().then((v) => { if (vivo && v && v !== __VERSAO__) setNova(true) })
+    if (new URL(location.href).searchParams.has('v')) setTimeout(() => void limparVersoesAntigas(), 15000)
     // tira o "?v=" da barra depois de atualizar
-    if (new URL(location.href).searchParams.has('v')) { const u = new URL(location.href); u.searchParams.delete('v'); history.replaceState(history.state, '', u.toString()); setTimeout(() => void limparVersoesAntigas(), 15000) }
+    if (new URL(location.href).searchParams.has('v')) { const u = new URL(location.href); u.searchParams.delete('v'); history.replaceState(history.state, '', u.toString()) }
     conferir()
     const vis = () => { if (document.visibilityState === 'visible') conferir() }
     document.addEventListener('visibilitychange', vis)
