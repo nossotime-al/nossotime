@@ -93,7 +93,6 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const convite = aberto && souPart && i.participantes?.[eu.id]?.papel === 'apoio' && i.participantes?.[eu.id]?.aceito == null
   // celular (dono 26/12 23h45, "simplificar ao máximo"): um botão, o do momento; os outros continuam em "Mais opções"
   const podeCobrarJa = aberto && pode && veTudo && (atrasado(i) || Boolean(eu.visita))
-  const agora = !orbita || !aberto ? '' : convite ? 'convite' : ciencia ? 'ciencia' : podeCobrarJa ? 'cobrar' : comEtapas ? 'etapas' : ''
   const abrir = (x: Painel) => {
     fechar(); setPainel(x)
     if (x === 'editar') setEd({ titulo: i.titulo, descricao: i.descricao ?? '', nivel: i.nivel, prazo: new Date(i.prazo - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) })
@@ -108,6 +107,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   // sugestão 6: quem está no comando (e não pode mudar o prazo) pede; quem mandou, o chefe ou o ADM decide
   const podeDecidirPrazo = aberto && podeGerir
   const podePedirPrazo = aberto && souPart && !podeGerir && !i.pedido_prazo
+  const agora = !orbita || !aberto ? '' : podeDecidirPrazo && i.pedido_prazo ? 'prazo' : convite ? 'convite' : ciencia ? 'ciencia' : podeCobrarJa ? 'cobrar' : comEtapas ? 'etapas' : ''
   // B2-21: no comentário, @ marca quem você pode marcar (quem já está no comando só recebe o alerta)
   const paraArroba = membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono && (meuNucleo || m.tipo === 'setor' || i.participantes?.[m.id] || m.id === i.criador) && (podeMarcar(eu, m) || i.participantes?.[m.id] || m.id === i.criador))
   const paraRepasse = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m))
@@ -245,7 +245,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         </section>
       )}
 
-      {agora && !painel && <div className="it-agora">
+      {agora && agora !== 'prazo' && !painel && <div className="it-agora">
         {agora === 'convite' && <><button type="button" className="orb-bt cheio" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>Aceitar apoio</button><button type="button" className="orb-bt" disabled={ocupado} onClick={() => abrir('recusar')}>Recusar apoio</button></>}
         {agora === 'ciencia' && <span className="aj-par largo"><button type="button" className="orb-bt cheio" disabled={ocupado} onClick={() => void executar(() => darCiencia(eu, [i.id]))}>Dar ciência</button><Ajuda chave="ciencia" /></span>}
         {agora === 'cobrar' && <span className="aj-par largo"><button type="button" className="orb-bt cheio" onClick={() => abrir('cobrar')}>Cobrar {primeiroNome(i.responsavel_nome)}</button><Ajuda chave="cobrar" /></span>}
