@@ -72,7 +72,7 @@ export function EscolherLayout<K extends keyof Layouts>({ tela, atual, opcoes, m
   const daTela = daPagina.length > 1 ? daPagina : []
   const nome = soCentral ? 'Layout da Central' : 'Estilo do aplicativo'
   return <>
-    <button type="button" className={'ini-bt ini-bt-layout' + (icone ? ' so-icone' : '')} aria-haspopup="dialog" aria-expanded={aberto} aria-label={'Layout: ' + nome.toLowerCase()} title={nome} onClick={() => setAberto(true)}><Icone n="layout" t={19} />{!icone && <span>Layout</span>}</button>
+    <button type="button" data-visita="layout" className={'ini-bt ini-bt-layout' + (icone ? ' so-icone' : '')} aria-haspopup="dialog" aria-expanded={aberto} aria-label={'Layout: ' + nome.toLowerCase()} title={nome} onClick={() => setAberto(true)}><Icone n="layout" t={19} />{!icone && <span>Layout</span>}</button>
     {aberto && porCima(<div className="ini-veu alto" onClick={() => setAberto(false)}>
       <div className="ini-janela ini-escolha" role="dialog" aria-label={nome} onClick={(e) => e.stopPropagation()}>
         <header><b>{nome}</b><button type="button" className="ini-x" aria-label="Fechar" onClick={() => setAberto(false)}><Icone n="fechar" t={20} /></button></header>
@@ -282,9 +282,9 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
       {celular ? <div className="ini-botoes">
         <BotaoLayout layout={quadro.layout} icone={celular} />
         {quadro.sino}
-        <button type="button" className="ini-bt so-icone" onClick={quadro.menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
+        <button type="button" data-visita="menu" className="ini-bt so-icone" onClick={quadro.menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
       </div> : <BarraDaCena pagina={1} sino={quadro.sino} menu={quadro.menu} ir={ir}>
-        <button type="button" className="ini-bt cheio" onClick={() => ir('#novo')}><Icone n="mais" t={19} />Criar</button>
+        <button type="button" data-visita="criar" className="ini-bt cheio" onClick={() => ir('#novo')}><Icone n="mais" t={19} />Criar</button>
         {f?.verBlocos && <button type="button" className="ini-bt" title="Meus blocos desta página" onClick={f.verBlocos}><Icone n="unidades" t={19} /><span>Blocos</span><b className="ini-n">{f.quantos}</b></button>}
         <BotoesDoPainel />
         <BotaoLayout layout={quadro.layout} />

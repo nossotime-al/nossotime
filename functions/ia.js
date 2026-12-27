@@ -6,7 +6,7 @@
  * Gasto: instituicoes_extensoes/{inst}/consumo_ia/meses/{AAAA-MM} = { reais, chamadas, entrada, saida }.
  * Limite: instituicoes_extensoes/{inst}/consumo_ia/limite_reais (Time ADM; sem valor = LIMITE_PADRAO). Passou, a IA
  * para naquele cliente até o mês seguinte.
- * Segredos (GitHub > publicar-firebase.yml): GEMINI_CHAVE. Opcionais: GEMINI_MODELO, IA_PRECO_ENTRADA / IA_PRECO_SAIDA
+ * Segredos (GitHub > publicar-firebase.yml): GEMINI_CHAVE e MUSE_CHAVE (só o Criar). Opcionais: GEMINI_MODELO, IA_PRECO_ENTRADA / IA_PRECO_SAIDA
  * (dólar por 1 milhão de tokens; o padrão é de propósito acima do preço do modelo leve) e IA_DOLAR.
  *
  * Tipos de pedido:
@@ -55,7 +55,60 @@ const CLAUDE_ENTRADA = Number(process.env.CLAUDE_PRECO_ENTRADA || 4) // dólar p
 const CLAUDE_SAIDA = Number(process.env.CLAUDE_PRECO_SAIDA || 20)
 const PARTES_IA = ['vistoria', 'analise', 'reuniao', 'auditoria']
 
+/*
+ * Muse, da Meta (dono 26/12: "o Muse da Meta fica no lugar do Criar, ele vai ser o cérebro do app pra criar comandos e
+ * outras atividades; a IA do Gemini continua no que já faz"). Só as partes 'comando_voz' (Criar) e 'timi' (o assessor no celular) usam o Muse; o resto segue igual.
+ *  - Segredo MUSE_CHAVE (dev.meta.ai > API keys). Sem a chave, o Criar continua no Gemini, como antes.
+ *  - Se o Muse falhar ou demorar, o Gemini monta no lugar, para o chefe nunca ficar parado.
+ *  - O microfone do celular grava em formato que o Muse não aceita: o Gemini passa a fala para texto e o Muse monta.
+ *  - NUNCA usar os modelos "-contributor": são mais baratos porque a Meta treina com o que o cliente manda.
+ */
+const MUSE_MODELO = /contributor/i.test(process.env.MUSE_MODELO || '') ? 'muse-spark-1.3' : process.env.MUSE_MODELO || 'muse-spark-1.3'
+const MUSE_ENTRADA = Number(process.env.MUSE_PRECO_ENTRADA || 1.25) // dólar por 1 milhão de tokens (Muse Spark 1.3, padrão)
+const MUSE_SAIDA = Number(process.env.MUSE_PRECO_SAIDA || 4.25)
+const MUSE_ESPERA_MS = 60000
+const PARTES_MUSE = ['comando_voz', 'timi']
+
+/** Chama o Muse com o mesmo pedido (texto, fotos, PDF). Áudios já chegam transcritos. Devolve { texto, entrada, saida }. */
+async function muse(prompt, maxSaida, esquema) {
+  const conteudo = (Array.isArray(prompt) ? prompt : [{ text: prompt }]).map((p) => {
+    if (!p.inline_data) return { type: 'text', text: String(p.text || '') || '.' }
+    const url = `data:${p.inline_data.mime_type};base64,${p.inline_data.data}`
+    return p.inline_data.mime_type === 'application/pdf'
+      ? { type: 'file', file: { filename: 'documento.pdf', file_data: url } }
+      : { type: 'image_url', image_url: { url } }
+  })
+  const r = await fetch('https://api.meta.ai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.MUSE_CHAVE}` },
+    signal: AbortSignal.timeout(MUSE_ESPERA_MS),
+    // o raciocínio do Muse conta no limite de saída: a folga evita resposta cortada
+    body: JSON.stringify({ model: MUSE_MODELO, reasoning_effort: 'low', max_tokens: maxSaida + 6000, messages: [{ role: 'user', content: conteudo }],
+      ...(esquema ? { response_format: { type: 'json_schema', json_schema: { name: 'resposta', strict: true, schema: esquema } } } : {}) }),
+  })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(`${r.status} ${j.error?.message || ''}`)
+  const c = j.choices?.[0]
+  const texto = String(c?.message?.content || '').trim()
+  if (!texto || c.finish_reason === 'length') throw new Error(`resposta vazia ou cortada (${c?.finish_reason || 'sem resposta'})`)
+  return { texto, entrada: j.usage?.prompt_tokens || 0, saida: j.usage?.completion_tokens || 0 }
+}
+
+/** Passa cada áudio para texto pelo Gemini (o Claude e o Muse recebem a fala já escrita) e soma o gasto em "gastos". */
+async function audioEmTexto(partes, gastos) {
+  const novas = []
+  for (const p of partes) {
+    if (p.inline_data && String(p.inline_data.mime_type).startsWith('audio/')) {
+      const t = await gemini([{ text: 'Transcreva em português do Brasil, palavra por palavra, o que a pessoa fala neste áudio. Responda só com o texto falado. Se não houver fala, não escreva nada.' }, p], 1500)
+      gastos.push(['gemini', ((t.entrada * PRECO_ENTRADA + t.saida * PRECO_SAIDA) / 1e6) * DOLAR, t.entrada, t.saida])
+      novas.push({ text: `(transcrição deste áudio: "${t.texto || ''}")` })
+    } else novas.push(p)
+  }
+  return novas
+}
+
 async function iaEscolhida(org, parte) {
+  if (PARTES_MUSE.includes(parte)) return process.env.MUSE_CHAVE ? 'muse' : 'gemini'
   if (!idOk(org) || !PARTES_IA.includes(parte)) return 'gemini'
   const v = (await admin.database().ref(`orgaos/${org}/config/ia_modelo/${parte}`).get().catch(() => null))?.val()
   return v === 'claude' && process.env.ANTHROPIC_CHAVE ? 'claude' : 'gemini'
@@ -108,26 +161,29 @@ async function comLimiteReal(inst, prompt, maxSaida, json = false, onde = {}) {
   const limite = typeof lim.val() === 'number' ? lim.val() : LIMITE_PADRAO
   const gasto = mes.val()?.reais || 0
   if (gasto >= limite) throw Object.assign(new Error('As análises deste mês chegaram ao limite combinado. Voltam no mês que vem ou quando o administrador do sistema ampliar o limite.'), { codigo: 429 })
-  const qual = await iaEscolhida(onde.org, onde.parte)
+  let qual = await iaEscolhida(onde.org, onde.parte)
   const gastos = [] // [ia, reais, entrada, saida]
   let g, modelo
-  if (qual === 'claude') {
-    let partes = Array.isArray(prompt) ? prompt : [{ text: prompt }]
-    // o Claude não ouve áudio: cada áudio vira texto pelo Gemini antes
-    const novas = []
-    for (const p of partes) {
-      if (p.inline_data && String(p.inline_data.mime_type).startsWith('audio/')) {
-        const t = await gemini([{ text: 'Transcreva em português do Brasil, palavra por palavra, o que a pessoa fala neste áudio. Responda só com o texto falado. Se não houver fala, não escreva nada.' }, p], 1500)
-        gastos.push(['gemini', ((t.entrada * PRECO_ENTRADA + t.saida * PRECO_SAIDA) / 1e6) * DOLAR, t.entrada, t.saida])
-        novas.push({ text: `(transcrição deste áudio: "${t.texto || ''}")` })
-      } else novas.push(p)
+  if (qual === 'muse') {
+    const partes = await audioEmTexto(Array.isArray(prompt) ? prompt : [{ text: prompt }], gastos)
+    try {
+      g = await muse(partes, maxSaida, json ? onde.esquema : null)
+      gastos.push(['muse', ((g.entrada * MUSE_ENTRADA + g.saida * MUSE_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
+      modelo = MUSE_MODELO
+    } catch (e) {
+      console.error('muse', e.message, '- a reserva montou no lugar')
+      prompt = partes // a fala já está em texto: não paga a transcrição de novo
+      qual = 'gemini'
     }
-    partes = novas
+  }
+  if (qual === 'claude') {
+    // o Claude não ouve áudio: cada áudio vira texto pelo Gemini antes
+    const partes = await audioEmTexto(Array.isArray(prompt) ? prompt : [{ text: prompt }], gastos)
     g = await claude(partes, maxSaida)
     if (json && g.texto.includes('{')) g.texto = g.texto.slice(g.texto.indexOf('{'), g.texto.lastIndexOf('}') + 1)
     gastos.push(['claude', ((g.entrada * CLAUDE_ENTRADA + g.saida * CLAUDE_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
     modelo = CLAUDE_MODELO
-  } else {
+  } else if (qual === 'gemini') {
     g = await gemini(prompt, maxSaida, json)
     gastos.push(['gemini', ((g.entrada * PRECO_ENTRADA + g.saida * PRECO_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
     modelo = MODELO

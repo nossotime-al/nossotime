@@ -1,3 +1,4 @@
+import { Sinal, useOrbita } from './fone/Orbita'
 import { pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
 import {
@@ -13,6 +14,7 @@ import { BotaoRelatorio } from './Relatorio'
 
 /** ADM: convites de uso único, pessoas, setores. Ninguém vê senha: só "Redefinir senha" pelo Firebase. */
 export function Adm({ eu }: { eu: Membro }) {
+  const orbita = useOrbita()
   const [membros, setMembros] = useState<Membro[]>([])
   const [membroAberto, setMembroAberto] = useState('')
   const [emails, setEmails] = useState<Record<string, string>>({})
@@ -65,7 +67,7 @@ export function Adm({ eu }: { eu: Membro }) {
       </div>
 
       <section className="bloco adm-novo">
-        <h2>➕ Novo convite</h2>
+        <h2><Sinal icone="mais" sempre="➕" /> Novo convite</h2>
         <label className="campo">Nome da pessoa (opcional)<input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Já aparece preenchido no cadastro" /></label>
         <label className="campo">Função<select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>{opcoesPerfil()}</select></label>
         {tipo === 'setor' && <>
@@ -75,7 +77,7 @@ export function Adm({ eu }: { eu: Membro }) {
           <label className="interruptor"><input type="checkbox" checked={semSetor} onChange={(e) => { setSemSetor(e.target.checked); if (e.target.checked) setSetorConv('') }} /><span><b>Entrar sem setor</b> (você coloca o setor depois, em Pessoas)</span></label>
         </>}
         <p className="rot">Terá acesso ao Time em Campo? (marque o que a pessoa vai usar, pode ser mais de um)</p>
-        <div className="filtros modulos-op">{MODULOS_OP.map((x) => <button key={x.m} type="button" aria-pressed={Boolean(op[x.m])} className={'pilula' + (op[x.m] ? ' on' : '')} onClick={() => setOp({ ...op, [x.m]: !op[x.m] })}>{op[x.m] ? '☑️' : '⬜'} {x.ic} {x.t}</button>)}</div>
+        <div className="filtros modulos-op">{MODULOS_OP.map((x) => <button key={x.m} type="button" aria-pressed={Boolean(op[x.m])} className={'pilula' + (op[x.m] ? ' on' : '')} onClick={() => setOp({ ...op, [x.m]: !op[x.m] })}>{!orbita && `${op[x.m] ? '☑️' : '⬜'} ${x.ic} `}{x.t}</button>)}</div>
         <label className="campo">Validade<select value={horas} onChange={(e) => setHoras(Number(e.target.value) as 48 | 72)}><option value={48}>48 horas</option><option value={72}>72 horas</option></select></label>
         <button className="primario" disabled={ocupado} onClick={() => void pedirSenha(`Gerar um convite de acesso (${nomeTipo(tipo)}${nome.trim() ? ' para ' + nome.trim() : ''}).`).then((ok) => { if (ok) void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), tipo === 'setor' ? setorConv : '', op, semSetor)); setNome(''); setSemSetor(false); setSetorConv(''); await carregar() }) })}>Gerar link de convite</button>
         {link && (
@@ -108,7 +110,7 @@ export function Adm({ eu }: { eu: Membro }) {
         <h2>Pessoas</h2>
         {membros.map((m) => (
           <div className={'pessoa-adm' + (m.ativo ? '' : ' inativo')} key={m.id}>
-            <button className="link pessoa-topo" aria-expanded={membroAberto === m.id} onClick={() => setMembroAberto(membroAberto === m.id ? '' : m.id)}><span><strong>{m.nome}</strong>{m.id === eu.id && ' (você)'}{m.dono && ' 👑'}{m.adm && !m.dono && ' · ADM'}{m.antessala && <span className="etq-antessala">Antessala</span>}<small>{assinatura(m)} · {emails[m.id] ?? ''}{m.ativo ? '' : ' · desativado'}</small></span><b className="seta">{membroAberto === m.id ? '▴' : '⚙️'}</b></button>
+            <button className="link pessoa-topo" aria-expanded={membroAberto === m.id} onClick={() => setMembroAberto(membroAberto === m.id ? '' : m.id)}><span><strong>{m.nome}</strong>{m.id === eu.id && ' (você)'}{m.dono && (orbita ? ' · dono' : ' 👑')}{m.adm && !m.dono && ' · ADM'}{m.antessala && <span className="etq-antessala">Antessala</span>}<small>{assinatura(m)} · {emails[m.id] ?? ''}{m.ativo ? '' : ' · desativado'}</small></span><b className="seta">{membroAberto === m.id ? '▴' : (orbita ? <Icone n="config" t={22} /> : '⚙️')}</b></button>
             {membroAberto === m.id && <div className="linha-botoes">
               <select aria-label="Função" value={m.tipo} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => { const t = e.target.value as Tipo; void pedirSenha(`Mudar a função de ${m.nome} para ${nomeTipo(t)}.`).then((ok) => { if (ok) void executar(async () => { await mudarMembro(m.id, { tipo: t }); await carregar() }) }) }}>
                 {opcoesPerfil(m.tipo)}</select>
@@ -116,8 +118,8 @@ export function Adm({ eu }: { eu: Membro }) {
                 <option value="">Sem setor</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select>
               {eu.dono && m.id !== eu.id && <button className="mini" disabled={ocupado} onClick={() => void pedirSenha(m.adm ? `Tirar o ADM de ${m.nome}.` : `Nomear ${m.nome} como ADM.`).then((ok) => { if (ok) void executar(async () => { await mudarMembro(m.id, { adm: !m.adm }); await carregar() }) })}>{m.adm ? 'Tirar ADM' : 'Nomear ADM'}</button>}
               {eu.dono && <button className={'mini' + (gab[m.id] ? ' on' : '')} disabled={ocupado} title={`Gabinete do ${chefeMaior()}: vê todas as secretarias`} onClick={() => void pedirSenha(gab[m.id] ? `Tirar ${m.nome} do Gabinete do ${chefeMaior()}.` : `Pôr ${m.nome} no Gabinete do ${chefeMaior()} (vê todas as secretarias).`).then((ok) => { if (ok) void executar(async () => { await marcarGabinete(m.id, !gab[m.id]); if (m.tipo === 'secretario') await mudarMembro(m.id, { prefeito: !gab[m.id] }); setGab((g) => ({ ...g, [m.id]: !g[m.id] })) }) })}>🏛️ {gab[m.id] ? 'Tirar do Gabinete' : `Gabinete do ${chefeMaior()}`}</button>}
-              {emails[m.id] && <button className="mini" disabled={ocupado} onClick={() => void pedirSenha(`Mandar link de nova senha de entrar para ${m.nome}.`).then((ok) => { if (ok) void executar(async () => { await redefinirSenha(emails[m.id]); setAviso(`Link de nova senha enviado para ${emails[m.id]}.`) }) })}>🔑 Redefinir senha</button>}
-              {m.ativo && <button className={'mini' + (m.tv_antessala ? ' on' : '')} disabled={ocupado} onClick={() => void pedirSenha(m.tv_antessala ? `Tirar o acesso de ${m.nome} à TV.` : `Dar acesso à TV para ${m.nome}.`).then((ok) => { if (ok) void executar(async () => { await mudarMembro(m.id, { tv_antessala: !m.tv_antessala }); await carregar() }) })}>📺 {m.tv_antessala ? 'Tirar acesso à TV' : 'Dar acesso à TV'}</button>}
+              {emails[m.id] && <button className="mini" disabled={ocupado} onClick={() => void pedirSenha(`Mandar link de nova senha de entrar para ${m.nome}.`).then((ok) => { if (ok) void executar(async () => { await redefinirSenha(emails[m.id]); setAviso(`Link de nova senha enviado para ${emails[m.id]}.`) }) })}>{!orbita && '🔑 '}Redefinir senha</button>}
+              {m.ativo && <button className={'mini' + (m.tv_antessala ? ' on' : '')} disabled={ocupado} onClick={() => void pedirSenha(m.tv_antessala ? `Tirar o acesso de ${m.nome} à TV.` : `Dar acesso à TV para ${m.nome}.`).then((ok) => { if (ok) void executar(async () => { await mudarMembro(m.id, { tv_antessala: !m.tv_antessala }); await carregar() }) })}>{!orbita && '📺 '}{m.tv_antessala ? 'Tirar acesso à TV' : 'Dar acesso à TV'}</button>}
               {m.id !== eu.id && !m.dono && <button className={'mini' + (m.ativo ? ' perigo' : '')} disabled={ocupado} onClick={() => void pedirSenha(m.ativo ? `Desativar o acesso de ${m.nome}.` : `Reativar o acesso de ${m.nome}.`).then((ok) => { if (ok) void executar(async () => { await mudarMembro(m.id, { ativo: !m.ativo }); await carregar() }) })}>{m.ativo ? 'Desativar' : 'Reativar'}</button>}
             </div>}
           </div>

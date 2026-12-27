@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMeuPainel } from './meuPainel'
+import { telaDeCelular } from './layoutInicio'
 
 /* Bloqueio de tela (pedido do dono, 02/12): mexer nos blocos (arrastar, mudar altura, virar página
    deslizando) só onde a pessoa liberar. Padrão: celular e tablet travados, computador liberado.
@@ -9,8 +10,9 @@ export const PADRAO_BLOQUEIO: Record<Dispositivo, boolean> = { celular: true, ta
 
 export function dispositivoAgora(): Dispositivo {
   const w = window.innerWidth
+  // dono 26/12 22h38: deitar o celular não muda de aparelho. Continua celular, na Órbita
+  if (telaDeCelular()) return 'celular'
   const toque = window.matchMedia?.('(pointer: coarse)').matches
-  if (w < 700) return 'celular'
   if (toque && w < 1280) return 'tablet'
   return 'computador'
 }

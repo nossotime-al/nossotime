@@ -1,3 +1,5 @@
+import { AltoDaJanela } from './fone/Completa'
+import { useOrbita } from './fone/Orbita'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cobrancasPendentes, cobrar, responderPergunta, verPrevia } from '../lib/dados'
@@ -38,9 +40,10 @@ export function JanelaPergunta({ eu, itens: daqui, ir }: { eu: Membro; itens: It
 }
 
 function Folha({ id, alto, depois, children }: { id: string; alto: ReactNode; depois: () => void; children: ReactNode }) {
+  const orbita = useOrbita()
   return createPortal(
     <div className="pp-veu" role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={(e) => { if (e.key === 'Escape') depois() }}>
-      <div className="pp-folha">
+      <div className="pp-folha">{orbita && <AltoDaJanela />}
         <div className="pp-alto"><span>{alto}</span><button type="button" onClick={depois}>Depois</button></div>
         {children}
       </div>

@@ -1,3 +1,5 @@
+import { AltoDaJanela } from './fone/Completa'
+import { useOrbita } from './fone/Orbita'
 import { useState } from 'react'
 import { SeloCobrado } from './SeloCobrado'
 import { createPortal } from 'react-dom'
@@ -14,6 +16,7 @@ const NIVEL: Record<string, { t: string; c: string }> = { urgente: { t: 'URGENTE
 const dia = (n: number) => new Date(n).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit' })
 
 export function JanelaCiencia({ eu, itens, membros, ir }: { eu: Membro; itens: Item[]; membros: Membro[]; ir: (h: string) => void }) {
+  const orbita = useOrbita()
   const [depois, setDepois] = useState(false)
   const [ocupado, setOcupado] = useState('')
   const [feitos, setFeitos] = useState<string[]>([])
@@ -27,7 +30,7 @@ export function JanelaCiencia({ eu, itens, membros, ir }: { eu: Membro; itens: I
   const conta = contagem(lista)
   return createPortal(
     <div className="ci-veu" role="dialog" aria-modal="true" aria-labelledby="ci-tit">
-      <div className="ci-jan">
+      <div className="ci-jan">{orbita && <AltoDaJanela />}
         <header>
           <small>COMANDOS DO CHEFE</small>
           <h3 id="ci-tit">{lista.length === 1 ? '1 comando novo para você' : `${lista.length} comandos novos para você`}</h3>

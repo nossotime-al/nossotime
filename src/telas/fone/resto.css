@@ -1,0 +1,62 @@
+/*
+ * O resto do celular em Órbita (dono 26/12 22h33: "se ficar eu não quero não"). Telas que ainda tinham caixas e botões do modelo
+ * anterior: ficam no fundo do app, em linhas finas, com botões redondos e letra maior. Mesmas funções e a mesma ordem.
+ */
+html:root[data-fone=orbita][data-fone] {
+  .marca-alto { padding:4px 0 10px } .marca-alto .marca-nt { width:190px; display:block }
+  .conteudo .dica, .fx-vazio { font-size:15px; line-height:1.45 }
+  .conteudo :is(.cartao, .fx-vazio) { padding:16px 0; border:0; border-bottom:1px solid var(--fo-risco); border-radius:0; background:none; box-shadow:none; color:var(--texto) } .conteudo .cartao p { margin:0; font-size:16.5px }
+  .conteudo :is(.btn-sec, .cp-dica button, .quieto.so-cockpit), .apx-salvas .btn, .conteudo .mini { min-height:46px; padding:6px 18px; border-radius:23px; border:1.5px solid var(--fo-borda); background:none; box-shadow:none; color:var(--texto); font-size:15px; font-weight:600 }
+  .conteudo .botao-relatorio, .conteudo .btn.botao-relatorio { min-height:44px; padding:6px 16px; border-radius:22px; border:1.5px solid var(--fo-borda); background:none; color:var(--texto); font-size:15px; font-weight:600 }
+
+  /* Ranking e Histórico */
+  .rm-per { margin:-6px 0 14px; font-size:15px; color:var(--fo-sub) } .rm-pdf { width:auto } .rm-nome, .ht-nome { font-size:17px; font-weight:600 } .rm-nota { font-size:26px; font-weight:700; letter-spacing:-.03em } .rm-trilho { height:10px; border-radius:10px; background:color-mix(in srgb, var(--acento) 24%, var(--fundo)) } .rm-trilho i { border-radius:10px } .rm-rod { font-size:14px; color:var(--fo-sub) }
+
+  /* Secretarias e unidades */
+  .sc-topo { min-height:0; margin:0 0 6px } .sc-topo-acoes { flex-wrap:wrap } .sc-topo-acoes .so-cockpit { display:none }
+  .sc-abas { display:flex; gap:20px; margin:4px 0 14px; padding:0; border:0; border-bottom:1px solid var(--fo-risco); border-radius:0; background:none; overflow-x:auto; scrollbar-width:none } .sc-abas button { flex:none; min-height:46px; padding:0; border:0; border-bottom:3px solid transparent; border-radius:0; background:none; box-shadow:none; color:var(--fo-sub); font-size:16px; font-weight:600 } .sc-abas button.on { border-color:var(--acento); color:var(--texto) } .sc-abas small { margin-left:6px; background:none; font-size:14px; color:inherit }
+  .sc-linha { padding:14px 0; border:0; border-bottom:1px solid var(--fo-risco); border-radius:0; background:none; box-shadow:none } .sc-linha b { font-size:16.5px } .sc-linha small { font-size:14px; color:var(--fo-sub) }
+  .sc-cartao { padding:16px 0; border:0; border-bottom:1px solid var(--fo-risco); border-radius:0; background:none; box-shadow:none } .sc-nome { font-size:18px }
+  .sc .bloco > h2 { margin-bottom:4px }
+
+  /* Time em Campo */
+  .tc-cab { flex-wrap:wrap } .tc-cab h1, .tc-cab h2 { font-family:inherit; font-size:32px; font-weight:700; letter-spacing:-.03em; flex-basis:100%; order:1 } .tc-cab .quieto { min-height:44px; padding:0; border:0; background:none; color:var(--texto); font-size:16px } .tc-cab .quieto::before { content:'‹ ' } .tc-cab .od-dias { order:2 }
+  .od-dias { gap:8px } .od-dias button { min-height:42px; padding:6px 16px; border-radius:21px; border:1.5px solid var(--fo-borda); background:none; color:var(--texto); font-size:14.5px; font-weight:600 } .od-dias button.on { background:var(--acento); border-color:var(--acento); color:var(--fo-tinta) }
+  :is(.od-form, .tc-visita) { padding:16px 0; border:0; border-bottom:1px solid var(--fo-risco); border-radius:0; background:none; box-shadow:none } .tc-mapa { border-radius:22px }
+
+  /* Apresentações salvas */
+  .apx-salvas { min-height:0; padding:0; border:0; border-radius:0; background:none; color:var(--texto) } .apx-salvas::before, .apx-salvas::after { display:none } .apx-salvas-cab { margin-bottom:10px } .apx-salvas-cab small { display:none } .apx-salvas-cab h2 { font-family:inherit; font-size:32px; font-weight:700; color:var(--texto) } .apx-salvas-cab p { font-size:16px; color:var(--fo-sub) }
+  .apx-vazio { min-height:0; padding:26px 0; border:0; border-block:1px solid var(--fo-risco); border-radius:0; background:none; color:var(--texto) } .apx-vazio p { color:var(--fo-sub) } .apx-mini { border-radius:24px } .apx-mini-card { border:0; background:none; box-shadow:none }
+
+  /* Acessos e convites */
+  .conteudo .kpis { display:grid; grid-template-columns:1fr 1fr; gap:0 18px } .conteudo .kpi { padding:12px 0; border:0; border-bottom:1px solid var(--fo-risco); border-radius:0; background:none; box-shadow:none; display:flex; flex-direction:column-reverse; gap:2px } .conteudo .kpi > * { font-family:inherit; letter-spacing:0; text-transform:none } .conteudo .kpi :is(b, strong) { font-size:32px; letter-spacing:-.03em } .conteudo .kpi :is(span, small) { font-size:14px; font-weight:500; color:var(--fo-sub) }
+  .conteudo select { appearance:none; -webkit-appearance:none; padding-right:44px; background-image:linear-gradient(45deg, transparent 50%, var(--acento) 50%), linear-gradient(135deg, var(--acento) 50%, transparent 50%); background-position:calc(100% - 23px) 50%, calc(100% - 17px) 50%; background-size:6px 6px; background-repeat:no-repeat }
+  .conteudo input[type=checkbox] { width:22px; height:22px; accent-color:var(--acento); vertical-align:middle; margin-right:8px } .pessoa-linha { padding:12px 0; border-color:var(--fo-risco) } .pessoa-linha strong { font-size:16.5px } .pessoa-linha small { font-size:14px; color:var(--fo-sub) }
+
+  /* Configurações por dentro */
+  .cfg-parte .modelos-lateral, .cfg-parte .modelos { display:grid; gap:0 } .cfg-parte .modelo { position:relative; display:grid; gap:4px; width:100%; min-height:72px; margin:0; padding:14px 52px 14px 0; border:0; border-bottom:1px solid var(--fo-risco); border-radius:0; background:none; box-shadow:none; color:var(--texto); text-align:left } .cfg-parte .modelo b { font-size:17px } .cfg-parte .modelo small { font-size:14.5px; line-height:1.35; color:var(--fo-sub) }
+  .cfg-parte .modelo::after { content:''; position:absolute; right:4px; top:50%; box-sizing:border-box; width:28px; height:28px; margin-top:-14px; border-radius:50%; border:2px solid var(--fo-borda) } .cfg-parte .modelo.on { outline:0 } .cfg-parte .modelo.on::after { border:9px solid var(--acento) }
+  .cfg-cores { display:grid; grid-template-columns:repeat(3, 1fr); gap:20px 8px } .cfg-cores .gb-cor { display:grid; justify-items:center; align-content:start; gap:9px; min-width:0; min-height:0; padding:0; border:0; background:none; box-shadow:none; color:var(--texto); text-align:center; outline-offset:6px } .cfg-cores .gb-cor > i { width:84px; height:84px; display:flex; flex-direction:column; justify-content:center; padding:0 17px; border-radius:50%; border:3px solid var(--fo-borda); box-sizing:border-box } .cfg-cores .gb-cor.on > i { border-color:var(--acento); box-shadow:0 0 0 4px color-mix(in srgb, var(--acento) 34%, transparent) } .cfg-cores .gb-cor b { font-size:14px; font-weight:600; line-height:1.2 }
+  .cfg-parte .troca { display:flex; align-items:center; min-height:58px; border-bottom:1px solid var(--fo-risco); font-size:17px; font-weight:600 } .cfg-parte .campo { font-size:15px } .cfg-parte .fp-bt, .cfg-parte :is(button, .btn):not(.modelo, .gb-cor, .aj-b, .icone) { border-radius:25px }
+
+  /* Conversa */
+  .conv-topo, .chat-cab { border-color:var(--fo-risco); background:none }
+
+  /* Dados públicos e Minhas cobranças */
+  .dp-tela, .dp-tela.dp-toda { background:radial-gradient(120% 460px at 50% 0, var(--fo-1) 0, var(--fo-2) 40%, transparent 100%) no-repeat, var(--fo-3) } .dp-tela > .marca-alto { padding:max(12px, env(safe-area-inset-top)) 8px 4px }
+  .dp-cab { background:none !important; border:0; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; padding-inline:12px } .dp-cab-tx b { font-family:inherit; font-size:22px; font-weight:700; letter-spacing:-.02em } .dp-cab-tx span { font-size:14px; color:var(--fo-sub) } .dp-cab .dp-bt { width:44px; height:44px; min-height:44px; border-radius:50%; border:1.5px solid var(--fo-borda); background:none }
+  .dp-grade { gap:0 } .dp-quadro.dp-quadro { min-height:72px; padding:12px 0; gap:14px; border:0; border-bottom:1px solid var(--fo-risco); border-radius:0; background:none; box-shadow:none; color:var(--acento) } .dp-quadro.dp-quadro > svg, .dp-quadro.dp-quadro > i, .dp-quadro.dp-quadro > .ic { box-sizing:border-box; flex:none; width:46px; height:46px; padding:11px; border-radius:50%; border:2px solid var(--acento); background:var(--fo-2) } .dp-quadro.dp-quadro b { font-size:16.5px; line-height:1.25; color:var(--texto) } .dp-quadro.dp-quadro small { font-size:14px; color:var(--fo-sub) }
+  .dp-tela :is(.dp-card, .dp-kpis > *, .dp-cartao) { background:none; border:0; border-bottom:1px solid var(--fo-risco); border-radius:0; box-shadow:none } .mc-t { font-size:23px } .mc :is(.ld-bt), .dp-tela .ld-bt { min-height:50px; border-radius:25px } .ld-c.mc-lista, .mc-l { background:none; border-color:var(--fo-risco); border-radius:0; box-shadow:none }
+
+  /* Pente-fino: a entrada */
+  .pf-portao { align-content:start; min-height:100vh; padding:max(16px, env(safe-area-inset-top)) 20px 30px; background:radial-gradient(120% 460px at 50% 0, var(--fo-1) 0, var(--fo-2) 40%, transparent 100%) no-repeat, var(--fo-3) } .pf-portao .marca-alto { justify-self:start; margin-top:40px } .pf-portao-c { max-width:none; padding:26px 0; border:0; border-radius:0; background:none; box-shadow:none } .pf-portao-ic { box-sizing:border-box; display:block; width:112px; height:112px; margin:0 auto 14px; padding:28px; border-radius:50%; border:3px solid var(--ouro); background:var(--fo-2) } .pf-portao h1 { font-family:inherit; font-size:31px; font-weight:700; line-height:1.12; letter-spacing:-.03em } .pf-portao p { font-size:16.5px; color:var(--fo-sub) } .pf-portao li { font-size:15.5px; padding:12px 0; border-top:1px solid var(--fo-risco) } .pf-portao ul { gap:0 } .pf-portao-c button { min-height:54px; padding:0 28px; border-radius:27px; font-size:17px; font-weight:600 }
+
+  /* Sala de Comando */
+  .sl { background:radial-gradient(120% 460px at 50% 0, var(--fo-1) 0, var(--fo-2) 40%, transparent 100%) no-repeat, var(--fo-3) !important } .sl .marca-alto { flex-basis:100%; padding:0 } .sl .marca-alto .marca-nt { width:200px } .sl .marca-alto img { width:100%; height:auto; border-radius:0 } .sl-marca { flex-wrap:wrap } .sl-marca > img { display:none } .sl-marca b { font-family:inherit; font-size:26px; font-weight:700; letter-spacing:-.03em } .sl-hora b { font-family:inherit; font-weight:700; letter-spacing:-.03em }
+  .sl-acoes { flex-wrap:wrap; gap:8px } .sl .sl-acoes.sl-acoes :is(a, button) { min-width:46px; min-height:46px; justify-content:center; border-radius:23px; border:1.5px solid var(--fo-borda); background:none }
+  .sl .sl-b.sl-b { padding:18px 0; border:0; border-bottom:1px solid var(--fo-risco); border-radius:0; background:none; box-shadow:none; color:var(--texto) } .sl .sl-h.sl-h h2 { font-family:inherit; font-size:20px; font-weight:600 } .sl .sl-l > :is(a, button) { padding-inline:0; border-radius:0; border-bottom:1px solid var(--fo-risco); background:none } .sl .sl-l > :is(a, button) { max-height:none } .sl-l :is(b, small) { white-space:normal } .sl-p i { border-radius:50% }
+
+  /* Complementos */
+  .cp { background:radial-gradient(120% 460px at 50% 0, var(--fo-1) 0, var(--fo-2) 40%, transparent 100%) no-repeat, var(--fo-3) } .cp h1, .cp h2 { font-family:inherit; font-size:30px; font-weight:700; letter-spacing:-.03em } .cp-t { display:none } .cp :is(b, strong, h3) { font-family:inherit; font-weight:600 } .cp :is(p, small) { font-size:14.5px } .cp :is(.cp-c-m, .cp-a-g button, .cp-c-card button) { min-height:42px; border-radius:21px; font-size:14px }
+  .cp-a-g > *, .cp-c-card, .cp-linha { min-height:0 !important; padding:16px 0 !important; border:0 !important; border-bottom:1px solid var(--fo-risco) !important; border-radius:0 !important; background:none !important; box-shadow:none !important } .cp-x { width:44px; height:44px; border-radius:50%; border:1.5px solid var(--fo-borda); background:none } .cp-modelos button { min-height:42px; padding:6px 16px; border-radius:21px; font-size:14.5px }
+}

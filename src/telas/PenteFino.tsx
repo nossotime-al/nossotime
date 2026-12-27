@@ -1,3 +1,4 @@
+import { MarcaNoAlto } from './fone/Completa'
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { auth } from '../lib/firebase'
 import { pedirSenha } from './PedirSenha'
@@ -471,6 +472,7 @@ function Portao({ abrir, erro, parado, soPasta }: { abrir: () => void; erro: str
   const gestao = daGestaoDe(useIndicador<{ tipo?: string; nome?: string; uf?: string }>('lugar'))
   return (
     <div className="pf pf-tela pf-portao">
+      <MarcaNoAlto />
       <Volta classe="pf-volta pf-volta-solta" />
       <div className="pf-portao-c">
         <svg viewBox="0 0 24 24" className="pf-portao-ic" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2.5" /></svg>

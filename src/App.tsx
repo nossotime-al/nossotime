@@ -4,6 +4,8 @@ import { JanelaSenha } from './telas/PedirSenha'
 import { AvisoVisualizei } from './AvisoVisualizei'
 import { useLigarMeuPainel } from './lib/meuPainel'
 import { useEstilo, useEstiloDaConta } from './lib/estilo'
+import { estiloFoneDaConta } from './lib/estiloFone'
+import { RostoTimi } from './telas/fone/Timi'
 import { Abertura, Cenario } from './telas/inicio/Abertura'
 import { EscolherEstilo } from './telas/inicio/Inicio'
 import { TopoCheio } from './telas/inicio/TopoCheio'
@@ -55,6 +57,10 @@ import { Chat } from './telas/Chat'
 import { Adm } from './telas/Adm'
 import { Ajustes } from './telas/Ajustes'
 import { Suporte } from './telas/Suporte'
+import { Marca } from './telas/fone/Completa'
+import { EnsinoDoTimi } from './telas/fone/Ensino'
+import { PrimeiroUso } from './telas/PrimeiroUso'
+import { reverPrimeiroUso } from './lib/primeiroUso'
 import { CamadaChamada } from './chamada/Chamada'
 import { ligarChamadas } from './chamada/app'
 import { ProtecaoTela, pedirMostrarAoSuporte } from './telas/ProtecaoTela'
@@ -158,7 +164,8 @@ export default function App() {
 
   // dono 25/12: o app só aparece quando o layout desta pessoa já está no lugar; nunca a tela de antes primeiro
   useLigarMeuPainel(user?.uid, eu?.tipo, INST)
-  const layoutPronto = useEstiloDaConta(user?.uid)
+  const layoutPronto = useEstiloDaConta(user?.uid), uidFone = user?.uid
+  useEffect(() => { if (uidFone) void estiloFoneDaConta(uidFone) }, [uidFone])
 
   if (location.hash === '#tv') return <LoginTV orgaoNome={ORG} />
   if (user === undefined || (user && eu === undefined)) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
@@ -365,7 +372,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'arquivo-telas') tela = <ArquivoTelas eu={eu} />
   else if (rota === 'ranking') tela = <RankingMes eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
   else if (rota === 'historico') tela = <HistoricoTrimestre eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
-  else if (rota === 'novo') tela = <NovoItem eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
+  else if (rota === 'novo') tela = <NovoItem itens={itens} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
   else if (rota === 'item' && largo && lateral === 'B') tela = <div className="dividido"><Caixa itens={itens} filtro="abertos" ir={ir} veTudo={veTudo} notificacoes={notificacoes} /><div className="dividido-det"><ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} /></div></div>
   // B2-13: comando que o topo mandou direto para outra secretaria (#fora/{org}/{id})
   else if (rota === 'fora' && arg) tela = <ItemFora key={hash} eu={eu} org={arg} id={hash.slice(1).split('/')[2] ?? ''} nomeOrg={secs.find((s) => s.org === arg)?.nome ?? 'Secretaria'} ir={ir} />
@@ -408,7 +415,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   if (rota === 'relatorio-semanal') tela = <>{tela}<RelatorioSemanal fechar={() => ir('#painel')} gerar={(d) => relatorioItens(itens, d, 'Relatório da semana', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)} /></>
 
   const aba = (r: string, icone: string, nome: string, extra = 0) => (
-    <a href={'#' + r} className={rota === r || (r === 'painel' && !['caixa', 'reunioes', 'chat', 'novo', 'prefeitura', 'painel2', 'ajustes'].includes(rota)) ? 'on' : ''}>
+    <a href={'#' + r} data-visita={({ caixa: 'demandas', prefeitura: 'secretarias' } as Record<string, string>)[r] ?? r} className={rota === r || (r === 'painel' && !['caixa', 'reunioes', 'chat', 'novo', 'prefeitura', 'painel2', 'ajustes'].includes(rota)) ? 'on' : ''}>
       <i><Icone n={icone} /></i>{nome}{extra > 0 && <b className="contador">{extra}</b>}
     </a>
   )
@@ -432,6 +439,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {!espelho && <JanelaCobranca eu={eu} itens={itens} ir={ir} />}
       {!espelho && <JanelaPergunta eu={eu} itens={itens} ir={ir} />}
       <CinemaVistoria />
+      {/* dono 26/12: no primeiro uso o Timi explica cada coisa e cada botão; dá para rever em Menu > Conhecer o app. Só no celular: a tela grande não muda sem perguntar (22h45) */}
+      {noCelularAgora && !espelho && !eu.visita && <><PrimeiroUso eu={eu} ir={ir} sozinho={!eu.dono} /><EnsinoDoTimi eu={eu} itens={itens} ir={ir} /></>}
       {bloqueioAberto && <BloqueioTela fechar={() => setBloqueioAberto(false)} />}
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <CamadaChamada />
@@ -442,10 +451,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {emCena && !dadoNaTelaToda && <TopoCheio rota={rota} hash={hash} ir={ir} layout={layoutPaginas} sino={<SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />} menu={() => setMenuAberto(true)}
         telas={[['caixa', 'Demandas', cartoesNovos], ...(modoPrefeitura || minhaSec ? [['prefeitura', modoPrefeitura ? 'Secretarias' : un.nome, 0] as [string, string, number]] : []), ['reunioes', 'Reuniões', reunioesPend], ['chat', 'Chat', chatsNovos]]} />}
       {!dadoNaTelaToda && !emCena && <header className="topo">
-        <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
+        {noCelularAgora ? <a href="#painel" className="marca-topo marca-fone" title="Início" aria-label="Nosso Time, voltar ao início"><Marca /><small>{logo && <img src={logo} alt="" onError={() => setLogo('')} />}<span>{nomeOrg}</span>{!cidadeNaOrg && marca && <span className="so-deitado">· {marca}</span>}</small></a> : <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
           <span><b>Nosso Time{!cidadeNaOrg && <span className="marca-cidade"> {marca}</span>}</b><small>{nomeOrg}</small></span>
-        </a>
+        </a>}
         {/* numeração das páginas do painel (1, 2, 3 e "4 a 10 · Dados") na barra mais alta, só no computador (dono 08/12) */}
         {(rota === 'painel' || rota === 'painel2') && <div id="paginas-slot" className="paginas-slot" />}
         <div className="topo-acoes">
@@ -457,7 +466,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           {(rota === 'painel' || rota === 'painel2') && <span id="cheia-slot" className="cheia-slot" />}
           {!temCheiaPropria && <button className="btn quieto btn-cheia" onClick={telaCheia.alternar} title="Tela cheia" aria-label="Tela cheia"><Icone n="tela-cheia" t={18} /></button>}
           <BotaoAtualizar className="btn quieto" />
-          <button className="btn quieto menu-btn" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}><Icone n="menu" t={20} />{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
+          <button className="btn quieto menu-btn" data-visita="menu" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}><Icone n="menu" t={20} />{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
         </div>
       </header>}
         {menuAberto && (!dadoNaTelaToda || inicioNaTelaToda) && (() => { const noCelular = dispositivoAgora() === 'celular'; return (
@@ -473,6 +482,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               </>}
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
+              {noCelular && !espelho && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app</button>}
               <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}><Icone n="suporte" t={20} />Suporte</button>
               {!eu.dono && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte</button>}
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
@@ -510,7 +520,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         {/* pacotão item 3 (dono 21/12): o gabinete do Governador/Prefeito tem Demandas e Secretarias, um não tira o outro */}
         {aba('caixa', 'demandas', 'Demandas', cartoesNovos)}
         {ehGabinetePrefeito(eu.tipo) && !noCelularAgora && modoPrefeitura && aba('prefeitura', 'secretarias', 'Secretarias')}
-        <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label="Criar">{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i><Icone n="mais" t={26} /></i><span>Criar</span></a>
+        <a href="#novo" className={'central' + (noCelularAgora ? ' com-timi' : '') + (novosParaMim ? ' pisca-central' : '')} data-visita="criar" aria-label={noCelularAgora ? 'Timi, seu assessor' : 'Criar'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>{noCelularAgora ? <RostoTimi /> : <Icone n="mais" t={26} />}</i><span>{noCelularAgora ? 'Timi' : 'Criar'}</span></a>
         {aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
         {aba('chat', 'chat', 'Chat', chatsNovos)}
         <div id="lateral-slot" className="lateral-slot so-lateral" data-lateral-slot />

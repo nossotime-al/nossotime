@@ -1,3 +1,4 @@
+import { MarcaNoAlto } from './fone/Completa'
 import { Ajuda } from './Ajuda'
 import { VerTodos } from '../lib/verTodos'
 import { refLido, temCentral } from '../lib/central'
@@ -744,6 +745,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   return (
     <CabecaCtx.Provider value={cabeca}>
     <div className={'dp-tela dp-toda dp-unica' + (emCena ? ' em-cena' : '')} data-gestao={lugar?.tipo} data-lugar={lugar?.nome}>
+      <MarcaNoAlto />
       <header className="dp-cab">
         <button className="dp-bt dp-voltar" onClick={focado ? () => setEntender(null) : emCena && folha ? fecharFolha : aberto ? aberto.voltar : voltar} title={aberto ? `Voltar para ${nomeFonte}` : 'Voltar'}><Icone n="voltar" t={19} /><span>Voltar</span></button>
         <div className="dp-cab-t dp-cab-unica"><div className="dp-cab-tx"><b>{aberto ? nomeCurto(aberto.nome) : lista ? 'Dados públicos' : nomeFonte}<Ajuda chave="dados" /></b><span>{aberto ? `${nomeFonte} · ` : ''}{local}</span></div></div>

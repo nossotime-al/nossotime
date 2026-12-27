@@ -1,3 +1,4 @@
+import { MarcaNoAlto } from './fone/Completa'
 import { useEffect, useState } from 'react'
 import { Icone } from '../icones'
 import { diaCurto, useLeitura } from '../lib/leituraDado'
@@ -24,6 +25,7 @@ export function MinhasCobrancas({ quem, area, ir, voltar, sair }: { quem: QuemUs
   const boas = conta('melhorou'), ruins = conta('piorou'), medidas = abertas.length - conta('esperando')
   return (
     <div className="dp-tela dp-toda dp-unica mc">
+      <MarcaNoAlto />
       <header className="dp-cab">
         <button className="dp-bt dp-voltar" onClick={voltar} title="Voltar"><Icone n="voltar" t={19} /><span>Voltar</span></button>
         <div className="dp-cab-t dp-cab-unica"><div className="dp-cab-tx"><b>Minhas cobranças</b><span>Feitas a partir dos dados públicos</span></div></div>

@@ -12,9 +12,11 @@
  *    basta o PDF para montar o comando. O PDF continua indo inteiro no anexo do comando. PDF maior não é lido, só anexado.
  */
 import { useEffect, useRef, useState } from 'react'
-import { montarComandoVoz, type ComandoMontado } from '../lib/dados'
+import { montarComandoVoz, pedirAoTimi, type ComandoMontado } from '../lib/dados'
+import { chegouPergunta, chegouTreino, contextoTimi, guardarConversa, lerConversa, type Fala } from '../lib/timi'
+import { ConversaTimi, type Montado } from './fone/Timi'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
-import { NIVEIS, doCampo, nomeTipo as nomeDoTipo, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
+import { NIVEIS, doCampo, quando, type Item, nomeTipo as nomeDoTipo, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { Icone } from '../icones'
 import type { Ferias } from '../lib/ferias'
 import { Avatar, EscolherPessoas, useAcao } from '../ui'
@@ -82,6 +84,7 @@ async function pdfParaIA(f: File): Promise<{ mime: 'application/pdf'; b64: strin
   return { mime: 'application/pdf', b64: await paraB64(f), nome: f.name.slice(0, 120) }
 }
 
+const EXEMPLO_TREINO = (nome?: string) => `${nome || 'Ana'}, levantar o estoque de vacinas até sexta`
 /** Miniatura da foto desenhada num canvas (sem endereço de arquivo na página). */
 function Miniatura({ f }: { f: File }) {
   const c = useRef<HTMLCanvasElement>(null)
@@ -117,10 +120,12 @@ export function EscolhaComando({ nomeTipo, voz, manual }: { nomeTipo: string; vo
   )
 }
 
-export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, online, voltar, enviar, ferias, reuniao, lembrete }: {
+export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, online, voltar, enviar, ferias, reuniao, lembrete, timi }: {
   /** celular em Órbita: o formulário de sempre fica a um toque, na mesma tela */ escrever?: () => void
   ferias?: Record<string, Ferias>; nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
   reuniao: (r: PreReuniao) => void; lembrete: (l: PreLembrete) => void
+  /** celular (dono 26/12): o Timi no lugar do Criar. Servidor(a) pergunta; criar com ele é só dos gabinetes e chefes */
+  timi?: { eu: Membro; itens: Item[]; ir: (h: string) => void; cria: boolean }
 }) {
   const { ocupado, executar, Mensagens, setErro } = useAcao()
   const [passo, setPasso] = useState<'falar' | 'revisar'>('falar')
@@ -150,6 +155,15 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   const [nivel, setNivel] = useState<Nivel>('normal')
   const [local, setLocal] = useState('')
   const enviando = useRef(false)
+  // a conversa com o Timi: fica guardada enquanto o app está aberto; o treino não manda nada para ninguém
+  const [falas, setFalas] = useState<Fala[]>(() => (timi ? lerConversa(timi.eu.id).falas.map((f) => ({ ...f, montou: false })) : []))
+  const [treino, setTreino] = useState(() => Boolean(timi) && chegouTreino())
+  useEffect(() => { if (timi) { setConversa(lerConversa(timi.eu.id).antes); const p = chegouPergunta(); if (p) setTexto(p) } }, [])
+  // no treino o pedido já vem escrito: é só tocar em enviar
+  useEffect(() => { if (treino && possiveis.length && !falas.length) setTexto((t) => t || EXEMPLO_TREINO(possiveis[0].nome.split(' ')[0])) }, [treino, possiveis.length])
+  useEffect(() => { if (timi) guardarConversa(timi.eu.id, falas, conversa) }, [falas, conversa])
+  // no Timi, terminou de falar já manda para ele: ele só monta, quem envia é a pessoa
+  useEffect(() => { if (timi && audio && !gravando) pronto() }, [audio, gravando])
 
   useEffect(() => {
     if (!gravando) return
@@ -159,7 +173,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   useEffect(() => () => { if (gravador.current?.state === 'recording') gravador.current.stop(); soltarDepois() }, [])
   // o botão de gravar fica inteiro na tela (dono 14/12): nem atrás da barra de baixo, nem cortado no topo. Uma rolagem só.
   useEffect(() => {
-    if (passo !== 'falar') return
+    if (passo !== 'falar' || timi) return
     const q = requestAnimationFrame(() => {
       const mic = micRef.current?.getBoundingClientRect()
       if (!mic) return
@@ -214,7 +228,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
       if (!audio && !texto.trim() && !lidos.length) throw new Error(arquivos.some(ehPdf) ? 'Este PDF passa de 6 MB e o Nosso Time não consegue ler. Fale ou escreva o pedido; o PDF vai anexado.' : 'Fale, escreva ou anexe o ofício em PDF.')
       const fotos = (await Promise.all(arquivos.filter((f) => !ehPdf(f)).slice(0, 4).map(fotoParaIA))).filter((x): x is { mime: string; b64: string } => Boolean(x))
       const documentos = await Promise.all(lidos.map(pdfParaIA))
-      const j = await montarComandoVoz({
+      const corpo = {
         antes: conversa || undefined,
         texto: texto.trim(),
         audio: audio ? { mime: audio.type || 'audio/webm', b64: await paraB64(audio) } : undefined,
@@ -222,7 +236,9 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
         documentos,
         pessoas: possiveis.map((m) => ({ id: m.id, nome: m.nome, cargo: m.tipo === 'setor' ? 'Servidor(a) do setor' : nomeDoTipo(m.tipo), setor: m.setor_nome, secretaria: m.org_nome || minhaSec, usuario: m.usuario })),
         pode_obra: nucleo, nome_tipo: nomeTipo,
-      })
+      }
+      if (timi) { await conversar(corpo); return }
+      const j = await montarComandoVoz(corpo)
       if (j.pergunta) {
         // falta algo essencial da reunião: guarda o que foi dito, mostra a pergunta e espera a resposta
         const disse = j.transcricao || texto.trim()
@@ -238,10 +254,30 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
         lembrete({ titulo: j.titulo, descricao: j.descricao, prioridade: j.prioridade || 'normal', data: j.prazo || Date.now() })
         return
       }
-      setR(j); setFormato(j.formato as Formato); setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
-      setPrazo(paraCampo(j.prazo || Date.now() + 2 * 864e5)); setNivel(j.nivel); setLocal(j.local)
+      receber(j)
       setPasso('revisar')
     })
+  }
+
+  /** Uma volta da conversa: a pessoa pede, o Timi responde ou monta para ela conferir. */
+  async function conversar(corpo: Parameters<typeof montarComandoVoz>[0]) {
+    const dela: Fala = { de: 'eu', texto: corpo.texto || (audio ? 'Mensagem de voz' : 'Veja este documento') }
+    setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), dela]); setTexto('')
+    const j = await pedirAoTimi({ ...corpo, timi: contextoTimi(timi!.eu, timi!.itens) }).catch((e) => { setFalas((l) => l.filter((f) => f !== dela)); setTexto(corpo.texto); throw e })
+    const disse = [corpo.texto, j.transcricao].filter(Boolean).join(' ')
+    setAudio(null)
+    const responde = (f: Omit<Fala, 'de'>, lembra: string) => {
+      setFalas((l) => [...l.map((x) => (x === dela && j.transcricao ? { ...x, texto: disse } : x)), { de: 'timi', ...f }])
+      setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nVocê respondeu: ${lembra}`.slice(-3500))
+    }
+    if (j.formato === 'resposta') { setArquivos([]); responde({ texto: j.resposta, itens: j.itens, abrir: j.abrir }, j.resposta); return }
+    if (j.pergunta) { responde({ texto: j.pergunta }, j.pergunta); return }
+    receber(j)
+    responde({ texto: 'Montei para você conferir:', montou: true }, `montei ${j.formato} "${j.titulo}", prazo ${quando(j.prazo)}, para ${possiveis.filter((m) => j.pessoas.includes(m.id)).map((m) => m.nome).join(', ') || 'ninguém ainda'}. ${j.descricao}`)
+  }
+  function receber(j: ComandoMontado) {
+    setR(j); setFormato((['monitoramento', 'obra'].includes(j.formato) ? j.formato : 'simples') as Formato); setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
+    setPrazo(paraCampo(j.prazo || Date.now() + 2 * 864e5)); setNivel(j.nivel); setLocal(j.local)
   }
 
   const escolhidos = possiveis.filter((m) => destinos.includes(m.id))
@@ -273,6 +309,27 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     </div>
   )
 
+  if (passo === 'falar' && timi) {
+    const nomes = possiveis.filter((m) => (r?.pessoas ?? []).includes(m.id)).map((m) => m.nome).join(', ')
+    const fimTreino = () => { setTreino(false); setR(null); setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), { de: 'timi', texto: 'Pronto, foi um treino e ninguém recebeu nada. No dia a dia é igual: você pede, confere e toca em Enviar.' }]) }
+    const eReuniao = r?.formato === 'reuniao', eLembrete = r?.formato === 'lembrete'
+    const montado: Montado | undefined = !r ? undefined
+      : eReuniao ? { tipo: 'Reunião', titulo: r.titulo, linhas: [['Quando', quando(r.prazo)], ['Com', nomes], ['Onde', r.local]], botao: treino ? 'Terminar o treino' : 'Conferir e marcar', enviar: treino ? fimTreino : () => reuniao({ assunto: r.titulo, pauta: r.descricao, quando: r.prazo, local: r.local, link: r.link || '', participantes: r.pessoas }) }
+        : eLembrete ? { tipo: 'Lembrete', titulo: r.titulo, linhas: [['Para', 'você']], botao: treino ? 'Terminar o treino' : 'Conferir e salvar', enviar: treino ? fimTreino : () => lembrete({ titulo: r.titulo, descricao: r.descricao, prioridade: r.prioridade || 'normal', data: r.prazo || Date.now() }) }
+          : { tipo: formato === 'simples' ? nomeTipo : formato === 'obra' ? 'Obra' : 'Monitoramento', titulo, linhas: [['Para', escolhidos.map((m) => m.nome).join(', ')], ['Prazo', prazo ? quando(doCampo(prazo)) : ''], ['Urgência', nivel === 'normal' ? '' : NIVEIS.find((x) => x.n === nivel)?.nome ?? '']],
+            botao: treino ? 'Enviar (treino)' : ocupado ? 'Enviando…' : 'Enviar', enviar: treino ? fimTreino : mandar, mudar: () => setPasso('revisar'),
+            falta: !escolhidos.length ? r.duvida || 'Falta dizer para quem vai.' : !respFinal ? 'Falta escolher quem é o responsável.' : formato === 'obra' && !local.trim() ? 'Falta o local da obra.' : undefined }
+    return <ConversaTimi tipo={timi.eu.tipo} falas={falas} itens={timi.itens} abrirItem={(id) => timi.ir('#item/' + id)} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
+      montado={montado} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
+      recomecar={() => { setFalas([]); setConversa(''); setR(null); setArquivos([]); setTreino(false) }}
+      explicar={(c) => setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), { de: 'eu', texto: `O que é ${c.nome.toLowerCase()}?` }, { de: 'timi', texto: `${c.frase} ${c.detalhes.join(' ')}\n\nPor exemplo: ${c.exemplo}` }])}
+      extras={<>
+        <label><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
+        <label><Icone n="clipe" />Arquivo<input type="file" hidden multiple accept="image/*,application/pdf" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label></>}
+      mic={<button ref={micRef} type="button" className={'tm-mic' + (gravando ? ' on' : '')} disabled={ocupado} aria-label={gravando ? 'Parar e enviar ao Timi' : 'Falar com o Timi'}
+        onPointerDown={(e) => { if (e.button === 0) apertou() }} onPointerUp={soltou} onPointerCancel={soltou} onContextMenu={(e) => e.preventDefault()}
+        onClick={(e) => { if (e.detail === 0) { if (gravando) parar(); else void comecar() } }}><Icone n="mic" t={22} /></button>} />
+  }
   if (passo === 'falar') return (
     <div className={'cv' + (escrever ? ' cv-orbita' : '')}>
       <div className="cv-topo"><button type="button" className="cv-volta" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button><b>{escrever ? 'Novo comando' : 'Por voz'}</b></div>

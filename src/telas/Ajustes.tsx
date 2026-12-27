@@ -1,3 +1,7 @@
+import { ConfigEmOrbita } from './fone/Completa'
+import { useOrbita } from './fone/Orbita'
+import { ESTILOS_FONE, escolherEstiloFone, useEstiloFone } from '../lib/estiloFone'
+import { AJUDA } from '../lib/ajuda'
 import { TEMAS, usarTema, verCorPadrao } from '../lib/banco'
 import { useMeuPainel } from '../lib/meuPainel'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -50,11 +54,11 @@ const IconeCfg = ({ p }: { p: Parte }) => <svg width="22" height="22" viewBox="0
 
 export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const [parte, setParte] = useState<Parte | null>(abrir ?? null)
-  const ap = useAparencia()
+  const ap = useAparencia(), orbita = useOrbita(), estiloFone = useEstiloFone()
   const layoutIni = useLayoutInicio(), estilo = useEstilo()
-  const [largo, setLargo] = useState(() => matchMedia('(min-width:760px)').matches)
+  const [largo, setLargo] = useState(() => matchMedia('(min-width:760px)').matches && !orbita)
   const daPagina1 = LAYOUTS_INICIO.filter((l) => (largo ? INICIO_DO_ESTILO[estilo].includes(l.id) : !comBlocos(l.id)))
-  useEffect(() => { const m = matchMedia('(min-width:760px)'); const f = () => setLargo(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
+  useEffect(() => { const m = matchMedia('(min-width:760px)'); const f = () => setLargo(m.matches && !orbita); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [orbita])
   const [avisoM, setAvisoM] = useState(lerModeloAviso)
   const [vib, setVib] = useState(prefs.vibrar)
   const [som, setSom] = useState(prefs.som)
@@ -94,7 +98,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
 
   // Aparências (lote 3, aprovado em 13/12): os mesmos itens, na mesma ordem, em grupos; no tablet a lista fica à esquerda e o item aberto à direita
   // os estilos são da tela grande; o celular é o de sempre (dono 24/12 10h43)
-  const GRUPOS: [string, Parte[]][] = [['Aparência', largo ? ['tela', 'cores', 'avisos'] : ['cores', 'avisos']], ['Avisos e aplicativo', ['alertas', 'instalar']], ['Segurança', ['duas', 'senha']], ['Conta', ['nome', 'ferias']]]
+  const GRUPOS: [string, Parte[]][] = [['Aparência', largo || orbita ? ['tela', 'cores', 'avisos'] : ['cores', 'avisos']], ['Avisos e aplicativo', ['alertas', 'instalar']], ['Segurança', ['duas', 'senha']], ['Conta', ['nome', 'ferias']]]
   const perfilNoTopo = ap !== 'cockpit'
   const aberto = parte ?? (largo ? 'nome' : null)
   useEffect(() => { if (aberto !== 'cores') verPadrao(false) }, [aberto])
@@ -127,10 +131,25 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
       {!perfilNoTopo && <button className="quieto largo cfg-sair" onClick={() => void sair()}>Sair do Nosso Time</button>}
     </div>
   )
+  // celular (dono 26/12 22h31): as opções em volta do Timi, cada uma com a situação de agora e o "?" dela. As mesmas da lista
+  const NOME_CURTO: Partial<Record<Parte, string>> = { tela: 'Estilo do app', instalar: 'Instalar o app', duas: 'Entrar em 2 etapas', nome: 'Meu perfil' }
+  const ESTADO_CURTO: Partial<Record<Parte, string>> = { tela: estiloFone === 'sala' ? 'Sala do Timi' : 'Órbita', cores: corEscolhida?.titulo ?? 'Cor padrão', instalar: '', senha: '', nome: '', ferias: minhasFerias ? estadoFerias : '', alertas: ativos() ? 'Ligadas' : bloqueados() ? 'Bloqueadas' : 'Desligadas' }
+  if (!aberto && orbita) return <>
+    <div className="cfg-cab"><Titulo titulo="Configurações" /></div>
+    <ConfigEmOrbita nome={eu.nome} cargo={assinatura(eu)} sair={() => void sair()}
+      opcoes={GRUPOS.flatMap(([, ids]) => ids).flatMap((p) => itens.filter(([id]) => id === p)).map(([id, , t, estado]) => ({ id, nome: NOME_CURTO[id] ?? t, estado: ESTADO_CURTO[id] ?? estado, icone: <IconeCfg p={id} />, ajuda: AJUDA['cfg-' + id], abrir: () => setParte(id) }))} />
+  </>
   if (!aberto) return lista
 
   let corpo: ReactNode = null
-  if (aberto === 'tela') corpo = (
+  if (aberto === 'tela' && orbita) corpo = (
+    <>
+      <p className="dica">É o desenho do app neste celular. Os botões e as funções são os mesmos nos dois.</p>
+      <div className="modelos-lateral" role="radiogroup" aria-label="Estilo do app no celular">{ESTILOS_FONE.map((e) => (
+        <button key={e.id} type="button" role="radio" aria-checked={estiloFone === e.id} className={'modelo' + (estiloFone === e.id ? ' on' : '')} onClick={() => escolherEstiloFone(eu.id, e.id)}><b>{e.nome}</b><small>{e.dica}</small></button>))}</div>
+    </>
+  )
+  else if (aberto === 'tela') corpo = (
     <>
       <p className="dica">Vale para o aplicativo inteiro e fica até você trocar, também quando entrar em outro computador. Todas as funções continuam nos oito. A Central tem o layout dela, no botão Layout de lá.</p>
       <EscolherEstilo />
@@ -148,13 +167,13 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   )
   else if (aberto === 'cores') corpo = (
     <>
-      <p className="dica">As cores valem no computador e no celular, em todas as telas. O modelo não muda. Você pode trocar quando quiser.</p>
+      <p className="dica">As cores valem no computador e no celular, em todas as telas. {!orbita && 'O modelo não muda. '}Você pode trocar quando quiser.</p>
       {corEscolhida && (
         <div className={'cfg-padrao' + (vendoPadrao ? ' vendo' : '')} role="status">
           <span className="amostra" aria-hidden="true">{modelo.cores.map((c) => <i key={c} style={{ background: c }} />)}</span>
           <p>{vendoPadrao
-            ? <>Você está vendo a <b>cor padrão do modelo {modelo.nome}</b>. Sua escolha, {corEscolhida.titulo}, continua guardada.</>
-            : <>Você está usando a cor <b>{corEscolhida.titulo}</b>. O modelo {modelo.nome} tem a cor padrão dele.</>}</p>
+            ? <>Você está vendo a <b>cor padrão{orbita ? ' do Nosso Time' : ` do modelo ${modelo.nome}`}</b>. Sua escolha, {corEscolhida.titulo}, continua guardada.</>
+            : <>Você está usando a cor <b>{corEscolhida.titulo}</b>. {orbita ? 'A cor padrão continua guardada.' : `O modelo ${modelo.nome} tem a cor padrão dele.`}</>}</p>
           <div className="linha-botoes">
             {vendoPadrao ? <>
               <button type="button" className="primario" onClick={() => usarTema('marinho')}>Ficar com a cor padrão</button>
@@ -175,7 +194,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
           : <i style={t.fundo ? { background: t.fundo, color: t.texto } : { background: t.id === 'auto' ? 'linear-gradient(90deg,#f3f6fa 50%,#05070d 50%)' : 'conic-gradient(#c0392b,#f1c40f,#27ae60,#2980b9,#c0392b)' }}><u style={{ background: t.acento || '#888' }} /><u style={{ background: t.ouro || '#ccc', width: '55%' }} /></i>
         return (
           <button key={t.id} type="button" className={'gb-cor' + (on ? ' on' : '')} aria-pressed={on} onClick={() => usarTema(t.id)}>
-            {i}<b>{padrao ? `Cor padrão do modelo ${modelo.nome}` : t.titulo}</b></button>
+            {i}<b>{padrao ? orbita ? 'Cor padrão do Nosso Time' : `Cor padrão do modelo ${modelo.nome}` : t.titulo}</b></button>
         )
       })}</div>
     </>
@@ -195,7 +214,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   else if (aberto === 'alertas') corpo = (
     <>
       <Mensagens />
-      <p className="dica">{ativos() ? '✅ Alertas ativados neste aparelho.' : bloqueados() ? '⛔ Alertas bloqueados. Libere as notificações deste site nos ajustes do aparelho.' : suportado() ? 'Os alertas ainda não foram ativados.' : precisaGuiaIphone() ? 'No iPhone, os alertas precisam do app instalado na Tela de Início. Toque em Ativar Alertas para ver como.' : 'Este navegador não mostra alertas.'}</p>
+      <p className="dica">{ativos() ? (orbita ? '' : '✅ ') + 'Alertas ativados neste aparelho.' : bloqueados() ? (orbita ? '' : '⛔ ') + 'Alertas bloqueados. Libere as notificações deste site nos ajustes do aparelho.' : suportado() ? 'Os alertas ainda não foram ativados.' : precisaGuiaIphone() ? 'No iPhone, os alertas precisam do app instalado na Tela de Início. Toque em Ativar Alertas para ver como.' : 'Este navegador não mostra alertas.'}</p>
       <div className="linha-botoes">
         {!ativos() && <button className="primario" disabled={ocupado} onClick={() => { if (precisaGuiaIphone()) { setGuiaIos(true); return } void executar(async () => { await ativarAlertas(); forca((x) => x + 1) }) }}>Ativar alertas</button>}
         {ativos() && <button disabled={ocupado} onClick={() => void executar(async () => { await alertar('Teste do Nosso Time', 'Se você está vendo isto, os alertas funcionam.'); setAviso('Teste enviado.') })}>Testar alerta</button>}

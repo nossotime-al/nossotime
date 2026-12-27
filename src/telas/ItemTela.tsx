@@ -1,11 +1,13 @@
 import { Ajuda } from './Ajuda'
+import { AJUDA } from '../lib/ajuda'
 import { BotaoCentral, nomeQuem } from './NaCentral'
 import { lerItem, temCentral } from '../lib/central'
 import { SeloCobrado } from './SeloCobrado'
 import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
 import { useEffect, useState } from 'react'
-import { TopoDoItem } from './fone/Telas'
+import { FatosDoItem, TopoDoItem } from './fone/Telas'
+import { AbasDoItem, type AbaItem } from './fone/Completa'
 import { useOrbita, veioCobrar, Sinal } from './fone/Orbita'
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, pedirIA, encerrarDiligencia, escutarDiligencia, enviarVarios, excluirItem, fecharItem, reabrirItem, rejeitarItem, validarProgresso, registrarEntrega,
@@ -42,6 +44,10 @@ const ROTULO: Record<Registro['tipo'], string> = {
 
 type Painel = '' | 'entrega' | 'recusar' | 'fechar' | 'encerrar' | 'gente' | 'apoio' | 'parte' | 'cobrar' | 'editar' | 'repassar'
 
+/** No celular o histórico diz em palavras o que aconteceu, sem figura (dono: ícones sérios). */
+const SO_FIGURA: Partial<Record<Registro['tipo'], string>> = { comentario: 'Comentou:', apoio: 'Apoio:', reaberto: 'Reabriu:', repasse: 'Repasse:', monitorar: 'Monitoramento:', inicio: 'Atendimento:' }
+const rotuloFone = (t: Registro['tipo']) => SO_FIGURA[t] ?? (ROTULO[t] ?? '').replace(/^[^\p{L}]+/u, '')
+
 export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
   const [painel, setPainel] = useState<Painel>(''), orbita = useOrbita(), idCarregado = item?.id
   // celular: "Cobrar" no Painel já chega na cobrança escrita, e o que se abre numa tela comprida vem para a vista
@@ -51,7 +57,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const todosAssuntos = useAssuntos()
   // sugestão 10: cartão fechado há mais de 90 dias, enquanto o histórico guardado não chega
   const guardado = useGuardado()
-  const [mais, setMais] = useState(false)
+  const [mais, setMais] = useState(false), [aba, setAba] = useState<AbaItem>('pedido')
   const [texto, setTexto] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([])
   const [novos, setNovos] = useState<string[]>([])
@@ -102,23 +108,25 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const monitorando = Boolean(i.monitores?.[eu.id])
 
   return (
-    <article className="detalhe">
+    <article className="detalhe" data-aba={orbita ? aba : undefined} data-mais={orbita && mais ? '' : undefined}>
       <button className="quieto voltar" onClick={() => history.back()}>‹ Voltar</button>
       {/* na tela grande dos estilos novos, o comando de um lado e o histórico do outro; no resto, estas duas caixas não mudam nada */}
       <div className="it-a">
       <div className="l1">
         {i.nivel === 'urgente' && aberto && <span className="tag u">URGENTE</span>}
-        {atrasado(i) && <span className="tag a">ATRASADO</span>}
+        {!orbita && atrasado(i) && <span className="tag a">ATRASADO</span>}
         {i.nivel === 'media' && <span className="tag">Média</span>}
         {/* sugestão 6: pedido de mais prazo aguardando resposta */}
         {aberto && i.pedido_prazo && <span className="tag mp-tag">Pediu +{rotuloDias(diasEntre(i.pedido_prazo.de, i.pedido_prazo.para))}</span>}
-        <span className="tag">{rotuloItem(i)}</span>
+        {(!orbita || i.formato !== 'simples') && <span className="tag">{rotuloItem(i)}</span>}
         {i.status === 'resolvido' && <span className="tag v">Resolvido</span>}
         {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
         {i.status === 'cancelado' && <span className="tag">Cancelado</span>}
-        {Object.keys(i.monitores ?? {}).length > 0 && <span className="tag">👁️ Monitorado</span>}
+        {Object.keys(i.monitores ?? {}).length > 0 && <span className="tag"><Sinal icone="olho" sempre="👁️" /> Monitorado</span>}
       </div>
-      {orbita ? <TopoDoItem i={i} cobrar={aberto && pode && veTudo && (atrasado(i) || eu.visita) ? () => abrir('cobrar') : undefined} prazo={aberto && podeGerir ? () => abrir('editar') : undefined} /> : <>
+      {orbita ? <><TopoDoItem i={i} cobrar={aberto && pode && veTudo && (atrasado(i) || eu.visita) ? () => abrir('cobrar') : undefined} prazo={aberto && podeGerir ? () => abrir('editar') : undefined} />
+        <AbasDoItem aba={aba} mudar={setAba} equipe={parts.length} historico={regs.length} />
+        <FatosDoItem i={i} /></> : <>
       <h1 className={i.nivel === 'urgente' && aberto ? 'pisca-texto' : ''}>{i.titulo}</h1>
       <SeloCobrado i={i} />
       <p className="assinatura">{i.criador_assinatura} · {quando(i.criado_em)}</p></>}
@@ -146,11 +154,11 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       <section className="it-resumo">
       <div className="fatos">
         <span>⏱️ Prazo: <b>{quando(i.prazo)}</b> {aberto && <em className={atrasado(i) ? 'alerta' : ''}>({falta(i.prazo)})</em>}</span>
-        {i.local && <span>📍 {i.local}</span>}
+        {i.local && <span><Sinal icone="alvo" sempre="📍" /> {i.local}</span>}
         {/* sugestão 3 (14/12): comando que se repete; mostra a regra e quando chega o próximo */}
-        {i.repetir && <span className="it-repete">🔁 {frase(i.prazo, i.repetir)} · <b>próximo chega em {diaCurto(i.repetir.proxima)}</b>{i.repetir.ate ? ` · até ${diaCurto(i.repetir.ate)}` : ''}</span>}
+        {i.repetir && <span className="it-repete"><Sinal icone="atualizar" sempre="🔁" /> {frase(i.prazo, i.repetir)} · <b>próximo chega em {diaCurto(i.repetir.proxima)}</b>{i.repetir.ate ? ` · até ${diaCurto(i.repetir.ate)}` : ''}</span>}
         {i.iniciado_em && <Cronometro desde={i.iniciado_em} ate={aberto ? 0 : (i.fechamento?.em ?? i.rejeicao?.em ?? i.cancelamento?.em ?? i.atualizado_em ?? 0)} quem={i.iniciado_nome} />}
-        {i.formato !== 'simples' && <span>👤 {Object.keys(i.responsaveis ?? {}).length > 1 ? 'Responsáveis' : 'Responsável'}: <b>{nomesResponsaveis(i) || 'sem responsável'}</b></span>}
+        {i.formato !== 'simples' && <span><Sinal icone="pessoa" sempre="👤" /> {Object.keys(i.responsaveis ?? {}).length > 1 ? 'Responsáveis' : 'Responsável'}: <b>{nomesResponsaveis(i) || 'sem responsável'}</b></span>}
       </div>
       </section>
       {/* dono 21/12 (item 9): todo monitoramento mostra o previsto x realizado pela data e avisa antes de atrasar */}
@@ -180,11 +188,11 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       {i.formato === 'obra' && (fotos.length > 0 || ultimaPosicao(regs)) && (() => {
         // dono 21/12: quem atualiza a obra manda a localização do aparelho; ela vai para o mapa do Plano da gestão
         const u = ultimaPosicao(regs)
-        return <section className="bloco"><h2>📸 Fotos da obra</h2>{fotos.length > 0 && <Anexos lista={fotos} />}
-          {u && <p className="dica ob-local">📍 Última localização: enviada por {u.nome.split(' ')[0]} em {quando(u.local.em)} (precisão de {u.local.prec} m). Ela marca a obra no mapa da Central.</p>}</section>
+        return <section className="bloco"><h2>{!orbita && '📸 '}Fotos da obra</h2>{fotos.length > 0 && <Anexos lista={fotos} />}
+          {u && <p className="dica ob-local">{!orbita && '📍 '}Última localização: enviada por {u.nome.split(' ')[0]} em {quando(u.local.em)} (precisão de {u.local.prec} m). Ela marca a obra no mapa da Central.</p>}</section>
       })()}
 
-      <section className="bloco">
+      <section className="bloco it-equipe">
         <h2>Equipe e apoio</h2>
         <div className="equipe">
           {parts.map(([id, x]) => {
@@ -203,8 +211,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {aberto && souPart && i.criador !== eu.id && !i.ciencias?.[eu.id] && <button className="ci-dar" onClick={() => void darCiencia(eu, [i.id])}>Dar ciência</button>}{aberto && souPart && i.criador !== eu.id && !i.ciencias?.[eu.id] && <Ajuda chave="ciencia" />}
         {aberto && souPart && i.participantes?.[eu.id]?.papel === 'apoio' && i.participantes?.[eu.id]?.aceito == null && (
           <div className="linha-botoes">
-            <button className="primario" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>🤝 Aceitar apoio</button>
-            <button className="quieto" disabled={ocupado} onClick={() => abrir('recusar')}>🙅 Recusar apoio</button>
+            <button className="primario" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>{!orbita && '🤝 '}Aceitar apoio</button>
+            <button className="quieto" disabled={ocupado} onClick={() => abrir('recusar')}>{!orbita && '🙅 '}Recusar apoio</button>
           </div>
         )}
         {aberto && souPart && !i.iniciado_em && i.status === 'aberto' && (
@@ -253,7 +261,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           (podeRepassar || podeApoio) && <button key="ge" onClick={() => abrir('gente')}><Icone n="equipe" t={18} />Passar ou pedir apoio</button>,
           podeGerir && <button key="ed" onClick={() => abrir('editar')}><Icone n="lapis" t={18} />Editar</button>,
           veTudo && !souCriador && (monitorando || !temCentral(eu)) && <button key="mo" className={monitorando ? 'on' : ''} disabled={ocupado} onClick={() => void executar(() => monitorar(i, eu, !monitorando))}><Icone n="olho" t={18} />{monitorando ? 'Deixar de monitorar' : 'Quero monitorar'}</button>,
-          podeEncerrar && <button key="en" className="perigo quieto" onClick={() => abrir('encerrar')}>Encerrar sem resolver</button>,
+          podeEncerrar && <button key="en" className="perigo quieto" onClick={() => abrir('encerrar')}>{orbita && <Icone n="fechar" t={18} />}Encerrar sem resolver</button>,
         ].filter(Boolean)
         return (
           <div className="acoes-item">
@@ -261,10 +269,10 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             {soChefe && souPart && <small className="dica">Marque as etapas e mande fotos, relatórios e resultados até o prazo. Quem encerra é o chefe.</small>}
             {registrar && <div className="acao-unica"><button onClick={() => abrir('entrega')}>Registrar o que foi feito</button></div>}
             {parteCmd && <div className="acao-unica"><span className="aj-par"><button onClick={() => abrir('parte')}>Concluí minha parte</button><Ajuda chave="minha-parte" /></span><small className="dica">Quem fecha é {nomesResponsaveis(i)} (responsável).</small></div>}
-            {extras.length > 0 && <>
+            {extras.length > 0 && (orbita ? <div className="acoes secundarias em-circulos">{extras}</div> : <>
               <button className="quieto mais-acoes" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? 'Menos ações' : 'Mais ações'}</button>
               {mais && <div className="acoes secundarias">{extras}</div>}
-            </>}
+            </>)}
           </div>
         )
       })()}
@@ -336,7 +344,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       {painel === 'cobrar' && (
         <section className="bloco painel">
           <h2>Cobrança escrita<Ajuda chave="cobrar" /></h2>
-          <textarea placeholder="Escreva a cobrança de follow-up" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <textarea placeholder={orbita ? 'Escreva a cobrança' : 'Escreva a cobrança de follow-up'} value={texto} onChange={(e) => setTexto(e.target.value)} />
           <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await cobrar(i, eu, texto); fechar() })}>Enviar cobrança</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
         </section>
       )}
@@ -372,12 +380,12 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
 
       </div>
       <div className="it-b">
-      <section className="bloco">
+      <section className="bloco it-hist">
         <h2>Histórico</h2>
         {regs.map((r) => (
           <div key={r.id} className={'registro ' + r.tipo}>
             <small>{quando(r.em)} · <b>{r.nome}</b></small>
-            <p>{ROTULO[r.tipo]} {r.de && r.para && r.tipo.startsWith('prazo_') && r.tipo !== 'prazo_retirado' ? <b>{dia(r.de)} → {dia(r.para)} (+{rotuloDias(diasEntre(r.de, r.para))}) </b> : null}<ComArroba texto={r.texto} />{r.pendente ? ' (aguardando validação)' : ''}{r.validado_por ? ` (validado por ${r.validado_por})` : ''}</p>
+            <p>{orbita ? rotuloFone(r.tipo) : ROTULO[r.tipo]} {r.de && r.para && r.tipo.startsWith('prazo_') && r.tipo !== 'prazo_retirado' ? <b>{dia(r.de)} → {dia(r.para)} (+{rotuloDias(diasEntre(r.de, r.para))}) </b> : null}<ComArroba texto={r.texto} />{r.pendente ? ' (aguardando validação)' : ''}{r.validado_por ? ` (validado por ${r.validado_por})` : ''}</p>
             <Anexos lista={r.anexos} />
           </div>
         ))}
@@ -385,8 +393,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           : !regs.length && <p className="dica">Sem registros ainda.</p>}
         {(pode || soVe) && (
           <div className="comentar">
-            <p className="dica aj-linha">Comentar<Ajuda chave="comentar" /> · @ para marcar<Ajuda chave="arroba" /> · anexar<Ajuda chave="anexar" /></p>
-            <TextoComArroba placeholder="Escrever um comentário (use @ para marcar alguém)" valor={comentario} mudar={setComentario} rows={2} pessoas={paraArroba} online={online} />
+            {orbita ? <p className="dica aj-linha">Comentar<Ajuda texto={`${AJUDA.comentar} ${AJUDA.arroba} ${AJUDA.anexar}`} /></p> : <p className="dica aj-linha">Comentar<Ajuda chave="comentar" /> · @ para marcar<Ajuda chave="arroba" /> · anexar<Ajuda chave="anexar" /></p>}
+            <TextoComArroba placeholder={orbita ? 'Escreva aqui' : 'Escrever um comentário (use @ para marcar alguém)'} valor={comentario} mudar={setComentario} rows={2} pessoas={paraArroba} online={online} />
             <EscolherArquivos arquivos={anexosCom} mudar={setAnexosCom} />
             <button disabled={ocupado || (!comentario.trim() && !anexosCom.length)} onClick={() => void executar(async () => {
               const anexos = anexosCom.length ? await enviarVarios(`itens/${i.id}`, anexosCom) : undefined
@@ -396,11 +404,12 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         )}
       </section>
 
+      {orbita && <button type="button" className="fo-mais" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? 'Menos opções' : 'Mais opções'}</button>}
       <div className="linha-botoes rodape">
         <span className="aj-par"><BotaoRelatorio gerar={() => relatorioItem(i)} semPeriodo /><Ajuda chave="relatorio-item" /></span>
-        {!aberto && (souPart || souCriador) && <button onClick={() => void executar(() => reabrirItem(i, eu))}>↩️ Reabrir</button>}
+        {!aberto && (souPart || souCriador) && <button onClick={() => void executar(() => reabrirItem(i, eu))}>{!orbita && '↩️ '}Reabrir</button>}
         {/* dois toques: o primeiro pede a confirmação no próprio botão (parar não tem volta: o próximo não é criado) */}
-        {i.repetir && podeGerir && <button className={pararConf ? 'perigo' : 'quieto'} disabled={ocupado} onBlur={() => setPararConf(false)} onClick={() => { if (!pararConf) { setPararConf(true); return } void executar(() => pararRepeticao(i, eu)) }}>{pararConf ? 'Confirmar: parar de repetir' : '🔁 Parar de repetir'}</button>}
+        {i.repetir && podeGerir && <button className={pararConf ? 'perigo' : 'quieto'} disabled={ocupado} onBlur={() => setPararConf(false)} onClick={() => { if (!pararConf) { setPararConf(true); return } void executar(() => pararRepeticao(i, eu)) }}>{pararConf ? 'Confirmar: parar de repetir' : (orbita ? '' : '🔁 ') + 'Parar de repetir'}</button>}
         {(souCriador || (eu.dono && veTudo)) && <button className="perigo quieto" onClick={() => void pedirSenha(`Excluir "${i.titulo}". Ele vai para a lixeira e o ADM pode restaurar em até 30 dias.`).then((ok) => { if (ok) void executar(async () => { await excluirItem(i); ir('#caixa') }) })}>Excluir</button>}
       </div>
       </div>

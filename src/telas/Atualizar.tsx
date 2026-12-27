@@ -243,7 +243,7 @@ export function BotaoAtualizar({ className = '' }: { className?: string }) {
   const { ativo, iniciar, tela } = useAtualizarComNumeros()
   return (
     <>
-      <button type="button" className={'btn-atualizar ' + className} title="Atualizar o app" aria-label="Atualizar o app" onClick={iniciar}>
+      <button type="button" data-visita="atualizar" className={'btn-atualizar ' + className} title="Atualizar o app" aria-label="Atualizar o app" onClick={iniciar}>
         <span className={ativo ? 'gira' : ''} style={{ display: 'inline-flex' }}><Icone n="atualizar" t={20} /></span>
       </button>
       {tela}
