@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { registerHooks, stripTypeScriptTypes } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-const VAZIO = 'data:text/javascript,' + encodeURIComponent('const f = () => undefined; export const get = f, ref = f, set = f, update = f, onValue = f, db = {}, caminho = f, ORG = "o1"')
+const VAZIO = 'data:text/javascript,' + encodeURIComponent('const f = () => undefined; export const get = f, ref = f, set = f, update = f, onValue = f, db = {}, auth = {}, caminho = f, no = f, limpo = f, INST = "", ORG = "o1", ' + ['getAuth', 'signOut', 'signInWithCustomToken', 'remove', 'push', 'uploadBytes', 'serverTimestamp', 'getDownloadURL', 'deleteObject', 'app', 'storage', 'funcoes', 'nuvem', 'httpsCallable', 'getFunctions', 'uploadBytesResumable', 'query', 'orderByChild', 'onDisconnect', 'onChildAdded', 'noInst', 'increment', 'equalTo', 'onIdTokenChanged'].map((n) => n + ' = f').join())
 const h = registerHooks({
   resolve(e, c, n) {
     if (e.startsWith('firebase') || e === './firebase' || e === '../firebase') return { url: VAZIO, shortCircuit: true }
@@ -12,6 +12,7 @@ const h = registerHooks({
   },
   load(u, c, n) { return u.startsWith('file:') && u.endsWith('.ts') ? { format: 'module', shortCircuit: true, source: stripTypeScriptTypes(readFileSync(fileURLToPath(u), 'utf8')) } : n(u, c) },
 })
-export const { entender, ajustarFicha } = await import(new URL('../src/lib/agente/regras.ts', import.meta.url))
+export const { entender, ajustarFicha, naoEntendi, sobreQuem, voltaAoAssunto } = await import(new URL('../src/lib/agente/regras.ts', import.meta.url))
 export const modelo = await import(new URL('../src/lib/modelo.ts', import.meta.url))
+export const acoes = await import(new URL('../src/lib/acoesTimi.ts', import.meta.url))
 h.deregister()

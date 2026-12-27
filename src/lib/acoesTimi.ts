@@ -20,7 +20,7 @@ import type { VidaTimi } from './timi'
  * Cada ação usa a mesma função e a mesma regra de quem pode do botão da tela: o Timi nunca pode mais do que a pessoa.
  */
 export type Campo = { k: string; nome: string; tipo: 'texto' | 'longo' | 'data' | 'dia' | 'pessoa' | 'pessoas' | 'escolha'; valor: string; opcoes?: [string, string][]; pessoas?: Pessoa[]; opcional?: boolean; /** escolha entre as pessoas já marcadas; some quando há só uma */ dasMarcadas?: boolean }
-export type Ficha = { nome: string; titulo: string; alvos?: string[]; aviso?: string; campos: Campo[]; botao: string; senha?: string; fazer: (v: Record<string, string>) => Promise<{ diz: string; itens?: string[] }> }
+export type Ficha = { /** a ação que montou este formulário: "não, o mutirão" troca o cartão */ acao?: AcaoTimi; nome: string; titulo: string; alvos?: string[]; aviso?: string; campos: Campo[]; botao: string; senha?: string; fazer: (v: Record<string, string>) => Promise<{ diz: string; itens?: string[] }> }
 export type Pessoa = Membro & { org?: string; org_nome?: string }
 export type Envio = { formato: Formato; nivel: Nivel; titulo: string; descricao: string; prazo: number; destinos: string[]; responsavel: string; local: string; arquivos: File[] }
 export type ComQuemAge = { eu: Membro; vida: VidaTimi; veTudo: boolean; adm: boolean; possiveis: Pessoa[]; nomeTipo: string; arquivos: File[]; ir: (h: string) => void; criar: (e: Envio) => Promise<string> }
@@ -69,7 +69,7 @@ type AcaoItem = { nome: string; botao: string; feito: string; senha?: boolean; c
 const chefe = (c: ComQuemAge) => c.veTudo || c.adm
 const alvosDePassar = (c: ComQuemAge, i: Item) => c.vida.membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (ehNucleo(c.eu.tipo) || m.tipo === 'setor') && podeMarcar(c.eu, m))
 const NOS_CARTOES: Record<string, AcaoItem> = {
-  cobrar: { nome: 'Cobrança', botao: 'Enviar cobrança', feito: 'Cobrança enviada', campos: (a, i) => [texto('Mensagem', a.descricao || `Preciso da posição de "${i.titulo}" hoje.`)], faz: (i, v, _d, c) => cobrar(i, c.eu, v.texto) },
+  cobrar: { nome: 'Cobrança', botao: 'Enviar cobrança', feito: 'Cobrança enviada', campos: (a, i) => [texto('Mensagem', a.descricao || (a.itens.length > 1 ? 'Preciso da posição deste comando hoje.' : `Preciso da posição de "${i.titulo}" hoje.`))], faz: (i, v, _d, c) => cobrar(i, c.eu, v.texto) },
   prazo: { nome: 'Novo prazo', botao: 'Salvar prazo', feito: 'Prazo resolvido', campos: (a, i) => [{ k: 'prazo', nome: 'Novo prazo', tipo: 'data', valor: paraCampo(a.prazo || i.prazo) }, texto('Motivo', a.descricao)],
     faz: (i, v, d, c) => (d.podeGerir ? editarItem(i, c.eu, { prazo: doCampo(v.prazo) }, v.texto) : pedirPrazo(i, c.eu, doCampo(v.prazo), v.texto)) },
   editar: { nome: 'Editar', botao: 'Salvar', feito: 'Mudança salva', campos: (a, i) => [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: a.titulo || i.titulo }, { k: 'nivel', nome: 'Urgência', tipo: 'escolha', valor: a.valor === 'nivel' ? a.nivel : i.nivel, opcoes: NIVEIS.map((n) => [n.n, n.nome]) }, texto('Motivo da mudança', a.descricao)],
@@ -153,7 +153,8 @@ function fichaDeConfig(a: AcaoTimi, c: ComQuemAge): Ficha | string {
 }
 
 /** A ação que o Timi entendeu, em formulário. Texto = por que não dá. */
-export function fichaDaAcao(a: AcaoTimi, c: ComQuemAge): Ficha | string {
+export function fichaDaAcao(a: AcaoTimi, c: ComQuemAge): Ficha | string { const f = montarFicha(a, c); return typeof f === 'string' ? f : { ...f, acao: a } }
+function montarFicha(a: AcaoTimi, c: ComQuemAge): Ficha | string {
   if (NOS_CARTOES[a.acao]) return fichaDeCartoes(a, c)
   if (a.acao.startsWith('reuniao_')) return fichaDeReuniao(a, c)
   if (a.acao === 'configurar') return fichaDeConfig(a, c)
@@ -203,7 +204,7 @@ export function fichaDeCriar(j: ComandoMontado, c: ComQuemAge): Ficha {
     fazer: async (v) => { await criarAberto(c.eu.id, { titulo: v.titulo.trim(), descricao: j.descricao && j.descricao !== v.titulo ? j.descricao : undefined, prioridade: v.nivel as Prioridade, data: inicioDia(v.dia) }, c.arquivos); return { diz: `Lembrete salvo: ${v.titulo.trim()}.` } } }
   const formato = (['monitoramento', 'obra'].includes(j.formato) ? j.formato : 'simples') as Formato, resp = j.pessoas.includes(j.responsavel) ? j.responsavel : j.pessoas[0] ?? ''
   return { nome: formato === 'obra' ? 'Obra' : formato === 'monitoramento' ? 'Monitoramento' : c.nomeTipo, titulo: `Nov${formato === 'obra' || (formato === 'simples' && c.nomeTipo === 'Tarefa') ? 'a' : 'o'} ${formato === 'obra' ? 'obra' : formato === 'monitoramento' ? 'monitoramento' : c.nomeTipo.toLowerCase()}`, botao: 'Enviar', aviso: j.pessoas.length ? undefined : j.duvida || undefined,
-    campos: [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: j.titulo }, { k: 'pessoas', nome: 'Para', tipo: 'pessoas', valor: j.pessoas.join(), pessoas: c.possiveis }, { k: 'responsavel', nome: 'Responsável', tipo: 'escolha', valor: resp, dasMarcadas: true, opcional: true, pessoas: c.possiveis }, { k: 'prazo', nome: 'Prazo', tipo: 'data', valor: paraCampo(j.prazo || Date.now() + 2 * 864e5) }, { k: 'nivel', nome: 'Urgência', tipo: 'escolha', valor: j.nivel, opcoes: NIVEIS.map((n) => [n.n, n.nome]) },
+    campos: [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: j.titulo }, { k: 'pessoas', nome: 'Para', tipo: 'pessoas', valor: j.pessoas.join(), pessoas: c.possiveis }, { k: 'responsavel', nome: 'Responsável', tipo: 'escolha', valor: resp, dasMarcadas: true, opcional: true, pessoas: c.possiveis }, { k: 'prazo', nome: 'Prazo', tipo: 'data', valor: j.prazo ? paraCampo(j.prazo) : `${paraCampo(Date.now() + 2 * 864e5).slice(0, 10)}T18:00` }, { k: 'nivel', nome: 'Urgência', tipo: 'escolha', valor: j.nivel, opcoes: NIVEIS.map((n) => [n.n, n.nome]) },
       ...(formato === 'obra' ? [{ k: 'local', nome: 'Local', tipo: 'texto' as const, valor: j.local }] : []), texto('Pedido', j.descricao, true)],
     fazer: async (v) => { const l = ids(v.pessoas); const id = await c.criar({ formato, nivel: v.nivel as Nivel, titulo: v.titulo.trim(), descricao: v.texto.trim(), prazo: doCampo(v.prazo), destinos: l, responsavel: l.includes(v.responsavel) ? v.responsavel : l[0], local: (v.local ?? '').trim(), arquivos: c.arquivos }); return { diz: `Enviado para ${nomes(c.possiveis.filter((m) => l.includes(m.id)))}. Prazo: ${quando(doCampo(v.prazo))}.`, itens: id ? [id] : [] } } }
 }

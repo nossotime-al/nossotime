@@ -29,7 +29,7 @@ const dataValida = (a: number, m: number, d: number) => { const x = new Date(Dat
 
 export type Data = { /** 0 = não disse */ quando: number; dia?: number; temDia: boolean; temHora: boolean; /** "semana que vem": serve de prazo, não de dia de reunião */ vaga: boolean; trechos: Trecho[]; confuso: boolean }
 const ANTES = '(?:\\b(?:com )?(?:prazo|vencimento|vence|vencendo)\\s*(?:e|:)?\\s*)?(?:\\b(?:ate|para|pra|pro|no|na|em|nesta|nessa|neste|nesse|esta|essa|este|esse|proximo|proxima|de|da|do|o|a|ao)\\s+){0,3}'
-const DEPOIS = '(?=\\s*(?:$|[,.;:!?)]|\\d|(?:as|a|de|pela|pelo|no|na|com|e|para|pra|pro|sobre|ate|em|que|ou|cedo|sem|meio|por|urgente|eu|tem|ta|esta)\\b))'
+const DEPOIS = '(?=\\s*(?:$|[,.;:!?)]|\\d|(?:as|a|ao|de|pela|pelo|no|na|com|e|para|pra|pro|sobre|ate|em|que|ou|cedo|sem|meio|por|urgente|eu|tem|ta|esta)\\b))'
 
 /** comDe: "a reunião de sexta" conta como dia (perguntas e reuniões); sem isso, "o relatório de sexta" é o nome do relatório. */
 export function lerData(texto: string, agora: number, horaPadrao = 18, comDe = false): Data {
@@ -85,6 +85,7 @@ export function lerData(texto: string, agora: number, horaPadrao = 18, comDe = f
   achaH('(?:\\b(?:ate|as|ao|a|pelo|pro)\\s+){0,2}\\bmeio[- ]dia(?: e meia)?\\b', (m) => [12, /meia/.test(m[0]) ? 30 : 0])
   achaH(`(?:\\b(?:ate|as|pelas|a partir das|la pelas)\\s+){0,2}\\b(\\d{1,2})\\s?(?:horas?|hs|hrs|h|:)\\s?(\\d{2})?(?:min)?\\b${PERIODO}`, (m) => [certa(Number(m[1]), m[3]), Number(m[2] ?? 0)])
   achaH(`(?:\\bate\\s+)?\\b(?:as|pelas)\\s+(${N})(?:\\s+horas?)?(?:\\s+e\\s+(meia|quinze|trinta))?\\b(?![/%])${PERIODO}`, (m) => (num(m[1]) > 23 ? null : [certa(num(m[1]), m[3]), m[2] === 'quinze' ? 15 : m[2] ? 30 : 0]))
+  if (!horas.length) achaH(`\\b(\\d{1,2}|${N}) e (meia|quinze)\\b${PERIODO}`, (m) => (num(m[1]) > 23 || !num(m[1]) ? null : [certa(num(m[1]), m[3] ?? m[4]), m[0].includes('quinze') ? 15 : 30]))
   if (!horas.length) achaH('\\b(?:bem )?cedo\\b', () => [8, 0])
   if (!horas.length) achaH('\\b(?:de|pela|a|na|no periodo da|durante a)\\s+(manha|tarde|noite)\\b', (m) => [m[1] === 'manha' ? 9 : m[1] === 'tarde' ? 15 : 19, 0])
 

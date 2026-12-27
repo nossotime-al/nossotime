@@ -1,6 +1,7 @@
 // Frases do dia a dia no agente de regras (dono 27/12): o que ele tem de entender sozinho, o que tem de passar para o Muse, e o que não pode errar.
 // Pessoas e cartões inventados; não toca no banco nem na internet. Rodar: node scripts/testar-agente.mjs (as travas também rodam).
-import { ajustarFicha, entender } from './agente-carregar.mjs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { acoes, ajustarFicha, entender, naoEntendi, sobreQuem, voltaAoAssunto } from './agente-carregar.mjs'
 
 const D = 864e5, H = 3600e3
 /** sábado, 26/12/2026, 10h em Maceió */
@@ -96,12 +97,13 @@ export const CASOS = [
   ['o que é ciência?', { formato: 'resposta', resposta: /você viu o comando/ }], ['o que é um monitoramento?', { formato: 'resposta', resposta: /etapas/ }], ['para que serve o radar?', { formato: 'resposta', resposta: /acompanhar de perto/ }], ['como eu mando um comando?', { formato: 'resposta', resposta: /1\. Me diga para quem/ }], ['como faço para cobrar alguém?', { formato: 'resposta', resposta: /cobra o Carlos/ }], ['como marco uma reunião?', { formato: 'resposta', resposta: /Me diga o assunto/ }], ['como gero um relatório?', { formato: 'resposta', resposta: /Gerar relatório/ }], ['como peço mais prazo?', { formato: 'resposta', resposta: /data nova/ }],
   ['abre o chat', { formato: 'resposta', abrir: 'chat' }], ['oi', { formato: 'resposta', resposta: /Oi, Paulo/ }], ['o que você faz?', { formato: 'resposta', resposta: /assessor/ }],
   // o Muse entra: solto, comprido, dois pedidos, gente que não achei, sentido em dúvida
-  ['não cobra o Carlos', MUSE], ['cobra o Carlos e marca uma reunião com a Ana', MUSE], ['pede para o Zé da oficina arrumar o carro', MUSE], ['acho que o pessoal está cansado, o que você sugere?', MUSE], ['toda segunda pede para a Ana mandar o balanço', MUSE], ['por que o Carlos atrasa tanto?', MUSE], ['qual a população de Maceió?', { formato: 'resposta', resposta: /Dados públicos/ }], ['escreve um discurso para a inauguração', MUSE], ['Ana mandou bem hoje', MUSE], ['o Carlos já resolveu o problema da chuva?', MUSE], ['como resolver a falta de médicos?', MUSE], ['cancela o contrato da empresa de lixo', MUSE], ['pede para a escola mandar a lista', MUSE], ['muda para quinta', MUSE, { comFicha: true }],
+  ['não cobra o Carlos', MUSE], ['cobra o Carlos e marca uma reunião com a Ana', MUSE], ['pede para o Zé da oficina arrumar o carro', MUSE], ['acho que o pessoal está cansado, o que você sugere?', MUSE], ['toda segunda pede para a Ana mandar o balanço', MUSE], ['por que o Carlos atrasa tanto?', MUSE], ['qual a população de Maceió?', { formato: 'resposta', resposta: /Dados públicos/ }], ['escreve um discurso para a inauguração', { formato: 'resposta', resposta: /ainda não faço/ }], ['Ana mandou bem hoje', MUSE], ['o Carlos já resolveu o problema da chuva?', MUSE], ['como resolver a falta de médicos?', MUSE], ['cancela o contrato da empresa de lixo', MUSE], ['pede para a escola mandar a lista', MUSE], ['muda para quinta', MUSE, { comFicha: true }],
   // Servidor(a) cria pelo formulário
   ['cria uma tarefa para a Ana revisar o arquivo', { formato: 'resposta', abrir: 'formulario' }, { cria: false }], ['me lembre de ligar na terça', { formato: 'resposta', abrir: 'formulario' }, { cria: false }], ['Ana, levantar o estoque até sexta', { formato: 'resposta', abrir: 'formulario' }, { cria: false }],
 ]
 /** Conversas de mais de uma volta: [falas da pessoa, o resultado da última]. */
 export const CONVERSAS = [
+  [['Comigo é Nalva no gabinete as 15h no dia 27/01'], { formato: 'reuniao', local: 'Gabinete', prazo: em('27/1/2027', 15), duvida: /Não achei Nalva/ }], [['Ana e Carlos amanhã às 10h'], { formato: 'reuniao', pessoas: ['ana', 'carlos'], prazo: em('27/12', 10) }],
   // dono 27/12 1h51: depois da pergunta do Timi, a fala seguinte é a resposta dela. Nalva não está na lista de propósito
   [['Crie uma reunião', 'Comigo é Nalva no gabinete as 15h no dia 27/01'], { formato: 'reuniao', pessoas: [], local: 'Gabinete', prazo: em('27/1/2027', 15), duvida: /Não achei Nalva/ }],
   [['Crie uma reunião', 'Comigo é Rita no gabinete as 15h no dia 27/01'], { formato: 'reuniao', pessoas: ['rita'], local: 'Gabinete', prazo: em('27/1/2027', 15), titulo: 'Reunião com Rita' }],
@@ -134,18 +136,52 @@ const AVISOS = [
   ['ainda hoje termino de assinar', { aviso: cobranca, sai: { acao: 'responder_cobranca', itens: ['oficio'], descricao: 'Ainda hoje termino de assinar' } }], ['ciente', { aviso: [av('ciencia', 'oficio')], sai: { acao: 'ciencia', itens: ['oficio'] } }],
   ['pode', { aviso: [av('aprovar_prazo', 'telhado'), av('negar_prazo', 'telhado')], sai: { acao: 'aprovar_prazo' } }], ['o que está atrasado?', { aviso: convite, sai: { formato: 'resposta' } }], ['sim', { aviso: [av('ciencia', 'oficio'), av('ciencia', 'frota')], sai: { formato: 'resposta', resposta: /a qual/ } }],
 ]
+/** A conversa como na tela (conversar, em src/telas/ComandoVoz.tsx): com o formulário aberto, a fala mexe nele. Devolve, a cada fala, o que o Timi disse e o formulário. */
+export function conversa(falas, mais = {}) {
+  let ficha = null, deixada, pendente, anterior, ultimos = [], perdido = 0; const c0 = { ...base, ...mais }
+  const age = { eu, vida, veTudo: c0.cria, adm: false, possiveis, nomeTipo: 'Comando', arquivos: [], ir() {}, criar: async () => '' }
+  return falas.map((f) => {
+    const aberta = ficha, sai = (texto, j) => ({ fala: f, texto, j, nome: ficha?.nome, titulo: ficha?.titulo, v: ficha && Object.fromEntries(ficha.campos.map((c) => [c.k, c.valor])) }); ficha = null
+    if (!aberta && !pendente && voltaAoAssunto(f) && deixada) { ficha = deixada; deixada = undefined; return sai('Certo, vamos terminar isso. Confira:') }
+    const m = aberta && ajustarFicha(f, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), AGORA, { titulo: aberta.titulo }), poe = (x) => { ficha = { ...aberta, campos: aberta.campos.map((c) => ({ ...c, valor: x.v[c.k] ?? c.valor })) } }
+    if (m) { poe(m); return sai(m.pergunta ?? (m.mudou ? `Mudei ${m.mudou}. Confira:` : 'É esse mesmo. Confira:')) }
+    const c = { ...c0, pendente, anterior, ultimos, comFicha: Boolean(aberta), daFicha: aberta?.acao }, r = entender(f, c) ?? entender(f, { ...c, sozinho: true }) ?? (aberta ? null : sobreQuem(f, c) ?? naoEntendi(c, false, perdido, f))
+    if (!r) { const x = ajustarFicha(f, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), AGORA, { resto: true }); if (x) { poe(x); return sai(x.pergunta) } ficha = aberta; return sai('Não entendi essa parte. O formulário continua aqui') }
+    perdido = /^(?:Não entendi\. |Ainda não entendi)/.test(r.j.resposta ?? '') ? perdido + 1 : 0
+    deixada = aberta || undefined; pendente = r.pendente; if (pendente) anterior = pendente; else if (r.j.formato !== 'resposta') anterior = undefined
+    if (r.j.formato === 'resposta') { ultimos = r.j.itens; return sai(r.j.resposta, r.j) }
+    const fi = r.j.formato === 'acao' ? acoes.fichaDaAcao(r.j, age) : acoes.fichaDeCriar(r.j, age)
+    if (typeof fi === 'string') { ultimos = r.j.itens ?? []; return sai(fi, r.j) }
+    ficha = fi; return sai('formulário', r.j)
+  })
+}
+/** Conversas já conferidas, fala a fala (dono 27/12 2h03: "corrija e trave todas as falhas"). O que ele respondeu certo uma vez não pode mudar sem querer.
+ * Para travar uma conversa nova: escrever num arquivo, uma por linha, falas separadas por |, e rodar com --gravar arquivo [servidor]. Conferir a lista antes. */
+const ARQUIVO = new URL('./agente-conversas.json', import.meta.url)
+const resumida = (falas, serv) => conversa(falas, { cria: !serv }).map((r) => (r.v ? `${r.nome} | ${r.titulo} | ${Object.entries(r.v).filter(([, x]) => x).map(([k, x]) => `${k}=${x}`).join('; ')}` : `${r.texto.split('\n')[0].slice(0, 40)}${r.j?.itens?.length ? ` [${r.j.itens}]` : ''}`))
+/** O relógio parado no dia do teste: sem isto, "atrasado" mudaria com o tempo. */
+const parado = (faz) => { const h = Date.now; Date.now = () => AGORA; try { return faz() } finally { Date.now = h } }
 const igual = (a, q) => q instanceof RegExp ? q.test(String(a)) : JSON.stringify(a) === JSON.stringify(q)
 const errado = (r, q) => (q === null ? (r ? r.j : '') : !r ? 'passou para o Muse' : Object.entries(q).some(([k, v]) => !igual(r.j[k], v)) ? r.j : '')
-export function conferir() {
-  const falhas = []
+export const conferir = () => parado(() => {
+  const falhas = [], gravadas = JSON.parse(readFileSync(ARQUIVO, 'utf8'))
+  for (const [quem, l] of Object.entries(gravadas)) for (const [f, q] of Object.entries(l)) { const x = resumida(f.split('|'), quem === 'servidor'), k = q.findIndex((y, n) => y !== x[n]); if (k >= 0) falhas.push([`${quem}: ${f}`, `era:   ${q[k]}\n      agora: ${x[k]}`]) }
   for (const [f, q, mais] of CASOS) { const r = entender(f, { ...base, ...mais }), e = errado(r, q); if (e) falhas.push([f, e]) }
   for (const [l, q] of CONVERSAS) { let r = null, pendente, anterior; for (const f of l) { const c = { ...base, pendente, anterior }; r = entender(f, c) ?? entender(f, { ...c, sozinho: true }); pendente = r?.pendente; if (pendente) anterior = pendente } const e = errado(r, q); if (e) falhas.push([l.join(' / '), e]) }
   for (const [f, q] of FORMULARIO) { const r = ajustarFicha(f, reuniaoAberta, valores, AGORA), e = q === null ? (r ? r.v : '') : !r ? 'não mexeu' : Object.entries(q).some(([k, v]) => r.v[k] !== v) ? r.v : ''; if (e) falhas.push([`formulário aberto: ${f}`, e]) }
   { const m = ajustarFicha('que a reunião atrasou', [{ k: 'pessoa', nome: 'Para', tipo: 'pessoa', valor: 'ana', pessoas: possiveis }, { k: 'texto', nome: 'Mensagem', tipo: 'longo', valor: '' }], { pessoa: 'ana', texto: '' }, AGORA); if (m?.v.texto !== 'A reunião atrasou') falhas.push(['mensagem que faltava', m]) }
   for (const [f, q] of AVISOS) { const c = { ...base, aviso: q.aviso }, r = entender(f, c) ?? entender(f, { ...c, sozinho: true }), e = errado(r, q.sai); if (e) falhas.push([`resposta ao aviso: ${f}`, e]) }
-  return { total: CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1, falhas }
-}
+  { const f = 'a parada do gabinete dia 27/01 às 15h', c = { ...base, sozinho: true }, n = [0, 1, 2].map((k) => naoEntendi(base, false, k, f)), r = entender('reunião', { ...c, pendente: n[1].pendente }), l = entender('é um lembrete', { ...c, pendente: n[1].pendente })
+    if (new Set(n.map((x) => x.j.resposta)).size < 3 || !r || r.j.formato === 'resposta' && !r.pendente) falhas.push(['não repetir a mesma resposta', r]); if (l?.j.formato !== 'lembrete') falhas.push(['escolheu lembrete', l]) }
+  return { total: Object.values(gravadas).reduce((n, l) => n + Object.keys(l).length, 0) + 2 + CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1, falhas }
+})
 if (process.argv[1]?.endsWith('testar-agente.mjs')) {
+  const g = process.argv.indexOf('--gravar')
+  if (g > 0) {
+    const quem = process.argv[g + 2] === 'servidor' ? 'servidor' : 'chefe', l = JSON.parse(readFileSync(ARQUIVO, 'utf8'))
+    for (const f of readFileSync(process.argv[g + 1], 'utf8').trim().split('\n')) { l[quem][f] = parado(() => resumida(f.split('|'), quem === 'servidor')); console.log(`${f}\n  ${l[quem][f].join('\n  ')}`) }
+    writeFileSync(ARQUIVO, JSON.stringify(l, null, 1) + '\n')
+  }
   const { total, falhas } = conferir()
   for (const [f, e] of falhas) console.log(`ERRO  ${f}\n      ${typeof e === 'string' ? e : JSON.stringify(e, (k, v) => (v === '' || (Array.isArray(v) && !v.length) ? undefined : k === 'prazo' && v > 0 ? new Date(v - 3 * H).toISOString().slice(0, 16) : v))}`)
   console.log(`${total - falhas.length} de ${total} certas`)
