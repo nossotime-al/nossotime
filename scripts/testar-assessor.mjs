@@ -47,5 +47,16 @@ diz('mensagem nova no Chat, sem o texto', fala({ rota: 'painel', mensagens: [{ o
 diz('duas conversas sem ler', fala({ rota: 'painel', mensagens: [{ outro: 'm', nome: 'Marcos Reis', em: AGORA }, { outro: 'l', nome: 'Lia Costa', em: AGORA - 1 }] }), /Duas conversas sem ler\. De Marcos e Lia\./)
 confere('já no Chat: calado', fala({ rota: 'chat', mensagens: [{ outro: 'm', nome: 'Marcos Reis', em: AGORA }] }) === null)
 
+// dono 27/12 13h14: "Lembre que o timi é o assessor e avisa tudo". Pedido de etapas ou de prazo esperando resposta nunca vira "tudo em dia".
+const etapas = { pedido_etapas: { uid: 'm', nome: 'Marcos Reis', em: AGORA - 36e5, etapas: { e1: { texto: 'Medir', ordem: 1 }, e2: { texto: 'Comprar', ordem: 2 }, e3: { texto: 'Pintar', ordem: 3 } } } }, maisPrazo = { pedido_prazo: { uid: 'm', nome: 'Marcos Reis', em: AGORA, de: 0, para: 0, motivo: 'chuva' } }
+f = fala({ abriu: true, itens: [item('p', 9 * D, 'eu', MARCOS, etapas)] })
+diz('ao abrir com pedido de etapas: conta quem pediu', f, /^(?!.*Nada atrasado).*Marcos pediu para fazer em etapas: Comando p\. Falta a sua resposta/, 'neutro'); confere('ao abrir com pedido: leva ao comando', f?.botoes[0]?.ir === '#item/p', f)
+diz('ao abrir com pedido de prazo', fala({ abriu: true, itens: [item('p', 9 * D, 'eu', MARCOS, maisPrazo)] }), /Marcos pediu mais prazo: Comando p/, 'neutro')
+f = fala({ abriu: true, itens: [item('p', 9 * D, 'eu', MARCOS, etapas), item('q', 9 * D, 'eu', MARCOS, maisPrazo)] })
+diz('ao abrir com dois pedidos', f, /Dois pedidos esperam a sua resposta/); confere('dois pedidos: mostra na conversa', f?.botoes[0]?.pergunta === 'O que espera por mim?', f)
+diz('quem pediu não ouve que falta a resposta dele', fala({ abriu: true, itens: [item('p', 9 * D, 'lia', EU, etapas)] }), /^(?!.*sua resposta).*Nada atrasado/)
+diz('no comando com pedido de etapas', fala({ rota: 'item', arg: 'p', itens: [item('p', 9 * D, 'eu', MARCOS, etapas)] }), /Marcos pede para fazer em três etapas\. Começa por "Medir"/, 'neutro')
+diz('no comando com pedido de prazo', fala({ rota: 'item', arg: 'p', itens: [item('p', 9 * D, 'eu', MARCOS, maisPrazo)] }), /Marcos pede mais prazo/, 'neutro')
+
 console.log(falhas.length ? falhas.map((x) => 'FALHOU ' + x).join('\n') : 'Timi puxa a conversa: todas as situações certas.')
 if (falhas.length) process.exit(1)

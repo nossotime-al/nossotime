@@ -94,8 +94,8 @@ const NOS_CARTOES: Record<string, AcaoItem> = {
   recusar_apoio: { nome: 'Recusar apoio', botao: 'Recusar', feito: 'Apoio recusado', campos: (a) => [texto('Motivo', a.descricao)], faz: (i, v, _d, c) => recusarApoio(i, c.eu, v.texto) },
   aprovar_prazo: { nome: 'Aprovar novo prazo', botao: 'Aprovar', feito: 'Prazo aprovado', campos: (a) => [texto('Recado', a.descricao, true)], faz: (i, v, _d, c) => decidirPrazo(i, c.eu, true, v.texto) },
   negar_prazo: { nome: 'Negar novo prazo', botao: 'Negar', feito: 'Pedido negado', campos: (a) => [texto('Motivo', a.descricao)], faz: (i, v, _d, c) => decidirPrazo(i, c.eu, false, v.texto) },
-  pedir_etapas: { nome: 'Pedir para fazer em etapas', botao: 'Enviar pedido', feito: 'Pedido de etapas enviado', campos: (a) => [texto('Etapas, uma em cada linha', a.descricao)], faz: (i, v, _d, c) => pedirEtapas(i, c.eu, etapasDoTexto(v.texto)) },
-  aprovar_etapas: { nome: 'Aprovar as etapas', botao: 'Aprovar', feito: 'Etapas aprovadas', faz: (i, _v, _d, c) => decidirEtapas(i, c.eu, true, '') },
+  pedir_etapas: { nome: 'Pedir para fazer em etapas', botao: 'Enviar pedido', feito: 'Pedido de etapas enviado', campos: (a) => [texto('Etapas, uma em cada linha', etapasDoTexto(a.descricao ?? '').map((e) => e.texto).join('\n'))], faz: (i, v, _d, c) => pedirEtapas(i, c.eu, etapasDoTexto(v.texto)) },
+  aprovar_etapas: { nome: 'Aprovar as etapas', botao: 'Aprovar', feito: 'Etapas aprovadas', campos: (a) => [texto('Recado', a.descricao, true)], faz: (i, v, _d, c) => decidirEtapas(i, c.eu, true, v.texto) },
   negar_etapas: { nome: 'Negar as etapas', botao: 'Negar', feito: 'Pedido negado', campos: (a) => [texto('Motivo', a.descricao)], faz: (i, v, _d, c) => decidirEtapas(i, c.eu, false, v.texto) },
   monitorar: { nome: 'Monitorar', botao: 'Monitorar', feito: 'Você está monitorando', faz: (i, _v, _d, c) => monitorar(i, c.eu, true) },
   nao_monitorar: { nome: 'Deixar de monitorar', botao: 'Deixar de monitorar', feito: 'Você não monitora mais', faz: (i, _v, _d, c) => monitorar(i, c.eu, false) },
@@ -109,7 +109,7 @@ function fichaDeCartoes(a: AcaoTimi, c: ComQuemAge): Ficha | string {
   const olha = itens.map((i) => { const d = direitos(i, c.eu, c.veTudo, c.adm); return { i, d, nao: impede(a.acao, i, d, c.eu, c.veTudo) } }), podem = olha.filter((x) => !x.nao), nao = olha.filter((x) => x.nao)
   const motivos = nao.map((x) => `"${x.i.titulo}": ${x.nao}.`).join('\n')
   if (!podem.length) return `Não dá para fazer isso agora.\n${motivos}`
-  // ninguém aprova sem ler: o formulário mostra as etapas pedidas
+  // ninguém aprova sem ler: o formulário mostra as etapas pedidas (por isso aprovar tem o Recado: ação sem campo faz na hora, sem formulário)
   const pedidas = /^(?:aprovar|negar)_etapas$/.test(a.acao) ? podem.slice(0, 20).map((x) => (podem.length > 1 ? `${x.i.titulo}:\n` : '') + lerPedidas(x.i.pedido_etapas).map((e, k) => `${k + 1}. ${e.texto}${e.prazo ? ` (até ${new Date(e.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })})` : ''}`).join('\n')).join('\n') : ''
   const l = podem.slice(0, 20), pede = a.acao === 'prazo' && !l[0].d.podeGerir
   return { nome: pede ? 'Pedir mais prazo' : def.nome, titulo: l.length === 1 ? l[0].i.titulo : `${l.length} cartões`, alvos: l.length > 1 ? l.map((x) => x.i.titulo) : undefined, aviso: [pedidas, motivos ? `Ficam de fora:\n${motivos}` : ''].filter(Boolean).join('\n') || undefined,
@@ -196,7 +196,7 @@ export function respostasDoAviso(n: { item?: string; reuniao?: string }, v: Pick
   if (cobrancasPendentes([i], eu.id).length) return [faz('Responder', 'responder_cobranca', i.id)]
   if (pode('aceitar_apoio')) return [faz('Aceitar', 'aceitar_apoio', i.id), faz('Recusar', 'recusar_apoio', i.id)]
   if (pode('aprovar_prazo')) return [faz('Aprovar prazo', 'aprovar_prazo', i.id), faz('Negar', 'negar_prazo', i.id)]
-  if (pode('aprovar_etapas')) return [faz('Aprovar etapas', 'aprovar_etapas', i.id), faz('Negar', 'negar_etapas', i.id)]
+  if (pode('aprovar_etapas')) return [faz('Aprovar', 'aprovar_etapas', i.id), faz('Negar', 'negar_etapas', i.id)]
   return [...(pode('ciencia') ? [faz('Dar ciência', 'ciencia', i.id)] : []), ...(d.aberto && pode('comentar') ? [faz('Responder', 'comentar', i.id)] : [])]
 }
 

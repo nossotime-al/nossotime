@@ -37,7 +37,7 @@ function FichaTimi({ escrito, ficha, confirmar, desistir, ocupado, online, trein
       <div className="tm-ficha">{ficha.campos.filter((c) => !c.dasMarcadas || marcadas.length > 1).map((c) => {
         const val = v[c.k] ?? '', opcoes: [string, string][] = c.dasMarcadas ? (c.pessoas ?? []).filter((p) => marcadas.includes(p.id)).map((p) => [p.id, p.nome]) : c.opcoes ?? []
         return <div key={c.k} className={aberto === c.k ? 'on' : ''}>
-          <button type="button" aria-expanded={aberto === c.k} onClick={() => setAberto(aberto === c.k ? '' : c.k)}><span>{c.nome}</span><b className={c.tipo === 'longo' ? 'longo' : ''}>{comoFica(c, val) || (c.opcional ? 'Sem' : 'Falta')}</b></button>
+          <button type="button" aria-expanded={aberto === c.k} onClick={() => setAberto(aberto === c.k ? '' : c.k)}><span>{c.nome}</span><b className={c.tipo === 'longo' ? (val.includes('\n') ? 'longo linhas' : 'longo') : ''}>{comoFica(c, val) || (c.opcional ? 'Sem' : 'Falta')}</b></button>
           {aberto === c.k && (c.tipo === 'longo' ? <textarea rows={3} value={val} maxLength={1500} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
             : c.tipo === 'data' || c.tipo === 'dia' ? <input type={c.tipo === 'data' ? 'datetime-local' : 'date'} value={val} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
               : c.tipo === 'escolha' ? <select value={val} aria-label={c.nome} onChange={(e) => { muda(c.k, e.target.value); setAberto('') }}>{opcoes.map(([o, n]) => <option key={o} value={o}>{n}</option>)}</select>

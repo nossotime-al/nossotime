@@ -416,10 +416,12 @@ export async function pedirEtapas(item: Item, eu: Membro, lista: EtapaPedida[]) 
   if (item.pedido_etapas) throw new Error('Já tem um pedido de etapas aguardando resposta.')
   const pedido: PedidoEtapas = { uid: eu.id, nome: eu.nome, em: Date.now(), etapas: guardarPedidas(lista) }, l = lerPedidas(pedido)
   await registrar(item, eu, { tipo: 'etapas_pedidas', texto: textoDasPedidas(pedido) }, { pedido_etapas: pedido })
-  if (item.criador !== eu.id) void avisar(item.criador, `Pedido de etapas: ${item.titulo}`, `${eu.nome} pede para fazer em ${l.length} etapas. Aprove ou negue.`, item.id, item.nivel === 'urgente')
+  if (item.criador !== eu.id) void avisar(item.criador, `Pedido de etapas: ${item.titulo}`, `${eu.nome} pede para fazer em ${l.length} etapas: ${cabe(textoDasPedidas(pedido))}`, item.id, item.nivel === 'urgente')
 }
 /** "1. Medir (até 28/12); 2. Comprar": o pedido inteiro fica escrito no histórico, mesmo se for negado. */
 const textoDasPedidas = (p: PedidoEtapas) => lerPedidas(p).map((e, k) => `${k + 1}. ${e.texto}${e.prazo ? ` (até ${new Date(e.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })})` : ''}`).join('; ')
+/** No aviso cabe um resumo; a lista inteira está no pedido. */
+const cabe = (t: string) => (t.length > 180 ? t.slice(0, 179).trimEnd() + '…' : t)
 /** Quem mandou (ou o chefe / ADM) aprova ou nega. Aprovar põe as etapas no comando; negar exige o motivo. O prazo não muda. */
 export async function decidirEtapas(item: Item, eu: Membro, aprovar: boolean, texto: string) {
   const p = item.pedido_etapas, t = texto.trim()
@@ -428,7 +430,7 @@ export async function decidirEtapas(item: Item, eu: Membro, aprovar: boolean, te
   const n = lerPedidas(p).length, mud: Record<string, unknown> = { pedido_etapas: null }
   if (aprovar) { mud['etapas/cartoes/pedido'] = cartaoAprovado(p); mud.progresso = 0 }
   await registrar(item, eu, { tipo: aprovar ? 'etapas_aprovadas' : 'etapas_negadas', texto: [aprovar ? `${n} etapas` : '', t].filter(Boolean).join('. ') }, mud)
-  if (p.uid !== eu.id) void avisar(p.uid, `${aprovar ? 'Etapas aprovadas' : 'Etapas negadas'}: ${item.titulo}`, aprovar ? `${eu.nome} aprovou as ${n} etapas. Abra e conclua uma por uma.` : `${eu.nome} negou o pedido: ${t}`, item.id)
+  if (p.uid !== eu.id) void avisar(p.uid, `${aprovar ? 'Etapas aprovadas' : 'Etapas negadas'}: ${item.titulo}`, aprovar ? `${eu.nome} aprovou as ${n} etapas. ${t || 'Abra e conclua uma por uma'}` : `${eu.nome} negou o pedido: ${t}`, item.id)
 }
 /** Quem pediu pode retirar o pedido enquanto ninguém respondeu. */
 export async function retirarPedidoEtapas(item: Item, eu: Membro) {

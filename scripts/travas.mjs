@@ -516,6 +516,11 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('negar pede motivo e o prazo não muda', /!aprovar && t\.length < 5\) throw new Error\('Escreva o motivo para negar\.'\)\s*const n = lerPedidas/.test(dados) && !/mud\.prazo/.test(dados))
   ver('quem mandou é avisado do pedido e de cada etapa; quem pediu, da resposta', /`Pedido de etapas: /.test(dados) && /'Etapa concluída'/.test(dados) && /'Etapas aprovadas'/.test(dados))
   ver('quem recebeu só fecha com todas feitas, na tela, na gravação e no Timi', /!soChefe && !faltamEtapas &&/.test(tela) && /if \(faltam && !chefe && item\.criador !== eu\.id\) throw/.test(dados) && /podeGerir \|\| !etapasQueFaltam\(i\)/.test(timi))
+  // dono 27/12 13h14: "Tem que ter as duas opções, tela padrão e timi para tudo"; "o timi é o assessor e avisa tudo"
+  const at = ler('src/lib/acoesTimi.ts'), rt = ler('src/lib/agente/regras.ts')
+  ver('no Timi ninguém aprova sem ver a lista (a ação sem campo faz na hora)', /aprovar_etapas: \{[^\n]*campos: \(a\) => \[texto\('Recado'/.test(at) && /const pedidas = /.test(at) && /\.tm-falta \{[^}]*white-space:pre-line/.test(ler('src/telas/fone/timi.css')))
+  ver('o Timi avisa ao abrir e conta em "o que espera por mim"', /pedidosPara\(s\)/.test(ler('src/lib/assessorTimi.ts')) && (rt.match(/i\.pedido_etapas/g) ?? []).length >= 2)
+  ver('o aviso diz quais são as etapas', /etapas: \$\{cabe\(textoDasPedidas\(pedido\)\)\}/.test(dados))
   ver('regras testadas no banco de teste antes de entrar', /testar-regras-pedido-etapas\.mjs/.test(ler('.github/workflows/central-robos.yml')) && ler('firebase/database.rules.json').includes('"pedido_etapas"'))
   trava(`Comando em etapas: quem recebeu pede, quem mandou aprova ou nega${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }

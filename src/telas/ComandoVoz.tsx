@@ -322,7 +322,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
       const v = await vidaAgora(timi!); setVida(v)
       const fi = fichaDaAcao(a, quemAge(v))
       if (typeof fi === 'string') { setFalas((l) => [...l, { de: 'timi', texto: fi }]); return }
-      setFicha(fi); setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), { de: 'timi', texto: 'Escreva e confirme:', montou: true }])
+      setFicha(fi); setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), { de: 'timi', texto: fi.campos.every((c) => c.opcional) ? 'Leia e confirme:' : 'Escreva e confirme:', montou: true }])
       if (!fi.campos.length && !fi.senha) await concluir(fi, {})
     })
   }

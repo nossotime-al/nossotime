@@ -190,8 +190,8 @@ function perguntasSoltas(t: string, b: string, c: Contexto): Entendido | null {
   // "Rita, quantos pratos faltam?": a pergunta é para ela
   const pv = lerPessoas(t, gente(c)).achadas[0]; if (pv?.trecho[0] === 0 && /^\s*,/.test(t.slice(pv.trecho[1])) && /\?\s*$/.test(t)) return { j: acao('mensagem', { pessoas: [pv.m.id], descricao: maiuscula(t.slice(pv.trecho[1]).replace(/^[\s,]+/, '')), resposta: 'É uma mensagem? Confira:' }) }
   if (/^(?:o )?que (?:eu )?(?:preciso|tenho que|tenho para|devo|falta) (?:decidir|aprovar|responder|autorizar)\b|^(?:o )?que (?:esta )?esper(?:a|ando) (?:por )?mim\b/.test(b)) {
-    const pz = abertos.filter((i) => i.pedido_prazo && papelNo(i, uid) === 'mandou'), cv = v.reunioes.filter((r) => r.status !== 'encerrada' && r.quando > agora && r.participantes?.[uid]?.status === 'convidado'), l = [pz.length ? n1(pz.length, 'pedido de mais prazo', 'pedidos de mais prazo') : '', cv.length ? n1(cv.length, 'convite de reunião', 'convites de reunião') : ''].filter(Boolean)
-    return diz(l.length ? `Esperando você: ${lista(l)}.` : 'Nada esperando a sua decisão.', [...pz.map((i) => i.id), ...cv.map((r) => r.id)])
+    const pz = abertos.filter((i) => i.pedido_prazo && papelNo(i, uid) === 'mandou'), pe = abertos.filter((i) => i.pedido_etapas && papelNo(i, uid) === 'mandou'), cv = v.reunioes.filter((r) => r.status !== 'encerrada' && r.quando > agora && r.participantes?.[uid]?.status === 'convidado'), l = [pz.length ? n1(pz.length, 'pedido de mais prazo', 'pedidos de mais prazo') : '', pe.length ? n1(pe.length, 'pedido para fazer em etapas', 'pedidos para fazer em etapas') : '', cv.length ? n1(cv.length, 'convite de reunião', 'convites de reunião') : ''].filter(Boolean)
+    return diz(l.length ? `Esperando você: ${lista(l)}.` : 'Nada esperando a sua decisão.', [...new Set([...pz, ...pe].map((i) => i.id)), ...cv.map((r) => r.id)])
   }
   if (/\bvenc\w* (?:primeiro|antes|logo)\b|\bproxim[oa] (?:a vencer|vencimento|prazo)\b/.test(b)) { const i = abertos.find((x) => !atrasado(x, agora) && papelNo(x, uid) !== 'da equipe'); return diz(i ? `${i.titulo}\n${umCartao(i, 'quando vence', uid, agora)}` : 'Nada com prazo pela frente.', i ? [i.id] : []) }
   const qm = /^quando (?:foi que )?(?:eu )?(?:mandei|criei|pedi|enviei|abri|recebi|chegou)\s+/.exec(b); if (qm) { const l = peloAssunto(v.itens, t.slice(qm[0].length), (i) => i.titulo); if (l.length === 1) return diz(`${l[0].titulo}: criado por ${l[0].criador === uid ? 'você' : primeiro(l[0].criador_nome)} em ${quando(l[0].criado_em)}.`, [l[0].id]) }
@@ -862,17 +862,17 @@ function agendaDe(c: Contexto, { de, ate, nome }: PeriodoDaAgenda): Entendido {
 /** O dia da pessoa, do mais urgente para o menos: as mesmas contas da tela. */
 function resumo(c: Contexto): { texto: string; itens: string[] } {
   const { vida: v } = c, agora = c.agora ?? Date.now(), uid = v.eu.id, abertos = v.itens.filter((i) => !fechado(i)), meus = abertos.filter((i) => papelNo(i, uid) === 'recebeu').sort(porPrazo), mandei = abertos.filter((i) => papelNo(i, uid) === 'mandou').sort(porPrazo)
-  const cob = abertos.filter((i) => Object.values(i.cobrancas ?? {}).some((x) => x.para?.[uid] && !x.vistas?.[uid])), atr = meus.filter((i) => atrasado(i, agora)), hoje = meus.filter((i) => !atrasado(i, agora) && dia(i.prazo) === dia(agora)), ci = meus.filter((i) => !i.ciencias?.[uid]), atrM = mandei.filter((i) => atrasado(i, agora)), pz = mandei.filter((i) => i.pedido_prazo)
+  const cob = abertos.filter((i) => Object.values(i.cobrancas ?? {}).some((x) => x.para?.[uid] && !x.vistas?.[uid])), atr = meus.filter((i) => atrasado(i, agora)), hoje = meus.filter((i) => !atrasado(i, agora) && dia(i.prazo) === dia(agora)), ci = meus.filter((i) => !i.ciencias?.[uid]), atrM = mandei.filter((i) => atrasado(i, agora)), pz = mandei.filter((i) => i.pedido_prazo), pe = mandei.filter((i) => i.pedido_etapas)
   const re = minhasReunioes(v.reunioes, uid).filter((r) => r.status !== 'encerrada' && r.quando > agora - 3600e3 && dia(r.quando) === dia(agora)).sort((x, y) => x.quando - y.quando), le = v.abertos.filter((a) => !a.resolvido_em && diaDe(a.data) <= diaDe(agora)), ms = v.conversas.filter((x) => !x.lida)
   const l = [
     cob.length ? `${n1(cob.length, 'cobrança espera', 'cobranças esperam')} a sua resposta.` : '',
     atr.length ? `${n1(atr.length, 'atrasado', 'atrasados')} com você.` : '', hoje.length ? `${n1(hoje.length, 'vence', 'vencem')} hoje.` : '',
-    atrM.length ? `Dos que você mandou, ${n1(atrM.length, 'está atrasado', 'estão atrasados')}.` : '', pz.length ? `${n1(pz.length, 'pedido', 'pedidos')} de mais prazo para você decidir.` : '',
+    atrM.length ? `Dos que você mandou, ${n1(atrM.length, 'está atrasado', 'estão atrasados')}.` : '', pz.length ? `${n1(pz.length, 'pedido', 'pedidos')} de mais prazo para você decidir.` : '', pe.length ? `${n1(pe.length, 'pedido', 'pedidos')} de etapas para você decidir.` : '',
     ci.length ? `${n1(ci.length, 'espera', 'esperam')} a sua ciência.` : '',
     re.length ? `${re.length === 1 ? 'Reunião' : 'Reuniões'} hoje: ${re.slice(0, 3).map((r) => `${r.assunto}, ${hora(r.quando)}`).join('; ')}.` : '',
     le.length ? `${le.length === 1 ? 'Lembrete' : 'Lembretes'}: ${le.slice(0, 3).map((a) => a.titulo).join('; ')}.` : '', ms.length ? `Mensagem nova de ${lista(ms.slice(0, 3).map((x) => primeiro(x.nome)))}.` : '',
   ].filter(Boolean)
-  const itens = [...new Set([...cob, ...atr, ...hoje, ...pz, ...atrM, ...ci].map((i) => i.id).concat(re.map((r) => r.id)))]
+  const itens = [...new Set([...cob, ...atr, ...hoje, ...pz, ...pe, ...atrM, ...ci].map((i) => i.id).concat(re.map((r) => r.id)))]
   return l.length ? { texto: l.slice(0, 6).join('\n'), itens } : { texto: meus.length ? `Nada urgente agora. Você tem ${n1(meus.length, 'cartão no prazo', 'cartões no prazo')}.` : 'Nada esperando você agora.', itens: meus.map((i) => i.id) }
 }
 const hora = (n: number) => new Date(n).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })
