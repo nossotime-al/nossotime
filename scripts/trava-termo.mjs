@@ -1,7 +1,7 @@
 // Trava do termo de uso (dono 27/12 17h52: "cada alteração no app se atualiza tudo tbm").
 // Barra a publicação quando entra no código uma permissão do aparelho, um serviço de fora, um dado guardado, uma tela ou uma função
-// do servidor que o termo de uso ainda não conta. Também barra quando o texto do termo muda sem versão nova (o aceite de
-// novo só é pedido em mudança importante: dono 27/12 17h44), quando o termo fala em "IA" e, nos apps que guardam cópia, quando a cópia ficou para trás.
+// do servidor que o termo de uso ainda não conta. Também barra quando o texto do termo muda sem versão nova (quem
+// aceitou uma vez não aceita de novo: dono 27/12 18h05), quando o termo fala em "IA" e, nos apps que guardam cópia, quando a cópia ficou para trás.
 //
 // O mesmo arquivo roda nos três apps; o que muda de um para o outro fica em termo-cobertura.json, na raiz de cada um.
 // Uso: node scripts/trava-termo.mjs            (confere; sai com erro se algo faltar)
@@ -9,8 +9,7 @@
 //
 // O que fazer quando ela barrar:
 //  1. Conte no termo (src/termo/termo.json, no nossotime) o que entrou: a função, o dado, a permissão ou o serviço.
-//  2. Suba "versao" no termo (1.0 → 1.1). Se a mudança é importante (dado guardado, permissão do aparelho
-//     ou quem vê), ponha a mesma versão em "aceite_desde": todos aceitam de novo. Se não é, deixe "aceite_desde" como está.
+//  2. Suba "versao" no termo (1.0 → 1.1). Ninguém aceita de novo.
 //  3. Ponha o item novo em termo-cobertura.json, dizendo em qual parte do termo ele está.
 //  4. Rode com --registrar e, nos outros dois apps, copie src/termo/ do nossotime.
 import { createHash } from 'node:crypto'
@@ -24,23 +23,9 @@ const cob = JSON.parse(ler(COB))
 const termoTxt = ler('src/termo/termo.json'), termo = JSON.parse(termoTxt)
 const impressao = (t) => createHash('sha256').update(t.replace(/\r\n/g, '\n')).digest('hex')
 const falhas = []
-// o que é importante e dá para ver sozinho: permissões do aparelho, dados guardados e serviços que recebem dados. "Quem vê" só quem escreve sabe.
-const importante = () => [
-  ...Object.entries(termo.permissoes).flatMap(([k, p]) => p.apps.map((a) => `permissão ${k} no ${a}`)),
-  ...Object.keys(cob.dados?.nos ?? {}).map((k) => `dado ${k}`),
-  ...Object.entries(cob.servicos).filter(([, s]) => typeof s === 'object').map(([k]) => `serviço ${k}`),
-].sort()
 const falha = (s) => falhas.push(s)
-/** Itens importantes que entraram sem pedir o aceite de novo. sem_novo_aceite: { "item": "motivo" } dispensa (ex.: dado que não é de pessoa). */
-const novosSemAceite = () => {
-  if (!cob.aceite_importante) return []
-  const novos = importante().filter((x) => !cob.aceite_importante.includes(x) && !cob.sem_novo_aceite?.[x])
-  return termo.aceite_desde === termo.versao ? [] : novos
-}
 
 if (process.argv.includes('--registrar')) {
-  // só registra o que é importante depois de o aceite novo estar pedido (ou dispensado com motivo)
-  if (!cob.original && !novosSemAceite().length) cob.aceite_importante = importante()
   cob.termo_versao = termo.versao; cob.termo_hash = impressao(termoTxt)
   writeFileSync(join(RAIZ, COB), JSON.stringify(cob, null, 2) + '\n')
   console.log(`termo-cobertura.json: versão ${termo.versao} registrada.`)
@@ -80,16 +65,8 @@ if (cob.espelho_fecha) {
   if (!/chats\/\{par\}\/\{arquivo\}[^}]*allow get:[^;]*espelho/.test(st)) falha('O termo diz que no Entrar como os anexos do chat ficam fechados, mas a regra dos arquivos deixa abrir.')
 }
 
-/* 1d. o aceite de novo só em mudança importante (dono 27/12 17h44), e nunca de novo por causa de internet lenta */
+/* 1d. quem aceitou uma vez nunca mais vê o pedido (dono 27/12 18h05), nem por causa de internet lenta */
 {
-  const num = (v) => /^\d+\.\d+$/.test(v ?? '') ? v.split('.').map(Number) : null, d = num(termo.aceite_desde), v = num(termo.versao)
-  if (!d || !v || d[0] > v[0] || (d[0] === v[0] && d[1] > v[1])) falha(`"aceite_desde" (${termo.aceite_desde}) tem que ser uma versão até a atual (${termo.versao}).`)
-  if (!cob.original) {
-    if (!Array.isArray(cob.aceite_importante)) falha(`${COB} sem "aceite_importante". Rode com --registrar.`)
-    const novos = novosSemAceite()
-    if (novos.length) falha(`Mudança importante sem pedir o aceite de novo: ${novos.join(', ')}. Ponha "aceite_desde": "${termo.versao}" no termo, ou o motivo de não precisar em ${COB} > sem_novo_aceite, e rode com --registrar.`)
-    else if (importante().some((x) => !cob.aceite_importante?.includes(x))) falha(`Item importante novo ainda não registrado. Rode com --registrar.`)
-  }
   // o app de verdade, com um banco de mentira: se ele tentar mostrar o termo, a tela (que aqui não existe) dá erro
   const mod = await import(join(RAIZ, 'src/termo/termo-app.ts'))
   const guarda = new Map(), antes = { fetch: globalThis.fetch, ls: Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), loc: Object.getOwnPropertyDescriptor(globalThis, 'location') }
@@ -107,9 +84,9 @@ if (cob.espelho_fecha) {
   const ac = (...l) => Object.fromEntries(l.map((x) => ['v' + x.replace('.', '_'), { versao: x, app: cob.app, aparelho: 'celular', leu_tudo: true }]))
   const velha = '0.9'
   for (const [nome, banco, local, espera] of [
-    ['quem nunca aceitou', null, null, true], ['quem só aceitou antes da última mudança importante', ac(velha), velha, true],
-    ['quem aceitou a última mudança importante', ac(termo.aceite_desde), null, false], ['quem aceitou a versão atual', ac(velha, termo.versao), null, false],
-    ['quem já aceitou, com a internet lenta', 'falhou', termo.aceite_desde, false], ['aparelho novo sem conseguir ler', 'falhou', null, true],
+    ['quem nunca aceitou', null, null, true], ['quem aceitou uma versão antiga', ac(velha), null, false],
+    ['quem aceitou a versão atual', ac(velha, termo.versao), null, false], ['quem já aceitou, com a internet lenta', 'falhou', velha, false],
+    ['aparelho novo sem conseguir ler', 'falhou', null, true],
   ]) if (await pede(banco, local) !== espera) falha(`Aceite do termo: ${nome} ${espera ? 'deveria ver o pedido e não viu' : 'viu o pedido de novo sem precisar'} (src/termo/termo-app.ts).`)
   globalThis.fetch = antes.fetch
   for (const [k, d] of [['localStorage', antes.ls], ['location', antes.loc]]) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]

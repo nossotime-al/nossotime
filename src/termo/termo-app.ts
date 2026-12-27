@@ -6,7 +6,7 @@
  * guardam uma cópia que a trava (scripts/trava-termo.mjs) confere a cada publicação. Ele não usa React: desenha por cima do app,
  * com o próprio estilo, para valer igual em qualquer tela.
  *
- *  - exigirAceite: depois de entrar, se a pessoa não tem um aceite que ainda vale (termo.aceite_desde), mostra o termo e só deixa seguir com o aceite.
+ *  - exigirAceite: depois de entrar, se a pessoa nunca aceitou, mostra o termo e só deixa seguir com o aceite.
  *    O aceite fica em termo_aceites/{uid}/v{versão} com a hora do servidor, o app e o tipo de aparelho. No "Entrar como" não pede
  *    e não grava (o dono nunca aceita por ninguém; a regra do banco também barra).
  *  - instalarPermissoes: antes de o aparelho perguntar (microfone, câmera, localização, notificações, tela, ditado), explica para
@@ -19,8 +19,7 @@ export type AppTermo = 'nossotime' | 'timeemcampo' | 'timeadm'
 type Secao = { id: string; titulo: string; blocos: string[] }
 type Permissao = { nome: string; para: string; quando: string; apps: AppTermo[] }
 export type Termo = {
-  /** aceite_desde: a última versão com mudança importante (dado guardado, permissão do aparelho ou quem vê). Só ela pede o aceite de novo. */
-  versao: string; aceite_desde?: string; data: string; empresa: { nome: string; cnpj: string; contato: string }; apps: Record<AppTermo, string>
+  versao: string; data: string; empresa: { nome: string; cnpj: string; contato: string }; apps: Record<AppTermo, string>
   regras: string[]; termo: Secao[]; privacidade: Secao[]; permissoes: Record<string, Permissao>
   perguntas: { se: string; resposta: string; abrir?: string; geral?: boolean; exemplos?: string[] }[]
 }
@@ -389,8 +388,6 @@ const semPortao = () => { try { return navigator.webdriver === true || new URLSe
 
 let aceiteVisto: Aceite | null = null
 export const aceiteDaPessoa = () => aceiteVisto
-/** Aceite que ainda vale: o de qualquer versão a partir da última mudança importante (dono 27/12 17h44: "Só em mudança importante"). */
-const aindaVale = (v?: string | null) => Boolean(v && /^\d+(\.\d+)*$/.test(v) && !maior(termo.aceite_desde ?? termo.versao, v))
 /** O aceite mais novo da pessoa. null = nunca aceitou; 'falhou' = não deu para ler (sem sinal, internet lenta), que não é a mesma coisa. */
 async function maisNovo(uid: string, banco: Banco): Promise<Aceite | null | 'falhou'> {
   try {
@@ -404,7 +401,7 @@ async function maisNovo(uid: string, banco: Banco): Promise<Aceite | null | 'fal
 export async function lerAceite(uid: string, banco: Banco): Promise<Aceite | null> { const v = await maisNovo(uid, banco); return v === 'falhou' ? null : v }
 
 /**
- * Depois do login: resolve quando a pessoa tem um aceite que ainda vale (aindaVale) ou aceita agora. Se ela recusar, chama sair().
+ * Depois do login: resolve quando a pessoa já aceitou uma vez, em qualquer versão, ou aceita agora. Se ela recusar, chama sair().
  * Se a leitura falhar, vale o que este aparelho já guardou: internet lenta não pede de novo o que a pessoa já aceitou.
  * Gravação que falhar (sem internet) fica guardada no aparelho e vai na próxima abertura, sem prender a pessoa.
  */
@@ -415,11 +412,12 @@ export async function exigirAceite(o: Banco & { app: AppTermo; uid: string; espe
   // aceite que ficou no aparelho sem internet: manda agora
   const pend = lerLocal(PENDENTE(o.uid))
   if (pend) { try { const d = JSON.parse(pend) as { k: string; dados: Aceite }; await comPrazo(o.gravar(`termo_aceites/${o.uid}/${d.k}`, d.dados), 6000); porLocal(PENDENTE(o.uid), null) } catch { /* tenta na próxima */ } }
-  const noAparelho = aindaVale(lerLocal(LOCAL(o.uid)))
+  // dono 27/12 18h05: quem aceitou uma vez nunca mais vê o pedido; o aceite de qualquer versão vale para as próximas
+  const noAparelho = Boolean(lerLocal(LOCAL(o.uid)))
   let ja = await maisNovo(o.uid, o)
   if (ja === 'falhou' && !noAparelho) ja = await maisNovo(o.uid, o) // aparelho novo com internet ruim: mais uma tentativa antes de pedir
   if (ja === 'falhou') { if (noAparelho) return }
-  else if (ja && aindaVale(ja.versao)) { porLocal(LOCAL(o.uid), ja.versao); porLocal(PENDENTE(o.uid), null); return }
+  else if (ja) { porLocal(LOCAL(o.uid), ja.versao); porLocal(PENDENTE(o.uid), null); return }
   else if (noAparelho && lerLocal(PENDENTE(o.uid))) return
   return new Promise<void>((pronto) => {
     const desenho = o.desenho ?? DESENHO_ACEITE
