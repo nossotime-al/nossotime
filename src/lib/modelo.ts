@@ -363,3 +363,5 @@ export function numeros(itens: Item[], agora = Date.now()) {
 
 /** Título do chefe: "Prefeito" no Modo Prefeitura, senão "Secretário". */
 export const tituloChefe = (m?: { prefeito?: boolean; tipo?: Tipo }) => (m?.tipo === 'vice_prefeito' ? nomeTipo('vice_prefeito') : m?.prefeito || ehGabinetePrefeito(m?.tipo) ? cargoChefe() : 'Secretário(a)')
+/** No celular o prazo aparece grande e por extenso: "terça, 29 de dezembro" */
+export const diaGrande = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: 'numeric', month: 'long' }).replace('-feira', '').replace(/^./, (x) => x.toUpperCase())

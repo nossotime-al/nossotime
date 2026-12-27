@@ -10,7 +10,7 @@ import { Marca } from './Completa'
 import type { CorOrbita } from './Orbita'
 import './escolha.css'
 
-export type OpcaoDaEscolha = { id: string; nome: string; n?: number; cor?: CorOrbita; /** com ícone, é uma ação: o ícone vai no lugar do número grande */ icone?: string; ajuda?: string; parada?: boolean; /** já está valendo (Vigiando, por exemplo) */ valendo?: boolean }
+export type OpcaoDaEscolha = { /** o que está escolhido hoje nela ("Normal") */ agora?: string; id: string; nome: string; n?: number; cor?: CorOrbita; /** com ícone, é uma ação: o ícone vai no lugar do número grande */ icone?: string; ajuda?: string; parada?: boolean; /** já está valendo (Vigiando, por exemplo) */ valendo?: boolean }
 
 /** Onde o arco passa, em % da largura, na altura y (0 a 1). */
 const noArco = (y: number) => 3 + 17 * Math.sqrt(Math.max(0, 1 - ((y - 0.5) / 0.56) ** 2))
@@ -53,10 +53,43 @@ function Cena({ nome, valor, opcoes, escolher, fechar, notas = [] }: { /** frase
           className={`orb-${o.n === 0 ? 'apagada' : o.cor ?? 'azul'}${o.id === vai || o.valendo ? ' on' : ''}`} style={{ animationDelay: `${k * 45}ms` }} />)}</svg>)}
         {opcoes.map((o, k) => <button key={o.id} type="button" {...(acoes ? { 'aria-pressed': o.valendo } : { role: 'radio', 'aria-checked': o.id === vai })} disabled={o.parada} aria-label={o.n === undefined ? o.nome : `${o.nome}, ${o.n}`}
           className={`es-op${o.n === 0 ? ' vazia' : ''}${o.id === vai || o.valendo ? ' on' : ''}`} style={{ paddingLeft: `calc(${noArco((k + 0.5) / N).toFixed(2)}% + ${acoes ? 26 : 30}px)`, animationDelay: `${80 + k * 45}ms` }} onClick={() => tocar(o.id)}>
-          {o.icone ? <i className={`orb-${o.cor ?? 'azul'}`}><Icone n={o.icone} t={25} /></i> : o.n !== undefined && <b className={o.n === 0 ? '' : `orb-${o.cor ?? 'azul'}`}>{o.n}</b>}<span>{o.nome}</span>{o.icone && o.n ? <em>{o.n}</em> : null}{o.ajuda && <Ajuda texto={o.ajuda} />}</button>)}
+          {o.icone ? <i className={`orb-${o.cor ?? 'azul'}`}><Icone n={o.icone} t={25} /></i> : o.n !== undefined && <b className={o.n === 0 ? '' : `orb-${o.cor ?? 'azul'}`}>{o.n}</b>}<span>{o.nome}{o.agora && <small>{o.agora}</small>}</span>{o.icone && o.n ? <em>{o.n}</em> : null}{o.ajuda && <Ajuda texto={o.ajuda} />}</button>)}
       </div>{notas.map((t) => <p key={t} className="es-nota">{t}</p>)}</div>
     </div>
   )
+}
+
+/** "Mais opções" de um formulário (dono 27/12 1h59): cada campo guardado é uma parada do arco; o toque traz o campo para a tela. */
+export const OpcoesDoFormulario = ({ opcoes, escolher, fechar }: { opcoes: OpcaoDaEscolha[]; escolher: (id: string) => void; fechar: () => void }) =>
+  createPortal(<Cena nome="Mais opções" valor="" opcoes={opcoes} fechar={fechar} escolher={(id) => { fechar(); escolher(id) }} />, document.body)
+
+/** Leva a tela ao campo que acabou de aparecer; se for de escrever, já abre o teclado. */
+export const irAoCampo = (parte: string) => setTimeout(() => {
+  const c = document.querySelector<HTMLElement>(`.nv [data-parte="${parte}"]`)
+  c?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); c?.querySelector<HTMLElement>('textarea')?.focus({ preventScroll: true })
+}, 60)
+
+/** A fita de luz ao lado do formulário: um trecho para cada campo à vista, aceso quando está preenchido. Mede os campos de verdade. */
+export function FitaDoFormulario() {
+  const el = useRef<SVGSVGElement>(null), [t, setT] = useState<{ d: string; cheio: boolean; aqui: boolean }[]>([])
+  useEffect(() => {
+    const form = el.current?.closest('form'); if (!form) return
+    const medir = () => {
+      const base = form.getBoundingClientRect(), partes = [...form.querySelectorAll<HTMLElement>('[data-fita]')].filter((x) => x.offsetHeight).map((x) => ({ x, r: x.getBoundingClientRect() })).sort((a, b) => a.r.top - b.r.top)
+      if (!partes.length) return setT([])
+      const topo = partes[0].r.top - base.top, alto = partes[partes.length - 1].r.bottom - base.top - topo
+      const curva = (y: number) => 3 + 15 * Math.sqrt(Math.max(0, 1 - (((y - topo) / alto - 0.5) / 0.53) ** 2))
+      setT(partes.map(({ x, r }, k) => {
+        const de = r.top - base.top + 5, ate = (partes[k + 1]?.r.top ?? r.bottom) - base.top - 9
+        x.style.setProperty('--fita', `${curva((de + ate) / 2).toFixed(1)}px`)
+        return { cheio: x.dataset.fita === 'cheio', aqui: x.contains(document.activeElement), d: Array.from({ length: 13 }, (_, i) => { const y = de + ((ate - de) * i) / 12; return `${i ? 'L' : 'M'}${curva(y).toFixed(1)} ${y.toFixed(1)}` }).join('') }
+      }))
+    }
+    const olha = new ResizeObserver(medir), muda = new MutationObserver(medir)
+    olha.observe(form); muda.observe(form, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-fita', 'class'] }); form.addEventListener('focusin', medir); form.addEventListener('focusout', medir); medir()
+    return () => { olha.disconnect(); muda.disconnect(); form.removeEventListener('focusin', medir); form.removeEventListener('focusout', medir) }
+  }, [])
+  return <svg ref={el} className="fita" aria-hidden="true">{['es-brilho', 'es-fita'].map((c) => <g key={c} className={c}>{t.map((p, k) => <path key={k} d={p.d} className={`${p.cheio ? 'orb-bom' : 'orb-azul'}${p.aqui ? ' on' : ''}`} />)}</g>)}</svg>
 }
 
 /** O ícone de cada botão do comando. Botão novo, sem nome aqui, ganha a seta. */
