@@ -1,3 +1,5 @@
+import { OndeReuniao } from './OndeReuniao'
+import type { ModoReuniao } from '../lib/modelo'
 import { BuscaPessoa } from './BuscaPessoa'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { onValue, push, ref, remove, set } from 'firebase/database'
@@ -149,7 +151,7 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
   }
   const rot = roteiro(a, r)
   const telas = rot.filter((x) => x.ok && !tira.includes(x.id)).map((x) => x.id)
-  const [marcar, setMarcar] = useState(true)
+  const [marcar, setMarcar] = useState(true), [modo, setModo] = useState<ModoReuniao>('presencial')
   const [quando, setQuando] = useState(() => paraCampo(proximaSemana(Date.now())))
   const [enviando, setEnviando] = useState(false)
   const vaoSair = validos.filter((e) => e.vai && e.para).length
@@ -182,7 +184,7 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
       if (marcar && q) {
         const conv = possiveis.filter((p) => enviados.some((x) => x.para === p.nome))
         try {
-          await criarReuniao(eu, { assunto: `Reunião com o time de técnicos · ${nome}`.slice(0, 140), quando: q, pauta: ['O que vamos cobrar:', ...lista(r.cobrar_proxima).map((t) => '• ' + t)].join('\n') }, conv)
+          await criarReuniao(eu, { assunto: `Reunião com o time de técnicos · ${nome}`.slice(0, 140), quando: q, modo, pauta: ['O que vamos cobrar:', ...lista(r.cobrar_proxima).map((t) => '• ' + t)].join('\n') }, conv)
           proxima = { quando: q }
         } catch { falhas.push('a reunião') }
       }
@@ -276,6 +278,7 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
           <div className="apx-env apx-env-reu">
             <label className="apx-env-ok"><input type="checkbox" checked={marcar} onChange={() => setMarcar(!marcar)} /><span><b>Marcar a próxima reunião</b><small>Convida quem recebeu comando; a pauta é o que vamos cobrar</small></span></label>
             <input type="datetime-local" aria-label="Data da próxima reunião" value={quando} disabled={!marcar} onChange={(ev) => setQuando(ev.target.value)} />
+            {marcar && <OndeReuniao valor={modo} mudar={setModo} />}
           </div>
         )}
       </div>

@@ -1,3 +1,5 @@
+import { OndeReuniao } from '../OndeReuniao'
+import type { ModoReuniao } from '../../lib/modelo'
 import { useEffect, useState, type ReactNode } from 'react'
 import { numBR } from '../../lib/numero'
 import { auth, INST, ORG } from '../../lib/firebase'
@@ -121,14 +123,16 @@ function Vistoria() {
     <p className="bk-dica">Abre o comando de vistoria já preenchido. Você escolhe o vistoriador.</p></div>
 }
 function Relampago() {
+  const [modo, setModo] = useState<ModoReuniao>('presencial')
   const { todosItens, todosMembros, eu, ir } = useBanco()
   const l = todosItens.filter((i) => i.org === ORG && atrasado(i) && meus(i, eu.id))
   const [k, setK] = useState(0)
   const i = l[k]
   const conv = i ? respIds(i).map((u) => todosMembros.find((m) => m.id === u)).filter((m): m is NonNullable<typeof m> => Boolean(m) && m!.id !== eu.id) : []
   return <div className="bk-acao">{l.length > 1 && <select className="bk-sel" value={k} onChange={(e) => setK(Number(e.target.value))} aria-label="Assunto">{l.map((x, n) => <option key={x.id} value={n}>{curto(x.titulo)}</option>)}</select>}
+    {i && <OndeReuniao valor={modo} mudar={setModo} />}
     <Acao titulo="Reunião relâmpago" cor="violeta" icone="⏱" vazio="Nenhum comando seu atrasado para tratar." vai={i ? [`Reunião de 15 minutos daqui a 10 minutos: "${curto(i.titulo)}"`, `Convidados: ${conv.map((m) => m.nome).join(', ') || 'ninguém'}`] : []}
-      fazer={async () => { await criarReuniao(eu, { assunto: `Reunião relâmpago: ${curto(i.titulo, 60)}`, pauta: `15 minutos para destravar o comando "${i.titulo}" (atrasado).`, quando: Date.now() + 10 * 6e4 }, conv); setTimeout(() => ir('#reunioes'), 800); return 'Reunião marcada. Os convidados foram avisados.' }} /></div>
+      fazer={async () => { await criarReuniao(eu, { assunto: `Reunião relâmpago: ${curto(i.titulo, 60)}`, pauta: `15 minutos para destravar o comando "${i.titulo}" (atrasado).`, quando: Date.now() + 10 * 6e4, modo }, conv); setTimeout(() => ir('#reunioes'), 800); return 'Reunião marcada. Os convidados foram avisados.' }} /></div>
 }
 function WhatsApp() {
   const { todosItens, nomeOrg } = useBanco()

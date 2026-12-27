@@ -3212,5 +3212,19 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     && /if \(!orbita\) return <>\{children\}<\/>/.test(ler('src/telas/fone/Orbita.tsx')))
 }
 
+// Dono 27/12 (9h44 e 9h48): toda reunião escolhe presencial, online ou os dois; online e os dois criam o link da sala sozinhos;
+// Servidor só entra se foi convidado (pedir não basta), chefes e gabinetes entram em qualquer uma.
+{
+  const v = await import(raiz + 'src/lib/salaVideo.ts').catch(() => null), sala = v?.linkDaSala('gov-al', 'saude', '-Oabc')
+  const r = { criador: 'c', ata_de: { id: 'ata', nome: 'A' }, participantes: { conv: { nome: 'x', status: 'convidado' }, pediu: { nome: 'y', status: 'pedido' } } }
+  const entra = (id, tipo) => v.podeEntrarNaSala(r, { id, tipo })
+  trava('Reunião online: o link da sala nasce sozinho; presencial não tem link; link de fora continua', Boolean(v) && v.linkDaReuniao('online', '', sala) === sala && v.linkDaReuniao('dois', undefined, sala) === sala
+    && v.linkDaReuniao('presencial', sala, sala) === undefined && v.linkDaReuniao('online', 'https://meet.google.com/a', sala) === 'https://meet.google.com/a' && v.linkDaReuniao(undefined, '', sala) === undefined
+    && v.ehLinkDaSala(sala) && v.abreLink(sala).href === '#video/-Oabc' && v.abreLink('https://meet.google.com/a').target === '_blank' && !v.ehLinkDaSala('https://x.com/https://nossotime.site/#video/1'))
+  trava('Sala de vídeo: Servidor só entra convidado, sem valer o pedido; chefes e gabinetes entram em qualquer uma', Boolean(v) && entra('conv', 'setor') && entra('c', 'setor') && entra('ata', 'setor') && !entra('pediu', 'setor') && !entra('outro', 'setor') && !entra('outro', 'assessoria')
+    && ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].every((t) => entra('outro', t)))
+  trava('Toda tela que marca reunião pergunta se é presencial, online ou os dois', ['Reunioes', 'CentralReuniao', 'Plano', 'Apresentacao', 'banco/botoes'].every((x) => /<OndeReuniao /.test(ler(`src/telas/${x}.tsx`))) && /k: 'modo'/.test(ler('src/lib/acoesTimi.ts')) && /linkDaReuniao\(r\.modo, r\.link/.test(ler('src/lib/dados.ts')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

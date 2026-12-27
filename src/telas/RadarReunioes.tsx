@@ -1,3 +1,4 @@
+import { abreLink } from '../lib/salaVideo'
 import { useState } from 'react'
 import { Titulo } from '../ui'
 import type { Membro, Reuniao } from '../lib/modelo'
@@ -39,7 +40,7 @@ export function RadarReunioes({ eu, reunioes }: { eu: Membro; reunioes: ReuniaoA
           {r.status === 'ao vivo' && <span className="etiqueta-vivo">● AO VIVO</span>}
           <div><b>{r.titulo}</b></div>
           <div style={{ color: 'var(--tx-suave, #5b6b7d)', fontSize: 13, marginTop: 4 }}>{r.local} · desde {r.inicio} · {r.presentes} de {r.total} presentes</div>
-          {r.link && /^https:\/\//.test(r.link) && <a className="btn primario" style={{ display: 'inline-block', marginTop: 8 }} href={r.link} target="_blank" rel="noopener noreferrer">▶ Entrar</a>}
+          {r.link && /^https:\/\//.test(r.link) && <a className="btn primario" style={{ display: 'inline-block', marginTop: 8 }} {...abreLink(r.link)}>▶ Entrar</a>}
           <div style={{ height: 8, background: 'var(--tx-chip, #e1e9f2)', borderRadius: 999, marginTop: 10, overflow: 'hidden' }}>
             <i style={{ display: 'block', height: '100%', background: 'var(--tx-acento, #1f4e79)', width: `${r.total ? (r.presentes / r.total) * 100 : 0}%` }} />
           </div>

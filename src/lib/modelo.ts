@@ -285,7 +285,10 @@ export function percentual(i: Item): number {
 }
 
 export type StatusConvidado = 'convidado' | 'pedido' | 'ciente' | 'aceito' | 'recusado' | 'participando'
+/** Dono 27/12: a reunião é presencial, online ou os dois (src/lib/salaVideo.ts). */
+export type ModoReuniao = 'presencial' | 'online' | 'dois'
 export type Reuniao = {
+  modo?: ModoReuniao
   id: string; assunto: string; pauta?: string; quando: number; local?: string; link?: string; anexos?: Anexo[]
   criador: string; criador_nome: string; criador_tipo: Tipo; criada_em: number
   status: 'agendada' | 'ativa' | 'encerrada'

@@ -6,10 +6,12 @@ import { useState } from 'react'
 import { ReuniaoEmOrbita, ReunioesEmLista } from './fone/Telas'
 import { Mais, useOrbita, Sinal } from './fone/Orbita'
 import { criarReuniao, excluirReuniao, mudarReuniao, responderReuniao } from '../lib/dados'
+import { OndeReuniao } from './OndeReuniao'
+import { abreLink, ehLinkDaSala, linkDaReuniao, linkDaSala, modoDe, temSala } from '../lib/salaVideo'
 import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '../lib/modelo'
 import { EscolherPessoas, Titulo, useAcao } from '../ui'
 import { enviarVarios } from '../lib/dados'
-import { no } from '../lib/firebase'
+import { INST, no, ORG } from '../lib/firebase'
 import { set as dbSet } from 'firebase/database'
 import { CartaoReuniao } from './Painel'
 import { DecisoesDaAta, FazerAta, TrocarQuemFazAta } from './Ata'
@@ -17,6 +19,7 @@ import { AgendaOficial } from './AgendaOficial'
 import { BotaoRelatorio, relatorioReunioes } from './Relatorio'
 import type { PreReuniao } from './ComandoVoz'
 import { NaAgendaA } from './NaAgenda'
+import { Icone } from '../icones'
 import { deReuniao } from '../lib/naAgenda'
 
 /** Reunião falada no botão Criar (Por voz, 14/12): chega pronta e abre o formulário preenchido. */
@@ -63,24 +66,28 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre }: { eu: Membro; me
   const [pauta, setPauta] = useState(editar?.pauta ?? pre?.pauta ?? '')
   const [data, setData] = useState(paraCampo(editar?.quando ?? (pre?.quando || Date.now() + 864e5)))
   const [local, setLocal] = useState(editar?.local ?? pre?.local ?? '')
-  const [link, setLink] = useState(editar?.link ?? pre?.link ?? '')
+  // link de fora (Meet, Zoom) só aparece se a reunião já veio com um; senão a sala é a do Nosso Time e o link nasce sozinho
+  const deFora = ehLinkDaSala(editar?.link) ? '' : editar?.link ?? pre?.link ?? ''
+  const [link, setLink] = useState(deFora)
+  const [modo, setModo] = useState(modoDe({ modo: editar?.modo, link: editar?.link ?? pre?.link, local: editar?.local ?? pre?.local }))
   // participantes que a IA achou: só entram os desta secretaria (a reunião fica nela)
   const podem = membros.filter((m) => m.ativo && m.id !== eu.id)
   const [conv, setConv] = useState<string[]>(() => (pre?.participantes ?? []).filter((id) => podem.some((m) => m.id === id)))
-  const deFora = (pre?.participantes ?? []).filter((id) => !podem.some((m) => m.id === id)).length
+  const outraSec = (pre?.participantes ?? []).filter((id) => !podem.some((m) => m.id === id)).length
   const { ocupado, executar, Mensagens } = useAcao()
   return (
     <>
       <Titulo sobre={eu.tipo === 'secretario' ? 'CARTÃO VERMELHO · só Ciente' : 'CARTÃO AMARELO · Aceitar / Recusar'} titulo={editar ? 'Editar reunião' : 'Nova reunião'} />
-      {pre && <p className="dica">O Nosso Time preencheu a reunião pelo que você falou. Confira e toque em Salvar.{deFora > 0 && ` ${deFora === 1 ? '1 pessoa citada é' : `${deFora} pessoas citadas são`} de outra secretaria e não entra${deFora === 1 ? '' : 'm'} nesta reunião; convide pelo chat ou peça para a secretaria dela marcar.`}</p>}
+      {pre && <p className="dica">O Nosso Time preencheu a reunião pelo que você falou. Confira e toque em Salvar.{outraSec > 0 && ` ${outraSec === 1 ? '1 pessoa citada é' : `${outraSec} pessoas citadas são`} de outra secretaria e não entra${outraSec === 1 ? '' : 'm'} nesta reunião; convide pelo chat ou peça para a secretaria dela marcar.`}</p>}
       <Mensagens />
       <form className="form" onSubmit={(e) => {
         e.preventDefault()
         void executar(async () => {
           if (!assunto.trim()) throw new Error('Escreva o assunto.')
           const q = doCampo(data)
-          const dados = { assunto: assunto.trim(), pauta: pauta.trim() || undefined, quando: q, local: local.trim() || undefined, link: link.trim() || undefined }
-          if (editar) await mudarReuniao(editar.id, dados)
+          const dados = { assunto: assunto.trim(), pauta: pauta.trim() || undefined, quando: q, modo, local: modo === 'online' ? undefined : local.trim() || undefined, link: link.trim() || undefined }
+          // null apaga o que saiu: quem trocou para presencial não pode ficar com o link antigo
+          if (editar) await mudarReuniao(editar.id, { ...dados, pauta: dados.pauta ?? null, local: dados.local ?? null, link: linkDaReuniao(modo, dados.link, linkDaSala(INST, ORG, editar.id)) ?? null })
           else { if (!conv.length) throw new Error('Escolha quem participa.'); await criarReuniao(eu, dados, membros.filter((m) => conv.includes(m.id))) }
           fim()
         })
@@ -88,8 +95,9 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre }: { eu: Membro; me
         <label className="campo">Assunto<input value={assunto} onChange={(e) => setAssunto(e.target.value)} required /></label>
         <label className="campo">Pauta<textarea value={pauta} onChange={(e) => setPauta(e.target.value)} rows={3} /></label>
         <label className="campo">Quando<input type="datetime-local" value={data} onChange={(e) => setData(e.target.value)} required /></label>
-        <label className="campo">Local<input value={local} onChange={(e) => setLocal(e.target.value)} /></label>
-        <label className="campo">Link online (opcional)<input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet…" /></label>
+        <div className="campo">Como vai ser<OndeReuniao valor={modo} mudar={setModo} trava={ocupado} /></div>
+        {modo !== 'online' && <label className="campo">Local<input value={local} onChange={(e) => setLocal(e.target.value)} /></label>}
+        {deFora && temSala(modo) && <label className="campo">Link de fora (apague para usar a sala do Nosso Time)<input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet…" /></label>}
         {!editar && <div className="campo">Participantes<EscolherPessoas membros={podem} escolhidos={conv} mudar={setConv} online={online} /></div>}
         <div className="linha-botoes"><button className="primario" disabled={ocupado}>Salvar</button><button type="button" className="quieto" onClick={fim}>Cancelar</button></div>
       </form>
@@ -121,7 +129,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
       <h1>{r.assunto}</h1>
       <p className="assinatura">{r.criador_nome} · {quando(r.quando)}{r.local ? ' · ' + r.local : ''}</p></>}
       {/* sugestão 11 (14/12, desenho A): pôr na agenda do celular, ao lado do link da reunião online */}
-      {(r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" href={r.link} target="_blank" rel="noopener noreferrer">{!orbita && '🔗 '}Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>}
+      {(r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" {...abreLink(r.link)}><Icone n="video" t={18} /> Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>}
       {r.pauta && <p className="descricao">{r.pauta}</p>}
       <Mensagens />
       {fazAta && <FazerAta r={r} eu={eu} membros={membros} />}

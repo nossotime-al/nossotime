@@ -1,3 +1,4 @@
+import { VideoPorta } from './telas/VideoPorta'
 import { TimeEmCampoTela } from './telas/TimeEmCampo'
 import { CinemaVistoria } from './telas/CinemaVistoria'
 import { JanelaSenha } from './telas/PedirSenha'
@@ -262,7 +263,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
 
   useEffect(() => escutarItens(eu.id, veTudo, setItens), [eu.id, veTudo])
   useEffect(() => escutarMembros(setMembros), [])
-  useEffect(() => escutarReunioes(setReunioes), [])
+  const [reunioesChegaram, setReunioesChegaram] = useState(false)
+  useEffect(() => escutarReunioes((l) => { setReunioes(l); setReunioesChegaram(true) }), [])
   useEffect(() => escutarOnline(setOnline), [])
   // entrada do dono como outra pessoa (13/12): sem janelas que pedem o visto ou a ciência dela
   const espelho = Boolean(useEspelho().espelho)
@@ -383,6 +385,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'tela-chefe' && arg) tela = <TelaChefe key={arg} eu={eu} chefe={arg} ir={ir} />
   else if (rota === 'item') tela = <ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} />
   else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
+  else if (rota === 'video') tela = <VideoPorta key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} chegou={reunioesChegaram} ir={ir} />
   else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />
   else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} gabinete={doGabinete} secretarias={secs} />
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} />

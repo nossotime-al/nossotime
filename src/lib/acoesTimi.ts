@@ -1,3 +1,5 @@
+import { MODOS, modoDe } from './salaVideo'
+import type { ModoReuniao } from './modelo'
 import { apagarAberto, criarAberto, PRIORIDADES, resolverAberto, type Prioridade } from './abertos'
 import { ativarAlertas, prefs } from './alertas'
 import { TEMAS, usarTema } from './banco'
@@ -196,8 +198,8 @@ export function fichaDeCriar(j: ComandoMontado, c: ComQuemAge): Ficha {
   if (j.formato === 'reuniao') {
     const p = c.vida.membros.filter((m) => m.ativo && m.id !== c.eu.id), dentro = j.pessoas.filter((x) => p.some((m) => m.id === x)), fora = j.pessoas.length - dentro.length
     return { nome: 'Reunião', titulo: 'Nova reunião', botao: 'Marcar reunião', aviso: fora ? plural(fora, 'Uma pessoa é de outra secretaria e não entra nesta reunião.', '# pessoas são de outra secretaria e não entram nesta reunião.') : j.duvida || undefined,
-      campos: [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: j.titulo }, { k: 'pessoas', nome: 'Com', tipo: 'pessoas', valor: dentro.join(), pessoas: p }, { k: 'prazo', nome: 'Quando', tipo: 'data', valor: paraCampo(j.prazo || Date.now() + 864e5) }, { k: 'local', nome: 'Onde', tipo: 'texto', valor: j.local || j.link || '', opcional: true }, { ...texto('Pauta', j.descricao, true) }],
-      fazer: async (v) => { const q = p.filter((m) => ids(v.pessoas).includes(m.id)), link = /^https:\/\//.test(v.local.trim()) ? v.local.trim() : j.link || undefined; await criarReuniao(c.eu, { assunto: v.titulo.trim(), pauta: v.texto.trim() || undefined, quando: doCampo(v.prazo), local: v.local.trim() && v.local.trim() !== link ? v.local.trim() : undefined, link }, q); return { diz: `Reunião marcada para ${quando(doCampo(v.prazo))} com ${nomes(q)}.` } } }
+      campos: [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: j.titulo }, { k: 'pessoas', nome: 'Com', tipo: 'pessoas', valor: dentro.join(), pessoas: p }, { k: 'prazo', nome: 'Quando', tipo: 'data', valor: paraCampo(j.prazo || Date.now() + 864e5) }, { k: 'local', nome: 'Onde', tipo: 'texto', valor: j.local || j.link || '', opcional: true }, { k: 'modo', nome: 'Como vai ser', tipo: 'escolha', valor: modoDe({ link: j.link, local: j.local }), opcoes: MODOS.map((m) => [m.id, m.nome]) }, { ...texto('Pauta', j.descricao, true) }],
+      fazer: async (v) => { const q = p.filter((m) => ids(v.pessoas).includes(m.id)), link = /^https:\/\//.test(v.local.trim()) ? v.local.trim() : j.link || undefined; await criarReuniao(c.eu, { assunto: v.titulo.trim(), pauta: v.texto.trim() || undefined, quando: doCampo(v.prazo), modo: v.modo as ModoReuniao, local: v.local.trim() && v.local.trim() !== link ? v.local.trim() : undefined, link }, q); return { diz: `Reunião marcada para ${quando(doCampo(v.prazo))} com ${nomes(q)}.` } } }
   }
   if (j.formato === 'lembrete') return { nome: 'Lembrete', titulo: 'Novo lembrete', botao: 'Salvar lembrete',
     campos: [{ k: 'titulo', nome: 'Lembrar de', tipo: 'texto', valor: j.titulo }, { k: 'dia', nome: 'Dia', tipo: 'dia', valor: paraCampo(j.prazo || Date.now()).slice(0, 10) }, { k: 'nivel', nome: 'Prioridade', tipo: 'escolha', valor: j.prioridade || 'normal', opcoes: PRIORIDADES.map((x) => [x.p, x.nome]) }],

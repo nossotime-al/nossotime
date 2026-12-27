@@ -7,6 +7,8 @@
  * Cada projeto é um Monitoramento do app (etapas e prova de sempre). A mesma tela abre de novo numa meta que já existe, para
  * acrescentar projetos. Os textos não falam em "IA" (quem analisa é o Nosso Time) nem em cargo fixo: há vários clientes.
  */
+import { OndeReuniao } from './OndeReuniao'
+import type { ModoReuniao } from '../lib/modelo'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icone } from '../icones'
 import { criarItem, criarReuniao, montarPlano } from '../lib/dados'
@@ -249,6 +251,7 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
     try { await mudarMeta(id, { objetivo: p.objetivo, prazo: p.prazo, por: eu.id, em: Date.now(), estado: 'erro', para: p.id }); await montarPlano(p.objetivo, p.prazo, id) }
     catch (e) { setErro((e as Error).message || 'O Nosso Time não conseguiu sugerir agora. Tente de novo ou monte o seu projeto.'); void mudarMeta(id, { estado: 'arquivado' }).catch(() => undefined) } finally { setPedindo(false) }
   }
+  const [modo, setModo] = useState<ModoReuniao>('presencial')
   const concluir = async () => {
     if (!p) return
     setOcupado(true); setErro('')
@@ -265,7 +268,7 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
       }
       // as pessoas daqui que cuidam de algum projeto são convidadas; o aviso vai só na primeira reunião
       const conv = membros.filter((m) => m.id !== eu.id && ordem.some((x) => quem[x.id]?.includes(m.id) && (!pessoas.find((y) => y.id === m.id)?.org || pessoas.find((y) => y.id === m.id)?.org === ORG)))
-      for (const [k, d] of datas.entries()) await criarReuniao(eu, { assunto: `Reunião de monitoramento: ${p.objetivo}`.slice(0, 140), quando: doCampo(d.q) ?? 0, pauta: '', local: '', link: '', meta: p.id }, conv, k > 0)
+      for (const [k, d] of datas.entries()) await criarReuniao(eu, { assunto: `Reunião de monitoramento: ${p.objetivo}`.slice(0, 140), quando: doCampo(d.q) ?? 0, pauta: '', modo, local: '', link: '', meta: p.id }, conv, k > 0)
       abrir(p.id)
     } catch (e) { setErro((e as Error).message || 'Não deu para concluir agora. O que já foi criado está na meta.') } finally { setOcupado(false) }
   }
@@ -286,7 +289,7 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
             {passo === 1 ? <PassoProjetos p={p} l={l} setL={setL} pedir={() => void pedir()} pedindo={pedindo} erro={erro} />
               : passo === 2 ? <><p className="gs-mut">Escolha uma ou várias pessoas para cada projeto. Elas recebem no celular, acompanham, marcam as etapas e põem foto, relatório e resultado até o prazo. Só o chefe encerra, e só você apaga.</p>
                 <Paginas niveis={1} nome="Páginas de quem cuida"><div className="nmt-quem">{ordem.map((x) => <div key={x.id}><span><b>{x.titulo}</b><small>{x.grupo}, até {dataCurta(x.fim)}{x.setor ? `. Sugestão: ${x.setor}` : ''}</small></span><SeletorPessoas pessoas={pessoas} ids={quem[x.id] ?? []} rotulo={`Responsáveis por ${x.titulo}`} trava={ocupado} mudar={(v) => setQuem((q) => ({ ...q, [x.id]: v }))} /></div>)}</div></Paginas></>
-              : <PassoReunioes prazo={p.prazo} l={datas} setL={setDatas} />}
+              : <><PassoReunioes prazo={p.prazo} l={datas} setL={setDatas} />{datas.length > 0 && <OndeReuniao valor={modo} mudar={setModo} trava={ocupado} />}</>}
           </div>
           {erro && passo > 1 && <p className="erro" role="alert">{erro}</p>}
           <div className="nmt-pe">
