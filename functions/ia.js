@@ -57,7 +57,7 @@ const PARTES_IA = ['vistoria', 'analise', 'reuniao', 'auditoria']
 
 /*
  * Muse, da Meta (dono 26/12: "o Muse da Meta fica no lugar do Criar, ele vai ser o cérebro do app pra criar comandos e
- * outras atividades; a IA do Gemini continua no que já faz"). Só a parte 'comando_voz' (Criar) usa o Muse; o resto segue igual.
+ * outras atividades; a IA do Gemini continua no que já faz"). Só as partes 'comando_voz' (Criar) e 'timi' (o assessor no celular) usam o Muse; o resto segue igual.
  *  - Segredo MUSE_CHAVE (dev.meta.ai > API keys). Sem a chave, o Criar continua no Gemini, como antes.
  *  - Se o Muse falhar ou demorar, o Gemini monta no lugar, para o chefe nunca ficar parado.
  *  - O microfone do celular grava em formato que o Muse não aceita: o Gemini passa a fala para texto e o Muse monta.
@@ -67,7 +67,7 @@ const MUSE_MODELO = /contributor/i.test(process.env.MUSE_MODELO || '') ? 'muse-s
 const MUSE_ENTRADA = Number(process.env.MUSE_PRECO_ENTRADA || 1.25) // dólar por 1 milhão de tokens (Muse Spark 1.3, padrão)
 const MUSE_SAIDA = Number(process.env.MUSE_PRECO_SAIDA || 4.25)
 const MUSE_ESPERA_MS = 60000
-const PARTES_MUSE = ['comando_voz']
+const PARTES_MUSE = ['comando_voz', 'timi']
 
 /** Chama o Muse com o mesmo pedido (texto, fotos, PDF). Áudios já chegam transcritos. Devolve { texto, entrada, saida }. */
 async function muse(prompt, maxSaida, esquema) {

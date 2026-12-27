@@ -779,7 +779,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 {
   const app = semComentario(ler('src/App.tsx')), novo = semComentario(ler('src/telas/NovoItem.tsx'))
   const central = (app.match(/<a href="#novo" className=\{'central'[\s\S]*?<\/a>/) ?? [''])[0]
-  trava('Botão central diz "Criar" para todos (não volta para Comando/Tarefa)', /aria-label="Criar"/.test(central) && /<span>Criar<\/span>/.test(central)
+  // dono 26/12: no celular o botão é o Timi; no computador continua "Criar"
+  trava('Botão central: Timi no celular e "Criar" na tela grande, para todos (não volta para Comando/Tarefa)', /aria-label=\{noCelularAgora \? 'Timi, seu assessor' : 'Criar'\}/.test(central) && /<span>\{noCelularAgora \? 'Timi' : 'Criar'\}<\/span>/.test(central) && /noCelularAgora \? <RostoTimi \/>/.test(central)
     && !/nucleo \? 'Comando' : 'Tarefa'|Novo Comando|Nova Tarefa/.test(central))
   // dono 21/12 (item 9, "sim"): a obra deixou de ser um botão à parte; é a opção "É uma obra" dentro do Monitoramento
   trava('Opções do Criar com os nomes originais (Criar Monitoramento, Lembrete; obra é opção dentro do Monitoramento)',
@@ -2148,7 +2149,7 @@ await import('../src/chamada/trava.mjs')
   const andar = (d) => readdirSync(join(raiz, d)).flatMap((f) => { const p = d + '/' + f; return statSync(join(raiz, p)).isDirectory() ? andar(p) : f.endsWith('.tsx') ? [p] : [] })
   const janelas = [...new Set(andar('src').flatMap((f) => [...ler(f).matchAll(/<(?:div|section|form|aside|article)[^>]*(?:role="dialog"[^>]*className="([^" ]+)|className="([^" ]+)[^"]*"[^>]*role="dialog")/g)].map((m) => m[1] || m[2])))]
   // pu: apresentação da marca, com fundo próprio (conferido abaixo). pv: a visita escurece o app de propósito, e a fala dela é branca
-  const veus = /veu|fundo|overlay|^pf-show$|^dp-|^gs-janela$|^p[uv]$/, uso = ler('src/telas/primeiro-uso.css')
+  const veus = /veu|fundo|overlay|^pf-show$|^dp-|^gs-janela$|^p[uv]$|^en$/, uso = ler('src/telas/primeiro-uso.css')
   const fora = janelas.filter((c) => !veus.test(c) && !regra.includes('.' + c))
   trava('Janelas por cima da tela com fundo sólido nos três modelos' + (fora.length ? ' — sem fundo sólido: ' + fora.join(', ') : ''),
     ['aurora', 'cockpit', 'marca'].every(solida) && regra.length > 0 && fora.length === 0 && /background:#030a1f url\(/.test(uso) && /\.pv-fala \{ background:#fff;/.test(uso) && /--janela:var\(--tb-cartao\)/.test(ler('src/telas/banco/banco.css')))
@@ -2998,7 +2999,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const et = ler('src/telas/Etapas.tsx')
   trava('Editar: texto da etapa e nome do cartão mudam em Ajustar etapas', /ajuste && !e\.feito \? <Mudavel/.test(et) && /ajuste \? <Mudavel valor=\{cv\.titulo\}/.test(et))
   const cv = ler('src/telas/ComandoVoz.tsx')
-  trava('Por voz: o comando só sai quando a pessoa toca em Enviar (dono 24/12)', (cv.match(/\bmandar\b/g) ?? []).length === 2 && /className="cv-btn cv-enviar" disabled=\{ocupado\} onClick=\{mandar\}/.test(cv) && !/Enviando sozinho|setAuto/.test(cv))
+  trava('Por voz: o comando só sai quando a pessoa toca em Enviar (dono 24/12)', (semComentario(cv).match(/\bmandar\b(?!=)/g) ?? []).length === 3 && /enviar: treino \? fimTreino : mandar,/.test(cv) && /className="cv-btn cv-enviar" disabled=\{ocupado\} onClick=\{mandar\}/.test(cv) && !/Enviando sozinho|setAuto/.test(cv))
   trava('Editar: o servidor atende, confere quem pode e guarda o original', /if \(tipo === 'editar'[^\n]*\) \{\s*if \(!\(await podeDados\(/.test(ia) && /pedidos: \['pergunta', 'editar'\]/.test(ia) && /original: atual\.original \|\| pegar/.test(ler('functions/editar.js')) && /testar-editar\.js/.test(ler('.github/workflows/central-robos.yml')))
 }
 
@@ -3111,7 +3112,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   const todas = ['src/App.tsx', 'src/telas/Notificacoes.tsx', 'src/telas/Atualizar.tsx', 'src/telas/inicio/Barra.tsx', 'src/telas/inicio/TopoCheio.tsx', 'src/telas/inicio/Inicio.tsx', 'src/telas/inicio/InicioEmCena.tsx'].map(ler)
   const marcado = (a) => todas.some((t) => t.includes(`data-visita="${a}"`))
   trava('Primeiro uso: explica comando, monitoramento, obra, reunião e lembrete, e depois cada botão', ['Comando', 'Monitoramento', 'Obra', 'Reunião', 'Lembrete', 'Tarefa'].every((n) => pu.includes(`nome: '${n}'`))
-    && /AJUDA\.demandas/.test(pu) && /AJUDA\.novo/.test(pu) && /'Agora, os botões'/.test(tela) && /<PrimeiroUso eu=\{eu\} ir=\{ir\} \/>/.test(app))
+    && /AJUDA\.demandas/.test(pu) && /AJUDA\.timi/.test(pu) && /'Agora, os botões'/.test(tela) && /<PrimeiroUso eu=\{eu\} ir=\{ir\} sozinho=\{!eu\.dono\} \/>/.test(app))
   trava('Primeiro uso: os botões da visita continuam marcados em todas as barras', ['criar', 'menu', 'sino', 'layout', 'atualizar'].every(marcado) && /className="ini-seq"/.test(ler('src/telas/inicio/Barra.tsx')) && /, \.ini-seq'/.test(pu) && /caixa: 'demandas'/.test(app)
     && todas.slice(3).every((t) => !/#novo/.test(t) || /data-visita="criar"/.test(t)))
   trava('Primeiro uso: dá para pular, sair com Esc e rever no menu, e fica guardado na conta', />Pular</.test(tela) && /Já conheço, entrar direto/.test(tela) && /'Escape'/.test(tela) && /reverPrimeiroUso\(\)/.test(app) && /Conhecer o app/.test(app) && /'conheceu_app'/.test(pu))
@@ -3121,12 +3122,12 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
 // deitado é a mesma tela de em pé, e a tela grande não muda sem perguntar a ele.
 {
   const limpo = (f) => ler(f).replace(/\/\*[\s\S]*?\*\//g, '')
-  const css = ['completa.css', 'resto.css', 'sala-do-timi.css'].map((f) => limpo('src/telas/fone/' + f)), tudo = css.join('\n'), comp = semComentario(ler('src/telas/fone/Completa.tsx'))
+  const css = ['completa.css', 'resto.css', 'sala-do-timi.css', 'timi.css', 'ensino.css'].map((f) => limpo('src/telas/fone/' + f)), tudo = css.join('\n'), comp = semComentario(ler('src/telas/fone/Completa.tsx'))
   const app = semComentario(ler('src/App.tsx')), aj = semComentario(ler('src/telas/Ajustes.tsx')), ef = semComentario(ler('src/lib/estiloFone.ts'))
   // cada regra solta destes arquivos só existe dentro do celular
   const topo = css.flatMap((t) => { let n = 0; const l = []; for (const p of t.split(/(?<=[{}])/)) { if (p.includes('{')) { const sel = p.replace('{', '').trim(); if (n === 0 || (n === 1 && l.at(-1)?.startsWith('@media'))) l.push(sel); n++ } else if (p.includes('}')) n-- } return l })
-  trava('Celular completo: nada do celular chega na tela grande', topo.length >= 3 && topo.every((x) => x.startsWith('@') || x.split(/,(?![^(]*\))/).every((y) => /^html:root\[data-fone=orbita\]|^(html\[data-tema-banco=claro\] )?\.marca-nt\b/.test(y.trim())))
-    && /noCelularAgora && !espelho && !eu\.dono && !eu\.visita && <PrimeiroUso/.test(app))
+  trava('Celular completo: nada do celular chega na tela grande', topo.length >= 3 && topo.every((x) => x.startsWith('@') || x === 'to' || x.split(/,(?![^(]*\))/).every((y) => /^html:root\[data-fone=orbita\]|^(html\[data-tema-banco=claro\] )?\.marca-nt\b/.test(y.trim())))
+    && /noCelularAgora && !espelho && !eu\.visita && <><PrimeiroUso/.test(app))
   trava('Celular completo: deitado continua celular, com a mesma tela de em pé', /if \(telaDeCelular\(\)\) return 'celular'/.test(ler('src/lib/bloqueio.ts')) && /pointer: coarse/.test(ler('src/lib/layoutInicio.ts')))
   const janelas = [['Ciencia', 'ci-jan'], ['Cobranca', 'cb-jan'], ['AvisosFixados', 'fx-jan'], ['PerguntaProjeto', 'pp-folha']]
   trava('Celular completo: janela de aviso com fundo cheio, a marca e o Timi, nunca transparente', janelas.every(([f, c]) => ler(`src/telas/${f}.tsx`).includes(`className="${c}">{orbita && <AltoDaJanela />}`))
@@ -3134,6 +3135,22 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   trava('Celular completo: a marca Nosso Time no alto também das telas sem a barra de cima', ['MinhasCobrancas', 'Sala', 'Complementos', 'DadosTela', 'PenteFino'].every((f) => ler(`src/telas/${f}.tsx`).includes('<MarcaNoAlto />')) && /marca-fone/.test(app))
   trava('Celular completo: Configurações em volta do Timi, com todas as opções e o "?" de cada uma', /GRUPOS\.flatMap/.test(aj) && /<ConfigEmOrbita/.test(aj) && /<Ajuda texto=\{o\.ajuda\} \/>/.test(comp) && /Sair do Nosso Time/.test(comp))
   trava('Celular completo: Órbita completa primeiro, Sala do Timi como opção guardada na conta', /=== 'sala' \? 'sala' : 'orbita'/.test(ef) && /'contatos', uid, 'estilo_fone'/.test(ef) && /ESTILOS_FONE\.map/.test(aj) && /estiloFoneDaConta\(uidFone\)/.test(app) && /data-sala=timi/.test(css[2]))
+}
+
+// Dono 26/12 22h48 a 22h57: o Timi ensina durante um tempo ("1 e 2 juntos"), responde e monta, e a tela do celular fica sem poluição.
+{
+  const en = ler('src/lib/ensino.ts'), tela = semComentario(ler('src/telas/fone/Ensino.tsx')), cv = semComentario(ler('src/telas/ComandoVoz.tsx')), ft = semComentario(ler('src/telas/fone/Telas.tsx'))
+  const m = tentar(() => new Function(stripTypeScriptTypes(en.replace(/^import[^\n]*\n/gm, '').replace(/^export /gm, '')).replace(/^/, 'const AJUDA = new Proxy({}, { get: () => "texto" }), ehNucleo = (t) => t !== "setor", fechado = () => false;') + '\nreturn { licoesDe, licaoDeHoje, LICOES, BOTOES }')())
+  const D = 864e5, agora = Date.UTC(2026, 11, 27, 15), e = (licoes, botoes = {}) => ({ ligado: true, licoes, botoes })
+  trava('Timi ensina: uma lição por dia, por uns 20 dias, e pula o que a pessoa já usou', Boolean(m) && m.licoesDe('prefeito').length >= 18 && m.licoesDe('setor').length >= 18
+    && m.licaoDeHoje('prefeito', e({}), agora)?.n === 1 && m.licaoDeHoje('prefeito', e({ abrir: agora - 36e5 }), agora) === null && m.licaoDeHoje('prefeito', e({ abrir: agora - D }), agora)?.licao.id === 'timi'
+    && m.licaoDeHoje('prefeito', e({ abrir: 1, timi: 1, girar: 1 }, { cobrar: 1 }), agora)?.licao.id === 'prazo' && m.licaoDeHoje('prefeito', { ...e({}), ligado: false }, agora) === null)
+  trava('Timi ensina: explica cada botão na primeira vez e depois o botão faz o que sempre fez', Boolean(m) && ['Cobrar Marcos', 'Dar prazo', 'Dar ciência', 'Fechar como resolvido', 'Passar ou pedir apoio', 'Encerrar sem resolver', '+ Nova reunião'].every((n) => m.BOTOES.some(([, re]) => re.test(n)))
+    && /b\.click\(\)/.test(tela) && /navigator\.webdriver/.test(tela) && /'contatos', id, 'ensino'/.test(en) && /<LicaoDoDia eu=\{eu\} \/>/.test(ler('src/telas/Celular.tsx')))
+  trava('Timi: nada sai sem a pessoa tocar em Enviar, treino não manda nada, Servidor(a) cria pelo formulário', /enviar: treino \? fimTreino : mandar/.test(cv) && !/fimTreino = [^\n]*(mandar|enviar)\(/.test(cv) && /comTimi = orbita && !comIa/.test(ler('src/telas/NovoItem.tsx'))
+    && /if \(timi && \(!cria \|\| j\.formato === 'resposta'\)\) return/.test(ler('functions/comandoVoz.js')) && /Perguntar ao Timi/.test(ler('src/telas/Ajuda.tsx')))
+  trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && /<Mais nome=\{`Ver a lista/.test(ler('src/telas/Caixa.tsx')) && /<Mais>/.test(ler('src/telas/Reunioes.tsx')) && /'Mais opções'/.test(ler('src/telas/ItemTela.tsx'))
+    && /if \(!orbita\) return <>\{children\}<\/>/.test(ler('src/telas/fone/Orbita.tsx')))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

@@ -44,7 +44,7 @@ export function DemandasEmOrbita({ lista, atual, mudar, ir, podeCobrar }: { list
         {cobrar && <button type="button" className="orb-bt cheio" onClick={() => { pedirCobranca(i.id); abrir() }}>Cobrar {primeiroNome(i.responsavel_nome)}</button>}
         <button type="button" className={'orb-bt' + (cobrar ? '' : ' cheio')} onClick={abrir}>Abrir</button>
       </div>
-      {volta.length > 1 && <p className="orb-conta">{k + 1} de {volta.length}{lista.length > MAX ? ` (${lista.length} na lista)` : ''}. Deslize para girar</p>}
+      {volta.length > 1 && <p className="orb-conta">{k + 1} de {lista.length}</p>}
     </section>
   )
 }

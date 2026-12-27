@@ -5,6 +5,7 @@ import { AvisoVisualizei } from './AvisoVisualizei'
 import { useLigarMeuPainel } from './lib/meuPainel'
 import { useEstilo, useEstiloDaConta } from './lib/estilo'
 import { estiloFoneDaConta } from './lib/estiloFone'
+import { RostoTimi } from './telas/fone/Timi'
 import { Abertura, Cenario } from './telas/inicio/Abertura'
 import { EscolherEstilo } from './telas/inicio/Inicio'
 import { TopoCheio } from './telas/inicio/TopoCheio'
@@ -57,6 +58,7 @@ import { Adm } from './telas/Adm'
 import { Ajustes } from './telas/Ajustes'
 import { Suporte } from './telas/Suporte'
 import { Marca } from './telas/fone/Completa'
+import { EnsinoDoTimi } from './telas/fone/Ensino'
 import { PrimeiroUso } from './telas/PrimeiroUso'
 import { reverPrimeiroUso } from './lib/primeiroUso'
 import { CamadaChamada } from './chamada/Chamada'
@@ -370,7 +372,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'arquivo-telas') tela = <ArquivoTelas eu={eu} />
   else if (rota === 'ranking') tela = <RankingMes eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
   else if (rota === 'historico') tela = <HistoricoTrimestre eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
-  else if (rota === 'novo') tela = <NovoItem eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
+  else if (rota === 'novo') tela = <NovoItem itens={itens} eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
   else if (rota === 'item' && largo && lateral === 'B') tela = <div className="dividido"><Caixa itens={itens} filtro="abertos" ir={ir} veTudo={veTudo} notificacoes={notificacoes} /><div className="dividido-det"><ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} /></div></div>
   // B2-13: comando que o topo mandou direto para outra secretaria (#fora/{org}/{id})
   else if (rota === 'fora' && arg) tela = <ItemFora key={hash} eu={eu} org={arg} id={hash.slice(1).split('/')[2] ?? ''} nomeOrg={secs.find((s) => s.org === arg)?.nome ?? 'Secretaria'} ir={ir} />
@@ -438,7 +440,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {!espelho && <JanelaPergunta eu={eu} itens={itens} ir={ir} />}
       <CinemaVistoria />
       {/* dono 26/12: no primeiro uso o Timi explica cada coisa e cada botão; dá para rever em Menu > Conhecer o app. Só no celular: a tela grande não muda sem perguntar (22h45) */}
-      {noCelularAgora && !espelho && !eu.dono && !eu.visita && <PrimeiroUso eu={eu} ir={ir} />}
+      {noCelularAgora && !espelho && !eu.visita && <><PrimeiroUso eu={eu} ir={ir} sozinho={!eu.dono} /><EnsinoDoTimi eu={eu} itens={itens} ir={ir} /></>}
       {bloqueioAberto && <BloqueioTela fechar={() => setBloqueioAberto(false)} />}
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <CamadaChamada />
@@ -480,7 +482,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               </>}
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
-              {noCelular && !espelho && !eu.dono && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app</button>}
+              {noCelular && !espelho && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app</button>}
               <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}><Icone n="suporte" t={20} />Suporte</button>
               {!eu.dono && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte</button>}
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
@@ -518,7 +520,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         {/* pacotão item 3 (dono 21/12): o gabinete do Governador/Prefeito tem Demandas e Secretarias, um não tira o outro */}
         {aba('caixa', 'demandas', 'Demandas', cartoesNovos)}
         {ehGabinetePrefeito(eu.tipo) && !noCelularAgora && modoPrefeitura && aba('prefeitura', 'secretarias', 'Secretarias')}
-        <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} data-visita="criar" aria-label="Criar">{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i><Icone n="mais" t={26} /></i><span>Criar</span></a>
+        <a href="#novo" className={'central' + (noCelularAgora ? ' com-timi' : '') + (novosParaMim ? ' pisca-central' : '')} data-visita="criar" aria-label={noCelularAgora ? 'Timi, seu assessor' : 'Criar'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>{noCelularAgora ? <RostoTimi /> : <Icone n="mais" t={26} />}</i><span>{noCelularAgora ? 'Timi' : 'Criar'}</span></a>
         {aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
         {aba('chat', 'chat', 'Chat', chatsNovos)}
         <div id="lateral-slot" className="lateral-slot so-lateral" data-lateral-slot />

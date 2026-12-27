@@ -83,6 +83,12 @@ export function tempoDoItem(i: Item, agora = Date.now()): { grande: string; sub:
 }
 /** Texto grande do centro: diminui quando é comprido, para caber inteiro no círculo. */
 export const Grande = ({ t, cor }: { t: string; cor?: CorOrbita }) => <strong className={'orb-grande' + (cor ? ' orb-t-' + cor : '')} data-tam={t.length > 10 ? 'p' : t.length > 7 ? 'm' : undefined}>{t}</strong>
+/** Dono 26/12 22h54: "eu não gosto de poluição, simplificar o máximo". No celular o que não é o principal da tela fica atrás de um botão só. No computador nada muda. */
+export function Mais({ nome = 'Mais', aberto: jaAberto = false, children }: { nome?: string; /** chegou aqui já procurando algo (um filtro, por exemplo) */ aberto?: boolean; children: ReactNode }) {
+  const orbita = useOrbita(), [tocou, setAberto] = useState<boolean>(), aberto = tocou ?? jaAberto
+  if (!orbita) return <>{children}</>
+  return <div className="fo-mais-cx"><button type="button" className="fo-mais" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>{aberto ? 'Menos' : nome}</button><div className="fo-resto" hidden={!aberto}>{children}</div></div>
+}
 export const primeiroNome = (n?: string) => (n || '').trim().split(/\s+/)[0] || ''
 /** Do Painel, "Cobrar" abre o comando já na cobrança escrita. */
 const CHAVE_COBRAR = 'nt-abrir-cobranca'

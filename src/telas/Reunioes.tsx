@@ -3,8 +3,8 @@ import { pedirSenha } from './PedirSenha'
 import { BotaoCentral, nomeQuem, VigiarNoCartao } from './NaCentral'
 import { lerReuniao, temCentral } from '../lib/central'
 import { useState } from 'react'
-import { ReuniaoEmOrbita } from './fone/Telas'
-import { useOrbita, Sinal } from './fone/Orbita'
+import { ReuniaoEmOrbita, ReunioesEmLista } from './fone/Telas'
+import { Mais, useOrbita, Sinal } from './fone/Orbita'
 import { criarReuniao, excluirReuniao, mudarReuniao, responderReuniao } from '../lib/dados'
 import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '../lib/modelo'
 import { EscolherPessoas, Titulo, useAcao } from '../ui'
@@ -32,12 +32,17 @@ export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; re
   const abertas = reunioes.filter((r) => r.status !== 'encerrada').sort((a, b) => a.quando - b.quando)
   const encerradas = reunioes.filter((r) => r.status === 'encerrada').sort((a, b) => b.quando - a.quando)
   if (nova) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setNova(false)} pre={pre} />
+  const status = (r: Reuniao) => [r.criador_nome, r.participantes?.[eu.id] && STATUS[r.participantes[eu.id].status]].filter(Boolean).join(' · ')
+  const relatorio = <BotaoRelatorio gerar={(d) => relatorioReunioes(reunioes, d)} />
   return (
     <>
-      <Titulo sobre="AGENDA" titulo="Reuniões"><span className="linha-botoes"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião</button><BotaoRelatorio gerar={(d) => relatorioReunioes(reunioes, d)} /></span></Titulo>
-      {orbita && <ReuniaoEmOrbita lista={abertas} ir={ir} status={(r) => [r.criador_nome, r.participantes?.[eu.id] && STATUS[r.participantes[eu.id].status]].filter(Boolean).join(' · ')} />}
+      <Titulo sobre="AGENDA" titulo="Reuniões"><span className="linha-botoes"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião</button>{!orbita && relatorio}</span></Titulo>
+      {orbita && <ReuniaoEmOrbita lista={abertas} ir={ir} status={status} />}
+      {orbita && !abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
+      <Mais>
+      {orbita && abertas.length > 1 && <ReunioesEmLista lista={abertas} ir={ir} status={status} />}
       <AgendaOficial eu={eu} />
-      {!abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
+      {!orbita && !abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
       {!orbita && abertas.map((r) => (
         <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}>
           <span className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Secretário(a)' : 'Inter-setor'}</span>{r.status === 'ativa' && <span className="tag v">Ativa agora</span>}<VigiarNoCartao eu={eu} r={r} /></span>
@@ -47,6 +52,8 @@ export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; re
       {encerradas.length > 0 && <details className="bloco"><summary>Encerradas ({encerradas.length})</summary>
         {encerradas.map((r) => <button key={r.id} className="item" onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · ata registrada</small></button>)}
       </details>}
+      {orbita && relatorio}
+      </Mais>
     </>
   )
 }

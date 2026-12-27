@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AJUDA } from '../lib/ajuda'
+import { perguntarAoTimi } from '../lib/timi'
+import { useOrbita } from './fone/Orbita'
 import './ajuda.css'
 
 /** "?" com balão ao lado (Modelo A, dono 07/12). Toque abre; toque fora, Esc ou o X fecha. */
 export function Ajuda({ chave, texto, className = '' }: { chave?: string; texto?: string; className?: string }) {
   const t = texto ?? (chave ? AJUDA[chave] : '')
+  const orbita = useOrbita()
   const [aberto, setAberto] = useState(false)
   const btn = useRef<HTMLSpanElement>(null)
   const bal = useRef<HTMLDivElement>(null)
@@ -40,7 +43,7 @@ export function Ajuda({ chave, texto, className = '' }: { chave?: string; texto?
       <div ref={bal} className={'aj-balao' + (pos?.baixo ? ' baixo' : pos?.esq ? ' esq' : '')} role="tooltip" style={pos ? { left: pos.left, top: pos.top, ['--seta' as string]: pos.seta + 'px' } : { visibility: 'hidden', left: 0, top: 0 }}
         onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         <p>{t}</p>
-        <button type="button" className="aj-ok" onClick={() => setAberto(false)}>Entendi</button>
+        {orbita && <button type="button" className="aj-timi" onClick={() => { setAberto(false); perguntarAoTimi(`Me explique melhor: ${t}`) }}>Perguntar ao Timi</button>}<button type="button" className="aj-ok" onClick={() => setAberto(false)}>Entendi</button>
       </div>, document.body)}
   </>
 }

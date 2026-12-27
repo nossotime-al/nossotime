@@ -1,25 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { acharAlvo, aoPedirPrimeiroUso, conceitosDe, jaConheceu, marcarConheceu, paradasDaqui, type Parada } from '../lib/primeiroUso'
-import type { Membro } from '../lib/modelo'
+import { ehNucleo, type Membro } from '../lib/modelo'
+import { treinarComTimi } from '../lib/timi'
 import marcaClara from '../assets/nosso-time-escuro.svg'
 import marca from '../assets/nosso-time.svg'
 import timi from '../assets/timi/timi.webp'
 import './primeiro-uso.css'
 
 /** Primeiro uso: o Timi apresenta cada coisa e depois faz a visita pelos botões (dono 26/12: "1 e 2 juntos"). Dá para pular e rever no menu. */
-export function PrimeiroUso({ eu, ir }: { eu: Membro; ir: (h: string) => void }) {
+export function PrimeiroUso({ eu, ir, sozinho }: { /** abre sem pedir no primeiro uso; o dono abre pelo menu */ sozinho: boolean; eu: Membro; ir: (h: string) => void }) {
   const [passo, setPasso] = useState<number | 'visita' | null>(null)
   useEffect(() => {
     let vivo = true
     // o robô de testes entra todo dia do zero: para ele a apresentação só abre pelo menu
-    if (!navigator.webdriver) void jaConheceu(eu.id).then((ja) => { if (vivo && !ja) setPasso(0) })
+    if (sozinho && !navigator.webdriver) void jaConheceu(eu.id).then((ja) => { if (vivo && !ja) setPasso(0) })
     const fim = aoPedirPrimeiroUso(() => setPasso(0))
     return () => { vivo = false; fim() }
   }, [eu.id])
   const sair = () => { marcarConheceu(eu.id); setPasso(null) }
+  const treinar = ehNucleo(eu.tipo) ? () => { sair(); treinarComTimi() } : undefined
   if (passo === null) return null
-  return createPortal(passo === 'visita' ? <Visita sair={sair} /> : <Apresentacao eu={eu} passo={passo} mudar={setPasso} sair={sair} visita={() => { ir('#painel'); setPasso('visita') }} />, document.body)
+  return createPortal(passo === 'visita' ? <Visita sair={sair} treinar={treinar} /> : <Apresentacao eu={eu} passo={passo} mudar={setPasso} sair={sair} visita={() => { ir('#painel'); setPasso('visita') }} />, document.body)
 }
 
 /** A janela prende o foco nela e o Esc sai. */
@@ -65,7 +67,7 @@ function Apresentacao({ eu, passo, mudar, sair, visita }: { eu: Membro; passo: n
 }
 
 type Lugar = { x: number; y: number; w: number; h: number }
-function Visita({ sair }: { sair: () => void }) {
+function Visita({ sair, treinar }: { sair: () => void; /** o primeiro pedido, de treino, com o Timi */ treinar?: () => void }) {
   const [lista, setLista] = useState<Parada[] | null>(null)
   const [n, setN] = useState(0), [onde, setOnde] = useState<Lugar | null>(null)
   const el = useJanela(sair, n + (lista ? 100 : 0))
@@ -106,8 +108,8 @@ function Visita({ sair }: { sair: () => void }) {
           <p>{p.texto}</p>
           <div className="pv-pe">
             <small>{n + 1} de {lista!.length}</small>
-            <span>{n > 0 && <button type="button" onClick={() => setN(n - 1)}>Voltar</button>}{!ultimo && <button type="button" onClick={sair}>Pular</button>}</span>
-            <button type="button" className="pu-ir" onClick={() => (ultimo ? sair() : setN(n + 1))}>{ultimo ? 'Começar a usar' : 'Próximo'}</button>
+            <span>{n > 0 && <button type="button" onClick={() => setN(n - 1)}>Voltar</button>}{!ultimo ? <button type="button" onClick={sair}>Pular</button> : treinar && <button type="button" onClick={sair}>Entrar</button>}</span>
+            <button type="button" className="pu-ir" onClick={() => (ultimo ? (treinar ?? sair)() : setN(n + 1))}>{ultimo ? (treinar ? 'Treinar com o Timi' : 'Começar a usar') : 'Próximo'}</button>
           </div>
         </div>
       </div>

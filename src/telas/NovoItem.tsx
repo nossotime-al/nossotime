@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { registrarCobranca, type DadoCobrado } from '../lib/cobrancasDado'
 import { criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
-import { assinatura, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
+import { assinatura, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Item, type Membro, type Nivel } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { NovoAberto } from './Abertos'
@@ -24,7 +24,7 @@ import { apagarModelo, guardarModelo, modeloDe, prazoDoModelo, useModelos, usouM
 const NOVA_META = 'nova'
 const lerValor = (t: string) => { const v = Number(t.replace(/\s|R\$/g, '').replace(/\./g, '').replace(',', '.')); return t.trim() && Number.isFinite(v) ? v : undefined }
 
-export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
+export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = [] }: { /** os cartões que a pessoa vê: o Timi consulta estes */ itens?: Item[]; eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
   const nucleo = ehNucleo(eu.tipo)
   const tipo: 'comando' | 'chamado' = nucleo ? 'comando' : 'chamado'
   const nomeTipo = nucleo ? 'Comando' : 'Tarefa'
@@ -47,6 +47,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   // Dono 21/12: criar com IA (Por voz) é só dos gabinetes e chefes; Servidor(a) vai direto ao formulário manual
   const comIa = nucleo, orbita = useOrbita()
   const [modo, setModo] = useState<'escolha' | 'voz' | 'manual'>(() => (comIa && dispositivoAgora() === 'celular' && location.hash === '#novo' && !pre.titulo && !pre.destino ? 'escolha' : 'manual'))
+  // dono 26/12: no celular o Timi fica no lugar do Criar para todos. Servidor(a) pergunta a ele; para criar, ele abre o formulário
+  const [semTimi, setSemTimi] = useState(() => !(dispositivoAgora() === 'celular' && location.hash === '#novo' && !pre.titulo && !pre.destino)), comTimi = orbita && !comIa
   const [titulo, setTitulo] = useState(pre.titulo ?? '')
   const ferias = useFeriasOrgao()
   const [descricao, setDescricao] = useState(pre.descricao ?? '')
@@ -137,9 +139,9 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
 
   // celular em Órbita: o microfone já é a primeira tela; "Escrever" abre o formulário de sempre
   if (modo === 'escolha' && !orbita) return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
-  if (modo !== 'manual' && comIa) return <ComandoVoz escrever={orbita ? () => setModo('manual') : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={criarEnviar}
+  if ((modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita ? { eu, itens, ir, cria: comIa } : undefined} escrever={orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={criarEnviar}
     reuniao={(r) => { sessionStorage.setItem('pre_reuniao', JSON.stringify(r)); ir('#reunioes') }}
-    lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual') }} />
+    lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual'); setSemTimi(true) }} />
 
   const tipos = (
     <div className="opcoes">

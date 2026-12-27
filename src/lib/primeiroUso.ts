@@ -25,7 +25,7 @@ export const PARADAS: Parada[] = [
   { alvo: 'paginas', nome: 'Páginas', texto: AJUDA.painel },
   { alvo: 'demandas', nome: 'Demandas', texto: AJUDA.demandas },
   { alvo: 'secretarias', nome: 'Secretarias', texto: AJUDA.secretarias },
-  { alvo: 'criar', nome: 'Criar', texto: AJUDA.novo },
+  { alvo: 'criar', nome: 'Timi', texto: AJUDA.timi },
   { alvo: 'reunioes', nome: 'Reuniões', texto: AJUDA.reunioes },
   { alvo: 'chat', nome: 'Chat', texto: AJUDA.chat },
   { alvo: 'layout', nome: 'Layout', texto: 'Muda o jeito da tela. As informações e os botões continuam os mesmos.' },

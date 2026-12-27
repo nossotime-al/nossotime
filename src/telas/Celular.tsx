@@ -13,6 +13,7 @@ import { Ajuda } from './Ajuda'
 import { useAparencia } from '../lib/aparencia'
 import { PainelOrbita, type AcaoOrbita } from './fone/Telas'
 import { useOrbita } from './fone/Orbita'
+import { LicaoDoDia } from './fone/Ensino'
 import './celular.css'
 
 /*
@@ -182,7 +183,7 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
     const listados = new Set(acoes.flatMap((a) => [a.item?.id ?? '', a.k.slice(2)]))
     const paraOrbita = (a: Acao): AcaoOrbita => ({ ...a, tipo: tipoDaAcao(a).nome, reuniao: a.k[0] === 'r' ? convites.find((r) => 'r' + r.id === a.k) : undefined })
     return <PainelOrbita data={linhaCima} nome={`${saud}, ${nomeChefe}`} acoes={acoes.map(paraOrbita)} outros={meus.filter((i) => !listados.has(i.id) && !acoes.some((a) => a.k.startsWith('cb' + i.id))).sort((a, b) => a.prazo - b.prazo)}
-      abrirItem={abrirI} ocupado={ocupado} fazer={(f) => void executar(async () => { await f() })} podeCobrar={chefe} ir={ir} mensagens={<Mensagens />} resumo={resumoTxt} verTxt={chefe ? 'Ver comandos' : 'Ver todas'} ajuda={<Ajuda chave="cel-acoes" />} alertas={alertas}
+      abrirItem={abrirI} ocupado={ocupado} fazer={(f) => void executar(async () => { await f() })} podeCobrar={chefe} ir={ir} licao={<LicaoDoDia eu={eu} />} mensagens={<Mensagens />} resumo={resumoTxt} verTxt={chefe ? 'Ver comandos' : 'Ver todas'} ajuda={<Ajuda chave="cel-acoes" />} alertas={alertas}
       numeros={[{ nome: `${chefe ? 'atrasados' : 'atrasadas'} de ${abertos}`, valor: atrasados.length, de: abertos, cor: 'ruim', ir: () => ir('#caixa/atrasados') },
         chefe ? { nome: 'online agora', valor: on.length, cor: 'bom', ir: () => ir('#chat') } : { nome: 'concluídas na semana', valor: concluidas, cor: 'bom', ir: () => ir('#caixa/resolvidos') }]} />
   }

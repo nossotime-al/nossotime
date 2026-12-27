@@ -21,6 +21,12 @@ html:root[data-fone=orbita][data-fone] {
   .cfg-no { position:absolute; width:104px; margin-left:-52px; transform:translateY(-30px); text-align:center }
   .cfg-no > button { display:grid; gap:0; justify-items:center; width:100%; min-height:0; margin:0; padding:0; border:0; background:none; box-shadow:none; color:var(--texto); font:inherit } .cfg-no i { display:grid; place-items:center; width:60px; height:60px; border-radius:50%; border:2px solid var(--acento); background:var(--fo-2); color:var(--texto) } .cfg-no b { margin-top:6px; font-size:14px; font-weight:600; line-height:1.15; text-wrap:balance } .cfg-no small { margin-top:2px; font-size:12.5px; line-height:1.2; color:var(--fo-sub) }
   .cfg-no .aj-b { position:absolute; left:calc(50% + 20px); top:-8px; margin:0; background:var(--fo-3) }
+  .aj-timi { min-height:40px; margin:0; padding:0 14px 0 0; border:0; background:none; box-shadow:none; color:inherit; font-size:15px; font-weight:700; text-decoration:underline; text-underline-offset:3px } .aj-balao:has(.aj-timi) .aj-ok { float:right; min-height:40px }
+  /* sem poluição (dono 26/12 22h54): o principal à vista e o resto atrás de um botão só */
+  .fo-mais { display:flex; align-items:center; justify-content:center; gap:8px; min-height:46px; margin:22px auto 0; padding:0 26px; border:1.5px solid var(--fo-borda); border-radius:23px; background:none; box-shadow:none; color:var(--texto); font:inherit; font-size:16px; font-weight:600 } .fo-mais::after { content:''; width:8px; height:8px; margin-top:-4px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg) } .fo-mais[aria-expanded=true]::after { margin-top:4px; transform:rotate(225deg) }
+  .fo-resto { margin-top:18px } .fo-resto[hidden] { display:none } .cfg-no small { display:none }
+  .detalhe:has(.bloco.painel) :is(.comentar, .orb-fatos, .it-abas, .fo-mais, .as-no-item) { display:none }
+  .detalhe > * > .fo-mais { order:4 } .detalhe:not([data-mais]) :is(.em-circulos, .rodape, .as-no-item:not(:has(.as-et))) { display:none } .orb-item .orb-marcas:not(:has(.sc, .tag)) { display:none }
   .cfg-sair-o { display:flex; margin:10px auto 0; color:var(--alerta); border-color:color-mix(in srgb, var(--alerta) 60%, transparent) }
   .cfg-voltar { min-height:44px; padding:0 14px 0 0; border:0; background:none; box-shadow:none; color:var(--texto); font-size:16px }
 

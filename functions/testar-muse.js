@@ -79,6 +79,26 @@ console.error = () => undefined
   for (const parte of ['analise', 'reuniao', 'auditoria', 'vistoria', undefined]) await comLimite('maceio', 'pergunta', 100, true, { org: 'o1', parte })
   assert.ok(pedidos.length === 5 && pedidos.every((p) => p.quem === 'gemini'), 'o Muse entrou no que é do Gemini')
 
+  // Timi (dono 26/12): responde com o Muse, só aponta para cartões que a pessoa vê, e quem não é gabinete nem chefe só pergunta
+  const timi = { cargo: 'Compras', ajuda: 'cobrar: manda uma cobrança', itens: [{ id: 'a1', titulo: 'Mutirão', com: 'Marcos', prazo: 'amanhã', situacao: 'em dia' }] }
+  Object.assign(resposta, { formato: 'resposta', resposta: 'Estes estão com o Marcos.', itens: ['a1', 'de-outro'], abrir: 'site-de-fora' })
+  ;[r, ordem] = await criar({ texto: 'o que está com o Marcos?', timi })
+  assert.ok(ordem === 'muse' && r.formato === 'resposta' && r.resposta.startsWith('Estes'), 'o Timi não respondeu pelo Muse')
+  assert.deepStrictEqual([r.itens, r.abrir], [['a1'], ''], 'o Timi apontou para cartão ou tela fora da lista')
+  assert.ok(!('pessoas' in r) && pedidos[0].corpo.response_format.json_schema.schema.required.includes('resposta'), 'a resposta veio misturada com um comando')
+  const base = 'instituicoes/maceio/orgaos/o1/membros/s1', setor = { uid: 's1' }
+  const daEquipe = async (corpo) => { pedidos = []; return comandoVoz({ u: setor, inst: 'maceio', org: 'o1', corpo: { pessoas: [{ id: 'p1', nome: 'Ana' }], ...corpo }, comLimite }).catch((e) => e) }
+  assert.strictEqual((await daEquipe({ texto: 'oi', timi })).codigo, 403, 'quem não é do órgão falou com o Timi')
+  banco.set(base, { ativo: true, tipo: 'setor' })
+  Object.assign(resposta, { formato: 'simples', resposta: 'É pelo formulário.', abrir: 'formulario' })
+  r = await daEquipe({ texto: 'crie uma tarefa', timi })
+  assert.ok(r.formato === 'resposta' && r.abrir === 'formulario' && !r.pessoas, 'Servidor(a) montou comando com o Timi')
+  assert.deepStrictEqual(pedidos[0].corpo.response_format.json_schema.schema.properties.formato.enum, ['resposta'])
+  assert.strictEqual((await daEquipe({ texto: 'crie' })).codigo, 403, 'Servidor(a) usou o comando por voz')
+  banco.set(base, { ativo: false, tipo: 'setor' })
+  assert.strictEqual((await daEquipe({ texto: 'oi', timi })).codigo, 403, 'pessoa desativada falou com o Timi')
+  Object.assign(resposta, { formato: 'simples', resposta: undefined, itens: undefined, abrir: undefined })
+
   delete process.env.MUSE_CHAVE
   ;[r, ordem] = await criar({ texto: 'oi' })
   assert.strictEqual(ordem, 'gemini', 'sem a chave do Muse o Criar tem que seguir no Gemini')
@@ -87,6 +107,6 @@ console.error = () => undefined
   const semChave = ['publicar-firebase', 'ia-em-dia', 'publicar-funcoes-senha'].filter((f) => !/MUSE_CHAVE: \$\{\{ secrets\.MUSE_CHAVE \}\}/.test(fs.readFileSync(path.join(raiz, '.github/workflows', f + '.yml'), 'utf8')))
   assert.deepStrictEqual(semChave, [], 'publicar por aqui apagaria a chave do Muse')
   assert.ok(/deploy ia [\s\S]{0,400}MUSE_CHAVE=\$\{MUSE_CHAVE:-\}/.test(fs.readFileSync(path.join(__dirname, 'publicar-acoes.sh'), 'utf8')), 'a função ia perdeu a chave do Muse')
-  console.log('ok   Muse no Criar: só ele, com o Gemini de reserva, gasto no limite e sem treinar com os dados do cliente')
+  console.log('ok   Muse no Criar e no Timi: só ele, com o Gemini de reserva, gasto no limite e sem treinar com os dados do cliente')
   process.exit(0)
 })().catch((e) => { console.error = semLog; console.error('FALHA', e.message); process.exit(1) })

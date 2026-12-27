@@ -1,4 +1,5 @@
 import { Ajuda } from './Ajuda'
+import { AJUDA } from '../lib/ajuda'
 import { BotaoCentral, nomeQuem } from './NaCentral'
 import { lerItem, temCentral } from '../lib/central'
 import { SeloCobrado } from './SeloCobrado'
@@ -107,17 +108,17 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const monitorando = Boolean(i.monitores?.[eu.id])
 
   return (
-    <article className="detalhe" data-aba={orbita ? aba : undefined}>
+    <article className="detalhe" data-aba={orbita ? aba : undefined} data-mais={orbita && mais ? '' : undefined}>
       <button className="quieto voltar" onClick={() => history.back()}>‹ Voltar</button>
       {/* na tela grande dos estilos novos, o comando de um lado e o histórico do outro; no resto, estas duas caixas não mudam nada */}
       <div className="it-a">
       <div className="l1">
         {i.nivel === 'urgente' && aberto && <span className="tag u">URGENTE</span>}
-        {atrasado(i) && <span className="tag a">ATRASADO</span>}
+        {!orbita && atrasado(i) && <span className="tag a">ATRASADO</span>}
         {i.nivel === 'media' && <span className="tag">Média</span>}
         {/* sugestão 6: pedido de mais prazo aguardando resposta */}
         {aberto && i.pedido_prazo && <span className="tag mp-tag">Pediu +{rotuloDias(diasEntre(i.pedido_prazo.de, i.pedido_prazo.para))}</span>}
-        <span className="tag">{rotuloItem(i)}</span>
+        {(!orbita || i.formato !== 'simples') && <span className="tag">{rotuloItem(i)}</span>}
         {i.status === 'resolvido' && <span className="tag v">Resolvido</span>}
         {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
         {i.status === 'cancelado' && <span className="tag">Cancelado</span>}
@@ -343,7 +344,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       {painel === 'cobrar' && (
         <section className="bloco painel">
           <h2>Cobrança escrita<Ajuda chave="cobrar" /></h2>
-          <textarea placeholder="Escreva a cobrança de follow-up" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <textarea placeholder={orbita ? 'Escreva a cobrança' : 'Escreva a cobrança de follow-up'} value={texto} onChange={(e) => setTexto(e.target.value)} />
           <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await cobrar(i, eu, texto); fechar() })}>Enviar cobrança</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
         </section>
       )}
@@ -392,8 +393,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           : !regs.length && <p className="dica">Sem registros ainda.</p>}
         {(pode || soVe) && (
           <div className="comentar">
-            <p className="dica aj-linha">Comentar<Ajuda chave="comentar" /> · @ para marcar<Ajuda chave="arroba" /> · anexar<Ajuda chave="anexar" /></p>
-            <TextoComArroba placeholder="Escrever um comentário (use @ para marcar alguém)" valor={comentario} mudar={setComentario} rows={2} pessoas={paraArroba} online={online} />
+            {orbita ? <p className="dica aj-linha">Comentar<Ajuda texto={`${AJUDA.comentar} ${AJUDA.arroba} ${AJUDA.anexar}`} /></p> : <p className="dica aj-linha">Comentar<Ajuda chave="comentar" /> · @ para marcar<Ajuda chave="arroba" /> · anexar<Ajuda chave="anexar" /></p>}
+            <TextoComArroba placeholder={orbita ? 'Escreva aqui' : 'Escrever um comentário (use @ para marcar alguém)'} valor={comentario} mudar={setComentario} rows={2} pessoas={paraArroba} online={online} />
             <EscolherArquivos arquivos={anexosCom} mudar={setAnexosCom} />
             <button disabled={ocupado || (!comentario.trim() && !anexosCom.length)} onClick={() => void executar(async () => {
               const anexos = anexosCom.length ? await enviarVarios(`itens/${i.id}`, anexosCom) : undefined
@@ -403,6 +404,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         )}
       </section>
 
+      {orbita && <button type="button" className="fo-mais" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? 'Menos opções' : 'Mais opções'}</button>}
       <div className="linha-botoes rodape">
         <span className="aj-par"><BotaoRelatorio gerar={() => relatorioItem(i)} semPeriodo /><Ajuda chave="relatorio-item" /></span>
         {!aberto && (souPart || souCriador) && <button onClick={() => void executar(() => reabrirItem(i, eu))}>{!orbita && '↩️ '}Reabrir</button>}

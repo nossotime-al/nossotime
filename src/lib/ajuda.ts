@@ -72,6 +72,9 @@ export const AJUDA: Record<string, string> = {
   ajustes: 'Seu perfil, @usuário, WhatsApp, código de entrada (WhatsApp ou app autenticador), cores do app e a tela do celular.',
   adm: 'Para o administrador do órgão: convidar pessoas, setores e lixeira.',
   'ir-campo': 'Abre o app das equipes de campo (vistorias) sem precisar entrar de novo.',
+  prazo: 'Dá mais dias ou muda o prazo. A pessoa é avisada, e o prazo antigo fica no histórico.',
+  gente: 'Chama alguém para ajudar, ou passa o comando para outra pessoa com o mesmo prazo. Fica no histórico.',
+  timi: 'O seu assessor. Peça um comando, uma reunião ou um lembrete, ou tire uma dúvida. Ele monta e você confere: nada sai sem o seu Enviar.',
   // cada opção de Configurações (celular)
   'cfg-tela': 'Muda a cara do app no celular: Órbita completa, com o círculo no centro, ou Sala do Timi, com o Timi na frente.',
   'cfg-cores': 'Troca as cores do app inteiro, no celular e no computador. As funções continuam iguais.',
