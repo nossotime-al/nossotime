@@ -15,6 +15,7 @@ import { entrarComPasse } from './lib/passe'
 import { chegouDoMuse } from './lib/muse'
 import { montarFaixaEspelho } from './telas/FaixaEspelho'
 import { ligarSemVideo } from './lib/semVideo'
+import { ligarTermo } from './termo/ligar'
 import './estilo.css'
 import './aparencias.css'
 import './cores-escolhidas.css'
@@ -32,6 +33,8 @@ import './telas/barra-do-pente.css'
 // dono 27/12: nenhum anexo aceita vídeo, em nenhum aparelho
 ligarSemVideo()
 ligarSentinela({ app: 'NT', db, auth, org: () => ORG })
+// dono 27/12: antes de o aparelho pedir microfone, câmera, localização, notificações ou a tela, o app explica para que serve
+ligarTermo()
 aplicarAparencia()
 abrirNoEstilo()
 aplicarLayoutPainel()

@@ -103,7 +103,7 @@ export function contextoTimi(v: VidaTimi, config = '', agora = Date.now()): Pedi
 /** As telas que o Timi pode abrir (mesmas chaves de functions/timi.js). "formulario" abre o de sempre, campo por campo. */
 export const TELAS_TIMI: Record<string, [string, string]> = {
   painel: ['Abrir o Painel', '#painel'], demandas: ['Abrir Demandas', '#caixa/abertos'], atrasados: ['Ver os atrasados', '#caixa/atrasados'], reunioes: ['Abrir Reuniões', '#reunioes'],
-  chat: ['Abrir o Chat', '#chat'], configuracoes: ['Abrir Configurações', '#ajustes'], formulario: ['Preencher o formulário', ''],
+  chat: ['Abrir o Chat', '#chat'], termo: ['Abrir o termo de uso', '#termo'], configuracoes: ['Abrir Configurações', '#ajustes'], formulario: ['Preencher o formulário', ''],
 }
 /** A página que o botão da resposta abre. Dado público leva o endereço junto: "dados:emendas". */
 export function telaDoTimi(abrir?: string): [string, string] | null {

@@ -84,6 +84,8 @@ const chefeConclui = `(${secretario} || ${chefeTopoEu})`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
+// dono 27/12 19h06: no "Entrar como" (marca espelho na entrada) o chat e a conversa com o Timi da pessoa ficam fechados
+const foraDoEspelho = 'auth.token.espelho == null'
 const podeIniciarChat = ou(chefeTopoEu, e(`!${chefeTopoAlvo(outroPar)}`, ou(`${alvoM(outroPar)}.child('tipo').val() !== 'secretario'`, topoEu)))
 // B2-15: quem o Time ADM deixou ver a tela do chefe (uid) lê os comandos dele, só para olhar
 const veTelaDe = (uid) => `(${logado} && root.child('instituicoes').child($inst).child('acesso_telas').child(auth.uid).child(${uid}).exists())`
@@ -510,8 +512,8 @@ const nossoTime = {
         // A conversa da pessoa com o Timi (dono 27/12): uma só, com histórico. Só ela lê e grava a sua
         timi_conversa: {
           $uid: {
-            '.read': `auth.uid === $uid`,
-            '.write': e(ativo, `auth.uid === $uid`),
+            '.read': e(`auth.uid === $uid`, foraDoEspelho),
+            '.write': e(ativo, `auth.uid === $uid`, foraDoEspelho),
             '.indexOn': ['em'],
             $id: { '.validate': `newData.hasChildren(['de', 'texto', 'em']) && newData.child('de').val().matches(/^(eu|timi)$/) && newData.child('texto').isString() && newData.child('texto').val().length <= 4000 && newData.child('em').isNumber()` },
           },
@@ -596,14 +598,14 @@ const nossoTime = {
         // a conversa do Prefeito com um Secretário fica no órgão do Secretário
         chats: {
           $par: {
-            '.read': e(ou(ativo, gabInst), noPar),
-            '.write': e(ou(ativo, gabInst), noPar, ou('data.exists()', podeIniciarChat, dono)),
+            '.read': e(ou(ativo, gabInst), noPar, foraDoEspelho),
+            '.write': e(ou(ativo, gabInst), noPar, ou('data.exists()', podeIniciarChat, dono), foraDoEspelho),
           },
         },
         conversas: {
           $uid: {
-            '.read': `auth.uid === $uid`,
-            $par: { '.write': e(ou(ativo, gabInst), noPar, ou(`$par.beginsWith($uid + '_')`, `$par.endsWith('_' + $uid)`)) },
+            '.read': e(`auth.uid === $uid`, foraDoEspelho),
+            $par: { '.write': e(ou(ativo, gabInst), noPar, ou(`$par.beginsWith($uid + '_')`, `$par.endsWith('_' + $uid)`), foraDoEspelho) },
           },
         },
         // Sugestão 7 (dono, 14/12): férias e substituto. Só a própria pessoa (ou o ADM) marca; quem está no órgão lê, para o
@@ -976,6 +978,42 @@ const errosApps = {
     },
   },
 }
-const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, fotos, paineis, modelos_comando: modelosComando, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono, robo_avisados: soDono, dono_avisos: donoAvisos, chamadas, chamadas_para: chamadasPara, suporte_chamando: suporteChamando, chamadas_uso: chamadasUso, chamadas_uso_total: soDono, chamadas_config: chamadasConfig, conexoes: { '.read': dono, '.write': false, '.indexOn': ['sentido'] }, conexoes_registro: soDono, conexoes_eventos: soDono, conexoes_barradas: soDono, conexoes_chaves: nada, conexoes_privado: nada, conexoes_segredos: nada } }
+// dono 27/12: aceite do termo de uso (src/termo). Cada pessoa grava só o próprio aceite, uma vez por versão, com a hora do servidor;
+// ninguém muda nem apaga depois. No "Entrar como" (marca espelho na entrada) ninguém aceita por ninguém. Só o dono e a equipe leem tudo.
+const semEspelho = 'auth.token.espelho == null'
+const termoAceites = {
+  '.read': dono,
+  $uid: {
+    '.read': `auth.uid === $uid`,
+    $versao: {
+      '.write': `auth != null && auth.uid === $uid && ${semEspelho} && !data.exists() && newData.exists()`,
+      '.validate': "$versao.matches(/^v[0-9]+_[0-9]+$/) && newData.hasChildren(['versao', 'em', 'app', 'aparelho', 'leu_tudo'])",
+      versao: { '.validate': "newData.isString() && newData.val().matches(/^[0-9]+\\.[0-9]+$/)" },
+      em: { '.validate': 'newData.val() === now' },
+      app: { '.validate': "newData.isString() && newData.val().matches(/^(nossotime|timeemcampo|timeadm)$/)" },
+      aparelho: { '.validate': "newData.isString() && newData.val().matches(/^(celular|tablet|computador)$/)" },
+      leu_tudo: { '.validate': 'newData.isBoolean()' },
+      $outro: { '.validate': false },
+    },
+  },
+}
+// o que a pessoa respondeu no aviso antes de cada permissão do aparelho (a última resposta de cada uma)
+const termoPermissoes = {
+  '.read': dono,
+  $uid: {
+    '.read': `auth.uid === $uid`,
+    $app: {
+      $tipo: {
+        '.write': `auth != null && auth.uid === $uid && ${semEspelho}`,
+        '.validate': "$app.matches(/^(nossotime|timeemcampo|timeadm)$/) && $tipo.matches(/^(microfone|camera|localizacao|notificacoes|tela|ditado)$/) && newData.hasChildren(['versao', 'resposta', 'em'])",
+        versao: { '.validate': 'newData.isString() && newData.val().length <= 10' },
+        resposta: { '.validate': "newData.isString() && newData.val().matches(/^(permitiu|negou|agora_nao)$/)" },
+        em: { '.validate': 'newData.val() === now' },
+        $outro: { '.validate': false },
+      },
+    },
+  },
+}
+const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, fotos, paineis, modelos_comando: modelosComando, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono, robo_avisados: soDono, dono_avisos: donoAvisos, chamadas, chamadas_para: chamadasPara, suporte_chamando: suporteChamando, chamadas_uso: chamadasUso, chamadas_uso_total: soDono, chamadas_config: chamadasConfig, conexoes: { '.read': dono, '.write': false, '.indexOn': ['sentido'] }, conexoes_registro: soDono, conexoes_eventos: soDono, conexoes_barradas: soDono, conexoes_chaves: nada, conexoes_privado: nada, conexoes_segredos: nada, termo_aceites: termoAceites, termo_permissoes: termoPermissoes } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time em Campo + Nosso Time).')
