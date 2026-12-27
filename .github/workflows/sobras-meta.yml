@@ -1,0 +1,34 @@
+name: Sobras de metas e projetos apagados (só lê)
+# Dono 27/12 ("Pode olhar o banco"): conta o que ficou no banco de meta ou projeto já apagado (functions/sobras-meta.js).
+# Não apaga nada. O registro mostra só contagens; a lista com nomes sai cifrada.
+on:
+  push:
+    branches: [contar-sobras-meta]
+permissions:
+  contents: read
+jobs:
+  contar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
+        working-directory: functions
+      - run: node sobras-meta.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          SOBRAS_CHAVE: |
+            -----BEGIN PUBLIC KEY-----
+            MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAoy5GJmNKhLDKbSnU71Zs
+            mcuDXaDo5MFZF/5+sz/AaG+BqcdsnvXiEbxEgOgMBbkz7AQk6oqfVMHM2zLISMrL
+            jlWbocc95xrzFt2oB055yDR1yGyWpwxp7fHm9XCFkoF8+WPJKxJ27PVeYl1pLuHm
+            uRK4ZZUxj9fg2qA/5sP6NXBwflZLBxqUEfK++o1ureHs8yw3imwYvAHD4qoJNm7p
+            lcWD6zS/wrncYj9Rfap2c6aXAugPZqE6aSBR1Uj1oDSNJim0jZY/OhzvxI5uAlfF
+            acrCdi85OIeLy2g6pDYSWt4V5eJkbCrEFODzlmmRS6BxhaV8o/n6xaNpR5IJUrcn
+            SARnid+Tl5ricjWaO+oLo7W5nYwnzFYNq4V29YDhR0sGw6DX/Jkh95FVyIvCIkog
+            z0YKL2DnvtLfit2qRvgt5u00k9EXxvoktcxrCRVzycCLxw3gdu9MqSYO3dcPQ3KI
+            05NU1jm0daJQoaic/Bf6Y3yk7JeSnuuKiDzvPJCN4RwnAgMBAAE=
+            -----END PUBLIC KEY-----
