@@ -1,3 +1,4 @@
+import { MarcaNoAlto } from './fone/Completa'
 import { pedirSenha } from './PedirSenha'
 /*
  * Complementos do painel (pedido do dono, 29/11): tela premium própria, separada das Configurações.
@@ -83,6 +84,7 @@ export function Complementos({ ir }: { ir: (h: string) => void }) {
 
   if (modelo === 'B') return (
     <div className="cp cp-b">
+      <MarcaNoAlto />
       <div className="cp-b-fundo" onClick={() => ir('#painel')} />
       <aside className="cp-gaveta">
         {fechar}
@@ -102,6 +104,7 @@ export function Complementos({ ir }: { ir: (h: string) => void }) {
     const temas = ['Todos', ...new Set(TIPOS.map((t) => t.tema))]
     return (
       <div className="cp cp-c">
+        <MarcaNoAlto />
         <nav>
           <small className="cp-t">COMPLEMENTOS</small>
           <h2>Catálogo</h2>
@@ -128,6 +131,7 @@ export function Complementos({ ir }: { ir: (h: string) => void }) {
   }
   return (
     <div className="cp cp-a">
+      <MarcaNoAlto />
       {fechar}
       <small className="cp-t">COMPLEMENTOS DO PAINEL</small>
       <h1>Monte o seu painel</h1>

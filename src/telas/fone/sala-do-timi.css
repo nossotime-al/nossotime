@@ -1,0 +1,31 @@
+/*
+ * Sala do Timi (dono 26/12 22h31, opção em Configurações > Estilo do app). O Timi na sala dele, no alto, e o que pede a pessoa em
+ * painéis de luz na frente. Só no celular e só com data-sala="timi"; tudo o que não está aqui segue a Órbita completa.
+ */
+html:root[data-fone=orbita][data-sala=timi][data-fone] {
+  --vidro:color-mix(in srgb, var(--fo-2) 84%, transparent); --espaco:min(68vw, 320px);
+  body:not(:has(.menu-painel, .pf, .sl)) { background:linear-gradient(var(--fo-3) 40px, color-mix(in srgb, var(--fo-3) 76%, transparent) 33vw, transparent 46vw, transparent 92vw, var(--fo-3) 176vw) no-repeat, url(../../assets/timi/sala-celular.webp) 50% 6vw / 100% auto no-repeat, var(--fo-3) }
+  .topo { background:linear-gradient(color-mix(in srgb, var(--fo-3) 92%, transparent) 55%, transparent) !important } .conteudo { position:relative }
+  .conteudo > *, .titulo > h1 { text-shadow:0 2px 14px var(--fo-3) } .titulo > h1 { font-size:30px }
+
+  /* telas sem o Timi à mostra: o conteúdo vem num painel de luz, na frente da sala */
+  .conteudo:not(:has(.orb-circulo, .cfg-orbita, .dem-sala, .orb-gente)) { margin:8px 10px 0; padding:14px 14px 118px; border-radius:26px 26px 0 0; background:color-mix(in srgb, var(--fo-3) 88%, transparent) }
+
+  /* o círculo vira o painel da frente: o tempo grande e o assunto, com o Timi atrás */
+  .orb-circulo { width:100%; aspect-ratio:auto; padding-top:var(--espaco) } .orb-circulo > svg { display:none } .orb-circulo > .orb-centro { position:static; min-height:150px; padding:16px 18px; border:1.5px solid var(--fo-borda); border-radius:24px; background:var(--vidro) } .orb-topo-item .orb-circulo > .orb-centro { min-height:0; padding:0; border:0; background:none }
+  .orb-topo-item > h1 { font-size:24px } .orb-gente::before { border-color:var(--acento) } .orb-gente { border-radius:50%; background:color-mix(in srgb, var(--fo-3) 78%, transparent) }
+  :is(.orb-bt, .titulo button, .titulo a, button[aria-label="Gerar relatório"]):not(.cheio, .aj-b, .primario) { background:var(--vidro) }
+  .orb-linhas, .orb-numeros, .orb-alertas { padding:4px 16px; border:1.5px solid var(--fo-risco); border-radius:22px; background:var(--vidro) } .orb-linhas > :last-child { border-bottom:0 } .orb-numeros { padding:18px 12px } .orb-alertas { padding:16px }
+
+  /* Demandas: painéis de luz lado a lado */
+  .dem-sala { display:flex; gap:12px; margin:0 -20px 16px; padding:calc(var(--espaco) - 20px) 20px 4px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:20px; scrollbar-width:none } .dem-sala > button { flex:0 0 calc(50% - 6px); scroll-snap-align:start; display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-height:196px; margin:0; padding:16px 14px; border:1.5px solid var(--fo-borda); border-radius:22px; background:var(--vidro); box-shadow:none; color:var(--texto); font:inherit; text-align:left }
+  .dem-sala .orb-grande { font-size:29px !important } .dem-sala b { margin:4px 0 auto; font-size:16px; font-weight:600; line-height:1.24; overflow-wrap:anywhere } .dem-sala small { font-size:13.5px; line-height:1.25; color:var(--fo-sub) } .dem-sala em { font-style:normal; font-size:13.5px; font-weight:700 }
+  .dem > :is(.dem-grupos, .ab) { padding:2px 14px; border-radius:22px; background:var(--vidro) }
+
+  /* Configurações: as opções dos dois lados do Timi */
+  .cfg-orbita > svg, .cfg-centro i { display:none } .cfg-centro { top:calc(var(--espaco) + 62px); width:120px } .cfg-orbita { margin-top:-6px } .cfg-no i { background:var(--acento); color:var(--fo-tinta) }
+
+  /* comando aberto */
+  .it-abas { gap:8px; padding:5px; border:0; border-radius:26px; background:var(--vidro) } .it-abas button { flex:1; min-height:42px; margin:0; border:0; border-radius:21px; font-size:15px } .it-abas button[aria-selected=true] { background:var(--texto); color:var(--fo-3) }
+  .detalhe :is(.it-a, .it-b) > :is(.orb-fatos, .descricao, .it-equipe, .it-hist, .it-resumo:has(.fatos > span + span)) { padding:6px 16px; border-radius:20px; background:var(--vidro) }
+}

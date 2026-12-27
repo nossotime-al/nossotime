@@ -6,14 +6,20 @@ import type { ReactNode } from 'react'
 import marcaClara from '../../assets/nosso-time.svg'
 import marcaEscura from '../../assets/nosso-time-escuro.svg'
 import timi from '../../assets/timi/timi.webp'
-import { atrasado, nomesResponsaveis, rotuloItem, type Item } from '../../lib/modelo'
+import { useEstiloFone } from '../../lib/estiloFone'
+import { atrasado, fechado, nomesResponsaveis, rotuloItem, type Item } from '../../lib/modelo'
 import { SeloCobrado } from '../SeloCobrado'
 import { Ajuda } from '../Ajuda'
-import { Circulo, Giro, Grande, pedirCobranca, primeiroNome, tempoDoItem } from './Orbita'
+import { Circulo, Giro, Grande, pedirCobranca, primeiroNome, tempoDoItem, useOrbita } from './Orbita'
 import './completa.css'
+import './resto.css'
+import './sala-do-timi.css'
 
 /** A marca Nosso Time inteira. As duas cores vão juntas e o fundo escolhido decide qual aparece (completa.css). */
 export const Marca = ({ className = '' }: { className?: string }) => <span className={'marca-nt ' + className} role="img" aria-label="Nosso Time"><img src={marcaEscura} alt="" className="m-escura" /><img src={marcaClara} alt="" className="m-clara" /></span>
+
+/** Telas que abrem sem a barra do app (dados, cobranças, Pente-fino, Sala, Complementos): a marca vai no alto delas, só no celular. */
+export const MarcaNoAlto = () => (useOrbita() ? <div className="marca-alto"><Marca /></div> : null)
 
 /** O alto das janelas de aviso: a marca e o Timi, para a pessoa saber quem está falando. */
 export const AltoDaJanela = () => <div className="jan-alto" aria-hidden="true"><Marca /><img src={timi} alt="" className="jan-timi" /></div>
@@ -21,8 +27,12 @@ export const AltoDaJanela = () => <div className="jan-alto" aria-hidden="true"><
 const MAX = 12
 /** Demandas: o que está na lista, um de cada vez no círculo. Vale para o filtro escolhido. */
 export function DemandasEmOrbita({ lista, atual, mudar, ir, podeCobrar }: { lista: Item[]; atual: number; mudar: (k: number) => void; ir: (h: string) => void; podeCobrar: boolean }) {
-  const volta = lista.slice(0, MAX), k = Math.min(atual, volta.length - 1), i = volta[k]
+  const sala = useEstiloFone() === 'sala', volta = lista.slice(0, MAX), k = Math.min(atual, volta.length - 1), i = volta[k]
   if (!i) return null
+  if (sala) return (
+    <section className="dem-sala" role="group" aria-label="Demandas da lista">{volta.map((x) => { const y = tempoDoItem(x); return (
+      <button key={x.id} type="button" onClick={() => ir('#item/' + x.id)}><Grande t={y.grande} cor={y.cor} />{y.sub && <small>{y.sub}</small>}<b>{x.titulo}</b><small>{nomesResponsaveis(x) || rotuloItem(x)}</small>{x.nivel === 'urgente' && !fechado(x) && <em className="orb-t-ruim">Urgente</em>}</button>) })}</section>
+  )
   const t = tempoDoItem(i), abrir = () => ir('#item/' + i.id), cobrar = podeCobrar && atrasado(i)
   return (
     <section className="dem-orbita" aria-label="Um por vez">
@@ -50,7 +60,9 @@ export function emVolta(n: number, rx: number, ry: number): { x: number; y: numb
 export type OpcaoEmVolta = { id: string; nome: string; estado: string; icone: ReactNode; ajuda: string; abrir: () => void }
 /** Configurações: o Timi e a pessoa no centro, cada opção em volta, com a situação de agora e o "?" dela. */
 export function ConfigEmOrbita({ nome, cargo, opcoes, sair }: { nome: string; cargo: string; opcoes: OpcaoEmVolta[]; sair: () => void }) {
-  const L = 353, A = Math.max(520, 420 + opcoes.length * 22), rx = 128, ry = A / 2 - 68, p = emVolta(opcoes.length, rx, ry)
+  const sala = useEstiloFone() === 'sala', L = 353, A = Math.max(520, 420 + opcoes.length * 22) + (sala ? 70 : 0), rx = 128, ry = A / 2 - 68, volta = emVolta(opcoes.length, rx, ry)
+  // Sala do Timi: as opções dos dois lados dele, em pares, de cima para baixo
+  const p = sala ? opcoes.map((_, k) => ({ x: k === opcoes.length - 1 && k % 2 === 0 ? 0 : k % 2 ? 128 : -128, y: -A / 2 + 100 + Math.floor(k / 2) * 134 })) : volta
   return <>
     <nav className="cfg-orbita" style={{ aspectRatio: `${L} / ${A}` }} aria-label="Configurações">
       <svg viewBox={`0 0 ${L} ${A}`} aria-hidden="true"><ellipse cx={L / 2} cy={A / 2 - 22} rx={rx} ry={ry} /></svg>

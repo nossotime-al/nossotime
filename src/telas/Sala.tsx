@@ -1,3 +1,4 @@
+import { MarcaNoAlto } from './fone/Completa'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { numBR } from '../lib/numero'
 import { onValue, ref } from 'firebase/database'
@@ -439,7 +440,7 @@ export function Sala({ eu, itens, membros, reunioes, nomeOrg, gabinete, area, ch
   return (
     <SalaCtx.Provider value={ctx}><div className={`sl sl-${modelo}${cheia ? ' cheia' : ''}${espelho ? ' com-faixa' : ''}`}>
       <header className="sl-top">
-        <div className="sl-marca"><img src={iconeNT} alt="" /><span><b>Sala de Comando</b><small>{prefeitura ? `Gabinete do(a) ${quem}` : nomeOrg}</small></span></div>
+        <div className="sl-marca"><MarcaNoAlto /><img src={iconeNT} alt="" /><span><b>Sala de Comando</b><small>{prefeitura ? `Gabinete do(a) ${quem}` : nomeOrg}</small></span></div>
         {/* dono 23/12: nada passando nem piscando na Sala. O aviso do que acabou de acontecer fica parado aqui por 2 min */}
         {escolhendo ? <div className="sl-aviso-cx"><div className="sl-modelo" role="group" aria-label="Modelo da Sala">{MODELOS.map(([m, nome]) => <button key={m} className={m === modelo ? 'on' : ''} aria-pressed={m === modelo} onClick={() => usarModelo(m)}>{nome}</button>)}</div></div>
           : <div className="sl-aviso-cx" role="status" aria-live="polite">{aviso && <span className={'sl-aviso tom-' + aviso.tom}><Icone n="alerta" t={18} />{aviso.t}</span>}</div>}

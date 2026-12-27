@@ -4,6 +4,7 @@ import { JanelaSenha } from './telas/PedirSenha'
 import { AvisoVisualizei } from './AvisoVisualizei'
 import { useLigarMeuPainel } from './lib/meuPainel'
 import { useEstilo, useEstiloDaConta } from './lib/estilo'
+import { estiloFoneDaConta } from './lib/estiloFone'
 import { Abertura, Cenario } from './telas/inicio/Abertura'
 import { EscolherEstilo } from './telas/inicio/Inicio'
 import { TopoCheio } from './telas/inicio/TopoCheio'
@@ -161,7 +162,8 @@ export default function App() {
 
   // dono 25/12: o app só aparece quando o layout desta pessoa já está no lugar; nunca a tela de antes primeiro
   useLigarMeuPainel(user?.uid, eu?.tipo, INST)
-  const layoutPronto = useEstiloDaConta(user?.uid)
+  const layoutPronto = useEstiloDaConta(user?.uid), uidFone = user?.uid
+  useEffect(() => { if (uidFone) void estiloFoneDaConta(uidFone) }, [uidFone])
 
   if (location.hash === '#tv') return <LoginTV orgaoNome={ORG} />
   if (user === undefined || (user && eu === undefined)) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
@@ -435,8 +437,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {!espelho && <JanelaCobranca eu={eu} itens={itens} ir={ir} />}
       {!espelho && <JanelaPergunta eu={eu} itens={itens} ir={ir} />}
       <CinemaVistoria />
-      {/* dono 26/12: no primeiro uso o Timi explica cada coisa e cada botão; dá para rever em Menu > Conhecer o app */}
-      {!espelho && !eu.dono && !eu.visita && <PrimeiroUso eu={eu} ir={ir} />}
+      {/* dono 26/12: no primeiro uso o Timi explica cada coisa e cada botão; dá para rever em Menu > Conhecer o app. Só no celular: a tela grande não muda sem perguntar (22h45) */}
+      {noCelularAgora && !espelho && !eu.dono && !eu.visita && <PrimeiroUso eu={eu} ir={ir} />}
       {bloqueioAberto && <BloqueioTela fechar={() => setBloqueioAberto(false)} />}
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <CamadaChamada />
@@ -478,7 +480,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               </>}
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
-              {!espelho && !eu.dono && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app</button>}
+              {noCelular && !espelho && !eu.dono && !eu.visita && <button className="menu-item" onClick={() => { setMenuAberto(false); reverPrimeiroUso() }}><Icone n="livro" t={20} />Conhecer o app</button>}
               <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}><Icone n="suporte" t={20} />Suporte</button>
               {!eu.dono && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte</button>}
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
