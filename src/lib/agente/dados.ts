@@ -43,14 +43,14 @@ const uteis = (t: string) => palavras(t).filter((w) => !VAZIAS.has(w) && w.lengt
 /** O jeito de falar de quem pergunta → as palavras que os dados usam. */
 const IGUAIS: Record<string, string> = {
   violencia: 'violentas homicidios seguranca', assassinato: 'homicidios violentas', assassinatos: 'homicidios violentas', crime: 'violentas seguranca', crimes: 'violentas seguranca', criminalidade: 'violentas seguranca', homicidio: 'homicidios violentas',
-  vacina: 'vacinacao vacinal pni', vacinas: 'vacinacao vacinal pni', vacinacao: 'vacinal pni', hospital: 'internacoes leitos', hospitais: 'internacoes leitos', postos: 'unidades atencao primaria', posto: 'unidades atencao primaria', ubs: 'unidades atencao primaria',
+  vacina: 'vacinacao vacinal pni', vacinas: 'vacinacao vacinal pni', vacinacao: 'vacinal pni', vacinal: 'vacinacao pni', mortalidade: 'mortes obitos', morreram: 'mortes obitos', obitos: 'mortes', mortos: 'mortes', cobertura: 'vacinacao atencao', imunizacao: 'vacinacao pni', hospital: 'internacoes leitos', hospitais: 'internacoes leitos', postos: 'unidades atencao primaria', posto: 'unidades atencao primaria', ubs: 'unidades atencao primaria',
   escola: 'escolas educacao', escolas: 'educacao', aluno: 'matriculas', alunos: 'matriculas', estudantes: 'matriculas', ensino: 'educacao', evasao: 'abandono', analfabetismo: 'alfabetizacao', professores: 'professores docente', desempregados: 'desemprego', desempregado: 'desemprego', empregos: 'emprego', trabalho: 'emprego', vagas: 'emprego vagas',
   pobreza: 'pobreza cadastro', pobres: 'pobreza', cras: 'cras suas', esgoto: 'esgoto', transito: 'transito', acidente: 'acidentes', onibus: 'frota', carros: 'veiculos', motos: 'motos', chuvas: 'chuva', impostos: 'impostos arrecadacao iptu iss', imposto: 'impostos arrecadacao', iptu: 'arrecadacao iptu', iss: 'arrecadacao iss', icms: 'icms',
   receita: 'receita arrecadacao', receitas: 'receita arrecadacao', arrecadamos: 'arrecadacao', emenda: 'emendas', parlamentar: 'emendas', parlamentares: 'emendas', deputado: 'emendas', deputados: 'emendas', divida: 'divida', dividas: 'divida', turistas: 'turismo', praia: 'praias', remedio: 'remedios estoque', medicamento: 'remedios', medicamentos: 'remedios',
   gravidas: 'natal gestante', gestantes: 'natal gestante', bebes: 'bebes', infantil: 'bebes', fome: 'fome alimentar', moradores: 'populacao', habitantes: 'populacao', casas: 'moradia', habitacao: 'moradia habitacao', presos: 'presos presidios', cadeia: 'presidios', reclamacoes: 'ouvidoria', reclamacao: 'ouvidoria', bolsa: 'bolsa', recursos: 'dinheiro transferencias', verba: 'dinheiro transferencias', verbas: 'dinheiro transferencias', repasse: 'repasses', convenio: 'convenios',
 }
 /** Nome falado → as áreas (o "assunto" de cada página). */
-const AREAS: [RegExp, string][] = [[/^saude$/, 'Saúde'], [/^(?:educacao|ensino)$/, 'Educação'], [/^(?:assistencia|social|assistencia social)$/, 'Assistência social'], [/^(?:seguranca|violencia|criminalidade|seguranca publica)$/, 'Segurança'], [/^(?:dinheiro|recursos|verbas?|recurso federal|recursos federais)$/, 'Dinheiro que chega'],
+const AREAS: [RegExp, string][] = [[/^saude(?: publica)?$/, 'Saúde'], [/^(?:educacao|ensino)$/, 'Educação'], [/^(?:assistencia|social|assistencia social)$/, 'Assistência social'], [/^(?:seguranca|violencia|criminalidade|seguranca publica)$/, 'Segurança'], [/^(?:dinheiro|recursos|verbas?|recurso federal|recursos federais)$/, 'Dinheiro que chega'],
   [/^(?:contas|financas|fiscal|orcamento|contas publicas)$/, 'Contas e compras'], [/^(?:obras|infraestrutura|meio ambiente|defesa civil)$/, 'Obras e cidade'], [/^(?:mobilidade|transito|transporte)$/, 'Mobilidade'], [/^(?:habitacao|moradia)$/, 'Habitação'], [/^(?:saneamento|agua esgoto)$/, 'Saneamento'],
   [/^(?:cultura|esporte|cultura esporte)$/, 'Cultura e esporte'], [/^(?:agricultura|agro|campo)$/, 'Agricultura'], [/^(?:economia|populacao)$/, 'Economia e população']]
 
@@ -125,7 +125,8 @@ function resumoDosDados(d: DadosLidos): RespostaGestao {
 const palavraDita = (dito: string, p: string) => dito.split(/[^\p{L}\d]+/u).find((w) => limpa(w) === p) ?? p
 /** null = nada bate com a pergunta (e ela não disse "dados públicos"): quem chamou responde de outro jeito. */
 export function responderDados(dito: string, d: DadosLidos, claro: boolean): RespostaGestao | null {
-  const b = limpa(dito), ps = uteis(b)
+  // "data sus", "datasus" e "SUS" são a área da Saúde; "mais grave" pede os piores números, mas "casos graves de dengue" é um dado
+  const b = limpa(dito).replace(/\b(?:data ?sus|sus)\b/g, 'saude').replace(/\bcad ?unico\b/g, 'cadastro unico').replace(/\b(?:(?:mais|muito|esta|estao|ta|e) )graves?\b/g, 'pior'), ps = [...new Set(uteis(b))]
   const ruins = /\b(?:ruim|ruins|pior|piores|piorou|pioraram|problemas?|preocupa\w*|alertas?|atencao|critic\w+|urgente)\b/.test(b), bons = /\b(?:melhor|melhores|melhorou|melhoraram|bom|bons|positivo)\b/.test(b) && !ruins
   const chave = ps.filter((p) => !/^(?:problemas?|preocupa\w*|alertas?|atencao|critic\w+|urgente|positivo)$/.test(p))
   if (!chave.length) {
