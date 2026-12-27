@@ -563,16 +563,21 @@ const nossoTime = {
             // dono 27/12: quem está na sala de vídeo agora. Cada um só grava a si mesmo e some ao sair (onDisconnect)
             na_sala: { $uid: { '.write': e(`auth.uid === $uid`, ou(e(ativo, ou(nucleo, `${B}.child('reunioes').child($id).child('criador').val() === auth.uid`, `${B}.child('reunioes').child($id).child('ata_de').child('id').val() === auth.uid`, `${B}.child('reunioes').child($id).child('participantes').child(auth.uid).child('status').val() !== null && ${B}.child('reunioes').child($id).child('participantes').child(auth.uid).child('status').val() !== 'pedido'`)), gabInst), ou('!newData.exists()', `${B}.child('reunioes').child($id).child('status').exists()`)), $ap: { '.validate': `newData.hasChildren(['nome', 'em']) && newData.child('nome').isString() && newData.child('nome').val().length <= 80 && newData.child('em').isNumber() && (!newData.child('de').exists() || (newData.child('de').isString() && newData.child('de').val().length <= 80))` } } },
             ata: { '.write': fazAta }, anexos: { '.write': fazAta },
-            ata_de: { '.validate': e(`newData.hasChildren(['id', 'nome'])`, ou(`newData.child('id').val() === data.child('id').val()`, `${B}.child('membros').child(newData.child('id').val() + '').child('ativo').val() === true`)) },
+            // dono 27/12: quem faz a ata também preenche a pauta, pode passar a missão para outra pessoa ativa ou pedir substituição
+            assuntos: { '.write': fazAta, $i: { '.validate': ['t:300', 'ponto:600', 'quem:120', 'item:128'].map((x) => x.split(':')).map(([k, n]) => `(!newData.child('${k}').exists() || (newData.child('${k}').isString() && newData.child('${k}').val().length <= ${n}))`).join(' && ') } },
+            ata_troca: { '.write': e(fazAta, ou('!newData.exists()', `newData.child('id').val() === auth.uid`)), '.validate': `newData.hasChildren(['id', 'nome', 'em']) && (!newData.child('motivo').exists() || (newData.child('motivo').isString() && newData.child('motivo').val().length <= 300))` },
+            ata_de: { '.write': e(fazAta, 'newData.exists()'), '.validate': e(`newData.hasChildren(['id', 'nome'])`, ou(`newData.child('id').val() === data.child('id').val()`, `${B}.child('membros').child(newData.child('id').val() + '').child('ativo').val() === true`)) },
             status: { '.write': e(fazAta, `newData.val() === 'encerrada'`), '.validate': `newData.val() !== 'encerrada' || (${naoVazio("newData.parent().child('ata').child('texto')")})` },
             participantes: {
               $uid: {
                 // cada um responde por si: pedir para participar, Ciente, Aceitar ou Recusar (com justificativa)
-                '.write': e(ativo, `auth.uid === $uid`, ou(
+                '.write': ou(e(ativo, `auth.uid === $uid`, ou(
                   `data.exists() && newData.child('status').val() !== 'convidado'`,
                   `!data.exists() && newData.child('status').val() === 'pedido'`,
                   `!data.exists() && newData.child('status').val() === 'participando' && ${secretario}`,
                 )),
+                // dono 27/12: ao passar a ata, a outra pessoa já entra na reunião (só ela, e só nessa hora)
+                e(fazAta, `$uid !== auth.uid && newData.child('status').val() === 'participando' && newData.parent().parent().child('ata_de').child('id').val() === $uid`)),
                 '.validate': e(`newData.child('status').isString()`, `newData.child('status').val() !== 'recusado' || (${naoVazio("newData.child('justificativa')")})`),
               },
             },

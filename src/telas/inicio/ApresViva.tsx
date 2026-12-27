@@ -21,7 +21,7 @@ import './apres-viva.css'
 
 export type Quadro = { k: string; olho: string; titulo: string; /** nome curto, para as paradas */ curto?: string; valor?: string; apoio?: string; itens?: { nome: string; valor?: string; detalhe?: string; tom?: TomApres; /** vira comando daqui: quem, o quê, até quando */ cmd?: [string, string, string] }[]; pergunta?: { a: string; q: string }; tom: TomApres }
 
-const MINI: Record<LayoutApres, ReactNode> = {
+export const MINI: Record<LayoutApres, ReactNode> = {
   padrao: <><rect x="8" y="10" width="92" height="44" rx="5" className="l" fill="none" /><rect x="16" y="18" width="52" height="9" rx="3" className="tc" /><path d="M16 36H84M16 44H62" className="l" /></>,
   caminho: <><rect x="10" y="9" width="54" height="17" rx="4" className="tc" /><path d="M0 50C18 50 20 40 34 42S62 54 78 48S100 38 108 40" className="z g" /></>,
   parede: <><rect x="8" y="12" width="46" height="40" rx="5" className="tc" /><path d="M56 32C66 32 64 16 74 16M56 32H74M56 32C66 32 64 48 74 48" className="z m" />{[11, 27, 43].map((y) => <rect key={y} x="78" y={y} width="23" height="10" rx="3" className="cc" />)}</>,
@@ -50,7 +50,7 @@ export function fatiar<T>(l: T[], texto: (x: T) => string): T[][] {
   return r
 }
 
-export function ApresViva({ vista, tipo, titulo, quadros, k: k0, ir, fechar, visual: visual0 = null, controles, botao, extra }: { vista: VistaApres; tipo: TipoApres; titulo: string; quadros: Quadro[]; k: number; ir: (k: number) => void; fechar: () => void; visual?: Visual | null; /** Análise do time e Reunião com os técnicos: os botões delas no alto, no lugar dos da apresentação */ controles?: ReactNode; /** botão de cada linha que pode virar comando */ botao?: (cmd: [string, string, string]) => ReactNode; /** janelas por cima */ extra?: ReactNode }) {
+export function ApresViva({ vista, tipo, titulo, quadros, k: k0, ir, fechar, visual: visual0 = null, controles, semLayout, botao, extra }: { /** a reunião das metas escolhe o modelo no botão dela */ semLayout?: boolean; vista: VistaApres; tipo: TipoApres; titulo: string; quadros: Quadro[]; k: number; ir: (k: number) => void; fechar: () => void; visual?: Visual | null; /** Análise do time e Reunião com os técnicos: os botões delas no alto, no lugar dos da apresentação */ controles?: ReactNode; /** botão de cada linha que pode virar comando */ botao?: (cmd: [string, string, string]) => ReactNode; /** janelas por cima */ extra?: ReactNode }) {
   const n = quadros.length, k = Math.max(0, Math.min(n - 1, k0)), q = quadros[k]
   const [visual, setVisual] = useState<Visual | null>(visual0), roupa = visual ? chaveVisual(visual) : ''
   const raiz = useRef<HTMLDivElement>(null), fitas = useRef<Fitas | null>(null), x0 = useRef<number | null>(null)
@@ -68,7 +68,7 @@ export function ApresViva({ vista, tipo, titulo, quadros, k: k0, ir, fechar, vis
   const andar = (d: number) => { const p = Math.max(0, Math.min(n - 1, k + d)); if (p !== k) ir(p) }
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if (document.querySelector('.ini-veu, .senha-fundo')) return
+      if (document.querySelector('.ini-veu, .senha-fundo, .rmx-veu')) return
       if (e.key === 'Escape') fechar()
       else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key) || (e.key === ' ' && !(e.target as Element).closest?.('button'))) { e.preventDefault(); andar(1) }
       else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); andar(-1) }
@@ -83,7 +83,7 @@ export function ApresViva({ vista, tipo, titulo, quadros, k: k0, ir, fechar, vis
   if (!q) return null
   const px = (c: { x: number; y: number; w: number; h: number }): CSSProperties => ({ transform: `translate(${Math.round(c.x)}px, ${Math.round(c.y)}px)`, width: c.w, height: c.h })
   return createPortal(
-    <div ref={raiz} className={'ini av av-' + vista} role="dialog" aria-modal="true" aria-label={(controles ? '' : 'Apresentação: ') + titulo} style={{ '--u': u } as CSSProperties} {...atributos(visual)}
+    <div ref={raiz} className={'ini av av-' + vista} role="dialog" aria-modal="true" aria-label={(controles ? '' : 'Apresentação: ') + titulo} style={{ '--u': u } as CSSProperties} data-sem-layout={semLayout || undefined} {...atributos(visual)}
       onTouchStart={(e) => { x0.current = e.touches[0].clientX }} onTouchEnd={(e) => { if (x0.current == null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (Math.abs(d) > 60) andar(d < 0 ? 1 : -1) }}>
       <canvas className="ini-brilho" aria-hidden="true" /><canvas className="ini-fitas" aria-hidden="true" /><canvas className="ini-luz" aria-hidden="true" />
       {quadros.map((x, i) => <i key={x.k} className={'ini-cor av-t-' + (x.tom || 'a')} data-corfita={i} />)}
