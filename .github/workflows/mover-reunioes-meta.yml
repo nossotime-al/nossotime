@@ -1,0 +1,21 @@
+name: Mandar para a lixeira as reuniões de metas apagadas (uma vez)
+# Dono 27/12 22h04: "mande essas 23 reuniões para a lixeira" (functions/mover-reunioes-meta.js). O ADM restaura em 30 dias.
+on:
+  push:
+    branches: [mover-reunioes-meta]
+permissions:
+  contents: read
+jobs:
+  mover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
+        working-directory: functions
+      - run: node mover-reunioes-meta.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
