@@ -52,7 +52,7 @@ async function ehDoOrgao(u, inst, org) {
   return Boolean(m && m.ativo === true)
 }
 
-async function comandoVoz({ u, inst, org, corpo, comLimite }) {
+async function comandoVoz({ u, inst, org, corpo, comLimite, museLigado }) {
   const timi = lerTimi(corpo.timi), cria = await podeCriar(u, inst, org)
   if (!cria && !(timi && (await ehDoOrgao(u, inst, org)))) throw Object.assign(new Error('Criar por voz é só para os gabinetes e os chefes.'), { codigo: 403 })
   const texto = txt(corpo.texto, 3000)
@@ -62,6 +62,15 @@ async function comandoVoz({ u, inst, org, corpo, comLimite }) {
     .slice(0, MAX_PDFS).map((d) => ({ b64: d.b64, nome: txt(d.nome, 120) }))
     .filter((d, k, l) => l.slice(0, k + 1).reduce((n, x) => n + x.b64.length, 0) <= MAX_PDFS_B64)
   if (!texto && !audio && !docs.length) throw Object.assign(new Error('Fale, escreva ou anexe o ofício em PDF.'), { codigo: 400 })
+  // dono 27/12: quem atende é o agente de regras, dentro do celular (src/lib/agente). Aqui a fala só vira texto para ele, e a IA da Meta só
+  // entra no que ele não entendeu e se o dono a ligou no Time ADM. Desligada, nenhuma outra IA monta no lugar.
+  if (timi && corpo.agente === true) {
+    if (audio) {
+      const { texto: fala } = await comLimite(inst, [{ text: 'Transcreva em português do Brasil, palavra por palavra, o que a pessoa fala neste áudio. Responda só com o texto falado. Se não houver fala, não escreva nada.' }, { inline_data: { mime_type: audio.mime, data: audio.b64 } }], 1500, false, { org, uid: u.uid, parte: 'timi_voz' })
+      return { formato: 'ouvi', transcricao: txt(fala, 3000) }
+    }
+    if (!(await museLigado(org))) return { formato: 'desligado', transcricao: '' }
+  }
   const pessoas = !cria && !timi ? [] : (Array.isArray(corpo.pessoas) ? corpo.pessoas : []).filter((p) => p && idOk(p.id)).slice(0, 800)
     .map((p) => ({ id: p.id, nome: txt(p.nome, 80), cargo: txt(p.cargo, 80), setor: txt(p.setor, 80), secretaria: txt(p.secretaria, 100), usuario: txt(p.usuario, 40) }))
   if (!pessoas.length && !timi) throw Object.assign(new Error('Não há ninguém que você possa marcar agora.'), { codigo: 400 })

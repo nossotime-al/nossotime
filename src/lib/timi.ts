@@ -1,5 +1,6 @@
 import { AJUDA } from './ajuda'
 import type { Aberto } from './abertos'
+import type { Pendente } from './agente/regras'
 import { manualDoApp } from './comoFazer'
 import type { Conversa } from './dados'
 import { seloFerias, type Ferias } from './ferias'
@@ -110,9 +111,9 @@ export const treinarComTimi = () => { por(TREINO, '1'); location.hash = '#novo' 
 export const chegouPergunta = () => levar(PERGUNTA)
 export const chegouTreino = () => levar(TREINO) === '1'
 
-export type Fala = { de: 'eu' | 'timi'; texto: string; itens?: string[]; abrir?: string; montou?: boolean; /** virou feito: a linha verde no lugar do formulário */ feito?: boolean; /** o aviso que chegou: ele conta e a pessoa responde ali */ aviso?: { id: string; item?: string; reuniao?: string } }
-/** A conversa continua a mesma se a pessoa abrir um cartão e voltar. Some ao fechar o app. */
-type Guardada = { uid: string; falas: Fala[]; antes: string; /** o que ele consultou por último, para a lista continuar abrindo */ vida?: VidaTimi }
+export type Fala = { /** quem dá é a tela, ao pôr na conversa (src/lib/conversaTimi.ts) */ id?: string; em?: number; /** foi treino: não fica no histórico */ treino?: boolean; de: 'eu' | 'timi'; texto: string; itens?: string[]; abrir?: string; montou?: boolean; /** virou feito: a linha verde no lugar do formulário */ feito?: boolean; /** o aviso que chegou: ele conta e a pessoa responde ali */ aviso?: { id: string; item?: string; reuniao?: string } }
+/** O que está na tela, para abrir na hora ao voltar de um cartão. O histórico inteiro fica no banco (conversaTimi.ts). */
+type Guardada = { uid: string; falas: Fala[]; antes: string; /** o que ele consultou por último, para a lista continuar abrindo */ vida?: VidaTimi; /** o agente de regras perguntou e espera a resposta */ pendente?: Pendente }
 let guardada: Guardada = { uid: '', falas: [], antes: '' }
 export const lerConversa = (uid: string): Guardada => (guardada.uid === uid ? guardada : { uid, falas: [], antes: '' })
-export const guardarConversa = (uid: string, falas: Fala[], antes: string, vida?: VidaTimi) => { guardada = { uid, falas, antes, vida } }
+export const guardarConversa = (uid: string, falas: Fala[], antes: string, vida?: VidaTimi, pendente?: Pendente) => { guardada = { uid, falas, antes, vida, pendente } }

@@ -63,6 +63,8 @@ function impede(acao: string, i: Item, d: Direitos, eu: Membro, veTudo: boolean)
   if (acao === 'monitorar' || acao === 'nao_monitorar') return !veTudo || d.souCriador ? 'você já acompanha o que criou' : Boolean(i.monitores?.[eu.id]) === (acao === 'monitorar') ? 'já está assim' : ''
   return ''
 }
+/** Para o agente de regras: a mesma regra dos botões, antes de escolher o cartão. */
+export const podeFazer = (acao: string, i: Item, eu: Membro, veTudo: boolean, adm: boolean) => !impede(acao, i, direitos(i, eu, veTudo, adm), eu, veTudo)
 type AcaoItem = { nome: string; botao: string; feito: string; senha?: boolean; campos?: (a: AcaoTimi, i: Item, d: Direitos, c: ComQuemAge) => Campo[]; faz: (i: Item, v: Record<string, string>, d: Direitos, c: ComQuemAge) => Promise<unknown> }
 const chefe = (c: ComQuemAge) => c.veTudo || c.adm
 const alvosDePassar = (c: ComQuemAge, i: Item) => c.vida.membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (ehNucleo(c.eu.tipo) || m.tipo === 'setor') && podeMarcar(c.eu, m))
@@ -184,6 +186,9 @@ export function respostasDoAviso(n: { item?: string; reuniao?: string }, v: Pick
   if (pode('aprovar_prazo')) return [faz('Aprovar prazo', 'aprovar_prazo', i.id), faz('Negar', 'negar_prazo', i.id)]
   return [...(pode('ciencia') ? [faz('Dar ciência', 'ciencia', i.id)] : []), ...(d.aberto && pode('comentar') ? [faz('Responder', 'comentar', i.id)] : [])]
 }
+
+/** Aviso que ainda espera a pessoa: cobrança, convite, apoio, prazo ou ciência. "Responder" num cartão comum é só um atalho. */
+export const esperaResposta = (l: { acao: AcaoTimi }[]) => l.some((r) => r.acao.acao !== 'comentar')
 
 /** O que o Timi montou para criar: comando, monitoramento, obra, reunião ou lembrete. */
 export function fichaDeCriar(j: ComandoMontado, c: ComQuemAge): Ficha {

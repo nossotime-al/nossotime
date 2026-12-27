@@ -488,6 +488,15 @@ const nossoTime = {
             $id: { '.validate': `newData.hasChildren(['titulo', 'prioridade', 'data', 'criado_em']) && newData.child('titulo').isString() && newData.child('titulo').val().length <= 140` },
           },
         },
+        // A conversa da pessoa com o Timi (dono 27/12): uma só, com histórico. Só ela lê e grava a sua
+        timi_conversa: {
+          $uid: {
+            '.read': `auth.uid === $uid`,
+            '.write': e(ativo, `auth.uid === $uid`),
+            '.indexOn': ['em'],
+            $id: { '.validate': `newData.hasChildren(['de', 'texto', 'em']) && newData.child('de').val().matches(/^(eu|timi)$/) && newData.child('texto').isString() && newData.child('texto').val().length <= 4000 && newData.child('em').isNumber()` },
+          },
+        },
         // Avisos fixados (pedido do dono 30/11): ficam na tela ao abrir o app até cada pessoa fechar.
         // Enviam: Prefeito/Vice/Gabinete do Prefeito (ou do Governador), o Time ADM (dono) e,
         // só quando a secretaria é a única contratante (modelo 3), o Secretário dela.
