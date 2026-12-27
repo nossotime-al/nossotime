@@ -354,6 +354,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
           </ol>
           <div className="ini-acoes">
             {cobravel(atual) && <button type="button" className="ini-bt forte cheio" onClick={() => setAgir({ tipo: 'cobrar', itens: [atual], nome: quem?.nome })}>Cobrar {quem ? (celular ? primeiro(quem.nome) : quem.nome) : ''}</button>}
+            {atual.pedido_etapas && gere(atual) && <button type="button" className="ini-bt forte" onClick={() => ir('#item/' + atual.id)}>Responder o pedido de etapas</button>}
             {atual.pedido_prazo && gere(atual) ? <button type="button" className="ini-bt forte" onClick={() => ir('#item/' + atual.id)}>Responder o pedido de prazo</button>
               : gere(atual) && <button type="button" className="ini-bt forte" onClick={() => setAgir({ tipo: 'prazo', itens: [atual] })}>{celular ? 'Mais prazo' : 'Dar mais prazo'}</button>}
             <button type="button" className={'ini-bt forte' + (gere(atual) ? '' : ' cheio')} onClick={() => ir('#item/' + atual.id)}>Abrir</button>

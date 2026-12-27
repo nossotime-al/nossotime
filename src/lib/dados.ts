@@ -11,10 +11,11 @@ import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
 import { erroFerias, type Ferias } from './ferias'
 import { devolver, type Guardado } from './arquivo'
 import { CORES_ASSUNTO, MAX_ASSUNTOS_ITEM, erroNomeAssunto, idsDoItem, limparNome, type Assunto, type CorAssunto } from './assuntos'
+import { cartaoAprovado, erroEtapas, guardarPedidas, lerPedidas, type EtapaPedida, type PedidoEtapas } from './pedirEtapas'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
 import { linkDaReuniao, linkDaSala } from './salaVideo'
 import { camposDaMudanca, dataPorExtenso, emOutroDia, mudouData, quemAvisar } from './reuniaoData'
-import { assinatura, chefeDoRadar, encerraProjeto, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
+import { assinatura, chefeDoRadar, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
 import { daCentral, quemFazAtaJaEsta } from './ata'
 
 /* ---------------------------------------------------------------- escutas */
@@ -163,6 +164,8 @@ export async function recusarApoio(item: Item, eu: Membro, texto: string) {
 
 export async function fecharItem(item: Item, eu: Membro, texto: string, arquivos: File[], chefe = false) {
   if (item.formato !== 'simples' && !encerraProjeto(item, eu, chefe)) throw new Error('Só o chefe encerra o projeto.')
+  const faltam = etapasQueFaltam(item)
+  if (faltam && !chefe && item.criador !== eu.id) throw new Error(`Conclua antes ${faltam === 1 ? 'a etapa que falta' : `as ${faltam} etapas que faltam`}.`)
   if (!texto.trim()) throw new Error('Escreva como foi resolvido.')
   const anexos = arquivos.length ? await enviarVarios(`itens/${item.id}`, arquivos) : undefined
   await registrar(item, eu, { tipo: 'fechamento', texto: texto.trim(), anexos }, {
@@ -225,6 +228,11 @@ export async function concluirEtapa(item: Item, eu: Membro, et: EtapaV, texto: s
   await registrar(item, eu, { tipo: 'etapa', pct, texto: `${et.texto}${t ? ': ' + t : ''}`, anexos, local }, {
     [`${caminhoEt}/feito`]: feito, progresso: pct, status: item.status === 'aberto' ? 'andamento' : item.status, ...extra,
   })
+  // comando em etapas (dono 27/12): quem mandou acompanha cada etapa concluída
+  if (item.formato === 'simples' && item.criador !== eu.id) {
+    const c = contaEtapas(item.etapas), n = c.feitas + 1
+    void avisar(item.criador, `${n >= c.total ? 'Todas as etapas feitas' : 'Etapa concluída'}: ${item.titulo}`, `${eu.nome}: ${et.texto} (${n} de ${c.total})`, item.id)
+  }
 }
 /** Central (dono 23/12): resposta de um toque à pergunta do projeto parado. Atualiza o projeto, fica no histórico e avisa o chefe. */
 export async function responderPergunta(item: Item, eu: Membro, r: { tipo: 'sim' | 'nao' | 'problema'; texto?: string; fotos?: File[]; para?: number }) {
@@ -411,6 +419,34 @@ export async function retirarPedidoPrazo(item: Item, eu: Membro) {
   if (!item.pedido_prazo) return
   await registrar(item, eu, { tipo: 'prazo_retirado', texto: 'Retirou o pedido de mais prazo', de: item.pedido_prazo.de, para: item.pedido_prazo.para }, { pedido_prazo: null })
 }
+/** Dono 27/12: quem recebeu o comando pede para fazer em etapas; quem mandou é avisado. */
+export async function pedirEtapas(item: Item, eu: Membro, lista: EtapaPedida[]) {
+  const erro = erroEtapas(lista, item.prazo)
+  if (erro) throw new Error(erro)
+  if (item.formato !== 'simples' || contaEtapas(item.etapas).total) throw new Error('Este já anda por etapas.')
+  if (item.pedido_etapas) throw new Error('Já tem um pedido de etapas aguardando resposta.')
+  const pedido: PedidoEtapas = { uid: eu.id, nome: eu.nome, em: Date.now(), etapas: guardarPedidas(lista) }, l = lerPedidas(pedido)
+  await registrar(item, eu, { tipo: 'etapas_pedidas', texto: textoDasPedidas(pedido) }, { pedido_etapas: pedido })
+  if (item.criador !== eu.id) void avisar(item.criador, `Pedido de etapas: ${item.titulo}`, `${eu.nome} pede para fazer em ${l.length} etapas: ${cabe(textoDasPedidas(pedido))}`, item.id, item.nivel === 'urgente')
+}
+/** "1. Medir (até 28/12); 2. Comprar": o pedido inteiro fica escrito no histórico, mesmo se for negado. */
+const textoDasPedidas = (p: PedidoEtapas) => lerPedidas(p).map((e, k) => `${k + 1}. ${e.texto}${e.prazo ? ` (até ${new Date(e.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })})` : ''}`).join('; ')
+/** No aviso cabe um resumo; a lista inteira está no pedido. */
+const cabe = (t: string) => (t.length > 180 ? t.slice(0, 179).trimEnd() + '…' : t)
+/** Quem mandou (ou o chefe / ADM) aprova ou nega. Aprovar põe as etapas no comando; negar exige o motivo. O prazo não muda. */
+export async function decidirEtapas(item: Item, eu: Membro, aprovar: boolean, texto: string) {
+  const p = item.pedido_etapas, t = texto.trim()
+  if (!p) throw new Error('Esse pedido já foi respondido.')
+  if (!aprovar && t.length < 5) throw new Error('Escreva o motivo para negar.')
+  const n = lerPedidas(p).length, mud: Record<string, unknown> = { pedido_etapas: null }
+  if (aprovar) { mud['etapas/cartoes/pedido'] = cartaoAprovado(p); mud.progresso = 0 }
+  await registrar(item, eu, { tipo: aprovar ? 'etapas_aprovadas' : 'etapas_negadas', texto: [aprovar ? `${n} etapas` : '', t].filter(Boolean).join('. ') }, mud)
+  if (p.uid !== eu.id) void avisar(p.uid, `${aprovar ? 'Etapas aprovadas' : 'Etapas negadas'}: ${item.titulo}`, aprovar ? `${eu.nome} aprovou as ${n} etapas. ${t || 'Abra e conclua uma por uma'}` : `${eu.nome} negou o pedido: ${t}`, item.id)
+}
+/** Quem pediu pode retirar o pedido enquanto ninguém respondeu. */
+export async function retirarPedidoEtapas(item: Item, eu: Membro) {
+  if (item.pedido_etapas) await registrar(item, eu, { tipo: 'etapas_retiradas', texto: 'Retirou o pedido de etapas' }, { pedido_etapas: null })
+}
 /** Repassar: troca quem executa. O prazo original continua o mesmo (não zera). */
 export async function repassarItem(item: Item, eu: Membro, de: string, para: Membro, motivo: string) {
   if (motivo.trim().length < 5) throw new Error('Escreva o motivo do repasse.')
@@ -473,7 +509,7 @@ async function mudarDeCasa(item: Item, eu: Membro, org: string, quem: { particip
   if (listaCartoes(item.etapas).some((c) => c.feitas > 0)) throw new Error('Este projeto já tem etapa entregue aqui. Escolha alguém desta equipe.')
   const agora = Date.now(), { id, org: _o, ...resto } = item as Item & { org?: string }; void _o
   await update(ref(db), {
-    [caminhoDe(org, 'itens', id)]: limpo({ ...resto, ...quem, monitores: undefined, radar: undefined, ciencias: undefined, cobrancas: undefined, ultima_cobranca: undefined, pedido_prazo: undefined, atualizado_em: agora, registros: { ...resto.registros, [push(no('x')).key!]: reg } }),
+    [caminhoDe(org, 'itens', id)]: limpo({ ...resto, ...quem, monitores: undefined, radar: undefined, ciencias: undefined, cobrancas: undefined, ultima_cobranca: undefined, pedido_prazo: undefined, pedido_etapas: undefined, atualizado_em: agora, registros: { ...resto.registros, [push(no('x')).key!]: reg } }),
     ...Object.fromEntries(Object.keys(quem.participantes).map((uid) => [caminhoDe(org, 'caixa', uid, id), agora])), [['instituicoes', INST, 'comandos_enviados', eu.id, id].join('/')]: { org, titulo: item.titulo, em: agora },
     [caminho('planos', pid, 'fora', id)]: org, [caminho('itens', id)]: null, [caminho('caixa', eu.id, id)]: null,
   })

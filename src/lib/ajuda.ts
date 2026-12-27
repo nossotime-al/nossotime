@@ -76,6 +76,7 @@ export const AJUDA: Record<string, string> = {
   // Etapas (Etapas.tsx)
   // Palco (inicio/Palco.tsx)
   // Mais prazo (MaisPrazo.tsx)
+  'g3-pedir-etapas': 'Escreva de 2 a 12 etapas, com data se quiser. Quem mandou o comando aprova ou nega. Aprovadas, você conclui uma por uma.',
   'g3-pedir-prazo': 'Abre o pedido de nova data, com o motivo. Quem mandou o comando aprova ou nega, e fica no histórico.',
   // Código das 2 etapas (DuasEtapas.tsx)
   // Chat (Chat.tsx)

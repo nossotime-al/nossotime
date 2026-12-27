@@ -1,5 +1,5 @@
 {
-  "versao": "1.1",
+  "versao": "1.2",
   "data": "2026-12-27",
   "empresa": {
     "nome": "Nosso Time",
@@ -50,7 +50,7 @@
       "titulo": "O que o sistema faz",
       "blocos": [
         "**Nosso Time**",
-        "- Comandos, tarefas e chamados com prazo, responsável, anexos, ciência, cobrança, pedido de mais prazo, pedido de apoio e histórico.",
+        "- Comandos, tarefas e chamados com prazo, responsável, anexos, ciência, cobrança, pedido de mais prazo, pedido para fazer em etapas (quem mandou aprova ou nega), pedido de apoio e histórico.",
         "- Monitoramentos e obras com etapas, fotos e, nas obras, o ponto do mapa onde a etapa foi concluída.",
         "- Reuniões com pauta, convidados, ata escrita, falada ou feita a partir da gravação da reunião, e videoconferência própria.",
         "- Chat entre duas pessoas, com texto, foto, PDF, áudio e chamada de voz e vídeo.",

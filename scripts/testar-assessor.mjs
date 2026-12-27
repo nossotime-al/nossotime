@@ -57,6 +57,16 @@ confere('vence hoje comigo, monitoramento: Concluir agora', fala({ rota: 'item',
 f = fala({ rota: 'item', arg: 'v', itens: hoje, podeAqui: pode(false, false) })
 confere('vence hoje comigo e não posso nada aqui: só o aviso, sem botão', f && f.texto === 'Ainda dá tempo.' && f.botoes.length === 0, f)
 confere('o que a tela de outra demanda deixa fazer não vale aqui', fala({ rota: 'item', arg: 'v', itens: hoje, podeAqui: { id: 'x', fechar: true, prazo: true } })?.botoes.length === 0)
+// dono 27/12 13h14: "Lembre que o timi é o assessor e avisa tudo". Pedido de etapas ou de prazo esperando resposta nunca vira "tudo em dia".
+const etapas = { pedido_etapas: { uid: 'm', nome: 'Marcos Reis', em: AGORA - 36e5, etapas: { e1: { texto: 'Medir', ordem: 1 }, e2: { texto: 'Comprar', ordem: 2 }, e3: { texto: 'Pintar', ordem: 3 } } } }, maisPrazo = { pedido_prazo: { uid: 'm', nome: 'Marcos Reis', em: AGORA, de: 0, para: 0, motivo: 'chuva' } }
+f = fala({ abriu: true, itens: [item('p', 9 * D, 'eu', MARCOS, etapas)] })
+diz('ao abrir com pedido de etapas: conta quem pediu', f, /^(?!.*Nada atrasado).*Marcos pediu para fazer em etapas: Comando p\. Falta a sua resposta/, 'neutro'); confere('ao abrir com pedido: leva ao comando', f?.botoes[0]?.ir === '#item/p', f)
+diz('ao abrir com pedido de prazo', fala({ abriu: true, itens: [item('p', 9 * D, 'eu', MARCOS, maisPrazo)] }), /Marcos pediu mais prazo: Comando p/, 'neutro')
+f = fala({ abriu: true, itens: [item('p', 9 * D, 'eu', MARCOS, etapas), item('q', 9 * D, 'eu', MARCOS, maisPrazo)] })
+diz('ao abrir com dois pedidos', f, /Dois pedidos esperam a sua resposta/); confere('dois pedidos: mostra na conversa', f?.botoes[0]?.pergunta === 'O que espera por mim?', f)
+diz('quem pediu não ouve que falta a resposta dele', fala({ abriu: true, itens: [item('p', 9 * D, 'lia', EU, etapas)] }), /^(?!.*sua resposta).*Nada atrasado/)
+diz('no comando com pedido de etapas', fala({ rota: 'item', arg: 'p', itens: [item('p', 9 * D, 'eu', MARCOS, etapas)] }), /Marcos pede para fazer em três etapas\. Começa por "Medir"/, 'neutro')
+diz('no comando com pedido de prazo', fala({ rota: 'item', arg: 'p', itens: [item('p', 9 * D, 'eu', MARCOS, maisPrazo)] }), /Marcos pede mais prazo/, 'neutro')
 // trava geral: nenhuma fala pergunta sem dar como responder
 for (const [nome, x] of FALAS) if (x && /\?/.test(`${x.titulo} ${x.texto}`) && !x.botoes.length) falhas.push(`pergunta sem botão (${nome}) | veio: ${JSON.stringify(x)}`)
 

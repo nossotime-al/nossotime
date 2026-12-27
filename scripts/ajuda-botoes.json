@@ -708,7 +708,8 @@
   "Enviar": "isento:o ? Comentar logo acima explica",
   "Reabrir": "isento:não é botão principal",
   "Confirmar: parar de repetir Parar de repetir": "isento:não é botão principal",
-  "Excluir": "isento:não é botão principal"
+  "Excluir": "isento:não é botão principal",
+  "Ver o pedido de etapas": "isento:só rola até o pedido de etapas"
  },
  "src/telas/LeituraDado.tsx": {
   "Minhas cobranças": "isento:atalho depois de enviar: abre a lista de cobranças",
@@ -1327,7 +1328,8 @@
   "Abrir": "isento:não é botão principal",
   "aria:Anterior": "isento:anterior",
   "Próximo": "isento:próximo",
-  "classe:ini-prox": "isento:não é botão principal"
+  "classe:ini-prox": "isento:não é botão principal",
+  "Responder o pedido de etapas": "isento:não é botão principal"
  },
  "src/telas/inicio/InicioEmCena.tsx": {
   "Responder o pedido de prazo": "isento:não é botão principal",
@@ -1339,7 +1341,8 @@
   "Reuniões da Central": "isento:não é botão principal",
   "Um pedido de outra secretaria": "isento:não é botão principal",
   "Agora pt-BR America/Maceio": "isento:não é botão principal",
-  "No prazo %": "isento:não é botão principal"
+  "No prazo %": "isento:não é botão principal",
+  "Responder o pedido de etapas": "isento:não é botão principal"
  },
  "src/telas/inicio/Palco.tsx": {
   "Foco ligado: só o que pede ação. Sair do foco": "isento:o texto do botão já explica",
@@ -1394,6 +1397,16 @@
   "Mudar o texto": "isento:não é botão principal",
   "Separando as fotos… Trocar fotos Pôr fotos": "isento:não é botão principal",
   "Trocar fotos": "isento:não é botão principal"
+ },
+ "src/telas/PedirEtapas.tsx": {
+  "Voltar": "isento:voltar",
+  "Salvando… Negar o pedido": "isento:não é botão principal",
+  "Negar": "isento:não é botão principal",
+  "Aprovar": "isento:não é botão principal",
+  "aria:Fechar": "isento:fechar",
+  "classe:pe-tira": "isento:tira a etapa da lista",
+  "Mais uma etapa": "isento:acrescenta uma linha",
+  "classe:primario mp-enviar": "isento:não é botão principal"
  },
  "src/telas/ApresReuniao.tsx": {
   "aria:Fechar": "isento:fechar",
