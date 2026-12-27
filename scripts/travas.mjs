@@ -517,7 +517,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const dados = semComentario(ler('src/lib/dados.ts')), tela = semComentario(ler('src/telas/ItemTela.tsx')), regras = ler('firebase/database.rules.json')
   ver('pedir confere a justificativa e não deixa dois pedidos', /const m = motivo\.trim\(\), erro = erroPedido\(/.test(dados) && /if \(item\.pedido_prazo\) throw/.test(dados))
   ver('aprovar grava o prazo novo; negar pede motivo', /pedido_prazo: null, \.\.\.\(aprovar \? \{ prazo: p\.para \} : \{\}\)/.test(dados) && /!aprovar && t\.length < 5/.test(dados))
-  ver('quem mandou é avisado do pedido e quem pediu, da resposta', /avisar\(item\.criador, `Pedido de mais prazo/.test(dados) && /avisar\(p\.uid, /.test(dados))
+  ver('quem mandou é avisado do pedido e quem pediu, da resposta', /avisarNoItem\(item, item\.criador, `Pedido de mais prazo/.test(dados) && /avisarNoItem\(item, p\.uid, `\$\{aprovar \? 'Prazo aprovado'/.test(dados))
   ver('só quem está no comando pede; só quem gerencia decide', /podeDecidirPrazo = aberto && podeGerir/.test(tela) && /podePedirPrazo = aberto && souPart && !podeGerir && !i\.pedido_prazo/.test(tela) && /<PrazoA /.test(tela))
   ver('regra: o prazo só muda por quem mandou ou o chefe', /"prazo": \{\s*"\.validate": "\(\(newData\.val\(\) === data\.val\(\)\) \|\| \(!data\.exists\(\)\) \|\| \(data\.parent\(\)\.child\('criador'\)\.val\(\) === auth\.uid\)/.test(regras))
   ver('regra: pedido em nome próprio, com justificativa de 10 letras', regras.includes('"pedido_prazo"') && regras.includes("newData.child('motivo').val().length >= 10") && regras.includes("newData.child('de').val() === newData.parent().child('prazo').val()"))
@@ -3501,7 +3501,9 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
 {
   const ni = ler('src/telas/NovoItem.tsx'), at = ler('src/lib/acoesTimi.ts'), tm = ler('src/telas/fone/Timi.tsx'), rg = ler('src/lib/agente/regras.ts'), it = ler('src/telas/ItemTela.tsx'), cv = ler('src/telas/ComandoVoz.tsx')
   // a) tela de comando: o campo do responsável aparece também no comando simples com 2+ marcados, e o envio exige a escolha
-  trava('Responsável: Novo Comando pede o responsável sempre que há mais de uma pessoa (comando simples também)', /\{!outraSec && escolhidos\.length > 1 && \(\s*<label className="campo nv-resp"/.test(ni) && /if \(!respDoComando\) throw/.test(ni) && /respDoComando = escolhidos\.length === 1 \? escolhidos\[0\]\.id : escolhidos\.some\(\(m\) => m\.id === respCmd\) \? respCmd : ''/.test(ni) && /if \(!respFinal\) throw/.test(cv))
+  trava('Responsável: Novo Comando pede o responsável sempre que há mais de uma pessoa (comando simples também)', /\{!outraSec && escolhidos\.length > 1 && !todosCuidam && \(\s*<label className="campo nv-resp"/.test(ni)
+    // só o projeto que entra numa meta dispensa a escolha: ali todos os marcados são responsáveis (dono 27/12 17h09)
+    && /const todosCuidam = formato !== 'simples' && nucleo && Boolean\(noPlano\)\n/.test(ni) && /if \(!respDoComando\) throw/.test(ni) && /respDoComando = todosCuidam \? escolhidos\[0\]\?\.id \?\? '' : escolhidos\.length === 1 \? escolhidos\[0\]\.id : escolhidos\.some\(\(m\) => m\.id === respCmd\) \? respCmd : ''/.test(ni) && /if \(!respFinal\) throw/.test(cv))
   // b) Timi: várias pessoas, ninguém vira responsável sozinho; a ficha não envia sem a escolha
   const f = tentar(() => new Function(stripTypeScriptTypes(trecho('src/lib/acoesTimi.ts', 'export function respDaFicha', "\n}\n") + trecho('src/lib/acoesTimi.ts', 'export const faltaResponsavel', "\n}\n")).replaceAll('export ', '') + '\nreturn { respDaFicha, faltaResponsavel }')())
   const ficha = { campos: [{ k: 'pessoas' }, { k: 'responsavel', dasMarcadas: true }] }

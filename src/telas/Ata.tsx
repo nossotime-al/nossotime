@@ -166,7 +166,8 @@ function EscolheQuem({ d, pessoas, mudar, trava }: { d: DecisaoDaAta; pessoas: M
 /* ------------------------------------------------------------------ quem chamou a reunião */
 /** As decisões da ata: quem chamou confere e manda cada uma; vira comando com responsável e prazo, e a Central cobra sozinha. */
 export function DecisoesDaAta({ r, eu, membros, ir }: { r: Reuniao; eu: Membro; membros: Membro[]; ir: (h: string) => void }) {
-  const l = Object.entries(r.ata?.decisoes ?? {}).filter((x): x is [string, DecisaoDaAta] => Boolean(x[1])), manda = r.criador === eu.id && ehNucleo(eu.tipo)
+  const l = Object.entries(r.ata?.decisoes ?? {}).filter((x): x is [string, DecisaoDaAta] => Boolean(x[1]))
+  const manda = r.criador === eu.id && ehNucleo(eu.tipo)
   // dono 27/12 17h14: o Governador e o Prefeito mandam para qualquer pessoa, de qualquer secretaria; o Secretário, para qualquer pessoa da dele
   const doGoverno = usePessoas(eu, membros, euTopo(eu) && manda && l.length > 0)
   if (!l.length) return null
