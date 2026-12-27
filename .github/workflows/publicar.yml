@@ -41,6 +41,8 @@ jobs:
       - name: Trava do "?" nos botões principais (dono 27/12)
         id: travas_ajuda
         run: node scripts/trava-ajuda.mjs
+      - name: Pauta e apresentação da reunião das metas (dono 27/12)
+        run: node scripts/testar-pauta.mjs
       - name: Trava da "Entrar como" (dono 13/12)
         run: node scripts/trava-espelho.mjs
       - name: Trava da senha de 6 dígitos nas ações importantes (dono 14/12)
