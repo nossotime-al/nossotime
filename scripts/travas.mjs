@@ -3301,7 +3301,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   }
   // dono 27/12 1h45, sobre o menu cinza do iPhone nas Demandas: "Melhore isso, tem que ser foda! Cinematográfico"
   { const cpt = ler('src/telas/fone/Completa.tsx'), esc = ler('src/telas/fone/Escolha.tsx')
-    trava('Demandas no celular: os filtros abrem de baixo com a lista atrás (dono 27/12 9h19), todos eles, e nunca no menu do aparelho nem na tela inteira', !/<select/.test(cpt.slice(cpt.indexOf('function BuscaDemandas'), cpt.indexOf('function emVolta'))) && /opcoes=\{filtros\.map\(/.test(cpt) && /className="esf-fundo"/.test(esc) && !/es-palco|noArco/.test(esc) && /opcoes\.map\(\(o\) => <button/.test(esc) && !/opcoes\.(filter|slice)/.test(esc) && /\.esf \{[^}]*max-height:80svh;[^}]*var\(--fo-3\); color/.test(ler('src/telas/fone/escolha.css'))) }
+    trava('Demandas no celular: o que mostrar em pílulas (dono 27/12 18h42) e o assunto abre de baixo com a lista atrás (dono 27/12 9h19), nunca no menu do aparelho nem na tela inteira', !/<select/.test(cpt.slice(cpt.indexOf('function BuscaDemandas'), cpt.indexOf('function emVolta'))) && /className="orb-pilulas"[^>]*>\{filtros\.map\(/.test(cpt) && /className="esf-fundo"/.test(esc) && !/es-palco|noArco/.test(esc) && /opcoes\.map\(\(o\) => <button/.test(esc) && !/opcoes\.(filter|slice)/.test(esc) && /\.esf \{[^}]*max-height:80svh;[^}]*var\(--fo-3\); color/.test(ler('src/telas/fone/escolha.css'))) }
   trava('Celular: o Voltar do comando fica sempre no alto', /\.detalhe > \.voltar \{[^}]*order:-9 !important/.test(ler('src/telas/fone/completa.css')))
   // dono 26/12 23h45 e 23h47: "simplificar ao máximo, não mudar as configurações e as funções"
   { const itf = ler('src/telas/ItemTela.tsx'), nvf = ler('src/telas/NovoItem.tsx'), abf = ler('src/telas/Abertos.tsx'), cpf = ler('src/telas/fone/completa.css')
@@ -3448,6 +3448,10 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
 // Dono 27/12 18h21: "Tirar o anel" das Demandas. O anel grande fica só no Painel; Demandas no celular abre direto na lista, sem "Mais"
 {
   const cx = ler('src/telas/Caixa.tsx')
+  // dono 27/12 18h42: "Destaque e grade". A mais perto do prazo em destaque, com os botões; as outras em quadros, dois por linha, em todo aparelho
+  { const tl = ler('src/telas/fone/Telas.tsx'), grade = tl.slice(tl.indexOf('export function DemandasEmGrade'), tl.indexOf('// ---------- Abrir um comando')), cx2 = ler('src/telas/Caixa.tsx'), oc = ler('src/telas/fone/orbita.css')
+    trava('Demandas no celular: destaque e grade, sem anel', /\{orbita \? <DemandasEmGrade lista=\{\[\.\.\.comNovidade, \.\.\.semNovidade\]\}/.test(cx2) && /<Destaque i=\{primeira\}/.test(grade) && /className="orb-grade"/.test(grade) && /<Quadro key=\{i\.id\}/.test(grade) && !/<Giro|<Circulo|<AnelPequeno/.test(grade)
+      && /vivas\.reduce\(\(a, b\) => \(prazo\(b\) < prazo\(a\)/.test(grade) && /\.orb-grade \{ display:grid; grid-template-columns:repeat\(2, minmax\(0, 1fr\)\)/.test(oc) && /\.orb-pilulas \{[^}]*overflow-x:auto/.test(oc)) }
   trava('Demandas no celular: sem o anel grande, direto na lista com busca e filtro em cima', !/DemandasEmOrbita|<EmDia |<Mais /.test(cx) && /<BuscaDemandas /.test(cx) && /<CartaoItem key=\{i\.id\}/.test(cx))
 }
 

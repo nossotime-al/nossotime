@@ -3,6 +3,7 @@ import { semAcento } from '../lib/achaPessoa'
 import { useState } from 'react'
 import { useOrbita } from './fone/Orbita'
 import { BuscaDemandas } from './fone/Completa'
+import { DemandasEmGrade } from './fone/Telas'
 import { Icone } from '../icones'
 import { VigiarNoCartao } from './NaCentral'
 import { temCentral } from '../lib/central'
@@ -101,6 +102,8 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
         <input className="busca" type="search" placeholder="Buscar" aria-label="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </label></div></>}
       {!lista.length && <p className="dica">{orbita && b ? 'Nada com esse nome.' : orbita && f === 'abertos' ? 'Nenhum comando esperando.' : 'Nada aqui.'}</p>}
+      {/* dono 27/12 18h42: "Destaque e grade". No celular, a mais perto do prazo em destaque e as outras em quadros */}
+      {orbita ? <DemandasEmGrade lista={[...comNovidade, ...semNovidade]} podeCobrar={veTudo} ir={ir} novidade={(i) => { const n = novidades.get(i.id); return n && `${motivoCurto(n)}${n.prazo ? '' : ' · ' + quandoCurto(n.em)}` }} /> :
       <div className={'dem-grupos' + (comNovidade.length && semNovidade.length ? ' dois' : '')}>
         {/* B2-03: cartões com novidade sobem para o topo, com o motivo */}
         {comNovidade.length > 0 && <section className="dem-grupo novidade">
@@ -111,7 +114,7 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
           {comNovidade.length > 0 && <p className="nt-sec-caixa">OUTROS</p>}
           {semNovidade.map((i) => <CartaoItem key={i.id} i={i} grande vigiar={<VigiarNoCartao eu={eu} i={i} />} tags={tags(i)} abrir={() => ir('#item/' + i.id)} />)}
         </section>}
-      </div>
+      </div>}
       {orbita && relatorio}
       </>
     </div>

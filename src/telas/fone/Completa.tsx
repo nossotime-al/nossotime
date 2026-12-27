@@ -31,8 +31,8 @@ export function BuscaDemandas({ busca, buscar, filtro, filtros, filtrar, assunto
   return (
     <div className="dem-achar">
       <label className="dem-busca"><Icone n="busca" t={18} /><input className="busca" type="search" placeholder="Buscar" aria-label="Buscar" value={busca} onChange={(e) => buscar(e.target.value)} /></label>
-      {/* dono 27/12 1h45: no lugar do menu cinza do aparelho; 9h19: abre de baixo, com a lista atrás */}
-      <Escolha nome="Mostrar" valor={filtro} escolher={filtrar} opcoes={filtros.map(([id, nome, n]) => ({ id, nome, n, cor: COR_DO_FILTRO[id] }))} />
+      {/* dono 27/12 18h42 ("Destaque e grade"): o que mostrar vira uma fileira de pílulas com o número, que corre para o lado */}
+      <div className="orb-pilulas" role="group" aria-label="Mostrar">{filtros.map(([id, nome, n]) => <button key={id} type="button" aria-pressed={id === filtro} className={id === filtro ? 'on' : undefined} onClick={() => { if (id !== filtro) filtrar(id) }}>{nome}<b className={n && id !== filtro && COR_DO_FILTRO[id] ? 'orb-t-' + COR_DO_FILTRO[id] : undefined}>{n}</b></button>)}</div>
       {assuntos.length > 0 && <Escolha nome="Assunto" valor={assunto} escolher={porAssunto} opcoes={[{ id: '', nome: 'Todos os assuntos' }, ...assuntos.map(([id, nome]) => ({ id, nome }))]} />}
     </div>
   )
