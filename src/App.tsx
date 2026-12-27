@@ -82,6 +82,7 @@ import { lerLateral } from './lib/lateral'
 import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
 import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
 import { abrirComPasse } from './lib/passe'
+import { definirPasta } from './lib/donoDoAssunto'
 import { marcaVisitaAdm, useEspelho } from './lib/espelho'
 import { sair } from './lib/acesso'
 import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
@@ -219,6 +220,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => escutarOrgGabinete(setGabOrg), [])
   const governanca = Boolean(govOrg) && perfilGovernanca(eu.tipo) && !eu.dono && (eu.visita ? eu.visita === govOrg : ORG === govOrg)
   definirGovernanca(governanca)
+  definirPasta(nomeOrg)
   const doGabinete = ehGabinetePrefeito(eu.tipo) || governanca
   const adm = Boolean(eu.adm || eu.dono)
   // Dados públicos (regra do dono, SEMPRE): Prefeito/Governador, Vice, Gabinete deles, super secretaria e o dono veem o lugar

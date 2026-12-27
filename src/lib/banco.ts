@@ -47,7 +47,7 @@ export const CARTOES: ItemBanco[] = [
   C('campo', 'formularios', 'Formulários do mês', 'Visitas de cada formulário das equipes e quantas deram problema.'),
   C('campo', 'fora', 'Vistorias fora da unidade', 'Vistorias com a foto de chegada tirada longe da unidade.'),
   C('dados', 'meta-real', 'Meta x realizado', 'Indicadores da área contra a meta, com barra.', { efeitos: ['meta'] }),
-  C('dados', 'vizinhos', 'Comparar com os vizinhos', 'Repasses do Estado: o município contra os da mesma região.'),
+  C('dados', 'vizinhos', 'Comparar com os vizinhos', 'Repasses do Estado: o município contra os da mesma região.', { areas: [] }),
   C('dados', 'fugiu', 'Fugiu da média', 'Indicadores que saíram do normal na última coleta.', { areas: ['saude'] }),
   C('dados', 'vacina', 'Vacina', 'Cobertura de vacinação, com alerta abaixo da meta de 95%.', { areas: ['saude'], efeitos: ['meta'] }),
   C('dados', 'escola', 'Alfabetização e escola', 'Alfabetização, abandono e matrículas.', { areas: ['educacao'] }),
