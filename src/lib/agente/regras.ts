@@ -114,7 +114,10 @@ function interpretar(dito0: string, c: Contexto): Entendido | null {
   if (/^quem\b.*\bmais\b.*\b(?:comandos?|tarefas?|demandas?|trabalho)\b/.test(base(t))) return perguntasSoltas(t, base(t), c)
   // "tem como apagar mensagem?": pergunta de como é, não pedido
   const duvida = /^(?:tem como|da (?:para|pra)|e possivel)\b/.test(base(t)) ? doManual(t) : null; if (duvida) return diz(textoDoManual(duvida, c.vida.eu.tipo))
-  const antes = c.pendente ? null : outroJeito(t, PRIMEIRO), r = (antes && ler(antes, c)) || ler(dito, c); if (r || !t) return r
+  const antes = c.pendente ? null : outroJeito(t, PRIMEIRO)
+  // "o que foi concluído hoje?", "o que está comigo?": a resposta certa mora nas perguntas soltas
+  if (!c.pendente && /^(?:o )?que (?:(?:eu )?conclui|foi (?:concluido|resolvido|feito))\b.*\b(?:hoje|ontem|semana)\b|^o que (?:esta comigo|aconteceu (?:hoje|ontem|essa semana))\?$/.test(base(antes ?? t))) { const p = perguntasSoltas(antes ?? t, base(antes ?? t), c); if (p) return p }
+  const r = (antes && ler(antes, c)) || ler(dito, c); if (r || !t) return r
   const outro = outroJeito(t, DEPOIS)
   return (outro && ler(outro, c)) || nomeNoFim(t, c) || perguntasSoltas(t, base(t), c)
 }

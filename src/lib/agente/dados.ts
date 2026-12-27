@@ -32,6 +32,11 @@ const PERGUNTA = /^(?:e |me |timi |entao )*(?:quant[oa]s?|quais|qual|que|quem|on
 /** Conversa sobre o próprio trabalho no app: comando, reunião, equipe. Não é dado público. */
 const DO_APP = /\b(?:comandos?|tarefas?|demandas?|reunia\w*|reunioes|lembretes?|cobr\w+|prazos?|pendencias?|ciencia|online|ferias|chat|mensagens?|conversas?|avisos?|comigo|equipe|agenda|formulario|configurac\w*|senha|perfil|botao|monitoramentos?|criar|cria|marcar|mandar|enviar|convid\w+|participantes?|atas?)\b/
 const COMO_USA = /^(?:o que (?:e|sao|significa|quer dizer)|para que serve|pra que serve|como (?:funciona|uso|usar|abro|abrir|entro|entrar|vejo|ver|acesso|crio|criar|faco|fazer))\b/
+/** "O que tem atrasado pra mim?" (dono 27/12 12h46: respondeu com o tratamento de câncer que começou atrasado). Sem dizer de que dado fala, atraso,
+ *  pendência e urgência são os da pessoa. "Que eu mandei" e "eu devo" também. */
+const DO_TRABALHO = /^(?:atras\w*|venc\w*|pendent\w*|urgent\w*|parad\w*|aberto|abertos|aberta|abertas|novo|novos|nova|novas|novidades?|resolv\w*|faz\w*|fez|fiz|fizeram|devo|devendo|falta|faltam|faltando|tras|esperando|espera|chegou|conclu\w*|termin\w*|entreg\w*|mand\w*|receb\w*|obras?|projetos?|importantes?|prioridades?|primeiro|dias?|nao|servico|trabalho|sobrou|restou|estou|minhas|meus|deix\w*|perd\w*|esquec\w*|ficou)$/
+const PESSOAL = /\b(?:eu (?:devo|mandei|pedi|fiz|esqueci|perdi)|(?:que|ja) mandei|me (?:mandaram|pediram|enviaram|cobraram|passaram))\b/
+const doMeuTrabalho = (b: string) => PESSOAL.test(b) || !uteis(b).filter((w) => !DO_TRABALHO.test(w)).length && palavras(b).some((w) => DO_TRABALHO.test(w))
 /** Palavras da pergunta que não dizem qual é o dado. */
 const VAZIAS = new Set(('a o as os e de da do das dos em no na nos nas um uma uns umas para pra pro por com sem que qual quais quanto quanta quantos quantas quem onde quando como cade esta ta estao tao foi foram sao ser e era tem temos ha houve existe '
   + 'me mim eu nos nosso nossa nossos nossas meu minha seu sua mostra mostre mostrar mostrai lista liste listar ver vejo diz diga dizer fala fale falar conta conte contar saber quero queria preciso sabe sobre hoje agora atual atuais atualmente atualizado atualizada atualizados '
@@ -82,7 +87,7 @@ export function assuntoDe(dito: string, antes?: Assunto): { assunto: Assunto; cl
   if (COMO_USA.test(b) || metasComigo(dito)) return null
   if (METAS.test(b) && (pergunta || curta) && !DO_APP.test(b)) return { assunto: 'metas', claro: true, pergunta }
   if (DADOS.test(b) && (pergunta || curta)) return { assunto: 'dados', claro: true, pergunta }
-  if (DO_APP.test(b)) return null
+  if (DO_APP.test(b) || doMeuTrabalho(b)) return null
   if (antes && qtd <= 7 && /^(?:e |quais|qual|quanto|quem|mais|so )/.test(b)) return { assunto: antes, claro: false, pergunta }
   return (pergunta || curta) && uteis(b).length ? { assunto: 'dados', claro: false, pergunta } : null
 }

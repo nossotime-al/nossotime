@@ -20,6 +20,17 @@ const PEDIR = '(?:ped|solicit|quero|precis|gostaria|queria)'
 const VERBO = /^(?:[a-z]{2,}(?:ar|er|ir)|que|para|pra)\b/
 /** Valem antes das regras: a frase seria entendida como outra coisa. */
 export const PRIMEIRO: Jeito[] = [
+  // o que é da pessoa, de outros jeitos (dono 27/12 12h46)
+  [/^quem (?:ainda )?(?:nao (?:fez|entregou|concluiu|terminou|cumpriu)|atrasou|(?:esta|ta) (?:com|em) atraso)(?: (?:o |a |ainda|nada|tarefa|comando|parte|dele|dela|que |eu |mandei|pedi)*)?[\s?!.]*$/, () => 'quem está atrasado?'],
+  [/^(?:o )?que (?:foi que )?(?:eu )?(?:mandei|pedi) (?:e|que) (?:ainda )?(?:nao|ninguem) (?:fizeram|fez|foi feito|entregaram|entregou|cumpriram|concluiram)[\s?!.]*$/, () => 'o que mandei que está atrasado?'],
+  [/^(?:(?:qual|o que) )?(?:e |esta |ta )?(?:o |a )?(?:mais antig[oa]|parad[oa] ha mais tempo)[\s?!.]*$/, () => 'qual o mais atrasado?'],
+  [/^(?:o )?que (?:(?:ainda )?nao foi (?:feito|entregue|concluido|resolvido)|ficou (?:pra|para) tras|(?:esta|ta) (?:parado|ficando (?:pra|para) tras))(?: (?:pra|para) mim)?[\s?!.]*$/, () => 'o que está atrasado?'],
+  [/^(?:o )?que (?:(?:esta|ta) (?:vencendo|perto de vencer|pra vencer|para vencer)|vai vencer)(?: (?:pra|para) mim)?[\s?!.]*$/, () => 'o que vence essa semana?'],
+  [/^(?:o )?que (?:eu )?(?:fiz|terminei|entreguei) (hoje|ontem|essa semana)[\s?!.]*$/, (g) => `o que eu concluí ${g(1)}?`],
+  [/^(?:(?:me )?mostr[ae] )?(?:o )?que (?:(?:eu )?(?:devo|recebi|tenho que resolver)|chegou (?:pra|para) mim|(?:esta|ta) comigo)[\s?!.]*$/, (_, m) => (/^(?:o )?que (?:esta|ta) comigo/.test(m[0]) ? null : 'o que está comigo?')],
+  [/^(?:o )?que (?:eu )?(?:ja )?(?:mandei|enviei)[\s?!.]*$/, () => 'quais comandos eu mandei?'],
+  [/^(?:o )?que (?:chegou|(?:eu )?recebi) (?:(?:pra|para) mim )?(hoje|ontem|essa semana)[\s?!.]*$/, (g) => `o que aconteceu ${g(1)}?`],
+  [/^tem (?:algo|alguma coisa|coisa|algum comando) (?:pra|para) (?:eu |mim )?(?:resolver|fazer|responder|ver)[\s?!.]*$/, () => 'o que está comigo?'],
   [/^(?:anot|registr|lanc)\w* (?:ai )?(?:um |uma )?(?:comando|tarefa|pedido)\s*[:,-]\s*([a-z]+) (?:vai |tem que |precisa |deve )(.+)$/, (g) => `${g(1)}, ${g(2)}`],
   [/^([a-z]+(?: [a-z]+)?), (?:e |eh )?(?:urgentissimo|muito urgente|super urgente|urgente|importante)\s*[,:]\s*(.+)$/, (g) => `${g(1)}, ${g(2)}, urgente`],
   [/^(?:fala|diz|pede|avisa|lembra)\w* (?:para |pra |pro |ao |a |o )(?:o |a )?([a-z]+) (?:para |pra |de )?nao (?:se )?esquecer de (.+)$/, (g) => `${g(1)}, ${g(2)}`],

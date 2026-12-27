@@ -46,6 +46,9 @@ export const CASOS = [
   // secretário(a) só ouve do que é da pasta dele(a)
   ['quanto temos de emendas?', 'dados', /está na página "Emendas parlamentares"/, 'dados:emendas', saude], ['quantos homicídios?', null, null, null, saude], ['dados dos homicídios', 'dados', /Não achei esse dado/, 'dados', saude], ['como está a dengue?', 'dados', /1\.008/, 'dados:datasus2', saude], ['como está a segurança?', 'dados', /não fazem parte da sua secretaria/, 'dados', saude],
   // o que é do trabalho da pessoa continua com o agente de regras
+  // foto do dono, 27/12 12h46: o atraso é o da pessoa, não o do tratamento de câncer, mesmo depois de falar de um dado
+  ...['O que tem atrasado pra mim ?', 'o que tenho atrasado', 'tem algo atrasado?', 'tem coisa vencida', 'o que está pendente pra mim', 'o que tem urgente pra mim', 'o que falta pra mim fazer', 'quem está atrasado', 'o que eu devo', 'o que está parado', 'o que tem de novo', 'qual o mais atrasado'].map((t) => [t, null, null, null, dados, 'dados']),
+  ['me mostra pra mim a dengue', 'dados', /1\.008/],
   ['o que está atrasado?', null], ['quais comandos estão com o Marcos?', null], ['tem reunião amanhã?', null], ['Ana, levantar o estoque de vacinas até sexta', null], ['cria uma meta de vacinação', null], ['como crio uma meta?', null], ['manda a Ana ver os gastos absurdos', null], ['quem está online?', null], ['obrigado', null], ['sim', null], ['bom dia', null], ['o que eu tenho para hoje?', null], ['me lembra de votar amanhã', null], ['cobra o Carlos do mutirão', null], ['como está o mutirão?', null], ['quem é a Ana?', null], ['aceito', null], ['quais as minhas demandas?', null],
 ]
 export function testarGestao(ver = false) {
