@@ -31,9 +31,12 @@ confere('aviso de prazo do Plano: não oferece fechar', !/concluir/.test(nomes({
 confere('outro aviso continua como era: ciência e Responder', nomes({ item: 'c' }) === 'Dar ciência:ciencia,Responder:comentar', nomes({ item: 'c' }))
 // dono 27/12 18h44: "quando eu mando um comando para a pessoa, a responsabilidade é dela": quem mandou cobra ou comenta, não fecha
 const chefe = { id: 'gab', nome: 'Gabi', tipo: 'gabinete', ativo: true }
-const mandado = item('md', { criador: 'gab', criador_nome: 'Gabi' }), semResp = item('sr', { criador: 'gab', responsavel: undefined, responsaveis: undefined }), meu = item('mm', { criador: 'gab', participantes: undefined, responsavel: undefined, responsaveis: undefined })
+// 'md' vence daqui a um minuto: é hoje, a qualquer hora que o teste rode
+const mandado = item('md', { criador: 'gab', criador_nome: 'Gabi', prazo: AGORA + 6e4 }), semResp = item('sr', { criador: 'gab', responsavel: undefined, responsaveis: undefined }), meu = item('mm', { criador: 'gab', participantes: undefined, responsavel: undefined, responsaveis: undefined })
 const vidaC = { ...vida, eu: chefe, itens: [mandado, semResp, meu], membros: [eu, chefe] }, ageC = { ...age, eu: chefe, vida: vidaC }
-const { fechaOComando } = (await import('./agente-carregar.mjs')).modelo
+const { fechaOComando, hojeOuAtrasado } = (await import('./agente-carregar.mjs')).modelo
+const M = Date.UTC(2026, 11, 27, 15)
+confere('cobrar no dia do prazo e depois, não antes', hojeOuAtrasado({ prazo: M + 3 * 36e5 }, M) && hojeOuAtrasado({ prazo: M - 864e5 }, M) && !hojeOuAtrasado({ prazo: M + 864e5 }, M))
 confere('quem mandou não fecha o comando do responsável', !fechaOComando(mandado, 'gab') && fechaOComando(mandado, 'jp'))
 confere('sem responsável: fecha quem foi marcado, não quem mandou', !fechaOComando(semResp, 'gab') && fechaOComando(semResp, 'jp'))
 confere('o comando que ficou com quem mandou ele mesmo fecha', fechaOComando(meu, 'gab'))
