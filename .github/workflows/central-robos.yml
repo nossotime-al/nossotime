@@ -65,6 +65,9 @@ jobs:
       - name: Celular dos avisos dos robôs, regras num banco de teste (dono 15/12)
         # só o dono de verdade lê e grava; não apaga, não esvazia, só celular +55 DDD 9; o último aviso é do servidor
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-dono-avisos.mjs"
+      - name: Ofensa contra colega e apagar no Timi, regras num banco de teste (dono 27/12)
+        # cada pessoa registra só a dela e não apaga; o chefe da secretaria lê; a conversa com o Timi só a própria pessoa apaga
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-respeito.mjs"
       - name: Cliente de demonstração, criar e apagar num banco de teste (sugestão 46, 20/12)
         # só o dono; cria as 4 partes, cada pessoa onde o "Entrar como" procura; apagar some com tudo e não toca cliente real
         run: |
