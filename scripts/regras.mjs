@@ -112,6 +112,8 @@ const foraDoEspelho = 'auth.token.espelho == null'
 const podeIniciarChat = ou(chefeTopoEu, e(`!${chefeTopoAlvo(outroPar)}`, ou(`${alvoM(outroPar)}.child('tipo').val() !== 'secretario'`, topoEu)))
 // B2-15: quem o Time ADM deixou ver a tela do chefe (uid) lê os comandos dele, só para olhar
 const veTelaDe = (uid) => `(${logado} && root.child('instituicoes').child($inst).child('acesso_telas').child(auth.uid).child(${uid}).exists())`
+// as respostas que restam a quem está abaixo, nesta conversa (dono 27/12 22h32)
+const CRED = (d) => `${d}.parent().parent().child('creditos').child(auth.uid)`
 const noPar = ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`)
 
 // convite válido (lido do banco antes da gravação) e queimado na mesma gravação
@@ -655,7 +657,9 @@ const nossoTime = {
                 )),
                 // dono 27/12: ao passar a ata, a outra pessoa já entra na reunião (só ela, e só nessa hora)
                 e(fazAta, `$uid !== auth.uid && newData.child('status').val() === 'participando' && newData.parent().parent().child('ata_de').child('id').val() === $uid`)),
-                '.validate': e(`newData.child('status').isString()`, `newData.child('status').val() !== 'recusado' || (${naoVazio("newData.child('justificativa')")})`),
+                // dono 27/12 22h29: "quem marca a reunião é o chefe para o subordinado": convidado novo só se quem convida pode marcar a pessoa
+                '.validate': e(`newData.child('status').isString()`, `newData.child('status').val() !== 'recusado' || (${naoVazio("newData.child('justificativa')")})`,
+                  ou('data.exists()', '$uid === auth.uid', dono, marcavel('$uid'), doMeuGabinete('$uid'), viceMarcado('$uid'), daMinhaPasta('$uid'), "newData.parent().parent().child('ata_de').child('id').val() === $uid")),
               },
             },
             $outro: { '.validate': true },
@@ -681,7 +685,22 @@ const nossoTime = {
         chats: {
           $par: {
             '.read': e(ou(ativo, gabInst), noPar, foraDoEspelho),
-            '.write': e(ou(ativo, gabInst), noPar, ou('data.exists()', podeIniciarChat, dono), foraDoEspelho),
+            // dono 27/12 22h32: ninguém começa conversa com quem está acima, nem responde à vontade. Quem pode começar grava tudo e,
+            // ao mandar mensagem, dá 3 respostas à outra pessoa (creditos/{uid}). Quem está abaixo só grava a própria mensagem nova,
+            // gastando 1 resposta na mesma gravação; acabaram, só uma nova mensagem de quem está acima abre mais 3.
+            '.write': e(ou(ativo, gabInst), noPar, ou(podeIniciarChat, dono), foraDoEspelho),
+            msgs: {
+              $k: {
+                '.write': e(ou(ativo, gabInst), noPar, foraDoEspelho, '!data.exists()', "newData.child('de').val() === auth.uid",
+                  `${CRED('data')}.isNumber()`, `${CRED('data')}.val() >= 1`, `${CRED('newData')}.val() === ${CRED('data')}.val() - 1`),
+              },
+            },
+            creditos: {
+              $uid: {
+                '.write': e(ou(ativo, gabInst), noPar, foraDoEspelho, '$uid === auth.uid', 'data.isNumber()', 'data.val() >= 1', 'newData.val() === data.val() - 1'),
+                '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() <= 3',
+              },
+            },
           },
         },
         conversas: {

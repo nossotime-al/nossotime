@@ -18,7 +18,7 @@ import { linkDaReuniao, linkDaSala } from './salaVideo'
 import { casaDoProjeto } from './responsaveis'
 import { casas } from './casas'
 import { camposDaMudanca, dataPorExtenso, emOutroDia, mudouData, quemAvisar } from './reuniaoData'
-import { assinatura, chefeDoRadar, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
+import { assinatura, chefeDoRadar, RESPOSTAS_AO_CHEFE, respondeComCredito, textoRespostasAcabaram, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
 import { daCentral, quemFazAtaJaEsta } from './ata'
 
 /* ---------------------------------------------------------------- escutas */
@@ -725,7 +725,18 @@ export async function enviarAnexoChat(p: string, arquivo: Blob, nome: string, or
   await uploadBytes(r, arquivo, { contentType: tipo })
   return { url: enderecoSemChave(r.fullPath), nome, tipo } // sem chave: só as duas pessoas da conversa, pelo servidor
 }
-export async function enviarMensagem(eu: Membro, outro: Pick<Membro, 'id' | 'nome'>, texto: string, anexo?: Anexo, org?: string) {
+/** Dono 27/12 22h32: as respostas que restam a quem está abaixo nesta conversa (null: nenhuma ainda). */
+export const escutarRespostas = (p: string, uid: string, f: (n: number | null) => void, org?: string) => emEspelho() ? (f(null), () => undefined) :
+  onValue(noDe(org, 'chats', p, 'creditos', uid), (s) => f(typeof s.val() === 'number' ? s.val() : null), () => f(null))
+/**
+ * Dono 27/12 22h32: quem está abaixo gasta 1 das respostas que restam na mesma gravação (as regras do banco conferem);
+ * quem está acima, ao mandar mensagem, abre 3 respostas para a outra pessoa (RESPOSTAS_AO_CHEFE). Sem o cargo do outro, nada muda aqui.
+ */
+export async function enviarMensagem(eu: Membro, outro: Pick<Membro, 'id' | 'nome'> & Partial<Pick<Membro, 'tipo' | 'prefeito'>>, texto: string, anexo?: Anexo, org?: string) {
+  const comCargo = outro.tipo ? { tipo: outro.tipo, prefeito: outro.prefeito } : null
+  const gasta = comCargo && respondeComCredito(eu, comCargo), abre = comCargo && !gasta && respondeComCredito(comCargo, eu)
+  const resta = gasta ? await get(noDe(org, 'chats', par(eu.id, outro.id), 'creditos', eu.id)).then((x) => x.val(), () => null) : null
+  if (gasta && !(Number(resta) >= 1)) throw new Error(textoRespostasAcabaram(outro.nome))
   const p = par(eu.id, outro.id)
   const em = Date.now()
   const k = push(noDe(org, 'chats', p, 'msgs')).key!
@@ -734,6 +745,8 @@ export async function enviarMensagem(eu: Membro, outro: Pick<Membro, 'id' | 'nom
     [caminhoDe(org, 'chats', p, 'msgs', k)]: { de: eu.id, texto, em, anexo },
     [caminhoDe(org, 'conversas', eu.id, p)]: { outro: outro.id, nome: outro.nome, ultimo: curto, em, lida: true },
     [caminhoDe(org, 'conversas', outro.id, p)]: { outro: eu.id, nome: eu.nome, ultimo: curto, em, lida: false },
+    ...(gasta ? { [caminhoDe(org, 'chats', p, 'creditos', eu.id)]: Number(resta) - 1 } : {}),
+    ...(abre ? { [caminhoDe(org, 'chats', p, 'creditos', outro.id)]: RESPOSTAS_AO_CHEFE } : {}),
   }))
   // só contagem e horário (sem texto nem nomes), para a auditoria do Time ADM
   void update(noDe(org, 'chats_meta', p), { qtd: increment(1), em: serverTimestamp() }).catch(() => undefined)

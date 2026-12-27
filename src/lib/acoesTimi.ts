@@ -12,7 +12,7 @@ import { ESTILOS_FONE, escolherEstiloFone, lerEstiloFone, type EstiloFone } from
 import { fimDia, inicioDia } from './ferias'
 import { MODELOS_AVISO, guardarModeloAviso, lerModeloAviso, type ModeloAviso } from './fixados'
 import { ORG } from './firebase'
-import { apagaProjeto, atrasado, cartao, fechaOComando, hojeOuAtrasado, doCampo, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, fechado, NIVEIS, paraCampo, podeIniciarChat, podeMarcar, quando, soAcompanha, temResponsavel, type Formato, type Item, type Membro, type Nivel } from './modelo'
+import { apagaProjeto, atrasado, cartao, fechaOComando, hojeOuAtrasado, doCampo, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, fechado, NIVEIS, paraCampo, podeIniciarChat, podeMarcar, acimaDe, quando, soAcompanha, temResponsavel, type Formato, type Item, type Membro, type Nivel } from './modelo'
 import { contaEtapas } from './etapas'
 import { etapasDoTexto, lerPedidas } from './pedirEtapas'
 import { reverPrimeiroUso } from './primeiroUso'
@@ -23,11 +23,11 @@ import type { VidaTimi } from './timi'
  * A IA só diz QUAL ação e com que dados. Aqui vira um formulário pronto na conversa; nada acontece antes de a pessoa tocar no botão dele.
  * Cada ação usa a mesma função e a mesma regra de quem pode do botão da tela: o Timi nunca pode mais do que a pessoa.
  */
-export type Campo = { k: string; nome: string; /** anexo: foto ou PDF, como o botão de anexo da tela */ tipo: 'texto' | 'longo' | 'data' | 'dia' | 'pessoa' | 'pessoas' | 'escolha' | 'anexo'; valor: string; opcoes?: [string, string][]; pessoas?: Pessoa[]; opcional?: boolean; /** escolha entre as pessoas já marcadas; some quando há só uma */ dasMarcadas?: boolean }
+export type Campo = { k: string; nome: string; /** anexo: foto ou PDF, como o botão de anexo da tela */ tipo: 'texto' | 'longo' | 'data' | 'dia' | 'pessoa' | 'pessoas' | 'escolha' | 'anexo'; valor: string; opcoes?: [string, string][]; pessoas?: Pessoa[]; /** dono 27/12 22h28: quem está acima aparece na busca só para o aviso */ acima?: Pessoa[]; /** o aviso é o do chat */ acimaChat?: boolean; opcional?: boolean; /** escolha entre as pessoas já marcadas; some quando há só uma */ dasMarcadas?: boolean }
 export type Ficha = { /** a ação que montou este formulário: "não, o mutirão" troca o cartão */ acao?: AcaoTimi; nome: string; titulo: string; alvos?: string[]; aviso?: string; campos: Campo[]; botao: string; senha?: string; /** arquivos: os anexos escolhidos no formulário */ fazer: (v: Record<string, string>, arquivos?: File[]) => Promise<{ diz: string; itens?: string[] }> }
 export type Pessoa = Membro & { org?: string; org_nome?: string }
 export type Envio = { formato: Formato; nivel: Nivel; titulo: string; descricao: string; prazo: number; destinos: string[]; responsavel: string; local: string; arquivos: File[] }
-export type ComQuemAge = { eu: Membro; vida: VidaTimi; veTudo: boolean; adm: boolean; possiveis: Pessoa[]; nomeTipo: string; arquivos: File[]; ir: (h: string) => void; criar: (e: Envio) => Promise<string> }
+export type ComQuemAge = { eu: Membro; vida: VidaTimi; veTudo: boolean; adm: boolean; possiveis: Pessoa[]; /** dono 27/12 22h28: quem está acima (não recebe demanda de quem está abaixo) */ acima?: Pessoa[]; nomeTipo: string; arquivos: File[]; ir: (h: string) => void; criar: (e: Envio) => Promise<string> }
 
 const ids = (v: string) => v.split(',').filter(Boolean)
 const nomes = (l: { nome: string }[]) => l.map((m) => m.nome).join(', ')
@@ -81,6 +81,8 @@ type AcaoItem = { nome: string; botao: string; feito: string; senha?: boolean; c
 const chefe = (c: ComQuemAge) => c.veTudo || c.adm
 /** A equipe daqui e, para o topo, as pessoas de todas as secretarias (dono 27/12 17h14). No projeto que mora em outra pasta, só quem já é de lá decide. */
 const gente = (c: ComQuemAge, i: Item): Pessoa[] => (i.org ? [] : [...c.vida.membros, ...c.possiveis.filter((m) => !c.vida.membros.some((x) => x.id === m.id))])
+/** Dono 27/12 22h28: quem está acima de quem passa ou pede apoio aparece na busca, mas não recebe (o toque mostra o aviso). */
+const acimaDePassar = (c: ComQuemAge, i: Item) => acimaDe(gente(c, i), c.eu, (m) => (ehNucleo(c.eu.tipo) || m.tipo === 'setor') && podeMarcar(c.eu, m)).filter((m) => !i.participantes?.[m.id])
 const alvosDePassar = (c: ComQuemAge, i: Item) => gente(c, i).filter((m) => m.ativo && !i.participantes?.[m.id] && (ehNucleo(c.eu.tipo) || m.tipo === 'setor') && podeMarcar(c.eu, m))
 const NOS_CARTOES: Record<string, AcaoItem> = {
   cobrar: { nome: 'Cobrança', botao: 'Enviar cobrança', feito: 'Cobrança enviada', campos: (a, i) => [texto('Mensagem', a.descricao || (a.itens.length > 1 ? 'Preciso da posição deste comando hoje.' : `Preciso da posição de "${i.titulo}" hoje.`))], faz: (i, v, _d, c) => cobrar(i, c.eu, v.texto) },
@@ -94,9 +96,9 @@ const NOS_CARTOES: Record<string, AcaoItem> = {
   iniciar: { nome: 'Iniciar', botao: 'Iniciar', feito: 'Iniciado', faz: (i, _v, _d, c) => iniciarItem(i, c.eu) },
   comentar: { nome: 'Comentário', botao: 'Comentar', feito: 'Comentário enviado', campos: (a) => [texto('Comentário', a.descricao)], faz: (i, v, d, c) => (d.fora ? registrar(i, c.eu, { tipo: 'comentario', texto: v.texto }, {}, i.org) : comentar(i, c.eu, v.texto)) },
   registrar: { nome: 'Registrar o que foi feito', botao: 'Registrar', feito: 'Registrado', campos: (a) => [texto('O que foi feito', a.descricao), anexo('Anexo')], faz: (i, v, _d, c) => registrarEntrega(i, c.eu, v.texto, c.arquivos) },
-  passar: { nome: 'Passar para outra pessoa', botao: 'Passar', feito: 'Repassado', campos: (a, i, _d, c) => { const p = alvosDePassar(c, i); return [{ k: 'pessoa', nome: 'Para', tipo: 'pessoa', valor: a.pessoas.find((x) => p.some((m) => m.id === x)) ?? '', pessoas: p }, texto('Motivo', a.descricao)] },
+  passar: { nome: 'Passar para outra pessoa', botao: 'Passar', feito: 'Repassado', campos: (a, i, _d, c) => { const p = alvosDePassar(c, i); return [{ k: 'pessoa', nome: 'Para', tipo: 'pessoa', valor: a.pessoas.find((x) => p.some((m) => m.id === x)) ?? '', pessoas: p, acima: acimaDePassar(c, i) }, texto('Motivo', a.descricao)] },
     faz: async (i, v, d, c) => { const para = gente(c, i).find((m) => m.id === v.pessoa); if (!para) throw new Error('Escolha para quem vai.'); await repassarItem(i, c.eu, d.souPart ? c.eu.id : (Object.entries(i.participantes ?? {}).find(([, p]) => p.papel === 'destino')?.[0] ?? ''), para, v.texto) } },
-  apoio: { nome: 'Pedir apoio', botao: 'Pedir apoio', feito: 'Apoio pedido', campos: (a, i, _d, c) => { const p = alvosDePassar(c, i).filter((m) => m.id !== i.criador); return [{ k: 'pessoas', nome: 'Quem ajuda', tipo: 'pessoas', valor: a.pessoas.filter((x) => p.some((m) => m.id === x)).join(), pessoas: p }] },
+  apoio: { nome: 'Pedir apoio', botao: 'Pedir apoio', feito: 'Apoio pedido', campos: (a, i, _d, c) => { const p = alvosDePassar(c, i).filter((m) => m.id !== i.criador); return [{ k: 'pessoas', nome: 'Quem ajuda', tipo: 'pessoas', valor: a.pessoas.filter((x) => p.some((m) => m.id === x)).join(), pessoas: p, acima: acimaDePassar(c, i) }] },
     faz: (i, v, _d, c) => adicionarApoio(i, c.eu, gente(c, i).filter((m) => ids(v.pessoas).includes(m.id))) },
   aceitar_apoio: { nome: 'Aceitar apoio', botao: 'Aceitar', feito: 'Apoio aceito', faz: (i, _v, _d, c) => aceitarApoio(i, c.eu) },
   recusar_apoio: { nome: 'Recusar apoio', botao: 'Recusar', feito: 'Apoio recusado', campos: (a) => [texto('Motivo', a.descricao)], faz: (i, v, _d, c) => recusarApoio(i, c.eu, v.texto) },
@@ -184,7 +186,7 @@ function montarFicha(a: AcaoTimi, c: ComQuemAge): Ficha | string {
   }
   if (a.acao === 'mensagem') {
     const p = [...c.possiveis, ...c.vida.membros.filter((m) => m.ativo && !c.possiveis.some((x) => x.id === m.id))].filter((m) => m.id !== c.eu.id && (podeIniciarChat(c.eu, m) || c.vida.conversas.some((x) => x.outro === m.id)))
-    return { nome: 'Mensagem', titulo: 'Mensagem no chat', botao: 'Enviar', campos: [{ k: 'pessoa', nome: 'Para', tipo: 'pessoa', valor: a.pessoas.find((x) => p.some((m) => m.id === x)) ?? '', pessoas: p }, texto('Mensagem', a.descricao)],
+    return { nome: 'Mensagem', titulo: 'Mensagem no chat', botao: 'Enviar', campos: [{ k: 'pessoa', nome: 'Para', tipo: 'pessoa', valor: a.pessoas.find((x) => p.some((m) => m.id === x)) ?? '', pessoas: p, acima: acimaDe([...c.possiveis, ...c.vida.membros], c.eu, () => false, p).filter((m, k, l) => l.findIndex((x) => x.id === m.id) === k), acimaChat: true }, texto('Mensagem', a.descricao)],
       fazer: async (v) => { const m = p.find((x) => x.id === v.pessoa); if (!m) throw new Error('Escolha para quem vai.'); const org = (m as Pessoa).org ?? c.vida.conversas.find((x) => x.outro === m.id)?.org; await enviarMensagem(c.eu, m, v.texto, undefined, org && org !== ORG ? org : undefined); return { diz: `Mensagem enviada a ${m.nome}.` } } }
   }
   if (a.acao === 'lembrete_feito' || a.acao === 'lembrete_apagar') {
@@ -217,9 +219,10 @@ export const esperaResposta = (l: { acao: AcaoTimi }[]) => l.some((r) => r.acao.
 /** O que o Timi montou para criar: comando, monitoramento, obra, reunião ou lembrete. */
 export function fichaDeCriar(j: ComandoMontado, c: ComQuemAge): Ficha {
   if (j.formato === 'reuniao') {
-    const p = c.vida.membros.filter((m) => m.ativo && m.id !== c.eu.id), dentro = j.pessoas.filter((x) => p.some((m) => m.id === x)), fora = j.pessoas.length - dentro.length
+    // dono 27/12 22h29: "quem marca a reunião é o chefe para o subordinado": quem está acima aparece, mas não se convida
+    const p = c.vida.membros.filter((m) => m.ativo && m.id !== c.eu.id && !m.dono && podeMarcar(c.eu, m)), acimaR = acimaDe(c.vida.membros, c.eu, () => false, p), dentro = j.pessoas.filter((x) => p.some((m) => m.id === x)), fora = j.pessoas.length - dentro.length
     return { nome: 'Reunião', titulo: 'Nova reunião', botao: 'Marcar reunião', aviso: fora ? plural(fora, 'Uma pessoa é de outra secretaria e não entra nesta reunião.', '# pessoas são de outra secretaria e não entram nesta reunião.') : j.duvida || undefined,
-      campos: [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: j.titulo }, { k: 'pessoas', nome: 'Com', tipo: 'pessoas', valor: dentro.join(), pessoas: p }, { k: 'prazo', nome: 'Quando', tipo: 'data', valor: paraCampo(j.prazo || Date.now() + 864e5) }, { k: 'local', nome: 'Onde', tipo: 'texto', valor: j.local || j.link || '', opcional: true }, { k: 'modo', nome: 'Como vai ser', tipo: 'escolha', valor: modoDe({ link: j.link, local: j.local }), opcoes: MODOS.map((m) => [m.id, m.nome]) }, { ...texto('Pauta', j.descricao, true) }],
+      campos: [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: j.titulo }, { k: 'pessoas', nome: 'Com', tipo: 'pessoas', valor: dentro.join(), pessoas: p, acima: acimaR }, { k: 'prazo', nome: 'Quando', tipo: 'data', valor: paraCampo(j.prazo || Date.now() + 864e5) }, { k: 'local', nome: 'Onde', tipo: 'texto', valor: j.local || j.link || '', opcional: true }, { k: 'modo', nome: 'Como vai ser', tipo: 'escolha', valor: modoDe({ link: j.link, local: j.local }), opcoes: MODOS.map((m) => [m.id, m.nome]) }, { ...texto('Pauta', j.descricao, true) }],
       fazer: async (v) => { const q = p.filter((m) => ids(v.pessoas).includes(m.id)), link = /^https:\/\//.test(v.local.trim()) ? v.local.trim() : j.link || undefined; await criarReuniao(c.eu, { assunto: v.titulo.trim(), pauta: v.texto.trim() || undefined, quando: doCampo(v.prazo), modo: v.modo as ModoReuniao, local: v.local.trim() && v.local.trim() !== link ? v.local.trim() : undefined, link }, q); return { diz: `Reunião marcada para ${quando(doCampo(v.prazo))} com ${nomes(q)}.` } } }
   }
   if (j.formato === 'lembrete') return { nome: 'Lembrete', titulo: 'Novo lembrete', botao: 'Salvar lembrete',
@@ -228,7 +231,7 @@ export function fichaDeCriar(j: ComandoMontado, c: ComQuemAge): Ficha {
   // dono 27/12: monitoramento e obra viraram meta; o Timi só cria comando ou tarefa
   const formato: Formato = 'simples', resp = j.pessoas.length === 1 ? j.pessoas[0] : j.pessoas.includes(j.responsavel) ? j.responsavel : '' /* dono 27/12: várias pessoas, ninguém vira responsável sozinho */
   return { nome: c.nomeTipo, titulo: `Nov${c.nomeTipo === 'Tarefa' ? 'a' : 'o'} ${c.nomeTipo.toLowerCase()}`, botao: 'Enviar', aviso: j.pessoas.length ? undefined : j.duvida || undefined,
-    campos: [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: j.titulo }, { k: 'pessoas', nome: 'Para', tipo: 'pessoas', valor: j.pessoas.join(), pessoas: c.possiveis }, { k: 'responsavel', nome: 'Responsável', tipo: 'escolha', valor: resp, dasMarcadas: true, opcional: true, pessoas: c.possiveis }, { k: 'prazo', nome: 'Prazo', tipo: 'data', valor: j.prazo ? paraCampo(j.prazo) : `${paraCampo(Date.now() + 2 * 864e5).slice(0, 10)}T18:00` }, { k: 'nivel', nome: 'Urgência', tipo: 'escolha', valor: j.nivel, opcoes: NIVEIS.map((n) => [n.n, n.nome]) },
+    campos: [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: j.titulo }, { k: 'pessoas', nome: 'Para', tipo: 'pessoas', valor: j.pessoas.join(), pessoas: c.possiveis, acima: c.acima }, { k: 'responsavel', nome: 'Responsável', tipo: 'escolha', valor: resp, dasMarcadas: true, opcional: true, pessoas: c.possiveis }, { k: 'prazo', nome: 'Prazo', tipo: 'data', valor: j.prazo ? paraCampo(j.prazo) : `${paraCampo(Date.now() + 2 * 864e5).slice(0, 10)}T18:00` }, { k: 'nivel', nome: 'Urgência', tipo: 'escolha', valor: j.nivel, opcoes: NIVEIS.map((n) => [n.n, n.nome]) },
       texto('Descrição', j.descricao, true)] /* dono 27/12: "Coloque então descrição" (mesmo nome da tela de comando) */,
     fazer: async (v) => { const l = ids(v.pessoas); const id = await c.criar({ formato, nivel: v.nivel as Nivel, titulo: v.titulo.trim(), descricao: v.texto.trim(), prazo: doCampo(v.prazo), destinos: l, responsavel: respDaFicha(l, v.responsavel), local: (v.local ?? '').trim(), arquivos: c.arquivos }); return { diz: `Enviado para ${nomes(c.possiveis.filter((m) => l.includes(m.id)))}. Prazo: ${quando(doCampo(v.prazo))}.`, itens: id ? [id] : [] } } }
 }

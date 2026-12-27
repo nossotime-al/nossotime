@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { registrarCobranca, type DadoCobrado } from '../lib/cobrancasDado'
 import { criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
-import { virouMeta, assinatura, diaGrande, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Item, type Membro, type Nivel, type Reuniao } from '../lib/modelo'
+import { virouMeta, assinatura, diaGrande, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, acimaDe, type Formato, type Item, type Membro, type Nivel, type Reuniao } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { NovoAberto } from './Abertos'
@@ -90,6 +90,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     ...membros.filter((m) => m.ativo && m.id !== eu.id && (nucleo || m.tipo === 'setor') && podeMarcar(eu, m)),
     ...(topo ? fora.filter((m) => m.id !== eu.id && podeMarcar(eu, m)) : []),
   ]
+  // dono 27/12 22h28: quem está acima aparece na busca, mas não se marca (o toque mostra o texto aprovado)
+  const acima = acimaDe([...membros, ...(topo ? fora : [])], eu, () => false, possiveis)
   // B2-21: quem foi marcado pelo @ na descrição também recebe o comando
   const peloArroba = marcadosNoTexto(descricao, possiveis).map((m) => m.id)
   const escolhidos = possiveis.filter((m) => destinos.includes(m.id) || peloArroba.includes(m.id))
@@ -156,7 +158,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
 
   // celular em Órbita: o microfone já é a primeira tela; "Escrever" abre o formulário de sempre
   if (modo === 'escolha' && !orbita) return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
-  if (doLado || (modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita || doLado ? { avisos, eu, itens, reunioes, membros, online, secretarias, ir, cria: true, gestao, chat, criar: (e) => criarEnviar(e, true) } : undefined} escrever={doLado ? () => { doLado(); ir('#novo') } : orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
+  if (doLado || (modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita || doLado ? { avisos, eu, itens, reunioes, membros, online, secretarias, ir, cria: true, gestao, chat, criar: (e) => criarEnviar(e, true) } : undefined} escrever={doLado ? () => { doLado(); ir('#novo') } : orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} acima={acima} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
     reuniao={(r) => { sessionStorage.setItem('pre_reuniao', JSON.stringify(r)); ir('#reunioes') }}
     lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual'); setSemTimi(true) }} />
 
@@ -250,7 +252,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
           </label>
         )}
         {!outraSec && <div className="campo nv-quem" {...fita(escolhidos.length > 0)}>Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
-          <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} soBusca />
+          <EscolherPessoas membros={possiveis} acima={acima} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} soBusca />
         </div>}
         {/* dono 27/12: comando com mais de uma pessoa marcada sempre tem um responsável, que é quem fecha (vale também para o comando simples) */}
         {!outraSec && escolhidos.length > 1 && todosCuidam && <p className="dica">Todos os marcados são responsáveis por este projeto. Quem encerra é você.</p>}

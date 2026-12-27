@@ -81,6 +81,26 @@ export const ehChefeTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
  */
 export const podeIniciarChat = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
   ehChefeTopo(eu) || (!ehChefeTopo(alvo) && (alvo.tipo !== 'secretario' || euTopo(eu)))
+/**
+ * Dono 27/12 22h28 e 22h32 ("você consegue ver qualquer usuário... mas você não consegue enviar"): na busca, todos acham qualquer
+ * pessoa. Quem está acima (quem a pessoa não pode marcar: podeMarcar) aparece, mas não recebe tarefa, comando nem reunião de quem
+ * está abaixo; ao tocar no nome, aparece o texto 2 que o dono aprovou. As regras do banco também recusam (scripts/regras.mjs).
+ * O cadastro não diz se é Ele ou Ela: o texto fala "Essa pessoa", que serve para todos.
+ */
+export const textoAcima = (nome: string) => `Não é possível enviar demandas para ${nome} por aqui. Essa pessoa coordena sua área, e as tarefas, comandos e reuniões partem dela.`
+/** Quem aparece na busca só para mostrar o aviso: ativo, não é o dono nem a própria pessoa, e não entra em `pode`. */
+export const acimaDe = <T extends Pick<Membro, 'id' | 'ativo' | 'tipo'> & { dono?: boolean }>(lista: T[], eu: Pick<Membro, 'id'>, pode: (m: T) => boolean, ja: { id: string }[] = []) =>
+  lista.filter((m) => m.ativo && !m.dono && m.id !== eu.id && !pode(m) && !ja.some((x) => x.id === m.id))
+/**
+ * Chat (dono 27/12 22h32): ninguém começa conversa com quem está acima. Quando o chefe manda mensagem, a pessoa ganha 3 respostas;
+ * acabaram, só uma nova mensagem do chefe abre mais 3. Fica em chats/{par}/creditos/{uid}; as regras do banco contam igual.
+ */
+export const RESPOSTAS_AO_CHEFE = 3
+/** Na conversa, quem precisa de crédito para responder: quem não pode começar conversa com o outro, mas o outro pode com ele. */
+export const respondeComCredito = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, outro: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => !podeIniciarChat(eu, outro)
+export const textoChatFechado = (nome: string) => `Não é possível iniciar conversa com ${nome} por aqui. Essa pessoa coordena sua área, e as conversas partem dela.`
+export const textoRespostasAcabaram = (nome: string) => `As respostas para ${nome} acabaram. Quando essa pessoa enviar uma nova mensagem, você poderá responder mais 3 vezes.`
+export const textoRespostasRestam = (n: number) => n === 1 ? 'Você pode enviar mais 1 resposta nesta conversa.' : `Você pode enviar mais ${n} respostas nesta conversa.`
 export const ehChefe = (t?: Tipo) => t === 'secretario' || t === 'prefeito' || t === 'vice_prefeito'
 /** Quem tem a Central de monitoramento (a mesma regra do painel): dono, prefeito, vice, gabinetes e secretários. */
 export const temCentral = (eu: { dono?: unknown; tipo?: string } | null | undefined) => Boolean(eu) && (Boolean(eu!.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu!.tipo ?? ''))

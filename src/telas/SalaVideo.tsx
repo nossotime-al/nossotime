@@ -4,7 +4,7 @@ import { Icone } from '../icones'
 import { Avatar, EscolherPessoas, useAcao } from '../ui'
 import { mudarReuniao } from '../lib/dados'
 import { LAYOUTS_DO_ESTILO, useEstilo } from '../lib/estilo'
-import type { Membro, Reuniao } from '../lib/modelo'
+import { acimaDe, podeMarcar, type Membro, type Reuniao } from '../lib/modelo'
 import { naSalaAgora } from '../lib/salaVideo'
 import { alternarCam, alternarMic, alternarTela, entrar, lerRecados, limpar, mandarRecado, podeMostrarTela, sair, useSala, virarCamera, type Pessoa, type Sala } from '../video/motor'
 import { useEstouNaSala } from '../video/naSala'
@@ -177,7 +177,7 @@ function Conteudo(t: Props & { s: Sala; painel: Painel; pronto: () => void }) {
   if (painel === 'chat') return <div className="vc-chat"><div className="vc-recados">{!s.recados.length && <p className="vc-nada">O que for escrito aqui aparece para todos na sala e some no fim.</p>}{s.recados.map((m) => <p key={m.k} className={m.meu ? 'meu' : undefined}>{!m.meu && <b>{m.nome}</b>}{m.texto}</p>)}<div ref={fim} /></div>
     <form onSubmit={(e) => { e.preventDefault(); mandarRecado(texto); setTexto('') }}><input value={texto} maxLength={1000} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva para todos" aria-label="Escreva para todos" /><button type="submit" aria-label="Enviar" disabled={!texto.trim()}><Icone n="enviar" t={21} /></button></form></div>
   if (painel === 'pauta') { const l = (r.assuntos ?? []).map((a) => a.t || (a.item && t.tituloDe(a.item)) || '').filter(Boolean); return <div className="vc-pauta">{r.pauta && <p>{r.pauta}</p>}{l.length > 0 && <ol>{l.map((x, j) => <li key={j}>{x}</li>)}</ol>}{!r.pauta && !l.length && <p className="vc-nada">Esta reunião não tem pauta escrita.</p>}</div> }
-  return <div className="vc-convidar"><EscolherPessoas membros={membros.filter((m) => m.ativo && m.id !== r.criador && !r.participantes?.[m.id])} escolhidos={mais} mudar={setMais} online={t.online} />
+  return <div className="vc-convidar"><EscolherPessoas membros={membros.filter((m) => m.ativo && m.id !== r.criador && !r.participantes?.[m.id] && podeMarcar(t.eu, m))} acima={acimaDe(membros, t.eu, (m) => podeMarcar(t.eu, m)).filter((m) => !r.participantes?.[m.id])} escolhidos={mais} mudar={setMais} online={t.online} />
     <button type="button" className="vc-entrar" disabled={ocupado || !mais.length} onClick={() => void executar(async () => { await mudarReuniao(r.id, Object.fromEntries(membros.filter((m) => mais.includes(m.id)).map((m) => [`participantes/${m.id}`, { nome: m.nome, status: 'convidado' }]))); pronto() })}>Convidar<Ajuda chave="g6-sala-convidar" /></button></div>
 }
 

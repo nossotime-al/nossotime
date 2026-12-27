@@ -16,7 +16,7 @@ import { abrirNaFoto, filmeDosAnexos, noToque } from './lib/filmeFotos'
 import type { Filme } from './lib/filmeVistoria'
 import { acharPessoas, semAcento } from './lib/achaPessoa'
 import { buscaDoArroba, marcadosNoTexto, partesComArroba, sugestoesDoArroba, textoDoArroba } from './lib/arroba'
-import { andamento, mostraAndamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
+import { andamento, mostraAndamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, textoAcima, type Anexo, type Item, type Membro } from './lib/modelo'
 
 export function useAcao() {
   const [erro, setErro] = useState('')
@@ -171,15 +171,20 @@ export function TextoComArroba({ valor, mudar, pessoas, placeholder, rows = 3, o
   )
 }
 
-export function EscolherPessoas({ membros, escolhidos, mudar, online, ferias, soBusca, soUma }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string>
+export function EscolherPessoas({ membros, escolhidos, mudar, online, ferias, soBusca, soUma, acima = [], avisoAcima = textoAcima }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string>
+  /** dono 27/12 22h28: quem está acima aparece na busca, mas não se escolhe; o toque mostra o texto aprovado (textoAcima) */
+  acima?: Membro[]
+  /** o texto do toque em quem está acima (no chat, textoChatFechado) */
+  avisoAcima?: (nome: string) => string
   /** dono 23/12 (Criar): sem nomes fixos embaixo; a pessoa só aparece quando é buscada */
   soBusca?: boolean
   /** cobrança de um dado (dono 23/12): uma pessoa só responde; escolher outra troca */
   soUma?: boolean
   /** sugestão 7: férias do órgão; quem está de férias mostra quem recebe junto */
   ferias?: Record<string, Ferias> }) {
-  const [busca, setBusca] = useState('')
+  const [busca, setBusca] = useState(''), [aviso, setAviso] = useState('')
   const b = semAcento(busca.trim().replace(/^@/, ''))
+  useEffect(() => setAviso(''), [busca])
   // dono 07/12: sempre com a busca (nome, sobrenome, @usuário ou e-mail); com poucas pessoas, elas também aparecem embaixo
   const poucos = !soBusca && membros.length <= 6
   const [porEmail, setPorEmail] = useState<string | null>(null)
@@ -193,6 +198,7 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, ferias, so
   const alterna = (id: string) => mudar(escolhidos.includes(id) ? escolhidos.filter((x) => x !== id) : [...escolhidos, id])
   const doEmail = porEmail ? membros.filter((m) => m.id === porEmail && !escolhidos.includes(m.id)) : []
   const achados = doEmail.length ? doEmail : b.length < 2 || busca.includes('@') && !busca.trim().startsWith('@') ? [] : acharPessoas(membros.filter((m) => !escolhidos.includes(m.id)), busca, (m) => [(m as Membro & { org_nome?: string }).org_nome ?? '', cargo(m)]).slice(0, 60)
+  const deCima = doEmail.length || b.length < 2 || busca.includes('@') && !busca.trim().startsWith('@') ? [] : acharPessoas(acima, busca, (m) => [(m as Membro & { org_nome?: string }).org_nome ?? '', cargo(m)]).slice(0, 20)
   const setores = soUma || b.length < 2 ? [] : [...new Set(membros.filter((m) => m.tipo === 'setor' && semAcento(m.setor_nome ?? '').includes(b)).map((m) => m.setor_nome ?? ''))].slice(0, 3)
   const escolher = (ids: string[]) => { mudar(soUma ? ids.slice(0, 1) : [...new Set([...escolhidos, ...ids])]); setBusca('') }
   const sel = escolhidos.map((id) => membros.find((m) => m.id === id)).filter(Boolean) as Membro[]
@@ -203,15 +209,20 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, ferias, so
           <button type="button" aria-label={'Tirar ' + m.nome} onClick={() => alterna(m.id)}>×</button></span>))}</div>}
       <>
         <input className="busca" placeholder="Nome e sobrenome, usuário ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} autoCapitalize="none" />
-        {(achados.length > 0 || setores.length > 0) && <div className="pb-res">
+        {(achados.length > 0 || setores.length > 0 || deCima.length > 0) && <div className="pb-res">
           {achados.map((m) => (
             <button type="button" key={m.id} className="pb-li" onClick={() => escolher([m.id])}>
               <Avatar nome={m.nome} uid={m.id} on={online?.has(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>{cargo(m)}{m.usuario ? ` · @${m.usuario}` : ''}</small>{seloFerias(ferias?.[m.id]) && <small className="fe-selo">{seloFerias(ferias?.[m.id])}</small>}</span>
             </button>))}
+          {deCima.map((m) => (
+            <button type="button" key={'acima-' + m.id} className="pb-li pb-acima" aria-disabled="true" aria-describedby={aviso === m.id ? 'pb-aviso-acima' : undefined} onClick={() => setAviso(m.id)}>
+              <Avatar nome={m.nome} uid={m.id} on={online?.has(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>{cargo(m)}{m.usuario ? ` · @${m.usuario}` : ''}</small></span>
+            </button>))}
           {setores.map((st) => { const ids = membros.filter((m) => m.tipo === 'setor' && m.setor_nome === st).map((m) => m.id); return (
             <button type="button" key={st} className="pb-li pb-setor" onClick={() => escolher(ids)}><span className="pessoa-nome"><b>Todo o setor {st}</b><small>{ids.length} {ids.length === 1 ? 'pessoa' : 'pessoas'}</small></span></button>) })}
         </div>}
-        {b.length >= 2 && !achados.length && !setores.length && <p className="dica">{busca.includes('@') && !busca.trim().startsWith('@') ? 'Ninguém daqui com esse e-mail (confira se está completo).' : 'Ninguém encontrado.'}</p>}
+        {aviso && deCima.some((m) => m.id === aviso) && <p id="pb-aviso-acima" className="dica pb-aviso-acima" role="status">{avisoAcima(deCima.find((m) => m.id === aviso)!.nome)}</p>}
+        {b.length >= 2 && !achados.length && !setores.length && !deCima.length && <p className="dica">{busca.includes('@') && !busca.trim().startsWith('@') ? 'Ninguém daqui com esse e-mail (confira se está completo).' : 'Ninguém encontrado.'}</p>}
         {poucos && !b && <div className="pb-poucos">{membros.filter((m) => !escolhidos.includes(m.id)).map((m) => (
           <button type="button" key={m.id} className="pb-op" onClick={() => alterna(m.id)}>+ {m.nome}</button>))}</div>}
       </>

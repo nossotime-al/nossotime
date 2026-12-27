@@ -3731,5 +3731,27 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Avisos repetidos: o teste no banco de teste existe', existsSync(raiz + 'functions/testar-avisos-uma-vez.js'))
   trava('Avisos repetidos: o mesmo evento do banco não avisa duas vezes (inspeção, aviso fixado)', (ind.match(/umaVezPorEvento\(db\(\), ev\)/g) || []).length >= 2)
 }
+// Dono 27/12 22h28 a 22h32: "você consegue ver qualquer usuário... mas não consegue enviar". Quem está acima aparece na busca e o toque
+// mostra o texto 2 que o dono aprovou; ninguém manda tarefa, comando nem reunião para quem está acima; no chat, 3 respostas por mensagem do chefe.
+{
+  const sc = (f) => semComentario(ler(f)), mo = ler('src/lib/modelo.ts'), ui = sc('src/ui.tsx'), banco = ler('scripts/regras.mjs'), wf = ler('.github/workflows/central-robos.yml')
+  trava('Chefe acima: o texto do aviso é o texto 2 aprovado pelo dono', /Não é possível enviar demandas para \$\{nome\} por aqui\. Essa pessoa coordena sua área, e as tarefas, comandos e reuniões partem dela\./.test(mo)
+    && /Não é possível enviar demandas para \$\{nome\} por aqui\. Essa pessoa coordena sua área, e as tarefas, comandos e reuniões partem dela\./.test(ler('functions/muse-criar.js')))
+  trava('Chefe acima: a busca de pessoas mostra quem está acima, sem escolher, e o toque mostra o aviso', /acima = \[\], avisoAcima = textoAcima/.test(ui) && /deCima\.map\(\(m\) => \(/.test(ui) && /onClick=\{\(\) => setAviso\(m\.id\)\}/.test(ui) && !/deCima[^\n]*escolher\(/.test(ui))
+  trava('Chefe acima: Criar, Por voz, Timi, reuniões, sala de vídeo, repasse, apoio e cobrança de dado mostram quem está acima',
+    [['src/telas/NovoItem.tsx', 2], ['src/telas/ComandoVoz.tsx', 1], ['src/telas/fone/Timi.tsx', 1], ['src/telas/Reunioes.tsx', 2], ['src/telas/SalaVideo.tsx', 1], ['src/telas/ItemTela.tsx', 2], ['src/telas/LeituraDado.tsx', 1]].every(([f, q]) => (sc(f).match(/<EscolherPessoas [^\n]*acima=\{/g) ?? []).length + (sc(f).match(/ acima=\{acima\} minhaSec/g) ?? []).length >= q))
+  trava('Chefe acima: reunião só convida quem a pessoa pode marcar (tela, Timi e conector)', /const podem = membros\.filter\(\(m\) => m\.ativo && m\.id !== eu\.id && podeMarcar\(eu, m\)\)/.test(sc('src/telas/Reunioes.tsx'))
+    && /c\.vida\.membros\.filter\(\(m\) => m\.ativo && m\.id !== c\.eu\.id && !m\.dono && podeMarcar\(c\.eu, m\)\)/.test(sc('src/lib/acoesTimi.ts')) && /return partes\.flat\(\)\.filter\(\(m\) => m\.uid !== eu\.id && podeMarcar\(eu, m\)\)/.test(sc('functions/muse-criar.js')))
+  trava('Chefe acima: o Timi responde com o aviso quando pedem demanda ou mensagem para quem está acima', /acimaNoTexto\(disse, acima, possiveis\)/.test(sc('src/telas/ComandoVoz.tsx')) && /textoChatFechado\(chefeNoChat\.nome\)/.test(sc('src/telas/ComandoVoz.tsx')) && /nao_recebem: acima/.test(sc('functions/muse-criar.js')))
+  trava('Chefe acima: o banco recusa convidar para reunião quem a pessoa não pode marcar', /ou\('data\.exists\(\)', '\$uid === auth\.uid', dono, marcavel\('\$uid'\)/.test(banco))
+  trava('Chat: ninguém começa conversa com quem está acima, e quem está abaixo só responde gastando uma das 3 respostas', /'\.write': e\(ou\(ativo, gabInst\), noPar, ou\(podeIniciarChat, dono\), foraDoEspelho\)/.test(banco)
+    && !/ou\('data\.exists\(\)', podeIniciarChat, dono\)/.test(banco) && /\$\{CRED\('newData'\)\}\.val\(\) === \$\{CRED\('data'\)\}\.val\(\) - 1/.test(banco) && /newData\.val\(\) >= 0 && newData\.val\(\) <= 3/.test(banco)
+    && /export const RESPOSTAS_AO_CHEFE = 3/.test(mo) && /\[caminhoDe\(org, 'chats', p, 'creditos', outro\.id\)\]: RESPOSTAS_AO_CHEFE/.test(ler('src/lib/dados.ts')) && /fechado \? <p className="dica chat-fechado-aviso"/.test(sc('src/telas/Chat.tsx')))
+  trava('Chefe acima e chat: o robô testa as regras num banco de teste antes de publicar', /testar-regras-chefe\.mjs/.test(wf))
+  const ach = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/achaPessoa.ts').replaceAll('export ', '')) + '\nreturn { acimaNoTexto }')())
+  const P = [{ id: 'p', nome: 'Paula Soares' }, { id: 'r', nome: 'Roberto Lima', usuario: 'rlima' }]
+  trava('Chefe acima: o Timi acha o chefe pelo nome, pelo sobrenome junto ou pelo @, e não confunde com colega de mesmo nome', !!ach && ach.acimaNoTexto('manda uma tarefa para a Paula Soares', P)?.id === 'p' && ach.acimaNoTexto('manda pra paula', P)?.id === 'p'
+    && !ach.acimaNoTexto('manda pra paula', P, [{ nome: 'Paula Melo' }]) && ach.acimaNoTexto('reunião com @rlima amanhã', P)?.id === 'r' && !ach.acimaNoTexto('manda para o Carlos', P))
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

@@ -14,7 +14,7 @@ import { CHAVE_COBRAR, primeiroNome, useOrbita, veioCobrar, Sinal } from './fone
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, pedirIA, encerrarDiligencia, escutarDiligencia, enviarVarios, excluirItem, fecharItem, reabrirItem, rejeitarItem, validarProgresso, registrarEntrega,
 } from '../lib/dados'
-import { apagaProjeto, assinatura, fechaOComando, hojeOuAtrasado, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, euTopo, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
+import { acimaDe, apagaProjeto, assinatura, fechaOComando, hojeOuAtrasado, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, euTopo, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
 import { Anexos, Avatar, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { BotaoRelatorio, relatorioAuditoria, relatorioItem } from './Relatorio'
@@ -137,6 +137,8 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
   // B2-21: no comentário, @ marca quem você pode marcar (quem já está no comando só recebe o alerta)
   const paraArroba = membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono && (meuNucleo || m.tipo === 'setor' || i.participantes?.[m.id] || m.id === i.criador) && (podeMarcar(eu, m) || i.participantes?.[m.id] || m.id === i.criador)).concat(deLonge)
   const paraRepasse = [...membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m)), ...deLonge]
+  // dono 27/12 22h28: quem está acima aparece na busca do repasse e do apoio, mas não recebe (o toque mostra o texto aprovado)
+  const acimaAqui = acimaDe(membros, eu, (m) => (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m)).filter((m) => !i.participantes?.[m.id] && !deLonge.some((x) => x.id === m.id))
   const monitorando = Boolean(i.monitores?.[eu.id])
 
   // Datas, Etapas, Equipe e Histórico ficam com a tela só para eles; o Voltar devolve ao comando
@@ -348,7 +350,7 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
             <label className="campo">Tirar de<select value={de} onChange={(e) => setDe(e.target.value)}>{parts.map(([id, x]) => <option key={id} value={id}>{x.nome}</option>)}</select></label>
           )}
           <p className="rot">Passar para</p>
-          <EscolherPessoas membros={paraRepasse} escolhidos={novos} mudar={(l) => setNovos(l.slice(-1))} online={online} ferias={ferias} />
+          <EscolherPessoas membros={paraRepasse} acima={acimaAqui} escolhidos={novos} mudar={(l) => setNovos(l.slice(-1))} online={online} ferias={ferias} />
           <textarea placeholder="Motivo do repasse (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <div className="linha-botoes"><button className="primario" disabled={ocupado || !novos.length} onClick={() => void executar(async () => {
             const para = paraRepasse.find((m) => m.id === novos[0]); if (!para) return
@@ -394,7 +396,7 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
         <section className="bloco painel">
           <h2>Adicionar apoio<Ajuda chave="apoio" /></h2>
           <p className="dica">Quem aceitar compartilha o prazo e também pode fechar e adicionar outros.</p>
-          <EscolherPessoas membros={paraApoio} escolhidos={novos} mudar={setNovos} online={online} ferias={ferias} />
+          <EscolherPessoas membros={paraApoio} acima={acimaAqui.filter((m) => m.id !== i.criador)} escolhidos={novos} mudar={setNovos} online={online} ferias={ferias} />
           <div className="linha-botoes"><button className="primario" disabled={ocupado || !novos.length} onClick={() => void executar(async () => { await adicionarApoio(i, eu, paraApoio.filter((m) => novos.includes(m.id))); fechar() })}>Adicionar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
         </section>
       )}

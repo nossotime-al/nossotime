@@ -19,7 +19,7 @@ import { criarReuniao, excluirReuniao, iniciarReuniao, mudarReuniao, remarcarReu
 import { OndeReuniao } from './OndeReuniao'
 import { veioDeNovaSala } from '../lib/salasAoVivo'
 import { abreLink, ehLinkDaSala, linkDaReuniao, linkDaSala, modoDe, temSala } from '../lib/salaVideo'
-import { cartao, doCampo, paraCampo, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { acimaDe, cartao, doCampo, paraCampo, podeMarcar, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { Icone } from '../icones'
 import { Avatar, EscolherPessoas, Titulo, useAcao } from '../ui'
 import { enviarVarios } from '../lib/dados'
@@ -182,7 +182,8 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre, comSala, gestao, i
   const [link, setLink] = useState(deFora)
   const [modo, setModo] = useState(modoDe({ modo: editar?.modo ?? (comSala ? 'online' : undefined), link: editar?.link ?? pre?.link, local: editar?.local ?? pre?.local }))
   // participantes que a IA achou: só entram os desta secretaria (a reunião fica nela)
-  const podem = membros.filter((m) => m.ativo && m.id !== eu.id)
+  // dono 27/12 22h29: "quem marca a reunião é o chefe para o subordinado": quem está acima aparece na busca, mas não se convida
+  const podem = membros.filter((m) => m.ativo && m.id !== eu.id && podeMarcar(eu, m)), acima = acimaDe(membros, eu, () => false, podem)
   const [conv, setConv] = useState<string[]>(() => (pre?.participantes ?? []).filter((id) => podem.some((m) => m.id === id)))
   const outraSec = (pre?.participantes ?? []).filter((id) => !podem.some((m) => m.id === id)).length
   // dono 27/12: um só formulário. A reunião de uma meta (dos chefes) ganha o nome, quem cuida dos projetos e a repetição até o prazo
@@ -226,7 +227,7 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre, comSala, gestao, i
         {!editar && meta && <label className="campo">Repetir até o prazo da meta<select value={cada} onChange={(e) => setCada(Number(e.target.value))}><option value={0}>Não, só esta</option><option value={7}>Toda semana</option><option value={15}>A cada 15 dias</option><option value={30}>A cada 30 dias</option><option value={60}>A cada 60 dias</option></select></label>}
         {!editar && datas.length > 1 && <p className="dica">São {datas.length} reuniões: {datas.map((d) => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')).join('; ')}. Depois você muda ou tira qualquer uma.</p>}
         {!editar && <div className="campo"><QuemFazAta valor={ataDe} mudar={setAtaDe} membros={membros} eu={eu} trava={ocupado} /></div>}
-        {!editar && <div className="campo">Participantes<EscolherPessoas membros={podem} escolhidos={conv} mudar={setConv} online={online} /></div>}
+        {!editar && <div className="campo">Participantes<EscolherPessoas membros={podem} acima={acima} escolhidos={conv} mudar={setConv} online={online} /></div>}
         <div className="linha-botoes"><button className="primario" disabled={ocupado}>Salvar<Ajuda chave="g5-reu-salvar" /></button><button type="button" className="quieto" onClick={fim}>Cancelar</button></div>
       </form>
     </>
@@ -320,7 +321,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir, reunioes, itens, 
         {ps.map(([id, p]) => <div key={id} className="pessoa-linha"><Avatar nome={p.nome} uid={id} /><span>{p.nome}<small data-status={p.status}>{STATUS[p.status]}{p.justificativa ? ` · "${p.justificativa}"` : ''}</small></span></div>)}
         {dono && r.status !== 'encerrada' && (convidar ? (
           <>
-            <EscolherPessoas membros={membros.filter((m) => m.ativo && m.id !== r.criador && !r.participantes?.[m.id])} escolhidos={mais} mudar={setMais} online={online} />
+            <EscolherPessoas membros={membros.filter((m) => m.ativo && m.id !== r.criador && !r.participantes?.[m.id] && podeMarcar(eu, m))} acima={acimaDe(membros, eu, (m) => podeMarcar(eu, m)).filter((m) => !r.participantes?.[m.id])} escolhidos={mais} mudar={setMais} online={online} />
             <button className="primario" disabled={ocupado || !mais.length} onClick={() => void executar(async () => {
               await mudarReuniao(r.id, Object.fromEntries(membros.filter((m) => mais.includes(m.id)).map((m) => [`participantes/${m.id}`, { nome: m.nome, status: 'convidado' }]))); setMais([]); setConvidar(false)
             })}>Convidar</button>

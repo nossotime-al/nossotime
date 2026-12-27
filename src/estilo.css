@@ -172,6 +172,9 @@ input[type=range] { width:100% }
 .msg { max-width:80%; padding:8px 12px; border-radius:14px; background:var(--cartao); border:1px solid var(--linha); align-self:flex-start } .msg p { margin:0; white-space:pre-wrap } .msg small { font-size:10px; color:var(--suave) }
 .msg.minha { align-self:flex-end; background:var(--primario); color:var(--primario-t); border-color:transparent } .msg.minha small { color:inherit; opacity:.7 }
 .enviar { display:flex; gap:8px; position:sticky; bottom:96px; background:var(--fundo); padding:6px 0 }
+/* dono 27/12 22h32: conversa com quem está acima: o aviso fica no lugar da caixa de mensagem, e o que resta de respostas aparece em cima dela */
+.chat-fechado-aviso { position:sticky; bottom:96px; margin:0; padding:12px 14px; border-radius:12px; background:var(--chip); line-height:1.4 }
+.chat-respostas { margin:0 0 4px; font-size:.86em }
 
 /* configurações */
 .modelos { display:grid; gap:8px } .modelo { justify-content:flex-start; gap:10px } .modelo.on { outline:3px solid var(--acento) }
@@ -964,6 +967,9 @@ body.painel-cheio { overflow:hidden }
 .pb-res { border:1px solid var(--linha); border-radius:12px; margin-top:6px; overflow:hidden auto; max-height:min(420px, 60vh); overscroll-behavior:contain; background:var(--cartao) }
 .pessoas-busca .pb-li { display:flex; align-items:center; justify-content:flex-start; border-radius:0; box-shadow:none; min-height:0; gap:10px; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--linha); padding:9px 10px; font:inherit; color:inherit; cursor:pointer }
 .pb-li:last-child { border-bottom:0 } .pb-li:hover, .pb-li:focus { background:var(--chip) } .pb-setor b { color:var(--acento) }
+/* dono 27/12 22h28: quem está acima aparece na busca, apagado, e o toque mostra o aviso */
+.pessoas-busca .pb-acima { opacity:.62; cursor:default } .pessoas-busca .pb-acima:hover, .pessoas-busca .pb-acima:focus-visible { opacity:.8 }
+.pb-aviso-acima { margin:8px 0 0; padding:10px 12px; border-radius:10px; background:var(--chip); color:inherit; line-height:1.4 }
 .pb-poucos { display:flex; flex-wrap:wrap; gap:6px } .pb-op { border:1px dashed var(--linha); background:var(--cartao); color:var(--texto); border-radius:999px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer }
 
 /* B2-19: botão Relatório no título dos cartões */

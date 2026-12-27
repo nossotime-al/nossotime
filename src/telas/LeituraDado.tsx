@@ -19,7 +19,7 @@ import { ORG } from '../lib/firebase'
 import { foraDaGestao, type Gestao } from '../lib/daGestao'
 import { tomDoNumero } from '../lib/tomDoNumero'
 import { numerosSemToque, selo } from '../lib/numerosDaPagina'
-import { doCampo, ehNucleo, euTopo, paraCampo, podeMarcar, type Membro } from '../lib/modelo'
+import { acimaDe, doCampo, ehNucleo, euTopo, paraCampo, podeMarcar, type Membro } from '../lib/modelo'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
 import { numBR } from '../lib/numero'
 import { dadoCobrado, linkDaCobranca, registrarCobranca, useMinhasCobrancas, type EstadoCobranca } from '../lib/cobrancasDado'
@@ -119,7 +119,7 @@ function Cobranca({ n, ctx, linha, inicio }: { n?: NumeroLido; ctx: Ctx; /** lin
     <div className="ld-c ld-cobra"><h3>Cobrança pronta</h3>
       <p className="ld-msg">{fato} {pedido.length === 3 ? 'Me responda por que está assim, o que já está sendo feito e em que data melhora.' : 'Me responda o que explica este número e o que está sendo feito.'}</p>
       {/* dono 23/12: quem responde é achado por nome, sobrenome, usuário ou e-mail, igual ao Criar */}
-      <div className="ld-campo ld-quem"><span>Quem vai responder</span><EscolherPessoas membros={pessoas} escolhidos={alvo ? [alvo] : []} mudar={(ids) => setQuem(ids[0] ?? '')} soBusca soUma /></div>
+      <div className="ld-campo ld-quem"><span>Quem vai responder</span><EscolherPessoas membros={pessoas} acima={acimaDe(ctx.membros, ctx.eu, () => false, pessoas)} escolhidos={alvo ? [alvo] : []} mudar={(ids) => setQuem(ids[0] ?? '')} soBusca soUma /></div>
       <label className="ld-campo"><span>Prazo</span><input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} /></label>
       {ja && <p className="ld-dica">Você já cobrou {ja.quem} por este número em {diaCurto(ja.dia)}.</p>}
       {erro && <p className="ld-erro" role="alert">{erro}</p>}
