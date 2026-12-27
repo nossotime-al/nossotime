@@ -189,7 +189,8 @@
   "pt-BR pt-BR , pt-BR . Você faz a ata": "isento:não é botão principal",
   "Trocar quem faz a ata Escolher quem faz a ata": "isento:não é botão principal",
   "Marcar reunião": "isento:não é botão principal",
-  "Ver todas as atas": "isento:não é botão principal"
+  "Ver todas as atas": "isento:não é botão principal",
+  "pt-BR pt-BR , pt-BR . pediu substituição na ata Você faz a ata": "isento:não é botão principal"
  },
  "src/telas/Atualizar.tsx": {
   "aria:Atualizar o app": "isento:botão só de ícone; a dica já explica"
@@ -1406,5 +1407,36 @@
   "classe:pe-tira": "isento:tira a etapa da lista",
   "Mais uma etapa": "isento:acrescenta uma linha",
   "classe:primario mp-enviar": "isento:não é botão principal"
+ },
+ "src/telas/ApresReuniao.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "sem-texto": "isento:item de lista",
+  "Modelo": "isento:não é botão principal",
+  "Ver a apresentação completa Só a pauta": "isento:não é botão principal",
+  "Fechar": "isento:fechar",
+  "Completa Ver a apresentação completa Só a pauta": "isento:não é botão principal",
+  "Anterior": "isento:passa a tela",
+  "Próximo": "isento:passa a tela"
+ },
+ "src/telas/PautaDaReuniao.tsx": {
+  "sem-texto": "isento:item de lista",
+  "Ver os outros layouts do Nosso Time": "isento:não é botão principal",
+  "Tirar": "isento:opção de uma fileira",
+  "Guardar na pauta": "isento:não é botão principal",
+  "Desistir": "isento:desistir",
+  "Guardar": "isento:não é botão principal",
+  "Subir": "isento:opção de uma fileira",
+  "Descer": "isento:opção de uma fileira",
+  "Fechar": "isento:fechar",
+  "Falta preencher A preencher": "isento:não é botão principal",
+  "aria:Mostrar só este na tela": "isento:não é botão principal",
+  "Pôr na pauta": "isento:não é botão principal",
+  "classe:rpa-mic": "grupo:g5-pauta-falar",
+  "O Nosso Time está escrevendo… Escrever na pauta": "isento:não é botão principal",
+  "Prefiro escrever": "isento:não é botão principal",
+  "Pôr outro assunto": "isento:não é botão principal",
+  "Desistir do pedido": "isento:não é botão principal",
+  "Passar para Passar Pedir a": "isento:não é botão principal",
+  "Manter": "isento:não é botão principal"
  }
 }
