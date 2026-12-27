@@ -85,7 +85,7 @@ export function conferirAjuda() {
   const balao = aj.slice(aj.indexOf('createPortal('), aj.indexOf('document.body)'))
   if (!/import \{ TimiVivo\b[^}]*\} from '\.\/fone\/TimiVivo'/.test(aj) || !/<TimiVivo gesto=\{gesto\} className="aj-ator" \/>/.test(balao) || !balao.includes("'aj-balao aj-com-timi'") || !/<b className="aj-quem">Timi<\/b>/.test(balao))
     erros.push('src/telas/Ajuda.tsx: o balão do "?" tem que mostrar o Timi explicando (TimiVivo + "Timi" em cima da fala)')
-  if (!/left = r\.right \+ 12/.test(aj) || !/left = r\.left - 12 - b\.width/.test(aj) || !/top = r\.bottom \+ 10/.test(aj))
+  if (!/closest\('button, a, \[role=button\], \.menu-item'\)/.test(aj) || !/left = h\.right \+ 12/.test(aj) || !/left = h\.left - 12 - b\.width/.test(aj) || !/top = h\.bottom \+ 10/.test(aj))
     erros.push('src/telas/Ajuda.tsx: o balão do Timi tem que abrir ao lado ou embaixo do "?", sem tampar o botão')
   return { faltam, erros }
 }

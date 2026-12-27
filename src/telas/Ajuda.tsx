@@ -19,12 +19,14 @@ export function Ajuda({ chave, texto, className = '' }: { chave?: string; texto?
   useLayoutEffect(() => {
     if (!aberto || !btn.current || !bal.current) return
     const r = btn.current.getBoundingClientRect(), b = bal.current.getBoundingClientRect()
+    // o balão fica fora do botão inteiro onde o "?" mora (dono 27/12: o Timi explica sem tampar o botão); a seta continua apontando o "?"
+    const h = (btn.current.parentElement?.closest('button, a, [role=button], .menu-item') ?? btn.current).getBoundingClientRect()
     const W = innerWidth, H = innerHeight, m = 10
-    // ao lado (direita), senão à esquerda; no celular embaixo do "?"
+    // ao lado (direita), senão à esquerda; no celular embaixo do botão
     let left: number, top: number, baixo = false, esq = false
-    if (W >= 700 && r.right + 12 + b.width <= W - m) { left = r.right + 12; top = r.top + r.height / 2 - 28 }
-    else if (W >= 700 && r.left - 12 - b.width >= m) { esq = true; left = r.left - 12 - b.width; top = r.top + r.height / 2 - 28 }
-    else { baixo = true; left = Math.min(Math.max(m, r.left + r.width / 2 - b.width / 2), W - b.width - m); top = r.bottom + 10; if (top + b.height > H - m) top = Math.max(m, r.top - 10 - b.height) }
+    if (W >= 700 && h.right + 12 + b.width <= W - m) { left = h.right + 12; top = r.top + r.height / 2 - 28 }
+    else if (W >= 700 && h.left - 12 - b.width >= m) { esq = true; left = h.left - 12 - b.width; top = r.top + r.height / 2 - 28 }
+    else { baixo = true; left = Math.min(Math.max(m, r.left + r.width / 2 - b.width / 2), W - b.width - m); top = h.bottom + 10; if (top + b.height > H - m) top = Math.max(m, h.top - 10 - b.height) }
     top = Math.min(Math.max(m, top), H - b.height - m)
     setPos({ left, top, baixo, esq, seta: baixo ? r.left + r.width / 2 - left : r.top + r.height / 2 - top })
   }, [aberto])
