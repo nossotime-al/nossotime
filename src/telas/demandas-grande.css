@@ -1,0 +1,15 @@
+/* Demandas na tela grande (dono 27/12): o tempo de cada comando enorme, do jeito do celular. A forma do cartão continua a de cada layout. */
+.dem[data-grande] { --ce-ruim:var(--tb-ruim, var(--alerta)); --ce-atencao:var(--tb-atencao, var(--ouro)); --ce-bom:var(--tb-bom, var(--ok)) }
+.it-tempo { --c:var(--acento) } .it-tempo[data-cor=ruim] { --c:var(--ce-ruim) } .it-tempo[data-cor=atencao] { --c:var(--ce-atencao) } .it-tempo[data-cor=bom] { --c:var(--ce-bom) } .it-tempo[data-cor=apagada] { --c:color-mix(in srgb, var(--texto) 60%, var(--fundo)) }
+html .conteudo .dem[data-grande] .item.it-tempo { --t:var(--c); --cor:var(--c); container-type:inline-size; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; min-height:210px; text-align:left }
+.dem[data-grande] .it-tempo .l1 { display:flex; flex-wrap:nowrap; align-items:flex-start; justify-content:space-between; gap:12px; width:100%; margin:0 }
+.it-tempo .it-num.it-num { font-size:clamp(44px, 19cqw, 84px); line-height:1; font-weight:750; letter-spacing:-.055em; color:var(--c); white-space:nowrap } .it-tempo .it-num.it-num[data-tam=m] { font-size:clamp(32px, 13cqw, 58px) }
+html .conteudo .dem[data-grande] .it-tempo .it-sub { margin:2px 0 0; font-size:16px; font-weight:600; color:var(--texto) } html .conteudo .dem[data-grande] .it-tempo > strong { color:var(--texto); margin:12px 0 0; font-size:21px; line-height:1.2; letter-spacing:-.02em; text-wrap:balance } html .conteudo .dem[data-grande] .it-tempo .resp-cartao { margin-top:5px; font-size:16px }
+.it-marcas { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:auto; padding-top:10px } .it-marcas:empty { display:none } .it-marcas em { font-style:normal; font-size:15px; font-weight:650; color:color-mix(in srgb, var(--texto) 84%, var(--fundo)) } .it-marcas .ur { color:var(--ce-ruim) }
+/* o nome, os filtros, o assunto e a busca numa linha só */
+@media (min-width:1000px) {
+  .dem[data-grande] { display:flex; flex-wrap:wrap; align-items:center; gap:14px 22px } .dem[data-grande] > * { margin:0 !important } .dem[data-grande] > :is(.dem-grupos, .ab-atalho, .dica) { flex:1 1 100% }
+  .dem-linha { flex:1 1 220px; display:flex; align-items:center; gap:14px; min-width:0 } .dem-linha .dem-busca { flex:1; min-width:160px; margin:0 }
+}
+html[data-cara=cockpit] .conteudo .dem[data-grande] .dem-grupo { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:14px } html[data-cara=cockpit] .conteudo .dem[data-grande] .dem-grupo > * { margin:0 }
+html[data-cara=cockpit] .conteudo .dem[data-grande] .item.it-tempo { border-left-color:var(--c) }

@@ -24,6 +24,7 @@ import { diaCurto, frase } from '../lib/repeticao'
 import { contaEtapas } from '../lib/etapas'
 import { EtapasCartoes } from './Etapas'
 import { PrazoA } from './MaisPrazo'
+import { CenaDoItem } from './CenaDoItem'
 import { diasEntre, historicoPrazo, rotuloDias } from '../lib/maisPrazo'
 import { decidirPrazo, pedirPrazo, retirarPedidoPrazo } from '../lib/dados'
 import { adicionarEtapa, concluirEtapa, desfazerEtapa, editarAvaliacao, gerarEtapas, moverEtapa, mudarNomeCartao, mudarTextoEtapa, tirarEtapa } from '../lib/dados'
@@ -110,24 +111,22 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   // sugestão 6: quem está no comando (e não pode mudar o prazo) pede; quem mandou, o chefe ou o ADM decide
   const podeDecidirPrazo = aberto && podeGerir
   const podePedirPrazo = aberto && souPart && !podeGerir && !i.pedido_prazo
-  const agora = !orbita || !aberto ? '' : podeDecidirPrazo && i.pedido_prazo ? 'prazo' : convite ? 'convite' : ciencia ? 'ciencia' : podeCobrarJa ? 'cobrar' : comEtapas ? 'etapas' : ''
+  const agora = !aberto ? '' : podeDecidirPrazo && i.pedido_prazo ? 'prazo' : convite ? 'convite' : ciencia ? 'ciencia' : podeCobrarJa ? 'cobrar' : comEtapas ? 'etapas' : ''
   // B2-21: no comentário, @ marca quem você pode marcar (quem já está no comando só recebe o alerta)
   const paraArroba = membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono && (meuNucleo || m.tipo === 'setor' || i.participantes?.[m.id] || m.id === i.criador) && (podeMarcar(eu, m) || i.participantes?.[m.id] || m.id === i.criador))
   const paraRepasse = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m))
   const monitorando = Boolean(i.monitores?.[eu.id])
 
   // Datas, Etapas, Equipe e Histórico ficam com a tela só para eles; o Voltar devolve ao comando
-  const emFoco = orbita && !painel && Boolean(aba) && aba !== 'comentar'
-
-  return (
-    <article className="detalhe" data-aba={orbita ? aba : undefined} data-foco={emFoco ? '' : undefined} data-pede={orbita && podeDecidirPrazo && i.pedido_prazo ? '' : undefined}>
-      <button className="quieto voltar" onClick={() => (emFoco ? setAba('') : history.back())}>‹ Voltar</button>
-      {/* na tela grande dos estilos novos, o comando de um lado e o histórico do outro; no resto, estas duas caixas não mudam nada */}
-      <div className="it-a">
-      <div className="l1">
+  const descer = (onde: string) => document.querySelector('.detalhe ' + onde)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  // B2-25: comando com responsável: só o responsável e quem criou fecham; os outros concluem a parte
+  const comResp = (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i)
+  const principal = pode && !soChefe && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
+  // na tela grande, quando nada pede a vez, o botão do alto é o de fechar
+  const fechaAqui = !orbita && aberto && principal && !agora
+  const marcas = <>
         {i.nivel === 'urgente' && aberto && <span className="tag u">URGENTE</span>}
-        {!orbita && atrasado(i) && <span className="tag a">ATRASADO</span>}
-        {i.nivel === 'media' && <span className="tag">Média</span>}
+                {i.nivel === 'media' && <span className="tag">Média</span>}
         {/* sugestão 6: pedido de mais prazo aguardando resposta */}
         {aberto && i.pedido_prazo && <span className="tag mp-tag">Pediu +{rotuloDias(diasEntre(i.pedido_prazo.de, i.pedido_prazo.para))}</span>}
         {(!orbita || i.formato !== 'simples') && <span className="tag">{rotuloItem(i)}</span>}
@@ -135,13 +134,42 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
         {i.status === 'cancelado' && <span className="tag">Cancelado</span>}
         {Object.keys(i.monitores ?? {}).length > 0 && <span className="tag"><Sinal icone="olho" sempre="👁️" /> Monitorado</span>}
+      </>
+  const botaoDoMomento = agora && agora !== 'prazo' && !painel && <div className="it-agora">
+        {agora === 'convite' && <><button type="button" className="orb-bt cheio" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>Aceitar apoio</button><button type="button" className="orb-bt" disabled={ocupado} onClick={() => abrir('recusar')}>Recusar apoio</button></>}
+        {agora === 'ciencia' && <span className="aj-par largo"><button type="button" className="orb-bt cheio" disabled={ocupado} onClick={() => void executar(() => darCiencia(eu, [i.id]))}>Dar ciência</button><Ajuda chave="ciencia" /></span>}
+        {agora === 'cobrar' && <span className="aj-par largo"><button type="button" className="orb-bt cheio" onClick={() => abrir('cobrar')}>Cobrar {primeiroNome(i.responsavel_nome)}</button><Ajuda chave="cobrar" /></span>}
+        {agora === 'etapas' && <button type="button" className="orb-bt cheio" onClick={() => (orbita ? setAba('etapas') : descer('.eta-pilha'))}>Ver as etapas</button>}
       </div>
+  const equipe = <section className="bloco it-equipe">
+        <h2>Equipe e apoio</h2>
+        <div className="equipe">
+          {parts.map(([id, x]) => {
+            const m = membros.find((y) => y.id === id)
+            return (
+              <div key={id} className="pessoa-linha">
+                <Avatar nome={x.nome} uid={id} on={online.has(id)} />
+                <span>{m ? assinatura(m) : x.nome}<small>{x.substitui_nome ? `no lugar de ${x.substitui_nome}, de férias · ` : ''}{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : x.aceito === false ? ' · recusou: ' + (x.justificativa ?? '') : ' · aguardando aceite'}` : x.papel === 'acompanha' ? 'acompanha' : 'destino'}{x.papel !== 'acompanha' && i.formato !== 'simples' && !i.medida && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}{(i.formato === 'simples' || i.pct_parte) && ehResponsavel(i, id) ? ' · RESPONSÁVEL' : ''}{i.formato === 'simples' && temResponsavel(i) && !ehResponsavel(i, id) && x.concluiu ? ' · concluiu a parte' : ''}</small></span>
+              </div>
+            )
+          })}
+        </div>
+        {/* B2-04: ciência (carimbo de que viu, não é iniciar) */}
+        <CarimboCiencia i={i} />
+        <StatusCobrancas item={i} />
+              </section>
+  const emFoco = orbita && !painel && Boolean(aba) && aba !== 'comentar'
+
+  return (
+    <article className="detalhe" data-aba={orbita ? aba : aba || 'historico'} data-cena={orbita ? undefined : ''} data-foco={emFoco ? '' : undefined} data-pede={orbita && podeDecidirPrazo && i.pedido_prazo ? '' : undefined}>
+      <button className="quieto voltar" onClick={() => (emFoco ? setAba('') : history.back())}>‹ Voltar</button>
+      {/* na tela grande dos estilos novos, o comando de um lado e o histórico do outro; no resto, estas duas caixas não mudam nada */}
+      <div className="it-a">
+      {orbita && <div className="l1">{marcas}</div>}
       {orbita ? <><TopoDoItem i={i} />
         {!painel && <AbasDoItem aba={aba} mudar={setAba} etapas={i.formato !== 'simples' && (comEtapas || podeAjustarEtapas)} equipe={parts.length} historico={regs.length} />}
         <FatosDoItem i={i} /></> : <>
-      <h1 className={i.nivel === 'urgente' && aberto ? 'pisca-texto' : ''}>{i.titulo}</h1>
-      <SeloCobrado i={i} />
-      <p className="assinatura">{i.criador_assinatura} · {quando(i.criado_em)}</p></>}
+        <CenaDoItem i={i} marcas={<>{marcas}<SeloCobrado i={i} /></>} botoes={!painel && <>{agora === 'prazo' && <button type="button" className="orb-bt cheio" onClick={() => descer('.mpa-card')}>Ver o pedido de prazo</button>}{botaoDoMomento}{fechaAqui && <span className="aj-par"><button type="button" className="orb-bt cheio" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}<button type="button" className="orb-bt" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button></>} /></>}
       {/* sugestão 9 (14/12, desenho A): assuntos do cartão; um toque abre as Demandas daquele assunto */}
       <AssuntosNoItem lista={assuntosDoItem(i, todosAssuntos)} todos={todosAssuntos} pode={pode && !eu.visita} texto={`${i.titulo} ${i.descricao ?? ''}`}
         salvar={(ids) => mudarAssuntosItem(i, eu, ids, todosAssuntos)} criar={(nome, cor) => criarAssunto(eu, nome, cor, todosAssuntos)}
@@ -165,12 +193,12 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       {/* lote 2 (13/12): prazo, andamento e responsável juntos num resumo; mesmas informações de antes */}
       <section className="it-resumo">
       <div className="fatos">
-        <span>⏱️ Prazo: <b>{quando(i.prazo)}</b> {aberto && <em className={atrasado(i) ? 'alerta' : ''}>({falta(i.prazo)})</em>}</span>
+        {orbita && <span>⏱️ Prazo: <b>{quando(i.prazo)}</b> {aberto && <em className={atrasado(i) ? 'alerta' : ''}>({falta(i.prazo)})</em>}</span>}
         {i.local && <span><Sinal icone="alvo" sempre="📍" /> {i.local}</span>}
         {/* sugestão 3 (14/12): comando que se repete; mostra a regra e quando chega o próximo */}
         {i.repetir && <span className="it-repete"><Sinal icone="atualizar" sempre="🔁" /> {frase(i.prazo, i.repetir)} · <b>próximo chega em {diaCurto(i.repetir.proxima)}</b>{i.repetir.ate ? ` · até ${diaCurto(i.repetir.ate)}` : ''}</span>}
         {i.iniciado_em && <Cronometro desde={i.iniciado_em} ate={aberto ? 0 : (i.fechamento?.em ?? i.rejeicao?.em ?? i.cancelamento?.em ?? i.atualizado_em ?? 0)} quem={i.iniciado_nome} />}
-        {i.formato !== 'simples' && <span><Sinal icone="pessoa" sempre="👤" /> {Object.keys(i.responsaveis ?? {}).length > 1 ? 'Responsáveis' : 'Responsável'}: <b>{nomesResponsaveis(i) || 'sem responsável'}</b></span>}
+        {orbita && i.formato !== 'simples' && <span><Sinal icone="pessoa" sempre="👤" /> {Object.keys(i.responsaveis ?? {}).length > 1 ? 'Responsáveis' : 'Responsável'}: <b>{nomesResponsaveis(i) || 'sem responsável'}</b></span>}
       </div>
       </section>
       {/* dono 21/12 (item 9): todo monitoramento mostra o previsto x realizado pela data e avisa antes de atrasar */}
@@ -200,37 +228,11 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       {i.formato === 'obra' && (fotos.length > 0 || ultimaPosicao(regs)) && (() => {
         // dono 21/12: quem atualiza a obra manda a localização do aparelho; ela vai para o mapa do Plano da gestão
         const u = ultimaPosicao(regs)
-        return <section className="bloco"><h2>{!orbita && '📸 '}Fotos da obra</h2>{fotos.length > 0 && <Anexos lista={fotos} />}
-          {u && <p className="dica ob-local">{!orbita && '📍 '}Última localização: enviada por {u.nome.split(' ')[0]} em {quando(u.local.em)} (precisão de {u.local.prec} m). Ela marca a obra no mapa da Central.</p>}</section>
+        return <section className="bloco"><h2>Fotos da obra</h2>{fotos.length > 0 && <Anexos lista={fotos} />}
+          {u && <p className="dica ob-local">Última localização: enviada por {u.nome.split(' ')[0]} em {quando(u.local.em)} (precisão de {u.local.prec} m). Ela marca a obra no mapa da Central.</p>}</section>
       })()}
 
-      <section className="bloco it-equipe">
-        <h2>Equipe e apoio</h2>
-        <div className="equipe">
-          {parts.map(([id, x]) => {
-            const m = membros.find((y) => y.id === id)
-            return (
-              <div key={id} className="pessoa-linha">
-                <Avatar nome={x.nome} uid={id} on={online.has(id)} />
-                <span>{m ? assinatura(m) : x.nome}<small>{x.substitui_nome ? `no lugar de ${x.substitui_nome}, de férias · ` : ''}{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : x.aceito === false ? ' · recusou: ' + (x.justificativa ?? '') : ' · aguardando aceite'}` : x.papel === 'acompanha' ? 'acompanha' : 'destino'}{x.papel !== 'acompanha' && i.formato !== 'simples' && !i.medida && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}{(i.formato === 'simples' || i.pct_parte) && ehResponsavel(i, id) ? ' · RESPONSÁVEL' : ''}{i.formato === 'simples' && temResponsavel(i) && !ehResponsavel(i, id) && x.concluiu ? ' · concluiu a parte' : ''}</small></span>
-              </div>
-            )
-          })}
-        </div>
-        {/* B2-04: ciência (carimbo de que viu, não é iniciar) */}
-        <CarimboCiencia i={i} />
-        <StatusCobrancas item={i} />
-        {ciencia && !orbita && <button className="ci-dar" onClick={() => void darCiencia(eu, [i.id])}>Dar ciência</button>}{ciencia && !orbita && <Ajuda chave="ciencia" />}
-        {convite && !orbita && (
-          <div className="linha-botoes">
-            <button className="primario" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>🤝 Aceitar apoio</button>
-            <button className="quieto" disabled={ocupado} onClick={() => abrir('recusar')}>🙅 Recusar apoio</button>
-          </div>
-        )}
-        {!orbita && podeIniciar && (
-          <button className="primario largo" disabled={ocupado} onClick={() => void executar(() => iniciarItem(i, eu))}><Sinal icone="play" sempre="▶️" /> Iniciar atendimento</button>
-        )}
-      </section>
+      {orbita && equipe}
 
       <Mensagens />
 
@@ -251,18 +253,10 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         </section>
       )}
 
-      {agora && agora !== 'prazo' && !painel && <div className="it-agora">
-        {agora === 'convite' && <><button type="button" className="orb-bt cheio" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>Aceitar apoio</button><button type="button" className="orb-bt" disabled={ocupado} onClick={() => abrir('recusar')}>Recusar apoio</button></>}
-        {agora === 'ciencia' && <span className="aj-par largo"><button type="button" className="orb-bt cheio" disabled={ocupado} onClick={() => void executar(() => darCiencia(eu, [i.id]))}>Dar ciência</button><Ajuda chave="ciencia" /></span>}
-        {agora === 'cobrar' && <span className="aj-par largo"><button type="button" className="orb-bt cheio" onClick={() => abrir('cobrar')}>Cobrar {primeiroNome(i.responsavel_nome)}</button><Ajuda chave="cobrar" /></span>}
-        {agora === 'etapas' && <button type="button" className="orb-bt cheio" onClick={() => setAba('etapas')}>Ver as etapas</button>}
-      </div>}
+      {orbita && botaoDoMomento}
       {aberto && soVe && !pode && <p className="dica">Você acompanha este projeto: vê cada etapa, recebe os avisos e pode comentar.</p>}
       {aberto && !painel && (pode || podeGerir || podeRepassar || veTudo || temCentral(eu)) && (() => {
         // Só o essencial à vista: a ação principal grande; o resto fica em "Mais ações".
-        // B2-25: comando com responsável: só o responsável e quem criou fecham; os outros concluem a parte
-        const comResp = (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i)
-        const principal = pode && !soChefe && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
         const parteCmd = pode && i.formato === 'simples' && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu
         // dono 23/12: monitoramento anda pelas etapas; sem etapas ainda, uma ação só: registrar o que foi feito
         const registrar = pode && i.formato !== 'simples' && !comEtapas && (souPart || souCriador || ehResponsavel(i, eu.id))
@@ -271,27 +265,24 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         const podeEncerrar = !soChefe && (podeGerir || podeApoio) && (!i.plano || apagaProjeto(i, eu.id))
         // dono 23/12: poucas ações e com nome claro. Apoio e repasse numa só; rejeitar e cancelar viraram "Encerrar sem resolver".
         const extras = [
-          orbita && podeIniciar && <button key="in" disabled={ocupado} onClick={() => void executar(() => iniciarItem(i, eu))}><Icone n="play" t={18} />Iniciar atendimento</button>,
+          podeIniciar && <button key="in" disabled={ocupado} onClick={() => void executar(() => iniciarItem(i, eu))}><Icone n="play" t={18} />Iniciar atendimento</button>,
           podeCobrarJa && agora !== 'cobrar' && <button key="co" onClick={() => abrir('cobrar')}><Icone n="avisos" t={18} />Cobrar</button>,
           // monitoramento e obra já vão sozinhos para a Central (dono 23/12): o botão é só para comando e tarefa
           temCentral(eu) && i.formato === 'simples' && <BotaoCentral key="ct" onde="item" quem={nomeQuem(eu.nome)} ler={() => lerItem(i)}
             base={{ tipo: 'item', ref: i.id, nome: i.titulo, origem: `Prazo ${new Date(i.prazo).toLocaleDateString('pt-BR')}${i.responsavel_nome ? ' · ' + i.responsavel_nome : ''}` }} />,
           veTudo && i.formato !== 'simples' && !i.plano && <LigarAoPlano key="lp" i={i} />,
           (podeRepassar || podeApoio) && <button key="ge" onClick={() => abrir('gente')}><Icone n="equipe" t={18} />Passar ou pedir apoio</button>,
-          podeGerir && <button key="ed" onClick={() => abrir('editar')}><Icone n="lapis" t={18} />{orbita ? 'Dar prazo ou editar' : 'Editar'}</button>,
-          veTudo && !souCriador && (monitorando || !temCentral(eu)) && <button key="mo" data-fica="" aria-pressed={orbita ? monitorando : undefined} className={monitorando ? 'on' : ''} disabled={ocupado} onClick={() => void executar(() => monitorar(i, eu, !monitorando))}><Icone n="olho" t={18} />{monitorando ? 'Deixar de monitorar' : 'Quero monitorar'}</button>,
-          podeEncerrar && <button key="en" className="perigo quieto" onClick={() => abrir('encerrar')}>{orbita && <Icone n="fechar" t={18} />}Encerrar sem resolver</button>,
+          podeGerir && <button key="ed" onClick={() => abrir('editar')}><Icone n="lapis" t={18} />Dar prazo ou editar</button>,
+          veTudo && !souCriador && (monitorando || !temCentral(eu)) && <button key="mo" data-fica="" aria-pressed={monitorando} className={monitorando ? 'on' : ''} disabled={ocupado} onClick={() => void executar(() => monitorar(i, eu, !monitorando))}><Icone n="olho" t={18} />{monitorando ? 'Deixar de monitorar' : 'Quero monitorar'}</button>,
+          podeEncerrar && <button key="en" className="perigo quieto" onClick={() => abrir('encerrar')}><Icone n="fechar" t={18} />Encerrar sem resolver</button>,
         ].filter(Boolean)
         return (
-          <div className="acoes-item" data-depois={agora ? '' : undefined}>
-            {principal && <span className="aj-par largo"><button className="primario largo grande" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}
+          <div className="acoes-item" data-depois={agora || !orbita ? '' : undefined}>
+            {principal && !fechaAqui && <span className="aj-par largo"><button className="primario largo grande" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}
             {soChefe && souPart && <small className="dica">Marque as etapas e mande fotos, relatórios e resultados até o prazo. Quem encerra é o chefe.</small>}
             {registrar && <div className="acao-unica"><button onClick={() => abrir('entrega')}>Registrar o que foi feito</button></div>}
             {parteCmd && <div className="acao-unica"><span className="aj-par"><button onClick={() => abrir('parte')}>Concluí minha parte</button><Ajuda chave="minha-parte" /></span><small className="dica">Quem fecha é {nomesResponsaveis(i)} (responsável).</small></div>}
-            {extras.length > 0 && (orbita ? <div className="acoes secundarias it-lista">{extras}</div> : <>
-              <button className="quieto mais-acoes" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? 'Menos ações' : 'Mais ações'}</button>
-              {mais && <div className="acoes secundarias">{extras}</div>}
-            </>)}
+            {extras.length > 0 && <div className="acoes secundarias it-lista">{extras}</div>}
           </div>
         )
       })()}
@@ -363,7 +354,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       {painel === 'cobrar' && (
         <section className="bloco painel">
           <h2>Cobrança escrita<Ajuda chave="cobrar" /></h2>
-          <textarea placeholder={orbita ? 'Escreva a cobrança' : 'Escreva a cobrança de follow-up'} value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <textarea placeholder="Escreva a cobrança" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await cobrar(i, eu, texto); fechar() })}>Enviar cobrança</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
         </section>
       )}
@@ -399,12 +390,13 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
 
       </div>
       <div className="it-b">
+      {!orbita && <><div className="it-lados" role="group" aria-label="O que ver">{([['historico', 'Histórico', regs.length], ['equipe', 'Equipe', parts.length]] as [AbaItem, string, number][]).map(([id, t, n]) => <button key={id} type="button" aria-pressed={(aba || 'historico') === id} onClick={() => setAba(id)}>{t}{n > 0 && <i>{n}</i>}</button>)}</div>{equipe}</>}
       <section className="bloco it-hist">
         <h2>Histórico</h2>
         {regs.map((r) => (
           <div key={r.id} className={'registro ' + r.tipo}>
             <small>{quando(r.em)} · <b>{r.nome}</b></small>
-            <p>{orbita ? rotuloFone(r.tipo) : ROTULO[r.tipo]} {r.de && r.para && r.tipo.startsWith('prazo_') && r.tipo !== 'prazo_retirado' ? <b>{dia(r.de)} → {dia(r.para)} (+{rotuloDias(diasEntre(r.de, r.para))}) </b> : null}<ComArroba texto={r.texto} />{r.pendente ? ' (aguardando validação)' : ''}{r.validado_por ? ` (validado por ${r.validado_por})` : ''}</p>
+            <p>{rotuloFone(r.tipo)} {r.de && r.para && r.tipo.startsWith('prazo_') && r.tipo !== 'prazo_retirado' ? <b>{dia(r.de)} → {dia(r.para)} (+{rotuloDias(diasEntre(r.de, r.para))}) </b> : null}<ComArroba texto={r.texto} />{r.pendente ? ' (aguardando validação)' : ''}{r.validado_por ? ` (validado por ${r.validado_por})` : ''}</p>
             <Anexos lista={r.anexos} />
           </div>
         ))}
@@ -413,8 +405,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {orbita && !painel && (pode || soVe) && aba !== 'comentar' && <button type="button" className="orb-bt it-responder" onClick={() => setAba('comentar')}><Icone n="chat" t={18} />Responder</button>}
         {(pode || soVe) && (!orbita || (aba === 'comentar' && !painel)) && (
           <div className="comentar">
-            {orbita ? <p className="dica aj-linha">Comentar<Ajuda texto={`${AJUDA.comentar} ${AJUDA.arroba} ${AJUDA.anexar}`} /></p> : <p className="dica aj-linha">Comentar<Ajuda chave="comentar" /> · @ para marcar<Ajuda chave="arroba" /> · anexar<Ajuda chave="anexar" /></p>}
-            <TextoComArroba placeholder={orbita ? 'Escreva aqui' : 'Escrever um comentário (use @ para marcar alguém)'} valor={comentario} mudar={setComentario} rows={2} pessoas={paraArroba} online={online} />
+            <p className="dica aj-linha">Comentar<Ajuda texto={`${AJUDA.comentar} ${AJUDA.arroba} ${AJUDA.anexar}`} /></p>
+            <TextoComArroba placeholder={orbita ? 'Escreva aqui' : 'Escreva aqui. Use @ para marcar alguém'} valor={comentario} mudar={setComentario} rows={2} pessoas={paraArroba} online={online} />
             <EscolherArquivos arquivos={anexosCom} mudar={setAnexosCom} />
             <button disabled={ocupado || (!comentario.trim() && !anexosCom.length)} onClick={() => void executar(async () => {
               const anexos = anexosCom.length ? await enviarVarios(`itens/${i.id}`, anexosCom) : undefined
@@ -425,12 +417,12 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       </section>
 
       {orbita && !painel && !emFoco && <button type="button" className="fo-mais" aria-haspopup="dialog" onClick={() => { setMais(true); setAba('') }}>Mais opções</button>}
-      {orbita && mais && !painel && <OpcoesDoItem fechar={() => { setMais(false); setPararConf(false) }} />}
+      {mais && !painel && <OpcoesDoItem fechar={() => { setMais(false); setPararConf(false) }} />}
       <div className="linha-botoes rodape">
-        <span className="aj-par"><BotaoRelatorio gerar={() => relatorioItem(i)} semPeriodo rotulo={orbita ? 'Gerar relatório' : undefined} /><Ajuda chave="relatorio-item" /></span>
-        {!aberto && (souPart || souCriador) && <button onClick={() => void executar(() => reabrirItem(i, eu))}>{!orbita && '↩️ '}Reabrir</button>}
+        <span className="aj-par"><BotaoRelatorio gerar={() => relatorioItem(i)} semPeriodo rotulo="Gerar relatório" /><Ajuda chave="relatorio-item" /></span>
+        {!aberto && (souPart || souCriador) && <button onClick={() => void executar(() => reabrirItem(i, eu))}>Reabrir</button>}
         {/* dois toques: o primeiro pede a confirmação no próprio botão (parar não tem volta: o próximo não é criado) */}
-        {i.repetir && podeGerir && <button data-fica="" className={pararConf ? 'perigo' : 'quieto'} disabled={ocupado} onBlur={() => setPararConf(false)} onClick={() => { if (!pararConf) { setPararConf(true); return } void executar(() => pararRepeticao(i, eu)) }}>{pararConf ? 'Confirmar: parar de repetir' : (orbita ? '' : '🔁 ') + 'Parar de repetir'}</button>}
+        {i.repetir && podeGerir && <button data-fica="" className={pararConf ? 'perigo' : 'quieto'} disabled={ocupado} onBlur={() => setPararConf(false)} onClick={() => { if (!pararConf) { setPararConf(true); return } void executar(() => pararRepeticao(i, eu)) }}>{pararConf ? 'Confirmar: parar de repetir' : 'Parar de repetir'}</button>}
         {(souCriador || (eu.dono && veTudo)) && <button className="perigo quieto" onClick={() => void pedirSenha(`Excluir "${i.titulo}". Ele vai para a lixeira e o ADM pode restaurar em até 30 dias.`).then((ok) => { if (ok) void executar(async () => { await excluirItem(i); ir('#caixa') }) })}>Excluir</button>}
       </div>
       </div>
