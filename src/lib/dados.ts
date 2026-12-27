@@ -6,6 +6,7 @@ import {
 import { deleteObject, getDownloadURL, ref as sref, uploadBytes, uploadBytesResumable } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './firebase'
 import { emEspelho } from './espelho'
+import { AVISO_VIDEO, ehVideo } from './semVideo'
 import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
 import { erroFerias, type Ferias } from './ferias'
 import { devolver, type Guardado } from './arquivo'
@@ -58,6 +59,7 @@ export function marcarPresenca(uid: string, nome: string): Unsubscribe {
 
 /* ---------------------------------------------------------------- anexos (Storage) */
 export async function enviarArquivo(pasta: string, arquivo: File): Promise<Anexo> {
+  if (ehVideo(arquivo)) throw new Error(AVISO_VIDEO)
   if (arquivo.size > 15 * 1024 * 1024) throw new Error('Arquivo maior que 15 MB.')
   if (!/^image\//.test(arquivo.type) && arquivo.type !== 'application/pdf') throw new Error('Envie foto ou PDF.')
   const nome = `${Date.now()}-${arquivo.name.replace(/[^\w.-]+/g, '_').slice(-60)}`
@@ -603,6 +605,7 @@ export const escutarMensagens = (p: string, f: (m: Msg[]) => void, org?: string)
 /** Anexo do chat (foto, PDF ou áudio): fica numa pasta que só as duas pessoas da conversa leem. */
 export async function enviarAnexoChat(p: string, arquivo: Blob, nome: string, org?: string): Promise<Anexo> {
   if (arquivo.size > 15 * 1024 * 1024) throw new Error('Arquivo maior que 15 MB.')
+  if (ehVideo({ type: arquivo.type, name: nome })) throw new Error(AVISO_VIDEO)
   const tipo = arquivo.type || 'application/octet-stream'
   if (!/^(image|audio)\//.test(tipo) && tipo !== 'application/pdf') throw new Error('Envie foto, PDF ou áudio.')
   const r = sref(storage, `nossotime/${INST}/${org || ORG}/chats/${p}/${Date.now()}-${nome.replace(/[^\w.-]+/g, '_').slice(-60)}`)
