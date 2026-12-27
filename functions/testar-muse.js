@@ -50,6 +50,9 @@ console.error = () => undefined
   const u = { email: 'bene.jr84@gmail.com', email_verified: true, uid: 'x' }
   const criar = async (corpo) => { pedidos = []; const r = await comandoVoz({ u, inst: 'maceio', org: 'o1', corpo: { pessoas: [{ id: 'p1', nome: 'Ana' }], ...corpo }, comLimite }); return [r, pedidos.map((p) => p.quem).join(',')] }
 
+  // dono 27/12 0h54: a Meta fica desligada até o comando dele. Sem valor e com o valor antigo, nenhum pedido vai para ela
+  for (const v of [null, 'muse', 'gemini']) { banco.set('orgaos/o1/config/ia_modelo/timi', v); assert.ok(!/muse/.test((await criar({ texto: 'Ana, levantar o estoque' }))[1]), `a IA da Meta atendeu desligada (${v})`) }
+  banco.clear(); banco.set('orgaos/o1/config/ia_modelo/timi', 'meta')
   // a coleta das 6h guarda o dólar do dia e o gasto do Timi lê do banco
   await require('./dolar').guardarDolar({ ref })
   assert.strictEqual(banco.get('coleta_status/dolar').venda, 5, 'o dólar do dia não foi guardado')

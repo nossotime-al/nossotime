@@ -131,11 +131,15 @@ async function audioEmTexto(partes, gastos) {
   return novas
 }
 
+/** Dono 27/12 0h54: a IA da Meta fica configurada, mas DESLIGADA, e "só volta com o meu comando". Só liga com o valor 'meta', gravado pelo botão
+ * do Time ADM; sem valor, ou com o 'muse' antigo, continua desligada. Falhou a leitura: desligada. */
+async function museLigado(org) {
+  if (!process.env.MUSE_CHAVE || !idOk(org)) return false
+  return (await admin.database().ref(`orgaos/${org}/config/ia_modelo/timi`).get().catch(() => null))?.val() === 'meta'
+}
 async function iaEscolhida(org, parte) {
   if (PARTES_MUSE.includes(parte)) {
-    // conexão com o Muse por cliente (dono 26/12 23h28, chave no Time ADM); sem valor = ligada
-    if (!process.env.MUSE_CHAVE) return 'gemini'
-    return idOk(org) && (await admin.database().ref(`orgaos/${org}/config/ia_modelo/timi`).get()).val() === 'gemini' ? 'gemini' : 'muse'
+    return (await museLigado(org)) ? 'muse' : 'gemini'
   }
   if (!idOk(org) || !PARTES_IA.includes(parte)) return 'gemini'
   const v = (await admin.database().ref(`orgaos/${org}/config/ia_modelo/${parte}`).get().catch(() => null))?.val()
