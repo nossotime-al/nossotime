@@ -162,7 +162,7 @@ function ler(dito: string, c: Contexto): Entendido | null {
   if (/^(?:nao[, ]+)?(?:cancela|deixa(?: (?:pra|para) la| quieto)?|esquece|nada|nada nao|desisti|nao quero mais)[\s.!]*$/.test(b)) return diz('Tudo bem.')
   if (/^(?:voce|vc) (?:e|eh) (?:um |uma )?(?:robo|pessoa|humano|maquina|gente|real)/.test(b)) return diz('Sou o Timi, o assistente do Nosso Time. Não sou uma pessoa. Eu preparo e você confere.')
   if (/^(?:que|qual) (?:horas?|dia|a hora|o dia|a data|data)(?: (?:e|sao|eh))?(?: (?:hoje|agora|isso))?(?: (?:de hoje))?[\s?.!]*$/.test(b)) return diz(new Date(c.agora ?? Date.now()).toLocaleString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(/^./, (x) => x.toUpperCase()) + '.')
-  if (/^(?:sair|saio|sai|deslogar)(?: d[oa] (?:app|aplicativo|conta|sistema))?[\s.!]*$/.test(b)) return diz('Menu do alto, Configurações, Sair do Nosso Time.', [], 'configuracoes')
+  if (/^(?:sair|saio|sai|deslogar)(?: d[oa] (?:app|aplicativo|conta|sistema))?[\s.!]*$/.test(b)) return diz('Menu do alto, Configurações, Sair do Nosso Time. No computador, também no fim do menu.', [], 'configuracoes')
   // o mesmo pedido dito de outro jeito
   const igual = b.match(/^(?:mand|envi|faz|fac)\w* (?:uma )?cobranca (?:para|pra|pro|ao|no|na|em|do|da|de)\s*/); if (igual) return entender('cobra ' + t.slice(igual[0].length), c)
   if (/^(?:sim|nao|pode|isso|isso mesmo|quero|claro)[\s.!]*$/.test(b)) return diz('Me diga o que você precisa.')

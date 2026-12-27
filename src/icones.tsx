@@ -28,6 +28,7 @@ const P: Record<string, string> = {
   fechar: 'M6 6l12 12M18 6 6 18',
   seta: 'M9 5l7 7-7 7',
   voltar: 'M15 5l-7 7 7 7',
+sair: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',
   'tela-cheia': 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   'tela-normal': 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   grafico: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
