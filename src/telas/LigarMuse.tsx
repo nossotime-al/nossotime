@@ -1,5 +1,5 @@
 /*
- * Autorizar o Muse da Meta a ler o que a pessoa vê no Nosso Time, e desligar (dono 26/12). Página própria, sem as barras do app.
+ * Autorizar o Muse da Meta a usar o Nosso Time em nome da pessoa, e desligar (dono 26/12). Página própria, sem as barras do app.
  */
 import { useEffect, useState } from 'react'
 import { autorizarMuse, desligarMuse, esquecerPedido, pedidoDoMuse, situacaoMuse } from '../lib/muse'
@@ -21,11 +21,9 @@ export function LigarMuse({ sair }: { sair: () => void }) {
       <Marca className="lm-marca" />
       <div className="lm-meio">
         <img src={timi} alt="" className="lm-timi" />
-        <h1>{espelho ? 'Aqui não dá para ligar o Muse' : pedido ? <>O Muse pode ler <em>seu Nosso Time?</em></> : ligacoes?.length ? <>O Muse <em>está ligado</em></> : 'Muse da Meta'}</h1>
-        {espelho ? <p>Você está dentro da conta de outra pessoa. Só ela pode ligar o Muse.</p> : pedido ? <>
-          <p>Só ler, e só o que você já vê: comandos, reuniões, atas e lembretes. Ele não envia nem apaga nada.</p>
-          <p className="lm-nota">O que ele ler passa pela sua conta do Muse, na Meta. Continue só se você tocou em Conectar no Muse agora.</p>
-        </> : ligacoes?.length ? <p>Ele lê o que você vê aqui. Usado por último em {quando(ultima)}.</p>
+        <h1>{espelho ? 'Aqui não dá para ligar o Muse' : pedido ? <>O Muse pode usar <em>seu Nosso Time?</em></> : ligacoes?.length ? <>O Muse <em>está ligado</em></> : 'Muse da Meta'}</h1>
+        {espelho ? <p>Você está dentro da conta de outra pessoa. Só ela pode ligar o Muse.</p> : pedido ? <p>Ele lê e cria o que o seu cargo permite, e mostra antes de enviar. O que ele ler passa pela Meta.</p>
+          : ligacoes?.length ? <p>Ele lê e cria por você aqui. Usado por último em {quando(ultima)}.</p>
           : ligacoes ? <p>Não está ligado. A ligação começa no Muse, em Configurações, Conectores.</p> : !erro && <p>Conferindo...</p>}
         {erro && <p className="lm-erro" role="alert">{erro}</p>}
       </div>

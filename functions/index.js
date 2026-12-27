@@ -156,7 +156,7 @@ require('./demo') // dono 20/12 (sugestão 46): cliente de demonstração para v
 require('./espelho') // dono 13/12: entrar como qualquer cliente ou usuário pelo Time ADM (função entrarComo)
 require('./assistenteAdm') // assistente do dono no Time ADM (Claude)
 require('./conexoes') // dono 22/12: Central de conexões do Time ADM (conexoesAdm, apiNossoTime, conexoesBuscar)
-require('./muse') // dono 26/12: conector do Nosso Time no Muse da Meta (função conectorMuse, só leitura)
+require('./muse') // dono 26/12: conector do Nosso Time no Muse da Meta (função conectorMuse)
 require('./whatsapp') // Modelo B do WhatsApp dos chefes (desligado até WHATSAPP_LIGADO=1)
 
 /* ------------------------------------------------------------------ Avisos fixados (pedido do dono 30/11)

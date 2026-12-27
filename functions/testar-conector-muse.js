@@ -18,7 +18,7 @@ const item = (titulo, criador, prazo, quem, extra = {}) => ({ tipo: 'comando', n
 const M = (nome, tipo, ativo = true) => ({ nome, tipo, ativo })
 const pessoas = { pref: 'prefeito', sec: 'secretario', ana: 'setor', beto: 'setor', saude: 'secretario', gab: 'gabinete', saiu: 'setor' }
 const dados = {
-  instituicoes: { mcz: { config: { gabinete_org: 'gabpref' }, gabinete: { pref: true }, comandos_enviados: { pref: { d1: { org: 'semed', titulo: 'Direto', em: 1 } } }, orgaos: {
+  instituicoes: { mcz: { config: { gabinete_org: 'gabpref', orgaos: { semed: 'Educação', sms: 'Saúde' } }, gabinete: { pref: true }, comandos_enviados: { pref: { d1: { org: 'semed', titulo: 'Direto', em: 1 } } }, orgaos: {
     gabpref: { config: { nome: 'Gabinete do Prefeito' }, membros: { pref: M('Paulo', 'prefeito') } },
     semed: { config: { nome: 'Educação' }, membros: { sec: M('Sílvia', 'secretario'), ana: M('Ana', 'setor'), beto: M('Beto', 'setor'), gab: M('Gil', 'gabinete'), saiu: M('Saiu', 'setor', false) },
       itens: { a1: item('Reforma da escola', 'sec', agora - 5 * H, { ana: 'Ana' }, { nivel: 'urgente', descricao: 'Telhado', registros: { r1: { uid: 'ana', nome: 'Ana', em: 2, tipo: 'comentario', texto: 'Comecei', anexos: [{ url: 'https://segredo/foto?token=1', nome: 'f', tipo: 'image/png' }] } } }),
@@ -75,7 +75,7 @@ async function main() {
   confere('initialize', ini.j?.result?.protocolVersion === '2025-06-18', ini.j)
   confere('aviso sem resposta', (await post('/mcp', { jsonrpc: '2.0', method: 'notifications/initialized' }, ana.access_token)).s === 202)
   const tl = (await post('/mcp', { jsonrpc: '2.0', id: 2, method: 'tools/list' }, ana.access_token)).j.result.tools
-  confere('todas as ferramentas são só leitura', tl.length === Object.keys(FERRAMENTAS).length && tl.every((t) => t.annotations.readOnlyHint === true))
+  confere('só "enviar" mexe no trabalho, e o Muse sabe disso', tl.length === Object.keys(FERRAMENTAS).length && tl.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).join() === 'enviar' && tl.find((t) => t.name === 'enviar').annotations.destructiveHint === true)
   confere('GET /mcp: 405', (await fetch(B + '/mcp')).status === 405)
 
   // cada um vê só o que é dele
@@ -101,6 +101,38 @@ async function main() {
   const prep = (await usar(ana.access_token, 'preparar', { o_que: 'comando', titulo: 'Trocar lâmpada & fio', quando: '2027-01-10 09:00' })).structuredContent
   confere('preparar devolve só o link', prep.enviado === false && prep.abrir.startsWith('https://nossotime.site/?inst=mcz&org=semed#preparar/comando?') && prep.abrir.includes(String(Date.parse('2027-01-10T12:00:00Z'))), prep)
   confere('nenhuma ferramenta gravou no trabalho', JSON.stringify((await admin.database().ref('instituicoes').get()).val()) === antes)
+  confere('explica os botões', Object.keys((await usar(ana.access_token, 'como_funciona', { busca: 'radar' })).structuredContent.textos).length > 0)
+
+  // criar como o Timi
+  const ler = async (c) => (await admin.database().ref(c).get()).val()
+  const nomes = async (k, a) => (await usar(k.access_token, 'procurar_pessoas', a)).structuredContent.pessoas.map((p) => p.nome).sort().join()
+  confere('servidora não cria pelo Muse', (await usar(ana.access_token, 'procurar_pessoas')).isError === true && (await usar(ana.access_token, 'montar', { o_que: 'lembrete', titulo: 'x' })).isError === true)
+  confere('secretária marca só a equipe dela', (await nomes(sec)) === 'Ana,Beto,Gil', await nomes(sec))
+  confere('prefeito alcança todas as secretarias', (await nomes(pref)) === 'Ana,Beto,Gil,Sara,Sílvia', await nomes(pref))
+  confere('gabinete não marca o secretário em comando, mas convida para reunião', (await nomes(gab)) === 'Ana,Beto' && (await nomes(gab, { para: 'reuniao' })) === 'Ana,Beto,Sílvia')
+  const antes2 = JSON.stringify(await ler('instituicoes'))
+  const m1 = (await usar(sec.access_token, 'montar', { o_que: 'comando', titulo: 'Comprar telhas', descricao: 'Vinte', pessoas: ['semed/ana'], quando: '2027-01-10 09:00', urgencia: 'urgente' })).structuredContent
+  confere('prévia mostra tudo e não grava', m1.enviado === false && m1.para[0].startsWith('Ana') && m1.responsavel === 'Ana' && m1.quando.startsWith('10/01/2027') && JSON.stringify(await ler('instituicoes')) === antes2, m1)
+  for (const [n, a] of Object.entries({ 'sem pessoas': { pessoas: [] }, 'pessoa de outra secretaria': { pessoas: ['sms/saude'] }, 'vários sem responsável': { pessoas: ['semed/ana', 'semed/beto'] }, 'prazo passado': { pessoas: ['semed/ana'], quando: '2020-01-01' }, 'pessoa desativada': { pessoas: ['semed/saiu'] } })) confere('não monta: ' + n, (await usar(sec.access_token, 'montar', { o_que: 'comando', titulo: 'x', ...a })).isError === true)
+  confere('reunião sem dia: pergunta', (await usar(sec.access_token, 'montar', { o_que: 'reuniao', titulo: 'x', pessoas: ['semed/ana'] })).isError === true)
+  confere('código de outra pessoa não envia', (await usar(gab.access_token, 'enviar', { codigo: m1.codigo })).isError === true)
+  const e1 = (await usar(sec.access_token, 'enviar', { codigo: m1.codigo })).structuredContent, id1 = e1?.criados[0].abrir.split('/').pop(), i1 = await ler('instituicoes/mcz/orgaos/semed/itens/' + id1)
+  confere('comando gravado como o app grava', i1?.criador === 'sec' && i1.tipo === 'comando' && i1.nivel === 'urgente' && i1.responsavel === 'ana' && i1.participantes.ana.papel === 'destino' && i1.criador_assinatura === 'Secretário(a) - Sílvia' && i1.prazo === Date.parse('2027-01-10T12:00:00Z'), { e1, i1 })
+  confere('caixas, visto e aviso', (await ler('instituicoes/mcz/orgaos/semed/caixa/ana/' + id1)) && (await ler('instituicoes/mcz/orgaos/semed/caixa/sec/' + id1)) && (await ler('instituicoes/mcz/visualizacoes/ana/' + id1)) && Object.values(await ler('instituicoes/mcz/orgaos/semed/avisos/ana'))[0].titulo === 'URGENTE: Comprar telhas')
+  confere('o mesmo código não envia duas vezes', (await usar(sec.access_token, 'enviar', { codigo: m1.codigo })).isError === true)
+  confere('quem enviou já vê na lista', (await titulos(sec.access_token)).includes('Comprar telhas'))
+  const m2 = (await usar(pref.access_token, 'montar', { o_que: 'monitoramento', titulo: 'Volta às aulas', pessoas: ['semed/sec', 'sms/saude'], responsavel: 'semed/sec' })).structuredContent
+  const e2 = (await usar(pref.access_token, 'enviar', { codigo: m2?.codigo })).structuredContent
+  confere('prefeito manda para duas secretarias, um em cada', e2?.criados.length === 2 && e2.criados.every((x) => x.abrir?.includes('#fora/')) && Object.keys(await ler('instituicoes/mcz/comandos_enviados/pref')).length === 3, { m2, e2 })
+  const m3 = (await usar(sec.access_token, 'montar', { o_que: 'reuniao', titulo: 'Merenda', descricao: 'Cardápio', pessoas: ['semed/ana', 'semed/beto'], quando: '2027-01-12 14:00' })).structuredContent
+  const e3 = (await usar(sec.access_token, 'enviar', { codigo: m3.codigo })).structuredContent, r3 = await ler('instituicoes/mcz/orgaos/semed/reunioes/' + e3?.criados[0].abrir.split('/').pop())
+  confere('reunião gravada com convites', r3?.criador_tipo === 'secretario' && r3.participantes.beto.status === 'convidado' && r3.quando === Date.parse('2027-01-12T17:00:00Z'), { e3, r3 })
+  const m4 = (await usar(sec.access_token, 'montar', { o_que: 'lembrete', titulo: 'Ver orçamento', quando: '2027-01-05' })).structuredContent
+  await usar(sec.access_token, 'enviar', { codigo: m4.codigo })
+  confere('lembrete é só dela', Object.values(await ler('instituicoes/mcz/orgaos/semed/abertos/sec')).some((l) => l.titulo === 'Ver orçamento'))
+  const m5 = (await usar(gab.access_token, 'montar', { o_que: 'comando', titulo: 'Tarde demais', pessoas: ['semed/beto'] })).structuredContent
+  await admin.database().ref('instituicoes/mcz/orgaos/semed/membros/gab/ativo').set(false); await new Promise((ok) => setTimeout(ok, 1100))
+  confere('desativado entre a prévia e o envio: não envia', (await usar(gab.access_token, 'enviar', { codigo: m5.codigo })).isError === true)
 
   // renovar, desligar, desativar
   const r2 = await form('/oauth/token', { grant_type: 'refresh_token', refresh_token: ana.refresh_token, client_id: CLIENTE })
@@ -128,7 +160,7 @@ async function main() {
   const guardado = JSON.stringify((await admin.database().ref('muse_chaves').get()).val())
   confere('o banco não guarda a chave aberta', !guardado.includes(sec.access_token) && !guardado.includes('nta_'))
   // ninguém lê esses nós pelo app
-  for (const no of ['muse_chaves', 'muse_ligacoes/sec', 'muse_codigos']) {
+  for (const no of ['muse_chaves', 'muse_ligacoes/sec', 'muse_codigos', 'muse_rascunhos']) {
     const r = await fetch(`http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}/${no}.json?ns=timeoperacao-eb6d2-default-rtdb&auth=${await cracha('sec')}`)
     confere('pelo app ninguém lê ' + no, r.status === 401)
   }

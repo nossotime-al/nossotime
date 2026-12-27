@@ -2,6 +2,6 @@
 .lm-marca { width:min(70%, 230px) } .lm-meio { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:10px 0 18px; text-align:center }
 .lm-timi { height:clamp(110px, 31dvh, 260px); margin-bottom:12px }
 .lm h1 { margin:0 0 10px; font-size:clamp(26px, 8vw, 32px); line-height:1.15 } .lm h1 em { display:block; font-style:normal; color:var(--ouro) } .lm p { margin:0; font-size:17px; line-height:1.4; text-wrap:balance }
-.lm .lm-nota { margin-top:10px; font-size:14px; opacity:.8 } .lm .lm-erro { margin-top:14px; color:var(--alerta) }
+.lm .lm-erro { margin-top:14px; color:var(--alerta) }
 .lm-botoes { display:grid; gap:10px } .lm-botoes button { min-height:54px; margin:0; border-radius:27px; font:600 17px/1 inherit; font-family:inherit; box-shadow:none }
 .lm-sim { border:0; background:var(--acento); color:var(--tb-sobre-acento, var(--fundo)) } .lm-desliga { background:var(--alerta) } .lm-nao { border:1.5px solid color-mix(in srgb, var(--texto) 35%, transparent); background:none; color:var(--texto) }

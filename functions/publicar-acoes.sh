@@ -80,8 +80,8 @@ fi
 # porque o que a pessoa pergunta no Muse passa pela conta dela na Meta. Para desligar para todos: gcloud functions delete conectorMuse.
 if [ "$1" = muse ]; then
   URL_MUSE="https://conectormuse-$(gcloud projects describe $P --format='value(projectNumber)').us-central1.run.app"
-  gcloud functions deploy conectorMuse $base --entry-point=conectorMuse --memory=512Mi --max-instances=5 --timeout=60s \
-    --trigger-http --allow-unauthenticated --update-env-vars="MUSE_BASE=$URL_MUSE" >/dev/null
+  gcloud functions deploy conectorMuse $base --entry-point=conectorMuse --memory=512Mi --max-instances=5 --timeout=120s \
+    --trigger-http --allow-unauthenticated --update-env-vars="MUSE_BASE=$URL_MUSE,GEMINI_CHAVE=${GEMINI_CHAVE:-},GEMINI_MODELO=${GEMINI_MODELO:-gemini-3.5-flash-lite}" >/dev/null
   curl -fsS "$URL_MUSE/.well-known/oauth-protected-resource" >/dev/null
   echo "OK conectorMuse: $URL_MUSE/mcp"
   echo PUBLICADO_OK
