@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Icone } from '../../icones'
 import { NavPaginas } from './Inicio'
 import { useFerramentas } from './ferramentas'
+import { BotaoAtualizar } from '../Atualizar'
+import { telaDeCelular } from '../../lib/layoutInicio'
 
 /** O alto das páginas 1 a 3 em cena: a sequência das páginas de um lado e os botões do outro. Se não couber, aperta em degraus; nada some. */
 export function BarraDaCena({ pagina, sino, menu, ir, children }: { pagina: number; sino: ReactNode; menu: () => void; ir: (h: string) => void; children: ReactNode }) {
@@ -18,6 +20,8 @@ export function BarraDaCena({ pagina, sino, menu, ir, children }: { pagina: numb
       <div className="ini-botoes">
         {children}
         {sino}
+        {/* dono 27/12 11h30: "O botão atualizar da tela grande sumiu". No celular ele continua onde está */}
+        {!telaDeCelular() && <BotaoAtualizar className="ini-bt so-icone" />}
         <button type="button" data-visita="menu" className="ini-bt so-icone" onClick={menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
       </div>
     </div>
