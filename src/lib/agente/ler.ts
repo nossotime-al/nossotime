@@ -85,6 +85,7 @@ export function lerData(texto: string, agora: number, horaPadrao = 18, comDe = f
   achaH('(?:\\b(?:ate|as|ao|a|pelo|pro)\\s+){0,2}\\bmeio[- ]dia(?: e meia)?\\b', (m) => [12, /meia/.test(m[0]) ? 30 : 0])
   achaH(`(?:\\b(?:ate|as|pelas|a partir das|la pelas)\\s+){0,2}\\b(\\d{1,2})\\s?(?:horas?|hs|hrs|h|:)\\s?(\\d{2})?(?:min)?\\b${PERIODO}`, (m) => [certa(Number(m[1]), m[3]), Number(m[2] ?? 0)])
   achaH(`(?:\\bate\\s+)?\\b(?:as|pelas)\\s+(${N})(?:\\s+horas?)?(?:\\s+e\\s+(meia|quinze|trinta))?\\b(?![/%])${PERIODO}`, (m) => (num(m[1]) > 23 ? null : [certa(num(m[1]), m[3]), m[2] === 'quinze' ? 15 : m[2] ? 30 : 0]))
+  if (!horas.length) achaH(`\\b(\\d{1,2}|${N}) e (meia|quinze)\\b${PERIODO}`, (m) => (num(m[1]) > 23 || !num(m[1]) ? null : [certa(num(m[1]), m[3] ?? m[4]), m[0].includes('quinze') ? 15 : 30]))
   if (!horas.length) achaH('\\b(?:bem )?cedo\\b', () => [8, 0])
   if (!horas.length) achaH('\\b(?:de|pela|a|na|no periodo da|durante a)\\s+(manha|tarde|noite)\\b', (m) => [m[1] === 'manha' ? 9 : m[1] === 'tarde' ? 15 : 19, 0])
 

@@ -7,14 +7,26 @@ import { base } from './ler'
 type Jeito = [RegExp, (g: (n: number) => string, m: RegExpExecArray) => string | null]
 
 /** Escrita de celular: "q", "vc", "hj", "p/". */
-export const semAbreviar = (t: string) => t.replace(/(^|[\s,])(q|vc|vcs|hj|amh|tb|tbm|pq|msg|qdo|qnd|qto|obg|blz|dps|cmg|ngm|td|tds)(?=$|[\s,.!?])/gi, (_, a: string, w: string) => a + ({ q: 'que', vc: 'você', vcs: 'vocês', hj: 'hoje', amh: 'amanhã', tb: 'também', tbm: 'também', pq: 'porque', msg: 'mensagem', qdo: 'quando', qnd: 'quando', qto: 'quanto', obg: 'obrigado', blz: 'beleza', dps: 'depois', cmg: 'comigo', ngm: 'ninguém', td: 'tudo', tds: 'todos' } as Record<string, string>)[w.toLowerCase()]).replace(/(^|\s)p\/\s*/gi, '$1para ').replace(/(^|\s)c\/\s*/gi, '$1com ')
+export const semAbreviar = (t: string) => t.replace(/(^|[\s,])(q|n|vc|vcs|hj|amh|tb|tbm|pq|msg|qdo|qnd|qto|obg|blz|dps|cmg|ngm|td|tds)(?=$|[\s,.!?])/gi, (_, a: string, w: string) => a + ({ q: 'que', n: 'não', vc: 'você', vcs: 'vocês', hj: 'hoje', amh: 'amanhã', tb: 'também', tbm: 'também', pq: 'porque', msg: 'mensagem', qdo: 'quando', qnd: 'quando', qto: 'quanto', obg: 'obrigado', blz: 'beleza', dps: 'depois', cmg: 'comigo', ngm: 'ninguém', td: 'tudo', tds: 'todos' } as Record<string, string>)[w.toLowerCase()]).replace(/(^|\s)p\/\s*/gi, '$1para ').replace(/(^|\s)c\/\s*/gi, '$1com ')
+  // "marca aí", "reunião de 1 hora", "no meu gabinete": não mudam o pedido
+  .replace(/^((?:marc|agend|cri|faz|anot|cobr|mand|p[õo]e|bot)\p{L}*) a[íi](?=\s)/iu, '$1').replace(/(reuni[ãa]o) (?:de|com) (?:\d+|uma|duas|meia) (?:horas?|minutos?|min)(?=\s)/i, '$1').replace(/\b(n[oa]) (?:meu|minha|nosso|nossa) (?=gabinete|sala|secretaria)/gi, '$1 ')
   // "Ana, por favor, mande a lista": a gentileza não entra no assunto
   .replace(/(?<=\S)[\s,]+(?:por (?:favor|gentileza)|se (?:puder|poss[ií]vel)|quando (?:puder|der))(?=$|[\s,.!?])/gi, '').replace(/^,\s*/, '')
 
 const NIVEL: Record<string, string> = { alta: 'urgente', urgente: 'urgente', maxima: 'urgente', media: 'media', normal: 'normal', baixa: 'normal' }
+/** "separando", "enviasse", "tampa": a forma que o assunto usa, "separar", "enviar", "tampar". */
+const inf = (v: string) => v.replace(/ndo$/i, 'r').replace(/sse[m]?$/i, 'r').replace(/a$/i, 'ar')
+const PEDIR = '(?:ped|solicit|quero|precis|gostaria|queria)'
 const VERBO = /^(?:[a-z]{2,}(?:ar|er|ir)|que|para|pra)\b/
 /** Valem antes das regras: a frase seria entendida como outra coisa. */
 export const PRIMEIRO: Jeito[] = [
+  [/^(?:anot|registr|lanc)\w* (?:ai )?(?:um |uma )?(?:comando|tarefa|pedido)\s*[:,-]\s*([a-z]+) (?:vai |tem que |precisa |deve )(.+)$/, (g) => `${g(1)}, ${g(2)}`],
+  [/^([a-z]+(?: [a-z]+)?), (?:e |eh )?(?:urgentissimo|muito urgente|super urgente|urgente|importante)\s*[,:]\s*(.+)$/, (g) => `${g(1)}, ${g(2)}, urgente`],
+  [/^(?:fala|diz|pede|avisa|lembra)\w* (?:para |pra |pro |ao |a |o )(?:o |a )?([a-z]+) (?:para |pra |de )?nao (?:se )?esquecer de (.+)$/, (g) => `${g(1)}, ${g(2)}`],
+  [new RegExp(`^${PEDIR}\\w* que (?:alguem|uma pessoa) (.+)$`), (g) => `cria um comando para ${g(1)}`],
+  [/^(acompanh\w*|monitor\w*) (?:bem )?de perto (.+)$/, (g) => `${g(1)} ${g(2)}`],
+  [/^(.*\b(?:monitoramento|obra|comando)\b.*?),? (?:com )?(?:o |a )?responsavel:? (?:e |eh |sera )?(?:o |a )?([a-z]+)\b(.*)$/, (g) => (/responsavel/.test(base(g(1))) || /^(?:do|da|por|pel)/.test(base(g(2))) ? null : `${g(1)} com ${g(2)}${g(3)}`)],
+  [/^(.*\b(?:para|pra|com) (?:o |a )?[a-z]+ e (?:o |a )?[a-z]+) (?:junt[oa]s|os dois|as duas)\b(.*)$/, (g) => `${g(1)}${g(2)}`],
   [/^([a-z]+(?: [a-z]+)?), me (?:mand|envi|pass|tra(?:z|g)|entreg)[a-z]* (.+)$/, (g) => `${g(1)}, enviar ${g(2)}`],
   [/^(?:fala|avisa|diz|manda|comunica)\w* (?:para |pra |a |ao )?(?:todo mundo|todos|toda a equipe|a equipe(?: toda)?|o time(?: todo)?|geral)\b.*$/, () => 'avisa todo mundo'],
   [/^(?:mand|envi|pass|d)\w* (?:um |uma )?(?:aviso|alerta|comunicado|bilhete|toque) (?:para|pra|pro|ao) (.+)$/, (g) => `manda mensagem para ${g(1)}`],
@@ -28,6 +40,26 @@ export const PRIMEIRO: Jeito[] = [
 /** Só quando as regras não entenderam. */
 const PERIODO = '(?:hoje|ontem|amanha|depois de amanha|(?:n?ess[ea]|n?est[ea]|na) semana|(?:na |a )?semana que vem|(?:na |a )?semana passada|segunda|terca|quarta|quinta|sexta|sabado|domingo|dia \\d{1,2})'
 export const DEPOIS: Jeito[] = [
+  [/^((?:o |a )?[a-z]+) (?:precisa|tem que|deve|vai) ([a-z]{3,}a) (.+)$/, (g) => `${g(1)}, ${inf(g(2))} ${g(3)}`],
+  [/^(?:quero|preciso d[oea]?|queria) (?:o |a )?([a-z]+) ([a-z]{2,}ndo) (.+)$/, (g) => `${g(1)}, ${inf(g(2))} ${g(3)}`],
+  [/^(?:eu )?(?:gostaria|queria|seria bom|era bom|seria otimo) (?:que|se) (?:o |a )?([a-z]+) ([a-z]{2,}ssem?) (.+)$/, (g) => `${g(1)}, ${inf(g(2))} ${g(3)}`],
+  [/^(?:bot|coloc|poe|anot)\w* (?:ai )?(?:para|pra|pro) (?:o |a )?([a-z]+)\s*[:,]\s*(.+)$/, (g) => `${g(1)}, ${g(2)}`],
+  [/^(?:para|pra|pro) (?:o |a )?([a-z]+)\s*[:,]\s*(.+)$/, (g) => `${g(1)}, ${g(2)}`],
+  [/^(?:faz|faca|fazer|cri|mand)\w* (?:um |uma )?(?:pedido|solicitacao|ordem) (?:para|pra|pro|ao) (.+)$/, (g) => `cria um comando para ${g(1)}`],
+  [/^(?:eu )?(?:preciso|quero|precisamos) d[oa] ([a-z]+) (n[oa]s? .+)$/, (g) => `${g(1)}, estar ${g(2)}`],
+  [/^(?:ve|veja|ver|olha|confere) (?:ai )?se (?:o |a )?([a-z]+) (?:consegue|pode|resolve|arruma) (.+)$/, (g) => `${g(1)}, ${/^[a-z]+(?:ar|er|ir)\b/.test(base(g(2))) ? '' : 'conseguir '}${g(2)}`],
+  [/^(?:que tal|e se|bem que|sera que) (?:o |a )?([a-z]+) (?:podia |pudesse )?([a-z]{2,}(?:ar|er|ir)\b.+)$/, (g) => `${g(1)}, ${g(2)}`],
+  [/^(?:bot|coloc|poe|deix)\w* (?:o |a )?([a-z]+) (?:como )?responsavel (?:por|pel[oa]|d[oa]) (.+)$/, (g) => `${g(1)}, ${/^[a-z]+(?:ar|er|ir)\b/.test(base(g(2))) ? '' : 'cuidar de '}${g(2)}`],
+  [/^(?:comec|inici|cadastr|lanc|abr|registr|inclu)\w* (?:um |uma |o |a )?(?:novo |nova )?(monitoramento|obra|comando|tarefa) (?:sobre |para |d[oea] )?(.+)$/, (g, m) => `cria ${/^(?:obra|tarefa)$/.test(m[1]) ? 'uma' : 'um'} ${m[1]} de ${g(2)}`],
+  [/^(?:bora|vamos|vamo|simbora) (.+)$/, (g) => g(1)],
+  [/^((?:marc|agend|cri|faz)\w*) ai (.+)$/, (g) => `${g(1)} ${g(2)}`],
+  [/^(.*\breuniao) (?:de |com )?(?:\d+|uma|duas|meia) (?:horas?|minutos?|min)(?: e meia)?(?= com| para| pra| sobre| amanha| hoje)(.*)$/, (g) => `${g(1)}${g(2)}`],
+  [/^(?:marc\w* )?(?:uma )?reuniao (?:extraordinaria|urgente|rapida|geral|de emergencia|emergencial) (.+)$/, (g) => `marca uma reunião ${g(1).replace(/^com todos\b/i, 'com todo mundo')}`],
+  [/^(marc\w* (?:com|uma reuniao com) .+?) (?:entao|agora|ai)\b (.+)$/, (g) => `${g(1)} ${g(2)}`],
+  [/^nao (?:me )?deix\w* eu esquecer (?:d[oea]s? )?(.+)$/, (g) => `me lembra de ${g(1)}`],
+  [/^me (?:avis|lembr)\w* (.{3,20}?) (?:de|que) (.+)$/, (g) => `me lembra de ${g(2)} ${g(1)}`],
+  [/^lembr\w* (.{3,20}?) de ([a-z]+(?:ar|er|ir)\b.*)$/, (g) => `me lembra de ${g(2)} ${g(1)}`],
+  [/^(?:eu )?(?:quero|preciso|queria|gostaria de) ser (?:lembrad[oa]|avisad[oa]) (?:de |que )?(.+)$/, (g) => `me lembra de ${g(1)}`],
   [/^marc\w* (?:o |a )?([a-z]+) (?:para|pra) (?:uma? )?(?:visita|vistoria|conversa|reuniao|encontro) (.+)$/, (g) => `marca uma reunião com ${g(1)} ${g(2)}`],
   [/^(?:eu )?(?:estou|to|tou) precisando (?:de )?falar com (.+?)(?: urgente| com urgencia| logo| agora)?[.!]?$/, (g) => `fala com ${g(1)}`],
   [/^nao (?:me )?(?:esquec\w*|deix\w* esquecer)(?: d[oea]s?| de)? (.+)$/, (g) => `me lembra de ${g(1)}`],
