@@ -66,6 +66,8 @@ html:root[data-fone=orbita][data-fone] {
   /* janelas de aviso: a tela inteira, com fundo cheio (dono 26/12 22h36: a letra se misturava com a de trás) */
   body :is(.ci-veu, .cb-veu, .fx-veu, .pp-veu) { padding:0; align-items:stretch; background:var(--fo-3); backdrop-filter:none; -webkit-backdrop-filter:none }
   body :is(.ci-jan, .cb-jan, .fx-jan, .pp-folha) { display:flex; flex-direction:column; width:100%; max-width:none; min-height:100%; max-height:none; height:100%; margin:0; overflow:auto; border:0; border-radius:0; box-shadow:none; color:var(--texto); padding:max(18px, env(safe-area-inset-top)) 22px max(22px, env(safe-area-inset-bottom)); background:radial-gradient(120% 460px at 50% 0, var(--fo-1) 0, var(--fo-2) 40%, transparent 100%) no-repeat, var(--fo-3) }
+  /* o aviso que chega nunca é transparente: dava para ler a tela por trás dele */
+  & body .toast.toast { background:var(--fundo) }
   .jan-alto { display:grid; justify-items:center; flex:none } .jan-alto .marca-nt { width:min(66vw, 250px) } .jan-timi { height:min(23vh, 190px); width:auto; margin:18px 0 6px }
   body :is(.ci-jan, .cb-jan) header { padding:0; background:none; color:var(--texto); text-align:center } body :is(.ci-jan, .cb-jan, .fx-jan, .pp-folha) :is(h2, h3) { margin:6px 0 10px; font-family:inherit; font-size:29px; font-weight:700; line-height:1.12; letter-spacing:-.025em; color:var(--texto); text-align:center; text-wrap:balance }
   .ci-jan header small { color:var(--fo-sub); font-size:15px; font-weight:600; letter-spacing:0; text-transform:none } .ci-cont { justify-content:center; gap:6px 16px } .ci-jan .ci-cont span.ci-n, .ci-jan .ci-cont span { padding:0; background:none; font-size:16px; font-weight:600 }
