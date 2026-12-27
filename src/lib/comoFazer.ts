@@ -37,7 +37,7 @@ export const COMO_FAZER: Passo[] = [
   { como: 'avisar férias', se: /ferias|substituto/, passos: 'Diga ao Timi de que dia a que dia e quem fica no seu lugar. Ou Configurações, Férias.' },
   { como: 'trocar a senha, a foto ou entrar em 2 etapas', se: /senha|minha foto|foto (?:de|do) perfil|(?:2|duas) etapas/, passos: 'Menu do alto, Configurações. O Timi abre a tela certa para você.' },
   { como: 'instalar o app no celular', se: /instal\w*|tela de inicio/, passos: 'Menu do alto, Configurações, Instalar o app. Ele fica na tela de início, como um aplicativo.' },
-  { como: 'sair da conta', se: /\bsai(?:r|o)\b|deslog\w*/, passos: 'Menu do alto, Configurações, Sair do Nosso Time.' },
+  { como: 'sair da conta', se: /\bsai(?:r|o)\b|deslog\w*/, passos: 'Menu do alto, Configurações, Sair do Nosso Time. No computador, também no fim do menu.' },
   { como: 'rever a apresentação do app', se: /(?:rever|ver) .*(?:apresentacao|visita)|conhecer o app/, passos: 'Menu do alto, Conhecer o app.' },
   { como: 'falar com o suporte', se: /suporte/, passos: 'Menu do alto, Suporte.' },
   { como: 'convidar uma pessoa nova', se: /(?:convid|adicion|inclu|coloc)\w* .*(?:pessoa|usuario|servidor|gente|alguem)|convite|cadastr\w*/, passos: 'É com o administrador do órgão: menu do alto, ADM, Gerar link de convite.' },

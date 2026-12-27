@@ -41,3 +41,5 @@ body:has(.as-fala) .toast.toast { display:none }
 
 /* sem a barra do celular embaixo: a escrita encosta no pé da janela e não cobre o Enviar */
 html .timi-lado.timi-lado.timi-lado .tm-barra { bottom:14px; margin-top:auto } html .timi-lado.timi-lado.timi-lado .tm-fim { scroll-margin-bottom:110px }
+/* o menu aberto na tela grande fica na frente da fala dele */
+html:not([data-fone]):has(.menu-fundo) .as-fala { visibility:hidden }

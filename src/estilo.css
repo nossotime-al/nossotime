@@ -261,6 +261,7 @@ html, body { max-width:100%; overflow-x:hidden }
 .menu-item.destaque { background:#fff4dd !important; color:#7a4b00 !important }
 .menu-quem { margin:4px 6px 6px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .menu-titulo { margin:8px 6px 2px; font-size:12px; font-weight:700; color:var(--suave); text-transform:uppercase; letter-spacing:.5px }
+.menu-painel .menu-item.menu-sair { margin-top:10px } .menu-painel .menu-item.menu-sair .ic { color:var(--alerta) !important }
 .menu-item.so-desktop { display:none !important }
 @media (min-width:900px) { .menu-item.so-desktop { display:flex !important } }
 .tabela .sub { color:var(--suave); font-size:11px }

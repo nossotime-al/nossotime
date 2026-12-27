@@ -83,6 +83,7 @@ import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
 import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
 import { abrirComPasse } from './lib/passe'
 import { marcaVisitaAdm, useEspelho } from './lib/espelho'
+import { sair } from './lib/acesso'
 import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
 import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from './lib/dados'
@@ -531,6 +532,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               <a href="#ajustes" className="menu-item"><Icone n="config" t={20} />Configurações<Ajuda chave="ajustes" /></a>
               {/* B3-07 (dono 07/12, Modelo A): o celular é só para agir; dados, ADM e antessala ficam no computador */}
               {noCelular && (veDados || adm || veAntessala) && <p className="balao-pc">Para mais configurações e dados, acesse pela tela do seu computador.<Ajuda chave="cel-pc" /></p>}
+              {/* dono 27/12 11h33: "Coloque o botão para sair do aplicativo nesse menu também... no final". No celular continua só em Configurações */}
+              {!noCelularAgora && <button className="menu-item menu-sair" onClick={() => { setMenuAberto(false); void sair() }}><Icone n="sair" t={20} />Sair do Nosso Time</button>}
             </div>
           </div>
         )})()}
