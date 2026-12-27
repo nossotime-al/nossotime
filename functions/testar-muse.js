@@ -49,6 +49,10 @@ console.error = () => undefined
   const u = { email: 'bene.jr84@gmail.com', email_verified: true, uid: 'x' }
   const criar = async (corpo) => { pedidos = []; const r = await comandoVoz({ u, inst: 'maceio', org: 'o1', corpo: { pessoas: [{ id: 'p1', nome: 'Ana' }], ...corpo }, comLimite }); return [r, pedidos.map((p) => p.quem).join(',')] }
 
+  // dono 27/12 0h54: a Meta fica desligada até o comando dele. Sem valor e com o valor antigo, nenhum pedido vai para ela
+  for (const v of [null, 'muse', 'gemini']) { banco.set('orgaos/o1/config/ia_modelo/timi', v); assert.ok(!/muse/.test((await criar({ texto: 'Ana, levantar o estoque' }))[1]), `a IA da Meta atendeu desligada (${v})`) }
+  banco.clear(); banco.set('orgaos/o1/config/ia_modelo/timi', 'meta')
+
   let [r, ordem] = await criar({ texto: 'Ana, levantar o estoque' })
   assert.strictEqual(ordem, 'muse', 'o Criar deixou de usar o Muse')
   assert.deepStrictEqual(r.pessoas, ['p1'], 'o Muse escolheu gente fora da lista')
