@@ -38,7 +38,7 @@ function Janela({ titulo, fechar, children }: { titulo: string; fechar: () => vo
     addEventListener('keydown', k, true)
     return () => { removeEventListener('keydown', k, true); antes?.focus?.() }
   }, [])
-  const dentro = <div className="ep-fundo" onClick={fechar}><div className="ep-janela" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} ref={caixa} onClick={(e) => e.stopPropagation()}>
+  const dentro = <div className="ep-fundo" onClick={fechar}><div className="gs-janela ep-janela" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} ref={caixa} onClick={(e) => e.stopPropagation()}>
     <header><h3>{titulo}</h3><button type="button" className="ep-x" aria-label="Fechar" onClick={fechar}><Icone n="fechar" t={18} /></button></header>{children}
   </div></div>
   return fixa ? <PorCima>{dentro}</PorCima> : createPortal(dentro, document.body)
