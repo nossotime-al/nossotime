@@ -31,7 +31,7 @@ jobs:
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
       - name: Publicar as funções (senha, entrada, pente-fino, conexões)
-        run: for o in espelho pentefino senha apagar conexoes anexo; do bash functions/publicar-acoes.sh "$o"; done
+        run: for o in espelho pentefino senha apagar conexoes; do bash functions/publicar-acoes.sh "$o"; done
         env:
           GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
           ANTHROPIC_CHAVE: ${{ secrets.ANTHROPIC_CHAVE }}
@@ -43,3 +43,6 @@ jobs:
           WHATSAPP_LIGADO: ${{ secrets.WHATSAPP_LIGADO }}
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+      # dono 27/12: a função que entrega anexo só para quem pode ver (functions/anexo.js)
+      - name: Publicar a função do anexo
+        run: bash functions/publicar-acoes.sh anexo

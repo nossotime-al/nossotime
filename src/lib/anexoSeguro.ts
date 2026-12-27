@@ -35,7 +35,7 @@ export function arquivoDoAnexo(caminho: string): Promise<Blob> {
       const t = await pegarCracha()
       if (!t) throw new Error('Entre no app para ver o arquivo.')
       const r = await fetchOriginal(`${URL_ANEXO}?p=${encodeURIComponent(caminho)}`, { headers: { Authorization: `Bearer ${t}` } })
-      if (!r.ok) throw new Error(r.status === 403 ? 'Você não tem acesso a este arquivo.' : 'Não consegui abrir o arquivo agora.')
+      if (!r.ok) throw Object.assign(new Error(r.status === 403 ? 'Você não tem acesso a este arquivo.' : 'Não consegui abrir o arquivo agora.'), { barrado: r.status === 403 || r.status === 401 })
       return r.blob()
     })()
     blobs.set(caminho, p)
@@ -43,6 +43,8 @@ export function arquivoDoAnexo(caminho: string): Promise<Blob> {
   }
   return p
 }
+/** Link antigo ainda com chave: serve de reserva só se o servidor não respondeu (nunca quando ele barrou a pessoa). */
+const reserva = (e: unknown, original: string) => !(e as { barrado?: boolean })?.barrado && /[?&]token=/.test(original)
 /** Endereço local (blob:) do anexo, para pôr numa foto, áudio ou janela. */
 export function enderecoLocal(caminho: string): Promise<string> {
   let p = locais.get(caminho)
@@ -70,7 +72,7 @@ export function ligarAnexoSeguro(cracha: () => Promise<string | null>, o: { baix
     const c = caminhoDoAnexo(u)
     if (!c || (init?.method && init.method !== 'GET')) return fetchOriginal(entrada as RequestInfo, init)
     try { const b = await arquivoDoAnexo(c); return new Response(b, { status: 200, headers: { 'Content-Type': b.type || 'application/octet-stream' } }) }
-    catch { return new Response(null, { status: 403 }) }
+    catch (e) { return reserva(e, u) ? fetchOriginal(entrada as RequestInfo, init) : new Response(null, { status: 403 }) }
   }) as typeof fetch
 
   // 2. src de foto, áudio e vídeo (pelo React, por new Image() ou por setAttribute): troca pelo arquivo do servidor
@@ -78,7 +80,7 @@ export function ligarAnexoSeguro(cracha: () => Promise<string | null>, o: { baix
     const c = caminhoDoAnexo(valor)
     if (!c) return false
     el.setAttribute('data-anexo', c)
-    void enderecoLocal(c).then((l) => { if (el.getAttribute('data-anexo') === c) gravar(l) }).catch(() => undefined)
+    void enderecoLocal(c).then((l) => { if (el.getAttribute('data-anexo') === c) gravar(l) }).catch((e) => { if (reserva(e, valor) && el.getAttribute('data-anexo') === c) gravar(valor) })
     return true
   }
   for (const Tipo of [HTMLImageElement, HTMLMediaElement, HTMLSourceElement]) {
@@ -104,7 +106,7 @@ export function ligarAnexoSeguro(cracha: () => Promise<string | null>, o: { baix
     const m = bg && /url\(["']?(https:\/\/firebasestorage\.googleapis\.com\/[^"')]+)["']?\)/.exec(bg)
     const c = m && caminhoDoAnexo(m[1])
     if (!c) return
-    void enderecoLocal(c).then((l) => { if (el.style.backgroundImage === bg) el.style.backgroundImage = `url("${l}")` }).catch(() => undefined)
+    void enderecoLocal(c).then((l) => { if (el.style.backgroundImage === bg) el.style.backgroundImage = `url("${l}")` }).catch(() => undefined) // o link antigo fica como estava
   }
   const varrer = (raiz: ParentNode) => raiz.querySelectorAll?.<HTMLElement>('[style*="firebasestorage.googleapis.com"]').forEach(fundo)
   new MutationObserver((ms) => {
@@ -116,17 +118,17 @@ export function ligarAnexoSeguro(cracha: () => Promise<string | null>, o: { baix
   varrer(document)
 
   // 4. abrir o anexo pelo toque (link para o PDF ou a foto) e por window.open
-  const abrir = (c: string, baixar?: string) => {
+  const abrir = (c: string, baixar?: string, original = '') => {
     if (baixar && entregar) { void arquivoDoAnexo(c).then((b) => entregar!(b, baixar)).catch(() => undefined); return null } // salvar pelo jeito do app (iPhone incluso)
     const w = abrirOriginal('', '_blank') // abre já no toque (o iPhone barra janela aberta depois)
     void enderecoLocal(c).then((l) => { if (w) { try { w.opener = null } catch { /* */ } w.location.href = l } else location.assign(l) })
-      .catch(() => { w?.close() })
+      .catch((e) => { if (reserva(e, original) && w) w.location.href = original; else w?.close() })
     return w
   }
   const abrirOriginal = window.open.bind(window)
   window.open = ((u?: string | URL, alvo?: string, jeito?: string) => {
     const c = caminhoDoAnexo(typeof u === 'string' ? u : u?.href)
-    return c ? abrir(c) : abrirOriginal(u, alvo, jeito)
+    return c ? abrir(c, undefined, String(typeof u === 'string' ? u : u?.href)) : abrirOriginal(u, alvo, jeito)
   }) as typeof window.open
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0) return
@@ -134,6 +136,6 @@ export function ligarAnexoSeguro(cracha: () => Promise<string | null>, o: { baix
     const c = a && caminhoDoAnexo(a.href)
     if (!c) return
     e.preventDefault()
-    abrir(c, a.hasAttribute('download') ? a.getAttribute('download') || 'arquivo' : undefined)
+    abrir(c, a.hasAttribute('download') ? a.getAttribute('download') || 'arquivo' : undefined, a.href)
   })
 }

@@ -18,7 +18,7 @@ const { ehDono, espelhoValido } = require('./espelho')
 
 const ORIGENS = ['https://timeadm.site', 'https://www.timeadm.site', 'https://nossotime.site', 'https://www.nossotime.site', 'https://timeemcampo.site', 'https://www.timeemcampo.site', 'https://timeoperacao.site', 'https://www.timeoperacao.site', 'https://timeresolve.site', 'https://www.timeresolve.site']
 const ID = /^[\w-]{1,128}$/
-const PARTE = /^[\w .,()+@-]{1,200}$/
+const PARTE = /^[^\x00-\x1f\\]{1,200}$/ // cada parte do caminho (sem barra, sem caractere de controle)
 
 /** Caminho limpo (sem "..", sem barra dupla) dividido em partes; null se não for de anexo protegido. */
 function partesDe(caminho) {
