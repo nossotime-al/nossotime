@@ -1,5 +1,5 @@
 import { abrirNaFoto, filmeDosAnexos, noToque } from '../lib/filmeFotos'
-import { CenaDaReuniao, tempoDaReuniao } from './CenaDoItem'
+import { CenaDaReuniao } from './CenaDoItem'
 import { Ajuda } from './Ajuda'
 import { TopoDaAta, TopoDaReuniao } from './fone/Completa'
 import { pedirSenha } from './PedirSenha'
@@ -135,7 +135,7 @@ function Palco({ eu, abertas, encerradas, reunioes, itens, membros, adm, gestao,
           <div className="rp-botoes">
             {r.link && <a className="btn primario" {...abreLink(r.link)}><Icone n="video" t={18} /> Entrar na reunião online</a>}
             {r.link && r.status !== 'encerrada' && <LinkDaReuniao r={r} />}
-            <button type="button" className={r.link ? '' : 'primario'} onClick={() => ir('#reuniao/' + r.id)}>{meu?.status === 'convidado' ? 'Responder ao convite' : r.ata_de?.id === eu.id ? 'Fazer a ata' : 'Abrir a reunião e a ata'}</button>
+            <button type="button" className={r.link ? '' : 'primario'} onClick={() => ir('#reuniao/' + r.id)}>{meu?.status === 'convidado' ? 'Responder ao convite' : r.ata_de?.id === eu.id ? 'Fazer a ata' : 'Abrir a reunião e a ata'}<Ajuda chave="g5-reu-abrir" /></button>
             <VigiarNoCartao eu={eu} r={r} />
           </div>
         </section>
