@@ -78,6 +78,9 @@ export const CASOS = [
   ['comenta no mutirão que o caminhão já chegou', { formato: 'acao', acao: 'comentar', itens: ['mutirao'], descricao: 'O caminhão já chegou' }], ['registra na reforma da creche que o piso ficou pronto', { formato: 'acao', acao: 'registrar', itens: ['creche'], descricao: 'O piso ficou pronto' }],
   ['passa o telhado para a Rita', { formato: 'acao', acao: 'passar', itens: ['telhado'], pessoas: ['rita'] }], ['pede ajuda da Rita no mutirão', { formato: 'acao', acao: 'apoio', itens: ['mutirao'], pessoas: ['rita'] }],
   ['muda o prazo do mutirão para sexta', { formato: 'acao', acao: 'prazo', itens: ['mutirao'], prazo: em('1/1/2027') }], ['dá mais 5 dias para o telhado', { formato: 'acao', acao: 'prazo', itens: ['telhado'], prazo: AGORA + 5 * D }], ['pede mais prazo no ofício até quarta porque falta documento', { formato: 'acao', acao: 'prazo', itens: ['oficio'], prazo: em('30/12'), descricao: 'Falta documento' }],
+  ['pedir etapas no ofício: levantar os dados; escrever a resposta', { formato: 'acao', acao: 'pedir_etapas', itens: ['oficio'], descricao: 'Levantar os dados; escrever a resposta' }], ['quero fazer em etapas o ofício', { formato: 'acao', acao: 'pedir_etapas', itens: ['oficio'] }],
+  ['quero fazer o ofício em etapas', { formato: 'acao', acao: 'pedir_etapas', itens: ['oficio'] }], ['Carlos, fazer o relatório em etapas até sexta', { formato: 'simples' }],
+  ['aprova as etapas do mutirão', { formato: 'acao', acao: 'aprovar_etapas', itens: ['mutirao'] }], ['nega as etapas do mutirão porque é urgente', { formato: 'acao', acao: 'negar_etapas', itens: ['mutirao'], descricao: 'É urgente' }],
   ['aprova o prazo do telhado', { formato: 'acao', acao: 'aprovar_prazo', itens: ['telhado'] }], ['nega o prazo do telhado porque já atrasou', { formato: 'acao', acao: 'negar_prazo', itens: ['telhado'], descricao: 'Já atrasou' }],
   ['coloca o mutirão como urgente', { formato: 'acao', acao: 'editar', itens: ['mutirao'], valor: 'nivel', nivel: 'urgente' }], ['muda o assunto do mutirão para Limpeza geral', { formato: 'acao', acao: 'editar', itens: ['mutirao'], titulo: 'Limpeza geral' }],
   ['monitora o mutirão', { formato: 'acao', acao: 'monitorar', itens: ['mutirao'] }], ['para de monitorar o mutirão', { formato: 'acao', acao: 'nao_monitorar', itens: ['mutirao'] }], ['reabre as cadeiras', { formato: 'acao', acao: 'reabrir', itens: ['cadeiras'] }], ['apaga o mutirão', { formato: 'acao', acao: 'excluir', itens: ['mutirao'] }],
@@ -201,12 +204,15 @@ export const conferir = () => parado(() => {
   // o período sozinho continua o assunto; sem assunto antes, segue sendo prazo (dono 27/12 12h18)
   { const x = conversa(['O que está atrasado pra mim fazer hj', 'E amanhã?', 'Essa semana', 'e o mês que vem?', 'segunda'])
     if (!/^Nada atrasado/.test(x[0].texto) || !/nada marcado amanhã/.test(x[1].texto) || !/^Esta semana: /.test(x[2].texto) || !/^No mês que vem: /.test(x[3].texto) || !/^Segunda, 28/.test(x[4].texto)) falhas.push(['período que continua o assunto', x.map((r) => r.texto).join(' / ')]) }
+  // pedido de etapas esperando o chefe: entra em "o que espera por mim" e no resumo do dia (dono 27/12 13h14: "avisa tudo")
+  { const pede = { uid: 'ana', nome: 'Ana Souza', em: AGORA, etapas: { e1: { texto: 'Contar', ordem: 1 }, e2: { texto: 'Conferir', ordem: 2 } } }, com = { vida: { ...vida, itens: itens.map((i) => (i.id === 'vacina' ? { ...i, pedido_etapas: pede } : i)) } }, x = conversa(['O que espera por mim?', 'o que tenho hoje?'], com)
+    if (!/1 pedido de mais prazo, 1 pedido para fazer em etapas e 1 convite/.test(x[0].texto) || !igual(x[0].j.itens, ['telhado', 'vacina', 'orcam']) || !/1 pedido de etapas para você decidir/.test(x[1].texto)) falhas.push(['pedido de etapas esperando resposta', x.map((r) => r.texto).join(' / ')]) }
   // o nome no fim que não está na lista: monta o comando e diz quem não achou (dono 27/12 12h21)
   { const x = conversa(['me ajuda', 'Fazer urgente plano de contenção da encosta da favela da grota do arroz, Paula Soares.'])[1]
     if (x.titulo !== 'Novo comando' || x.v.nivel !== 'urgente' || !/^Não achei Paula Soares/.test(x.j.duvida)) falhas.push(['nome no fim fora da lista', x.texto]) }
   const calma = conferirCalma({ base, entender, conversa }); falhas.push(...calma.falhas)
   const manual = conferirManual({ conversa, doManual, MANUAL }); falhas.push(...manual.falhas)
-  return { total: calma.total + manual.total + Object.values(gravadas).reduce((n, l) => n + Object.keys(l).length, 0) + 2 + CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1 + AGENDA.length + NAO_E_AGENDA.length + 9, falhas }
+  return { total: calma.total + manual.total + Object.values(gravadas).reduce((n, l) => n + Object.keys(l).length, 0) + 2 + CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1 + AGENDA.length + NAO_E_AGENDA.length + 10, falhas }
 })
 if (process.argv[1]?.endsWith('testar-agente.mjs')) {
   const g = process.argv.indexOf('--gravar')

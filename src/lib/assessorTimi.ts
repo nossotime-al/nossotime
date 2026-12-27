@@ -5,6 +5,7 @@
  */
 import { humorDoAviso, type Humor } from './humor'
 import { extenso, maiuscula } from './inicio'
+import { lerPedidas } from './pedirEtapas'
 import { atrasado, cobrado, dia, encerraProjeto, fechado, responsaveisDe, type Item, type Membro, type Reuniao } from './modelo'
 import type { Notificacao } from './notificacoes'
 import { minhasReunioes, papelNo } from './timi'
@@ -26,20 +27,25 @@ export const quantoAtrasou = (i: Pick<Item, 'prazo'>, agora: number) => { const 
 const meus = (s: Situacao) => s.itens.filter((i) => !fechado(i) && i.prazo && ['recebeu', 'mandou'].includes(papelNo(i, s.eu.id)))
 const deHoje = (s: Situacao, agora: number) => minhasReunioes(s.reunioes, s.eu.id).filter((r) => r.status !== 'encerrada' && r.participantes?.[s.eu.id]?.status !== 'recusado' && dia(r.quando) === dia(agora) && r.quando > agora - HORA / 2).sort((a, b) => a.quando - b.quando)
 
+/** Quem recebeu pediu mais prazo ou para fazer em etapas, e a resposta é de quem mandou: o mais antigo primeiro. */
+const pedidosPara = (s: Situacao) => s.itens.filter((i) => !fechado(i) && papelNo(i, s.eu.id) === 'mandou').flatMap((i) => [i.pedido_etapas && { i, em: i.pedido_etapas.em, nome: primeiro(i.pedido_etapas.nome), quer: 'para fazer em etapas' }, i.pedido_prazo && { i, em: i.pedido_prazo.em, nome: primeiro(i.pedido_prazo.nome), quer: 'mais prazo' }]).filter((p) => p != null).sort((a, b) => a.em - b.em)
+
 /** Ao abrir: o dia da pessoa em uma fala. */
 function aoAbrir(s: Situacao, agora: number): FalaDoTimi {
-  const abertos = meus(s), atrs = abertos.filter((i) => atrasado(i, agora)).sort((a, b) => a.prazo - b.prazo), vencem = abertos.filter((i) => !atrasado(i, agora) && dia(i.prazo) === dia(agora)), reu = deHoje(s, agora)
+  const abertos = meus(s), atrs = abertos.filter((i) => atrasado(i, agora)).sort((a, b) => a.prazo - b.prazo), vencem = abertos.filter((i) => !atrasado(i, agora) && dia(i.prazo) === dia(agora)), reu = deHoje(s, agora), pede = pedidosPara(s)
   const partes: string[] = [], pior = atrs[0]
   if (reu.length) partes.push(reu.length === 1 ? `Hoje tem reunião às ${hora(reu[0].quando)}.` : `Hoje tem ${extenso(reu.length, 'f')} reuniões, a primeira às ${hora(reu[0].quando)}.`)
   if (vencem.length) partes.push(vencem.length === 1 ? `${vencem[0].titulo} vence hoje.` : `${maiuscula(extenso(vencem.length))} demandas vencem hoje.`)
   if (pior) partes.push(`${atrs.length === 1 ? 'O que me preocupa' : `Me preocupam ${extenso(atrs.length, 'f')} demandas atrasadas. A pior`}: ${pior.titulo}, ${quantoAtrasou(pior, agora)}${atrs.length === 1 ? ' de atraso' : ''}.`)
+  if (pede.length) partes.push(pede.length === 1 ? `${pede[0].nome} pediu ${pede[0].quer}: ${pede[0].i.titulo}. Falta a sua resposta.` : `${maiuscula(extenso(pede.length))} pedidos esperam a sua resposta.`)
   if (!partes.length) partes.push('Nada atrasado e nada vence hoje. Estou aqui se precisar.')
   const botoes: BotaoDaFala[] = []
+  if (pede.length) botoes.push(pede.length === 1 ? { nome: 'Responder o pedido', ir: '#item/' + pede[0].i.id } : { nome: 'Ver os pedidos', pergunta: 'O que espera por mim?' })
   if (pior) botoes.push({ nome: atrs.length > 1 ? 'Ver as atrasadas' : 'Ver a atrasada', ir: atrs.length > 1 ? '#caixa/atrasados' : '#item/' + pior.id })
   else if (vencem.length) botoes.push({ nome: 'Ver o que vence', ir: vencem.length > 1 ? '#caixa/abertos' : '#item/' + vencem[0].id })
   if (reu.length) botoes.push({ nome: 'Ver a reunião', ir: '#reuniao/' + reu[0].id })
   // de manhã, de tarde e de noite: quem abre o app três vezes na mesma manhã ouve o dia uma vez só
-  return { abertura: true, id: `abrir-${dia(agora)}-${cumprimento(agora)}`, titulo: `${cumprimento(agora)}, ${primeiro(s.eu.nome)}.`, texto: partes.join(' '), humor: pior ? 'ruim' : vencem.length || reu.length ? 'neutro' : 'bom', botoes }
+  return { abertura: true, id: `abrir-${dia(agora)}-${cumprimento(agora)}`, titulo: `${cumprimento(agora)}, ${primeiro(s.eu.nome)}.`, texto: partes.join(' '), humor: pior ? 'ruim' : vencem.length || reu.length || pede.length ? 'neutro' : 'bom', botoes }
 }
 
 /** Dono 27/12: só oferece o que a tela deixa fazer ali; nada liberado, nenhum botão (e nenhuma pergunta sem botão). */
@@ -54,6 +60,8 @@ function naDemanda(s: Situacao, agora: number): FalaDoTimi | null {
   const papel = papelNo(i, s.eu.id), nomes = Object.entries(responsaveisDe(i)).filter(([id]) => id !== s.eu.id).map(([, n]) => primeiro(n)), quem = lista(nomes.slice(0, 2)), minha = papel === 'recebeu'
   if (i.status === 'resolvido') return (i.fechamento?.em ?? 0) > agora - 7 * DIA && papel !== 'da equipe' ? { id: `feito-${i.id}`, titulo: 'Esta foi resolvida.', texto: `${i.fechamento?.uid === s.eu.id ? 'Você' : primeiro(i.fechamento?.nome)} fechou ${i.fechamento!.em > i.prazo ? `com ${quantoAtrasou(i, i.fechamento!.em)} de atraso` : 'dentro do prazo'}.`, humor: 'bom', botoes: [] } : null
   if (fechado(i) || !i.prazo || !['recebeu', 'mandou'].includes(papel)) return null
+  if (!minha && i.pedido_etapas) { const l = lerPedidas(i.pedido_etapas); return { id: `pede-etapas-${i.id}-${i.pedido_etapas.em}`, titulo: `${primeiro(i.pedido_etapas.nome)} pede para fazer em ${extenso(l.length, 'f')} etapas.`, texto: `Começa por "${l[0]?.texto}". Leia a lista e aprove ou negue aqui no cartão.`, humor: 'neutro', botoes: [] } }
+  if (!minha && i.pedido_prazo) return { id: `pede-prazo-${i.id}-${i.pedido_prazo.em}`, titulo: `${primeiro(i.pedido_prazo.nome)} pede mais prazo.`, texto: 'Falta a sua resposta: aprove ou negue aqui no cartão.', humor: 'neutro', botoes: [] }
   const cobra = !minha && nomes.length > 0 && encerraProjeto(i, s.eu), c = cobrado(i), falta = quem && !Object.keys(i.ciencias ?? {}).some((u) => responsaveisDe(i)[u])
   if (atrasado(i, agora)) {
     const t = quantoAtrasou(i, agora)

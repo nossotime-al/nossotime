@@ -18,5 +18,10 @@ export function ordemDasReunioes(l: Reuniao[], agora = Date.now()): Reuniao[] {
   const vem = l.filter((r) => r.status !== 'encerrada' && (r.status === 'ativa' || r.quando > agora)).sort((a, b) => a.quando - b.quando)
   return [...vem, ...l.filter((r) => !vem.includes(r)).sort((a, b) => b.quando - a.quando)]
 }
+/** Dono 27/12: "automaticamente você já entra na reunião, não precisa aceitar". Vale também para as marcadas antes desta regra. */
+export function quemFazAtaJaEsta(r: Reuniao): Reuniao {
+  const id = r.ata_de?.id, p = id ? r.participantes?.[id] : undefined
+  return id && p?.status === 'convidado' ? { ...r, participantes: { ...r.participantes, [id]: { ...p, status: 'participando' } } } : r
+}
 /** As atas que esta pessoa ficou de fazer, da mais antiga para a mais nova. */
 export const atasParaFazer = (uid: string, l: Reuniao[]) => l.filter((r) => r.ata_de?.id === uid && r.status !== 'encerrada').sort((a, b) => a.quando - b.quando)

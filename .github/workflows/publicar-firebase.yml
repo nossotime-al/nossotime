@@ -52,6 +52,8 @@ jobs:
       - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-termo.mjs"
       # trava (dono 27/12): dado recebido de outro sistema, cada secretaria lê só o que foi marcado para ela
       - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-recebidos.mjs"
+      # trava (dono 27/12): só quem faz a ata preenche a pauta, passa a missão ou pede substituição
+      - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-pauta.mjs"
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
       - run: node publicar-regras.js
