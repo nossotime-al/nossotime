@@ -113,7 +113,26 @@ function interpretar(dito0: string, c: Contexto): Entendido | null {
   if (/^quem\b.*\bmais\b.*\b(?:comandos?|tarefas?|demandas?|trabalho)\b/.test(base(t))) return perguntasSoltas(t, base(t), c)
   const antes = c.pendente ? null : outroJeito(t, PRIMEIRO), r = (antes && ler(antes, c)) || ler(dito, c); if (r || !t) return r
   const outro = outroJeito(t, DEPOIS)
-  return (outro && ler(outro, c)) || perguntasSoltas(t, base(t), c)
+  return (outro && ler(outro, c)) || nomeNoFim(t, c) || perguntasSoltas(t, base(t), c)
+}
+const LUGAR_NO_FIM = /^(?:vila|jardim|santa|santo|sao|bairro|rua|avenida|alto|cidade|conjunto|barra|praia|serra|boa|bom|ponta|pajucara|benedito|tabuleiro|cruz|centro|parque|residencial|loteamento|grota|favela|escola|hospital|posto|creche|secretaria|zona|lagoa|chao|feitosa|clima|rio|antares|petropolis|trapiche|vergel)\b/
+/** "Fazer urgente o plano da encosta, Paula Soares" (dono 27/12 12h21): o nome veio no fim. É o mesmo pedido com o nome na frente. */
+function nomeNoFim(t: string, c: Contexto): Entendido | null {
+  if (!c.cria || c.pendente || c.comFicha || /\?\s*$/.test(t) || ehPergunta(t)) return null
+  const infinitivo = /^(?!qualquer\b|mulher\b|lugar\b|popular\b|particular\b)[a-z]{2,}(?:ar|er|ir)\b/, todos = gente(c), limpo = t.replace(/[\s.!]+$/, '')
+  const soNome = (x: string) => { const p = lerPessoas(', ' + x, todos); return p.achadas.length > 0 && !palavras(semTrechos(', ' + x, p.achadas.map((y) => y.trecho))).length }
+  const partes = limpo.split(/\s*[,.;]\s+/); let nome = '', fora = '', resto = limpo
+  for (let k = partes.length - 1; k > 0 && !nome; k--) if (soNome(partes[k])) { nome = partes[k]; resto = partes.filter((_, n) => n !== k).join(', ') }
+  // nome que não está na lista (e não é bairro nem rua): monta o pedido e avisa quem não achou
+  const fim = partes[partes.length - 1]; if (!nome && partes.length > 1 && /^\p{Lu}\p{Ll}+(?: d[aeo]s?)?(?: \p{Lu}\p{Ll}+){1,3}$/u.test(fim) && !LUGAR_NO_FIM.test(base(fim))) { fora = fim; resto = partes.slice(0, -1).join(', ') }
+  // "... para a Ana Souza", "limpar o canal amanhã Marcos Dias"
+  if (!nome && !fora) { const solto = /^(.*\s)(\p{Lu}\p{Ll}+(?: \p{Lu}\p{Ll}+){1,2})$/u.exec(limpo); if (solto && soNome(solto[2]) && !/\s(?:com|para|pra|pro|d[aeo]|[oa]|n[oa]|em|e|ao|por|pel[oa])\s$/i.test(solto[1])) { nome = solto[2]; resto = solto[1].trim() } }
+  if (!nome && !fora) { const p = lerPessoas(limpo, todos).achadas, u = p[p.length - 1]; if (p.length === 1 && u.trecho[1] >= limpo.length) { const antes = limpo.slice(0, u.trecho[0]).trim(), pre = /\s(?:para|pra|pro)(?: [oa])?$/i.exec(antes); if (pre ? !/^(?:entreg|envi|mand|lev|pass|dar|repass|encaminh|comprar)/.test(base(limpo)) : !/\s(?:com|d[aeo]|[oa]|n[oa]|em|e|ao|por|pel[oa])$/i.test(antes)) { nome = limpo.slice(u.trecho[0]); resto = pre ? antes.slice(0, pre.index) : antes } } }
+  const verbo = infinitivo.test(base(resto)); if (palavras(resto).length < 2 || (!verbo && !((nome || fora) && palavras(resto).length > 2 && /^\p{Lu}/u.test(resto) && lerUrgencia(resto).nivel))) return null
+  if (nome) return ler(`${nome}, ${verbo ? '' : 'fazer '}${resto.charAt(0).toLowerCase()}${resto.slice(1)}`, c)
+  if (!c.sozinho || palavras(resto).length < 3 || lerPessoas(resto, todos).achadas.length) return null
+  const r = ler(`cria um comando para ${verbo ? '' : 'fazer '}${resto.charAt(0).toLowerCase()}${resto.slice(1)}`, c)
+  return r && fora && 'duvida' in r.j ? { ...r, j: { ...r.j, duvida: `Não achei ${fora} na sua lista. Escolha para quem vai.` } } : r
 }
 /** O que não cabe nas outras partes: quem respondeu, por que pediu prazo, substituto, e o que o Timi não faz. */
 function perguntasSoltas(t: string, b: string, c: Contexto): Entendido | null {

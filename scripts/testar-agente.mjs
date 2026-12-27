@@ -200,8 +200,11 @@ export const conferir = () => parado(() => {
   // o período sozinho continua o assunto; sem assunto antes, segue sendo prazo (dono 27/12 12h18)
   { const x = conversa(['O que está atrasado pra mim fazer hj', 'E amanhã?', 'Essa semana', 'e o mês que vem?', 'segunda'])
     if (!/^Nada atrasado/.test(x[0].texto) || !/nada marcado amanhã/.test(x[1].texto) || !/^Esta semana: /.test(x[2].texto) || !/^No mês que vem: /.test(x[3].texto) || !/^Segunda, 28/.test(x[4].texto)) falhas.push(['período que continua o assunto', x.map((r) => r.texto).join(' / ')]) }
+  // o nome no fim que não está na lista: monta o comando e diz quem não achou (dono 27/12 12h21)
+  { const x = conversa(['me ajuda', 'Fazer urgente plano de contenção da encosta da favela da grota do arroz, Paula Soares.'])[1]
+    if (x.titulo !== 'Novo comando' || x.v.nivel !== 'urgente' || !/^Não achei Paula Soares/.test(x.j.duvida)) falhas.push(['nome no fim fora da lista', x.texto]) }
   const calma = conferirCalma({ base, entender, conversa }); falhas.push(...calma.falhas)
-  return { total: calma.total + Object.values(gravadas).reduce((n, l) => n + Object.keys(l).length, 0) + 2 + CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1 + AGENDA.length + NAO_E_AGENDA.length + 8, falhas }
+  return { total: calma.total + Object.values(gravadas).reduce((n, l) => n + Object.keys(l).length, 0) + 2 + CASOS.length + CONVERSAS.length + FORMULARIO.length + AVISOS.length + 1 + AGENDA.length + NAO_E_AGENDA.length + 9, falhas }
 })
 if (process.argv[1]?.endsWith('testar-agente.mjs')) {
   const g = process.argv.indexOf('--gravar')
