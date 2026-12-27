@@ -1334,6 +1334,58 @@
     "conexoes_segredos": {
       ".read": false,
       ".write": false
+    },
+    "termo_aceites": {
+      ".read": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))",
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        "$versao": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.espelho == null && !data.exists() && newData.exists()",
+          ".validate": "$versao.matches(/^v[0-9]+_[0-9]+$/) && newData.hasChildren(['versao', 'em', 'app', 'aparelho', 'leu_tudo'])",
+          "versao": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]+\\.[0-9]+$/)"
+          },
+          "em": {
+            ".validate": "newData.val() === now"
+          },
+          "app": {
+            ".validate": "newData.isString() && newData.val().matches(/^(nossotime|timeemcampo|timeadm)$/)"
+          },
+          "aparelho": {
+            ".validate": "newData.isString() && newData.val().matches(/^(celular|tablet|computador)$/)"
+          },
+          "leu_tudo": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$outro": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "termo_permissoes": {
+      ".read": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))",
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        "$app": {
+          "$tipo": {
+            ".write": "auth != null && auth.uid === $uid && auth.token.espelho == null",
+            ".validate": "$app.matches(/^(nossotime|timeemcampo|timeadm)$/) && $tipo.matches(/^(microfone|camera|localizacao|notificacoes|tela|ditado)$/) && newData.hasChildren(['versao', 'resposta', 'em'])",
+            "versao": {
+              ".validate": "newData.isString() && newData.val().length <= 10"
+            },
+            "resposta": {
+              ".validate": "newData.isString() && newData.val().matches(/^(permitiu|negou|agora_nao)$/)"
+            },
+            "em": {
+              ".validate": "newData.val() === now"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        }
+      }
     }
   }
 }

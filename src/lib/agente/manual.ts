@@ -96,6 +96,7 @@ export const MANUAL: Funcao[] = [
   f('Telas', 'relatório', /\brelatorios?\b|\bplanilha\b|\bexcel\b/, AJUDA.relatorio + ' Dá para salvar em PDF, baixar em planilha ou mandar o resumo pelo WhatsApp. Em Demandas: Mais, Gerar relatório.'),
   f('Telas', 'mostrar esta tela ao suporte', /mostr\w+ (?:est[ae] |a |minha )*tela (?:a?o|para o) suporte/, 'Tira uma foto da tela em que você está e manda só para o suporte. Serve para mostrar um problema. Fica no menu do alto.'),
   f('Telas', 'Conhecer o app', /\bconhecer o app\b|(?:visita|apresentacao) d[oe] app/, 'Repete a visita do primeiro uso: o que é cada coisa e onde fica cada botão. Fica no menu do alto.'),
+  f('Telas', 'termo de uso e privacidade', /termos? de uso(?: e (?:a )?privacidade)?|politica de privacidade/, 'As regras de uso, o termo de uso e a política de privacidade: o que o app faz, o que ele guarda, quem vê e o que o aparelho pede. Fica no menu do alto, em Termo de uso e privacidade. Lá aparece também quando você aceitou.'),
   f('Telas', 'suporte', /\bsuporte\b/, 'Uma conversa com o Time ADM, que cuida do app. No menu do alto, toque em Suporte e escreva. Também dá para ligar.'),
   f('Telas', 'print da tela', /\bprints?\b|foto da tela|captura/, 'Print não é permitido, para proteger as informações. Se quiser mostrar um problema, abra o menu do alto e toque em Mostrar esta tela ao suporte. Só o suporte vê.'),
   f('Telas', 'botão de ajuda', /ponto de interrogacao|botao de ajuda/, 'Ficou em dúvida em um botão? Toque no "?" ao lado dele e leia o que ele faz.'),

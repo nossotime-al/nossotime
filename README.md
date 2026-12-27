@@ -17,6 +17,16 @@ Fase 2 do ecossistema Nosso Time (Manual v17.2 TRAVADA): gestão estratégica, d
 
 Toda atualização que cria, muda de nome ou tira uma função muda também o manual do Timi, no mesmo PR: `src/lib/agente/manual.ts` (o que é e como se usa) e, se for tela nova, a rota em `scripts/testar-manual.mjs`. As travas reprovam tela, item do menu, opção de Configurações ou botão ensinado que o Timi não saiba explicar. Se a mudança mexe em uma das perguntas decoradas, a resposta muda também em `src/lib/agente/memoria.ts` (as 559 são testadas em `scripts/testar-memoria-timi.mjs`). Os jeitos de pedir tarefa ficam em `src/lib/agente/pedidos.ts`; jeito novo que ele errar entra como uma linha em `scripts/timi-pedidos.mjs` (500, testados em `scripts/testar-pedidos-timi.mjs`).
 
+## Termo de uso e privacidade
+
+O texto fica em `src/termo/termo.json` (regras, termo, privacidade, permissões e as respostas do Timi). Dele saem a tela de aceite,
+o aviso antes de cada permissão do aparelho, o endereço `#termo`, as respostas do Timi e as páginas públicas (`public/termos.html`,
+`privacidade.html`, `exclusao-dados.html`, `termo.json`). O Time em Campo e o Time ADM guardam uma cópia igual de `src/termo/`.
+
+A trava `scripts/trava-termo.mjs` barra a publicação quando entra no código uma permissão, um serviço de fora, um pacote, um dado
+do banco, uma tela ou uma função do servidor que não esteja em `termo-cobertura.json`, e quando o texto muda sem versão nova.
+Versão nova = todos aceitam de novo. Depois de mudar o termo: suba `versao`, rode `npm run termo` e `node scripts/trava-termo.mjs --registrar`.
+
 ## Firebase
 Usa o mesmo projeto do Time em Campo (`timeoperacao-eb6d2`). Os dados do Nosso Time ficam em
 `instituicoes/{instituição}/orgaos/{órgão}/…`; o Time em Campo continua em `orgaos/…`.

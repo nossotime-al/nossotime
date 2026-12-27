@@ -1,0 +1,436 @@
+{
+  "versao": "1.0",
+  "data": "2026-12-27",
+  "empresa": {
+    "nome": "[RAZÃO SOCIAL DA EMPRESA DO NOSSO TIME]",
+    "cnpj": "[CNPJ]",
+    "contato": "[E-MAIL DO ENCARREGADO DE DADOS]"
+  },
+  "apps": {
+    "nossotime": "Nosso Time",
+    "timeemcampo": "Time em Campo",
+    "timeadm": "Time ADM"
+  },
+  "regras": [
+    "O seu acesso é pessoal e só nasce por convite. Não empreste a sua senha nem a senha de 6 dígitos.",
+    "Use o sistema só para o trabalho do seu órgão.",
+    "Confira antes de enviar: comandos, reuniões, avisos e vistorias saem com o seu nome e a hora.",
+    "Tudo que você registra fica no histórico, com o seu nome e a hora, e pertence ao órgão.",
+    "Trate os colegas com respeito. Se você escrever uma ofensa a um colega para o Timi, o pedido não é feito e fica registrado quem, contra quem e quando, sem as palavras. Na segunda vez, o secretário é avisado.",
+    "Não tire print nem copie o que está na tela. O app esconde a tela quando percebe a tentativa. Para mostrar um problema, use Mostrar esta tela ao suporte.",
+    "O sistema só pede câmera, microfone, localização, notificações ou a sua tela quando você toca no botão que precisa deles, e explica antes para que serve.",
+    "As análises automáticas do Nosso Time são sugestões. Confira antes de usar. A decisão é sempre de uma pessoa.",
+    "Quando o termo mudar, o app mostra a nova versão e pede o seu aceite de novo."
+  ],
+  "termo": [
+    {
+      "id": "quem",
+      "titulo": "Quem somos e para quem vale",
+      "blocos": [
+        "O Nosso Time é uma plataforma de gestão pública contratada por prefeituras, governos e secretarias (o órgão). Ela reúne três aplicativos: o **Nosso Time** (gestão, comandos, reuniões e dados públicos), o **Time em Campo** (vistorias e chamados de manutenção, que também abre como Time Resolve) e o **Time ADM** (painel de administração da plataforma).",
+        "Este termo vale para todas as pessoas que usam qualquer um dos três aplicativos. Ao tocar em Aceitar, você declara que leu e concorda com este termo e com a política de privacidade logo abaixo.",
+        "Responsável pela plataforma: {empresa}, CNPJ {cnpj}."
+      ]
+    },
+    {
+      "id": "acesso",
+      "titulo": "Acesso e conta",
+      "blocos": [
+        "- O acesso só nasce por convite. O link vale uma vez, por 48 ou 72 horas, e quem convidou pode cancelar.",
+        "- A conta é pessoal: o seu e-mail e a sua senha não podem ser usados por outra pessoa.",
+        "- A senha de entrar precisa ter pelo menos 8 caracteres, com letra maiúscula, número e símbolo. Depois de 5 erros seguidos, o aparelho espera um pouco antes de deixar tentar de novo.",
+        "- A senha de 6 dígitos confirma as ações importantes, como apagar e abrir o pente-fino. Ela é conferida só no servidor.",
+        "- Você pode ligar a entrada em 2 etapas, com código pelo WhatsApp ou por um aplicativo autenticador.",
+        "- No computador, o Nosso Time e o Time em Campo saem sozinhos depois de 8 horas sem uso. O Time ADM sai depois de 2 horas sem uso, em qualquer aparelho.",
+        "- O órgão pode dar, mudar ou tirar o seu acesso a qualquer momento. Quando o acesso é tirado, a sua entrada cai em todos os aparelhos."
+      ]
+    },
+    {
+      "id": "funcoes",
+      "titulo": "O que o sistema faz",
+      "blocos": [
+        "**Nosso Time**",
+        "- Comandos, tarefas e chamados com prazo, responsável, anexos, ciência, cobrança, pedido de mais prazo, pedido de apoio e histórico.",
+        "- Monitoramentos e obras com etapas, fotos e, nas obras, o ponto do mapa onde a etapa foi concluída.",
+        "- Reuniões com pauta, convidados, ata escrita, falada ou feita a partir da gravação da reunião, e videoconferência própria.",
+        "- Chat entre duas pessoas, com texto, foto, PDF, áudio e chamada de voz e vídeo.",
+        "- Timi, o assistente na tela: responde dúvidas e monta comandos, reuniões e lembretes a partir do que você escreve ou fala. Você confere antes de enviar.",
+        "- Painel, Central da gestão, metas, projetos, relatórios, Sala de Comando e avisos para todos.",
+        "- Dados públicos da sua cidade ou do seu estado, com alertas de recursos e de saúde, e o pente-fino de contratos e gastos.",
+        "- Suporte: conversa e chamada com a equipe do Nosso Time.",
+        "**Time em Campo e Time Resolve**",
+        "- Vistorias das unidades com chegada pelo mapa, fotos com carimbo de data, hora, endereço e localização, fala gravada e texto.",
+        "- Nota de cada ambiente, relatório em PDF, comparação com a vistoria anterior e assinatura do responsável pela unidade, se ele quiser assinar.",
+        "- Chamados de manutenção com foto de antes e de depois, formulários das equipes, notificação da Vigilância Sanitária, mapa de calor e agenda de revisitas.",
+        "- Funciona sem internet: guarda no aparelho e envia quando a internet volta.",
+        "**Time ADM**",
+        "- Cadastro dos clientes, das secretarias, dos setores e das unidades, módulos ativos, convites, acessos, avisos, formulários, relatórios, suporte e a central de conexões com outros órgãos.",
+        "- Leitura de documentos enviados pela equipe do Nosso Time (ofícios, organogramas e listas de servidores) para montar o cadastro do cliente."
+      ]
+    },
+    {
+      "id": "analise",
+      "titulo": "Análise automática do Nosso Time",
+      "blocos": [
+        "Algumas funções usam análise automática feita por serviços de processamento contratados pelo Nosso Time. Elas só rodam quando alguém toca no botão que pede a análise, ou nas rotinas descritas na política de privacidade.",
+        "- **Fala para texto**: o que você fala ao Timi, no botão Criar, na ata falada, na pergunta a um dado público e na vistoria vira texto.",
+        "- **Montar pedidos**: o texto, as fotos e os PDFs que você manda ao Timi ou ao botão Criar viram um comando, uma reunião ou um lembrete preenchido. Para saber para quem é o pedido, vão junto o nome, o cargo, o setor e o @ dos colegas do seu órgão.",
+        "- **Ata pela gravação**: a gravação inteira da reunião vira a ata. A gravação é apagada assim que a ata fica pronta.",
+        "- **Vistorias**: as fotos, as falas e os textos de cada ambiente viram a nota, a descrição e a transcrição.",
+        "- **Gestão**: análise dos dados públicos, plano da gestão, etapas do monitoramento e primeira avaliação das diligências.",
+        "- **Cadastro no Time ADM**: leitura de documentos, fotos e falas da equipe do Nosso Time.",
+        "Os serviços usados são do Google (Gemini), da Meta (Muse) e da Anthropic (Claude). O Nosso Time escolhe qual serviço atende cada cliente. Com a Meta, o Nosso Time usa só o modelo que não treina com os dados enviados.",
+        "O resultado é uma sugestão e pode ter erro. Os pedidos que o Timi e o botão Criar montam só saem depois que você confere. As notas de vistoria e as análises dos dados públicos ficam guardadas para quem tem acesso conferir e corrigir."
+      ]
+    },
+    {
+      "id": "conduta",
+      "titulo": "O que se espera de você",
+      "blocos": [
+        "- Usar o sistema só para o trabalho do órgão e de acordo com a lei.",
+        "- Não tentar ver o que o seu cargo não permite, nem atrapalhar o funcionamento do sistema.",
+        "- Conferir o que envia: o que você manda sai em seu nome e fica no histórico.",
+        "- Não pôr no sistema dados pessoais de outras pessoas que o trabalho não exige.",
+        "- Ao fotografar pessoas, principalmente crianças, fotografar só o necessário. O Time em Campo borra os rostos no próprio aparelho antes de guardar, mas o detector pode deixar passar um rosto.",
+        "- Respeitar os colegas. Ofensas escritas ao Timi ficam registradas como explicado nas regras de uso."
+      ]
+    },
+    {
+      "id": "muse",
+      "titulo": "Muse da Meta, se você quiser ligar",
+      "blocos": [
+        "Você pode ligar a sua conta do Muse, da Meta, ao Nosso Time. Ligado, o Muse lê os comandos, reuniões, atas e lembretes que você já vê e cria comandos, reuniões e lembretes em seu nome depois que você confere a prévia. Telefone, e-mail, chat, fotos e documentos não saem por essa ligação.",
+        "O Muse é um serviço da Meta, com regras próprias, e pode errar. Em caso de dúvida, vale o que está no Nosso Time. Você desliga quando quiser, no Nosso Time ou no próprio Muse."
+      ]
+    },
+    {
+      "id": "disponibilidade",
+      "titulo": "Disponibilidade e dados públicos",
+      "blocos": [
+        "O Nosso Time trabalha para o sistema ficar sempre no ar, mas pode haver pausas para manutenção ou falhas de serviços de terceiros.",
+        "Os dados públicos vêm de fontes oficiais, como IBGE, DATASUS, Tesouro e portais da transparência. As fontes podem atrasar ou corrigir os números. Os alertas e o pente-fino mostram indícios para conferir, não acusações."
+      ]
+    },
+    {
+      "id": "propriedade",
+      "titulo": "De quem é cada coisa",
+      "blocos": [
+        "As informações registradas no sistema pertencem ao órgão contratante. A marca, os aplicativos e o programa pertencem ao Nosso Time."
+      ]
+    },
+    {
+      "id": "mudancas",
+      "titulo": "Mudanças neste termo",
+      "blocos": [
+        "Toda vez que uma função, um dado guardado ou uma permissão do aparelho entra ou muda nos aplicativos, este termo é atualizado antes de a mudança ir para o ar, e ganha um número de versão novo. Quando a versão muda, o aplicativo mostra o termo de novo e pede o seu aceite antes de continuar.",
+        "Cada aceite fica guardado com a versão, a data, a hora, o aplicativo e o tipo de aparelho.",
+        "Vale a lei brasileira. Quando houver contrato com o órgão, o contrato prevalece sobre este termo no que for diferente."
+      ]
+    }
+  ],
+  "privacidade": [
+    {
+      "id": "papeis",
+      "titulo": "Quem cuida dos seus dados",
+      "blocos": [
+        "Esta política segue a Lei Geral de Proteção de Dados (Lei 13.709/2018).",
+        "- O **órgão contratante** decide para que os dados do trabalho são usados. Ele é o controlador.",
+        "- O **Nosso Time** trata os dados em nome do órgão, para o sistema funcionar. Ele é o operador.",
+        "- Base legal: execução das atividades e políticas públicas do órgão e cumprimento de obrigações legais. As funções que dependem da sua escolha, como ligar o Muse ou as notificações, usam o seu consentimento, que você pode tirar quando quiser.",
+        "- O Nosso Time não vende dados pessoais e não usa os dados para publicidade."
+      ]
+    },
+    {
+      "id": "dados",
+      "titulo": "Quais dados guardamos",
+      "blocos": [
+        "- **Cadastro**: nome, e-mail, cargo, secretaria, setor, @ e data de entrada. Opcionais: foto do perfil e número de WhatsApp.",
+        "- **Segurança**: a senha fica só no serviço de login do Google. Da senha de 6 dígitos e dos códigos de entrada o sistema guarda só um resumo que não volta a ser senha. Os códigos valem 5 minutos.",
+        "- **Trabalho**: comandos, tarefas, chamados, monitoramentos, obras, comentários, ciência, cobranças, histórico, reuniões, atas, agenda, férias e lembretes, com o nome de quem fez e a hora.",
+        "- **Arquivos**: fotos e PDFs que você anexa (até 15 MB), áudios e anexos do chat.",
+        "- **Localização**: o ponto do mapa ao concluir a etapa de uma obra (Nosso Time); a chegada à unidade e o ponto de cada foto da vistoria ou do chamado (Time em Campo). A foto leva desenhados a data, a hora, o endereço e a localização.",
+        "- **Vistorias**: fotos com os rostos borrados no aparelho, falas transcritas, notas, nome do vistoriador e, se houver, nome e assinatura do responsável pela unidade. Na notificação sanitária, o CNPJ e os dados do estabelecimento.",
+        "- **Conversas**: mensagens do chat, conversa com o Timi, conversa com o suporte e a foto de tela que você mandar ao suporte.",
+        "- **Uso**: quem está online e quando foi visto por último, o aparelho cadastrado para receber notificações, avisos recebidos, gasto das análises automáticas por pessoa e volume de dados das chamadas.",
+        "- **Registros de segurança**: ações sensíveis (pessoa nova, administrador novo, acesso tirado, exclusões), entradas da equipe do Nosso Time pelo Entrar como e o resumo do endereço de rede de quem erra a chave das conexões com outros órgãos.",
+        "- **Erros do aplicativo**: tela, versão, tipo de aparelho e mensagem do erro, sem nome e sem e-mail.",
+        "- **No seu aparelho**: escolhas de tela, rascunhos, a fila de envio sem internet e a hora do último uso.",
+        "O que o sistema não guarda: o som e a imagem das videoconferências e das chamadas (não são gravados), o áudio que você fala ao Timi e ao botão Criar (vira texto e é descartado) e a gravação da reunião depois que a ata fica pronta."
+      ]
+    },
+    {
+      "id": "permissoes",
+      "titulo": "O que o aparelho pede e para quê",
+      "blocos": [
+        "Os aplicativos só pedem acesso ao aparelho quando você toca no botão que precisa dele. Antes do pedido do aparelho, o aplicativo mostra para que serve. Se você negar, só aquela função deixa de funcionar.",
+        "{permissoes}",
+        "Sem pedir permissão, os aplicativos também usam: vibração e som nos alertas e chamadas (desligáveis em Configurações), tela acesa durante uma chamada, cópia de textos e links quando você toca em Copiar, o menu de compartilhar do aparelho, e a instalação na tela inicial."
+      ]
+    },
+    {
+      "id": "quemve",
+      "titulo": "Quem vê o quê",
+      "blocos": [
+        "- **Comandos e tarefas**: quem criou, quem participa e os chefes da pasta. O Gabinete do Prefeito ou do Governador vê os de todas as secretarias.",
+        "- **Diligências**: só o chefe.",
+        "- **Chat**: só as duas pessoas da conversa. O chefe e o administrador do órgão não leem. A equipe do Nosso Time vê só a quantidade e o horário das mensagens, sem o texto, a não ser no Entrar como, explicado abaixo.",
+        "- **Conversa com o Timi, lembretes e painel pessoal**: só você. O registro de ofensa a colega também é visto pelo secretário.",
+        "- **E-mail e WhatsApp**: você e o administrador do seu órgão.",
+        "- **Foto do perfil**: qualquer pessoa com conta no sistema.",
+        "- **Reuniões, agenda do chefe, férias e quem está online**: as pessoas do seu órgão.",
+        "- **Gravação da reunião**: só quem enviou, até a ata ficar pronta.",
+        "- **Vistorias, chamados e formulários**: as pessoas ativas da secretaria, o Secretário e o Gabinete.",
+        "- **Arquivos anexados**: ficam no Google Cloud e só abrem para quem tem conta no sistema.",
+        "- **Equipe do Nosso Time** (dono da plataforma e pessoas convidadas por ele): administra todos os clientes e vê os cadastros, o trabalho, as conversas do suporte, os registros de segurança e os erros.",
+        "- **Entrar como**: para resolver um problema, o dono da plataforma pode abrir o aplicativo exatamente como você o vê, sem a sua senha, por até 1 hora. Nesse modo ele vê o que você vê, inclusive o chat e a conversa com o Timi. Nessa hora o aplicativo não marca você como online nem dá ciência por você. Cada entrada fica registrada por 24 meses, com quem entrou, como quem, quando e por quanto tempo."
+      ]
+    },
+    {
+      "id": "terceiros",
+      "titulo": "Com quem compartilhamos",
+      "blocos": [
+        "Só com o órgão ao qual você pertence e com os serviços que fazem o sistema funcionar:",
+        "- **Google** (Firebase e Google Cloud): login, banco de dados, arquivos, notificações e servidores. Também a análise automática (Gemini) e a busca de fontes.",
+        "- **Meta**: envio dos códigos de entrada e dos avisos pelo WhatsApp, e o Muse, quando usado.",
+        "- **Anthropic** (Claude): análise automática, quando o Nosso Time escolhe esse serviço para o cliente, e a leitura de documentos no Time ADM.",
+        "- **8x8** (Jitsi): som, imagem e tela da videoconferência das reuniões. A gravação e a transcrição desse serviço ficam desligadas.",
+        "- **Cloudflare**: passa o som e a imagem das chamadas do chat e do suporte quando a rede não deixa a ligação ir direto entre os aparelhos.",
+        "- **OpenStreetMap**: recebe a localização da foto para achar o endereço do carimbo, e mostra os mapas.",
+        "- **Ditado do navegador** (Time em Campo, na notificação sanitária e na pasta): o som vai para o serviço de voz do fabricante do navegador.",
+        "- **GitHub**: guarda e entrega os arquivos dos aplicativos (as telas). Como qualquer site, recebe o endereço de rede de quem abre o aplicativo.",
+        "- **Supabase**: só no Time ADM, quando a equipe do Nosso Time traz os dados do sistema antigo de vistorias da Saúde. Recebe o login desse sistema antigo, que não é guardado.",
+        "- **Outros**: Google Fonts (letras do aplicativo), YouTube (vídeo posto num cartão do painel), BrasilAPI e Minha Receita (dados públicos de empresas no pente-fino).",
+        "- **Outros órgãos**: pela central de conexões, o Nosso Time só entrega números e nomes de unidades, nunca dados pessoais.",
+        "Alguns desses serviços guardam os dados em servidores fora do Brasil, principalmente nos Estados Unidos, com as garantias de proteção que a lei exige."
+      ]
+    },
+    {
+      "id": "avisos",
+      "titulo": "Notificações e WhatsApp",
+      "blocos": [
+        "- As notificações no aparelho só chegam se você tocar em Ativar alertas. Para parar, desligue em Configurações, Notificações, ou nas configurações do aparelho.",
+        "- Quando o envio pelo WhatsApp está ligado para o cliente, os avisos de trabalho e os alertas dos chefes vão para o número das suas 2 etapas ou, se não houver, para o número do seu perfil. O aviso leva o título, o nível, o prazo e o começo da descrição.",
+        "- Para não receber avisos pelo WhatsApp, tire o número do seu perfil e não use o WhatsApp nas 2 etapas.",
+        "- Os botões Mandar pelo WhatsApp do relatório e do convite abrem o seu próprio WhatsApp com o texto pronto. Só vai se você enviar."
+      ]
+    },
+    {
+      "id": "robos",
+      "titulo": "Rotinas automáticas",
+      "blocos": [
+        "- Coleta diária dos dados públicos, às 6h, e conferência dos contratos às 6h, 13h e 20h. Usam só dados públicos.",
+        "- Lembrete de cobrança não vista em 2 horas, comandos que se repetem e aviso antes do prazo vencer.",
+        "- Relatório da semana na segunda-feira, às 8h.",
+        "- Cartões fechados há mais de 90 dias vão para o arquivo. Nada é apagado.",
+        "- Vigias de segurança e de erros, que avisam a equipe do Nosso Time.",
+        "- Robôs de teste, que usam só um cliente de demonstração."
+      ]
+    },
+    {
+      "id": "prazo",
+      "titulo": "Por quanto tempo guardamos",
+      "blocos": [
+        "- Os dados do trabalho e das conversas ficam guardados enquanto durar o contrato com o órgão ou enquanto houver acesso. No fim do contrato, o órgão decide com o Nosso Time se os dados são entregues, apagados ou guardados pelo prazo que a lei exigir.",
+        "- O que vai para a lixeira sai da lista depois de 30 dias, mas continua guardado no sistema até o órgão pedir a exclusão.",
+        "- Registros de segurança e do Entrar como: 24 meses.",
+        "- Erros do aplicativo: 30 dias.",
+        "- Códigos de entrada: 5 minutos.",
+        "- Gravação da reunião: até a ata ficar pronta. Sobras com mais de 1 dia também são apagadas.",
+        "- Dados de uma chamada: até 1 dia depois de ela acabar.",
+        "- Quando o acesso de uma pessoa é tirado de tudo, o login dela é apagado. O que ela fez continua no histórico do órgão."
+      ]
+    },
+    {
+      "id": "seguranca",
+      "titulo": "Como protegemos",
+      "blocos": [
+        "- Conexão criptografada, convites de uso único, senha forte, 2 etapas, senha de 6 dígitos conferida no servidor e saída automática por falta de uso.",
+        "- Proteção de tela: o aplicativo esconde a tela e bloqueia copiar e imprimir. O print feito pelos botões do próprio celular não pode ser impedido por nenhum aplicativo da internet.",
+        "- No relatório em PDF da vistoria vai a marca de quem baixou, com nome, e-mail, data e hora.",
+        "- Vigias registram as ações sensíveis e avisam a equipe do Nosso Time sobre administrador novo e muitas exclusões na mesma hora."
+      ]
+    },
+    {
+      "id": "direitos",
+      "titulo": "Seus direitos e como pedir",
+      "blocos": [
+        "Você pode pedir para saber quais dados seus estão guardados, corrigir, pedir cópia, tirar o consentimento das funções opcionais e pedir a exclusão do que a lei permitir apagar.",
+        "- Corrija nome, foto, @ e WhatsApp em Configurações, Meu perfil.",
+        "- Apague as suas falas na conversa com o Timi pela lixeira ao lado de cada fala.",
+        "- Para os outros pedidos, fale com o administrador do seu órgão ou com o Suporte, no menu do aplicativo, ou escreva para {contato}.",
+        "Os pedidos de exclusão são respondidos em até 15 dias. Os registros que o órgão público precisa guardar por lei ficam, sempre que possível, sem identificar você."
+      ]
+    }
+  ],
+  "permissoes": {
+    "notificacoes": {
+      "nome": "Notificações",
+      "para": "Avisar de comandos, cobranças, reuniões, chamados e alertas mesmo com o aplicativo fechado.",
+      "quando": "Quando você toca em Ativar alertas.",
+      "apps": [
+        "nossotime",
+        "timeemcampo"
+      ]
+    },
+    "microfone": {
+      "nome": "Microfone",
+      "para": "Transformar a sua fala em texto, gravar áudio no chat e falar nas chamadas e videoconferências. Fica ligado só enquanto você grava ou está na chamada.",
+      "quando": "Quando você toca no microfone ou entra numa chamada.",
+      "apps": [
+        "nossotime",
+        "timeemcampo",
+        "timeadm"
+      ]
+    },
+    "camera": {
+      "nome": "Câmera",
+      "para": "Mostrar o seu vídeo nas chamadas e videoconferências e tirar as fotos de prova e de vistoria.",
+      "quando": "Quando você liga o vídeo numa chamada ou toca para tirar foto.",
+      "apps": [
+        "nossotime",
+        "timeemcampo",
+        "timeadm"
+      ]
+    },
+    "localizacao": {
+      "nome": "Localização",
+      "para": "No Nosso Time, marcar no mapa onde a etapa da obra foi concluída. No Time em Campo, conferir a chegada à unidade, pôr o ponto no carimbo da foto e achar os locais perto de você.",
+      "quando": "Ao concluir a etapa de uma obra, ao abrir a chegada de uma vistoria, ao tirar foto com carimbo ou ao tocar em Perto de mim.",
+      "apps": [
+        "nossotime",
+        "timeemcampo"
+      ]
+    },
+    "tela": {
+      "nome": "Compartilhar a tela",
+      "para": "Mostrar a sua tela aos outros numa chamada, numa videoconferência ou ao suporte. Você escolhe o que mostrar e para quando quiser.",
+      "quando": "Quando você toca em Mostrar a tela.",
+      "apps": [
+        "nossotime",
+        "timeemcampo",
+        "timeadm"
+      ]
+    },
+    "ditado": {
+      "nome": "Ditado do navegador",
+      "para": "Escrever com a voz na notificação sanitária e na pasta. O som vai para o serviço de voz do fabricante do navegador.",
+      "quando": "Quando você toca no microfone desses campos.",
+      "apps": [
+        "timeemcampo"
+      ]
+    }
+  },
+  "perguntas": [
+    {
+      "se": "^(?:quais|qual) (?:sao |e )?(?:as )?regras|^regras(?: d[oe] (?:app|uso|nosso time|sistema))?$|regras de uso|o que (?:eu )?(?:nao )?posso fazer (?:no|com o) (?:app|sistema)",
+      "resposta": "regras",
+      "abrir": "termo",
+      "exemplos": [
+        "Quais as regras",
+        "Quais são as regras do app?",
+        "regras"
+      ]
+    },
+    {
+      "se": "termo(?:s)? de uso|termo d[oe] (?:app|nosso time)|contrato de uso|o que (?:eu )?aceitei|^(?:o )?termo$",
+      "resposta": "As regras e o termo de uso estão no menu, em Termo de uso e privacidade. Ali você lê tudo, vê a versão e quando você aceitou.",
+      "abrir": "termo",
+      "exemplos": [
+        "Onde está o termo de uso?",
+        "O que eu aceitei?"
+      ]
+    },
+    {
+      "se": "permiss(?:ao|oes)|(?:pede|pediu|pedindo|usa|usam) (?:a |o |minha |meu )?(?:camera|microfone|localizacao|gps)|por que (?:pede|pediu|quer) (?:a |o )?(?:camera|microfone|localizacao|notificac\\w+)",
+      "resposta": "permissoes",
+      "abrir": "termo",
+      "exemplos": [
+        "Por que pede o microfone?",
+        "Quais permissões o app usa?"
+      ]
+    },
+    {
+      "se": "(?:quem|alguem) (?:pode )?(?:ve|le|ver|ler|acessa|acessar|olha) (?:o |a |as |os |minhas? |meus? )*(?:chat|conversas?|mensagens|dados)|o chefe (?:ve|le) (?:o |a |meu |minha )*(?:chat|conversas?|mensagens)|o (?:adm|administrador|dono) (?:ve|le)",
+      "resposta": "No chat, só as duas pessoas da conversa leem. O chefe e o administrador do órgão não leem. A única exceção é o Entrar como: para resolver um problema, o dono da plataforma pode abrir o app como você por até 1 hora, e cada entrada fica registrada por 24 meses. Os detalhes estão em Termo de uso e privacidade, em Quem vê o quê.",
+      "abrir": "termo",
+      "exemplos": [
+        "Quem vê o meu chat?",
+        "O chefe lê o meu chat?",
+        "Quem pode ver minhas mensagens?"
+      ]
+    },
+    {
+      "se": "entrar como|(?:o dono|o suporte|a equipe) (?:pode )?(?:entra|entrar) (?:na minha conta|como eu)",
+      "resposta": "O Entrar como deixa o dono da plataforma abrir o app exatamente como você o vê, sem a sua senha, por até 1 hora, para resolver um problema. Ele vê o que você vê, inclusive o chat e a conversa comigo. Cada entrada fica registrada por 24 meses.",
+      "abrir": "termo",
+      "exemplos": [
+        "O que é o entrar como?",
+        "O suporte pode entrar como eu?"
+      ]
+    },
+    {
+      "se": "(?:grava|gravado|gravam|grava\\w*) (?:a |as |o |minha )?(?:reuni\\w+|chamadas?|ligac\\w+|videoconferencia|video)|a reuniao (?:e|fica) gravada",
+      "resposta": "As videoconferências e as chamadas não são gravadas. Só a gravação que alguém envia para fazer a ata fica guardada, e ela é apagada assim que a ata fica pronta.",
+      "abrir": "termo",
+      "exemplos": [
+        "A reunião fica gravada?",
+        "Vocês gravam as chamadas?"
+      ]
+    },
+    {
+      "se": "(?:minha )?localizacao|gps|onde eu (?:estou|estava)|rastrea\\w*|me (?:segue|seguir|rastreia)",
+      "resposta": "A localização só é pedida em momentos certos: no Nosso Time, ao concluir a etapa de uma obra; no Time em Campo, na chegada da vistoria, ao tirar foto com carimbo e no Perto de mim. O app não acompanha você fora disso.",
+      "abrir": "termo",
+      "exemplos": [
+        "Vocês pegam a minha localização?",
+        "O app me rastreia?"
+      ]
+    },
+    {
+      "se": "(?:apagar|excluir|deletar|remover) (?:os )?meus dados|(?:apagar|excluir|deletar) (?:a )?minha conta|exclusao de dados",
+      "resposta": "Para pedir a exclusão dos seus dados, fale com o administrador do seu órgão ou com o Suporte, no menu. O pedido é respondido em até 15 dias. O que o órgão precisa guardar por lei fica, sempre que possível, sem identificar você.",
+      "abrir": "termo",
+      "exemplos": [
+        "Como apagar meus dados?",
+        "Quero excluir minha conta"
+      ]
+    },
+    {
+      "se": "(?:parar|deixar) de receber (?:avisos|mensagens|notificac\\w+)|nao quero (?:receber )?(?:avisos|mensagens|notificac\\w+) (?:n?o )?(?:whats ?app|zap)",
+      "resposta": "Para parar as notificações, desligue em Configurações, Notificações. Para não receber avisos pelo WhatsApp, tire o número do seu perfil e não use o WhatsApp nas 2 etapas.",
+      "abrir": "termo",
+      "exemplos": [
+        "Como parar de receber avisos?",
+        "Não quero receber mensagens no WhatsApp"
+      ]
+    },
+    {
+      "se": "(?:para onde|pra onde|quem recebe|com quem) (?:vao|vai|compartilh\\w+) (?:os )?(?:meus )?(?:dados|fotos|audios|falas)|(?:google|meta|gemini|claude|anthropic|muse) (?:ve|le|recebe)",
+      "resposta": "Os dados ficam no Google, que hospeda o sistema. Para a análise automática, o que você manda ao Timi, ao botão Criar, à ata ou à vistoria passa pelos serviços do Google, da Meta ou da Anthropic. A lista completa está em Termo de uso e privacidade, em Com quem compartilhamos.",
+      "abrir": "termo",
+      "exemplos": [
+        "Para onde vão os meus dados?",
+        "O Google vê meus dados?"
+      ]
+    },
+    {
+      "se": "(?:por quanto tempo|quanto tempo) (?:voces |o app |o sistema )?(?:guarda|fica|ficam)|prazo de guarda",
+      "resposta": "O trabalho e as conversas ficam enquanto durar o contrato com o órgão. Registros de segurança ficam 24 meses, erros do app 30 dias e a gravação da reunião só até a ata ficar pronta. O resto está em Termo de uso e privacidade, em Por quanto tempo guardamos.",
+      "abrir": "termo",
+      "exemplos": [
+        "Por quanto tempo vocês guardam?",
+        "Qual o prazo de guarda?"
+      ]
+    },
+    {
+      "se": "privacidade|lgpd|protecao de dados|meus dados|dados pessoais|o que (?:voces|o app|o sistema|o nosso time) (?:guarda|sabe|coleta)|(?:quais |que )?dados (?:voces |o app |o sistema )?(?:guard|colet)\\w+",
+      "resposta": "O sistema guarda o seu cadastro, o que você registra no trabalho, as conversas e alguns registros de uso e segurança. Nada é vendido nem usado para publicidade. A lista completa, quem vê e por quanto tempo estão em Termo de uso e privacidade, no menu.",
+      "abrir": "termo",
+      "exemplos": [
+        "Quais dados vocês guardam?",
+        "E a LGPD?",
+        "Política de privacidade"
+      ]
+    }
+  ]
+}
