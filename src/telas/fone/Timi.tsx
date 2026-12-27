@@ -52,9 +52,7 @@ function FichaTimi({ ficha, confirmar, desistir, ocupado, online, treino }: { fi
 function Copiar({ texto }: { texto: string }) {
   const [foi, setFoi] = useState(false)
   const copia = async () => {
-    try { await navigator.clipboard.writeText(texto) } catch {
-      const c = document.createElement('textarea'); c.value = texto; c.style.cssText = 'position:fixed;opacity:0'; document.body.append(c); c.select(); const deu = document.execCommand('copy'); c.remove(); if (!deu) return
-    }
+    try { await navigator.clipboard.writeText(texto) } catch { return } // sem permissão do aparelho: o sinal de certo não aparece
     setFoi(true); setTimeout(() => setFoi(false), 1800)
   }
   return <button type="button" className={'tm-copia' + (foi ? ' foi' : '')} aria-label={foi ? 'Mensagem copiada' : 'Copiar a mensagem'} onClick={() => void copia()}><Icone n={foi ? 'ok' : 'copiar'} t={19} /></button>
