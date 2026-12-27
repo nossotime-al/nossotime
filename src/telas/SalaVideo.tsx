@@ -21,7 +21,9 @@ import './sala-video.css'
  * Sem câmera e sala vazia mostram o papel de parede com o logo do Nosso Time. Quem pode entrar já foi conferido na porta e no servidor.
  */
 type Props = { r: Reuniao; org: string; orgNome: string; /** a secretaria de quem está usando */ minhaOrg: string; eu: Membro; membros: Membro[]; online: Set<string>; /** quem chamou a reunião ou o ADM, na própria secretaria */ podeConvidar: boolean; tituloDe: (item: string) => string | undefined; inst: string; celular: boolean; voltar: () => void }
-type Painel = '' | 'chat' | 'pauta' | 'convidar' | 'mais'
+type Painel = '' | 'chat' | 'pauta' | 'convidar' | 'mais' | 'encerrar'
+/** Dono 27/12 11h15: quem criou a reunião encerra de dentro da sala. Os outros só saem. */
+const souQuemCriou = (t: Props) => t.podeConvidar && t.r.criador === t.eu.id
 const curto = (n = '') => n.replace(/^secretaria (municipal |estadual |de estado )?(de |da |do )?/i, '')
 
 function Video({ s, espelho, inteiro }: { s: MediaStream; espelho?: boolean; inteiro?: boolean }) {
@@ -134,9 +136,9 @@ function NoCelular(t: Props & { s: Sala }) {
         <button type="button" aria-pressed={s.mic} onClick={() => void alternarMic()}><i><Icone n={s.mic ? 'mic' : 'mic-fora'} t={24} /></i>Microfone</button>
         <button type="button" aria-pressed={s.cam} onClick={() => void alternarCam()}><i><Icone n={s.cam ? 'video' : 'video-fora'} t={24} /></i>Câmera</button>
         <button type="button" onClick={() => setPainel('mais')}><i><Icone n="pontos" t={28} />{s.novos > 0 && <em>{s.novos}</em>}</i>Mais</button>
-        <button type="button" className="vc-sair" onClick={() => void sair()}><i><Icone n="fechar" t={24} /></i>Sair</button>
+        <button type="button" className="vc-sair" onClick={() => (souQuemCriou(t) ? setPainel('encerrar') : void sair())}><i><Icone n="fechar" t={24} /></i>{souQuemCriou(t) ? 'Encerrar' : 'Sair'}</button>
       </footer>
-      {painel && createPortal(<DeBaixo nome={{ mais: 'Mais', chat: 'Chat', pauta: 'Pauta', convidar: 'Convidar' }[painel]} fechar={() => setPainel('')}>
+      {painel && createPortal(<DeBaixo nome={{ mais: 'Mais', chat: 'Chat', pauta: 'Pauta', convidar: 'Convidar', encerrar: 'Encerrar reunião' }[painel]} fechar={() => setPainel('')}>
         {painel === 'mais' ? <div className="esf-l">
           {([['chat', 'conversa', 'Chat', true], ['pauta', 'documento', 'Pauta', true], ['convidar', 'pessoa', 'Convidar', t.podeConvidar]] as const).map(([p, ic, nome, tem]) => tem && <button key={p} type="button" onClick={() => setPainel(p)}><i className="orb-azul"><Icone n={ic} t={21} /></i><span>{nome}</span>{p === 'chat' && s.novos > 0 && <em>{s.novos}</em>}</button>)}
           {s.cam && <button type="button" onClick={() => { setPainel(''); void virarCamera() }}><i className="orb-azul"><Icone n="atualizar" t={21} /></i><span>Virar a câmera</span></button>}
@@ -155,9 +157,22 @@ function DeBaixo({ nome, fechar, children }: { nome: string; fechar: () => void;
     <header><h2>{nome}</h2><button type="button" className="esf-x" aria-label="Fechar" onClick={fechar}><Icone n="fechar" t={22} /></button></header>{children}</div></div>
 }
 
+/** Encerrar fecha a sala para todos: a reunião encerrada tira cada um da sala sozinha (App: salaAberta). A ata continua obrigatória, como na tela da reunião. */
+function Encerrar({ r, eu }: { r: Reuniao; eu: Membro }) {
+  const [ata, setAta] = useState(r.ata?.texto ?? ''), { ocupado, executar, Mensagens } = useAcao()
+  return <div className="vc-encerrar">
+    <label>O que ficou decidido?<textarea rows={4} value={ata} onChange={(e) => setAta(e.target.value)} placeholder="Uma linha já basta. Vira a ata da reunião." /></label>
+    {r.ata_de && r.ata_de.id !== eu.id && !r.ata && <p className="vc-sub">{r.ata_de.nome} ia fazer a ata. Ao encerrar aqui, vale o que você escrever.</p>}
+    <Mensagens />
+    <button type="button" className="vc-entrar vc-fim" disabled={ocupado || !ata.trim()} onClick={() => void executar(() => mudarReuniao(r.id, { ata: { texto: ata.trim(), link: r.ata?.link, em: Date.now(), por: eu.nome }, status: 'encerrada' }))}>{ocupado ? 'Encerrando…' : 'Encerrar para todos'}</button>
+    <button type="button" className="vc-so" disabled={ocupado} onClick={() => void sair()}>Só eu sair, a reunião continua</button>
+  </div>
+}
+
 function Conteudo(t: Props & { s: Sala; painel: Painel; pronto: () => void }) {
   const { r, s, painel, membros, pronto } = t, [texto, setTexto] = useState(''), [mais, setMais] = useState<string[]>([]), { ocupado, executar } = useAcao(), fim = useRef<HTMLDivElement>(null)
   useEffect(() => { if (painel === 'chat') { lerRecados(); fim.current?.scrollIntoView({ block: 'end' }) } }, [painel, s.recados.length])
+  if (painel === 'encerrar') return <Encerrar r={r} eu={t.eu} />
   if (painel === 'chat') return <div className="vc-chat"><div className="vc-recados">{!s.recados.length && <p className="vc-nada">O que for escrito aqui aparece para todos na sala e some no fim.</p>}{s.recados.map((m) => <p key={m.k} className={m.meu ? 'meu' : undefined}>{!m.meu && <b>{m.nome}</b>}{m.texto}</p>)}<div ref={fim} /></div>
     <form onSubmit={(e) => { e.preventDefault(); mandarRecado(texto); setTexto('') }}><input value={texto} maxLength={1000} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva para todos" aria-label="Escreva para todos" /><button type="submit" aria-label="Enviar" disabled={!texto.trim()}><Icone n="enviar" t={21} /></button></form></div>
   if (painel === 'pauta') { const l = (r.assuntos ?? []).map((a) => a.t || (a.item && t.tituloDe(a.item)) || '').filter(Boolean); return <div className="vc-pauta">{r.pauta && <p>{r.pauta}</p>}{l.length > 0 && <ol>{l.map((x, j) => <li key={j}>{x}</li>)}</ol>}{!r.pauta && !l.length && <p className="vc-nada">Esta reunião não tem pauta escrita.</p>}</div> }
@@ -194,9 +209,9 @@ function NaTelaGrande(t: Props & { s: Sala }) {
         {podeMostrarTela() && botao(s.mostrando ? 'Parar a tela' : 'Mostrar tela', 'tv', () => void alternarTela())}
         {botao('Chat', 'conversa', () => abre('chat'), undefined, s.novos > 0 && painel !== 'chat' && <em className="vc-novo">{s.novos}</em>)}
         {botao('Pauta', 'documento', () => abre('pauta'))}
-        <button type="button" className="ini-bt vc-sair" onClick={() => void sair()}><Icone n="fechar" t={19} /><span>Sair</span></button>
+        <button type="button" className="ini-bt vc-sair" onClick={() => (souQuemCriou(t) ? abre('encerrar') : void sair())}><Icone n="fechar" t={19} /><span>{souQuemCriou(t) ? 'Encerrar' : 'Sair'}</span></button>
       </div>
-      {painel && <aside className="vc-lado" aria-label={painel}><header><h2>{{ chat: 'Chat', pauta: 'Pauta', convidar: 'Convidar', mais: '' }[painel]}</h2><button type="button" className="ini-x" aria-label="Fechar" onClick={() => setPainel('')}><Icone n="fechar" t={21} /></button></header><Conteudo {...t} painel={painel} pronto={() => setPainel('')} /></aside>}
+      {painel && <aside className="vc-lado" aria-label={painel}><header><h2>{{ chat: 'Chat', pauta: 'Pauta', convidar: 'Convidar', encerrar: 'Encerrar reunião', mais: '' }[painel]}</h2><button type="button" className="ini-x" aria-label="Fechar" onClick={() => setPainel('')}><Icone n="fechar" t={21} /></button></header><Conteudo {...t} painel={painel} pronto={() => setPainel('')} /></aside>}
     </div>
   )
 }
