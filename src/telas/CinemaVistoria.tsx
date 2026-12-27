@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { getDownloadURL, ref } from 'firebase/storage'
+import { enderecoSemChave } from '../lib/anexoSeguro'
 import { storage } from '../lib/firebase'
 import { Icone } from '../icones'
 import { nomeCalmo, semAcento } from '../lib/cartaoLimpo'
@@ -49,7 +50,7 @@ const DESENHOS: Record<Janela, ReactNode> = {
 
 /* o endereço da foto: o que veio na vistoria ou, se ela ficou sem, o lugar onde está guardada na nuvem */
 const achadas = new Map<string, string>()
-const procurar = async (path: string) => { const ja = achadas.get(path); if (ja) return ja; try { const u = await getDownloadURL(ref(storage, path)); achadas.set(path, u); return u } catch { return null } } // só guarda o que achou; o que falhou tenta de novo
+const procurar = async (path: string) => { const ja = achadas.get(path); if (ja) return ja; try { const u = /^(nossotime|orgaos)\//.test(path) ? enderecoSemChave(path) : await getDownloadURL(ref(storage, path)); achadas.set(path, u); return u } catch { return null } } // anexo protegido: o endereço sem chave, aberto pelo servidor // só guarda o que achou; o que falhou tenta de novo
 function useFoto(c?: Cena) {
   const [url, setUrl] = useState<string | null | undefined>(c?.url)
   const tentou = useRef(false)

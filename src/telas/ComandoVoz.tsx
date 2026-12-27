@@ -142,7 +142,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   /** celular em Órbita: o formulário de sempre fica a um toque, na mesma tela */ escrever?: () => void
   ferias?: Record<string, Ferias>; nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
   reuniao: (r: PreReuniao) => void; lembrete: (l: PreLembrete) => void
-  /** celular (dono 26/12): o Timi no lugar do Criar. Servidor(a) pergunta; criar com ele é só dos gabinetes e chefes */
+  /** celular (dono 26/12): o Timi no lugar do Criar. Dono 27/12 21h33: todo perfil cria com ele, o Servidor(a) também */
   timi?: BaseTimi & { /** avisos da pessoa: os não lidos ele conta na conversa */ avisos: Notificacao[]; ir: (h: string) => void; cria: boolean; /** chefes e gabinetes: responde sobre dados públicos, metas e pente-fino (dono 27/12) */ gestao?: GestaoTimi; /** tela grande: mensagens do Chat sem ler */ chat?: number; criar: (e: EnvioComando) => Promise<string> }
 }) {
   const { ocupado, executar, Mensagens, setErro } = useAcao()
@@ -426,7 +426,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     void executar(async () => { try { if (fi.campos.some((c) => /^(?:texto|longo)$/.test(c.tipo) && temOfensa(v[c.k] ?? ''))) throw new Error('Vamos manter o respeito por aqui. Troque a palavra ofensiva para enviar.'); if (fi.senha && !(await pedirSenha(fi.senha))) return; await concluir(fi, v) } finally { enviando.current = false } })
   }
   function receber(j: ComandoMontado) {
-    setR(j); setFormato((['monitoramento', 'obra'].includes(j.formato) ? j.formato : 'simples') as Formato); setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
+    setR(j); setFormato('simples'); /* dono 27/12: monitoramento virou meta; pela voz só sai comando ou tarefa */ setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
     setPrazo(paraCampo(j.prazo || Date.now() + 2 * 864e5)); setNivel(j.nivel); setLocal(j.local)
   }
 
@@ -506,14 +506,15 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     </div>
   )
 
-  const fmts: [Formato, string][] = [['simples', nomeTipo], ['monitoramento', 'Monitoramento'], ...(nucleo ? [['obra', 'Obras'] as [Formato, string]] : [])]
+  // dono 27/12: "Monitoramento" e "Obras" saíram (viraram meta, que o chefe cria na Central)
+  const fmts: [Formato, string][] = [['simples', nomeTipo]]
   return (
     <div className="cv">
       <div className="cv-topo"><button type="button" className="cv-volta" onClick={() => setPasso('falar')} aria-label="Voltar"><Icone n="voltar" /></button><b>Confira e envie</b></div>
       <Mensagens />
       {r?.duvida && <p className="cv-duvida">{r.duvida}</p>}
       {r?.transcricao && <p className="cv-disse"><small>Você disse</small>“{r.transcricao}”</p>}
-      <div className="cv-seg" role="tablist">{fmts.map(([f, t]) => <button key={f} type="button" className={formato === f ? 'on' : ''} onClick={() => setFormato(f)}>{t}</button>)}</div>
+      {fmts.length > 1 && <div className="cv-seg" role="tablist">{fmts.map(([f, t]) => <button key={f} type="button" className={formato === f ? 'on' : ''} onClick={() => setFormato(f)}>{t}</button>)}</div>}
       <div className="cv-form">
         <div className="cv-campo"><span>Para quem</span><EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} /></div>
         {escolhidos.length > 1 && (

@@ -47,6 +47,18 @@ export const perfilGovernanca = (t?: Tipo) => t === 'secretario' || t === 'gabin
 /** A pessoa LOGADA age como o topo? (Prefeito/Governador, Vice, Gabinete deles ou a super secretaria). */
 export const euTopo = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehTopo(eu) || GOVERNANCA
 /**
+ * Dono 27/12: "Só quem coloca meta é os chefes e na página específica" e "Só chefes criam, com exceção das super secretárias".
+ * Criam meta: Secretário, Prefeito/Governador, Vice, a super secretaria (Secretário e Gabinete dela) e o dono. Só na página
+ * Nova meta da Central (#painel/central/nova, src/telas/Plano.tsx) e na página Metas dos Dados públicos. Gabinetes, assessoria e
+ * servidor não criam. As regras do banco (scripts/regras.mjs, criaMeta) e o servidor (functions/plano.js) seguram o mesmo.
+ */
+export const podeCriarMeta = (eu: { dono?: unknown; tipo?: Tipo } | null | undefined) => Boolean(eu) && (Boolean(eu!.dono) || ehChefe(eu!.tipo) || (GOVERNANCA && perfilGovernanca(eu!.tipo)))
+export const SO_CHEFES_META = 'Quem cria meta são os chefes e a super secretaria.'
+let CRIA_META = false
+/** A pessoa LOGADA cria meta? (o App liga ao entrar, como a super secretaria) */
+export const euCriaMeta = () => CRIA_META
+export function definirCriaMeta(sim: boolean) { CRIA_META = sim }
+/**
  * B2-09/B2-10 (dono, 06/12): ninguém marca nem escolhe como responsável o Prefeito/Governador, os Vices e os Gabinetes
  * deles (eles mandam para todos). Dono 25/12 ("fácil a busca para marcar alguém em tudo"): o próprio topo marca a equipe do seu Gabinete em tudo. O Secretário não tem @ para quem está abaixo dele nem para colegas: só o topo o alcança.
  * Dono 27/12 17h14: o Governador e o Prefeito marcam QUALQUER pessoa, de qualquer lugar e função (também o Vice); o Secretário, qualquer pessoa da secretaria dele. Mesma conta em scripts/regras.mjs e functions/muse-criar.js.
@@ -70,6 +82,16 @@ export const ehChefeTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
 export const podeIniciarChat = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
   ehChefeTopo(eu) || (!ehChefeTopo(alvo) && (alvo.tipo !== 'secretario' || euTopo(eu)))
 export const ehChefe = (t?: Tipo) => t === 'secretario' || t === 'prefeito' || t === 'vice_prefeito'
+/** Quem tem a Central de monitoramento (a mesma regra do painel): dono, prefeito, vice, gabinetes e secretários. */
+export const temCentral = (eu: { dono?: unknown; tipo?: string } | null | undefined) => Boolean(eu) && (Boolean(eu!.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu!.tipo ?? ''))
+/**
+ * Dono 27/12: "retire a função criar monitoramento do app para todos os perfis! Essa função virou meta".
+ * Ninguém cria monitoramento nem obra solto (Criar, Por voz, Timi, conector). Projeto e obra só nascem dentro de uma meta,
+ * na Central ("Novo" da Central e o Plano). A trava `Monitoramento virou meta` (scripts/travas.mjs) e as regras do banco seguram isso.
+ */
+export const virouMeta = (eu: { dono?: unknown; tipo?: string } | null | undefined) => (temCentral(eu)
+  ? 'Monitoramento agora é meta. Crie a meta na Central, e os projetos dela nascem lá.'
+  : 'Monitoramento agora faz parte das metas, e quem cria meta são os chefes, na Central.')
 
 export type Membro = {
   id: string; nome: string; tipo: Tipo; setor_id?: string; setor_nome?: string

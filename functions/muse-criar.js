@@ -12,7 +12,9 @@ const admin = require('firebase-admin')
 const NUCLEO = ['secretario', 'gabinete', 'assessoria', 'prefeito', 'vice_prefeito', 'gabinete_prefeito']
 const GABINETE = ['prefeito', 'vice_prefeito', 'gabinete_prefeito']
 const RASCUNHO = 10 * 60e3
-const NOMES = { comando: 'Comando', monitoramento: 'Monitoramento', obra: 'Monitoramento de obra', reuniao: 'Reunião', lembrete: 'Lembrete' }
+// dono 27/12: monitoramento e obra viraram meta e não se criam mais por aqui (nem um pedido montado antes)
+const NOMES = { comando: 'Comando', reuniao: 'Reunião', lembrete: 'Lembrete' }
+const VIROU_META = 'Monitoramento agora é meta. Quem cria meta são os chefes, na Central do Nosso Time.'
 
 const ehTopo = (m) => GABINETE.includes(m.tipo) || Boolean(m.prefeito)
 const ehChefeTopo = (m) => m.tipo === 'prefeito' || m.tipo === 'vice_prefeito' || (Boolean(m.prefeito) && m.tipo === 'secretario')
@@ -57,6 +59,7 @@ module.exports = ({ lerComo, gravarComo, pessoa, erro, txt, horaDe, quando, link
 
   /** Confere o pedido inteiro. Roda ao montar e de novo ao enviar (o cadastro pode ter mudado). */
   async function conferirPedido(uid, a) {
+    if (!Object.hasOwn(NOMES, a.o_que)) throw erro(400, a.o_que === 'monitoramento' || a.o_que === 'obra' ? VIROU_META : 'Diga o que montar: comando, reunião ou lembrete.')
     const eu = await quemCria(uid, a.onde)
     soQuemCria(eu)
     const titulo = txt(a.titulo, 140), agora = Date.now(), quandoMs = a.quando ? horaDe(a.quando) : a.o_que === 'reuniao' ? 0 : agora + 2 * 864e5
@@ -80,7 +83,7 @@ module.exports = ({ lerComo, gravarComo, pessoa, erro, txt, horaDe, quando, link
   }
 
   async function criarComando(a, { eu, titulo, descricao, quandoMs, escolhidos, resp }) {
-    const formato = a.o_que === 'comando' ? 'simples' : a.o_que, nivel = a.urgencia || 'normal', inst = eu.o.inst, feitos = []
+    const formato = 'simples', nivel = a.urgencia || 'normal', inst = eu.o.inst, feitos = []
     // um comando em cada secretaria de quem foi marcado, cada um com o seu responsável
     for (const org of new Set(escolhidos.map((p) => p.org))) {
       const grupo = escolhidos.filter((p) => p.org === org), r = grupo.find((p) => p.id === resp.id) || grupo[0], id = chave(), em = Date.now(), raiz = `instituicoes/${inst}/orgaos/${org}`, fora = org !== eu.o.org
@@ -134,9 +137,9 @@ module.exports = ({ lerComo, gravarComo, pessoa, erro, txt, horaDe, quando, link
       },
     },
     montar: {
-      title: 'Montar para conferir', description: 'Monta um comando, monitoramento, obra, reunião ou lembrete e devolve a prévia com um código. Ainda NÃO envia. Mostre a prévia inteira à pessoa (para quem, título, descrição, prazo e urgência) e pergunte se pode enviar.',
+      title: 'Montar para conferir', description: 'Monta um comando, reunião ou lembrete e devolve a prévia com um código. Ainda NÃO envia. Mostre a prévia inteira à pessoa (para quem, título, descrição, prazo e urgência) e pergunte se pode enviar.',
       propriedades: {
-        o_que: { type: 'string', enum: Object.keys(NOMES), description: 'comando: um pedido com prazo. monitoramento: algo acompanhado por etapas. obra: monitoramento de obra. lembrete: só para a própria pessoa.' },
+        o_que: { type: 'string', enum: Object.keys(NOMES), description: 'comando: um pedido com prazo. lembrete: só para a própria pessoa. Monitoramento e obra não existem mais: viraram meta, que os chefes criam na Central.' },
         titulo: { type: 'string', maxLength: 140, description: 'Curto e claro, começando com verbo; na reunião, o assunto.' }, descricao: { type: 'string', maxLength: 3000, description: 'O pedido completo; na reunião, a pauta.' },
         pessoas: { type: 'array', items: { type: 'string', maxLength: 260 }, maxItems: 30, description: 'Ids de "procurar_pessoas". Vazio no lembrete.' }, responsavel: { type: 'string', maxLength: 260, description: 'Id do responsável, quando há mais de uma pessoa.' },
         quando: { type: 'string', maxLength: 20, description: 'Prazo, hora da reunião ou dia do lembrete, em Maceió: AAAA-MM-DD HH:MM. Sem prazo dito, 2 dias. Na reunião é obrigatório.' },

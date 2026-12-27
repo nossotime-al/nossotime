@@ -34,7 +34,7 @@ export const MAX_PONTOS = 400
 export const NOME_ESTADO: Record<Estado, string> = { bom: 'Bom', reg: 'Regular', pes: 'Péssimo' }
 export const NOME_TIPO: Record<TipoCentral, string> = { dado: 'Dados públicos', item: 'Monitoramento', reuniao: 'Ata da reunião', pente: 'Pente-fino', tela: 'Cartão do painel' }
 /** Quem tem a Central de monitoramento (a mesma regra do painel): dono, prefeito, vice, gabinetes e secretários. */
-export const temCentral = (eu: { dono?: unknown; tipo?: string } | null | undefined) => Boolean(eu) && (Boolean(eu!.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu!.tipo ?? ''))
+export { temCentral } from './modelo'
 
 /* ------------------------------------------------------------------ estados */
 

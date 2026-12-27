@@ -11,7 +11,7 @@
  */
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
-const { oQueSaiDoProjeto, oQueSaiDaMeta, devolverDoProjeto } = require('./apagar-junto-conta')
+const { oQueSaiDoProjeto, oQueSaiDaMeta, oQueSaiDaReuniao, devolverDoProjeto } = require('./apagar-junto-conta')
 
 const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
 const obj = (v) => (v && typeof v === 'object' ? v : {})
@@ -58,5 +58,14 @@ functions.cloudEvent('apagarJuntoVolta', async (ev) => {
   if (!idOk(id) || !Object.keys(levou).length || !(await db().ref(`${b}/itens/${id}`).get()).exists()) return
   const o = await ler(b, ['planos', 'reunioes'])
   const mud = devolverDoProjeto(o, id, b, levou)
+  if (Object.keys(mud).length) await db().ref().update(mud)
+})
+
+/* reunião que saiu de reunioes/{id} (apagada à mão, pela meta ou pelo ADM): os avisos dela saem (dono 27/12 22h07: "Já cria aí uma trava") */
+functions.cloudEvent('apagarJuntoReuniao', async (ev) => {
+  const p = caminhoDe(ev).split('/') // instituicoes/{inst}/orgaos/{org}/reunioes/{id}
+  const rid = p[5], b = p.slice(0, 4).join('/')
+  if (p[0] !== 'instituicoes' || p[4] !== 'reunioes' || !idOk(rid) || !idOk(p[1]) || !idOk(p[3])) return
+  const mud = oQueSaiDaReuniao(await ler(b, ['avisos']), rid, b)
   if (Object.keys(mud).length) await db().ref().update(mud)
 })

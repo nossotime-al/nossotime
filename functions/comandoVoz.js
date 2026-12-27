@@ -1,6 +1,6 @@
 /*
  * Comando por voz (dono 08/12, Modelo C): no celular a pessoa fala (ou escreve), pode mandar fotos, e a IA monta o
- * comando: tipo (comando, monitoramento ou obra), para quem, responsável, título, descrição, prazo, urgência e local.
+ * comando (dono 27/12: monitoramento e obra viraram meta e saíram daqui), para quem, responsável, título, descrição, prazo, urgência e local.
  * A IA só entende o pedido. Quem cria o comando é o app, com as mesmas regras do formulário manual.
  * 14/12 (dono): a IA também reconhece REUNIÃO e LEMBRETE. Reunião não vira comando: o app abre o formulário de
  * Reuniões já preenchido. Se faltar data/hora ou participantes da reunião, a IA devolve uma pergunta (campo
@@ -22,7 +22,8 @@ const MAX_PDF_B64 = 8.2 * 1024 * 1024 // PDF de até 6 MB (em base64 fica 4/3 ma
 const MAX_PDFS = 2
 const MAX_PDFS_B64 = 12.3 * 1024 * 1024 // os PDFs juntos até 9 MB: com áudio e fotos o pedido fica abaixo dos 20 MB que o Gemini aceita
 const NIVEIS = ['normal', 'media', 'urgente']
-const FORMATOS = ['simples', 'monitoramento', 'obra', 'reuniao', 'lembrete']
+// dono 27/12: monitoramento e obra viraram meta (o chefe cria na Central); pela voz e pelo Timi só comando, reunião e lembrete
+const FORMATOS = ['simples', 'reuniao', 'lembrete']
 const NUCLEO = new Set(['secretario', 'gabinete', 'assessoria', 'prefeito', 'vice_prefeito', 'gabinete_prefeito'])
 const PRIOR = ['baixa', 'normal', 'alta', 'urgente']
 /** Formato exato da resposta (o Muse segue este desenho; o Gemini segue o texto do pedido). */
@@ -53,8 +54,11 @@ async function ehDoOrgao(u, inst, org) {
 }
 
 async function comandoVoz({ u, inst, org, corpo, comLimite, museLigado }) {
-  const timi = lerTimi(corpo.timi), cria = await podeCriar(u, inst, org)
-  if (!cria && !(timi && (await ehDoOrgao(u, inst, org)))) throw Object.assign(new Error('Criar por voz é só para os gabinetes e os chefes.'), { codigo: 403 })
+  // dono 27/12 21h33: o Timi tomou o lugar do botão de comando por voz, e o Servidor(a) usa tudo o que o Timi faz, sem exceção (criar também).
+  // Pelo Timi, qualquer pessoa ativa do órgão monta; o app cria com as regras do formulário dela (para quem pode mandar, obra só de chefe,
+  // meta só dos chefes, na página do Plano). O comando por voz antigo, sem o Timi, continua só dos gabinetes e chefes.
+  const timi = lerTimi(corpo.timi), cria = (await podeCriar(u, inst, org)) || Boolean(timi && (await ehDoOrgao(u, inst, org)))
+  if (!cria) throw Object.assign(new Error('Criar por voz é só para os gabinetes e os chefes.'), { codigo: 403 })
   const texto = txt(corpo.texto, 3000)
   const audio = corpo.audio && AUD.test(String(corpo.audio.mime)) && typeof corpo.audio.b64 === 'string' && corpo.audio.b64.length < MAX_B64 ? corpo.audio : null
   const fotos = (Array.isArray(corpo.fotos) ? corpo.fotos : []).filter((f) => f && IMG.test(String(f.mime)) && typeof f.b64 === 'string' && f.b64.length < MAX_B64 / 2).slice(0, 4)
@@ -74,7 +78,6 @@ async function comandoVoz({ u, inst, org, corpo, comLimite, museLigado }) {
   const pessoas = !cria && !timi ? [] : (Array.isArray(corpo.pessoas) ? corpo.pessoas : []).filter((p) => p && idOk(p.id)).slice(0, 800)
     .map((p) => ({ id: p.id, nome: txt(p.nome, 80), cargo: txt(p.cargo, 80), setor: txt(p.setor, 80), secretaria: txt(p.secretaria, 100), usuario: txt(p.usuario, 40) }))
   if (!pessoas.length && !timi) throw Object.assign(new Error('Não há ninguém que você possa marcar agora.'), { codigo: 400 })
-  const podeObra = corpo.pode_obra === true
   const podeLembrete = true // dono 14/12: todo perfil cria lembrete (Servidor e gabinetes também), como no formulário manual
   const antes = txt(corpo.antes, 4000)
   const nomeTipo = corpo.nome_tipo === 'Tarefa' ? 'Tarefa' : 'Comando'
@@ -86,9 +89,10 @@ async function comandoVoz({ u, inst, org, corpo, comLimite, museLigado }) {
       `Você monta um ${nomeTipo} (ordem de serviço) de um app de gestão pública brasileira a partir do que o chefe falou${audio ? ' no áudio' : ''}${texto ? ' e/ou escreveu' : ''}${fotos.length ? ' e das fotos que ele mandou' : ''}${docs.length ? `${audio || texto || fotos.length ? ' e' : ''} do documento em PDF que ele anexou (ofício, requerimento, memorando, notificação ou parecer)` : ''}.`,
       `Agora é ${hoje} (horário de Maceió).`,
       'Responda SÓ com JSON neste formato:',
-      '{"transcricao":"o que a pessoa falou, palavra por palavra (vazio se não houver áudio)","formato":"simples|monitoramento' + (podeObra ? '|obra' : '') + '|reuniao' + (podeLembrete ? '|lembrete' : '') + (timi ? '|resposta|acao' : '') + '","pessoas":["id"],"responsavel":"id","titulo":"","descricao":"","prazo":"AAAA-MM-DDTHH:MM","data_dita":true,"nivel":"normal|media|urgente","prioridade":"baixa|normal|alta|urgente","local":"","link":"","duvida":"","pergunta":""' + (timi ? ',"resposta":"","itens":["id"],"abrir":"","acao":"","valor":""' : '') + '}',
+      '{"transcricao":"o que a pessoa falou, palavra por palavra (vazio se não houver áudio)","formato":"simples|reuniao' + (podeLembrete ? '|lembrete' : '') + (timi ? '|resposta|acao' : '') + '","pessoas":["id"],"responsavel":"id","titulo":"","descricao":"","prazo":"AAAA-MM-DDTHH:MM","data_dita":true,"nivel":"normal|media|urgente","prioridade":"baixa|normal|alta|urgente","local":"","link":"","duvida":"","pergunta":""' + (timi ? ',"resposta":"","itens":["id"],"abrir":"","acao":"","valor":""' : '') + '}',
       'Regras:',
-      `- formato: "reuniao" quando a pessoa quer marcar/agendar/convocar uma REUNIÃO (ou encontro, conversa marcada, videochamada) com alguém; "monitoramento" quando pedir monitoramento/acompanhamento de algo por etapas${podeObra ? '; "obra" quando for monitoramento de obra' : ''}${podeLembrete ? '; "lembrete" quando for um lembrete para a própria pessoa, sem mandar para ninguém ("me lembre de", "anota para mim")' : ''}; senão "simples" (${nomeTipo}).`,
+      `- formato: "reuniao" quando a pessoa quer marcar/agendar/convocar uma REUNIÃO (ou encontro, conversa marcada, videochamada) com alguém${podeLembrete ? '; "lembrete" quando for um lembrete para a própria pessoa, sem mandar para ninguém ("me lembre de", "anota para mim")' : ''}; senão "simples" (${nomeTipo}).`,
+      `- Monitoramento e obra NÃO se criam mais: viraram meta, e quem cria meta são os chefes, na Central. Se a pessoa pedir um monitoramento ou uma obra nova, ${timi ? 'use "resposta" e diga isso em uma frase' : 'use "simples" e escreva isso em "duvida"'}.`,
       '- Se for "reuniao": pessoas = os participantes; titulo = o assunto da reunião; descricao = a pauta (os tópicos que a pessoa citou, um por linha, começando com "- "); prazo = dia e hora da reunião; data_dita = true só se a pessoa disse (em qualquer parte da conversa) o dia da reunião (hora sem dia não basta; dia sem hora: use 09:00); local = sala/lugar se disse; link = endereço da reunião online se disse. Se a pessoa NÃO disse o dia, ou NÃO deu para saber quem participa, escreva em "pergunta" UMA pergunta curta e educada pedindo só o que falta (ex.: "Para qual dia e horário é a reunião?" ou "Quem vai participar da reunião?"). Senão "pergunta" vazio.',
       podeLembrete ? '- Se for "lembrete": pessoas vazio; titulo = o que lembrar; prazo = o dia do lembrete (sem dia dito, hoje); prioridade conforme a urgência dita (senão "normal").' : '',
       '- Para os outros formatos, "pergunta" fica vazio.',
@@ -130,7 +134,7 @@ async function comandoVoz({ u, inst, org, corpo, comLimite, museLigado }) {
   const responsavel = escolhidos.includes(j.responsavel) ? j.responsavel : escolhidos[0] || ''
   let prazo = Date.parse(String(j.prazo || '') + ':00-03:00')
   if (!Number.isFinite(prazo) || prazo < Date.now()) prazo = 0
-  const formato = FORMATOS.includes(j.formato) && (j.formato !== 'obra' || podeObra) && (j.formato !== 'lembrete' || podeLembrete) ? j.formato : 'simples'
+  const formato = FORMATOS.includes(j.formato) && (j.formato !== 'lembrete' || podeLembrete) ? j.formato : 'simples'
   // reunião sem dia ou sem participantes: pergunta antes de montar (a IA escreve a pergunta; se não escreveu, o app usa uma padrão)
   let pergunta = ''
   if (formato === 'reuniao') {

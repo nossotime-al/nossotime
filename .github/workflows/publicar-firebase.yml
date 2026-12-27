@@ -11,7 +11,7 @@ on:
       o_que:
         description: 'O que publicar'
         type: choice
-        options: [regras, funcoes, ia, video, dominio, sentinela, apagar, junto, senha, espelho, demo, pentefino, muse, revisao-muse, whatsapp, codigo-whatsapp, coleta-sp, pente-fino-job, tudo]
+        options: [regras, funcoes, ia, video, dominio, sentinela, apagar, junto, senha, espelho, demo, pentefino, muse, revisao-muse, whatsapp, codigo-whatsapp, coleta-sp, pente-fino-job, anexo, anexo-contar, anexo-fechar, sem-ligacao, tudo]
         default: regras
       whatsapp_ligado:
         description: 'WhatsApp: mandar para as pessoas (desmarcado = publica desligado)'
@@ -42,10 +42,7 @@ jobs:
       - name: Trava do termo de uso (dono 27/12)
         run: node scripts/trava-termo.mjs
       - run: node scripts/regras.mjs && git diff --exit-code firebase/database.rules.json
-      # trava (dono 13/12): as regras da chamada de voz e vídeo são testadas no emulador antes de publicar;
-      # se alguém puder ler a chamada do chat, ligar em nome de outro ou atender o que não é seu, a publicação para
       - run: npm install --no-save --no-audit --no-fund firebase@13
-      - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-chamadas.mjs"
       # trava (dono 14/12): foto do perfil, cada pessoa grava só a própria
       - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-fotos.mjs"
       # trava (dono 27/12): o aceite do termo de uso é de cada um, uma vez por versão, e ninguém aceita pelo outro
@@ -74,7 +71,7 @@ jobs:
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
   funcoes:
-    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras' && inputs.o_que != 'revisao-muse' && inputs.o_que != 'whatsapp' && inputs.o_que != 'coleta-sp' && inputs.o_que != 'pente-fino-job' && inputs.o_que != 'codigo-whatsapp'
+    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras' && inputs.o_que != 'revisao-muse' && inputs.o_que != 'whatsapp' && inputs.o_que != 'coleta-sp' && inputs.o_que != 'pente-fino-job' && inputs.o_que != 'codigo-whatsapp' && inputs.o_que != 'anexo-contar' && inputs.o_que != 'anexo-fechar'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -97,16 +94,14 @@ jobs:
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
-      - run: bash functions/publicar-acoes.sh "${{ (inputs.o_que == 'ia' || inputs.o_que == 'dominio' || inputs.o_que == 'sentinela' || inputs.o_que == 'apagar' || inputs.o_que == 'junto' || inputs.o_que == 'senha' || inputs.o_que == 'espelho' || inputs.o_que == 'pentefino' || inputs.o_que == 'muse' || inputs.o_que == 'video' || inputs.o_que == 'demo') && inputs.o_que || '' }}"
+      - run: bash functions/publicar-acoes.sh "${{ (inputs.o_que == 'ia' || inputs.o_que == 'dominio' || inputs.o_que == 'sentinela' || inputs.o_que == 'apagar' || inputs.o_que == 'junto' || inputs.o_que == 'senha' || inputs.o_que == 'espelho' || inputs.o_que == 'pentefino' || inputs.o_que == 'muse' || inputs.o_que == 'video' || inputs.o_que == 'anexo' || inputs.o_que == 'sem-ligacao' || inputs.o_que == 'demo') && inputs.o_que || '' }}"
         env:
           GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
           ANTHROPIC_CHAVE: ${{ secrets.ANTHROPIC_CHAVE }}
           MUSE_CHAVE: ${{ secrets.MUSE_CHAVE }}
           GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
-          CF_TURN_KEY_ID: ${{ secrets.CF_TURN_KEY_ID }}
           # 27/12: sala de vídeo (8x8). VIDEO_LIMITE é o teto de aparelhos por mês do plano
           VIDEO_LIMITE: ${{ vars.VIDEO_LIMITE }}
-          CF_TURN_TOKEN: ${{ secrets.CF_TURN_TOKEN }}
           # 16/12: o botão Atualizar foi para São Paulo (função nova): leva a chave do Portal e o WhatsApp dos alertas
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
           WHATSAPP_LIGADO: ${{ secrets.WHATSAPP_LIGADO }}
@@ -264,3 +259,26 @@ jobs:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+  # Dono 27/12 ("Publicar e corrigir"): tira a chave dos links antigos dos anexos, depois que os apps e a função anexoSeguro
+  # estão no ar. "anexo-contar" só conta; "anexo-fechar" fecha. Não apaga arquivo, não lê o banco, o registro só tem números.
+  anexo-links:
+    if: github.event_name == 'workflow_dispatch' && (inputs.o_que == 'anexo-contar' || inputs.o_que == 'anexo-fechar')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node functions/testar-anexo.js
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: functions
+      # robô de verdade, no cliente de teste: outro cliente tem que ser barrado; se falhar, os links antigos não fecham
+      - run: node robo-anexo-rodar.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+      - run: node anexo-fechar-links.js
+        working-directory: functions
+        env:
+          MODO: ${{ inputs.o_que == 'anexo-fechar' && 'fechar' || 'contar' }}
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
