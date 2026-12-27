@@ -1360,6 +1360,7 @@
   "·": "isento:cartão de lista que abre o próprio item",
   "×": "isento:✕ que tira da escolha",
   "classe:pb-li": "isento:pessoa da lista de busca",
+  "classe:pb-li pb-acima": "isento:pessoa acima na lista de busca (só mostra o aviso)",
   "Todo o setor": "isento:opção da lista de busca",
   "+": "isento:pessoa da lista para escolher"
  },
