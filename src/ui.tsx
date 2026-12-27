@@ -1,4 +1,4 @@
-import { useOrbita, Sinal } from './telas/fone/Orbita'
+import { useOrbita, tempoDoItem } from './telas/fone/Orbita'
 import { LinhaDoItem } from './telas/fone/Telas'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SeloCobrado } from './telas/SeloCobrado'
@@ -38,7 +38,7 @@ export function Barra({ pct }: { pct: number }) {
 
 /** Cartão de Comando / Chamado / Monitoramento / Obra na lista. Urgente pisca. */
 /** novidade (B2-03): motivo da notificação não lida deste cartão; o cartão ganha borda laranja e a faixa. */
-export function CartaoItem({ i, abrir, novidade, tags, vigiar }: { i: Item; abrir: () => void; novidade?: string; tags?: ReactNode; /** o botão Vigiar, na mesma linha das marcas */ vigiar?: ReactNode }) {
+export function CartaoItem({ i, abrir, novidade, tags, vigiar, grande }: { i: Item; abrir: () => void; novidade?: string; tags?: ReactNode; /** o botão Vigiar, na mesma linha das marcas */ vigiar?: ReactNode; /** Demandas na tela grande: o tempo enorme no lugar das etiquetas (dono 27/12) */ grande?: boolean }) {
   const atr = atrasado(i)
   const pct = percentual(i)
   const urg = i.nivel === 'urgente' && i.status !== 'resolvido' && i.status !== 'rejeitado' && i.status !== 'cancelado'
@@ -47,6 +47,19 @@ export function CartaoItem({ i, abrir, novidade, tags, vigiar }: { i: Item; abri
   // no celular (Órbita), o tempo do comando vai no anel; as marcas, a novidade e o andamento continuam
   if (useOrbita()) return <LinhaDoItem i={i} abrir={abrir} novidade={novidade} marcas={<>{i.nivel === 'media' && <em>Média</em>}<em>{rotuloItem(i)}</em>{tags}<SeloA lista={assuntos} /></>}
     pe={<>{i.formato !== 'simples' && contaEtapas(i.etapas).total > 0 && <Barra pct={pct} />}{noRadar(i) && <span className="radar-faixa"><Icone n="olho" t={14} />No radar do(a) {Object.values(i.radar ?? {}).join(', ')}</span>}{novidade && <span className="nt-faixa"><i className="nt-pt" />{novidade}</span>}</>} />
+  const tempo = grande ? tempoDoItem(i) : null
+  if (tempo) return (
+    <button className={'item it-tempo' + (urg ? ' urg' : '') + (atr ? ' atr' : '') + (i.formato === 'obra' ? ' obra' : '') + (novidade ? ' com-novidade' : '')} data-cor={tempo.cor} onClick={abrir}>
+      <span className="l1"><b className="it-num" data-tam={tempo.grande.length > 7 || tempo.grande === 'Amanhã' ? 'm' : undefined}>{tempo.grande}</b>{vigiar}</span>
+      {tempo.sub && <small className="it-sub">{tempo.sub}</small>}
+      <strong>{i.titulo}</strong>
+      <small className="resp-cartao">{nomesResponsaveis(i) || i.criador_assinatura}</small>
+      <span className="it-marcas">{urg && <em className="ur">Urgente</em>}{i.nivel === 'media' && <em>Média</em>}{i.formato !== 'simples' && <em>{rotuloItem(i)} · {andamento(i)}</em>}{tags}<SeloCobrado i={i} /><SeloA lista={assuntos} /></span>
+      {i.formato !== 'simples' && contaEtapas(i.etapas).total > 0 && <Barra pct={pct} />}
+      {noRadar(i) && <span className="radar-faixa"><Icone n="olho" t={14} />No radar do(a) {Object.values(i.radar ?? {}).join(', ')}</span>}
+      {novidade && <span className="nt-faixa"><i className="nt-pt" />{novidade}</span>}
+    </button>
+  )
   return (
     <button className={'item' + (urg ? ' urg' : '') + (atr ? ' atr' : '') + (i.formato === 'obra' ? ' obra' : '') + (novidade ? ' com-novidade' : '')} onClick={abrir}>
       <span className="l1">
@@ -86,7 +99,7 @@ export function Anexos({ lista }: { lista?: Anexo[] }) {
 export function EscolherArquivos({ arquivos, mudar, rotulo = 'Anexar foto ou PDF', camera }: { arquivos: File[]; mudar: (f: File[]) => void; rotulo?: string; camera?: boolean }) {
   return (
     <div className="arquivos">
-      <label className="btn"><Sinal icone="clipe" sempre="📎" /> {rotulo}
+      <label className="btn"><Icone n="clipe" t={17} /> {rotulo}
         <input type="file" hidden multiple accept={camera ? 'image/*' : 'image/*,application/pdf'} capture={camera ? 'environment' : undefined}
           onChange={(e) => { mudar([...arquivos, ...Array.from(e.target.files ?? [])]); e.target.value = '' }} />
       </label>
