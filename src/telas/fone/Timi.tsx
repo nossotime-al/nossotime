@@ -68,9 +68,9 @@ function Apagar({ id, apagar, ocupado }: { id: string; apagar: (id: string) => v
 }
 
 /** Dado público, meta e pente-fino: o número que importa grande, poucas linhas e a fonte miúda. */
-const Quadro = ({ q }: { q: QuadroTimi }) => <div className="tm-quadro">
+const Quadro = ({ q, linhas = q.linhas ?? [] }: { q: QuadroTimi; /** o banco não guarda lista vazia: do histórico, o campo pode vir sem nada */ linhas?: QuadroTimi['linhas'] }) => <div className="tm-quadro">
   {q.grande && <strong>{q.grande}</strong>}<b>{q.titulo}</b>{q.apoio && <p>{q.apoio}</p>}
-  {q.linhas.length > 0 && <ul>{q.linhas.map((l, k) => <li key={k}><span>{l.nome}</span><b className={'c-' + l.tom}>{l.valor}</b>{l.detalhe && <small>{l.detalhe}</small>}</li>)}</ul>}
+  {linhas.length > 0 && <ul>{linhas.map((l, k) => <li key={k}><span>{l.nome}</span><b className={'c-' + l.tom}>{l.valor}</b>{l.detalhe && <small>{l.detalhe}</small>}</li>)}</ul>}
   {q.rodape && <small>{q.rodape}</small>}
 </div>
 export function ConversaTimi({ escrito, explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, apagar, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas, gestao, chat }: { /** tela grande: a porta do Chat, com quantas mensagens estão sem ler; no celular ela fica na barra */ chat?: number; /** chefes e gabinetes */ gestao?: boolean;

@@ -125,6 +125,8 @@ export const chegouPergunta = () => levar(PERGUNTA)
 export const chegouTreino = () => levar(TREINO) === '1'
 
 export type Fala = { /** quem dá é a tela, ao pôr na conversa (src/lib/conversaTimi.ts) */ id?: string; em?: number; /** foi treino: não fica no histórico */ treino?: boolean; /** veio do pente-fino: nunca vai para o histórico, não se copia e some da tela em 12 minutos */ reservado?: boolean; /** número grande e linhas no lugar do texto corrido */ quadro?: QuadroTimi; de: 'eu' | 'timi'; texto: string; itens?: string[]; abrir?: string; montou?: boolean; /** virou feito: a linha verde no lugar do formulário */ feito?: boolean; /** o aviso que chegou: ele conta e a pessoa responde ali */ aviso?: { /** a cara do Timi ao contar */ humor?: Humor; id: string; item?: string; reuniao?: string } }
+/** O banco não guarda lista vazia: a resposta de um número só (sem linhas) voltava do histórico sem o campo, e a tela do Timi não abria (dono 27/12 12h57). */
+export const falaInteira = (f: Fala): Fala => (f.quadro ? { ...f, quadro: { ...f.quadro, linhas: f.quadro.linhas ?? [] } } : f)
 const FECHOU = 'O pente-fino fechou. Pergunte de novo para abrir com a senha.'
 /** Passados os 12 minutos do pente-fino, a resposta some da tela e da memória. */
 export const fecharReservadas = (l: Fala[], agora = Date.now()): Fala[] => (l.some((f) => f.reservado && f.texto !== FECHOU && agora - (f.em ?? 0) >= PRAZO_PENTE) ? l.map((f) => (f.reservado && f.texto !== FECHOU && agora - (f.em ?? 0) >= PRAZO_PENTE ? { ...f, texto: FECHOU, itens: [], quadro: undefined } : f)) : l)
