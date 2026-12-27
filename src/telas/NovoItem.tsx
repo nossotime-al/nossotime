@@ -1,3 +1,4 @@
+import { PreviaDoComando } from './CenaDoItem'
 import { useOrbita } from './fone/Orbita'
 import { FitaDoFormulario, irAoCampo, OpcoesDoFormulario, type OpcaoDaEscolha } from './fone/Escolha'
 import { AJUDA } from '../lib/ajuda'
@@ -29,7 +30,7 @@ const NOVA_META = 'nova'
 const horaGrande = (ms: number) => { const d = Math.ceil((ms - Date.now()) / 864e5), h = new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' }); return d > 0 ? `às ${h}, ${d === 1 ? 'em 1 dia' : `em ${d} dias`}` : `às ${h}, já passou` }
 const lerValor = (t: string) => { const v = Number(t.replace(/\s|R\$/g, '').replace(/\./g, '').replace(',', '.')); return t.trim() && Number.isFinite(v) ? v : undefined }
 
-export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = [], reunioes = [], avisos = [], doLado, gestao }: { /** chefes e gabinetes: o Timi responde sobre dados públicos, metas e pente-fino */ gestao?: GestaoTimi; /** a conversa com o Timi do lado da tela grande */ doLado?: () => void; /** avisos da pessoa: o Timi conta os novos */ avisos?: Notificacao[]; reunioes?: Reuniao[]; /** os cartões que a pessoa vê: o Timi consulta estes */ itens?: Item[]; eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
+export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = [], reunioes = [], avisos = [], doLado, gestao, chat }: { /** tela grande: a porta do Chat na conversa do lado, com quantas estão sem ler */ chat?: number; /** chefes e gabinetes: o Timi responde sobre dados públicos, metas e pente-fino */ gestao?: GestaoTimi; /** a conversa com o Timi do lado da tela grande */ doLado?: () => void; /** avisos da pessoa: o Timi conta os novos */ avisos?: Notificacao[]; reunioes?: Reuniao[]; /** os cartões que a pessoa vê: o Timi consulta estes */ itens?: Item[]; eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
   const nucleo = ehNucleo(eu.tipo)
   const tipo: 'comando' | 'chamado' = nucleo ? 'comando' : 'chamado'
   const nomeTipo = nucleo ? 'Comando' : 'Tarefa'
@@ -108,7 +109,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
   // celular (dono 26/12 23h47, "simplificar ao máximo"): o que, para quem e até quando. O resto fica em "Mais opções"; o que já foi preenchido nunca se esconde
   // dono 27/12 1h59: "Mais opções" é uma lista que abre de baixo (9h20), e cada linha traz só o campo dela para a tela
   const [mais, setMais] = useState(false), [abertos, setAbertos] = useState<string[]>([])
-  const guarda = (vazio: boolean, parte = '') => (orbita && vazio && !abertos.includes(parte) ? ' nv-guardado' : '')
+  const guarda = (vazio: boolean, parte = '') => (vazio && !abertos.includes(parte) ? ' nv-guardado' : '')
   const fita = (cheio: boolean) => (orbita ? { 'data-fita': cheio ? 'cheio' : 'vazio' } : {})
   const trazer = (parte: string) => { setAbertos((l) => [...l.filter((x) => x !== parte), parte]); irAoCampo(parte) }
   const nomeDe = (id: string) => possiveis.find((p) => p.id === id)?.nome ?? ''
@@ -152,7 +153,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
 
   // celular em Órbita: o microfone já é a primeira tela; "Escrever" abre o formulário de sempre
   if (modo === 'escolha' && !orbita) return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
-  if (doLado || (modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita || doLado ? { avisos, eu, itens, reunioes, membros, online, secretarias, ir, cria: comIa, gestao, criar: (e) => criarEnviar(e, true) } : undefined} escrever={doLado ? () => { doLado(); ir('#novo') } : orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
+  if (doLado || (modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita || doLado ? { avisos, eu, itens, reunioes, membros, online, secretarias, ir, cria: comIa, gestao, chat, criar: (e) => criarEnviar(e, true) } : undefined} escrever={doLado ? () => { doLado(); ir('#novo') } : orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
     reuniao={(r) => { sessionStorage.setItem('pre_reuniao', JSON.stringify(r)); ir('#reunioes') }}
     lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual'); setSemTimi(true) }} />
 
@@ -186,7 +187,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     <>
       <Titulo sobre={assinatura(eu)} titulo={projeto ? 'Novo projeto ou obra' : `${nucleo ? "Novo" : "Nova"} ${nomeTipo}`} />
       <Mensagens />
-      <form className="form nv" onSubmit={(e) => {
+      <form className="form nv" data-cena={orbita ? undefined : ''} onSubmit={(e) => {
         e.preventDefault()
         void executar(async () => {
           if (!titulo.trim()) throw new Error('Escreva o título.')
@@ -204,6 +205,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
         })
       }}>
         {orbita && <FitaDoFormulario />}
+        {!orbita && <PreviaDoComando titulo={titulo} prazo={doCampo(prazo)} quem={outraSec ? [secretarias.find((x) => x.org === sec)?.nome ?? ''] : escolhidos.map((m) => m.nome)} urgente={nivel === 'urgente'} marcas={<span className="tag">{formatoDito}</span>} />}
         {mais && <OpcoesDoFormulario opcoes={opcoes} escolher={trazer} fechar={() => setMais(false)} />}
         {/* na tela grande dos estilos novos, o que é de um lado e para quem do outro; no resto, estas duas caixas não mudam nada */}
         <div className="nv-a">
@@ -215,17 +217,17 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
             {outraSec && <small className="dica">Vai para a entrada da outra secretaria. Lá eles aceitam (e resolvem) ou recusam com justificativa. Você acompanha no Painel.</small>}
           </label>
         )}
-        {!outraSec && (!orbita || abertos.includes('modelos') || Boolean(modeloAtivo)) && <ModelosFaixa modelos={modelos} aplicar={aplicarModelo} apagar={(id) => { void apagarModelo(eu.id, id); if (id === modeloAtivo) setModeloAtivo('') }} nomeDe={nomeDe} ativo={modeloAtivo} />}
+        {!outraSec && (abertos.includes('modelos') || Boolean(modeloAtivo)) && <ModelosFaixa modelos={modelos} aplicar={aplicarModelo} apagar={(id) => { void apagarModelo(eu.id, id); if (id === modeloAtivo) setModeloAtivo('') }} nomeDe={nomeDe} ativo={modeloAtivo} />}
         {!outraSec && !projeto && tipos}
         <p className={'dica aj-linha nv-urg' + guarda(nivel === 'normal', 'urgencia')} data-parte="urgencia">Urgência<Ajuda chave="urgencia" /></p>
         <div className={'opcoes niveis nv-urg' + guarda(nivel === 'normal', 'urgencia')} {...fita(true)}>
           {NIVEIS.map((n) => <button type="button" key={n.n} className={'opcao nivel-' + n.n + (nivel === n.n ? ' on' : '')} onClick={() => setNivel(n.n)}>{n.nome}</button>)}
         </div>
-        <label className="campo nv-tit" {...fita(Boolean(titulo.trim()))}>{orbita ? <>O que precisa ser feito<textarea rows={Math.min(4, Math.max(1, Math.ceil(titulo.length / 21)))} value={titulo} onChange={(e) => setTitulo(e.target.value.replace(/\n/g, ' '))} maxLength={140} required placeholder="Escreva aqui" /></> : <>Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required /></>}</label>
+        <label className="campo nv-tit" {...fita(Boolean(titulo.trim()))}>O que precisa ser feito<textarea rows={Math.min(4, Math.max(1, Math.ceil(titulo.length / (orbita ? 21 : 34))))} value={titulo} onChange={(e) => setTitulo(e.target.value.replace(/\n/g, ' '))} maxLength={140} required placeholder="Escreva aqui" /></label>
         <div className={'campo nv-desc' + guarda(!descricao.trim(), 'descricao')} data-parte="descricao" {...fita(Boolean(descricao.trim()))}><span className="aj-linha">Descrição<Ajuda chave="arroba" /></span><TextoComArroba valor={descricao} mudar={setDescricao} rows={(pre.descricao?.length ?? 0) > 600 ? 12 : 4} pessoas={outraSec ? [] : possiveis} online={online} placeholder="Use @ para marcar alguém" /></div>
         </div>
         <div className="nv-b">
-        <label className="campo nv-prazo" {...fita(Boolean(doCampo(prazo)))}>Prazo{orbita && doCampo(prazo) > 0 && <b className="nv-dia">{diaGrande(doCampo(prazo))}<small>{horaGrande(doCampo(prazo))}</small></b>}<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
+        <label className="campo nv-prazo" {...fita(Boolean(doCampo(prazo)))}>Prazo{doCampo(prazo) > 0 && <b className="nv-dia">{diaGrande(doCampo(prazo))}<small>{horaGrande(doCampo(prazo))}</small></b>}<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
         {/* dono 21/12 (item 9): obra deixou de ser um botão à parte; é um tipo de monitoramento */}
         {formato !== 'simples' && !outraSec && nucleo && (
           <div className="ob-tipo" {...fita(formato === 'obra')}>
@@ -263,10 +265,10 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
             <ol><li>{noPlano && nucleo ? 'Os responsáveis e você montam as etapas: põem, mudam e tiram.' : 'Ao enviar, as etapas são criadas sozinhas pelo assunto. Dá para ajustar.'}</li><li>Quem recebe conclui cada etapa com uma foto ou uma frase.</li><li>Você vê quantas etapas já foram feitas e é avisado se for atrasar.</li></ol>
           </div>
         )}
-        {!outraSec && (!orbita || abertos.includes('arquivos') || arquivos.length > 0) && (orbita ? <div className="nv-arq" data-parte="arquivos" {...fita(arquivos.length > 0)}><EscolherArquivos arquivos={arquivos} mudar={setArquivos} /></div> : <EscolherArquivos arquivos={arquivos} mudar={setArquivos} />)}
-        {orbita && <button type="button" className="fo-mais nv-mais" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button>}
+        {!outraSec && (abertos.includes('arquivos') || arquivos.length > 0) && <div className="nv-arq" data-parte="arquivos" {...fita(arquivos.length > 0)}><EscolherArquivos arquivos={arquivos} mudar={setArquivos} /></div>}
+        <button type="button" className="fo-mais nv-mais" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button>
         <div className="md-enviar">
-          {!outraSec && (!orbita || abertos.includes('modelo')) && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
+          {!outraSec && abertos.includes('modelo') && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
           <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? (projeto ? 'obra' : 'Monitoramento de Obras') : formato === 'monitoramento' ? (projeto ? 'projeto' : 'Monitoramento') : nomeTipo}`}</button>
         </div>
         </div>

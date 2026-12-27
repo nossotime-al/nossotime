@@ -5,14 +5,14 @@
 html[data-ap] .tc { background:var(--desenho) top / 100vw 100vh no-repeat, var(--chao) }
 .tc .ini-bt, .tc .nt-sino { min-height:44px; padding:0 16px; margin:0; border:0; border-radius:13px; font-size:15.5px; font-weight:650; color:var(--texto); background:var(--en-vidro); box-shadow:inset 0 0 0 1.5px var(--en-borda); text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:.5em }
 .tc :is(.so-icone, .nt-sino) { width:44px; padding:0; position:relative } .tc .tc-criar.tc-criar { background:var(--primario); color:var(--primario-t); box-shadow:none }
-.tc-telas { display:flex; flex-wrap:wrap; gap:0 clamp(12px, 1.5vw, 26px); min-width:0 } .tc-telas a { min-height:44px; display:inline-flex; align-items:center; gap:.45em; font-size:16.5px; font-weight:600; color:color-mix(in srgb, var(--texto) 84%, var(--fundo)); text-decoration:none; white-space:nowrap } .tc-telas a:hover { color:var(--texto) }
-.tc-telas a.on { color:var(--texto); font-weight:700; box-shadow:inset 0 -4px 0 var(--acento) } .tc-telas i { font-style:normal; font-size:13px; font-weight:700; min-width:21px; padding:1px 6px; border-radius:99px; text-align:center; background:var(--acento); color:var(--primario-t) }
+
+
 /* a página principal já tem a linha dela no alto */
 .app.sem-barras:has(.conteudo .ini) > .tc { display:none } .app.sem-barras:has(.conteudo .ini) > .conteudo { padding:0 !important }
 .tc-botoes { display:flex; gap:8px; margin-left:auto }
 .tc :is(a, button):focus-visible { outline:2.5px solid var(--texto); outline-offset:3px }
 @media (max-width:1180px) { .tc :is(.tc-voltar, .ini-bt-layout) > span { display:none } .tc :is(.tc-voltar, .ini-bt-layout).ini-bt { width:44px; padding:0 } }
-@media (max-width:860px) { .tc { flex-wrap:wrap } .tc-telas { order:3; flex:1 1 100% } }
+@media (max-width:860px) { .tc { flex-wrap:wrap } }
 
 .it-a, .it-b, .nv-a, .nv-b { display:contents }
 @media (min-width:900px) {

@@ -29,7 +29,7 @@ export const COMO_FAZER: Passo[] = [
   { como: 'passar para outra pessoa ou pedir ajuda', se: /repass\w*|passar? .*(?:outr|pessoa|alguem)|passo .*(?:outr|pessoa|alguem)|(?:apoio|ajuda) (?:de|a|para)/, passos: 'Abra, toque em Passar ou pedir apoio e escolha a pessoa. Ou diga ao Timi "passa a tarefa tal para a Rita".' },
   { como: 'comentar ou mandar foto e arquivo', se: /coment\w*|anex\w*|(?:mand|envi|coloc|junt)\w* .*(?:foto|arquivo|pdf|documento)/, passos: 'Abra o comando e toque em Responder; o clipe junta foto ou arquivo. Com @ e o nome você chama alguém.' },
   { como: 'ver o que já aconteceu num comando', se: /historico|ja aconteceu/, passos: 'Abra, toque em Mais opções e em Histórico: cada passo, com nome e hora.' },
-  { como: 'mandar mensagem', se: /mensagem|convers\w*|\bchat\b/, passos: 'Diga ao Timi "manda mensagem para a Ana avisando que...". Ou abra o Chat, na barra de baixo.' },
+  { como: 'mandar mensagem', se: /mensagem|convers\w*|\bchat\b/, passos: 'Diga ao Timi "manda mensagem para a Ana avisando que...". Ou diga "abre o chat".' },
   { como: 'gerar um relatório', se: /relatorio|\bpdf\b/, passos: 'Em Demandas: Mais, Gerar relatório. De um comando só: abra, Mais opções, Gerar relatório. Sai em PDF.' },
   { como: 'ver os dados públicos', se: /dados? publicos?|dados d[aoe]|ibge/, so: 'chefe', passos: 'No menu do alto, toque em Dados públicos. A análise do time fica em cada quadro. A versão completa fica no computador.' },
   { como: 'ver as secretarias', se: /secretarias/, so: 'chefe', passos: 'Quem é Prefeito(a) ou Governador(a) vê todas no menu do alto. Entre em uma para ver o painel dela.' },

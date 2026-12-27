@@ -33,6 +33,8 @@ jobs:
           exit $c
       # mesmas travas da publicação normal: se um erro antigo voltou, não republica
       - if: steps.confere.outputs.republicar == '1'
+        run: npm ci --no-audit --no-fund # as travas abrem arquivos do app que usam o React
+      - if: steps.confere.outputs.republicar == '1'
         run: node scripts/travas.mjs && node functions/testar-dados-publicos.js
       - if: steps.confere.outputs.republicar == '1'
         uses: google-github-actions/auth@v2

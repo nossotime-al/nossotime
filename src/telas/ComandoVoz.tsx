@@ -140,7 +140,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   ferias?: Record<string, Ferias>; nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
   reuniao: (r: PreReuniao) => void; lembrete: (l: PreLembrete) => void
   /** celular (dono 26/12): o Timi no lugar do Criar. Servidor(a) pergunta; criar com ele é só dos gabinetes e chefes */
-  timi?: BaseTimi & { /** avisos da pessoa: os não lidos ele conta na conversa */ avisos: Notificacao[]; ir: (h: string) => void; cria: boolean; /** chefes e gabinetes: responde sobre dados públicos, metas e pente-fino (dono 27/12) */ gestao?: GestaoTimi; criar: (e: EnvioComando) => Promise<string> }
+  timi?: BaseTimi & { /** avisos da pessoa: os não lidos ele conta na conversa */ avisos: Notificacao[]; ir: (h: string) => void; cria: boolean; /** chefes e gabinetes: responde sobre dados públicos, metas e pente-fino (dono 27/12) */ gestao?: GestaoTimi; /** tela grande: mensagens do Chat sem ler */ chat?: number; criar: (e: EnvioComando) => Promise<string> }
 }) {
   const { ocupado, executar, Mensagens, setErro } = useAcao()
   const [passo, setPasso] = useState<'falar' | 'revisar'>('falar')
@@ -443,7 +443,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
   )
 
   if (passo === 'falar' && timi) {
-    return <ConversaTimi gestao={Boolean(timi.gestao)} escrito={escrito} explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
+    return <ConversaTimi chat={timi.chat} gestao={Boolean(timi.gestao)} escrito={escrito} explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
       ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDe(f.aviso) : [])} responder={responderAviso} confirmar={confirmar} desistir={() => { setFicha(null); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
       extras={<>
         <label><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>

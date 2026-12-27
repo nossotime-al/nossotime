@@ -12,7 +12,7 @@ import { decisoesEsperando, ordemDasReunioes, atasParaFazer, daCentral, situacao
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
 import { ehNucleo, podeMarcar, type DecisaoDaAta, type Membro, type Reuniao } from '../lib/modelo'
 import { useAcao } from '../ui'
-import { Circulo, useOrbita } from './fone/Orbita'
+import { Circulo } from './fone/Orbita'
 import './ata.css'
 
 const FUSO = 'America/Maceio'
@@ -69,7 +69,7 @@ export function FazerAta({ r, eu, membros }: { r: Reuniao; eu: Membro; membros: 
   const [passo, setPasso] = useState<Rascunho['passo']>(antes?.passo ?? 'falar'), [escreve, setEscreve] = useState(false), [texto, setTexto] = useState('')
   const [resumo, setResumo] = useState(antes?.resumo ?? r.ata?.texto ?? ''), [decisoes, setDecisoes] = useState<DecisaoDaAta[]>(antes?.decisoes ?? []), [disse, setDisse] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([]), { ocupado, executar, Mensagens, setErro } = useAcao()
-  const [enviada, setEnviada] = useState(false), orbita = useOrbita()
+  const [enviada, setEnviada] = useState(false)
   // reunião gravada em gravador ou no celular: `nome` é o arquivo que já subiu (tentar de novo não envia outra vez)
   const [grav, setGrav] = useState<{ f: File; nome?: string } | null>(null), [pct, setPct] = useState<number | null>(null)
   const tirarGrav = () => { if (grav?.nome) void apagarGravacao(grav.nome); setGrav(null) }
@@ -108,9 +108,9 @@ export function FazerAta({ r, eu, membros }: { r: Reuniao; eu: Membro; membros: 
   const escrever = (v.audio || grav || texto.trim()) && !v.gravando ? <button type="button" className="primario largo" onClick={pronto} disabled={ocupado} aria-busy={ocupado}>{ocupado ? 'O Nosso Time está escrevendo…' : 'Escrever a ata'}</button> : null
   const irParaAta = (resumo || decisoes.length > 0 || escreve || arquivos.length > 0) && !v.gravando && <button type="button" className="quieto" onClick={() => setPasso('conferir')} disabled={ocupado}>{resumo || decisoes.length ? 'Voltar para a ata' : 'Montar a ata eu mesmo'}</button>
   const esperando = ocupado && grav ? <p className="dica" role="status">Deixe esta tela aberta até a ata ficar pronta.</p> : null
-  // dono 27/12 "Modernize essa tela": no celular, o microfone no círculo e as outras formas numa lista só.
+  // dono 27/12 "Modernize essa tela": o microfone no círculo e as outras formas numa lista só.
   // 9h19: "a tela sai e fica meio que perdido depois": aqui nada abre por cima; todos os botões ficam nesta tela.
-  if (passo === 'falar' && orbita) return (
+  if (passo === 'falar') return (
     <section className="bloco nta nta-cena" aria-label="Você faz a ata">
       <h2>Você faz a ata</h2>
       <p className="nta-sub">Escolha de {r.criador_nome}. {r.quando > Date.now() ? 'Depois da reunião, conte o que foi decidido.' : 'Conte o que foi decidido.'}</p>
@@ -129,18 +129,6 @@ export function FazerAta({ r, eu, membros }: { r: Reuniao; eu: Membro; membros: 
         <label className="nta-forma"><i><Icone n="documento" t={20} /></i><span>Documentos</span>{arquivos.length > fotos && <em>{arquivos.length - fotos}</em>}{escolheDocs}</label>
         {!escreve && <button type="button" className="nta-forma" onClick={() => setEscreve(true)} disabled={ocupado}><i><Icone n="lapis" t={20} /></i><span>Prefiro escrever</span></button>}
       </div>}
-      <p className="dica">Quem chamou a reunião recebe o aviso quando a ata ficar pronta.</p>
-    </section>
-  )
-  if (passo === 'falar') return (
-    <section className="bloco nta" aria-label="Você faz a ata">
-      <h2>Você faz a ata</h2>
-      <p className="nta-sub">Escolha de {r.criador_nome}. {r.quando > Date.now() ? 'Depois da reunião, conte o que foi decidido.' : 'Conte o que foi decidido.'}</p>
-      <div className={'nta-fala' + (v.gravando ? ' on' : '')}>{mic}{oQueOuve}</div>
-      {!v.gravando && (gravEscolhida || <label className="nta-bt nta-larga"><Icone n="mic" t={24} />Enviar gravação da reunião<small>Do gravador ou do celular, em MP3, M4A ou WAV</small>{escolheGrav}</label>)}
-      {botoes}{anexos}
-      {escreve ? campoTexto : <button type="button" className="nta-escrever" onClick={() => setEscreve(true)}>Prefiro escrever</button>}
-      <Mensagens />{esperando}{escrever}{irParaAta}
       <p className="dica">Quem chamou a reunião recebe o aviso quando a ata ficar pronta.</p>
     </section>
   )

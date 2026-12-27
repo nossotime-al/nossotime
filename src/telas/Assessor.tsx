@@ -9,8 +9,10 @@ import { Icone } from '../icones'
 import { falaDoTimi, type BotaoDaFala, type FalaDoTimi } from '../lib/assessorTimi'
 import type { Item, Membro, Reuniao } from '../lib/modelo'
 import type { Notificacao } from '../lib/notificacoes'
+import { aprendeuLicao, licaoDeHoje, useEnsino } from '../lib/ensino'
 import { guardarPergunta, perguntarAoTimi } from '../lib/timi'
 import { pedirCobranca } from './fone/Orbita'
+import { verLicao } from './fone/Ensino'
 import { RostoTimi } from './fone/Timi'
 import { gestoDoHumor, TimiVivo } from './fone/TimiVivo'
 import './assessor.css'
@@ -38,9 +40,10 @@ function ondeFica(): Onde {
   return r.top > innerHeight / 2 ? { lado: 'cima', estilo: { ...p, bottom: innerHeight - r.top + 34 } } : { lado: 'baixo', estilo: { ...p, top: r.bottom + 32 } }
 }
 
-export function Assessor({ eu, itens, reunioes, rota, arg, ir, celular, calado = false, conversa }: { eu: Membro; itens: Item[]; reunioes: Reuniao[]; rota: string; arg?: string; ir: (h: string) => void; celular: boolean; /** o Time ADM olhando como outra pessoa: ele não puxa conversa */ calado?: boolean; /** a conversa do lado, só na tela grande */ conversa: (fechar: () => void) => ReactNode }) {
+export function Assessor({ eu, itens, reunioes, rota, arg, ir, celular, calado = false, mensagens = [], conversa }: { /** conversas do Chat sem ler */ mensagens?: { outro: string; nome: string; em: number }[]; eu: Membro; itens: Item[]; reunioes: Reuniao[]; rota: string; arg?: string; ir: (h: string) => void; celular: boolean; /** o Time ADM olhando como outra pessoa: ele não puxa conversa */ calado?: boolean; /** a conversa do lado, só na tela grande */ conversa: (fechar: () => void) => ReactNode }) {
   const [fala, setFala] = useState<FalaDoTimi | null>(null), [aberta, setAberta] = useState(false), [volta, setVolta] = useState(0), [onde, setOnde] = useState<Onde>()
   const abriu = useRef(true), desde = useRef(Date.now()), lado = useRef<HTMLElement>(null), tela = `${rota}/${arg ?? ''}`, novos = naoLidos.map((n) => n.id).join()
+  const ensino = useEnsino(), licao = celular ? undefined : licaoDeHoje(eu.tipo, ensino, Date.now(), true)?.licao
   const cena = Boolean(fala?.abertura) && !celular, temDados = itens.length > 0 || reunioes.length > 0
   useEffect(() => { const t = setInterval(() => setVolta((n) => n + 1), 6e4); return () => clearInterval(t) }, [])
   // voltou ao app depois de um tempo com ele escondido: conta como abrir de novo
@@ -56,13 +59,13 @@ export function Assessor({ eu, itens, reunioes, rota, arg, ir, celular, calado =
     // sem nada carregado ainda, espera um pouco mais: não dizer "tudo em dia" antes da hora
     let t = setTimeout(function olhar() {
       if (temJanela()) { t = setTimeout(olhar, 1500); return }
-      const f = falaDoTimi({ eu, itens, reunioes, avisos: naoLidos.filter((n) => n.em > desde.current), rota, arg, abriu: abriu.current && (!rota || rota === 'painel') }, new Set(lerDitas()))
+      const f = falaDoTimi({ eu, itens, reunioes, avisos: naoLidos.filter((n) => n.em > desde.current), mensagens: celular ? [] : mensagens, rota, arg, abriu: abriu.current && (!rota || rota === 'painel'), licao }, new Set(lerDitas()))
       if (!f) return
       if (f.abertura) abriu.current = false
       guardarDita(f.id); setFala(f)
     }, temDados ? 900 : 5000)
     return () => clearTimeout(t)
-  }, [calado, temDados, tela, volta, aberta, novos, Boolean(fala)])
+  }, [calado, temDados, tela, volta, aberta, novos, Boolean(fala), licao?.id, mensagens.map((m) => m.outro + m.em).join()])
   useEffect(() => { const f = () => { setFala(null); setAberta(true) }; addEventListener(ABRIR, f); return () => removeEventListener(ABRIR, f) }, [])
   useEffect(() => { if (!fala && !aberta) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setFala(null); setAberta(false) } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [fala, aberta])
   useEffect(() => { if (aberta) lado.current?.focus({ preventScroll: true }) }, [aberta])
@@ -73,6 +76,7 @@ export function Assessor({ eu, itens, reunioes, rota, arg, ir, celular, calado =
   useEffect(() => { const d = document.documentElement.dataset; if (fala) d.timiHumor = fala.humor; return () => { delete d.timiHumor } }, [fala])
   const tocar = (b: BotaoDaFala) => {
     setFala(null)
+    if (b.licao) { if (licao) { if (b.licao === 'ver') verLicao(licao); else aprendeuLicao(licao.id) } return }
     if (b.cobrar) { pedirCobranca(b.cobrar); ir('#item/' + b.cobrar) } else if (b.pergunta) { if (celular) perguntarAoTimi(b.pergunta); else { guardarPergunta(b.pergunta); abrirTimi() } } else if (b.ir) ir(b.ir)
   }
   const lugar = celular ? 'celular' : cena ? 'cena' : 'botao'

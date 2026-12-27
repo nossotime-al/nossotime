@@ -1,5 +1,4 @@
 import { AltoDaJanela } from './fone/Completa'
-import { useOrbita } from './fone/Orbita'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cobrancasPendentes, verCobranca } from '../lib/dados'
@@ -26,7 +25,6 @@ const sobrePrazo = (i: Item) => {
 const RAPIDAS = ['Entrego hoje', 'Entrego amanhã', 'Preciso de apoio']
 
 export function JanelaCobranca({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir: (h: string) => void }) {
-  const orbita = useOrbita()
   const [feitas, setFeitas] = useState<string[]>([])
   const [escrever, setEscrever] = useState(false)
   const [texto, setTexto] = useState('')
@@ -43,7 +41,7 @@ export function JanelaCobranca({ eu, itens, ir }: { eu: Membro; itens: Item[]; i
   const quem = c.assinatura || c.nome
   return createPortal(
     <div className="cb-veu" role="alertdialog" aria-modal="true" aria-labelledby="cb-tit">
-      <div className="cb-jan">{orbita && <AltoDaJanela gesto="preocupado" />}
+      <div className="cb-jan"><AltoDaJanela gesto="preocupado" />
         <header>
           <span className="cb-tag"><Icone n="relogio" t={18} /> COBRANÇA{c.n > 1 ? ` · ${c.n}ª VEZ` : ''}{lista.length > 1 ? ` · 1 de ${lista.length}` : ''}</span>
           <h3 id="cb-tit"><button className="cb-abrir" onClick={() => ir('#item/' + item.id)}>{item.titulo}</button></h3>
