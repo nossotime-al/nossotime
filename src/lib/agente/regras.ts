@@ -113,6 +113,8 @@ function perguntasSoltas(t: string, b: string, c: Contexto): Entendido | null {
   if (/^(?:tir|remov|desconvid)\w* .*\breuniao\b/.test(b)) return diz('Tirar alguém da reunião eu ainda não faço. Posso mudar o dia, convidar mais gente ou cancelar.', [], 'reunioes')
   if (/^(?:me )?avis\w* quando\b/.test(b)) return diz('Pode deixar. Quando alguém conclui ou responde o que você mandou, o aviso chega aqui para você.')
   if (/^(?:nao consigo|cade o botao|nao acho|nao encontro|onde (?:esta|fica) o botao)\b/.test(b)) return diz('Me diga o que você quer fazer que eu preparo por aqui. Por exemplo: "manda mensagem para" e o nome.')
+  // "Rita, quantos pratos faltam?": a pergunta é para ela
+  const pv = lerPessoas(t, gente(c)).achadas[0]; if (pv?.trecho[0] === 0 && /^\s*,/.test(t.slice(pv.trecho[1])) && /\?\s*$/.test(t)) return { j: acao('mensagem', { pessoas: [pv.m.id], descricao: maiuscula(t.slice(pv.trecho[1]).replace(/^[\s,]+/, '')), resposta: 'É uma mensagem? Confira:' }) }
   if (/^(?:repete|repita|repetir|nao entendi|como assim|o que|que|hein|e agora|e ai|explica melhor)[\s?!.]*$/.test(b)) return diz(c.anterior?.pergunta ?? `Me diga para quem é, o que fazer e até quando. ${c.cria ? 'Por exemplo: "Ana, levantar o estoque até sexta".' : 'Por exemplo: "O que eu tenho para hoje?"'}`)
   // "já liguei para o Conselho": era um lembrete
   const ja = /^(?:eu )?ja [a-z]+(?:ei|i|iz)\s+/.exec(b); if (ja) { const l = peloAssunto(v.abertos.filter((x) => !x.resolvido_em), t.slice(ja[0].length), (x) => x.titulo); if (l.length === 1) return { j: acao('lembrete_feito', { itens: [l[0].id], resposta: 'Confira:' }) } }
@@ -644,6 +646,8 @@ function criarComando(t: string, b: string, c: Contexto, agora: number, texto0: 
   const comPara = ps.achadas.some((p) => p.trecho[0] === 0 || ['para', 'pra', 'pro', 'ao'].includes(p.antes))
   let naoAchei = false
   const recebe = ps.achadas.filter((p, k) => p.trecho[0] === 0 || /^\W*$/.test(corpo.slice(0, p.trecho[0])) || ['para', 'pra', 'pro', 'ao', 'aos', 'responsavel'].includes(p.antes) || (p.antes === 'com' && (!comPara || Boolean(mon) || formato !== 'simples')) || (k > 0 && ['e', ',', 'mais'].includes(p.antes) && corpo.slice(ps.achadas[k - 1].trecho[1], p.trecho[0]).trim().length <= 8))
+  // "um comando pra equipe toda preencher o ponto"
+  const te = /\b(?:para|pra|com|a) (?:(?:toda )?a? ?(?:equipe|turma)(?: toda| inteira)?|todo mundo|todos(?: da equipe)?|o time(?: todo)?)\b/.exec(br); if (te && !recebe.length && intro) { const l = c.possiveis.filter((x) => c.vida.membros.some((m) => m.id === x.id && m.ativo)); if (l.length && l.length <= 30) recebe.push(...l.map((x) => ({ m: x, trecho: [te.index, te.index + te[0].length] as Trecho, antes: 'para' }))) }
   // "quero um relatório da Ana sobre vacinas": quem faz é a Ana
   const doc = !intro && !pede && base(t) !== base(texto0) && /^(?:um |uma |o |a )?(?:relatorio|levantamento|lista|planilha|resumo|balanco|parecer)\b.{0,20}?\bd[ao] /.test(b) && ps.achadas[0] && ['da', 'do'].includes(ps.achadas[0].antes) ? ps.achadas[0] : null
   if (doc) recebe.push({ ...doc, trecho: [doc.trecho[0] - (/\bd[ao]\s$/.exec(br.slice(0, doc.trecho[0]))?.[0].length ?? 0), doc.trecho[1]] })

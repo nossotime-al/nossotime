@@ -23,6 +23,15 @@ export const PRIMEIRO: Jeito[] = [
 /** Só quando as regras não entenderam. */
 const PERIODO = '(?:hoje|ontem|amanha|depois de amanha|(?:n?ess[ea]|n?est[ea]|na) semana|(?:na |a )?semana que vem|(?:na |a )?semana passada|segunda|terca|quarta|quinta|sexta|sabado|domingo|dia \\d{1,2})'
 export const DEPOIS: Jeito[] = [
+  [/^(?:bot|coloc|poe|adicion|acrescent|inser)\w* (?:o |a )?(.+?) (?:n[ao]|para a|pra) (reuniao .+)$/, (g) => `convida ${g(1)} para a ${g(2)}`],
+  [/^(?:bot|coloc|poe|adicion|acrescent|inser)\w* (?:o |a )?(.+?) n(essa|esta|a) reuniao$/, (g) => `convida ${g(1)} para a reunião`],
+  [/^(?:comand|orient|encarreg|mand)\w* (?:o |a )?([a-z]+) (?:a |de |para |pra )?((?:ir|dar|ver|ler|por|[a-z]{2,}(?:ar|er|ir))\b.*)$/, (g) => `${g(1)}, ${g(2)}`],
+  [/^(?:aprov|autoriz|liber)\w* (?:tudo|todos|todas)(?: os pedidos| os prazos)?[.!]?$/, () => 'aprova o prazo de todos'],
+  [/^(?:a |essa |esta |minha )*semana (?:esta|ta|vai ser|e) (?:puxada|cheia|corrida|pesada|tranquila|livre)[\s?!.]*$/, () => 'resumo da semana'],
+  [/^(?:o |a |os |as )?(.+?) (?:esta|ta|estao|tao) (?:andando|indo|caminhando|avancando|parad[oa]s?|em dia|no prazo|atrasad[oa]s?|pront[oa]s?)\s*\?+$/, (g) => `como está ${g(1)}`],
+  [/^(?:o |a )?([a-z]+) (?:ja )?(?:entregou|terminou|concluiu|fez|acabou|resolveu|comecou|respondeu) (?:o |a |os |as )?(.+?)\s*\?+$/, (g) => `como está ${g(2)}`],
+  [/^(?:eu )?(?:preciso|quero|necessito)(?: de| do| da)? (?:o |a )?(.+?) (?:pront[oa]|resolvid[oa]|feit[oa]|entregue)s? (?:para |pra |ate )?((?:hoje|amanha|segunda|terca|quarta|quinta|sexta|dia \d+).*)$/, (g) => `cobra ${g(1)} dizendo que preciso pronto ${g(2)}`],
+  [/^quem (?:ainda )?nao (?:me )?(?:respondeu|deu retorno|deu ciencia|viu|abriu)[\s?]*$/, () => 'quem ainda não deu ciência?'],
   [/^(neg|recus|nao (?:aprov|aceit|autoriz|liber))\w*(?: (?:o |mais )?prazo( d[oa]s? .+?)?)?, (.+)$/, (g) => `nega o prazo${g(2)} porque ${g(3)}`],
   [/^nao (?:aprov|aceit|autoriz|liber)\w* (?:o |mais )?prazo(.*)$/, (g) => `nega o prazo${g(1)}`],
   [/^(?:o |a |os |as )?(.+?) ja (?:terminou|acabou|saiu|chegou|foi feit[oa]|esta pront[oa]|ficou pront[oa])[\s?!.]*$/, (g) => `como está ${g(1)}`],
