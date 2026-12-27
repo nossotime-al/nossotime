@@ -6,7 +6,8 @@ import { pedirSenha } from './PedirSenha'
  */
 import { useEffect, useState } from 'react'
 import { apagarAberto, criarAberto, escutarAbertos, nomePrioridade, pesoPrioridade, PRIORIDADES, reabrirAberto, resolverAberto, type Aberto, type Prioridade } from '../lib/abertos'
-import type { Membro } from '../lib/modelo'
+import { diaGrande, type Membro } from '../lib/modelo'
+import { FitaDoFormulario, irAoCampo, OpcoesDoFormulario } from './fone/Escolha'
 import { useOrbita } from './fone/Orbita'
 import { Anexos, EscolherArquivos, useAcao } from '../ui'
 import './abertos.css'
@@ -39,10 +40,11 @@ export function NovoAberto({ eu, ir, pre }: { eu: Membro; ir: (h: string) => voi
   const [data, setData] = useState(() => (pre?.data ? diaCampo(pre.data) : hojeCampo()))
   const [arquivos, setArquivos] = useState<File[]>([])
   // celular (dono 26/12 23h47): nome, data e Criar; o resto em "Mais opções", e o que já foi preenchido não se esconde
-  const orbita = useOrbita(), [mais, setMais] = useState(false), ver = (cheio: boolean) => !orbita || mais || cheio
+  const orbita = useOrbita(), [mais, setMais] = useState(false), [abertos, setAbertos] = useState<string[]>([]), ver = (cheio: boolean, parte: string) => !orbita || abertos.includes(parte) || cheio
+  const fita = (cheio: boolean) => (orbita ? { 'data-fita': cheio ? 'cheio' : 'vazio' } : {})
   const { ocupado, executar, Mensagens } = useAcao()
   return (
-    <form className="form ab-form" onSubmit={(e) => {
+    <form className={"form ab-form" + (orbita ? ' nv' : '')} onSubmit={(e) => {
       e.preventDefault()
       void executar(async () => {
         if (!titulo.trim()) throw new Error('Escreva o nome.')
@@ -52,16 +54,18 @@ export function NovoAberto({ eu, ir, pre }: { eu: Membro; ir: (h: string) => voi
       })
     }}>
       <Mensagens />
-      <label className="campo">Nome<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required placeholder="Ex.: Revisar cardápio da merenda" /></label>
-      {ver(Boolean(descricao.trim())) && <label className="campo ab-resto">Descrição<textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={3} /></label>}
-      {ver(prioridade !== 'normal') && <div className="campo ab-resto">Prioridade
+      {orbita && <FitaDoFormulario />}
+      {mais && <OpcoesDoFormulario fechar={() => setMais(false)} escolher={(p) => { setAbertos((l) => [...l, p]); irAoCampo(p) }} opcoes={[{ id: 'descricao', nome: 'Descrição', agora: descricao.trim() ? 'Preenchida' : undefined, icone: 'lapis' }, { id: 'prioridade', nome: 'Prioridade', agora: PRIORIDADES.find((x) => x.p === prioridade)?.nome, icone: 'avisos' }, { id: 'arquivos', nome: 'Anexar foto ou PDF', n: arquivos.length || undefined, icone: 'clipe' }]} />}
+      <label className={'campo' + (orbita ? ' nv-tit' : '')} {...fita(Boolean(titulo.trim()))}>Nome{orbita ? <textarea rows={Math.min(4, Math.max(1, Math.ceil(titulo.length / 21)))} value={titulo} onChange={(e) => setTitulo(e.target.value.replace(/\n/g, ' '))} maxLength={140} required placeholder="Escreva aqui" /> : <input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required placeholder="Ex.: Revisar cardápio da merenda" />}</label>
+      {ver(Boolean(descricao.trim()), 'descricao') && <label className={'campo ab-resto' + (orbita ? ' nv-desc' : '')} data-parte="descricao" {...fita(Boolean(descricao.trim()))}>Descrição<textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={3} /></label>}
+      {ver(prioridade !== 'normal', 'prioridade') && <div className="campo ab-resto" data-parte="prioridade" {...fita(true)}>Prioridade
         <div className="ab-seg">{PRIORIDADES.map((x) => <button type="button" key={x.p} className={'ab-p-' + x.p + (prioridade === x.p ? ' on' : '')} onClick={() => setPrioridade(x.p)}>{x.nome}</button>)}</div>
       </div>}
-      <label className="campo">Data<input type="date" value={data} onChange={(e) => setData(e.target.value)} required /></label>
-      {ver(arquivos.length > 0) && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo" />}
+      <label className={'campo' + (orbita ? ' nv-prazo' : '')} {...fita(Boolean(doDia(data)))}>Data{orbita && Boolean(doDia(data)) && <b className="nv-dia">{diaGrande(doDia(data)!)}</b>}<input type="date" value={data} onChange={(e) => setData(e.target.value)} required /></label>
+      {ver(arquivos.length > 0, 'arquivos') && (orbita ? <div className="nv-arq" data-parte="arquivos" {...fita(arquivos.length > 0)}><EscolherArquivos arquivos={arquivos} mudar={setArquivos} /></div> : <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo" />)}
       <p className="ab-nota">{I.circ}<span>Sem responsável e sem ninguém marcado. Vai para as suas <b>Demandas</b> e só você fecha como resolvido.</span></p>
       <button className="primario largo" disabled={ocupado}>{ocupado ? 'Criando…' : 'Criar lembrete'}</button>
-      {orbita && <button type="button" className="fo-mais" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? 'Menos opções' : 'Mais opções'}</button>}
+      {orbita && <button type="button" className="fo-mais nv-mais" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button>}
     </form>
   )
 }
