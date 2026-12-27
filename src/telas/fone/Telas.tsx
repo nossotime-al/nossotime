@@ -62,12 +62,58 @@ const MAX_VOLTA = 12
 
 // ---------- Demandas: uma linha. Dono 27/12 18h12 (lista A): sem repetir o anel; o prazo vem na frente, grande e na cor dele ----------
 export function LinhaDoItem({ i, abrir, marcas, novidade, pe }: { i: Item; abrir: () => void; marcas: ReactNode; novidade?: string; pe: ReactNode }) {
-  const t = tempoDoItem(i), urg = i.nivel === 'urgente' && !fechado(i)
+  const t = tempoDoItem(i), urg = i.nivel === 'urgente' && !fechado(i), [, num, unidade] = /^(\d+) (.+)$/.exec(t.grande) ?? []
   return (
     <button className={'orb-item' + (novidade ? ' com-novidade' : '')} onClick={abrir}>
-      <span className="orb-item-prazo"><b className={'orb-t-' + t.cor}>{t.grande}</b>{t.sub && <small>{t.sub}</small>}</span>
+      {/* 18h23 "já que vai ter mais espaço, melhore": o número grande, a unidade embaixo dele e uma barra fina de quanto do prazo já passou */}
+      <span className={'orb-item-prazo orb-t-' + t.cor}><b>{num ?? t.grande}</b>{unidade && <em>{unidade}</em>}{t.sub && <small>{t.sub}</small>}{t.v > 0 && !fechado(i) && <i aria-hidden="true" style={{ '--v': t.v } as React.CSSProperties} />}</span>
       <span className="orb-item-t"><strong>{i.titulo}</strong><small>{nomesResponsaveis(i) || i.criador_assinatura}</small>
         <span className="orb-marcas">{urg && <em className="orb-t-ruim">Urgente</em>}{marcas}<SeloCobrado i={i} /></span>{pe}</span>
+    </button>
+  )
+}
+
+/** Dono 27/12 18h42 ("Destaque e grade"): nas Demandas do celular, a mais perto do prazo vem num cartão grande, com os botões;
+ *  as outras ficam em quadros, dois por linha. A atrasada conta como a mais perto. Fechadas não ganham destaque. */
+export function DemandasEmGrade({ lista, novidade, podeCobrar, ir }: { lista: Item[]; novidade: (i: Item) => string | undefined; podeCobrar: boolean; ir: (h: string) => void }) {
+  if (!lista.length) return null
+  const prazo = (i: Item) => i.prazo || Infinity
+  const vivas = lista.filter((i) => !fechado(i)), primeira = vivas.length ? vivas.reduce((a, b) => (prazo(b) < prazo(a) ? b : a)) : undefined
+  const resto = lista.filter((i) => i !== primeira)
+  return (
+    <section className="orb-dem" aria-label="Demandas da lista">
+      {primeira && <Destaque i={primeira} novidade={novidade(primeira)} cobrar={podeCobrar && atrasado(primeira)} ir={ir} />}
+      {resto.length > 0 && <div className="orb-grade">{resto.map((i) => <Quadro key={i.id} i={i} novidade={novidade(i)} ir={ir} />)}</div>}
+    </section>
+  )
+}
+const partesDoPrazo = (i: Item) => { const t = tempoDoItem(i), [, num, unidade] = /^(\d+) (.+)$/.exec(t.grande) ?? []; return { t, num: num ?? t.grande, unidade } }
+function Destaque({ i, novidade, cobrar, ir }: { i: Item; novidade?: string; cobrar: boolean; ir: (h: string) => void }) {
+  const { t, num, unidade } = partesDoPrazo(i), abrir = () => ir('#item/' + i.id), urg = i.nivel === 'urgente' && !fechado(i)
+  return (
+    <article className={'orb-dest orb-dest-' + t.cor}>
+      <button type="button" className="orb-dest-abre" onClick={abrir}>
+        <span className="orb-dest-rot">{atrasado(i) ? 'A mais atrasada' : 'Mais perto do prazo'}</span>
+        <span className={'orb-dest-prazo orb-t-' + t.cor}><b>{num}</b>{(unidade || t.sub) && <em>{[unidade, t.sub].filter(Boolean).join(' ')}</em>}</span>
+        <strong>{i.titulo}</strong><small>{nomesResponsaveis(i) || i.criador_assinatura}</small>
+        {novidade && <small className="orb-dest-nov">{novidade}</small>}
+        <span className="orb-marcas">{urg && <em className="orb-t-ruim">Urgente</em>}<SeloCobrado i={i} /></span>
+      </button>
+      <div className="orb-botoes">
+        {cobrar && <button type="button" className="orb-bt cheio" onClick={() => { pedirCobranca(i.id); abrir() }}>Cobrar {primeiroNome(i.responsavel_nome)}</button>}
+        <button type="button" className={'orb-bt' + (cobrar ? '' : ' cheio')} onClick={abrir}>Abrir</button>
+      </div>
+    </article>
+  )
+}
+function Quadro({ i, novidade, ir }: { i: Item; novidade?: string; ir: (h: string) => void }) {
+  const { t, num, unidade } = partesDoPrazo(i), urg = i.nivel === 'urgente' && !fechado(i)
+  return (
+    <button type="button" className={'orb-quadro' + (novidade ? ' com-novidade' : '')} onClick={() => ir('#item/' + i.id)}>
+      <span className={'orb-quadro-prazo orb-t-' + t.cor}><b>{num}</b>{unidade && <em>{unidade}</em>}</span>
+      {t.sub && <small>{t.sub}</small>}
+      <strong>{i.titulo}</strong>
+      {novidade ? <i className="orb-quadro-nov">{novidade}</i> : urg && <i className="orb-quadro-urg">Urgente</i>}
     </button>
   )
 }

@@ -1,8 +1,9 @@
 import './demandas-grande.css'
 import { semAcento } from '../lib/achaPessoa'
 import { useState } from 'react'
-import { Mais, useOrbita } from './fone/Orbita'
-import { BuscaDemandas, DemandasEmOrbita, EmDia } from './fone/Completa'
+import { useOrbita } from './fone/Orbita'
+import { BuscaDemandas } from './fone/Completa'
+import { DemandasEmGrade } from './fone/Telas'
 import { Icone } from '../icones'
 import { VigiarNoCartao } from './NaCentral'
 import { temCentral } from '../lib/central'
@@ -38,7 +39,7 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
   const comLembrete = Boolean(eu && podeLembrete(eu.tipo))
   const abertos = useAbertos(eu && comLembrete ? eu.id : '')
   const meus = Boolean(eu && ehNucleo(eu.tipo))
-  const [busca, setBusca] = useState(''), [vez, setVez] = useState(0)
+  const [busca, setBusca] = useState('')
   // sugestão 9 (14/12, desenho A): filtro por assunto, junto com o da situação; fica guardado na aba
   const todosAssuntos = useAssuntos()
   const [assunto, setAssuntoF] = useState(() => sessionStorage.getItem(FILTRO_ASSUNTO) ?? '')
@@ -89,19 +90,20 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
       {comLembrete && eu && (filtro === 'meus' || !filtro) && !orbita && <><Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO' : 'MINHAS DEMANDAS'} titulo="Demandas" /><MeusAbertos eu={eu} lista={abertos} /></>}
       {!orbita && comLembrete && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus lembretes · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
       <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo={nomeLista}>{!orbita && relatorio}</Titulo>
-      {orbita && <DemandasEmOrbita key={f + asF + b} lista={[...comNovidade, ...semNovidade]} atual={vez} mudar={setVez} ir={ir} podeCobrar={veTudo} />}
-      {orbita && !lista.length && <EmDia texto={b ? 'Nada com esse nome.' : f === 'abertos' ? 'Nenhum comando esperando.' : 'Nada aqui.'} />}
-      {/* dono 26/12 23h29: "simplificar ao máximo". No celular, um comando por vez; a busca, um só campo de escolha e a lista ficam em "Mais" */}
-      <Mais aberto={Boolean(filtro && filtro !== 'abertos')}>
-      {orbita ? <BuscaDemandas busca={busca} buscar={(x) => { setVez(0); setBusca(x) }} filtro={f} filtros={[...filtros.map((x): [string, string, number] => [x.f, x.t, conta(x.f)]), ...(comLembrete ? [['meus', 'Meus lembretes', abertos.filter((a) => !a.resolvido_em).length] as [string, string, number]] : [])]} filtrar={(x) => { setVez(0); ir('#caixa/' + x) }}
+      {/* dono 27/12 18h21: "Tirar o anel". O anel grande fica só no Painel; nas Demandas o celular abre direto na lista
+          (prazo na frente), com a busca e o filtro em cima, sem "Mais" */}
+      <>
+      {orbita ? <BuscaDemandas busca={busca} buscar={setBusca} filtro={f} filtros={[...filtros.map((x): [string, string, number] => [x.f, x.t, conta(x.f)]), ...(comLembrete ? [['meus', 'Meus lembretes', abertos.filter((a) => !a.resolvido_em).length] as [string, string, number]] : [])]} filtrar={(x) => ir('#caixa/' + x)}
         assunto={asF} assuntos={[...todosAssuntos.filter((a) => contaAssuntos.get(a.id)?.total || a.id === asF).map((a): [string, string] => [a.id, a.nome]), ...((contaAssuntos.get('')?.total && todosAssuntos.length) || asF === '-' ? [['-', 'Sem assunto'] as [string, string]] : [])]} porAssunto={mudarAssunto} /> : <>
-      <div className="filtros dem-filtros" role="group" aria-label="Filtrar">{filtros.map((x) => <button key={x.f} type="button" aria-pressed={x.f === f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => { setVez(0); ir(x.f === 'monitorados' && dispositivoAgora() !== 'celular' ? '#painel/central' : '#caixa/' + x.f) }}>{x.t}<span className="dem-conta">{conta(x.f)}</span></button>)}</div>
+      <div className="filtros dem-filtros" role="group" aria-label="Filtrar">{filtros.map((x) => <button key={x.f} type="button" aria-pressed={x.f === f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => { ir(x.f === 'monitorados' && dispositivoAgora() !== 'celular' ? '#painel/central' : '#caixa/' + x.f) }}>{x.t}<span className="dem-conta">{conta(x.f)}</span></button>)}</div>
       <div className="dem-linha"><FiltroA assuntos={todosAssuntos} conta={contaAssuntos} ativo={asF} mudar={mudarAssunto} />
       <label className="dem-busca">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input className="busca" type="search" placeholder="Buscar" aria-label="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </label></div></>}
-      {!orbita && !lista.length && <p className="dica">Nada aqui.</p>}
+      {!lista.length && <p className="dica">{orbita && b ? 'Nada com esse nome.' : orbita && f === 'abertos' ? 'Nenhum comando esperando.' : 'Nada aqui.'}</p>}
+      {/* dono 27/12 18h42: "Destaque e grade". No celular, a mais perto do prazo em destaque e as outras em quadros */}
+      {orbita ? <DemandasEmGrade lista={[...comNovidade, ...semNovidade]} podeCobrar={veTudo} ir={ir} novidade={(i) => { const n = novidades.get(i.id); return n && `${motivoCurto(n)}${n.prazo ? '' : ' · ' + quandoCurto(n.em)}` }} /> :
       <div className={'dem-grupos' + (comNovidade.length && semNovidade.length ? ' dois' : '')}>
         {/* B2-03: cartões com novidade sobem para o topo, com o motivo */}
         {comNovidade.length > 0 && <section className="dem-grupo novidade">
@@ -112,9 +114,9 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
           {comNovidade.length > 0 && <p className="nt-sec-caixa">OUTROS</p>}
           {semNovidade.map((i) => <CartaoItem key={i.id} i={i} grande vigiar={<VigiarNoCartao eu={eu} i={i} />} tags={tags(i)} abrir={() => ir('#item/' + i.id)} />)}
         </section>}
-      </div>
+      </div>}
       {orbita && relatorio}
-      </Mais>
+      </>
     </div>
   )
 }
