@@ -9,6 +9,8 @@ import { ehNucleo, type Tipo } from './modelo'
  * Os textos dos botões são os mesmos do "?" (src/lib/ajuda.ts): mudou lá, muda aqui.
  */
 export type Conceito = { nome: string; frase: string; exemplo: string; detalhes: string[] }
+/** Só na conversa com o Timi, para chefes e gabinetes (dono 27/12 2h10). */
+export const GESTAO: Conceito = { nome: 'Dados, metas e pente-fino', frase: 'O número de hoje, na conversa.', exemplo: '"Como está a dengue?", "Quais metas atrasam?", "Como está o pente-fino?"', detalhes: ['Eu leio na hora e digo de onde veio e a data.', 'O pente-fino só abre com a senha de 6 dígitos e a resposta some em 12 minutos.'] }
 const COMANDO: Conceito = { nome: 'Comando', frase: 'Uma entrega com prazo e responsável.', exemplo: 'Levantar o estoque de vacinas até sexta, às 18h.', detalhes: ['Você diz o que quer e até quando.', 'A pessoa recebe na hora e avisa que viu.', 'O app acompanha até resolver.'] }
 const MONITORAMENTO: Conceito = { nome: 'Monitoramento', frase: 'Um trabalho dividido em etapas.', exemplo: 'Reforma da escola: telhado, pintura e entrega.', detalhes: ['Cada etapa tem quem cuida dela.', 'Quem recebe conclui com uma foto ou uma frase.', 'Você vê o que andou e o que parou.'] }
 const REUNIAO: Conceito = { nome: 'Reunião', frase: 'Pauta, participantes e o que ficou combinado.', exemplo: 'Volta às aulas, segunda, às 9h, na sala 2.', detalhes: ['Cada um recebe o convite e responde.', 'O que foi decidido fica na ata.', 'Uma decisão pode virar comando.'] }

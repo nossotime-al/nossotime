@@ -95,6 +95,8 @@ export type NumeroLido = NumeroMeta & { atual: number | null }
 export const numerosDe = (governo: boolean, lidos: Record<string, unknown>): NumeroLido[] =>
   TODOS.flatMap((n) => { const c = caminhoDe(n, governo); return c ? [{ ...n, atual: valorDe(n, lidos[c]) }] : [] })
 
+/** Onde estão, no banco, os números que podem virar meta. */
+export const caminhosDosNumeros = (governo: boolean) => [...new Set(TODOS.map((n) => caminhoDe(n, governo)).filter((c): c is string => Boolean(c)))]
 /** Lê das coletas só os números que podem virar meta. Vazio até saber se é cidade ou estado. */
 export function useNumerosMeta(): NumeroLido[] {
   const [tipo, setTipo] = useState<string | null | undefined>(undefined)
@@ -104,8 +106,7 @@ export function useNumerosMeta(): NumeroLido[] {
   const governo = tipo === 'estado'
   useEffect(() => {
     if (tipo === undefined) return
-    const caminhos = [...new Set(TODOS.map((n) => caminhoDe(n, governo)).filter((c): c is string => Boolean(c)))]
-    const parar = caminhos.map((c) => onValue(ref(db, `${base}/${c}`), (s) => setLidos((v) => ({ ...v, [c]: s.val() })), () => undefined))
+    const parar = caminhosDosNumeros(governo).map((c) => onValue(ref(db, `${base}/${c}`), (s) => setLidos((v) => ({ ...v, [c]: s.val() })), () => undefined))
     return () => parar.forEach((f) => f())
   }, [base, tipo, governo])
   return useMemo(() => (tipo === undefined ? [] : numerosDe(governo, lidos)), [tipo, governo, lidos])

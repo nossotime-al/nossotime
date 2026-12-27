@@ -4,6 +4,8 @@ import type { Aberto } from './abertos'
 import type { Pendente } from './agente/regras'
 import { manualDoApp } from './comoFazer'
 import type { Conversa } from './dados'
+import type { QuadroTimi } from './agente/dados'
+import { PRAZO_PENTE } from './penteLugar'
 import { seloFerias, type Ferias } from './ferias'
 import type { Fixado } from './fixados'
 import { andamento, assinatura, atrasado, cobrado, dia, ehNucleo, falta, fechado, nomesResponsaveis, nomeTipo, quando, rotuloItem, soAcompanha, type Item, type Membro, type Reuniao } from './modelo'
@@ -103,6 +105,14 @@ export const TELAS_TIMI: Record<string, [string, string]> = {
   painel: ['Abrir o Painel', '#painel'], demandas: ['Abrir Demandas', '#caixa/abertos'], atrasados: ['Ver os atrasados', '#caixa/atrasados'], reunioes: ['Abrir Reuniões', '#reunioes'],
   chat: ['Abrir o Chat', '#chat'], configuracoes: ['Abrir Configurações', '#ajustes'], formulario: ['Preencher o formulário', ''],
 }
+/** A página que o botão da resposta abre. Dado público leva o endereço junto: "dados:emendas". */
+export function telaDoTimi(abrir?: string): [string, string] | null {
+  if (!abrir) return null
+  const [k, id] = abrir.split(/:(.*)/)
+  if (k === 'dados') return id ? ['Abrir a página do dado', `#dados/${id}`] : ['Abrir Dados públicos', '#dados']
+  if (k === 'pente') return ['Abrir o pente-fino', '#pentefino']
+  return TELAS_TIMI[abrir] ?? null
+}
 /** Do "?" de um botão, ou do treino, para a conversa com o Timi. */
 const PERGUNTA = 'timi_pergunta', TREINO = 'timi_treino'
 const levar = (k: string) => { try { const v = sessionStorage.getItem(k) ?? ''; sessionStorage.removeItem(k); return v } catch { return '' } }
@@ -114,7 +124,10 @@ export const treinarComTimi = () => { por(TREINO, '1'); location.hash = '#novo' 
 export const chegouPergunta = () => levar(PERGUNTA)
 export const chegouTreino = () => levar(TREINO) === '1'
 
-export type Fala = { /** quem dá é a tela, ao pôr na conversa (src/lib/conversaTimi.ts) */ id?: string; em?: number; /** foi treino: não fica no histórico */ treino?: boolean; de: 'eu' | 'timi'; texto: string; itens?: string[]; abrir?: string; montou?: boolean; /** virou feito: a linha verde no lugar do formulário */ feito?: boolean; /** o aviso que chegou: ele conta e a pessoa responde ali */ aviso?: { /** a cara do Timi ao contar */ humor?: Humor; id: string; item?: string; reuniao?: string } }
+export type Fala = { /** quem dá é a tela, ao pôr na conversa (src/lib/conversaTimi.ts) */ id?: string; em?: number; /** foi treino: não fica no histórico */ treino?: boolean; /** veio do pente-fino: nunca vai para o histórico, não se copia e some da tela em 12 minutos */ reservado?: boolean; /** número grande e linhas no lugar do texto corrido */ quadro?: QuadroTimi; de: 'eu' | 'timi'; texto: string; itens?: string[]; abrir?: string; montou?: boolean; /** virou feito: a linha verde no lugar do formulário */ feito?: boolean; /** o aviso que chegou: ele conta e a pessoa responde ali */ aviso?: { /** a cara do Timi ao contar */ humor?: Humor; id: string; item?: string; reuniao?: string } }
+const FECHOU = 'O pente-fino fechou. Pergunte de novo para abrir com a senha.'
+/** Passados os 12 minutos do pente-fino, a resposta some da tela e da memória. */
+export const fecharReservadas = (l: Fala[], agora = Date.now()): Fala[] => (l.some((f) => f.reservado && f.texto !== FECHOU && agora - (f.em ?? 0) >= PRAZO_PENTE) ? l.map((f) => (f.reservado && f.texto !== FECHOU && agora - (f.em ?? 0) >= PRAZO_PENTE ? { ...f, texto: FECHOU, itens: [], quadro: undefined } : f)) : l)
 /** O que está na tela, para abrir na hora ao voltar de um cartão. O histórico inteiro fica no banco (conversaTimi.ts). */
 type Guardada = { uid: string; falas: Fala[]; antes: string; /** o que ele consultou por último, para a lista continuar abrindo */ vida?: VidaTimi; /** o agente de regras perguntou e espera a resposta */ pendente?: Pendente }
 let guardada: Guardada = { uid: '', falas: [], antes: '' }
