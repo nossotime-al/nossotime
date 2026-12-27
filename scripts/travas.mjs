@@ -3639,6 +3639,9 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   // dono 27/12 (print do Android): o aviso aparecia como um quadrado branco na barra de cima; tem de ser a logo em branco, fundo transparente
   const a = (await import('./trava-instalar.mjs')).conferirAviso(raiz)
   trava('Aviso no Android: logo do Nosso Time na barra de cima, não quadrado branco' + (a.length ? ` — ${a.join('; ')}` : ''), a.length === 0)
+  // dono 27/12: "Quando a gente clica no aplicativo baixado, ele fica assim branco, ele não entra"
+  const b = (await import('./trava-instalar.mjs')).conferirAbrir(raiz)
+  trava('App instalado abre sem tela branca (aviso "Tentar de novo" e service worker sem troca de arquivo)' + (b.length ? ` — ${b.join('; ')}` : ''), b.length === 0)
 }
 // Dono 27/12 (fotos): "Esse botão de fechar está bugado! Corrija e trave", "Cancelar tbm" (scripts/trava-fechar-edicao.mjs).
 {

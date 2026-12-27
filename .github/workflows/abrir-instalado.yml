@@ -1,0 +1,28 @@
+# Dono 27/12: o app instalado abria com a tela branca. Em cada mudança, este robô gera o app e abre como o app instalado
+# abre (iPhone com o motor do Safari, Android e computador; primeira vez, de novo, sem internet e com arquivo sem chegar).
+# A mesma conferência roda no "Publicar site" antes de pôr no ar. Ficou branco: falha.
+name: App instalado abre
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  abrir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx vite build
+      - name: Abrir o app como instalado
+        env:
+          INSTALADO_SEM_INTERNET: "1"
+        run: |
+          npm i --no-save --no-audit --no-fund --prefix robo playwright@1.63.0
+          npx --prefix robo playwright install --with-deps chromium webkit
+          (npx vite preview --port 4173 --strictPort > /tmp/previa.log 2>&1 &)
+          for i in $(seq 40); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 1; done
+          INSTALADO_URLS=http://localhost:4173/ node robo/abrir-instalado.mjs
