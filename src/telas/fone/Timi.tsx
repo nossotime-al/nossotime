@@ -24,6 +24,18 @@ export const RostoTimi = ({ avisos }: { avisos: Notificacao[] }) => <RostoVivo g
 
 const ICONE: Record<string, string> = { Comando: 'enviar', Tarefa: 'enviar', Monitoramento: 'grafico', Obra: 'obra', 'Reunião': 'reunioes', Lembrete: 'relogio', [GESTAO.nome]: 'alvo' }
 
+/** A caixa que rola esta conversa: a conversa do lado na tela grande ou a própria janela no celular. */
+export function caixaQueRola(el: HTMLElement): HTMLElement {
+  const lado = el.closest<HTMLElement>('.timi-lado'); if (lado) return lado
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p }
+  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement
+}
+/** Até o fim de verdade: a última fala inteira e o campo de escrever logo depois dela, em qualquer tamanho de tela. */
+export function paraOFim(el: HTMLElement | null, suave: boolean) {
+  if (!el) return
+  const c = caixaQueRola(el), vai = () => c.scrollTo({ top: c.scrollHeight, behavior: suave ? 'smooth' : 'auto' })
+  vai(); requestAnimationFrame(() => { if (!suave) vai() })
+}
 const comoFica = (c: Campo, v: string, arquivos: File[] = []) => (c.tipo === 'anexo' ? (arquivos.length ? (arquivos.length === 1 ? arquivos[0].name : `${arquivos.length} arquivos`) : '') : c.tipo === 'data' ? (doCampo(v) ? quando(doCampo(v)) : '') : c.tipo === 'dia' ? v.split('-').reverse().join('/') : c.opcoes ? c.opcoes.find(([o]) => o === v)?.[1] ?? '' : c.pessoas ? c.pessoas.filter((p) => v.split(',').includes(p.id)).map((p) => p.nome).join(', ') : v)
 /** O formulário na conversa (dono 26/12 23h26: "fazer um formulário antes"): o Timi preenche, a pessoa toca na linha que quer mudar e só o botão faz. */
 function FichaTimi({ escrito, ficha, confirmar, desistir, ocupado, online, treino, arquivos = [], mudarArquivos }: { /** os anexos da conversa: o campo Anexo usa os mesmos */ arquivos?: File[]; mudarArquivos?: (f: File[]) => void; /** como o formulário está agora, para a conversa poder mexer nele */ escrito: MutableRefObject<Record<string, string>>; ficha: Ficha; confirmar: (v: Record<string, string>) => void; desistir: () => void; ocupado: boolean; online: Set<string>; treino: boolean }) {
@@ -90,7 +102,18 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
   useEffect(() => { if (abrindo) return; if (conhecido.current !== undefined && ultimoId !== conhecido.current && !((sabe || sobre) && falas[n - 1]?.aviso)) { setCasa(false); setSobre(null); setSabe(false) } conhecido.current = ultimoId ?? '' }, [ultimoId, abrindo])
   useEffect(() => { if (explica) { setCasa(true); setSobre(null); setSabe(true) } }, [explica])
   // ao abrir, já no fim; depois, a cada fala nova. Buscar as antigas não tira a pessoa do lugar
-  useEffect(() => { if (n && !noInicio) { fim.current?.scrollIntoView({ block: 'end', behavior: abriu.current ? 'smooth' : 'auto' }); abriu.current = true } }, [ultimoId, pensa, noInicio])
+  // dono 27/12 16h35 ("na tela grande a conversa do Timi tá abrindo cortada"): rola a caixa que rola de verdade (a janela no celular, a conversa do lado
+  // na tela grande) até o fim de tudo, com o campo de escrever, e não só até a última fala. E, enquanto a pessoa está no fim, o que cresce depois
+  // (histórico, botão, formulário, foto) não fica embaixo do campo: ela continua no fim
+  const noFim = useRef(true)
+  useEffect(() => { if (n && !noInicio) { paraOFim(fim.current, abriu.current); noFim.current = true; abriu.current = true } }, [ultimoId, pensa, noInicio])
+  useEffect(() => {
+    const el = lista.current, caixa = el && caixaQueRola(el); if (!el || !caixa) return
+    const alvo = caixa === document.scrollingElement ? window : caixa, olha = () => { noFim.current = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 90 }
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (noFim.current) paraOFim(el, false) }) : null
+    ro?.observe(el); alvo.addEventListener('scroll', olha, { passive: true })
+    return () => { ro?.disconnect(); alvo.removeEventListener('scroll', olha) }
+  }, [noInicio])
   const irAo = (id?: string) => lista.current?.querySelector(`[data-fala="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   const oDia = (em?: number) => { if (!em) return ''; const d = (x: number) => new Date(x).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }), h = Date.now(); return d(em) === d(h) ? 'Hoje' : d(em) === d(h - 864e5) ? 'Ontem' : d(em) }
   const lendo = Boolean(sabe || sobre) && !grava && !treino, ultima = n - 1, [gesto, setGesto] = useGesto({ grava, pensa, texto, ultima: falas[ultima], abrindo })
