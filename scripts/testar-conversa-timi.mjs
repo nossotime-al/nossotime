@@ -36,6 +36,11 @@ for (const [t, r] of [...respostas, ['resposta com cartões vazios', { texto: 'N
   if (volta.quadro && !Array.isArray(falaInteira(volta).quadro.linhas)) falhas.push(`"${t}": o histórico não devolveu a lista`)
 }
 if (!semLinhas) falhas.push('nenhuma resposta de exemplo tem a lista vazia: o teste não confere mais nada')
+// dono 28/12 8h42 (foto): "Tire o chat daí". A tela inicial do Timi fica só com "O que eu sei fazer" e "Ver a conversa", com ou sem mensagem nova
+for (const chat of [undefined, 0, 3]) for (const [caso, falas] of [['sem conversa', []], ['com conversa antiga', [{ id: 'f0', em: em - 864e5, de: 'eu', texto: 'Oi' }]]]) {
+  const tela = abrir(falas, chat).split('class="tm-inicio')[1]?.split('</section>')[0] ?? '', botoes = [...tela.matchAll(/class="tm-sei"[^>]*>(.*?)<\/button>/g)].map((m) => m[1]).join(' | ')
+  if (botoes !== ['O que eu sei fazer', ...(falas.length ? ['Ver a conversa'] : [])].join(' | ') || /chat/i.test(tela)) falhas.push(`tela inicial do Timi ${caso}, ${chat ?? 'nenhum'} no chat: apareceu "${botoes}"; o Chat não pode voltar para lá`)
+}
 rmSync(saida, { recursive: true, force: true })
 for (const f of falhas) console.log('FALHOU ' + f)
 console.log(`${quadros} respostas com número, ${semLinhas} sem linhas, ${falhas.length} falhas`)

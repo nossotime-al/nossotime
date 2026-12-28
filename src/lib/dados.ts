@@ -1152,7 +1152,7 @@ export type ComandoMontado = {
   transcricao: string; formato: 'simples' | 'monitoramento' | 'obra' | 'reuniao' | 'lembrete' | /** Minhas anotações (dono 27/12): só para guardar */ 'anotacao'; pessoas: string[]; responsavel: string; titulo: string; descricao: string; prazo: number
   nivel: 'normal' | 'media' | 'urgente'; local: string; duvida: string
   /** 14/12: reunião sem dia ou sem participantes volta com uma pergunta; link da reunião online; prioridade do lembrete */
-  pergunta?: string; link?: string; prioridade?: 'baixa' | 'normal' | 'alta' | 'urgente'
+  pergunta?: string; link?: string; /** "videochamada com o Marcos": sem link ainda, já entra como online */ modo?: 'online'; prioridade?: 'baixa' | 'normal' | 'alta' | 'urgente'
 }
 /** Timi (dono 26/12): pergunta sobre o app ou sobre os comandos volta como resposta, com os cartões que ele achou e a tela que ajuda. */
 export type RespostaTimi = { formato: 'resposta'; transcricao: string; resposta: string; itens: string[]; abrir: string }
