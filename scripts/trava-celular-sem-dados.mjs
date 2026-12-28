@@ -8,8 +8,7 @@ export function celularSemDados() {
   const erros = [], exige = (ok, m) => { if (!ok) erros.push(m) }
   const app = ler('src/App.tsx'), so = ler('src/telas/SoNaTelaGrande.tsx'), timi = ler('src/telas/fone/Timi.tsx')
   for (const r of ['dados', 'cobrancas', 'apresentacoes', 'pentefino', 'sala', 'telao']) exige(new RegExp(`ROTAS_DA_TELA_GRANDE = \\[[^\\]]*'${r}'`).test(so), `#${r} voltou a abrir no celular`)
-  exige(/const soNaGrande = noCelularAgora && ROTAS_DA_TELA_GRANDE\.includes\(rota\)/.test(app) && /if \(soNaGrande\) tela = <SoNaTelaGrande/.test(app), 'o celular não barra mais as telas de dados públicos')
-  exige(/rota === 'pentefino' && veDados && !soNaGrande/.test(app) && /rota === 'sala'\) && \(veTudo \|\| gabinete\) && !soNaGrande/.test(app), 'pente-fino ou Sala de Comando abrem no celular')
+  exige(/const soNaGrande = noCelularAgora && ROTAS_DA_TELA_GRANDE\.includes\(rotaPedida\), rota = soNaGrande \? 'so-na-grande' : rotaPedida/.test(app) && /if \(soNaGrande\) tela = <SoNaTelaGrande/.test(app), 'o celular não barra mais as telas de dados públicos')
   for (const m of ['dados', 'apresentacoes', 'cobrancas']) for (const l of app.split('\n').filter((x) => x.includes(`href="#${m}"`) && x.includes('menu-item'))) exige(l.includes('!noCelular'), `#${m} está no menu do celular`)
   for (const f of ['src/telas/Celular.tsx', 'src/telas/fone/Telas.tsx', 'src/telas/inicio/Inicio.tsx']) exige(!/AlertasRecursos|DadosPublicos|DadosTela|irNova\(|central\/nova/.test(ler(f)), `${f}: dado público ou criação de meta na tela do celular`)
   exige(/!\(celular && SO_NA_GRANDE\.test\(abrir!\)\)/.test(timi) && /\{abreAqui\(f\.abrir\) &&/.test(timi), 'o Timi do celular mostra botão que abre dado público')

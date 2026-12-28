@@ -42,7 +42,7 @@ async function lerDados(area: string | null) {
 const lidas = new Map<string, { em: number; v: Promise<unknown> }>()
 function lerFonte(f: string): Promise<unknown> {
   const x = lidas.get(f); if (x && Date.now() - x.em < 10 * 60e3) return x.v
-  const v = ler(`indicadores/${f}`); lidas.set(f, { em: Date.now(), v }); void v.then((y) => { if (y == null) lidas.delete(f) })
+  const v = ler(`indicadores/${f}`); void v.then((y) => { if (y != null) lidas.set(f, { em: Date.now(), v }) }) // falhou: não guarda, e a próxima pergunta lê de novo
   return v
 }
 let resto: Resto | undefined, ultima = ''

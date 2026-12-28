@@ -275,18 +275,18 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
   const apertou = () => { if (gravando) { soltouCedo.current = false; parar(); return } soltouCedo.current = true; void comecar() }
   const soltou = () => { if (!soltouCedo.current) return; soltouCedo.current = false; if (Date.now() - inicio.current > 600) parar() }
 
-  /** `dito`: o que um botão da conversa pergunta no lugar da pessoa ("mostra o resto") */
-  function pronto(dito?: unknown) {
-    const escreveu = typeof dito === 'string' ? dito : texto
+  const pronto = () => mandarAoTimi(texto)
+  /** Manda o que a pessoa escreveu, ou o que um botão da conversa pergunta por ela ("mostra o resto"). */
+  function mandarAoTimi(texto: string) {
     void executar(async () => {
       if (gravando) throw new Error('Termine de falar antes (solte ou toque no microfone).')
       const novos = ficha ? arquivos.filter((f) => !doFormulario.current.has(f)) : arquivos, lidos = pdfsLidos(novos)
-      if (!audio && !escreveu.trim() && !lidos.length) throw new Error(novos.some(ehPdf) ? 'Este PDF passa de 6 MB e o Nosso Time não consegue ler. Fale ou escreva o pedido; o PDF vai anexado.' : 'Fale, escreva ou anexe o ofício em PDF.')
+      if (!audio && !texto.trim() && !lidos.length) throw new Error(novos.some(ehPdf) ? 'Este PDF passa de 6 MB e o Nosso Time não consegue ler. Fale ou escreva o pedido; o PDF vai anexado.' : 'Fale, escreva ou anexe o ofício em PDF.')
       const fotos = (await Promise.all(novos.filter((f) => !ehPdf(f)).slice(0, 4).map(fotoParaIA))).filter((x): x is { mime: string; b64: string } => Boolean(x))
       const documentos = await Promise.all(lidos.map(pdfParaIA))
       const corpo = {
         antes: conversa || undefined,
-        texto: escreveu.trim(),
+        texto: texto.trim(),
         audio: audio ? { mime: audio.type || 'audio/webm', b64: await paraB64(audio) } : undefined,
         fotos,
         documentos,
@@ -510,7 +510,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
   )
 
   if (passo === 'falar' && timi) {
-    return <ConversaTimi arquivos={arquivos} mudarArquivos={mudarDoFormulario} chat={timi.chat} gestao={Boolean(timi.gestao)} escrito={escrito} explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} verMais={gestao.current === 'dados' && temResto() ? () => pronto('mostra o resto') : undefined} pensa={ocupado} grava={gravando} segundos={segundos}
+    return <ConversaTimi arquivos={arquivos} mudarArquivos={mudarDoFormulario} chat={timi.chat} gestao={Boolean(timi.gestao)} escrito={escrito} explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} verMais={gestao.current === 'dados' && temResto() ? () => mandarAoTimi('mostra o resto') : undefined} pensa={ocupado} grava={gravando} segundos={segundos}
       ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDe(f.aviso) : [])} responder={responderAviso} apagar={apagarFala} confirmar={confirmar} desistir={() => { setFicha(null); setArquivos([]); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
       extras={<>
         <label><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>

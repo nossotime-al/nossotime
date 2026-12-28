@@ -168,7 +168,7 @@ const semVelho = (c: Campo) => /^No /.test(c.nome) || !/^(?:ano|mes|comp|compete
 const CABE = 5
 
 /** Monta a resposta com o que achou: uma linha (o número grande e o resto dos campos) ou a lista. */
-function responde(l: Achou[], q: Busca, dito: string, paginas: Map<string, FonteLida>, rodape: (l: Achou[]) => string): RespostaGestao {
+function responde(l: Achou[], q: Busca, paginas: Map<string, FonteLida>, rodape: (l: Achou[]) => string): RespostaGestao {
   const m = l[0], pagina = paginas.get(m.r.pagina)!, abrir = `dados:${m.r.pagina}`, iguais = l.filter((a) => a.cobre === m.cobre && a.nota >= m.nota - 0.3 && a.r.pagina === m.r.pagina), irmaos = iguais.filter((a) => a.r.fonte === m.r.fonte && a.r.lista === m.r.lista)
   const quem = irmaos.length > 1 ? irmaos : iguais.length > 1 && m.r.fundo > 0 ? iguais : [m]
   if (quem.length > 1) {
@@ -220,18 +220,18 @@ export async function responderQualquerDado(dito: string, p: Pedido): Promise<Re
   const m = l[0], cobriu = r ? 1 - (r.faltou?.length ?? 0) / q.ps.length : 0
   if (noTempo && l.length && !l.some((a) => a.cobre === m.cobre && casaTempo(a))) {
     // o ano pedido não está na coleta: diz isso e dá o mais novo
-    const t = [q.mes ? MESES[q.mes - 1] : '', q.ano].filter(Boolean).join(' de '), x = r && !r.faltou?.length ? r : serve(m) ? responde(l, q, dito, por, rodape) : null
+    const t = [q.mes ? MESES[q.mes - 1] : '', q.ano].filter(Boolean).join(' de '), x = r && !r.faltou?.length ? r : serve(m) ? responde(l, q, por, rodape) : null
     return x ? { ...x, texto: t ? `Não tenho o número de ${t}. O que a fonte tem:\n${x.texto}` : x.texto, ...(x.quadro && t ? { quadro: { ...x.quadro, rodape: `Não tenho o número de ${t}; este é o que a fonte tem. ${x.quadro.rodape}` } } : {}) } : r
   }
   // "quais as pendências do CAUC?" pede a lista, e não quantas são
   if (pedeLista && !noTempo) {
     const conta = (a: Achou) => l.filter((x) => x.cobre === 1 && x.r.fonte === a.r.fonte && x.r.lista === a.r.lista), lista = (a: Achou) => q.ps.some((w) => casa(palavras(a.r.lista.split('.').pop() ?? ''), w)), bons = l.filter((a) => a.cobre === 1 && !a.r.passado && a.r.fundo > 0 && !/(?:^|\.)por_/.test(a.r.lista)), g = bons.find(lista) ?? bons.find((a) => conta(a).length > 1)
-    if (g) return responde(conta(g), q, dito, por, rodape)
+    if (g) return responde(conta(g), q, por, rodape)
   }
   if (certo) {
     const falou = palavras(dito), citado = (a: Achou) => { const t = a.r.dele.filter((w) => w.length > 2); return t.length > 1 && t.every((w) => falou.includes(w)) }, nomeP = palavras(m ? por.get(m.r.pagina)!.nome : ''), soDele = q.ps.filter((w) => !casa(nomeP, w)), pede = soDele.length ? soDele : q.ps, exato = (a: Achou) => a.citou.some((c) => { const t = uteis(c.nome); return t.length === pede.length && pede.every((w) => t.some((y) => casa([y], w))) })
     const x = l.filter((a) => a.cobre === m.cobre && citado(a)), y = r!.parecido ? l.filter((a) => a.cobre === 1 && !a.r.passado && a.r.fundo < 2 && exato(a) && (!a.r.lugar || a.r.lugar === (q.lugar || (p.estado ? 'estado' : 'cidade')))) : []
-    return x.length ? responde(x, q, dito, por, rodape) : y.length ? responde([y[0]], q, dito, por, rodape) : r
+    return x.length ? responde(x, q, por, rodape) : y.length ? responde([y[0]], q, por, rodape) : r
   }
   // a pergunta diz só o nome da página ("como está a cultura?"): vem a página, do alto para baixo
   const soNome = q.ps.length > 1 || !m?.citou.length
@@ -240,9 +240,9 @@ export async function responderQualquerDado(dito: string, p: Pedido): Promise<Re
     if (alvo && (alvo.n === q.ps.length || (p.claro && !m.proprio && !m.citou.length && alvo.n >= Math.max(1, q.ps.length / 2)))) { const x = daPaginaToda(linhas.filter((y) => y.pagina === alvo.f.id), alvo.f, p.estado ? 'estado' : 'cidade', rodape); if (x) return x }
   }
   const vale = noTempo ? l.filter((a) => a.cobre === m?.cobre && casaTempo(a)) : l
-  if (serve(vale[0]) && (vale[0].proprio || vale[0].citou.length || p.claro || nota(por.get(vale[0].r.pagina)!) > 0)) return responde(vale, q, dito, por, rodape)
+  if (serve(vale[0]) && (vale[0].proprio || vale[0].citou.length || p.claro || nota(por.get(vale[0].r.pagina)!) > 0)) return responde(vale, q, por, rodape)
   if (m && (p.claro || m.nota >= 2.4) && m.cobre >= 0.5 && m.cobre > cobriu && (p.claro || nota(por.get(m.r.pagina)!) >= 1)) {
-    const falta = q.ps.filter((w) => procurar([m.r], { ...q, ps: [w] }, por, 'cidade').length === 0), x = responde(l, q, dito, por, rodape)
+    const falta = q.ps.filter((w) => procurar([m.r], { ...q, ps: [w] }, por, 'cidade').length === 0), x = responde(l, q, por, rodape)
     return falta.length ? { ...x, texto: `Não achei "${falta.join(' ')}". O mais perto:\n${x.texto}`, ...(x.quadro ? { quadro: { ...x.quadro, rodape: `Não achei "${falta.join(' ')}"; isto é o mais perto. ${x.quadro.rodape}` } } : {}) } : x
   }
   return r

@@ -345,7 +345,9 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // dono 21/12: o briefing da apresentação manda os comandos e marca a reunião; ele lê a equipe daqui
   useEffect(() => definirEquipe(eu, membrosAtivos), [eu, membrosAtivos])
   // botão do meio pisca com o número de itens novos para mim (ainda não iniciados)
-  const [rota, arg] = hash.slice(1).split('/')
+  const [rotaPedida, arg] = hash.slice(1).split('/'), noCelularAgora = useDispositivo() === 'celular'
+  // dono 28/12: "em versão de celular não se vê dado público e nem se cria meta! Isso é tarefa de tela grande". O Timi responde na conversa
+  const soNaGrande = noCelularAgora && ROTAS_DA_TELA_GRANDE.includes(rotaPedida), rota = soNaGrande ? 'so-na-grande' : rotaPedida
   const abertoAgora = rota === 'item' ? itensCru.find((i) => i.id === arg) : undefined
   useEffect(() => { if (abertoAgora?.arquivado) pedirGuardado([abertoAgora]) }, [abertoAgora])
   // B2-03: notificações (sino) e cartões com novidade; abrir o cartão marca as notificações dele como lidas
@@ -365,16 +367,13 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // dono 22/12: "quando se clicar em qualquer dado público, qualquer outra configuração do site não deve aparecer (colunas do lado,
   // barra)... sempre com botão de voltar e sair, isso tem que abrir a tela toda, vale pra todas as páginas".
   // Aqui some a barra do topo, o menu lateral e a contagem; só fica o dado, com Voltar e Sair. No celular as páginas 4+ não existem.
-  const noCelularAgora = useDispositivo() === 'celular'
-  // dono 28/12: "em versão de celular não se vê dado público e nem se cria meta! Isso é tarefa de tela grande". O Timi responde na conversa
-  const soNaGrande = noCelularAgora && ROTAS_DA_TELA_GRANDE.includes(rota)
   // dono 27/12: dado que outro sistema manda (Time ADM > Conexões), na página escolhida ou numa página só dele, no fim da lista
   const recebidos = useRecebidos(veDados, areaDados == null)
   const fontesDaqui = veDados ? [...fontesDados(areaDados), ...paginasRecebidas(recebidos)] : []
   // dono 22/12: a Central abre direto na tela toda, como os dados e o pente-fino, só com o botão de Voltar
   const veCentral = Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo)
   const centralNaTelaToda = veCentral && rota === 'painel' && arg === 'central' && !noCelularAgora
-  const cobrancasNaTelaToda = veDados && rota === 'cobrancas' && !noCelularAgora
+  const cobrancasNaTelaToda = veDados && rota === 'cobrancas'
   // dono 24/12 0h42: "tela cheia viu, igual a central": a página 1 (Estrada, Origem, Um por vez) também ocupa a tela toda.
   // No celular a barra de baixo continua.
   const layoutInicio = useLayoutInicio()
@@ -391,7 +390,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const naPagina23 = !noCelularAgora && (rota === 'painel2' || (rota === 'painel' && (arg === '2' || arg === '3')))
   const inicioCheio = naPagina1 && layoutInicio !== 'cartoes'
   const inicioNaTelaToda = (inicioCheio && !noCelularAgora) || (naPagina23 && layoutPaginas !== 'cartoes')
-  const dadoNaTelaToda = centralNaTelaToda || (fontesDaqui.length > 0 && !noCelularAgora && (rota === 'dados' || (rota === 'painel' && Number(arg) > 3))) || cobrancasNaTelaToda || inicioNaTelaToda
+  const dadoNaTelaToda = centralNaTelaToda || (fontesDaqui.length > 0 && (rota === 'dados' || (rota === 'painel' && Number(arg) > 3 && !noCelularAgora))) || cobrancasNaTelaToda || inicioNaTelaToda
   const veioDe = useRef('#painel')
   // #dados é a lista de todos os dados; #dados/{fonte} abre só o dado. Quem escolheu na lista volta para ela
   const pelaLista = useRef(false)
@@ -399,7 +398,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // dono 23/12: o Pente-fino também ("tô no painel, cliquei no pente fino, ela abre a tela toda por completo, igual ao dado público e à central")
   // dono 24/12 10h47: nos estilos novos "se resolve tudo em tela cheia"; meia tela, com as barras, é só do Cockpit
   const emCena = estilo !== 'cockpit' && !telaDeCelular()
-  const cheiaDeVerdade = dadoNaTelaToda || (rota === 'pentefino' && veDados && !noCelularAgora) || salasNaTelaToda || Boolean(naSala) || emCena
+  const cheiaDeVerdade = dadoNaTelaToda || (rota === 'pentefino' && veDados) || salasNaTelaToda || Boolean(naSala) || emCena
   // a tela toda mesmo: esconde também as barras do navegador e do computador (Esc devolve; no celular fica como está)
   useEffect(() => {
     if (!cheiaDeVerdade || noCelularAgora) return
@@ -473,7 +472,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   if (['caixa', 'reunioes', 'reuniao', 'item', 'chat', 'ajustes', 'adm', 'avisos', 'prefeitura', 'complementos', 'ranking', 'historico'].includes(rota)) tela = <Arrastavel key={rota} chave={'tela:' + rota}>{tela}</Arrastavel>
   // Telas que já têm o próprio botão de tela cheia: painel (páginas), Dados públicos e Todas as secretarias
   const qtdLixeira = useQtdLixeira()
-  const temCheiaPropria = !rota || rota === 'painel' || rota === 'painel2' || rota === 'premium' || rota === 'relatorio-semanal' || ((rota === 'dados' || rota === 'cobrancas') && veDados && !noCelularAgora) || (rota === 'prefeitura' && Boolean(modoPrefeitura))
+  const temCheiaPropria = !rota || rota === 'painel' || rota === 'painel2' || rota === 'premium' || rota === 'relatorio-semanal' || ((rota === 'dados' || rota === 'cobrancas') && veDados) || (rota === 'prefeitura' && Boolean(modoPrefeitura))
   const cheiaGeral = telaCheia.cheia && !temCheiaPropria && !emCena
   // dono 22/12: trocar de tela não tira a tela cheia; a tela com tela cheia própria assume e, ao voltar, continua cheia
   useEffect(() => { if (temCheiaPropria) { if (telaCheia.cheia) telaCheia.soltar() } else if (emModoCheio() && !telaCheia.cheia) telaCheia.pegar() }, [temCheiaPropria, rota])
@@ -493,10 +492,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // app nem barras". O Pente-fino abre sem o menu lateral e sem a barra do topo do app; só o trilho dele, com "← Nosso Time".
   // Ficam a proteção de tela, a janela da senha, a faixa de quem está dentro de outra secretaria e a faixa do Time ADM
   // (montada à parte, em src/telas/FaixaEspelho.tsx). Trava em scripts/travas.mjs.
-  if (rota === 'pentefino' && veDados && !soNaGrande) return <>{protecao}<JanelaSenha />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} soPasta={areaDados != null} eu={eu} /></ProtecaoBloco></>
+  if (rota === 'pentefino' && veDados) return <>{protecao}<JanelaSenha />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} soPasta={areaDados != null} eu={eu} /></ProtecaoBloco></>
   if (naSala) return <>{protecao}<JanelaSenha /><ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalaDeVideo key={naSala.r.id} r={naSala.r} org={naSala.org} orgNome={naSala.org_nome} minhaOrg={nomeOrg} eu={eu} membros={membrosAtivos} online={online} podeConvidar={naSala.org === ORG && (naSala.r.criador === eu.id || adm)} tituloDe={(id) => itens.find((i) => i.id === id)?.titulo} inst={INST} celular={noCelularAgora} voltar={() => ir(salasVivas.salas.length ? '#video' : antesDasSalas.current)} /></div></ProtecaoBloco></>
   if (salasNaTelaToda) return <>{protecao}<JanelaSenha />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalasNaTelaGrande eu={eu} ir={ir} voltar={() => ir(antesDasSalas.current)} /></div></ProtecaoBloco></>
-  if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete) && !soNaGrande) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} eu={eu} area={areaDados} reunioes={reunioes} itens={itens} membros={membros} nomeOrg={nomeOrg} gabinete={gabinete || admNoTopo} todas={modoPrefeitura} />{rota === 'sala' && <FaixaVoltaAnalise rota={rota} ir={ir} />}<CinemaVistoria /></>
+  if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} eu={eu} area={areaDados} reunioes={reunioes} itens={itens} membros={membros} nomeOrg={nomeOrg} gabinete={gabinete || admNoTopo} todas={modoPrefeitura} />{rota === 'sala' && <FaixaVoltaAnalise rota={rota} ir={ir} />}<CinemaVistoria /></>
   return (
     <div className={'app' + (dadoNaTelaToda && !inicioNaTelaToda ? ' app-dado' : '') + (emCena && !dadoNaTelaToda ? ' sem-barras' : '')} data-lateral={dadoNaTelaToda ? undefined : lateral}>
       {protecao}
@@ -558,7 +557,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
               {!noCelular && veDados && <a href="#apresentacoes" className="menu-item"><Icone n="tv" t={20} />Apresentações salvas</a>}
               {!noCelular && veDados && <a href="#dados" className="menu-item"><Icone n="grafico" t={20} />Dados públicos<Ajuda chave="dados" /></a>}
-              {!noCelular && veDados && <a href="#cobrancas" className="menu-item"><Icone n="alvo" t={20} />Minhas cobranças</a>}
+              {!noCelular && <>{veDados && <a href="#cobrancas" className="menu-item"><Icone n="alvo" t={20} />Minhas cobranças</a>}</>}
               {!noCelular && adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM<Ajuda chave="adm" /></a>}
               {outraPlataforma && !noCelular && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time em Campo<Ajuda chave="ir-campo" /></a>}
               {orgaos.length > 1 && <>
