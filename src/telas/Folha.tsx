@@ -1,6 +1,5 @@
 import { abreLink } from '../lib/salaVideo'
 import { resumoCobrancas } from './Cobranca'
-import { VigiarNoCartao } from './NaCentral'
 import { SeloCobrado } from './SeloCobrado'
 import { Ajuda } from './Ajuda'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -83,7 +82,6 @@ function DetalheItem({ i, eu, membros, ir }: { i: Item; eu: Membro; membros: Mem
         <button className="primario" onClick={() => { abrirFolha(null); ir('#item/' + i.id) }}>Abrir o item</button>
         {!fechado(i) && i.criador === eu.id && !cobrando && <button onClick={() => setCobrando(true)}>Cobrar</button>}
         {resp && resp !== eu.id && <button onClick={() => { abrirFolha(null); ir('#chat/' + resp) }}>💬 Conversar</button>}
-        <VigiarNoCartao solto eu={eu} i={i} />
       </div>
     </>
   )
@@ -111,7 +109,6 @@ function DetalheReuniao({ r, eu, membros, ir }: { r: Reuniao; eu: Membro; membro
         {pend && r.criador_tipo === 'secretario' && <button className="perigo" onClick={() => void responderReuniao(r.id, eu, 'ciente').then(() => setFeito('Ciente registrado.')).catch((e: Error) => setFeito(e.message))}>Ciente</button>}
         <button className={pend ? '' : 'primario'} onClick={() => { abrirFolha(null); ir('#reuniao/' + r.id) }}>{pend && r.criador_tipo !== 'secretario' ? 'Responder' : 'Abrir a reunião'}</button>
         {r.link && <a className="btn" {...abreLink(r.link)} onClick={() => abrirFolha(null)}>Entrar na chamada ↗</a>}
-        <VigiarNoCartao solto eu={eu} r={r} />
       </div>
     </>
   )

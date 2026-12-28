@@ -1,8 +1,7 @@
 import { filmeDoComando } from '../lib/filmeFotos'
 import { Ajuda } from './Ajuda'
 import { AJUDA } from '../lib/ajuda'
-import { BotaoCentral, nomeQuem } from './NaCentral'
-import { lerItem, temCentral } from '../lib/central'
+import { temCentral } from '../lib/central'
 import { SeloCobrado } from './SeloCobrado'
 import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
@@ -300,7 +299,7 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
 
       {orbita && botaoDoMomento}
       {aberto && soVe && !pode && <p className="dica">Você acompanha este projeto: vê cada etapa, recebe os avisos e pode comentar.</p>}
-      {aberto && !painel && (pode || podeGerir || podeRepassar || veTudo || temCentral(eu)) && (() => {
+      {aberto && !painel && (pode || podeGerir || podeRepassar || veTudo) && (() => {
         // Só o essencial à vista: a ação principal grande; o resto fica em "Mais ações".
         const parteCmd = pode && i.formato === 'simples' && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu
         // dono 23/12: monitoramento anda pelas etapas; sem etapas ainda, uma ação só: registrar o que foi feito
@@ -313,8 +312,6 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
           podeIniciar && <button key="in" disabled={ocupado} onClick={() => void executar(() => iniciarItem(i, eu))}><Icone n="play" t={18} />Iniciar atendimento</button>,
           podeCobrarJa && agora !== 'cobrar' && <button key="co" onClick={() => abrir('cobrar')}><Icone n="avisos" t={18} />Cobrar</button>,
           // monitoramento e obra já vão sozinhos para a Central (dono 23/12): o botão é só para comando e tarefa
-          temCentral(eu) && i.formato === 'simples' && <BotaoCentral key="ct" onde="item" quem={nomeQuem(eu.nome)} ler={() => lerItem(i)}
-            base={{ tipo: 'item', ref: i.id, nome: i.titulo, origem: `Prazo ${new Date(i.prazo).toLocaleDateString('pt-BR')}${i.responsavel_nome ? ' · ' + i.responsavel_nome : ''}` }} />,
           veTudo && i.formato !== 'simples' && !i.plano && <LigarAoPlano key="lp" i={i} />,
           (podeRepassar || podeApoio) && <button key="ge" onClick={() => abrir('gente')}><Icone n="equipe" t={18} />Passar ou pedir apoio</button>,
           podeGerir && <button key="ed" onClick={() => abrir('editar')}><Icone n="lapis" t={18} />Dar prazo ou editar</button>,

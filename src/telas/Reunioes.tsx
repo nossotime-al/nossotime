@@ -3,8 +3,6 @@ import { CenaDaReuniao } from './CenaDoItem'
 import { Ajuda } from './Ajuda'
 import { TopoDaAta, TopoDaReuniao } from './fone/Completa'
 import { pedirSenha } from './PedirSenha'
-import { BotaoCentral, nomeQuem, VigiarNoCartao } from './NaCentral'
-import { lerReuniao, temCentral } from '../lib/central'
 import { daCentral, nomeDaReuniao } from '../lib/ata'
 import { lerDecisao, separarDecisoes } from '../lib/arvore'
 import { datasAte } from '../lib/metaCentral'
@@ -172,7 +170,6 @@ function Palco({ eu, abertas, encerradas, reunioes, itens, membros, adm, gestao,
             {r.link && <a className="btn primario" {...abreLink(r.link)}><Icone n="video" t={18} /> Entrar na reunião online</a>}
             {r.link && r.status !== 'encerrada' && <LinkDaReuniao r={r} />}
             <button type="button" className={r.link ? '' : 'primario'} onClick={() => ir('#reuniao/' + r.id)}>{meu?.status === 'convidado' ? 'Responder ao convite' : r.ata_de?.id === eu.id ? 'Fazer a ata' : 'Abrir a reunião e a ata'}<Ajuda chave="g5-reu-abrir" /></button>
-            <VigiarNoCartao eu={eu} r={r} />
           </div>
         </section>
         <section className="rp-lado" aria-label="Pauta">
@@ -298,7 +295,8 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir, reunioes, itens, 
   // antes da reunião a missão é a pauta; na hora dela e depois, a ata
   const vendo = lado || (comP && (antes || !comAta) ? 'pauta' : comAta ? 'ata' : 'gente'), lados: [string, string, number][] = [...(comP ? [['pauta', 'Pauta', 0] as [string, string, number]] : []), ...(comAta ? [['ata', 'Ata', 0] as [string, string, number]] : []), ['gente', 'Participantes', ps.length], ['anexos', 'Anexos', r.anexos?.length ?? 0]]
   const pauta = comP ? <PautaDaReuniao r={r} eu={eu} membros={membros} adm={adm} reunioes={reunioes} itens={itens} gestao={metas} /> : null
-  const comRodape = (dono && r.status !== 'encerrada') || temCentral(eu)
+  // dono 27/12 23h00: o Vigiar saiu de tudo; o rodapé fica só para quem chamou
+  const comRodape = dono && r.status !== 'encerrada'
   return (
     <article className={'detalhe' + (fazAta ? ' faz-ata' : '')} data-cena={orbita ? undefined : ''} data-lado={orbita ? undefined : vendo}>
       <button className="quieto voltar" onClick={() => history.back()}>‹ Voltar</button>
@@ -396,7 +394,6 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir, reunioes, itens, 
           {dono && r.status !== 'encerrada' && r.status === 'agendada' && <button disabled={ocupado} onClick={iniciar}><Icone n="play" t={17} /> Iniciar agora</button>}
           {dono && r.status !== 'encerrada' && <button onClick={() => setEditar(true)}><Icone n="lapis" t={17} /> Editar</button>}
           {dono && r.status !== 'encerrada' && <button className="perigo quieto" onClick={() => void pedirSenha('Excluir esta reunião. Ela vai para a lixeira e o ADM pode restaurar em até 30 dias.').then((ok) => { if (ok) void executar(async () => { await excluirReuniao(r.id); ir('#reunioes') }) })}>Excluir</button>}
-          {temCentral(eu) && <BotaoCentral onde="reuniao" quem={nomeQuem(eu.nome)} ler={() => lerReuniao(r)} base={{ tipo: 'reuniao', ref: r.id, nome: r.assunto, origem: `Reunião de ${new Date(r.quando).toLocaleDateString('pt-BR')}` }} />}
         </div>
       )}
       </div>

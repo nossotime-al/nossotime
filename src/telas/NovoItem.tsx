@@ -22,8 +22,8 @@ import { dispositivoAgora } from '../lib/bloqueio'
 import { Icone } from '../icones'
 import { comandoCriado, lerVolta, voltar } from '../lib/voltaAnalise'
 import { useFeriasOrgao } from '../lib/usarFerias'
-import { ModelosFaixa, SalvarModelo } from './Modelos'
-import { apagarModelo, guardarModelo, modeloDe, prazoDoModelo, useModelos, usouModelo, type ModeloComando } from '../lib/modelosComando'
+import { ModelosFaixa } from './Modelos'
+import { apagarModelo, prazoDoModelo, useModelos, usouModelo, type ModeloComando } from '../lib/modelosComando'
 
 /** Núcleo (Secretário, Gabinete, Assessoria) envia Comando para todos. Setor envia Chamado só para setores. */
 const horaGrande = (ms: number) => { const d = Math.ceil((ms - Date.now()) / 864e5), h = new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' }); return d > 0 ? `às ${h}, ${d === 1 ? 'em 1 dia' : `em ${d} dias`}` : `às ${h}, já passou` }
@@ -179,8 +179,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     { id: 'urgencia', nome: 'Urgência', agora: NIVEIS.find((n) => n.n === nivel)?.nome, icone: 'avisos', cor: nivel === 'urgente' ? 'ruim' : nivel === 'media' ? 'atencao' : 'azul', ajuda: AJUDA.urgencia },
     { id: 'descricao', nome: 'Descrição', agora: descricao.trim() ? 'Preenchida' : undefined, icone: 'lapis', ajuda: AJUDA.arroba },
     ...(!outraSec ? [{ id: 'arquivos', nome: 'Anexar foto ou PDF', n: arquivos.length || undefined, icone: 'clipe' },
-      ...(modelos.length ? [{ id: 'modelos', nome: 'Usar um modelo', n: modelos.length, icone: 'documento' }] : []),
-      { id: 'modelo', nome: 'Salvar como modelo', icone: 'fixar', cor: 'atencao' as const }] : []),
+      ...(modelos.length ? [{ id: 'modelos', nome: 'Usar um modelo', n: modelos.length, icone: 'documento' }] : [])] : []),
   ]
   if (aberto) return (
     <>
@@ -230,8 +229,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
         <div className={'opcoes niveis nv-urg' + (frase ? '' : guarda(nivel === 'normal', 'urgencia'))} aria-label={frase ? 'Urgência' : undefined} {...fita(true)}>
           {NIVEIS.map((n) => <button type="button" key={n.n} className={'opcao nivel-' + n.n + (nivel === n.n ? ' on' : '')} onClick={() => setNivel(n.n)}>{n.nome}</button>)}
         </div>
-        <label className="campo nv-tit" {...fita(Boolean(titulo.trim()))}>{frase ? <span className="nv-so-leitor">O que precisa ser feito</span> : 'O que precisa ser feito'}<textarea rows={Math.min(4, Math.max(1, Math.ceil(titulo.length / (orbita ? 21 : 34))))} value={titulo} onChange={(e) => setTitulo(e.target.value.replace(/\n/g, ' '))} maxLength={140} required placeholder="Escreva aqui" /></label>
-        <div className={'campo nv-desc' + guarda(!descricao.trim(), 'descricao')} data-parte="descricao" {...fita(Boolean(descricao.trim()))}><span className="aj-linha">Descrição<Ajuda chave="arroba" /></span><TextoComArroba valor={descricao} mudar={setDescricao} rows={(pre.descricao?.length ?? 0) > 600 ? 12 : 4} pessoas={outraSec ? [] : possiveis} online={online} placeholder="Use @ para marcar alguém" /></div>
+        <label className="campo nv-tit" {...fita(Boolean(titulo.trim()))}>{frase ? <span className="nv-so-leitor">O que precisa ser feito</span> : 'O que precisa ser feito'}<textarea rows={Math.min(4, Math.max(1, Math.ceil(titulo.length / (orbita ? 21 : 34))))} value={titulo} onChange={(e) => setTitulo(e.target.value.replace(/\n/g, ' '))} maxLength={140} required placeholder="Escreva aqui o assunto" /></label>
+        <div className={'campo nv-desc' + guarda(!descricao.trim(), 'descricao')} data-parte="descricao" {...fita(Boolean(descricao.trim()))}><span className="aj-linha">Descrição<Ajuda chave="arroba" /></span><TextoComArroba valor={descricao} mudar={setDescricao} rows={(pre.descricao?.length ?? 0) > 600 ? 12 : 4} pessoas={outraSec ? [] : possiveis} online={online} /></div>
         </div>
         <div className="nv-b">
         <label className="campo nv-prazo" {...fita(Boolean(doCampo(prazo)))}>{frase ? 'até' : 'Prazo'}{doCampo(prazo) > 0 && <b className="nv-dia">{diaGrande(doCampo(prazo))}<small>{horaGrande(doCampo(prazo))}</small></b>}<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
@@ -279,7 +278,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
           <Ajuda texto={`${AJUDA.urgencia} Os ícones, da esquerda para a direita: ${opcoes.filter((o) => o.id !== 'tipo' && o.id !== 'urgencia').map((o) => o.nome).join(', ')}.`} />
         </div> : <button type="button" className="fo-mais nv-mais" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções<Ajuda chave="g2-novo-mais" /></button>}
         <div className="md-enviar">
-          {!outraSec && abertos.includes('modelo') && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
+          {/* dono 27/12 23h00: "Tire o botão vigiar de tudo e salvar modelo tbm do comando". Os modelos já guardados continuam em Usar um modelo. */}
           <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? (projeto ? 'obra' : 'Monitoramento de Obras') : formato === 'monitoramento' ? (projeto ? 'projeto' : 'Monitoramento') : nomeTipo}`}<Ajuda chave="g2-novo-enviar" /></button>
         </div>
         </div>

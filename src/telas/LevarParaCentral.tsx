@@ -9,7 +9,7 @@ import type { FonteDado } from '../lib/plano'
 import { euCriaMeta } from '../lib/modelo'
 import type { Tom } from '../lib/tomDoNumero'
 import { JanelaCentral } from './CentralCaminho'
-import { BotaoVigiar, type Vigia } from './NaCentral'
+import { type Vigia } from './NaCentral'
 
 /** O número do dado público que vai virar meta. Sem "k" é o quadro inteiro ou uma linha que o app não acompanha sozinho. */
 export type PreMeta = { k?: string; nome: string; resumo?: string; /** como o número aparece na tela dele, e a cor */ mostra?: string; tom?: Tom; grupo?: string; fonte?: string; u?: '' | '%' | 'R$'; casas?: number; sentido?: 'subir' | 'descer'; valor?: number; /** quadro inteiro: a tela da meta já abre procurando por ele */ procurar?: string }
@@ -42,7 +42,6 @@ export function LevarParaCentral({ fonte, resumo, bom, origem, meta: aMeta, ir, 
   if (!cria && !acompanhar && !celular) return null
   return <>
     <button type="button" className={classe} aria-haspopup={acompanhar || celular ? 'dialog' : undefined} aria-label={`${rotulo}: ${fonte.nome}`} title={rotulo} onClick={() => { if (!acompanhar && !celular) return naCentral(); setAberto(true) }}><Icone n="alvo" t={18} /><span>{rotulo}</span>{classe === 'dp-bt dp-plano' && <Ajuda chave="g2-central-levar" />}</button>
-    {acompanhar && !celular && <BotaoVigiar classe={classe} v={acompanhar} />}
     {aberto && <JanelaCentral titulo={fonte.nome} fechar={fechar}>
       <div className="cc-novo">
         {cria && !celular && <button type="button" onClick={naCentral}><Icone n="alvo" t={22} /><span><b>Criar uma meta</b><small>Aonde quer chegar, os projetos, quem cuida e as reuniões.</small></span></button>}

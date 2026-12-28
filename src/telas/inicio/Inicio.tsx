@@ -5,8 +5,6 @@ import { onValue } from 'firebase/database'
 import { Icone } from '../../icones'
 import { cobrar, editarItem } from '../../lib/dados'
 import { no } from '../../lib/firebase'
-import { temCentral } from '../../lib/central'
-import { BotaoVigiar, vigiaDoItem } from '../NaCentral'
 import { atasParaFazer } from '../../lib/ata'
 import * as I from '../../lib/inicio'
 import { tomDoPrazo } from '../../lib/tomDoNumero'
@@ -358,7 +356,6 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
             {atual.pedido_prazo && gere(atual) ? <button type="button" className="ini-bt forte" onClick={() => ir('#item/' + atual.id)}>Responder o pedido de prazo</button>
               : gere(atual) && <button type="button" className="ini-bt forte" onClick={() => setAgir({ tipo: 'prazo', itens: [atual] })}>{celular ? 'Mais prazo' : 'Dar mais prazo'}</button>}
             <button type="button" className={'ini-bt forte' + (gere(atual) ? '' : ' cheio')} onClick={() => ir('#item/' + atual.id)}>Abrir</button>
-            {!celular && temCentral(eu) && atual.formato === 'simples' && <BotaoVigiar classe="ini-bt forte" v={vigiaDoItem(atual, eu)} />}
             {fila.length > 1 && <span className="ini-anda"><button type="button" className="ini-bt forte so-icone" aria-label="Anterior" title="Anterior" onClick={() => andar(-1)}><Icone n="voltar" t={20} /></button><button type="button" className="ini-bt forte" onClick={() => andar(1)}>Próximo</button></span>}
           </div>
           <footer className="ini-pe ini-pe-um">
