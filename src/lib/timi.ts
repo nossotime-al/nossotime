@@ -29,6 +29,9 @@ export function papelNo(i: Item, uid: string): 'recebeu' | 'mandou' | 'acompanha
   if (soAcompanha(i, uid) || i.monitores?.[uid]) return 'acompanha'
   return i.participantes?.[uid] || i.responsaveis?.[uid] || i.responsavel === uid ? 'recebeu' : 'da equipe'
 }
+/** O que é para a pessoa FAZER (dono 28/12): está com ela. O que ela mandou para outros é para ACOMPANHAR; o que ela mandou para si mesma, para fazer. */
+export const paraFazer = (i: Item, uid: string) => !soAcompanha(i, uid) && (papelNo(i, uid) === 'recebeu' || (i.criador === uid && Boolean(i.participantes?.[uid] || i.responsaveis?.[uid] || i.responsavel === uid)))
+export const paraAcompanhar = (i: Item, uid: string) => !paraFazer(i, uid) && papelNo(i, uid) !== 'da equipe'
 export const quemMandouNome = (i: Item, uid: string) => (i.criador === uid ? 'a própria pessoa' : i.criador_assinatura || i.criador_nome || 'sem nome')
 const comQuem = (i: Item) => nomesResponsaveis(i) || Object.values(i.participantes ?? {}).map((p) => p.nome).slice(0, 4).join(', ')
 /** "Ana 3, Carlos 1": conta por nome, do maior para o menor. */
@@ -129,6 +132,13 @@ export const chegouTreino = () => levar(TREINO) === '1'
 
 export type Fala = { /** quem dá é a tela, ao pôr na conversa (src/lib/conversaTimi.ts) */ id?: string; em?: number; /** foi treino: não fica no histórico */ treino?: boolean; /** veio do pente-fino: nunca vai para o histórico, não se copia e some da tela em 12 minutos */ reservado?: boolean; /** número grande e linhas no lugar do texto corrido */ quadro?: QuadroTimi; de: 'eu' | 'timi'; texto: string; itens?: string[]; abrir?: string; montou?: boolean; /** virou feito: a linha verde no lugar do formulário */ feito?: boolean; /** o aviso que chegou: ele conta e a pessoa responde ali */ aviso?: { /** a cara do Timi ao contar */ humor?: Humor; id: string; item?: string; reuniao?: string; /** "o prazo vence hoje": oferece fechar e pedir prazo */ prazo?: boolean } }
 /** O banco não guarda lista vazia: a resposta de um número só (sem linhas) voltava do histórico sem o campo, e a tela do Timi não abria (dono 27/12 12h57). */
+/** Os cartões da última resposta, para "abre o primeiro". Se ela veio em duas falas (fazer e acompanhar), valem os das duas, na ordem da tela. */
+export function ultimosDitos(falas: Fala[]): string[] {
+  let k = falas.length - 1; while (k >= 0 && !(falas[k].de === 'timi' && falas[k].itens?.length)) k--
+  if (k < 0) return []
+  const antes = falas[k].texto.startsWith('Para você acompanhar:') && falas[k - 1]?.de === 'timi' && !falas[k - 1].aviso ? falas[k - 1].itens ?? [] : []
+  return [...antes, ...falas[k].itens!]
+}
 export const falaInteira = (f: Fala): Fala => (f.quadro ? { ...f, quadro: { ...f.quadro, linhas: f.quadro.linhas ?? [] } } : f)
 const FECHOU = 'O pente-fino fechou. Pergunte de novo para abrir com a senha.'
 /** Passados os 12 minutos do pente-fino, a resposta some da tela e da memória. */

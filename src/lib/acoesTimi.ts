@@ -24,17 +24,17 @@ import type { VidaTimi } from './timi'
  * A IA só diz QUAL ação e com que dados. Aqui vira um formulário pronto na conversa; nada acontece antes de a pessoa tocar no botão dele.
  * Cada ação usa a mesma função e a mesma regra de quem pode do botão da tela: o Timi nunca pode mais do que a pessoa.
  */
-export type Campo = { k: string; nome: string; /** anexo: foto ou PDF, como o botão de anexo da tela */ tipo: 'texto' | 'longo' | 'data' | 'dia' | 'pessoa' | 'pessoas' | 'escolha' | 'anexo'; valor: string; opcoes?: [string, string][]; pessoas?: Pessoa[]; /** dono 27/12 22h28: quem está acima aparece na busca só para o aviso */ acima?: Pessoa[]; /** o aviso é o do chat */ acimaChat?: boolean; opcional?: boolean; /** escolha entre as pessoas já marcadas; some quando há só uma */ dasMarcadas?: boolean }
+export type Campo = { k: string; nome: string; /** anexo: foto ou PDF, como o botão de anexo da tela */ tipo: 'texto' | 'longo' | 'data' | 'dia' | 'pessoa' | 'pessoas' | 'escolha' | 'anexo'; valor: string; opcoes?: [string, string][]; pessoas?: Pessoa[]; /** dono 27/12 22h28: quem está acima aparece na busca só para o aviso */ acima?: Pessoa[]; /** o aviso é o do chat */ acimaChat?: boolean; opcional?: boolean; /** o que a linha diz enquanto está vazia, no lugar de "Sem" */ vazio?: string; /** escolha entre as pessoas já marcadas; some quando há só uma */ dasMarcadas?: boolean }
 export type Ficha = { /** a ação que montou este formulário: "não, o mutirão" troca o cartão */ acao?: AcaoTimi; nome: string; titulo: string; alvos?: string[]; aviso?: string; campos: Campo[]; botao: string; senha?: string; /** arquivos: os anexos escolhidos no formulário */ fazer: (v: Record<string, string>, arquivos?: File[]) => Promise<{ diz: string; itens?: string[] }> }
 export type Pessoa = Membro & { org?: string; org_nome?: string }
 export type Envio = { formato: Formato; nivel: Nivel; titulo: string; descricao: string; prazo: number; destinos: string[]; responsavel: string; local: string; arquivos: File[] }
-export type ComQuemAge = { eu: Membro; vida: VidaTimi; veTudo: boolean; adm: boolean; possiveis: Pessoa[]; /** dono 27/12 22h28: quem está acima (não recebe demanda de quem está abaixo) */ acima?: Pessoa[]; nomeTipo: string; arquivos: File[]; ir: (h: string) => void; criar: (e: Envio) => Promise<string> }
+export type ComQuemAge = { eu: Membro; vida: VidaTimi; veTudo: boolean; adm: boolean; possiveis: Pessoa[]; /** dono 27/12 22h28: quem está acima (não recebe demanda de quem está abaixo) */ acima?: Pessoa[]; nomeTipo: string; arquivos: File[]; /** o Timi do celular: ao criar, o formulário também tem a linha do anexo (dono 28/12) */ celular?: boolean; ir: (h: string) => void; criar: (e: Envio) => Promise<string> }
 
 const ids = (v: string) => v.split(',').filter(Boolean)
 const nomes = (l: { nome: string }[]) => l.map((m) => m.nome).join(', ')
 const texto = (nome: string, valor = '', opcional = false): Campo => ({ k: 'texto', nome, tipo: 'longo', valor, opcional })
 /** Dono 27/12: o Timi fecha do jeito da tela; onde a tela tem anexo, o formulário dele também tem (mesmo nome, mesma regra). */
-const anexo = (nome: string): Campo => ({ k: 'anexo', nome, tipo: 'anexo', valor: '', opcional: true })
+const anexo = (nome: string, vazio?: string): Campo => ({ k: 'anexo', nome, tipo: 'anexo', valor: '', opcional: true, vazio })
 /** Dono 27/12: meta e projeto do Plano da gestão não se fecham pelo Timi ("é coisa de gestão, em tela grande"); ele só avisa. */
 export const NO_PLANO = 'é do Plano da gestão: isso se faz na tela grande, na Central'
 const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios.replace('#', String(n)))
@@ -219,6 +219,8 @@ export const esperaResposta = (l: { acao: AcaoTimi }[]) => l.some((r) => r.acao.
 
 /** O que o Timi montou para criar: comando, monitoramento, obra, reunião ou lembrete. */
 export function fichaDeCriar(j: ComandoMontado, c: ComQuemAge): Ficha {
+  // dono 28/12 ("Faltando opção de anexo"): no celular, conferir o comando ou o lembrete também deixa anexar, como na tela de criar
+  const comAnexo = (f: Ficha): Ficha => (c.celular ? { ...f, campos: [...f.campos, anexo('Anexo', 'Foto ou PDF')] } : f)
   if (j.formato === 'reuniao') {
     // dono 27/12 22h29: "quem marca a reunião é o chefe para o subordinado": quem está acima aparece, mas não se convida
     const p = c.vida.membros.filter((m) => m.ativo && m.id !== c.eu.id && !m.dono && podeMarcar(c.eu, m)), acimaR = acimaDe(c.vida.membros, c.eu, () => false, p), dentro = j.pessoas.filter((x) => p.some((m) => m.id === x)), fora = j.pessoas.length - dentro.length
@@ -230,15 +232,15 @@ export function fichaDeCriar(j: ComandoMontado, c: ComQuemAge): Ficha {
   if (j.formato === 'anotacao') return { nome: 'Anotação', titulo: 'Guardar nas Minhas anotações', botao: 'Guardar',
     campos: [texto('Anotação', j.descricao || j.titulo)],
     fazer: async (v) => { await criarAnotacao(c.eu.id, v.texto, 'timi'); return { diz: 'Guardei nas suas anotações. Só você vê.' } } }
-  if (j.formato === 'lembrete') return { nome: 'Lembrete', titulo: 'Novo lembrete', botao: 'Salvar lembrete',
+  if (j.formato === 'lembrete') return comAnexo({ nome: 'Lembrete', titulo: 'Novo lembrete', botao: 'Salvar lembrete',
     campos: [{ k: 'titulo', nome: 'Lembrar de', tipo: 'texto', valor: j.titulo }, { k: 'dia', nome: 'Dia', tipo: 'dia', valor: paraCampo(j.prazo || Date.now()).slice(0, 10) }, { k: 'nivel', nome: 'Prioridade', tipo: 'escolha', valor: j.prioridade || 'normal', opcoes: PRIORIDADES.map((x) => [x.p, x.nome]) }],
-    fazer: async (v) => { await criarAberto(c.eu.id, { titulo: v.titulo.trim(), descricao: j.descricao && j.descricao !== v.titulo ? j.descricao : undefined, prioridade: v.nivel as Prioridade, data: inicioDia(v.dia) }, c.arquivos); return { diz: `Lembrete salvo: ${v.titulo.trim()}.` } } }
+    fazer: async (v, arquivos = c.arquivos) => { await criarAberto(c.eu.id, { titulo: v.titulo.trim(), descricao: j.descricao && j.descricao !== v.titulo ? j.descricao : undefined, prioridade: v.nivel as Prioridade, data: inicioDia(v.dia) }, arquivos); return { diz: `Lembrete salvo: ${v.titulo.trim()}.` } } })
   // dono 27/12: monitoramento e obra viraram meta; o Timi só cria comando ou tarefa
   const formato: Formato = 'simples', resp = j.pessoas.length === 1 ? j.pessoas[0] : j.pessoas.includes(j.responsavel) ? j.responsavel : '' /* dono 27/12: várias pessoas, ninguém vira responsável sozinho */
-  return { nome: c.nomeTipo, titulo: `Nov${c.nomeTipo === 'Tarefa' ? 'a' : 'o'} ${c.nomeTipo.toLowerCase()}`, botao: 'Enviar', aviso: j.pessoas.length ? undefined : j.duvida || undefined,
+  return comAnexo({ nome: c.nomeTipo, titulo: `Nov${c.nomeTipo === 'Tarefa' ? 'a' : 'o'} ${c.nomeTipo.toLowerCase()}`, botao: 'Enviar', aviso: j.pessoas.length ? undefined : j.duvida || undefined,
     campos: [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: j.titulo }, { k: 'pessoas', nome: 'Para', tipo: 'pessoas', valor: j.pessoas.join(), pessoas: c.possiveis, acima: c.acima }, { k: 'responsavel', nome: 'Responsável', tipo: 'escolha', valor: resp, dasMarcadas: true, opcional: true, pessoas: c.possiveis }, { k: 'prazo', nome: 'Prazo', tipo: 'data', valor: j.prazo ? paraCampo(j.prazo) : `${paraCampo(Date.now() + 2 * 864e5).slice(0, 10)}T18:00` }, { k: 'nivel', nome: 'Urgência', tipo: 'escolha', valor: j.nivel, opcoes: NIVEIS.map((n) => [n.n, n.nome]) },
       texto('Descrição', j.descricao, true)] /* dono 27/12: "Coloque então descrição" (mesmo nome da tela de comando) */,
-    fazer: async (v) => { const l = ids(v.pessoas); const id = await c.criar({ formato, nivel: v.nivel as Nivel, titulo: v.titulo.trim(), descricao: v.texto.trim(), prazo: doCampo(v.prazo), destinos: l, responsavel: respDaFicha(l, v.responsavel), local: (v.local ?? '').trim(), arquivos: c.arquivos }); return { diz: `Enviado para ${nomes(c.possiveis.filter((m) => l.includes(m.id)))}. Prazo: ${quando(doCampo(v.prazo))}.`, itens: id ? [id] : [] } } }
+    fazer: async (v, arquivos = c.arquivos) => { const l = ids(v.pessoas); const id = await c.criar({ formato, nivel: v.nivel as Nivel, titulo: v.titulo.trim(), descricao: v.texto.trim(), prazo: doCampo(v.prazo), destinos: l, responsavel: respDaFicha(l, v.responsavel), local: (v.local ?? '').trim(), arquivos }); return { diz: `Enviado para ${nomes(c.possiveis.filter((m) => l.includes(m.id)))}. Prazo: ${quando(doCampo(v.prazo))}.`, itens: id ? [id] : [] } } })
 }
 /** Dono 27/12: uma pessoa marcada é a responsável; várias, só a que foi escolhida (quem fecha o comando). */
 export function respDaFicha(l: string[], resp: string): string {

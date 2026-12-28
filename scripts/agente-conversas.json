@@ -208,7 +208,7 @@
    "Com você: 2 em aberto. [oficio,frota]"
   ],
   "o que falta pra eu fazer hoje?": [
-   "1 vence hoje. [oficio,telhado,mutirao]"
+   "1 vence hoje. [oficio,telhado]"
   ],
   "tem pedido de prazo esperando?": [
    "Marcos pede 31/12/2026, 10:00 em \"Conser [telhado]"
@@ -430,7 +430,7 @@
   "oi|tudo bem?|o que tenho hoje?": [
    "Oi, Paulo. 1 vence hoje. [oficio,telhado,mutirao]",
    "Tudo certo por aqui. O que você precisa?",
-   "1 vence hoje. [oficio,telhado,mutirao]"
+   "1 vence hoje. [oficio,telhado]"
   ],
   "não|sim|ok": [
    "Me diga o que você precisa.",
@@ -1034,7 +1034,7 @@
    "Convidar | Merenda escolar | pessoas=marcos"
   ],
   "essa semana tá puxada?": [
-   "Esta semana: 1 prazo e 1 lembrete. [oficio]"
+   "Esta semana: 1 prazo para você fazer e 1 [oficio]"
   ],
   "aprova tudo": [
    "Aprovar novo prazo | Consertar o telhado da escola | "
@@ -1564,7 +1564,7 @@
    "Desculpe se entendi errado. O que você q"
   ],
   "Essa semana|Fazer urgente plano de contenção da encosta da favela da grota do arroz, Ana Souza.": [
-   "Esta semana: 1 prazo e 1 lembrete. [oficio]",
+   "Esta semana: 1 prazo para você fazer e 1 [oficio]",
    "Comando | Novo comando | titulo=Fazer plano de contenção da encosta da favela da grota do arroz; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=urgente"
   ],
   "Fazer urgente plano de contenção da encosta da favela da grota do arroz, Paula Soares.": [
@@ -3478,7 +3478,7 @@
  },
  "servidor": {
   "o que eu tenho pra hoje?": [
-   "1 vence hoje. [oficio,telhado,mutirao]"
+   "1 vence hoje. [oficio,telhado]"
   ],
   "já entreguei o ofício": [
    "Fechar como resolvido | Responder ao ofício do Ministério Público | "

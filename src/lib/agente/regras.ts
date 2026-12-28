@@ -4,7 +4,7 @@ import type { Campo } from '../acoesTimi'
 import type { AcaoTimi, ComandoMontado, RespostaTimi } from '../dados'
 import { seloFerias } from '../ferias'
 import { virouMeta, atrasado, dia, doCampo, ehGabinetePrefeito, ehNucleo, type Tipo, falta, fechado, nomesResponsaveis, paraCampo, quando, type Item, type Reuniao } from '../modelo'
-import { minhasReunioes, papelNo, quemMandouNome, type VidaTimi } from '../timi'
+import { minhasReunioes, papelNo, paraAcompanhar, paraFazer, quemMandouNome, type VidaTimi } from '../timi'
 import { ehPergunta, MES_DITO, mesDito, metasComigo, quemConvidou, quemMandouDito, perguntaDaAgenda, perguntaDoQueMandaram, type PeriodoDaAgenda } from './agenda'
 import { CALMAS, QUEIXAS, SOCORRO, SOLTAS, calmo, contraGente, ehQueixa, pedeSocorro, xingaColega, falaDele, semOfensa, semSentido, temOfensa } from './calma'
 import { ensinar, explicar, explicarApp, explicarVideo } from './explica'
@@ -28,7 +28,7 @@ export type Contexto = {
   /** cartões de que se falou por último ("cobra esse") */ ultimos: string[]; pendente?: Pendente; /** a última pergunta que ficou no ar, mesmo se depois se falou de outra coisa */ anterior?: Pendente; /** o que cabe nos avisos que ele acabou de contar: "aceito" responde o convite que está logo acima */ aviso?: AcaoTimi[]; /** a frase é resposta a uma pergunta do Timi: o que não for data nem lugar é nome */ respondendo?: boolean; /** há um formulário esperando o toque */ comFicha?: boolean; /** a ação do formulário aberto */ daFicha?: AcaoTimi; agora?: number; /** o que o Timi disse por último, para não repetir */ ultimaFala?: string
   /** a IA da Meta está desligada: em vez de passar adiante, abre o formulário com o que entendeu e pede o que falta */ sozinho?: boolean
 }
-export type Entendido = { j: ComandoMontado | RespostaTimi | AcaoTimi; pendente?: Pendente; /** frase do Timi antes do formulário */ antes?: string; /** foi xingamento ou coisa sem sentido: só conversa, e o formulário aberto continua */ calma?: boolean; /** resposta decorada (memoria.ts): também não mexe no formulário aberto */ sei?: boolean; /** xingou este colega: a tela registra (src/lib/respeito.ts) */ contra?: Gente }
+export type Entendido = { j: ComandoMontado | RespostaTimi | AcaoTimi; pendente?: Pendente; /** frase do Timi antes do formulário */ antes?: string; /** foi xingamento ou coisa sem sentido: só conversa, e o formulário aberto continua */ calma?: boolean; /** resposta decorada (memoria.ts): também não mexe no formulário aberto */ sei?: boolean; /** o que a pessoa só acompanha: vai em outra fala, logo depois (dono 28/12) */ acompanhar?: { texto: string; itens: string[] }; /** xingou este colega: a tela registra (src/lib/respeito.ts) */ contra?: Gente }
 
 const diz = (resposta: string, itens: string[] = [], abrir = '', pendente?: Pendente): Entendido => ({ j: { formato: 'resposta', transcricao: '', resposta, itens: itens.slice(0, 20), abrir }, pendente })
 const acao = (a: string, mais: Partial<AcaoTimi> = {}): AcaoTimi => ({ formato: 'acao', transcricao: '', resposta: 'Confira antes de confirmar:', acao: a, itens: [], pessoas: [], titulo: '', descricao: '', prazo: 0, nivel: 'normal', local: '', valor: '', ...mais })
@@ -100,7 +100,7 @@ export function entender(dito: string, c0: Contexto): Entendido | null {
   const nota = dasAnotacoes(dito, c0); if (nota) return nota
   // "terça qual a minha agenda?": é pergunta, mesmo com um pedido no meio (dono 27/12 12h09)
   const ag = perguntaDaAgenda(dito.replace(/\b(?:cai|sobra|vem) (?:no meu colo|pra mim|para mim)\b/i, 'tenho'), c0.agora ?? Date.now(), c0.ultimaFala, !c0.pendente && !c0.comFicha && !c0.aviso?.length)
-  if (ag) { if (!ag.hoje) return agendaDe(c0, ag); const x = resumo(c0); return diz(x.texto, x.itens) }
+  if (ag) { if (!ag.hoje) return agendaDe(c0, ag); return meuHoje(c0) }
   const mandaram = perguntaDoQueMandaram(dito); if (mandaram) return oQueMandaram(c0, mandaram)
   if (/^quem\b.*\bnao (?:respondeu|responderam|confirmou|confirmaram|aceitou|aceitaram)\b.*\b(?:convite|reuniao)\b/.test(base(dito).trim())) return semResposta(c0)
   if (quemConvidou(dito)) return convites(c0)
@@ -938,7 +938,7 @@ function consultar(t: string, b: string, c: Contexto): Entendido | null {
   const { vida: v } = c, agora = c.agora ?? Date.now(), uid = v.eu.id
   // dados públicos, relatório e análise têm tela própria: não é daqui
   if (/\b(?:dados? publicos?|dados d[aoe]|ibge|analise|relatorio|fundeb|emendas?|repasses?|populacao|dengue|arrecadacao)\b/.test(b)) return !/relatorio|analise/.test(b) && !peloAssunto(v.itens, t, (i) => i.titulo).length && PERGUNTA.test(b) ? diz(chefia(c) ? 'Isso fica em Dados públicos, no menu do alto. Lá cada quadro tem os números e a análise do time.' : 'Os dados públicos são dos chefes e gabinetes.') : /^(?:(?:gera|gerar|quero|faz|me da|ver|abre|mostra)\b.*)?\brelatorio\b/.test(b) && palavras(b).length <= 4 ? diz(ensinar('relatorio', v.eu.tipo)!) : null
-  if (/^(?:me atualiz\w+|(?:me )?(?:da|faz|de|mostra) (?:um |o )?resumo|resumo|novidades|alguma novidade|tem novidade|como (?:estou|esta (?:o )?meu dia|ta (?:o )?meu dia|estao as coisas)|(?:o )?que (?:eu )?(?:tenho|tem|ha)(?: (?:para|pra|de))?(?: (?:hoje|agora|fazer|resolver|pendente|mim|novo|importante|urgente))*|o que (?:esta|ta|e) (?:pendente|urgente|esperando)(?: (?:hoje|comigo|por mim))?|minhas? pendencias?|minha agenda(?: de hoje)?|meu dia|o que (?:eu )?(?:preciso|devo|falta) (?:fazer|resolver)(?: hoje| agora)?)[\s?.!]*$/.test(b)) { const r = resumo(c); return diz(r.texto, r.itens) }
+  if (/^(?:me atualiz\w+|(?:me )?(?:da|faz|de|mostra) (?:um |o )?resumo|resumo|novidades|alguma novidade|tem novidade|como (?:estou|esta (?:o )?meu dia|ta (?:o )?meu dia|estao as coisas)|(?:o )?que (?:eu )?(?:tenho|tem|ha)(?: (?:para|pra|de))?(?: (?:hoje|agora|fazer|resolver|pendente|mim|novo|importante|urgente))*|o que (?:esta|ta|e) (?:pendente|urgente|esperando)(?: (?:hoje|comigo|por mim))?|minhas? pendencias?|minha agenda(?: de hoje)?|meu dia|o que (?:eu )?(?:preciso|devo|falta) (?:fazer|resolver)(?: hoje| agora)?)[\s?.!]*$/.test(b)) { if (!/atualiz|resumo|novidade|\bcomo\b/.test(b)) return meuHoje(c); const r = resumo(c); return diz(r.texto, r.itens) }
   if (/^(?:me )?(?:(?:da|faz|mostra) )?(?:um |o )?resumo da semana/.test(b)) return agendaDe(c, perguntaDaAgenda('minha agenda da semana', agora)!)
   const r = consultaPessoas(b, c) ?? consultaReunioes(t, b, c, agora) ?? consultaAvulsas(b, c, agora); if (r) return r
   return consultaCartoes(t, b, c, agora, uid)
@@ -974,17 +974,26 @@ function deQuemNaoAchei(nome: string, dito: string, c: Contexto): Entendido | nu
   const uid = c.vida.eu.id, dele = (n?: string) => ps.every((w) => palavras(n ?? '').includes(w)), it = c.vida.itens.filter((i) => !fechado(i) && papelNo(i, uid) === 'recebeu' && (dele(i.criador_nome) || dele(i.criador_assinatura))).sort(porPrazo), re = minhasReunioes(c.vida.reunioes, uid).filter((r) => r.status !== 'encerrada' && r.quando > (c.agora ?? Date.now()) && dele(r.criador_nome)), quem = ps.map(maiuscula).join(' ')
   return diz(it.length || re.length ? `${quem} mandou ${[it.length ? n1(it.length, 'comando em aberto', 'comandos em aberto') : '', re.length ? n1(re.length, 'reunião', 'reuniões') : ''].filter(Boolean).join(' e ')}.` : `Não achei nada em aberto de ${quem} com você. Se é outro nome, me diga o nome completo.`, [...it.map((i) => i.id), ...re.map((r) => r.id)])
 }
-/** O que vence e as reuniões de um dia, da semana ou do mês. */
+/** Um dia, a semana ou o mês: o que a pessoa tem para fazer e as reuniões dela e, à parte, o que ela mandou e só acompanha (dono 28/12: "se ela deu o comando, isso não é pra ela fazer", "isso para você acompanhar"). */
 function agendaDe(c: Contexto, { de, ate, nome }: PeriodoDaAgenda): Entendido {
-  const { vida: v } = c, uid = v.eu.id, dentro = (n: number) => diaDe(n) >= de && diaDe(n) <= ate, it = v.itens.filter((i) => !fechado(i) && papelNo(i, uid) !== 'da equipe' && dentro(i.prazo)).sort(porPrazo), re = minhasReunioes(v.reunioes, uid).filter((r) => r.status !== 'encerrada' && dentro(r.quando)).sort((x, y) => x.quando - y.quando), le = v.abertos.filter((a) => !a.resolvido_em && dentro(a.data))
+  const { vida: v } = c, uid = v.eu.id, dentro = (n: number) => diaDe(n) >= de && diaDe(n) <= ate, prazos = v.itens.filter((i) => !fechado(i) && dentro(i.prazo)).sort(porPrazo), it = prazos.filter((i) => paraFazer(i, uid)), ac = prazos.filter((i) => paraAcompanhar(i, uid)), re = minhasReunioes(v.reunioes, uid).filter((r) => r.status !== 'encerrada' && dentro(r.quando)).sort((x, y) => x.quando - y.quando), le = v.abertos.filter((a) => !a.resolvido_em && dentro(a.data))
   // os cartões embaixo já dizem o nome e a hora: aqui só a conta (sem poluição)
-  const conta = lista([re.length ? n1(re.length, 'reunião', 'reuniões') : '', it.length ? n1(it.length, 'prazo', 'prazos') : '', le.length ? n1(le.length, 'lembrete', 'lembretes') : ''].filter(Boolean))
-  return diz(conta ? `${maiuscula(nome)}: ${conta}.${le.length ? `\n${le.length === 1 ? 'Lembrete' : 'Lembretes'}: ${le.slice(0, 4).map((a) => a.titulo).join('; ')}.` : ''}` : `Você não tem nada marcado ${/,/.test(nome) ? 'para ' : ''}${nome}.`, [...re.map((r) => r.id), ...it.map((i) => i.id)])
+  const conta = lista([re.length ? n1(re.length, 'reunião', 'reuniões') : '', it.length ? `${n1(it.length, 'prazo', 'prazos')} para você fazer` : '', le.length ? n1(le.length, 'lembrete', 'lembretes') : ''].filter(Boolean)), prazosDeOutros = n1(ac.length, 'prazo', 'prazos')
+  if (!conta && ac.length) return diz(`${maiuscula(nome)}, para você acompanhar: ${prazosDeOutros}.`, ac.map((i) => i.id))
+  const r = diz(conta ? `${maiuscula(nome)}: ${conta}.${le.length ? `\n${le.length === 1 ? 'Lembrete' : 'Lembretes'}: ${le.slice(0, 4).map((a) => a.titulo).join('; ')}.` : ''}` : `Você não tem nada marcado ${/,/.test(nome) ? 'para ' : ''}${nome}.`, [...re.map((r) => r.id), ...it.map((i) => i.id)])
+  return ac.length ? { ...r, acompanhar: { texto: `Para você acompanhar: ${prazosDeOutros}.`, itens: ac.slice(0, 20).map((i) => i.id) } } : r
 }
-/** O dia da pessoa, do mais urgente para o menos: as mesmas contas da tela. */
-function resumo(c: Contexto): { texto: string; itens: string[] } {
-  const { vida: v } = c, agora = c.agora ?? Date.now(), uid = v.eu.id, abertos = v.itens.filter((i) => !fechado(i)), meus = abertos.filter((i) => papelNo(i, uid) === 'recebeu').sort(porPrazo), mandei = abertos.filter((i) => papelNo(i, uid) === 'mandou').sort(porPrazo)
-  const cob = abertos.filter((i) => Object.values(i.cobrancas ?? {}).some((x) => x.para?.[uid] && !x.vistas?.[uid])), atr = meus.filter((i) => atrasado(i, agora)), hoje = meus.filter((i) => !atrasado(i, agora) && dia(i.prazo) === dia(agora)), ci = meus.filter((i) => !i.ciencias?.[uid]), atrM = mandei.filter((i) => atrasado(i, agora)), pz = mandei.filter((i) => i.pedido_prazo), pe = mandei.filter((i) => i.pedido_etapas)
+/** "O que tem pra mim hoje?": o que é para fazer e, à parte, o que ela acompanha e vence hoje ou atrasou. */
+function meuHoje(c: Contexto): Entendido {
+  const agora = c.agora ?? Date.now(), uid = c.vida.eu.id, r = resumo(c, true), ac = c.vida.itens.filter((i) => !fechado(i) && paraAcompanhar(i, uid) && !r.itens.includes(i.id) && (atrasado(i, agora) || diaDe(i.prazo) === diaDe(agora))).sort(porPrazo), atr = ac.filter((i) => atrasado(i, agora)).length, hj = ac.length - atr
+  if (!ac.length) return diz(r.texto, r.itens)
+  const texto = `Para você acompanhar: ${lista([hj ? n1(hj, 'vence hoje', 'vencem hoje') : '', atr ? n1(atr, 'atrasado', 'atrasados') : ''].filter(Boolean))}.`, itens = ac.map((i) => i.id)
+  return r.nada ? diz(`Nada para você fazer hoje.\n${texto}`, itens) : { ...diz(r.texto, r.itens), acompanhar: { texto, itens: itens.slice(0, 20) } }
+}
+/** O dia da pessoa, do mais urgente para o menos: as mesmas contas da tela. soFazer: perguntou o que tem para fazer, então o atraso dos outros vai à parte, em meuHoje (dono 28/12). */
+function resumo(c: Contexto, soFazer = false): { texto: string; itens: string[]; /** nem urgente, nem no prazo */ nada?: boolean } {
+  const { vida: v } = c, agora = c.agora ?? Date.now(), uid = v.eu.id, abertos = v.itens.filter((i) => !fechado(i)), meus = abertos.filter((i) => paraFazer(i, uid)).sort(porPrazo), mandei = abertos.filter((i) => papelNo(i, uid) === 'mandou').sort(porPrazo)
+  const cob = abertos.filter((i) => Object.values(i.cobrancas ?? {}).some((x) => x.para?.[uid] && !x.vistas?.[uid])), atr = meus.filter((i) => atrasado(i, agora)), hoje = meus.filter((i) => !atrasado(i, agora) && dia(i.prazo) === dia(agora)), ci = meus.filter((i) => i.criador !== uid && !i.ciencias?.[uid]), atrM = soFazer ? [] : mandei.filter((i) => !paraFazer(i, uid) && atrasado(i, agora)), pz = mandei.filter((i) => i.pedido_prazo), pe = mandei.filter((i) => i.pedido_etapas)
   const re = minhasReunioes(v.reunioes, uid).filter((r) => r.status !== 'encerrada' && r.quando > agora - 3600e3 && dia(r.quando) === dia(agora)).sort((x, y) => x.quando - y.quando), le = v.abertos.filter((a) => !a.resolvido_em && diaDe(a.data) <= diaDe(agora)), ms = v.conversas.filter((x) => !x.lida)
   const l = [
     cob.length ? `${n1(cob.length, 'cobrança espera', 'cobranças esperam')} a sua resposta.` : '',
@@ -995,7 +1004,7 @@ function resumo(c: Contexto): { texto: string; itens: string[] } {
     le.length ? `${le.length === 1 ? 'Lembrete' : 'Lembretes'}: ${le.slice(0, 3).map((a) => a.titulo).join('; ')}.` : '', ms.length ? `Mensagem nova de ${lista(ms.slice(0, 3).map((x) => primeiro(x.nome)))}.` : '',
   ].filter(Boolean)
   const itens = [...new Set([...cob, ...atr, ...hoje, ...pz, ...pe, ...atrM, ...ci].map((i) => i.id).concat(re.map((r) => r.id)))]
-  return l.length ? { texto: l.slice(0, 6).join('\n'), itens } : { texto: meus.length ? `Nada urgente agora. Você tem ${n1(meus.length, 'cartão no prazo', 'cartões no prazo')}.` : 'Nada esperando você agora.', itens: meus.map((i) => i.id) }
+  return l.length ? { texto: l.slice(0, 6).join('\n'), itens } : { texto: meus.length ? `Nada urgente agora. Você tem ${n1(meus.length, 'cartão no prazo', 'cartões no prazo')}.` : 'Nada esperando você agora.', itens: meus.map((i) => i.id), nada: !meus.length }
 }
 const hora = (n: number) => new Date(n).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })
 

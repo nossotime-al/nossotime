@@ -14,7 +14,7 @@
 import { cobreSenha, falaDeSenha, respostaDaSenha } from '../lib/agente/senha'
 import { useEffect, useRef, useState } from 'react'
 import { montarComandoVoz, pedirAoTimi, type AcaoTimi, type ComandoMontado, type ParaOAgente } from '../lib/dados'
-import { chegouPergunta, chegouTreino, contextoTimi, fecharReservadas, guardarConversa, lerConversa, type Fala, type VidaTimi } from '../lib/timi'
+import { chegouPergunta, chegouTreino, contextoTimi, fecharReservadas, guardarConversa, lerConversa, ultimosDitos, type Fala, type VidaTimi } from '../lib/timi'
 import { registrarOfensa } from '../lib/respeito'
 import { vidaAgora, type BaseTimi } from '../lib/vidaTimi'
 import { apagarFalas, buscarFalas, falasDaPergunta, gravarFalas, juntarFalas, lembrarGravadas, POR_VEZ, type Gravadas } from '../lib/conversaTimi'
@@ -147,7 +147,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
   acima?: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
   reuniao: (r: PreReuniao) => void; lembrete: (l: PreLembrete) => void
   /** celular (dono 26/12): o Timi no lugar do Criar. Dono 27/12 21h33: todo perfil cria com ele, o Servidor(a) também */
-  timi?: BaseTimi & { /** avisos da pessoa: os não lidos ele conta na conversa */ avisos: Notificacao[]; ir: (h: string) => void; cria: boolean; /** chefes e gabinetes: responde sobre dados públicos, metas e pente-fino (dono 27/12) */ gestao?: GestaoTimi; /** tela grande: mensagens do Chat sem ler */ chat?: number; criar: (e: EnvioComando) => Promise<string> }
+  timi?: BaseTimi & { /** avisos da pessoa: os não lidos ele conta na conversa */ avisos: Notificacao[]; ir: (h: string) => void; cria: boolean; /** celular, e não a conversa do lado na tela grande */ celular?: boolean; /** chefes e gabinetes: responde sobre dados públicos, metas e pente-fino (dono 27/12) */ gestao?: GestaoTimi; /** tela grande: mensagens do Chat sem ler */ chat?: number; criar: (e: EnvioComando) => Promise<string> }
 }) {
   const { ocupado, executar, Mensagens, setErro } = useAcao()
   const [passo, setPasso] = useState<'falar' | 'revisar'>('falar')
@@ -156,6 +156,9 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
   const [gravando, setGravando] = useState(false)
   const [segundos, setSegundos] = useState(0)
   const [arquivos, setArquivos] = useState<File[]>([])
+  /** o que a pessoa anexou na linha Anexo do formulário: vai no envio, mas não é um documento novo para o Timi ler ("muda para sexta" continua mexendo no formulário) */
+  const doFormulario = useRef(new Set<File>()), guardados = useRef<File[]>([])
+  const mudarDoFormulario = (l: File[]) => { for (const f of l) if (!arquivos.includes(f)) doFormulario.current.add(f); setArquivos(l) }
   const gravador = useRef<MediaRecorder | null>(null)
   const inicio = useRef(0)
   const soltouCedo = useRef(false)
@@ -270,9 +273,9 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
   function pronto() {
     void executar(async () => {
       if (gravando) throw new Error('Termine de falar antes (solte ou toque no microfone).')
-      const lidos = pdfsLidos(arquivos)
-      if (!audio && !texto.trim() && !lidos.length) throw new Error(arquivos.some(ehPdf) ? 'Este PDF passa de 6 MB e o Nosso Time não consegue ler. Fale ou escreva o pedido; o PDF vai anexado.' : 'Fale, escreva ou anexe o ofício em PDF.')
-      const fotos = (await Promise.all(arquivos.filter((f) => !ehPdf(f)).slice(0, 4).map(fotoParaIA))).filter((x): x is { mime: string; b64: string } => Boolean(x))
+      const novos = ficha ? arquivos.filter((f) => !doFormulario.current.has(f)) : arquivos, lidos = pdfsLidos(novos)
+      if (!audio && !texto.trim() && !lidos.length) throw new Error(novos.some(ehPdf) ? 'Este PDF passa de 6 MB e o Nosso Time não consegue ler. Fale ou escreva o pedido; o PDF vai anexado.' : 'Fale, escreva ou anexe o ofício em PDF.')
+      const fotos = (await Promise.all(novos.filter((f) => !ehPdf(f)).slice(0, 4).map(fotoParaIA))).filter((x): x is { mime: string; b64: string } => Boolean(x))
       const documentos = await Promise.all(lidos.map(pdfParaIA))
       const corpo = {
         antes: conversa || undefined,
@@ -305,7 +308,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     })
   }
 
-  const quemAge = (v: VidaTimi): ComQuemAge => ({ eu: v.eu, vida: v, veTudo: ehChefe(v.eu.tipo) || Boolean(v.eu.dono || v.eu.visita), adm: Boolean(v.eu.adm || v.eu.dono), possiveis, acima, nomeTipo, arquivos, ir: timi!.ir, criar: timi!.criar })
+  const quemAge = (v: VidaTimi): ComQuemAge => ({ eu: v.eu, vida: v, veTudo: ehChefe(v.eu.tipo) || Boolean(v.eu.dono || v.eu.visita), adm: Boolean(v.eu.adm || v.eu.dono), possiveis, acima, nomeTipo, arquivos, celular: timi!.celular, ir: timi!.ir, criar: timi!.criar })
   const respostasDe = (n: { item?: string; reuniao?: string; prazo?: boolean }) => respostasDoAviso(n, timi!, ehChefe(timi!.eu.tipo) || Boolean(timi!.eu.dono || timi!.eu.visita), Boolean(timi!.eu.adm || timi!.eu.dono))
   // dono 26/12 23h39: "fulano marcou você aqui". Chegou aviso, ele conta na conversa, com o cartão e a resposta embaixo. Três por vez; o resto segue no sino
   const contados = useRef(new Set<string>())
@@ -358,7 +361,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     const senha = falaDeSenha(disse, antesDele)
     if (senha) {
       const texto = respostaDaSenha(senha), coberta = cobreSenha(disse, antesDele)
-      setPendente(undefined); setArquivos([]); if (aberta) setFicha(aberta)
+      setPendente(undefined); setArquivos(aberta ? arquivos.filter((f) => doFormulario.current.has(f)) : []); if (aberta) setFicha(aberta)
       setFalas((l) => [...l.map((x) => (x === dela ? { ...x, texto: coberta } : x)), { de: 'timi', texto: aberta ? `${texto} O formulário continua aqui.` : texto, ...(aberta ? { montou: true } : {}) }])
       setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${coberta}\nVocê respondeu: ${texto}`.slice(-3500)); return
     }
@@ -367,15 +370,17 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
       setFicha(fi); deixada.current = undefined
       setFalas((l) => [...l.map((x) => (x === dela && ouvido?.transcricao ? { ...x, texto: disse } : x)), { de: 'timi', texto, montou: true }]); setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nVocê respondeu: ${texto}`.slice(-3500))
     }
+    // o formulário que fica para trás leva o anexo dele: volta junto se a pessoa voltar ao assunto
+    const deixar = (fi?: Ficha) => { deixada.current = fi; guardados.current = fi ? arquivos.filter((f) => doFormulario.current.has(f)) : [] }
     // "como está o pente-fino?" com uma pergunta ou um formulário do Timi na tela: é outra pergunta, e o formulário espera ("é sobre o comando" volta nele)
     const semAnexo = !corpo.fotos.length && !corpo.documentos.length, q = timi!.gestao && semAnexo && !treino ? assuntoDe(semOfensa(disse).resto) : null, sobreGestao = Boolean(q?.claro && q.pergunta)
-    if (volta) { reabre(volta, 'Certo, vamos terminar isso. Confira:'); return }
+    if (volta) { if (guardados.current.length) setArquivos((l) => [...new Set([...guardados.current, ...l])]); reabre(volta, 'Certo, vamos terminar isso. Confira:'); return }
     const muda = aberta && semAnexo && !sobreGestao ? ajustarFicha(disse, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), undefined, { titulo: aberta.titulo }) : null
     if (aberta && muda) { reabre({ ...aberta, aviso: /as pessoas/.test(muda.mudou) ? undefined : aberta.aviso, campos: aberta.campos.map((c) => ({ ...c, valor: muda.v[c.k] ?? c.valor })) }, muda.pergunta ?? (muda.mudou ? `Mudei ${muda.mudou}. Confira:` : 'É esse mesmo. Confira:')); return }
     // os avisos que ele acabou de contar esperam resposta: "aceito" é sobre eles
     const contou: Fala[] = []; for (const f of [...falas].reverse()) { if (f.de !== 'timi' || !f.aviso) break; contou.push(f) }
     let perdido = 0; for (const f of [...falas].reverse()) { if (f.de !== 'timi') continue; if (!/^(?:Não entendi\. |Ainda não entendi)/.test(f.texto)) break; perdido++ }
-    const com: Contexto = { aviso: contou.reverse().flatMap((f) => respostasDe(f.aviso!).map((r) => r.acao)), vida: v, possiveis, cria: timi!.cria, podeObra: nucleo, nomeTipo, cores: TEMAS, pode: (a, i) => podeFazer(a, i, age.eu, age.veTudo, age.adm), ultimos: [...falas].reverse().find((f) => f.de === 'timi' && f.itens?.length)?.itens ?? [], pendente, anterior: anterior.current, comFicha: tinhaFicha, daFicha: aberta ? aberta.acao : undefined, ultimaFala: [...falas].reverse().find((f) => f.de === 'timi')?.texto }
+    const com: Contexto = { aviso: contou.reverse().flatMap((f) => respostasDe(f.aviso!).map((r) => r.acao)), vida: v, possiveis, cria: timi!.cria, podeObra: nucleo, nomeTipo, cores: TEMAS, pode: (a, i) => podeFazer(a, i, age.eu, age.veTudo, age.adm), ultimos: ultimosDitos(falas), pendente, anterior: anterior.current, comFicha: tinhaFicha, daFicha: aberta ? aberta.acao : undefined, ultimaFala: [...falas].reverse().find((f) => f.de === 'timi')?.texto }
     const comArquivo = corpo.fotos.length + corpo.documentos.length > 0
     if (sobreGestao) com.pendente = undefined
     let entendeu: Entendido | null = comArquivo ? null : entender(disse, com)
@@ -390,7 +395,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     const g = timi!.gestao && !comArquivo && (!aberta || sobreGestao) && !treino && !doApp && !entendeu?.calma && !entendeu?.sei ? await responderGestao(semOfensa(disse).resto || disse, timi!.gestao, v.itens, antes) : null
     if (g) {
       const cartao = entendeu?.j.formato === 'resposta' && entendeu.j.itens.length && g.assunto === 'dados' ? entendeu.j : null
-      gestao.current = g.assunto; setPendente(undefined); setArquivos([]); if (aberta) deixada.current = aberta
+      gestao.current = g.assunto; setPendente(undefined); setArquivos([]); if (aberta) deixar(aberta)
       setFalas((l) => [...l.map((x) => (x === dela && ouvido?.transcricao ? { ...x, texto: disse } : x)), ...(cartao ? [{ de: 'timi' as const, texto: cartao.resposta, itens: cartao.itens }] : []), { de: 'timi', texto: g.texto, abrir: g.abrir, quadro: g.quadro, ...(g.reservado ? { reservado: true } : {}) }])
       setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nVocê respondeu: ${g.assunto === 'pente' ? 'sobre o pente-fino' : g.texto}`.slice(-3500)); return
     }
@@ -400,12 +405,12 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
       const texto = semAnexo ? ajustarFicha(disse, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), undefined, { resto: true }) : null
       if (texto) { reabre({ ...aberta, campos: aberta.campos.map((c) => ({ ...c, valor: texto.v[c.k] ?? c.valor })) }, texto.pergunta ?? 'Confira:'); return }
       reabre(aberta, 'Não entendi essa parte. O formulário continua aqui: toque na linha que quer mudar.'); return }
-    deixada.current = aberta || undefined
+    deixar(aberta || undefined)
     const j = entendeu ? entendeu.j : (daMeta as Exclude<typeof daMeta, ParaOAgente | null>)
     setPendente(entendeu?.pendente)
     if (entendeu?.pendente) anterior.current = entendeu.pendente; else if (j.formato !== 'resposta') anterior.current = undefined
     const responde = (f: Omit<Fala, 'de'>, lembra: string) => {
-      setFalas((l) => [...l.map((x) => (x === dela && ouvido?.transcricao ? { ...x, texto: disse } : x)), { de: 'timi', ...f }])
+      setFalas((l) => [...l.map((x) => (x === dela && ouvido?.transcricao ? { ...x, texto: disse } : x)), { de: 'timi', ...f }, ...(entendeu?.acompanhar ? [{ de: 'timi' as const, ...entendeu.acompanhar }] : [])])
       setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nVocê respondeu: ${lembra}`.slice(-3500))
     }
     // dono 27/12 22h28: pediu para mandar algo a quem está acima. O Timi responde com o texto aprovado (as regras do banco também recusam)
@@ -419,7 +424,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
       if (j.formato === 'resposta' || j.formato === 'acao' || j.pergunta || !j.pessoas.length) { setArquivos([]); responde({ texto: aviso }, aviso); return }
       setFicha(fichaDeCriar(j, age)); responde({ texto: `${aviso} Montei com as outras pessoas para você conferir:`, montou: true }, `${aviso} Montei ${j.formato} "${j.titulo}" com as outras pessoas.`); return
     }
-    if (j.formato === 'resposta') { if (!entendeu || !comArquivo) setArquivos([]); responde({ texto: j.resposta, itens: j.itens, abrir: j.abrir }, j.resposta); return }
+    if (j.formato === 'resposta') { if (!entendeu || !comArquivo) setArquivos([]); responde({ texto: j.resposta, itens: j.itens, abrir: j.abrir }, `${j.resposta}${entendeu?.acompanhar ? `\n${entendeu.acompanhar.texto}` : ''}`); return }
     if (j.formato === 'acao') {
       const fi = fichaDaAcao(j, age)
       if (typeof fi === 'string') { responde({ texto: fi, itens: j.itens }, fi); return }
@@ -485,8 +490,8 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
   )
 
   if (passo === 'falar' && timi) {
-    return <ConversaTimi arquivos={arquivos} mudarArquivos={setArquivos} chat={timi.chat} gestao={Boolean(timi.gestao)} escrito={escrito} explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
-      ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDe(f.aviso) : [])} responder={responderAviso} apagar={apagarFala} confirmar={confirmar} desistir={() => { setFicha(null); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
+    return <ConversaTimi arquivos={arquivos} mudarArquivos={mudarDoFormulario} chat={timi.chat} gestao={Boolean(timi.gestao)} escrito={escrito} explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} pensa={ocupado} grava={gravando} segundos={segundos}
+      ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDe(f.aviso) : [])} responder={responderAviso} apagar={apagarFala} confirmar={confirmar} desistir={() => { setFicha(null); setArquivos([]); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
       extras={<>
         <label><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
         <ClipeDuasEscolhas rotulo="Arquivo" anexar={anexar} /></>}
