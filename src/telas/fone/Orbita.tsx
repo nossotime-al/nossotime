@@ -2,7 +2,7 @@
  * O celular no estilo Órbita (dono 24/12 11h40, "Escolho órbita": o que pede a pessoa no centro, o resto em volta).
  * Só no celular; a tela grande tem os oito estilos dela. São os mesmos dados, botões e funções de sempre: aqui é o desenho.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useDispositivo } from '../../lib/bloqueio'
 import { Icone } from '../../icones'
 import { atrasado, fechado, percentual, type Item } from '../../lib/modelo'
@@ -101,6 +101,9 @@ export function tempoDoItem(i: Item, agora = Date.now()): { grande: string; sub:
   const andou = i.formato !== 'simples' ? percentual(i) / 100 : i.criado_em ? (agora - i.criado_em) / Math.max(1, i.prazo - i.criado_em) : 0
   return { grande: d <= 0 ? 'Hoje' : d === 1 ? 'Amanhã' : conta(d, 'dia', 'dias'), sub: d <= 1 ? 'é o prazo' : 'para o prazo', cor: d <= 2 ? 'atencao' : 'bom', v: Math.max(0.06, Math.min(0.96, andou)) }
 }
+/** Dono 28/12: "Amanhã" e "Resolvido" saíam cortados dos dois lados. Quantas vezes o tamanho da letra a palavra mais comprida ocupa (com folga); o CSS divide a largura do lugar por isto. */
+export const larguraDaPalavra = (t: string): number => { const n = Math.max(1, ...t.split(/\s+/).map((p) => p.length)); return Math.round(n * (n > 7 ? 0.56 : 0.66) * 100) / 100 }
+export const cabe = (t: string) => ({ '--l': larguraDaPalavra(t) }) as CSSProperties
 /** Texto grande do centro: diminui quando é comprido, para caber inteiro no círculo. */
 export const Grande = ({ t, cor }: { t: string; cor?: CorOrbita }) => <strong className={'orb-grande' + (cor ? ' orb-t-' + cor : '')} data-tam={t.length > 10 ? 'p' : t.length > 7 || /^[A-Z][a-zã]{5}/.test(t) ? 'm' : undefined}>{t}</strong>
 /** Dono 26/12 22h54: "eu não gosto de poluição, simplificar o máximo". No celular o que não é o principal da tela fica atrás de um botão só. No computador nada muda. */

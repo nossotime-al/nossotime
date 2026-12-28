@@ -122,9 +122,10 @@ html:root[data-fone=orbita][data-fone] {
 /* comando no celular, proposta A (dono 27/12 22h06, "Número em destaque"): o prazo é o número grande, uma linha pequena, os ícones,
    a caixa de escrever sempre ali e um botão só para fechar. Sem anel, sem "Mais opções", sem molduras, sem segunda tela */
 html:root[data-fone=orbita][data-fone] {
-  .detalhe[data-cmd] .it-num { padding:18px 0 0 }
+  .detalhe[data-cmd] .it-num { container-type:inline-size; width:100%; padding:18px 0 0 }
   .detalhe[data-cmd] .it-num-prazo { display:grid; justify-items:center; gap:2px; width:100%; min-height:0; margin:0; padding:8px 0; border:0; background:none; box-shadow:none; font:inherit }
-  .detalhe[data-cmd] .it-num-prazo b { font-size:clamp(96px, 34vw, 140px); font-weight:800; line-height:.9; letter-spacing:-.05em; font-variant-numeric:tabular-nums }
+  /* dono 28/12 ("Amanhã" e "Resolvido" cortados): a palavra comprida diminui até caber na largura da tela; o número curto fica igual. Trava: scripts/trava-prazo-cabe.mjs */
+  .detalhe[data-cmd] .it-num-prazo b { max-width:100%; font-size:min(clamp(96px, 34vw, 140px), calc(100cqw / var(--l, 1))); font-weight:800; line-height:.9; letter-spacing:-.05em; font-variant-numeric:tabular-nums }
   .detalhe[data-cmd] .it-num-prazo small { font-size:15px; font-weight:500; color:var(--fo-sub) }
   .detalhe[data-cmd] .it-num > h1 { margin:26px 0 0 }
   .detalhe[data-cmd] .it-linha { order:2; display:flex; flex-wrap:wrap; justify-content:center; gap:4px 0; margin:8px 0 0; font-size:14px; color:var(--fo-sub) }
