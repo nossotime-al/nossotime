@@ -134,20 +134,28 @@ async function pontoNaLinha(alvo) {
   return alvo.evaluate((e) => {
     if (!(e instanceof SVGElement)) return null
     const linhas = [e, ...e.querySelectorAll('*')].filter((x) => x instanceof SVGGeometryElement)
-    const caixa = e.getBoundingClientRect()
     for (const p of linhas) {
       const m = p.getScreenCTM(); if (!m) continue
       const L = p.getTotalLength(); if (!(L > 0)) continue
       for (const f of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
         const q = p.getPointAtLength(L * f), x = q.x * m.a + q.y * m.c + m.e, y = q.x * m.b + q.y * m.d + m.f
         const ali = document.elementFromPoint(x, y)
-        if (ali && (ali === e || e.contains(ali))) return { x: x - caixa.left, y: y - caixa.top }
+        if (ali && (ali === e || e.contains(ali))) return { x, y }
       }
     }
     return null
   }).catch(() => null)
 }
-const tocarNaLinha = async (alvo, timeout) => { const p = await pontoNaLinha(alvo); return alvo.click({ timeout, ...(p ? { position: p } : {}) }) }
+// o ponto vai direto ao mouse, na tela: a caixa que o Playwright mede num desenho conta a grossura da linha e desloca o
+// ponto para fora dela (era o "coberto por <svg>" da rodada de 27/12 23h50). O ponto foi conferido na hora com elementFromPoint.
+const tocarNaLinha = async (alvo, timeout) => {
+  const svg = await alvo.evaluate((e) => e instanceof SVGElement).catch(() => false)
+  if (!svg) return alvo.click({ timeout })
+  await alvo.scrollIntoViewIfNeeded({ timeout }).catch(() => undefined)
+  await alvo.page().waitForTimeout(700) // o anel gira por 0,55 s depois de um toque
+  const p = await pontoNaLinha(alvo)
+  return p ? alvo.page().mouse.click(p.x, p.y) : alvo.click({ timeout })
+}
 // o que está por cima de um botão que não deixa tocar (vem nas linhas de baixo do erro do Playwright)
 const porCima = (e) => { const l = String(e.message).split('\n').find((x) => /intercepts pointer events/.test(x)) || ''; return (l.match(/<\w[^>]*>/) || [''])[0].slice(0, 120) }
 

@@ -20,7 +20,8 @@ export function travasDoRobo() {
   // 27/12: no anel do Órbita (desenho), o meio da caixa de cada pedaço é o número do centro, e o robô dizia "não dá para
   // tocar" em 10 telas. O robô toca na linha do anel, num ponto que o toque alcança de verdade, como a pessoa faz.
   t.push(['Robô: no desenho (anel do Órbita) toca na própria linha, não no meio da caixa', /instanceof SVGGeometryElement/.test(r) && /document\.elementFromPoint\(x, y\)/.test(r)
-    && (r.match(/await tocarNaLinha\(alvo, 5000\)/g) || []).length === 2 && /tocarNaLinha\(a2, 4000\)/.test(r) && !/await alvo\.click\(/.test(r)])
+    && (r.match(/await tocarNaLinha\(alvo, 5000\)/g) || []).length === 2 && /tocarNaLinha\(a2, 4000\)/.test(r) && !/await alvo\.click\(/.test(r)
+    && /mouse\.click\(p\.x, p\.y\)/.test(r) && !/position: p/.test(r)])
   // 11/12 (#84): regra do dono "tocar em tudo, sem exceção".
   t.push(['Robô: regra de tocar em tudo continua escrita', /Tocar em tudo, sem exceção/.test(ler('REGRAS.md'))])
   // 11/12 (#86): a rodada do meio-dia começa pelo fim, para as rodadas do dia cobrirem todas as telas.
