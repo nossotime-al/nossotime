@@ -3084,7 +3084,7 @@
    "Reunião | Orçamento 2027 | "
   ],
   "o que eu tenho que entregar essa semana?": [
-   "Esta semana: 1 prazo e 1 lembrete. [oficio]"
+   "Esta semana: 1 prazo para você fazer e 1 [oficio]"
   ],
   "a Ana tá com quantas coisas?": [
    "Com Ana: 1 em aberto. [vacina]"
@@ -3114,7 +3114,7 @@
    "Prazo: 15/01/2027, 10:00, faltam 20 dias [creche]"
   ],
   "o que é mais importante pra eu resolver agora?": [
-   "1 vence hoje. [oficio,telhado,mutirao]"
+   "1 vence hoje. [oficio,telhado]"
   ],
   "preciso marcar um encontro|com a Ana|sexta às 10h": [
    "Para que dia e hora, e com quem?",
