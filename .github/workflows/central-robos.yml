@@ -19,6 +19,8 @@ jobs:
           node-version: 22 # 13/12: as travas leem arquivos .ts (precisa do Node 22)
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Termo de uso e regras do banco em dia ANTES de juntar (28/12, o 612 e o 665 pararam a publicação)
+        run: node scripts/trava-termo.mjs && node scripts/regras.mjs && git diff --exit-code firebase/database.rules.json
       - run: npx tsc --noEmit -p .
       - run: npm run build
       - name: Travas contra erros já corrigidos
