@@ -44,5 +44,13 @@ body:has(.as-fala) .toast.toast { display:none }
    dos arquivos e o campo subia por cima da última fala. Agora a distância vem de variáveis da própria janela do lado, que não perdem para nada */
 .timi-lado { --tm-barra-pe:14px; --tm-fim-margem:110px }
 html .timi-lado.timi-lado.timi-lado .tm-barra { margin-top:auto } html .timi-lado.timi-lado.timi-lado .tm-falas { padding-bottom:14px }
+/* dono 28/12 16h29 (4ª vez): a distância sozinha não bastava, porque o campo flutuava por cima das falas: bastava rolar um pouco ou o campo crescer.
+   Agora a janela do lado não rola. Rolam só as falas (.tm-rola), e o campo fica embaixo, fora delas. As regras do timi.css vêm depois e ganham no empate, por isso o nome
+   repetido 4 vezes. Trava: scripts/trava-campo-timi.mjs */
+html .timi-lado.timi-lado.timi-lado.timi-lado { overflow:hidden }
+html .timi-lado.timi-lado.timi-lado.timi-lado .tm { height:100%; min-height:0 }
+html .timi-lado.timi-lado.timi-lado.timi-lado .tm-rola { flex:1 1 0; min-height:0; display:flex; flex-direction:column; margin:0 -20px; padding:0 20px; overflow:hidden auto; overscroll-behavior:contain }
+html .timi-lado.timi-lado.timi-lado.timi-lado .tm-rola > * { flex-shrink:0 }
+html .timi-lado.timi-lado.timi-lado.timi-lado .tm-barra { position:static; flex:none; margin-top:0; padding-top:12px }
 /* o menu aberto na tela grande fica na frente da fala dele */
 html:not([data-fone]):has(.menu-fundo) .as-fala { visibility:hidden }
