@@ -47,6 +47,13 @@ const guardadas = () => [...banco.entries()].filter(([k]) => k.startsWith('insti
   r = await perguntar({ texto: 'qual o melhor jeito de cobrar alguém' })
   assert.ok(r.resposta === 'Resposta da vida da pessoa.' && pedidos.length === 2 && guardadas().length === 0, 'guardou o que não vale para todos, ou deixou sem resposta')
 
+  // fora do Nosso Time: não responde, não manda a vida da pessoa, e da segunda vez nem pergunta (dono 28/12 11h05)
+  limpa = 'FORA.'
+  for (const gasto of [1, 0]) { r = await perguntar({ texto: 'Qual a capital da França?' }); assert.ok(r.resposta === memo.FORA && pedidos.length === gasto, 'respondeu pergunta de fora do Nosso Time') }
+  assert.ok(/SÓ O NOSSO TIME/.test(require('./timi').regrasTimi({ itens: [], reunioes: [], lembretes: [], anotacoes: [] }, true)) && require('./timi').respostaTimi({ resposta: 'FORA' }, { itens: [], reunioes: [] }).resposta === memo.FORA, 'a conversa com o contexto da pessoa aceita pergunta de fora')
+  // o que foi aprendido antes desta regra não vale mais
+  { const [k1, v1] = guardadas()[0]; banco.set(k1, { ...v1, regra: undefined, resposta: 'Paris.' }); r = await perguntar({ texto: 'Qual a capital da França?' }); assert.strictEqual(r.resposta, memo.FORA, 'usou resposta aprendida antes do limite') }
+
   const nao = ['o que eu tenho hoje?', 'a Ana é boa funcionária?', 'como está o Mutirão?', 'quem ganhou o jogo ontem?', 'explica melhor', 'qual o cpf 12345678900?']
   for (const x of nao) assert.ok(!memo.serveParaTodos(x, { gente: ['Ana Souza', 'Marcos Dias'], titulos: ['Mutirão'] }), `memorizaria: ${x}`)
   assert.ok(memo.serveParaTodos('Qual a diferença entre dispensa e inexigibilidade?', { gente: ['Ana Souza'] }), 'não aprende pergunta geral')

@@ -4,9 +4,10 @@ import type { Entendido } from './regras'
 
 /*
  * Quando o Timi passa a vez (dono 28/12: "quando o Timi não souber o que já foi treinado, automaticamente o Gemini, que já está ouvindo a
- * conversa, responde"). Primeiro sempre as regras, que são de graça e na hora. Vai para o apoio, no servidor, o que elas não entenderam, o que
- * elas só respondem "isso eu não faço" (fraco) e a continuação de uma resposta que veio do apoio ("sim", "explica melhor").
+ * conversa, responde"). Primeiro sempre as regras, que são de graça e na hora. Vai para o apoio, no servidor, o que elas não entenderam, o termo
+ * que elas só dizem onde fica (fraco) e a continuação de uma resposta que veio do apoio ("sim", "explica melhor").
  * Se o apoio não responder (sem internet, limite do mês), vale a resposta das regras, como antes.
+ * O apoio só responde sobre o Nosso Time (dono 28/12 11h05); o resto ele recusa: functions/timi-memoria.js, NO_CONTEXTO.
  */
 /** De onde veio a última fala do Timi: do apoio, e se terminou perguntando. '' = das regras. */
 export type Vinha = '' | 'resposta' | 'pergunta'

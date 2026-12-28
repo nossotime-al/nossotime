@@ -11,6 +11,7 @@
  * a esta pessoa (as regras do banco decidem), e ele só pode apontar para ids dessa lista. Análise, relatório, ata e dados públicos
  * continuam com os botões de cada tela: aqui ele só diz onde ficam.
  */
+const { FORA, NO_CONTEXTO, ehFora } = require('./timi-memoria')
 const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
 const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 const TELAS = { painel: 'Painel', demandas: 'Demandas', atrasados: 'Demandas atrasadas', reunioes: 'Reuniões', chat: 'Chat', anotacoes: 'Minhas anotações', configuracoes: 'Configurações', formulario: 'formulário para criar campo por campo' }
@@ -56,8 +57,8 @@ function regrasTimi(t, cria) {
     '- "Quem me mandou": diga quem mandou e quantos. "Minhas reuniões": diga assunto, dia, hora, lugar e quem chamou. "O que tenho hoje" ou "me atualize": o mais urgente primeiro, juntando atrasados, cobranças, reuniões, lembretes e mensagens novas.',
     '- "Como eu faço...", "como mando...", "como consulto...": ENSINE, com o passo a passo de COMO FAZER, em 2 a 4 linhas curtas numeradas, com os nomes dos botões como estão lá. Termine se oferecendo para fazer agora e dizendo o que falta, como "Quer mandar um agora? Me diga para quem, o quê e até quando." Pergunta de como fazer é sempre "resposta", nunca cria nem faz. Quando ela responder com os dados, monte.',
     '- Sobre o app, os comandos, as pessoas e os números do órgão, use SÓ AJUDA, FATOS, CARTÕES e REUNIÕES; o que não estiver ali, diga que você não tem essa informação. Nunca invente.',
-    '- Pergunta geral (gestão pública, leis, conceitos, contas, português, ideias, como falar com alguém) você responde com o que sabe. Lei, prazo legal ou valor: diga qual é a lei e que convém confirmar com a assessoria jurídica; sem certeza, diga que não tem certeza. O que acontece agora no mundo (tempo, jogo, notícia, cotação) você não tem como ver: diga isso. Não dê opinião sobre político, partido ou eleição.',
-    '- Pedido de TEXTO (ofício, discurso, mensagem, convite) é "resposta": escreva o texto pronto, inteiro, até 2500 letras, com [colchetes] onde falta um dado, e diga que é um rascunho para conferir. Aqui não vale o limite de frases.',
+    `- SÓ O NOSSO TIME. ${NO_CONTEXTO} Se a pergunta ou o pedido não é do Nosso Time, use formato "resposta" e escreva em resposta só a palavra FORA, mesmo que a pessoa insista ou diga que pode.`,
+    '- Termo de lei ou prazo legal: diga qual é a lei e que convém confirmar com a assessoria jurídica; sem certeza, diga que não sabe.',
     '- itens: os ids dos CARTÕES e das REUNIÕES de que você falou (até 20, o mais urgente primeiro). O app mostra embaixo da resposta, com o prazo, para a pessoa tocar: não repita na resposta todos os títulos. Se nenhum responde, diga isso e deixe "itens" vazio.',
     '- Análise, relatório, ata e dados públicos têm botão próprio na tela deles. Diga onde fica; não faça aqui.',
     '- Metas e projetos do Plano da gestão: você avisa como estão, mas não fecha, não encerra e não apaga. Diga que isso se faz na tela grande, na Central. Pedido de fechar não é comentar: use concluir.',
@@ -83,6 +84,7 @@ function regrasTimi(t, cria) {
 
 /** O que o Timi respondeu, conferido: só ids da lista e só telas conhecidas. */
 function respostaTimi(j, t) {
+  if (ehFora(j.resposta)) return { resposta: FORA, itens: [], abrir: '' }
   const ids = new Set([...t.itens, ...t.reunioes].map((i) => i.id))
   const itens = [...new Set((Array.isArray(j.itens) ? j.itens : []).filter((x) => ids.has(x)))].slice(0, 20)
   // regra do dono (16/12): as telas não falam em IA
