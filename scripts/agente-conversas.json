@@ -638,10 +638,10 @@
    "Aqui estão as Reuniões."
   ],
   "vai pra dados públicos": [
-   "Dados públicos ficam no menu do alto. Lá"
+   "Diga qual dado você quer ver. Eu mostro "
   ],
   "qual a população de Maceió?": [
-   "Isso fica em Dados públicos, no menu do "
+   "Não achei esse dado. Me diga o nome dele"
   ],
   "o que aconteceu hoje?": [
    "Hoje: nada novo nos seus comandos."
@@ -1476,7 +1476,7 @@
    "Está com Carlos Lima. [mutirao]",
    "Não achei nenhum comando sobre \"seguranç",
    "Não achei nenhum comando sobre \"índice d",
-   "Isso fica em Dados públicos, no menu do "
+   "Não achei esse dado. Me diga o nome dele"
   ],
   "Vou entrar de férias|Reforma|Vamos fazer a reforma da escola|Comando": [
    "Férias | Férias e substituto | ",
@@ -1541,7 +1541,7 @@
    "Vamos manter o respeito por aqui. Como p"
   ],
   "como está a dengue, seu burro?": [
-   "Isso fica em Dados públicos, no menu do "
+   "Não achei esse dado. Me diga o nome dele"
   ],
   "Carlos, seu idiota": [
    "Vamos manter o respeito por aqui. Como p"

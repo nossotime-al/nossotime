@@ -62,9 +62,9 @@ export const AJUDA: Record<string, string> = {
   'g1-cobrar-enviar': 'Envia a cobrança com a sua mensagem para quem responde por cada item. Fica no histórico.',
   'g1-prazo-salvar': 'Salva a nova data, que tem que ser depois do prazo atual. O motivo fica no histórico e a equipe recebe. Mais 3, 7 ou 15 dias já preenchem a data.',
   'g1-blocos': 'Mostra os seus blocos desta página por cima da cena. O número diz quantos blocos ela tem.',
-  'g1-avisos-dados': 'Abre os alertas dos dados da sua secretaria, como dinheiro que entrou e números fora da média.',
   // Central · Reunião
   'g1-marcar': 'Abre a janela para marcar a reunião: dia, hora, onde e quem faz a ata. Na lista abaixo, toque numa data para ver a pauta dela.',
+  'tm-compartilhar': 'Manda este dado para quem você escolher, com a fonte e a data da última atualização.',
   'g1-apresentar': 'Mostra a pauta em tela cheia, um assunto por vez, para todos verem na reunião. Use as setas do teclado para passar.',
   'g1-marcar-ok': 'Marca a reunião. Se escolheu repetir, marca todas até o prazo da meta e chama quem cuida dela. Ao mudar, guarda o novo dia e hora.',
   'g1-decidir': 'Cria um comando com o que foi decidido para o responsável, com prazo até o dia escolhido às 18h. A pessoa é avisada.',
@@ -325,11 +325,10 @@ export const AJUDA: Record<string, string> = {
   // celular
   'cel-anel': 'Quantas coisas esperam uma ação sua hoje. Quando o anel fecha, você está em dia.',
   'cel-acoes': 'Cada cartão é uma coisa para resolver, com o botão direto (Ver, Dar ciência, Responder, Aceitar). Vermelho é cobrança, amarelo é prazo ou ciência, azul é reunião.',
-  'cel-alertas': 'Dinheiro que entrou e dados que fugiram da média, só os mais novos. O resto fica no computador.',
   'cel-tarefas': 'Quantas tarefas estão abertas, atrasadas e quantas você concluiu na semana.',
   'cel-numeros': 'Seus comandos atrasados e quem da equipe está online agora. Toque para ver a lista.',
   'cel-tela': 'Escolha como o início aparece no celular: Foco do dia (principal), Abas e cartões deslizantes ou Mosaico de botões.',
-  'cel-pc': 'O celular é para agir rápido. Dados públicos, ADM, antessala e páginas do painel ficam na tela do computador.',
+  'cel-pc': 'O celular é para agir rápido. As telas de dados públicos, metas, apresentações, ADM e antessala ficam no computador. Para saber um dado, pergunte ao Timi.',
 }
 /** Peças do painel cujo id muda (topo-*, bloco-*) usam a ajuda do grupo. */
 export function chaveDaPeca(id: string): string | undefined {

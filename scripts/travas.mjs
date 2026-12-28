@@ -3112,7 +3112,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Celular em Órbita: todas as telas do dia a dia têm o desenho, do Painel às Reuniões', usa('telas/Celular.tsx', /<PainelOrbita /) && usa('ui.tsx', /<LinhaDoItem /) && usa('telas/ItemTela.tsx', /<TopoDoItem /) && usa('telas/Reunioes.tsx', /<Mosaico /)
     && usa('telas/Chat.tsx', /<PessoasEmOrbita /) && usa('telas/LeituraDado.tsx', /<NumerosEmOrbita /) && usa('telas/ComandoVoz.tsx', /cv-orbita/)
     && ['.dock', '.menu-painel', '.nt-gaveta', '.fo'].every((x) => css.includes(x)))
-  trava('Celular em Órbita: nenhuma função some (cobrar, prazo, alertas, mensagens, escrever à mão, criar meta)', usa('telas/Celular.tsx', /<PainelOrbita [\s\S]{0,900}podeCobrar=[\s\S]{0,300}mensagens=[\s\S]{0,300}alertas=\{alertas\}/)
+  trava('Celular em Órbita: nenhuma função do dia a dia some (cobrar, prazo, mensagens, escrever à mão)', usa('telas/Celular.tsx', /<PainelOrbita [\s\S]{0,900}podeCobrar=[\s\S]{0,300}mensagens=/)
     && usa('telas/ComandoVoz.tsx', /escrever/) && usa('telas/LeituraDado.tsx', /meta: ir && <MetaDaLinha /) && /pedirCobranca/.test(telas))
 }
 
@@ -3397,6 +3397,10 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   }
   // dono 27/12 2h10: "perfis de chefes e gabinetes, todos os dados públicos, metas e pente fino tem que ser respondidos... atualizado"
   {
+    const { celularSemDados } = await import('./trava-celular-sem-dados.mjs'), semDados = celularSemDados(); for (const x of semDados) console.error('ERRO ' + x)
+    trava('Celular (dono 28/12): sem tela de dado público e sem criar meta; o Timi responde, com fonte, atualização e Compartilhar', !semDados.length)
+    const { testarDados } = await import('./testar-dados-timi.mjs'), todoDado = await testarDados(); for (const x of todoDado.falhas) console.error('ERRO ' + x)
+    trava('Timi (dono 28/12): responde qualquer dado público, com a fonte e a última atualização', !todoDado.falhas.length)
     const { testarGestao } = await import('./testar-gestao-timi.mjs'), t = testarGestao(), gt = ler('src/telas/gestaoTimi.ts'), da = ler('src/lib/agente/dados.ts'), pf = ler('src/telas/PenteFino.tsx')
     trava(`Timi responde aos chefes e gabinetes sobre dados públicos, metas e pente-fino (${t.total} perguntas)`, t.falhas.length === 0 && t.total >= 60, t.falhas.join(' | ').slice(0, 600))
     trava('Timi: dados, metas e pente-fino lidos na hora da pergunta, só para quem vê Dados públicos e só da pasta do secretário', /const gestaoTimi = veDados \? \{ area: areaDados/.test(ler('src/App.tsx')) && (ler('src/App.tsx').match(/gestao=\{gestaoTimi\}/g) ?? []).length === 3 && /leituras: leiturasDe\(quadros, area\)/.test(gt) && /fontes: fontesDados\(area\)/.test(gt) && /filter\(\(i\) => daPasta\(i, area\)\)/.test(gt) && !/localStorage|sessionStorage|fetch\(/.test(gt + da) && /timi!\.gestao &&[^\n]*await responderGestao/.test(cv))

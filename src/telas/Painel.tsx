@@ -393,7 +393,7 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
   // Pedido do dono (06/12): páginas 1 a 3 só com as telas operacionais dos chefes. Da página 4 em diante, os
   // Dados públicos (e o que vier depois): recursos e contas (B1-07), alertas de saúde (B1-09) e os quadros das fontes.
   // A alfabetização (B1-01) fica no quadro "Dados do IBGE".
-  // no celular não há página 4: os alertas ficam na tela única (B3-07: celular só para agir)
+  // no celular não há dado público nem alerta dele (dono 28/12): é tarefa de tela grande, e o Timi responde na conversa
   const verSaude = dadosTodos || ((eu.tipo === 'secretario' || eu.dono) && areaOrg === 'saude')
   // B3-07 (dono 07/12): no celular a tela é outra, só para agir (3 modelos, escolha em Configurações)
   // 11/12: o "Abrir" e o "Ver" da lista do celular abrem a folha do item; sem a folha aqui, o toque não fazia nada
@@ -401,14 +401,13 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
   const comInicio = Boolean(quadro) && quadro!.layout !== 'cartoes' && !comBlocos(quadro!.layout) && pagina === 1
   const inicio = comInicio && !celular && comNumeros(quadro!.layout) ? <InicioEmCena quadro={quadro!} eu={eu} itens={chefe ? meusAbertos : abertos} central={comCentral} reunioes={reunioes} ir={ir} palavra={chefe ? COMANDO : TAREFA} pct={n.pct} podeMandar={(veTudo && !eu.visita) || Boolean(eu.adm)}
     pedidos={pedidosFila.length} verPedidos={() => dispatchEvent(new CustomEvent('nt-ver-bloco', { detail: 'pedidos' }))} /> : comInicio ? <Inicio quadro={quadro!} eu={eu} itens={chefe ? meusAbertos : abertos} membros={membros} central={comCentral} reunioes={reunioes} ir={ir} celular={celular} palavra={chefe ? COMANDO : TAREFA} pct={n.pct} entregas7={entregas7} podeMandar={(veTudo && !eu.visita) || Boolean(eu.adm)}
-    pedidos={pedidosFila.length} verPedidos={() => { if (celular) { escolherLayoutInicio('cartoes'); setTimeout(verPedidos, 400) } else dispatchEvent(new CustomEvent('nt-ver-bloco', { detail: 'pedidos' })) }}
-    avisos={celular && (ehChefe(eu.tipo) || eu.dono) ? <><AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />{verSaude && <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />}</> : undefined} /> : undefined
+    pedidos={pedidosFila.length} verPedidos={() => { if (celular) { escolherLayoutInicio('cartoes'); setTimeout(verPedidos, 400) } else dispatchEvent(new CustomEvent('nt-ver-bloco', { detail: 'pedidos' })) }} /> : undefined
   const botaoLayout = quadro && pagina === 1 && !celular ? <BotaoLayout layout={quadro.layout} /> : undefined
   // dono 24/12 9h20: a página 1 também mostra os blocos dela no estilo novo (Palco, Mural e Índice)
   const palcoDaPagina1 = quadro && pagina === 1 && comBlocos(quadro.layout) ? { ...quadro, layout: quadro.layout, botaoLayout } : undefined
   if (celular && inicio) return <>{inicio}<FolhaDetalhe eu={eu} membros={membros} ir={ir} /></>
   if (celular) return <>
-    <InicioCelular botaoLayout={botaoLayout} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} nomeOrg={nomeOrg} alertasTodas={dadosTodos} verSaude={Boolean(verSaude)} />
+    <InicioCelular botaoLayout={botaoLayout} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} nomeOrg={nomeOrg} />
     <FolhaDetalhe eu={eu} membros={membros} ir={ir} />
   </>
   // Dono 08/12: uma página exclusiva para cada dado (4 IBGE, 5 Emendas...). Os avisos vão para a página do dado a que se referem.
@@ -452,8 +451,6 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
     // Cartão mãe "Time em Campo" (dono 07/12, Modelo A): formulários das equipes, nasce na página 2
     ...(veTudo || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) ? [{ id: 'time-em-campo', titulo: 'Time em Campo', col: 'meio' as const, pagina: 2, no: <CartaoTimeEmCampo todas={dadosTodos} ir={ir} /> }] : []),
     ...(veTudo ? [{ id: 'operacao', titulo: 'Time Resolve · Chamados', col: 'lado' as const, no: <TimeOperacao /> }, { id: 'inspecao', titulo: 'Time em Campo · Inspeção', col: 'lado' as const, no: <InspecaoResumo /> }] : []),
-    ...(celular && (ehChefe(eu.tipo) || eu.dono) ? [{ id: 'recursos', titulo: 'Recursos e contas', col: 'lado' as const, no: <AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),
-    ...(celular && verSaude ? [{ id: 'alertas-saude', titulo: 'Alertas de saúde', col: 'lado' as const, no: <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),
     ...blocosSoltos.map((b) => ({ id: 'bloco-' + b.id, titulo: b.titulo, col: 'lado' as const, no: <BlocoSolto b={b} /> })),
     ...(podeCartao ? [{ id: 'novo-cartao', titulo: 'Novo cartão', col: 'lado' as const, no: <AddCartao /> }] : []),
     ...(comBanco ? Object.keys(cfgPainel.banco ?? {}).filter((k) => { const b = itemBanco(k, cfgPainel.banco?.[k]?.titulo); return b && servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) }).map((k) => {
