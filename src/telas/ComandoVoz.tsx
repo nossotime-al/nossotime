@@ -11,6 +11,7 @@
  * 5) 14/12 (dono, sugestão 14): ofício, requerimento ou outro PDF anexado vai para a IA ler (até 2, até 6 MB cada) e
  *    basta o PDF para montar o comando. O PDF continua indo inteiro no anexo do comando. PDF maior não é lido, só anexado.
  */
+import { cobreSenha, falaDeSenha, respostaDaSenha } from '../lib/agente/senha'
 import { useEffect, useRef, useState } from 'react'
 import { montarComandoVoz, pedirAoTimi, type AcaoTimi, type ComandoMontado, type ParaOAgente } from '../lib/dados'
 import { chegouPergunta, chegouTreino, contextoTimi, fecharReservadas, guardarConversa, lerConversa, type Fala, type VidaTimi } from '../lib/timi'
@@ -341,7 +342,8 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     const aberta = ficha && { ...ficha, campos: ficha.campos.map((c) => ({ ...c, valor: escrito.current[c.k] ?? c.valor })) }, tinhaFicha = Boolean(ficha)
     const soExplica = (t: string) => !tinhaFicha && !treino && !arquivos.length && perguntaOQueSei(t)
     if (!audio && soExplica(corpo.texto)) { setTexto(''); setExplica((x) => x + 1); return }
-    const dela: Fala = { de: 'eu', texto: corpo.texto || (audio ? 'Mensagem de voz' : 'Veja este documento') }
+    const antesDele = [...falas].reverse().find((f) => f.de === 'timi')?.texto
+    const dela: Fala = { de: 'eu', texto: cobreSenha(corpo.texto, antesDele) || (audio ? 'Mensagem de voz' : 'Veja este documento') }
     setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), dela]); setTexto(''); setFicha(null)
     const v = await vidaAgora(timi!); setVida(v)
     const age = quemAge(v), aoTimi = (c: Partial<typeof corpo>) => pedirAoTimi({ ...corpo, ...c, timi: contextoTimi(v, textoDasConfiguracoes(cor)) })
@@ -352,6 +354,14 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     setAudio(null)
     if (!disse && !corpo.fotos.length && !corpo.documentos.length) { setFalas((l) => l.filter((f) => f !== dela)); throw new Error('Não ouvi nada. Fale de novo, perto do microfone.') }
     if (soExplica(disse)) { setFalas((l) => l.filter((f) => f !== dela)); setExplica((x) => x + 1); return }
+    // senha: a fala fica coberta na tela, no histórico e no que ele lembra; o formulário aberto continua (dono 27/12 23h22)
+    const senha = falaDeSenha(disse, antesDele)
+    if (senha) {
+      const texto = respostaDaSenha(senha), coberta = cobreSenha(disse, antesDele)
+      setPendente(undefined); setArquivos([]); if (aberta) setFicha(aberta)
+      setFalas((l) => [...l.map((x) => (x === dela ? { ...x, texto: coberta } : x)), { de: 'timi', texto: aberta ? `${texto} O formulário continua aqui.` : texto, ...(aberta ? { montou: true } : {}) }])
+      setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${coberta}\nVocê respondeu: ${texto}`.slice(-3500)); return
+    }
     // o formulário na tela também é uma pergunta: "às 16h", "tira o Carlos", "é na sala 2" mexem nele (dono 27/12 1h51)
     const volta = !aberta && !pendente && voltaAoAssunto(disse) ? deixada.current : undefined, reabre = (fi: Ficha, texto: string) => {
       setFicha(fi); deixada.current = undefined

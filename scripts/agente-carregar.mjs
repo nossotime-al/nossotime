@@ -15,6 +15,7 @@ const h = registerHooks({
 export const { entender, ajustarFicha, naoEntendi, sobreQuem, voltaAoAssunto } = await import(new URL('../src/lib/agente/regras.ts', import.meta.url))
 export const { doManual, MANUAL } = await import(new URL('../src/lib/agente/manual.ts', import.meta.url))
 export const calma = await import(new URL('../src/lib/agente/calma.ts', import.meta.url))
+export const senha = await import(new URL('../src/lib/agente/senha.ts', import.meta.url))
 export const modelo = await import(new URL('../src/lib/modelo.ts', import.meta.url))
 export const acoes = await import(new URL('../src/lib/acoesTimi.ts', import.meta.url))
 export const gestao = await import(new URL('../src/lib/agente/dados.ts', import.meta.url))
