@@ -36,9 +36,9 @@ export function conferirApoio() {
   for (const [f, q] of CONCEITO) if (apoio.pedeConceito(f) !== q) falhas.push(`conceito: "${f}"`)
   for (const [procurar, resposta, dito, espera] of BUSCAS) { const l = apoio.buscasDoApoio(procurar, resposta, dito); if (l.join('|') !== espera) falhas.push(`busca do apoio: "${dito}" → ${l.join('|')}`) }
   const tela = readFileSync(new URL('../src/telas/ComandoVoz.tsx', import.meta.url), 'utf8')
-  if (!/dados: oQueTem\(/.test(tela) || !/buscasDoApoio\(doApoio\.procurar/.test(tela)) falhas.push('o apoio não recebe a lista do que o app tem, ou o app não procura o que ele pediu')
+  if (!/t\.dados = oQueTem\(/.test(tela) || !/buscasDoApoio\(doApoio\.procurar/.test(tela)) falhas.push('o apoio não recebe a lista do que o app tem, ou o app não procura o que ele pediu')
   // a cópia do app que o apoio lê: inteira, com toda função, todo botão e toda página de dados (dono 28/12 15h46: "cada atualização uma cópia vai pra ele")
-  const { lerTimi, MAX_AJUDA, MAX_DADOS } = createRequire(import.meta.url)('../functions/timi.js'), tudo = timi.tudoDoApp('secretario'), chega = lerTimi({ ajuda: tudo }).ajuda
+  const { lerTimi, MAX_AJUDA, MAX_DADOS } = createRequire(import.meta.url)('../functions/timi.js'), tudo = timi.tudoDoApp({ eu: { tipo: 'secretario' } }), chega = lerTimi({ ajuda: tudo }).ajuda
   for (const f of MANUAL) if (!chega.includes(`${f.nome}: `)) falhas.push(`o apoio não recebe a função "${f.nome}"`)
   for (const k of Object.keys(ajuda.AJUDA)) if (!chega.includes(`${k}: `)) falhas.push(`o apoio não recebe o botão "${k}"`)
   if (tudo.length > MAX_AJUDA) falhas.push(`a cópia do app passou de ${MAX_AJUDA} letras e chega cortada: aumente MAX_AJUDA em functions/timi.js`)

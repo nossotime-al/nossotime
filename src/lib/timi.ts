@@ -85,7 +85,9 @@ function maisDoItem(i: Item, papel: string) {
 
 /** Tudo o que o app tem e como se usa, para o apoio ler antes de responder (dono 28/12 15h46: "manda pra ele decorar... e cada atualização uma cópia vai
  *  pra ele também"). Sai do próprio código do app: função nova no manual ou botão novo na ajuda já vai junto. Trava em scripts/testar-apoio-timi.mjs. */
-export const tudoDoApp = (tipo?: Membro['tipo']) => `COMO FAZER\n${manualDoApp(tipo)}\nCADA FUNÇÃO DO APP\n${MANUAL.map((f) => `${f.nome}: ${textoDoManual(f, tipo)}`).join('\n')}\nO QUE É CADA BOTÃO\n${Object.entries(AJUDA).map(([k, t]) => `${k}: ${t}`).join('\n')}`
+const cadaFuncao = (tipo?: Membro['tipo']) => `CADA FUNÇÃO DO APP\n${MANUAL.map((f) => `${f.nome}: ${textoDoManual(f, tipo)}`).join('\n')}\n`
+export const tudoDoApp = (v: { eu: Pick<Membro, 'tipo'> }) =>
+  `COMO FAZER\n${manualDoApp(v.eu.tipo)}\nO QUE É CADA BOTÃO\n` + Object.entries(AJUDA).map(([k, t]) => `${k}: ${t}`).join('\n') + `\n${cadaFuncao(v.eu.tipo)}`
 export function contextoTimi(v: VidaTimi, config = '', agora = Date.now()): PedidoTimi {
   const uid = v.eu.id, dela = (i: Item) => (papelNo(i, uid) === 'da equipe' ? 1 : 0)
   const abertos = v.itens.filter((i) => !fechado(i)).sort((a, b) => dela(a) - dela(b) || a.prazo - b.prazo)
@@ -93,7 +95,7 @@ export function contextoTimi(v: VidaTimi, config = '', agora = Date.now()): Pedi
   const minhas = minhasReunioes(v.reunioes, uid), adiante = minhas.filter((r) => r.quando > agora - 2 * 3600e3).sort((a, b) => a.quando - b.quando).slice(0, MAX_REUNIOES - 15), antigas = minhas.filter((r) => !adiante.includes(r)).sort((a, b) => b.quando - a.quando)
   return {
     cargo: assinatura(v.eu),
-    ajuda: tudoDoApp(v.eu.tipo),
+    ajuda: tudoDoApp(v),
     fatos: resumoDaVida(v, agora), config,
     lembretes: v.abertos.filter((a) => !a.resolvido_em).slice(0, 40).map((a) => ({ id: a.id, linha: `${curto(a.titulo, 120)} | ${dia(a.data)}` })),
     anotacoes: v.anotacoesTrancadas ? [] : [...(v.anotacoes ?? [])].sort((a, b) => b.em - a.em).slice(0, 40).map((a) => ({ id: a.id, linha: `${quando(a.em)} | ${a.fixada ? 'fixada | ' : ''}${curto(a.texto, 300)}` })),

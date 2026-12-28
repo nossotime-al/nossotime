@@ -23,7 +23,7 @@ const timi = { cargo: 'Secretário(a) de Saúde', ajuda: 'cobrar: Manda uma cobr
 const pessoas = [{ id: 'p1', nome: 'Ana Souza', cargo: 'Diretora de Saúde' }, { id: 'p2', nome: 'Carlos Lima', cargo: 'Diretor de Obras' }]
 /** O que o app diz que tem (src/telas/gestaoTimi.ts, oQueTem). Os números não vão: o Gemini só entende a pergunta e devolve o que procurar. */
 timi.dados = 'Dados do IBGE (populacao pib renda); Dengue por distrito e bairro (dengue casos bairro); Aeroporto: passageiros e voos (aeroporto passageiros voos turismo); Emprego formal (emprego vagas); Presídios: presos e vagas (presos presidios); Emendas parlamentares (emendas)'
-const CARREGA = import('../scripts/agente-carregar.mjs').then((m) => { timi.ajuda = m.timi.tudoDoApp('secretario'); timi.dados = Object.entries(m.paginasDoTimi.PAGINAS_DO_TIMI).map(([k, x]) => `${k} (${x.diz})`).join('; ') })
+const CARREGA = import('../scripts/agente-carregar.mjs').then((m) => { timi.ajuda = m.timi.tudoDoApp({ eu: { tipo: 'secretario' } }); timi.dados = Object.entries(m.paginasDoTimi.PAGINAS_DO_TIMI).map(([k, x]) => `${k} (${x.diz})`).join('; ') })
 const falar = (texto, mais = {}) => comandoVoz({ u: { uid: 's1' }, inst: 'exemplo', org: 'o1', comLimite, corpo: { pessoas, texto, timi, agente: true, ...mais } })
 const sabe = () => [...banco.keys()].filter((k) => k.includes('timi_aprendeu')).length
 /** [pergunta, a resposta serve?, entra na memória?, contexto] */

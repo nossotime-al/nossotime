@@ -158,12 +158,9 @@ async function montar({ u, inst, org, corpo, comLimite }) {
     const tudo = String(j.descricao || j.titulo || '').trim().slice(0, 2000)
     if (tudo) return { transcricao: txt(j.transcricao, 4000), formato: 'anotacao', pergunta: '', link: '', prioridade: 'normal', pessoas: [], responsavel: '', titulo: txt(j.titulo || tudo, 140), descricao: tudo, prazo: 0, nivel: 'normal', local: '', duvida: '' }
   }
-  if (timi && (!cria || j.formato === 'resposta')) {
-    const r = respostaTimi(j, timi)
-    // conferiu e é de fora mesmo: da próxima vez já sabe, sem novo gasto
-    if (pareceFora && r.resposta === memoria.FORA) await memoria.aprender(inst, texto, memoria.FORA)
-    return { transcricao: txt(j.transcricao, 4000), formato: 'resposta', ...r }
-  }
+  // conferiu com o app inteiro e é de fora mesmo: da próxima vez já sabe, sem novo gasto
+  if (pareceFora && j.formato === 'resposta' && memoria.ehFora(j.resposta)) await memoria.aprender(inst, texto, memoria.FORA)
+  if (timi && (!cria || j.formato === 'resposta')) return { transcricao: txt(j.transcricao, 4000), formato: 'resposta', ...respostaTimi(j, timi) }
   const ids = new Set(pessoas.map((p) => p.id))
   const escolhidos = [...new Set((Array.isArray(j.pessoas) ? j.pessoas : []).filter((x) => ids.has(x)))].slice(0, 30)
   const responsavel = escolhidos.includes(j.responsavel) ? j.responsavel : escolhidos[0] || ''

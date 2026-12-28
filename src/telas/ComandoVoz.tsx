@@ -358,7 +358,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     const dela: Fala = { de: 'eu', texto: cobreSenha(corpo.texto, antesDele) || (audio ? 'Mensagem de voz' : 'Veja este documento') }
     setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), dela]); setTexto(''); setFicha(null)
     const v = await vidaAgora(timi!); setVida(v)
-    const age = quemAge(v), aoTimi = (c: Partial<Parameters<typeof pedirAoTimi>[0]>) => { const t = { ...contextoTimi(v, textoDasConfiguracoes(cor)), ...(timi!.gestao && !treino ? { dados: oQueTem(timi!.gestao) } : {}) }; return pedirAoTimi({ ...corpo, ...c, timi: /\b(?:anot|guard)/i.test(c.texto ?? '') ? t : { ...t, anotacoes: [], fatos: t.fatos.split('\n').filter((l) => !l.startsWith('ANOTAÇÕES')).join('\n') } }) }
+    const age = quemAge(v), aoTimi = (c: Partial<Parameters<typeof pedirAoTimi>[0]>) => { const t = contextoTimi(v, textoDasConfiguracoes(cor)); if (timi!.gestao) t.dados = oQueTem(timi!.gestao); return pedirAoTimi({ ...corpo, ...c, timi: /\b(?:anot|guard)/i.test(c.texto ?? '') ? t : { ...t, anotacoes: [], fatos: t.fatos.split('\n').filter((l) => !l.startsWith('ANOTAÇÕES')).join('\n') } }) }
     // dono 27/12: o agente de regras é o titular. A fala vira texto e ele responde na hora e de graça. O que ele não sabe, o Gemini responde
     // (dono 28/12), e a resposta geral fica na memória do Timi. Sem resposta de lá (ou sem internet), ele abre o formulário com o que deu para entender.
     // As anotações da pessoa só vão junto quando ela fala delas.
