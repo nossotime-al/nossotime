@@ -34,7 +34,7 @@ export const PARADAS: Parada[] = [
   { alvo: 'layout', nome: 'Layout', texto: 'Muda o jeito da tela. As informações e os botões continuam os mesmos.' },
   { alvo: 'sino', nome: 'Avisos', texto: AJUDA.sino },
   { alvo: 'atualizar', nome: 'Atualizar', texto: 'Traz a versão mais nova do app.' },
-  { alvo: 'menu', nome: 'Menu', texto: 'O resto do app fica aqui: Configurações, Suporte e as outras telas. No celular, o Chat e os seus lembretes também. Para rever esta visita, toque em Conhecer o app.' },
+  { alvo: 'menu', nome: 'Menu', texto: 'O resto do app fica aqui: Configurações, Suporte e as outras telas. No celular, as suas anotações e os seus lembretes também. Para rever esta visita, toque em Conhecer o app.' },
   { alvo: 'ajuda', nome: 'O ponto de interrogação', texto: 'Ficou em dúvida em um botão? Toque no "?" ao lado dele e leia o que ele faz.' },
 ]
 /** As paradas desta tela. Nos layouts em tela cheia não há barra: quem abre Demandas e Chat é o Timi, e a parada dele diz isso; Reuniões está no menu. */
