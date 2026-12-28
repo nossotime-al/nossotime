@@ -83,7 +83,7 @@ function lista(f: F, p: Extract<Pagina, { tipo: 'lista' }>) {
   })
 }
 function daMeta(f: F, p: Extract<Pagina, { tipo: 'meta' }>, fotos: Fotos) {
-  const { g, c } = f, m = p.m, L = W - 2 * M, im = p.foto && fotos.get(p.foto.url), base = im ? 760 : 960
+  const { c } = f, m = p.m, L = W - 2 * M, im = p.foto && fotos.get(p.foto.url), base = im ? 760 : 960
   encher(f, c.papel); escrito(f, quandoFoi(m), M, M + 22, 28, c.cinza)
   let y = M + 84
   if (m.numero) y = gigante(f, m.numero, M, y, L, 250, c.forte) + 58

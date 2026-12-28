@@ -53,9 +53,9 @@ export function LivroGestao({ eu, metas, mapa, p, chave, periodo, lugar, quem, v
     const mostrar = async (virar: boolean) => {
       const w = pl.clientWidth, h = pl.clientHeight, lados = aberta.length, z = Math.min((w - 8) / (PAG.W * lados), (h - 12) / PAG.H); if (z <= 0) return
       const dpr = Math.min(2.5, devicePixelRatio || 1), cw = Math.round(PAG.W * lados * z * dpr), ch = Math.round(PAG.H * z * dpr), nova = document.createElement('canvas'); nova.width = cw; nova.height = ch
-      const cores = coresDoLivro(), g = nova.getContext('2d')!, guard = fotos.current
-      const abertas = await Promise.all(aberta.map((x) => (x ? abrirDa(x, guard) : null))); if (!vivo) return
-      while (guard.size > 14) guard.delete(guard.keys().next().value!)
+      const cores = coresDoLivro(), g = nova.getContext('2d')!, memoria = fotos.current
+      const abertas = await Promise.all(aberta.map((x) => (x ? abrirDa(x, memoria) : null))); if (!vivo) return
+      while (memoria.size > 14) memoria.delete(memoria.keys().next().value!)
       aberta.forEach((x, i) => { if (!x) return; const n = dentro.indexOf(x) + 1; g.setTransform(z * dpr, 0, 0, z * dpr, i * PAG.W * z * dpr, 0); g.save(); g.beginPath(); g.rect(0, 0, PAG.W, PAG.H); g.clip(); desenharPagina(g, x, n, cores, abertas[i]!)
         // a dobra do papel
         if (lados === 2 && n) { const s = g.createLinearGradient(i ? 0 : PAG.W, 0, i ? 120 : PAG.W - 120, 0); s.addColorStop(0, cores.veu); s.addColorStop(1, cores.nada); g.globalAlpha = 0.42; g.fillStyle = s; g.fillRect(i ? 0 : PAG.W - 120, 0, 120, PAG.H) } g.restore() })
@@ -93,7 +93,7 @@ export function LivroGestao({ eu, metas, mapa, p, chave, periodo, lugar, quem, v
   const guardar = (l: LivroGuardado) => executar(async () => { await guardarLivro(chave, { ...(guardado ?? {}), ...l }, eu.id); setJanela(null) })
   const onde = folhas[k].map((x) => (x ? dentro.indexOf(x) + 1 : 0)).filter(Boolean), aqui = onde.length ? `${onde.length > 1 ? 'Páginas' : 'Página'} ${onde.join(' e ')} de ${dentro.length}` : k ? 'Contracapa' : 'Capa'
   return createPortal(
-    <div className="anm-apres lv" role="dialog" aria-modal="true" aria-label={`Livro da gestão: ${titulo}`} tabIndex={-1} ref={raiz}
+    <div className="lv anm-apres" role="dialog" aria-modal="true" aria-label={`Livro da gestão: ${titulo}`} tabIndex={-1} ref={raiz}
       onTouchStart={(e) => { x0.current = e.touches[0].clientX }} onTouchEnd={(e) => { if (x0.current == null || janela) return; const n = e.changedTouches[0].clientX - x0.current; x0.current = null; if (Math.abs(n) > 60) andar(n < 0 ? 1 : -1) }}>
       <header><button type="button" className="ep-link" onClick={voltar}>‹ Voltar ao histórico</button><nav aria-label="Páginas"><button type="button" aria-label="Página anterior" disabled={k === 0} onClick={() => andar(-1)}><Icone n="voltar" t={18} /></button><span>{aqui}</span><button type="button" aria-label="Próxima página" disabled={k === folhas.length - 1} onClick={() => andar(1)}><Icone n="seta" t={18} /></button></nav></header>
       <div className="anm-palco" ref={palco}><canvas ref={tela} className={emPe ? '' : k === 0 ? 'so-capa' : k === folhas.length - 1 ? 'so-contra' : ''} role="img" aria-label={folhas[k].map((x) => (x ? falado(x) : '')).filter(Boolean).join('. ')} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); andar(e.clientX - r.left > r.width / 2 ? 1 : -1) }} /></div>
@@ -113,7 +113,7 @@ export function LivroGestao({ eu, metas, mapa, p, chave, periodo, lugar, quem, v
     </div>, document.body)
 }
 function Escolher({ todas, inicial, ocupado, guardar }: { todas: MetaDoLivro[]; inicial: Set<string>; ocupado: boolean; guardar: (s: Set<string>) => void }) {
-  const [s, setS] = useState(inicial), troca = (id: string) => setS((a) => { const n = new Set(a); if (!n.delete(id)) n.add(id); return n })
+  const [s, setS] = useState(inicial), troca = (id: string) => setS((a) => new Set(a.has(id) ? [...a].filter((x) => x !== id) : [...a, id]))
   return <>
     <p className="ep-dica">{plural(todas.length, 'meta concluída', 'metas concluídas')} no período. As cumpridas já entram. As outras só entram se você marcar, e o livro conta como terminaram.</p>
     <div className="ep-escolha lv-metas" role="group" aria-label="Metas do livro">{todas.map((m) => <button key={m.id} type="button" role="checkbox" aria-checked={s.has(m.id)} onClick={() => troca(m.id)}><i aria-hidden="true" /><span>{m.titulo}<small>{resultadoDe(m.res)}, {quandoFoi(m)}</small></span></button>)}</div>
