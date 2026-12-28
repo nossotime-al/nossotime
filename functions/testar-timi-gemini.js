@@ -34,13 +34,15 @@ const CASOS = [
   ['com a Ana, amanhã às 15h', (r) => r.formato === 'reuniao' && r.pessoas.join() === 'p1', false, { seguida: true, antes: 'A pessoa disse: queria juntar o pessoal para falar das vacinas\nVocê respondeu: Quem vai participar da reunião, e que dia e horário?' }],
 ]
 ;(async () => {
-  const erros = []
+  const erros = [], ditas = []
   for (const [q, serve, guarda, mais] of CASOS) {
     const antes = sabe(), t = Date.now(), r = await falar(q, mais).catch((e) => ({ formato: 'erro', resposta: e.message })), entrou = sabe() > antes
     const ok = r.formato !== 'erro' && (guarda === null || entrou === guarda) && serve(r) && !/\*\*|Gemini|intelig[êe]ncia artificial/.test(r.resposta || '')
     if (!ok) erros.push(q)
-    console.log(`::notice title=${ok ? 'certo' : 'ERRADO'}::${q} => [${r.formato}${entrou ? ', memorizou' : ''}, ${((Date.now() - t) / 1000).toFixed(1)} s] ${String(r.resposta || r.titulo || r.acao).replace(/\s+/g, ' ').slice(0, 600)}`)
+    ditas.push(`${ok ? 'certo' : 'ERRADO'}: ${q} => [${r.formato}${entrou ? ', memorizou' : ''}, ${((Date.now() - t) / 1000).toFixed(1)} s] ${String(r.resposta || r.titulo || r.acao).replace(/\s+/g, ' ').slice(0, 500)}`)
   }
+  // o GitHub mostra só 10 avisos: vão de quatro em quatro
+  for (let k = 0; k < ditas.length; k += 4) console.log(`::notice title=respostas::${ditas.slice(k, k + 4).join(' ### ')}`)
   const n = sabe(), mes = () => [...banco.entries()].find(([k]) => /consumo_ia\/meses\/[\d-]+$/.test(k))[1], c = mes().chamadas, t = Date.now(), r = await falar('Timi, me explica o que é um empenho')
   if (mes().chamadas !== c || sabe() !== n || !r.resposta) erros.push('segunda vez')
   console.log(`::notice title=memória::segunda vez em ${Date.now() - t} ms, sem gasto: ${r.resposta.slice(0, 120)}`)
