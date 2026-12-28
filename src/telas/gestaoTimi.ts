@@ -1,6 +1,7 @@
 import { get, ref, type Unsubscribe } from 'firebase/database'
 import { assuntoDe, EXPLICA_PENTE, leiturasDe, perguntaOQueEPente, responderMetas, responderPente, type Assunto, type PenteLido, type RespostaGestao, type Resto } from '../lib/agente/dados'
-import { mostrarResto, paginaInteira, pedeOResto, responderQualquerDado } from '../lib/agente/detalhes'
+import { comLugar, deQueCidade, responderCidade, type Cidade } from '../lib/agente/cidades'
+import { mostrarResto, paginaInteira, pedeOResto, responderQualquerDado, type Pedido } from '../lib/agente/detalhes'
 import { montarArvore, semObjetivo, SEM_OBJETIVO } from '../lib/arvore'
 import { escutarItemFora } from '../lib/dados'
 import { meuNumero } from '../lib/donoDoAssunto'
@@ -27,25 +28,31 @@ export type FalaGestao = RespostaGestao & { assunto: Assunto; /** veio do pente-
 
 const EXT = `instituicoes_extensoes/${INST}`
 /** O valor de agora no banco. Sem internet ou sem permissão em 9 segundos, segue sem ele: o Timi diz que não conseguiu ler. */
-const ler = <T,>(c: string): Promise<T | null> => Promise.race([get(ref(db, `${EXT}/${c}`)).then((s) => s.val() as T | null, () => null), new Promise<null>((ok) => setTimeout(() => ok(null), 9000))])
+const ler = <T,>(c: string, raiz = EXT): Promise<T | null> => Promise.race([get(ref(db, `${raiz}/${c}`)).then((s) => s.val() as T | null, () => null), new Promise<null>((ok) => setTimeout(() => ok(null), 9000))])
 const primeira = <T,>(escuta: (f: (v: T) => void) => Unsubscribe, vazio: T): Promise<T> => new Promise((ok) => {
   let parar: Unsubscribe | undefined, fim = false
   const pronto = (v: T) => { if (fim) return; fim = true; clearTimeout(t); ok(v); parar?.() }, t = setTimeout(() => pronto(vazio), 5000)
   parar = escuta(pronto); if (fim) parar()
 })
 
-async function lerDados(area: string | null) {
-  const tudo = (await ler<Record<string, unknown>>('indicadores_leitura')) ?? {}, { resumo, ...quadros } = tudo as { resumo?: { itens?: Record<string, ItemResumo> } } & Record<string, Leitura>
+async function lerDados(area: string | null, raiz = EXT) {
+  const tudo = (await ler<Record<string, unknown>>('indicadores_leitura', raiz)) ?? {}, { resumo, ...quadros } = tudo as { resumo?: { itens?: Record<string, ItemResumo> } } & Record<string, Leitura>
   return { fontes: fontesDados(area), leituras: leiturasDe(quadros, area), resumo: Object.values(resumo?.itens ?? {}).filter((i) => meuNumero(i, area)) }
 }
 // a coleta inteira de uma fonte: fica 10 minutos na memória, porque a pessoa costuma perguntar mais de uma coisa do mesmo dado
 const lidas = new Map<string, { em: number; v: Promise<unknown> }>()
-function lerFonte(f: string): Promise<unknown> {
-  const x = lidas.get(f); if (x && Date.now() - x.em < 10 * 60e3) return x.v
-  const v = ler(`indicadores/${f}`); void v.then((y) => { if (y != null) lidas.set(f, { em: Date.now(), v }) }) // falhou: não guarda, e a próxima pergunta lê de novo
+function lerFonte(f: string, raiz = EXT): Promise<unknown> {
+  const k = `${raiz}/${f}`, x = lidas.get(k); if (x && Date.now() - x.em < 10 * 60e3) return x.v
+  const v = ler(`indicadores/${f}`, raiz); void v.then((y) => { if (y != null) lidas.set(k, { em: Date.now(), v }) }) // falhou: não guarda, e a próxima pergunta lê de novo
   return v
 }
 let resto: Resto | undefined, ultima = ''
+/** Os municípios do estado, com os dados de cada um (functions/municipios.js): um lugar só por estado. */
+const municipios = (uf: string) => `instituicoes_extensoes/uf-${uf}/municipios`
+let lista: { uf: string; v: Record<string, string> } | undefined
+async function lerLista(uf: string) { if (lista?.uf !== uf) { const v = await ler<Record<string, string>>('lista', municipios(uf)); if (v) lista = { uf, v } } return lista?.uf === uf ? lista.v : {} }
+/** A cidade e a pergunta da última resposta: "e em Arapiraca?" repete a pergunta, "e a dengue?" continua na cidade. */
+let naCidade: Cidade | undefined, perguntada = ''
 /** A mesma conta da Central (src/telas/Gestao.tsx): metas com gestão e metas dos Dados públicos. */
 async function lerMetas({ area, topo }: GestaoTimi, itens: Item[]): Promise<LeituraMeta[]> {
   const [planos, tipo, salvas, alfa, sc, ed, pn] = await Promise.all([primeira<Plano[]>(escutarPlanos, []), ler<string>('indicadores/lugar/tipo'), ler<Record<string, MetaSalva>>('metas'),
@@ -69,12 +76,25 @@ export const temResto = () => Boolean(resto)
 
 /** null = a pergunta não é sobre a gestão: o agente de regras responde. `semOutra` = o agente de regras não entendeu a frase: vale procurar em todos os dados. */
 export async function responderGestao(dito: string, g: GestaoTimi, itens: Item[], antes?: Assunto, semOutra = false): Promise<FalaGestao | null> {
+  const pedidoCidade = async (c: Cidade, uf: string, claro: boolean, fundo: boolean): Promise<Pedido> => { const raiz = `${municipios(uf)}/${c.codigo}`; return { dados: { ...await lerDados(g.area, raiz), lugar: { tipo: 'municipio', nome: c.nome } }, area: g.area, claro, fundo, estado: false, ler: (f) => lerFonte(f, raiz) } }
   const pedido = async (claro: boolean, fundo: boolean) => { const [dados, tipo, nome] = await Promise.all([lerDados(g.area), lerFonte('lugar/tipo'), lerFonte('lugar/nome')]); return { dados: { ...dados, lugar: { tipo: String(tipo ?? ''), nome: String(nome ?? '') } }, area: g.area, claro, fundo, estado: tipo === 'estado', ler: lerFonte } }
   if (antes === 'dados' && pedeOResto(dito)) {
-    const r = resto ? mostrarResto(resto) : ultima ? await paginaInteira(ultima, await pedido(true, false)) : null
+    const uf = naCidade && String(await lerFonte('lugar/codigo') ?? ''), inteira = resto || !ultima ? null : await paginaInteira(ultima, naCidade ? await pedidoCidade(naCidade, uf!, true, false) : await pedido(true, false))
+    const r = resto ? mostrarResto(resto) : inteira && naCidade ? { ...comLugar(inteira, naCidade.nome), abrir: '' } : inteira
     if (r) { resto = r.resto; ultima = ''; return { assunto: 'dados', ...r } }
   }
   if (perguntaOQueEPente(dito)) return { assunto: 'pente', ...EXPLICA_PENTE }
+  // dono 28/12: "Se o perfil é gov ele ver todo o estado e não só a capital". No perfil de governo a pergunta pode ser de qualquer município
+  if (await lerFonte('lugar/tipo') === 'estado') {
+    const uf = String(await lerFonte('lugar/codigo') ?? ''), q = deQueCidade(dito, await lerLista(uf), antes === 'dados' ? { cidade: naCidade, pergunta: perguntada } : {}, String(await lerFonte('lugar/nome') ?? ''))
+    if (q) {
+      const { cidade: c, pergunta, repete } = q, b = assuntoDe(pergunta, antes === 'dados' ? antes : undefined)
+      if (b?.assunto === 'dados') {
+        const fundo = (semOutra || repete) && b.pergunta, x = await responderCidade(dito, pergunta, c, await pedidoCidade(c, uf, b.claro, fundo), await pedido(b.claro, fundo))
+        if (x) { naCidade = x.dela ? { codigo: c.codigo, nome: c.nome } : undefined; perguntada = pergunta; ultima = ''; resto = x.r.resto; return { assunto: 'dados', ...x.r } }
+      }
+    }
+  }
   const a = assuntoDe(dito, antes); if (!a) return null
   if (a.assunto === 'pente') {
     const d = await abrirPenteComSenha(g.inst, g.org)
@@ -84,5 +104,6 @@ export async function responderGestao(dito: string, g: GestaoTimi, itens: Item[]
   const r = await responderQualquerDado(dito, await pedido(a.claro, semOutra && a.pergunta))
   ultima = r?.abrir.split('dados:')[1] ?? ''
   resto = r?.resto
+  if (r) { naCidade = undefined; perguntada = dito }
   return r && { assunto: 'dados', ...r }
 }

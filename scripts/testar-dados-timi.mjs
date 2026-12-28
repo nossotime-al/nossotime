@@ -104,6 +104,8 @@ export async function testarDados(ver = false) {
   for (const t of ['mais dengue', 'como está a saúde?', 'resto da obra']) if (pedeOResto(t)) falhas.push(`"${t}" virou "mostra o resto"`)
   let r = await responderQualquerDado('dados do Raio-X do bairro', { ...m, claro: true, fundo: true }), voltas = 0; while (r?.resto && voltas++ < 20) r = mostrarResto(r.resto)
   if (!voltas || r?.resto || !HORA.test(limpa(r?.texto ?? ''))) falhas.push(`"mostra o resto" não chega ao fim da lista com a fonte e a hora (${voltas} voltas)`)
-  return { falhas, total: PAGINAS.length * 2 + CASOS.length + CORES.length, linhas }
+  // 6) no Governo, qualquer município do estado (dono 28/12)
+  const { testarCidades } = await import('./testar-cidades-timi.mjs'), cid = await testarCidades(ver); falhas.push(...cid.falhas)
+  return { falhas, total: PAGINAS.length * 2 + CASOS.length + CORES.length + cid.total, linhas }
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) { const r = await testarDados(process.argv.includes('--ver')); for (const f of r.falhas) console.error('ERRO ' + f); console.log(`Timi e os dados públicos: ${PAGINAS.length} páginas, ${r.linhas} linhas procuráveis, ${r.total} perguntas, ${r.falhas.length} falhas.`); if (r.falhas.length) process.exit(1) }

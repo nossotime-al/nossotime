@@ -27,4 +27,5 @@ export const memoria = await import(new URL('../src/lib/agente/memoria.ts', impo
 export const notificacoes = await import(new URL('../src/lib/notificacoes.ts', import.meta.url))
 export const dadosApp = await import(new URL('../src/lib/dados.ts', import.meta.url))
 export const apoio = await import(new URL('../src/lib/agente/apoio.ts', import.meta.url))
+export const cidades = await import(new URL('../src/lib/agente/cidades.ts', import.meta.url))
 h.deregister()

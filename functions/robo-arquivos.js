@@ -15,6 +15,7 @@
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
+const { emLote, umaPorLote } = require('./lote')
 
 const PASTA = path.join(os.tmpdir(), 'robo-arquivos')
 const MAX_REGISTRO = 200
@@ -30,7 +31,7 @@ function banco() {
 /** Anota no registro do Time ADM. Nunca derruba a coleta. */
 async function anotar(item) {
   const db = banco()
-  if (!db) return
+  if (!db || emLote()) return // no lote dos municípios o mesmo arquivo serve a todos: 102 anotações iguais encheriam o registro
   try {
     await db.ref('timeadm/robo_arquivos/registro').push(item)
     await db.ref(`timeadm/robo_arquivos/fontes/${item.fonte}`).set(item)
@@ -83,7 +84,7 @@ async function baixarLerApagar({ fonte, url, ler, resumo, buscar, tentativas = 8
   const caminho = path.join(PASTA, `${Date.now()}-${arquivo}`)
   const item = { fonte, arquivo, url, baixado_em: null, bytes: 0, lido: false, apagado_em: null }
   try {
-    const buf = await baixar(url, { buscar, tentativas })
+    const buf = await umaPorLote(url, () => baixar(url, { buscar, tentativas }))
     fs.writeFileSync(caminho, buf)
     item.baixado_em = Date.now()
     item.bytes = buf.length

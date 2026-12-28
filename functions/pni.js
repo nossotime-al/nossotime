@@ -250,8 +250,11 @@ async function resumirMes(arq, lugar) {
   const rl = readline.createInterface({ input: entrada, crlfDelay: Infinity })
   let cab = null, sep = ';', iMun, iMunEst, iVac, iSig, iDose, iIdade, iUf
   const cod6 = String(lugar.codigo).slice(0, 6)
-  const estado = lugar.tipo === 'estado'
+  const estado = lugar.tipo === 'estado', temUf = new RegExp(`(?:^|[;,"\\s])${lugar.uf}(?:$|[;,"\\s])`)
   const vacinas = {}, alvo = {}
+  // 28/12 (dono: todo dado da capital tem que existir para os outros municípios): na leitura do estado, a mesma passada
+  // também separa por município de quem se vacinou. Assim o arquivo gigante é baixado uma vez só para todas as cidades.
+  const cidades = {}
   let linhas = 0, nVacinas = 0
   // 11/12: no arquivo novo (2026) o cabeçalho veio quebrado em mais de uma linha ("...;co_etnia" + "_indigena_paciente;...").
   // Junta as primeiras linhas até aparecer a coluna da vacina.
@@ -292,6 +295,8 @@ async function resumirMes(arq, lugar) {
     }
     // filtro rápido antes de dividir a linha
     if (!estado && !bruta.includes(cod6)) continue
+    // 28/12: no estado também (antes abria os 28 milhões de linhas do mês, coluna por coluna; a leitura levava 3 vezes mais que a da cidade)
+    if (estado && iUf >= 0 && !temUf.test(bruta)) continue
     const v = campos(bruta, sep)
     const mun = (iMun >= 0 ? v[iMun] : '') || (iMunEst >= 0 ? v[iMunEst] : '')
     if (estado) { if (!(iUf >= 0 ? v[iUf] === lugar.uf : String(mun).startsWith(String(lugar.codigo)))) continue }
@@ -307,6 +312,14 @@ async function resumirMes(arq, lugar) {
     if (!(dose in x.doses) && Object.keys(x.doses).length >= 60) throw new Error(`arquivo do PNI com doses demais na vacina "${nome.slice(0, 40)}": colunas trocadas`)
     x.total++
     x.doses[dose] = (x.doses[dose] || 0) + 1
+    let cid = null
+    if (estado && /^\d{6}/.test(mun) && mun.startsWith(String(lugar.codigo))) {
+      cid = (cidades[mun.slice(0, 6)] ||= { vacinas: {}, alvo: {}, linhas: 0 })
+      cid.linhas++
+      const y = (cid.vacinas[nome] ||= { total: 0, doses: {} })
+      y.total++
+      y.doses[dose] = (y.doses[dose] || 0) + 1
+    }
     // dose que conta para a cobertura, na idade certa
     const nv = sem(`${nome} ${iSig >= 0 ? v[iSig] : ''}`), nd = sem(dose)
     const idade = iIdade >= 0 ? Number(v[iIdade]) : null
@@ -314,11 +327,12 @@ async function resumirMes(arq, lugar) {
       if (!k.busca.test(nv) || !k.dose.test(nd)) continue
       if (idade != null && Number.isFinite(idade) && idade !== k.idade) continue
       alvo[k.id] = (alvo[k.id] || 0) + 1
+      if (cid) cid.alvo[k.id] = (cid.alvo[k.id] || 0) + 1
     }
   }
   } finally { clearInterval(vigia); if (!bruto.destroyed) bruto.destroy() } // parou no meio: para de baixar
   if (falhaMem) throw falhaMem
-  return { vacinas, alvo, linhas }
+  return { vacinas, alvo, linhas, ...(estado ? { cidades } : {}) }
 }
 
 /** Posição do último ano completo na série do SINASC: o ano mais novo costuma vir pela metade (o Ministério fecha o ano
@@ -374,7 +388,7 @@ function lerMesSeparado(arq, lugar, { limite = MAX_MEMORIA, prazoMs = 20 * 60e3 
 /**
  * coletar(lugar, { antigo, gravarMes, mesesFeitos }): o motor passa os meses já resumidos para não baixar de novo.
  */
-async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {}) {
+async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, gravarCidades, nascidos } = {}) {
   const hoje = new Date()
   const ano = hoje.getFullYear()
   let lista = await arquivosDoAno(ano)
@@ -403,10 +417,56 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
       if (gravarMes) await gravarMes(chave, meses[chave])
       continue
     }
-    meses[chave] = { ...r, url: a.url, lido_em: Date.now(), versao: VERSAO_LEITURA }
-    if (gravarMes) await gravarMes(chave, meses[chave])
+    meses[chave] = await guardarMes(chave, r, a.url, { gravarMes, gravarCidades })
     feitos++
   }
+  return montarPni(lugar, { meses, anoUsado, lista, nascidos })
+}
+
+/** Guarda o mês do lugar e, na leitura do estado, o mês de cada município (por_cidade marca que já foi separado). */
+async function guardarMes(chave, { cidades, ...r }, url, { gravarMes, gravarCidades }) {
+  const base = { url, lido_em: Date.now(), versao: VERSAO_LEITURA }
+  // falhou a parte dos municípios: o mês do estado é guardado do mesmo jeito, e a separação fica para a próxima vez
+  const separou = Boolean(cidades && gravarCidades) && await gravarCidades(chave, Object.fromEntries(Object.entries(cidades).map(([c, m]) => [c, { ...m, ...base }])))
+    .then(() => true, (x) => { console.log(`PNI ${chave}: não guardou os municípios: ${String(x.message || x).slice(0, 200)}`); return false })
+  const mes = { ...r, ...base, ...(separou ? { por_cidade: VERSAO_LEITURA } : {}) }
+  if (gravarMes) await gravarMes(chave, mes)
+  return mes
+}
+
+/** Meses do estado já lidos, mas ainda sem a separação por município: lê de novo, um por vez, até o prazo (ms). */
+async function separarMeses(lugar, { mesesFeitos = {}, gravarMes, gravarCidades, ate = Infinity, max = Infinity, log = console.log } = {}) {
+  const faltam = Object.entries(mesesFeitos).filter(([, m]) => m && m.url && m.versao === VERSAO_LEITURA && m.por_cidade !== VERSAO_LEITURA).sort().reverse()
+  let feitos = 0
+  const ano = faltam.length ? Number(faltam[0][0].slice(0, 4)) : 0
+  const novos = ano ? (await arquivosDoAno(ano).catch(() => null)) || [] : []
+  for (const [chave, m] of faltam) {
+    if (Date.now() >= ate || feitos >= max) break
+    // o endereço do arquivo muda quando o Ministério publica de novo: vale o da lista de hoje
+    const url = (chave.startsWith(String(ano)) && (novos.find((x) => x.mes === Number(chave.slice(5))) || {}).url) || m.url
+    try {
+      const arq = LER_DA_REDE ? { url } : await baixarParaDisco(url)
+      const r = LER_DA_REDE ? await lerMesSeparado(arq, lugar) : await resumirMes(arq, lugar)
+      const m2 = await guardarMes(chave, r, url, { gravarMes, gravarCidades })
+      if (!m2.por_cidade) continue
+      feitos++
+      log(`PNI ${chave} (${lugar.uf}): separado por município (${Object.keys(r.cidades || {}).length} cidades)`)
+    } catch (x) { log(`PNI ${chave} (${lugar.uf}) não separou por município: ${String(x.message || x).slice(0, 200)}`) }
+  }
+  return { feitos, faltam: faltam.length - feitos }
+}
+
+/** Vacinação de um município só com os meses que a leitura do estado já separou: não baixa nada. */
+async function montarPniCidade(lugar, { mesesFeitos = {}, mesesDoEstado = [], nascidos } = {}) {
+  const chaves = Object.keys(mesesFeitos).filter((k) => mesesFeitos[k].versao === VERSAO_LEITURA).sort()
+  if (!chaves.length) throw new Error('A vacinação deste município ainda não foi separada do arquivo do estado.')
+  const anoUsado = Number(chaves[chaves.length - 1].slice(0, 4))
+  const lista = [...new Set([...mesesDoEstado, ...chaves])].filter((k) => k.startsWith(String(anoUsado))).sort().map((k) => ({ mes: Number(k.slice(5)) }))
+  const d = await montarPni(lugar, { meses: mesesFeitos, anoUsado, lista, nascidos })
+  return { ...d, lido_em: Math.max(...chaves.map((k) => mesesFeitos[k].lido_em || 0)) }
+}
+
+async function montarPni(lugar, { meses, anoUsado, lista, nascidos }) {
   const doAno = Object.entries(meses).filter(([k, m]) => k.startsWith(String(anoUsado)) && m && m.versao === VERSAO_LEITURA).sort()
   if (!doAno.length) throw new Error('Nenhum mês de vacinação lido ainda.')
   const vacinas = {}, alvo = {}
@@ -457,4 +517,4 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
   }
 }
 
-module.exports = { ehPdf, lerMesSeparado, doseTexto, anoCompletoSinasc, coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina, fluxoCsv }
+module.exports = { separarMeses, montarPniCidade, VERSAO_LEITURA, ehPdf, lerMesSeparado, doseTexto, anoCompletoSinasc, coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina, fluxoCsv }

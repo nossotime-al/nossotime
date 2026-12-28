@@ -98,7 +98,8 @@ async function lerAnoLugares(ano, lugares, { abrir } = {}) {
   const alvos = new Map(lugares.map((l) => [chaveLugar(l), tabelaVazia()]))
   const ufs = [...alvos.keys()].filter((k) => k.startsWith('uf-')).map((k) => k.slice(3))
   const muns = [...alvos.keys()].filter((k) => k.startsWith('mun-')).map((k) => k.slice(4))
-  const pistas = [...ufs.map((u) => `"${u}"`), ...muns.map((m) => `"${m}"`)]
+  // muitos municípios de uma vez (robô dos municípios): procura só o começo do código (o do estado), que é bem mais rápido
+  const pistas = [...ufs.map((u) => `"${u}"`), ...(muns.length > 5 ? new Set(muns.map((m) => `"${m.slice(0, 2)}`)) : muns.map((m) => `"${m}"`))]
   let col = null
   const contar = (t, c, f, s, comp) => {
     t.total++
