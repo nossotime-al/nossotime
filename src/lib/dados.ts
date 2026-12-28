@@ -1155,7 +1155,7 @@ export type ComandoMontado = {
   pergunta?: string; link?: string; /** "videochamada com o Marcos": sem link ainda, já entra como online */ modo?: 'online'; prioridade?: 'baixa' | 'normal' | 'alta' | 'urgente'
 }
 /** Timi (dono 26/12): pergunta sobre o app ou sobre os comandos volta como resposta, com os cartões que ele achou e a tela que ajuda. */
-export type RespostaTimi = { formato: 'resposta'; transcricao: string; resposta: string; itens: string[]; abrir: string }
+export type RespostaTimi = { formato: 'resposta'; transcricao: string; resposta: string; itens: string[]; abrir: string; /** o apoio entendeu a pergunta e pede para o app buscar o número: dado público, pente-fino ou meta */ procurar?: string }
 /** Timi (dono 26/12 23h26): o que ele entendeu que é para FAZER. O formulário e a permissão ficam em src/lib/acoesTimi.ts. */
 export type AcaoTimi = { formato: 'acao'; transcricao: string; resposta: string; acao: string; itens: string[]; pessoas: string[]; titulo: string; descricao: string; prazo: number; nivel: Item['nivel']; local: string; valor: string }
 type CorpoVoz = { antes?: string; texto: string; audio?: { mime: string; b64: string }; fotos: { mime: string; b64: string }[]; documentos: { mime: 'application/pdf'; b64: string; nome: string }[]; pessoas: { id: string; nome: string; cargo: string; setor?: string; secretaria?: string; usuario?: string }[]; pode_obra: boolean; nome_tipo: string }

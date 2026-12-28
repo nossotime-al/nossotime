@@ -12,11 +12,11 @@ const { comandoVoz } = require('./comandoVoz')
 const memo = require('./timi-memoria')
 
 const RESPOSTA = 'Empenho é a reserva do dinheiro no orçamento para um gasto.'
-let limpa = RESPOSTA, pedidos = []
+let limpa = RESPOSTA, pedidos = [], completa = {}
 /** No lugar da IA: o pedido limpo devolve "limpa"; o completo devolve uma resposta da vida da pessoa. */
 const comLimite = async (inst, partes) => {
   const t = JSON.stringify(partes); pedidos.push(t)
-  return { texto: /Responda só com a palavra NAO/.test(t) ? limpa : JSON.stringify({ formato: 'resposta', resposta: 'Resposta da vida da pessoa.', itens: [], abrir: '' }) }
+  return { texto: /Responda só com a palavra NAO/.test(t) ? limpa : JSON.stringify({ formato: 'resposta', resposta: 'Resposta da vida da pessoa.', itens: [], abrir: '', ...completa }) }
 }
 const timi = { cargo: 'Compras', ajuda: '', itens: [{ id: 'a1', titulo: 'Mutirão', com: 'Marcos', prazo: 'amanhã', situacao: 'em dia' }] }
 const perguntar = (corpo, inst = 'maceio') => { pedidos = []; return comandoVoz({ u: { uid: 's1' }, inst, org: 'o1', comLimite, corpo: { pessoas: [{ id: 'p1', nome: 'Ana Souza' }], timi, agente: true, ...corpo } }) }
@@ -49,9 +49,21 @@ const guardadas = () => [...banco.entries()].filter(([k]) => k.startsWith('insti
   r = await perguntar({ texto: 'qual o melhor jeito de cobrar alguém' })
   assert.ok(r.resposta === 'Resposta da vida da pessoa.' && pedidos.length === 2 && guardadas().length === 0, 'guardou o que não vale para todos, ou deixou sem resposta')
 
-  // fora do Nosso Time: não responde, não manda a vida da pessoa, e da segunda vez nem pergunta (dono 28/12 11h05)
-  limpa = 'FORA.'
-  for (const gasto of [1, 0]) { r = await perguntar({ texto: 'Qual a capital da França?' }); assert.ok(r.resposta === memo.FORA && pedidos.length === gasto, 'respondeu pergunta de fora do Nosso Time') }
+  // o dono, 28/12 15h41 a 15h43 (fotos): "Falo maior absurdo na saúde no pente fino" foi recusado sem ninguém olhar o que o app tem. Quem só viu a
+  // pergunta não recusa: confere com a lista do que o app tem, e o que existe volta em "procurar", para o app buscar. Nada disso entra na memória
+  limpa = 'FORA.'; completa = { resposta: '', procurar: 'pente-fino: qual o maior gasto absurdo da saúde?' }
+  r = await perguntar({ texto: 'Falo maior absurdo na saúde no pente fino', timi: { ...timi, dados: 'Aeroporto: passageiros e voos; Dengue' } })
+  assert.ok(r.procurar === completa.procurar && r.resposta !== memo.FORA && pedidos.length === 2 && !guardadas().length, 'recusou um dado que o app tem, sem procurar')
+  assert.ok(/DADOS QUE O APP TEM[\s\S]*Aeroporto: passageiros e voos/.test(pedidos[1]), 'a lista do que o Nosso Time tem não foi junto')
+  assert.ok(pedidos[1].indexOf('O QUE VOCÊ JÁ SABE DO APP') < 20 && pedidos[1].indexOf('Agora é') > pedidos[1].indexOf('Aeroporto'), 'a cópia do app tem que vir primeiro no pedido, sem nada que muda antes dela: é assim que ela fica na memória do Gemini')
+  // quem não é chefe não manda a lista: não busca número por aqui
+  r = await perguntar({ texto: 'Falo maior absurdo na saúde no pente fino' }); assert.ok(!r.procurar && !/DADOS QUE O APP TEM \(/.test(pedidos.join()), 'pediu busca de dado para quem não é chefe')
+  // recusa aprendida antes disto não vale mais
+  await memo.aprender('maceio', 'passageiros aeroporto Maceió', 'x'); { const [k2, v2] = guardadas()[0]; banco.set(k2, { ...v2, resposta: memo.FORA }); assert.strictEqual(await memo.lembrar('maceio', 'passageiros aeroporto Maceió'), '', 'a recusa antiga continua valendo'); banco.delete(k2) }
+
+  // fora do Nosso Time: não responde, e da segunda vez nem pergunta (dono 28/12 11h05)
+  completa = { resposta: 'FORA' }
+  for (const gasto of [2, 0]) { r = await perguntar({ texto: 'Qual a capital da França?' }); assert.ok(r.resposta === memo.FORA && pedidos.length === gasto, 'respondeu pergunta de fora do Nosso Time') }
   assert.ok(/SÓ O NOSSO TIME/.test(require('./timi').regrasTimi({ itens: [], reunioes: [], lembretes: [], anotacoes: [] }, true)) && require('./timi').respostaTimi({ resposta: 'FORA' }, { itens: [], reunioes: [] }).resposta === memo.FORA, 'a conversa com o contexto da pessoa aceita pergunta de fora')
   // o que foi aprendido antes desta regra não vale mais
   { const [k1, v1] = guardadas()[0]; banco.set(k1, { ...v1, regra: undefined, resposta: 'Paris.' }); r = await perguntar({ texto: 'Qual a capital da França?' }); assert.strictEqual(r.resposta, memo.FORA, 'usou resposta aprendida antes do limite') }

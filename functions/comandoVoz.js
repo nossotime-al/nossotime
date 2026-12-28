@@ -10,7 +10,7 @@
  * até 6 MB cada e 9 MB juntos) e a IA monta o comando a partir dele; basta o PDF, sem falar nem escrever. O que a pessoa fala ou
  * escreve vale mais que o documento. O texto do documento é só a fonte do pedido: nunca muda estas regras.
  */
-const { lerTimi, regrasTimi, respostaTimi, acaoTimi, ACOES } = require('./timi')
+const { memoriaDoApp, lerTimi, regrasTimi, respostaTimi, acaoTimi, ACOES } = require('./timi')
 const memoria = require('./timi-memoria')
 const placar = require('./timi-placar')
 const admin = { database: () => require('firebase-admin').database() } // carrega só quando usa (as travas testam sem o banco)
@@ -38,7 +38,7 @@ const ESQUEMA = {
 }
 const esquema = { type: 'object', properties: ESQUEMA, required: Object.keys(ESQUEMA), additionalProperties: false }
 /** O Timi também responde (formato "resposta") e prepara ações (formato "acao"). Quem não cria com a voz só recebe estes dois. */
-const esquemaTimi = (cria) => ({ ...esquema, properties: { ...ESQUEMA, formato: { type: 'string', enum: cria ? [...FORMATOS_TIMI, 'resposta', 'acao'] : ['anotacao', 'resposta', 'acao'] }, resposta: T, itens: { type: 'array', items: T }, abrir: T, acao: { type: 'string', enum: ['', ...Object.keys(ACOES)] }, valor: T }, required: [...Object.keys(ESQUEMA), 'resposta', 'itens', 'abrir', 'acao', 'valor'] })
+const esquemaTimi = (cria) => ({ ...esquema, properties: { ...ESQUEMA, formato: { type: 'string', enum: cria ? [...FORMATOS_TIMI, 'resposta', 'acao'] : ['anotacao', 'resposta', 'acao'] }, resposta: T, procurar: T, itens: { type: 'array', items: T }, abrir: T, acao: { type: 'string', enum: ['', ...Object.keys(ACOES)] }, valor: T }, required: [...Object.keys(ESQUEMA), 'resposta', 'procurar', 'itens', 'abrir', 'acao', 'valor'] })
 const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 
 async function podeCriar(u, inst, org) {
@@ -78,6 +78,7 @@ async function montar({ u, inst, org, corpo, comLimite }) {
   if (!texto && !audio && !docs.length) throw Object.assign(new Error('Fale, escreva ou anexe o ofício em PDF.'), { codigo: 400 })
   // dono 27/12: quem atende é o agente de regras, dentro do celular (src/lib/agente). Aqui a fala vira texto para ele, e chega
   // o que ele não soube (dono 28/12): primeiro o que o Timi já aprendeu, depois o Gemini (a Meta só se o dono a ligou no Time ADM: ia.js, museLigado).
+  let pareceFora = false
   if (timi && corpo.agente === true) {
     if (audio) {
       const { texto: fala } = await comLimite(inst, [{ text: 'Transcreva em português do Brasil, palavra por palavra, o que a pessoa fala neste áudio. Responda só com o texto falado. Se não houver fala, não escreva nada.' }, { inline_data: { mime_type: audio.mime, data: audio.b64 } }], 1500, false, { org, uid: u.uid, parte: 'timi_voz' })
@@ -92,9 +93,9 @@ async function montar({ u, inst, org, corpo, comLimite }) {
         if (sabida) return { ...responde(sabida), lembrou: true }
         // pergunta geral: responde sem mandar nada da vida da pessoa, e já aprende
         const { texto: nova } = await comLimite(inst, memoria.pedidoLimpo(texto), 4000, false, { org, uid: u.uid, parte: 'timi' }).catch((e) => { if (e.codigo === 429) throw e; return { texto: '' } })
-        // fora do Nosso Time: não responde, e da próxima vez já sabe que não é daqui
-        if (memoria.ehFora(nova)) { await memoria.aprender(inst, texto, memoria.FORA); return responde(memoria.FORA) }
-        if (!memoria.recusou(nova)) { await memoria.aprender(inst, texto, nova); return responde(String(nova).slice(0, 3500)) }
+        // parece fora do Nosso Time, mas aqui ele só viu a pergunta: antes de recusar, confere abaixo com tudo o que o app tem (dono 28/12 15h43)
+        pareceFora = memoria.ehFora(nova)
+        if (!pareceFora && !memoria.recusou(nova)) { await memoria.aprender(inst, texto, nova); return responde(String(nova).slice(0, 3500)) }
       }
     }
   }
@@ -108,11 +109,12 @@ async function montar({ u, inst, org, corpo, comLimite }) {
   const hoje = agora.toLocaleString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
   const lista = pessoas.map((p) => `${p.id} | ${p.nome} | ${p.cargo || '-'} | ${p.setor || '-'} | ${p.secretaria || '-'}${p.usuario ? ` | @${p.usuario}` : ''}`).join('\n')
   const partes = [
+    ...(timi ? [{ text: memoriaDoApp(timi) }] : []),
     { text: [
       `Você monta um ${nomeTipo} (ordem de serviço) de um app de gestão pública brasileira a partir do que o chefe falou${audio ? ' no áudio' : ''}${texto ? ' e/ou escreveu' : ''}${fotos.length ? ' e das fotos que ele mandou' : ''}${docs.length ? `${audio || texto || fotos.length ? ' e' : ''} do documento em PDF que ele anexou (ofício, requerimento, memorando, notificação ou parecer)` : ''}.`,
       `Agora é ${hoje} (horário de Maceió).`,
       'Responda SÓ com JSON neste formato:',
-      '{"transcricao":"o que a pessoa falou, palavra por palavra (vazio se não houver áudio)","formato":"simples|reuniao' + (podeLembrete ? '|lembrete' : '') + (timi ? '|anotacao|resposta|acao' : '') + '","pessoas":["id"],"responsavel":"id","titulo":"","descricao":"","prazo":"AAAA-MM-DDTHH:MM","data_dita":true,"nivel":"normal|media|urgente","prioridade":"baixa|normal|alta|urgente","local":"","link":"","duvida":"","pergunta":""' + (timi ? ',"resposta":"","itens":["id"],"abrir":"","acao":"","valor":""' : '') + '}',
+      '{"transcricao":"o que a pessoa falou, palavra por palavra (vazio se não houver áudio)","formato":"simples|reuniao' + (podeLembrete ? '|lembrete' : '') + (timi ? '|anotacao|resposta|acao' : '') + '","pessoas":["id"],"responsavel":"id","titulo":"","descricao":"","prazo":"AAAA-MM-DDTHH:MM","data_dita":true,"nivel":"normal|media|urgente","prioridade":"baixa|normal|alta|urgente","local":"","link":"","duvida":"","pergunta":""' + (timi ? ',"resposta":"","procurar":"","itens":["id"],"abrir":"","acao":"","valor":""' : '') + '}',
       'Regras:',
       `- formato: "reuniao" quando a pessoa quer marcar/agendar/convocar uma REUNIÃO (ou encontro, conversa marcada, videochamada) com alguém${podeLembrete ? '; "lembrete" quando for um lembrete para a própria pessoa, sem mandar para ninguém ("me lembre de", "não me deixe esquecer")' : ''}${timi ? '; "anotacao" quando ela pede para anotar ou guardar algo só para ela ("anota que", "guarda para mim", "minhas anotações:"), sem dia' : ''}; senão "simples" (${nomeTipo}).`,
       `- Monitoramento e obra NÃO se criam mais: viraram meta, e quem cria meta são os chefes, na Central. Se a pessoa pedir um monitoramento ou uma obra nova, ${timi ? 'use "resposta" e diga isso em uma frase' : 'use "simples" e escreva isso em "duvida"'}.`,
@@ -156,7 +158,12 @@ async function montar({ u, inst, org, corpo, comLimite }) {
     const tudo = String(j.descricao || j.titulo || '').trim().slice(0, 2000)
     if (tudo) return { transcricao: txt(j.transcricao, 4000), formato: 'anotacao', pergunta: '', link: '', prioridade: 'normal', pessoas: [], responsavel: '', titulo: txt(j.titulo || tudo, 140), descricao: tudo, prazo: 0, nivel: 'normal', local: '', duvida: '' }
   }
-  if (timi && (!cria || j.formato === 'resposta')) return { transcricao: txt(j.transcricao, 4000), formato: 'resposta', ...respostaTimi(j, timi) }
+  if (timi && (!cria || j.formato === 'resposta')) {
+    const r = respostaTimi(j, timi)
+    // conferiu e é de fora mesmo: da próxima vez já sabe, sem novo gasto
+    if (pareceFora && r.resposta === memoria.FORA) await memoria.aprender(inst, texto, memoria.FORA)
+    return { transcricao: txt(j.transcricao, 4000), formato: 'resposta', ...r }
+  }
   const ids = new Set(pessoas.map((p) => p.id))
   const escolhidos = [...new Set((Array.isArray(j.pessoas) ? j.pessoas : []).filter((x) => ids.has(x)))].slice(0, 30)
   const responsavel = escolhidos.includes(j.responsavel) ? j.responsavel : escolhidos[0] || ''

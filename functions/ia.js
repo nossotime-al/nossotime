@@ -32,6 +32,8 @@ const mesDe = (t) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Americ
  * existe (404), vale o seguinte, e no fim o MODELO de sempre. Dólar por 1 milhão de tokens, da página de preços do Google em 28/12/2026:
  * [texto que entra, áudio que entra, o que sai]. */
 const PRECOS_TIMI = { 'gemini-2.5-flash-lite': [0.1, 0.3, 0.4], 'gemini-3.1-flash-lite': [0.25, 0.5, 1.5] }
+/** O que já está na memória do Google (cache de contexto) custa 10% do preço de entrada. */
+const PRECO_GUARDADO = 0.1
 const foraDoAr = new Set()
 async function geminiTimi(prompt, maxSaida, json) {
   const audio = Array.isArray(prompt) && prompt.some((p) => /^audio\//.test(p.inline_data?.mime_type || ''))
@@ -39,7 +41,7 @@ async function geminiTimi(prompt, maxSaida, json) {
     if (foraDoAr.has(m)) continue
     try {
       const g = await gemini(prompt, maxSaida, json, m), p = PRECOS_TIMI[m] || [PRECO_ENTRADA, PRECO_ENTRADA, PRECO_SAIDA]
-      return { ...g, modelo: m, dolares: (g.entrada * p[audio ? 1 : 0] + g.saida * p[2]) / 1e6 }
+      return { ...g, modelo: m, dolares: ((g.entrada - g.guardado * (1 - PRECO_GUARDADO)) * p[audio ? 1 : 0] + g.saida * p[2]) / 1e6 }
     } catch (e) { if (e.status !== 404 || m === MODELO) throw e; foraDoAr.add(m) }
   }
 }
@@ -57,7 +59,7 @@ async function gemini(prompt, maxSaida = 1200, json = false, qualModelo = MODELO
   if (!r.ok) { console.error('gemini', r.status, j.error?.message || ''); throw Object.assign(new Error('Não foi possível gerar a análise agora. Tente de novo em instantes.'), { codigo: 502, status: r.status }) }
   const texto = (j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text || '').join('').trim()
   const u = j.usageMetadata || {}
-  return { texto, entrada: u.promptTokenCount || 0, saida: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) }
+  return { texto, entrada: u.promptTokenCount || 0, /** o começo repetido que o Google já tinha guardado */ guardado: u.cachedContentTokenCount || 0, saida: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) }
 }
 
 /*

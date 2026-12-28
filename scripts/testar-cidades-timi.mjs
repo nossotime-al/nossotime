@@ -16,11 +16,12 @@ const FRASES = [
   ['vacinação em Santana', null], ['como está a vacinação?', null], ['Como está a segurança em Alagoas', null], ['quanto temos de emendas?', null], ['Rio Largo recebeu quanto de emenda?', 'Rio Largo', 'recebeu quanto de emenda?'], ['posto na igreja', null],
 ]
 const HORA = /Última atualização: \d\d\/\d\d\/\d{4}, às \d\d:\d\d|Última atualização: /
-const COLETA = Date.UTC(2026, 11, 28, 9, 12), FONTES = [{ id: 'datasus2', nome: 'DATASUS', assunto: 'Saúde' }, { id: 'desemprego', nome: 'Desemprego do trimestre', assunto: 'Economia e população' }, { id: 'homicidios', nome: 'Homicídios: série', assunto: 'Segurança' }]
+const COLETA = Date.UTC(2026, 11, 28, 9, 12), FONTES = [{ id: 'datasus2', nome: 'DATASUS', assunto: 'Saúde' }, { id: 'desemprego', nome: 'Desemprego do trimestre', assunto: 'Economia e população' }, { id: 'homicidios', nome: 'Homicídios: série', assunto: 'Segurança' }, { id: 'aeroporto', nome: 'Aeroporto: passageiros e voos', assunto: 'Economia e população' }]
 const num = (id, nome, mostra, situacao = 'bom') => ({ id, nome, mostra, valor: 1, frase: `${nome} está em ${mostra}.`, situacao, peso: 1, prev: {} })
 const leitura = (numeros) => ({ em: COLETA, coletado_em: COLETA, fonte: 'SI-PNI, Ministério da Saúde', plural: 'vacinas', numeros })
 const pedido = (tipo, nome, leituras) => ({ dados: { fontes: FONTES, leituras, resumo: [], lugar: { tipo, nome } }, area: null, claro: false, fundo: true, estado: tipo === 'estado', ler: async () => null })
-const ESTADO = pedido('estado', 'Alagoas', { datasus_pni: leitura([num('tv', 'Tríplice viral', '95,6%'), num('bcg', 'BCG', '91%')]), desemprego: leitura([num('d', 'Taxa de desemprego', '8,1%')]) })
+const ESTADO = pedido('estado', 'Alagoas', { datasus_pni: leitura([num('tv', 'Tríplice viral', '95,6%'), num('bcg', 'BCG', '91%')]), desemprego: leitura([num('d', 'Taxa de desemprego', '8,1%')]), aeroporto: leitura([num('passageiros', 'Passageiros no aeroporto', '2.310.000')]) })
+ESTADO.ler = async (f) => (f === 'aeroporto/principal/nome' ? 'Maceió' : null)
 const DADOS = { Penedo: { datasus_pni: leitura([num('tv', 'Tríplice viral', '71,2%', 'ruim'), num('bcg', 'BCG', '80%')]), homicidios: leitura([num('h', 'Homicídios no ano', '14', 'ruim')]) }, Arapiraca: { datasus_pni: leitura([num('tv', 'Tríplice viral', '88,3%')]) } }
 
 export async function testarCidades(ver = false) {
@@ -46,6 +47,9 @@ export async function testarCidades(ver = false) {
   // a cidade não tem: diz que é do estado, nunca passa o número do estado como dela
   await confere('desemprego em Penedo', /em Alagoas: 8,1%[\s\S]*não tenho este número separado para Penedo/, /em Penedo:/)
   antes = {}; await confere('Vacinação em Maceió', /não tenho este número separado para Maceió[\s\S]*95,6%/)
+  // o aeroporto do estado fica numa cidade: é o número dela mesma (dono 28/12 15h41, foto)
+  antes = {}; await confere('Veja em dados públicos a quantidade de passageiros aeroporto de Maceió', /em Maceió: 2\.310\.000/, /separado|Não tenho/)
+  antes = {}; await confere('passageiros do aeroporto de Penedo', /em Maceió: 2\.310\.000[\s\S]*Não tenho dado de aeroporto em Penedo/)
   antes = {}; await confere('quantos homicídios em Traipu?', /Ainda não tenho este dado de Traipu/, /\d%/)
   antes = { cidade: { codigo: '1', nome: 'Penedo' }, pergunta: 'vacinação' }; for (const t of ['e em Alagoas?', 'e no estado?', 'como está a dengue?']) if (deQueCidade(t, LISTA, antes, 'Alagoas')) falhas.push(`"${t}" ficou preso em Penedo`)
   if (deQueCidade('a cidade tem museu?', LISTA, {}, 'Alagoas')) falhas.push('"a cidade tem museu?" não diz qual cidade')

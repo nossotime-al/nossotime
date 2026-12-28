@@ -18,14 +18,14 @@ import { chegouPergunta, chegouTreino, contextoTimi, fecharReservadas, guardarCo
 import { registrarOfensa } from '../lib/respeito'
 import { vidaAgora, type BaseTimi } from '../lib/vidaTimi'
 import { apagarFalas, buscarFalas, falasDaPergunta, gravarFalas, juntarFalas, lembrarGravadas, POR_VEZ, type Gravadas } from '../lib/conversaTimi'
-import { responderGestao, temResto, type GestaoTimi } from './gestaoTimi'
+import { oQueTem, responderGestao, temResto, type FalaGestao, type GestaoTimi } from './gestaoTimi'
 import { assuntoDe, perguntaOQueEPente, type Assunto } from '../lib/agente/dados'
 import { humorDoAviso } from '../lib/humor'
 import { novoId } from '../lib/meuPainel'
 import { marcarNotifLida, type Notificacao } from '../lib/notificacoes'
 import { semOfensa, temOfensa } from '../lib/agente/calma'
 import { ajustarFicha, sobreQuem, voltaAoAssunto, entender, naoEntendi, type Contexto, type Entendido, type Pendente, perguntaOQueSei } from '../lib/agente/regras'
-import { dizQueErrou, passaAVez, pedeConceito, vinhaDe, type Vinha } from '../lib/agente/apoio'
+import { buscasDoApoio, desviou, dizQueErrou, SEM_O_DADO, passaAVez, pedeConceito, vinhaDe, type Vinha } from '../lib/agente/apoio'
 import { ehPergunta } from '../lib/agente/agenda'
 import { contaNoPlacar } from '../lib/placarTimi'
 import { TEMAS } from '../lib/banco'
@@ -358,7 +358,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     const dela: Fala = { de: 'eu', texto: cobreSenha(corpo.texto, antesDele) || (audio ? 'Mensagem de voz' : 'Veja este documento') }
     setFalas((l) => [...l.map((f) => ({ ...f, montou: false })), dela]); setTexto(''); setFicha(null)
     const v = await vidaAgora(timi!); setVida(v)
-    const age = quemAge(v), aoTimi = (c: Partial<Parameters<typeof pedirAoTimi>[0]>) => { const t = contextoTimi(v, textoDasConfiguracoes(cor)); return pedirAoTimi({ ...corpo, ...c, timi: /\b(?:anot|guard)/i.test(c.texto ?? '') ? t : { ...t, anotacoes: [], fatos: t.fatos.split('\n').filter((l) => !l.startsWith('ANOTAÇÕES')).join('\n') } }) }
+    const age = quemAge(v), aoTimi = (c: Partial<Parameters<typeof pedirAoTimi>[0]>) => { const t = { ...contextoTimi(v, textoDasConfiguracoes(cor)), ...(timi!.gestao && !treino ? { dados: oQueTem(timi!.gestao) } : {}) }; return pedirAoTimi({ ...corpo, ...c, timi: /\b(?:anot|guard)/i.test(c.texto ?? '') ? t : { ...t, anotacoes: [], fatos: t.fatos.split('\n').filter((l) => !l.startsWith('ANOTAÇÕES')).join('\n') } }) }
     // dono 27/12: o agente de regras é o titular. A fala vira texto e ele responde na hora e de graça. O que ele não sabe, o Gemini responde
     // (dono 28/12), e a resposta geral fica na memória do Timi. Sem resposta de lá (ou sem internet), ele abre o formulário com o que deu para entender.
     // As anotações da pessoa só vão junto quando ela fala delas.
@@ -409,19 +409,27 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     const antes = gestao.current; gestao.current = undefined
     const doApp = entendeu && (entendeu.j.formato !== 'resposta' || entendeu.pendente) && !(entendeu.j.formato === 'resposta' && /\?\s*$/.test(disse))
     const g = timi!.gestao && !comArquivo && (!aberta || sobreGestao) && !treino && !doApp && !entendeu?.calma && !entendeu?.sei && !(pedeConceito(disse) && !perguntaOQueEPente(disse)) && !(seguida && !ehPergunta(disse)) ? await responderGestao(semOfensa(disse).resto || disse, timi!.gestao, v.itens, antes, !entendeu || Boolean(entendeu.fraco)) : null
-    if (g) {
-      if (!entendeu) conta('sozinho')
+    const contaGestao = (g: FalaGestao) => {
       const cartao = entendeu?.j.formato === 'resposta' && entendeu.j.itens.length && g.assunto === 'dados' ? entendeu.j : null
       gestao.current = g.assunto; apoio.current = { vinha: '', pergunta: '' }; setPendente(undefined); setArquivos([]); if (aberta) deixar(aberta)
       setFalas((l) => [...l.map((x) => (x === dela && ouvido?.transcricao ? { ...x, texto: disse } : x)), ...(cartao ? [{ de: 'timi' as const, texto: cartao.resposta, itens: cartao.itens }] : []), { de: 'timi', texto: g.texto, abrir: g.abrir, quadro: g.quadro, ...(g.reservado ? { reservado: true } : {}) }])
-      setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nVocê respondeu: ${g.assunto === 'pente' ? 'sobre o pente-fino' : g.texto}`.slice(-3500)); return
+      setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nVocê respondeu: ${g.assunto === 'pente' ? 'sobre o pente-fino' : g.texto}`.slice(-3500))
     }
+    if (g) { if (!entendeu) conta('sozinho'); contaGestao(g); return }
     // com o formulário aberto, a frase que falta nele ("porque choveu") continua sendo dele
     if (!entendeu && !reserva && aberta && semAnexo && !ehPergunta(disse) && !entender(disse, { ...com, sozinho: true })) {
       const falta = ajustarFicha(disse, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), undefined, { resto: true })
       if (falta) { reabre({ ...aberta, campos: aberta.campos.map((c) => ({ ...c, valor: falta.v[c.k] ?? c.valor })) }, falta.pergunta ?? 'Confira:'); return }
     }
     const doApoio = entendeu || treino ? null : await comEspera(aoTimi({ texto: disse, audio: undefined, seguida: Boolean(seguida), errada: seguida && dizQueErrou(disse) ? apoio.current.pergunta : undefined }), comArquivo ? 60000 : 30000)
+    // dono 28/12 15h43: "o Gemini tem que intervir e ver se o dado não está no Nosso Time". Ele entende a pergunta; quem lê o número é o app
+    if (doApoio?.formato === 'resposta' && timi!.gestao && !comArquivo) {
+      let achou: FalaGestao | null = null
+      const buscas = buscasDoApoio(doApoio.procurar, doApoio.resposta, disse)
+      for (const x of buscas) { const r = await responderGestao(x, timi!.gestao, v.itens, antes, true, true); if (r && (r.quadro || !achou)) achou = r; if (r?.quadro || r?.assunto === 'pente') break }
+      if (achou) { contaGestao(achou); return }
+      if (doApoio.procurar || desviou(doApoio.resposta)) doApoio.resposta = SEM_O_DADO
+    }
     // resposta do apoio com um formulário aberto: responde, e o formulário continua ali
     if (aberta && doApoio?.formato === 'resposta') { reabre(aberta, `${doApoio.resposta}\nO formulário continua aqui.`); return }
     if (!entendeu && (!doApoio || doApoio.formato === 'desligado' || doApoio.formato === 'ouvi')) conta('nao')
