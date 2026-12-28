@@ -30,6 +30,9 @@ set +e
 # 22/12 (dono: "colete uma quantidade pequena de amostra só pra ver se funciona"): AMOSTRA_PORTAL=1 só testa o portal
 # do Estado (1 mês de pagamentos e 1 página de contratos), não grava nada no banco e não roda a coleta
 if [ "${AMOSTRA_PORTAL:-}" = "1" ]; then node portal-amostra.js; exit $?; fi
+# 28/12 (dono: todo dado da capital também para os outros municípios): MUNICIPIOS=1 roda só o robô dos municípios. Se ele
+# cair, a coleta das 6h não é afetada e ele continua de onde parou na noite seguinte
+if [ "${MUNICIPIOS:-}" = "1" ]; then node municipios-rodar.js; exit $?; fi
 node coleta-rodar.js "${INST:-}"; COD=$?
 set -e
 # código 1 = a própria coleta já avisou e tirou a marca; outro código = o Node morreu (memória etc.)

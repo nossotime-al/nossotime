@@ -8,6 +8,7 @@
  * Nada que identifique a vítima ou o suspeito é guardado: só contagens.
  */
 const { StringDecoder } = require('string_decoder')
+const { emLote, umaPorLote, linhasQueServem } = require('./lote')
 
 const PAGINA = 'https://www.gov.br/mdh/pt-br/acesso-a-informacao/dados-abertos/disque100'
 const UF_SIGLA = { 11: 'RO', 12: 'AC', 13: 'AM', 14: 'RR', 15: 'PA', 16: 'AP', 17: 'TO', 21: 'MA', 22: 'PI', 23: 'CE', 24: 'RN', 25: 'PB', 26: 'PE', 27: 'AL', 28: 'SE', 29: 'BA',
@@ -144,10 +145,15 @@ async function coletarDisque100(lugar, { buscar = fetch, antigo } = {}) {
   const lidas = []
   for (const p of pubs) {
     if (cache[p.slug]) { novoCache[p.slug] = cache[p.slug]; lidas.push({ ...cache[p.slug], rotulo: p.rotulo }); continue }
-    const url = await enderecoDoCsv(p.slug, buscar)
-    const r = await buscar(url, { signal: AbortSignal.timeout(40 * 60000), headers: { 'User-Agent': 'Mozilla/5.0 (robo de dados publicos)' } })
-    if (!r.ok || !r.body) throw new Error(`O arquivo do Disque 100 respondeu ${r.status}`)
-    const acc = await lerFluxo(r.body, uf, cidade)
+    const abrir = async () => {
+      const url = await enderecoDoCsv(p.slug, buscar)
+      const r = await buscar(url, { signal: AbortSignal.timeout(40 * 60000), headers: { 'User-Agent': 'Mozilla/5.0 (robo de dados publicos)' } })
+      if (!r.ok || !r.body) throw new Error(`O arquivo do Disque 100 respondeu ${r.status}`)
+      return r.body
+    }
+    // 28/12: para os municípios, as linhas do estado ficam na memória e servem a todos (o arquivo tem mais de 1 GB)
+    const corpo = emLote() ? [await umaPorLote(`${p.slug} ${uf}`, async () => linhasQueServem(await abrir(), (l) => l.includes(`;${uf};`)))] : await abrir()
+    const acc = await lerFluxo(corpo, uf, cidade)
     novoCache[p.slug] = acc
     lidas.push({ ...acc, rotulo: p.rotulo })
   }

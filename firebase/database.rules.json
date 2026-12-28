@@ -1398,6 +1398,9 @@
         "indicadores_historico": {
           ".read": "auth != null"
         },
+        "municipios": {
+          ".read": "auth != null"
+        },
         "visitas_dados": {
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",

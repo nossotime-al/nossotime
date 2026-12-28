@@ -58,6 +58,20 @@ async function municipios() {
   if (!cacheMunicipios) cacheMunicipios = await pegarJson(`${IBGE}/v1/localidades/municipios?view=nivelado`)
   return cacheMunicipios
 }
+/** Municípios de um estado: [{ tipo:'municipio', codigo, nome, uf, uf_codigo }], no formato que os robôs recebem. */
+async function municipiosDoEstado(ufCodigo) {
+  return (await municipios()).filter((x) => String(x['UF-id']) === String(ufCodigo))
+    .map((m) => ({ tipo: 'municipio', codigo: String(m['municipio-id']), nome: m['municipio-nome'], uf: m['UF-sigla'], uf_codigo: String(m['UF-id']) }))
+}
+/** Onde moram os dados de cada município de um estado: um lugar só, para todos os clientes estaduais (functions/municipios.js). */
+const baseMunicipios = (ufCodigo) => `instituicoes_extensoes/uf-${ufCodigo}/municipios`
+const vacinasEmLista = (o) => Object.entries(o || {}).map(([nome, v]) => ({ nome, total: v.total, doses: Object.entries(v.doses || {}).map(([dose, n]) => ({ dose, n })) }))
+/** Grava o mês da vacinação de cada município, separado na leitura do estado. */
+const gravadorPniCidades = (lugar, banco) => async (chave, cidades) => {
+  const cods = new Map((await municipiosDoEstado(lugar.codigo)).map((m) => [m.codigo.slice(0, 6), m.codigo])), u = {}
+  for (const [c6, m] of Object.entries(cidades)) if (cods.has(c6)) u[`${cods.get(c6)}/indicadores/pni_meses/${chave}`] = { ...m, vacinas: vacinasEmLista(m.vacinas) }
+  if (Object.keys(u).length) await banco().ref(baseMunicipios(lugar.codigo)).update(u)
+}
 async function estados() {
   if (!cacheEstados) cacheEstados = await pegarJson(`${IBGE}/v1/localidades/estados`)
   return cacheEstados
@@ -716,8 +730,11 @@ const FONTES = [
       const salvos = (await banco().ref(`${base}/pni_meses`).get()).val() || {}
       const mesesFeitos = Object.fromEntries(Object.entries(salvos).map(([k, m]) => [k, { ...m, vacinas: deLista(m.vacinas) }]))
       const nascidos = (await banco().ref(`${base}/sinasc`).get()).val()
+      // 28/12: município coletado pelo robô dos municípios usa os meses que a leitura do estado já separou
+      if (lugar.mesesDoEstado) return pni.montarPniCidade(lugar, { mesesFeitos, nascidos, mesesDoEstado: lugar.mesesDoEstado })
       return pni.coletarPni(lugar, {
         mesesFeitos, nascidos,
+        gravarCidades: lugar.tipo === 'estado' ? gravadorPniCidades(lugar, banco) : undefined,
         gravarMes: (chave, m) => banco().ref(`${base}/pni_meses/${chave}`).set({ ...m, vacinas: paraLista(m.vacinas) }),
       })
     },
@@ -1746,6 +1763,7 @@ function noFilho(f, lugar, ctx) {
   return p
 }
 /** Fim da coleta: fecha os processos das fontes (um download pendurado não segura o job). */
+function fecharFilho(id) { const c = FILHOS.get(id); FILHOS.delete(id); if (c) try { c.proc.kill('SIGKILL') } catch { /* já parou */ } }
 function fecharFilhos() { for (const c of FILHOS.values()) { try { c.proc.kill('SIGKILL') } catch { /* já parou */ } } FILHOS.clear() }
 // resumo de cada instituição desde o começo: se o job chegar perto do limite de tempo, coleta-rodar.js fecha com o que já tem
 const RESUMOS = new Map()
@@ -1921,4 +1939,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { ROBO_PROPRIO, indicesDe, icmsDasLinhas, PESADAS, PESADAS_JUNTAS, EM_CURSO, RESUMOS, fecharFilhos, noFilho, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { municipiosDoEstado, baseMunicipios, gravadorPniCidades, vacinasEmLista, fecharFilho, LIMITE_PADRAO, ROBO_PROPRIO, indicesDe, icmsDasLinhas, PESADAS, PESADAS_JUNTAS, EM_CURSO, RESUMOS, fecharFilhos, noFilho, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }

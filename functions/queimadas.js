@@ -10,6 +10,7 @@
  * Prefeitura: a cidade. Governo: o estado e as cidades com mais focos no ano.
  */
 const { StringDecoder } = require('string_decoder')
+const { emLote, umaPorLote, linhasQueServem } = require('./lote')
 
 const BASE = 'https://dataserver-coids.inpe.br/queimadas/queimadas/focos/csv'
 const LINK = 'https://terrabrasilis.dpi.inpe.br/queimadas/situacao-atual/'
@@ -83,9 +84,9 @@ async function baixar(url, buscar, ms = 600000) {
 }
 
 async function anoFechado(ano, lugar, buscar) {
-  const r = await baixar(`${BASE}/anual/Brasil_sat_ref/focos_br_ref_${ano}.zip`, buscar)
-  if (!r) return null
-  const buf = Buffer.from(await r.arrayBuffer())
+  // 28/12: no lote dos municípios o mesmo arquivo serve a todos (lote.js)
+  const buf = await umaPorLote(`queimadas ${ano}`, async () => { const r = await baixar(`${BASE}/anual/Brasil_sat_ref/focos_br_ref_${ano}.zip`, buscar); return r && Buffer.from(await r.arrayBuffer()) })
+  if (!buf) return null
   const yauzl = require('yauzl')
   const { z, en } = await new Promise((ok, erro) => yauzl.fromBuffer(buf, { lazyEntries: true }, (e, z) => {
     if (e) return erro(e)
@@ -101,10 +102,11 @@ async function anoFechado(ano, lugar, buscar) {
 }
 
 async function mesCorrente(aaaamm, lugar, buscar) {
-  const r = await baixar(`${BASE}/mensal/Brasil/focos_mensal_br_${aaaamm}.csv`, buscar)
-  if (!r) return null
+  const abrir = () => baixar(`${BASE}/mensal/Brasil/focos_mensal_br_${aaaamm}.csv`, buscar), uf = UF_NOME[String(lugar.codigo).slice(0, 2)]
+  const corpo = emLote() ? await umaPorLote(`queimadas ${aaaamm} ${uf}`, async () => { const r = await abrir(); return r && linhasQueServem(r.body, (l) => sem(l).includes(uf)) }).then((b) => b && [b]) : await abrir().then((r) => r && r.body)
+  if (!corpo) return null
   const c = novo()
-  for await (const l of linhasCsv(r.body)) {
+  for await (const l of linhasCsv(corpo)) {
     if (!doLugarMensal(l, lugar, { todos: true })) continue
     c.todos++
     if (l.satelite === REF) contar(c, String(l.data_hora_gmt || ''), lugar.tipo === 'estado' ? String(l.municipio || '').trim().toUpperCase() : null)
