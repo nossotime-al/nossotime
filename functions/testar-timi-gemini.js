@@ -37,7 +37,7 @@ const CASOS = [
   const erros = [], ditas = []
   for (const [q, serve, guarda, mais] of CASOS) {
     const antes = sabe(), t = Date.now(), r = await falar(q, mais).catch((e) => ({ formato: 'erro', resposta: e.message })), entrou = sabe() > antes
-    const ok = r.formato !== 'erro' && (guarda === null || entrou === guarda) && serve(r) && !/\*\*|Gemini|intelig[êe]ncia artificial/.test(r.resposta || '')
+    const ok = r.formato !== 'erro' && (guarda === null || entrou === guarda) && serve(r) && !/\*\*|Gemini|intelig[êe]ncia artificial|\b(?:voce|nao|mutirao)\b/.test(r.resposta || '')
     if (!ok) erros.push(q)
     ditas.push(`${ok ? 'certo' : 'ERRADO'}: ${q} => [${r.formato}${entrou ? ', memorizou' : ''}, ${((Date.now() - t) / 1000).toFixed(1)} s] ${String(r.resposta || r.titulo || r.acao).replace(/\s+/g, ' ').slice(0, 500)}`)
   }

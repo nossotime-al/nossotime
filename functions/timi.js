@@ -77,6 +77,7 @@ function regrasTimi(t, cria) {
     t.reunioes.map((r) => `${r.id} | ${r.linha}`).join('\n') || '(nenhuma reunião)',
     'CARTÕES (id | tipo | o que a pessoa é nele | título | com quem está | quem mandou | prazo | situação | detalhes):',
     t.itens.map((i) => `${i.id} | ${i.tipo} | ${i.papel || '-'} | ${i.titulo} | ${i.com || '-'} | ${i.de || '-'} | ${i.prazo || '-'} | ${i.situacao} | ${i.mais || '-'}`).join('\n') || '(nenhum cartão)',
+    'Escreva a resposta em português correto, com TODOS os acentos e cedilhas: você, não, mutirão, população, atenção.',
   ].join('\n')
 }
 
