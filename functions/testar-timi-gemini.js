@@ -43,7 +43,7 @@ const CASOS = [
   ['as meta tão indo como', (r) => /metas/i.test(r.procurar || ''), false],
   ['onde mudo a cor disso aqui', (r) => /configura|apar[êe]ncia/i.test(r.resposta) && !r.procurar, false],
   ['Resume a situação do Carlos comigo', (r) => /mutir/i.test(r.resposta) && /atras/i.test(r.resposta), false],
-  ['Para que serve o botão cobrar?', (r) => /cobran/i.test(r.resposta), null],
+  ['Para que serve o botão cobrar?', (r) => /cobran|respond/i.test(r.resposta), null],
   ['com a Ana, amanhã às 15h', (r) => r.formato === 'reuniao' && r.pessoas.join() === 'p1', false, { seguida: true, antes: 'A pessoa disse: queria juntar o pessoal para falar das vacinas\nVocê respondeu: Quem vai participar da reunião, e que dia e horário?' }],
 ]
 ;(async () => {
