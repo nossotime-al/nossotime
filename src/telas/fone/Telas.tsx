@@ -7,6 +7,7 @@ import { SeloCobrado } from '../SeloCobrado'
 import { BotaoVideo } from '../BotaoVideo'
 import { AnelPequeno, cabe, Circulo, ContaGiro, Giro, Grande, Mais, pedirCobranca, primeiroNome, tempoDoItem, type CorOrbita } from './Orbita'
 import { Ajuda } from '../Ajuda'
+import { rolarTela } from '../../lib/rolarTela'
 
 const FUSO = 'America/Maceio'
 const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }).replace(/^0/, '')
@@ -197,6 +198,6 @@ export function NumerosEmOrbita({ lista }: { lista: NumeroOrbita[] }) {
     <h3 className="orb-num-nome">{n.nome}</h3>
     <div className="orb-botoes"><button type="button" className="orb-bt cheio" onClick={n.abrir}>Ver o número<Ajuda chave="g1-orb-numero" /></button>{n.meta}</div>
     <div className="orb-num-outros">{lista.filter((x) => x.id !== n.id).map((x) => (
-      <button key={x.id} type="button" onClick={() => { setId(x.id); scrollTo({ top: 0, behavior: 'smooth' }) }}><AnelPequeno t={104} esp={10} v={x.v} cor={x.cor}><b className={'orb-t-' + x.cor} data-tam={x.mostra.length > 6 ? 'p' : undefined}>{x.mostra}</b></AnelPequeno><span>{x.nome}</span></button>))}</div>
+      <button key={x.id} type="button" onClick={() => { setId(x.id); rolarTela({ top: 0, behavior: 'smooth' }) }}><AnelPequeno t={104} esp={10} v={x.v} cor={x.cor}><b className={'orb-t-' + x.cor} data-tam={x.mostra.length > 6 ? 'p' : undefined}>{x.mostra}</b></AnelPequeno><span>{x.nome}</span></button>))}</div>
   </>
 }

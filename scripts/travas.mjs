@@ -340,7 +340,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const efeito = (() => { const a = cv.indexOf('const d = rolagemDoMic('); return a < 0 ? '' : cv.slice(cv.lastIndexOf('useEffect', a), cv.indexOf('}, [', a) + 60) })()
   trava('Por voz: o botão de gravar fica inteiro na tela, nem atrás da barra de baixo nem cortado no topo', Boolean(r)
     && r(500, 610, 740, 59) === 0 && r(700, 810, 740, 59) === 106 && r(200, 900, 740, 59) === 97 && r(110, 220, 740, 59) === 0 && r(40, 150, 740, 59) === -63
-    && (cv.match(/window\.scrollBy\(/g) ?? []).length === 1 && /const d = rolagemDoMic\(mic\.top, mic\.bottom, topoDaBarra\(\), topoLivre\(\)\)/.test(cv)
+    && (cv.match(/rolarTelaMais\(/g) ?? []).length === 1 && !/window\.scroll/.test(cv) && /const d = rolagemDoMic\(mic\.top, mic\.bottom, topoDaBarra\(\), topoLivre\(\)\)/.test(cv)
     && /\}, \[passo, arquivos\.length, audio, pergunta\]\)/.test(efeito) && /'\.dock, \.dock \.central'/.test(cv)
     && /height:env\(safe-area-inset-top,0px\)/.test(cv) && /ref=\{micRef\}/.test(cv))
 }
@@ -3422,7 +3422,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     try { execFileSync(process.execPath, ['scripts/testar-conversa-timi.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { abre = false; saiuConversa = String(e.stdout || e.message) }
     trava('Timi: a tela abre com toda resposta que volta do histórico, mesmo sem as listas vazias', abre && /\.map\(\(\[id, f\]\) => falaInteira\(/.test(ct), saiuConversa.slice(0, 600))
     trava('Timi: aviso sem resposta volta para a conversa mesmo já lido no sino, e o alto mostra quantos esperam', /!n\.lido \|\| espera\(n\)/.test(cv) && /sem resposta/.test(tl))
-    trava('Timi: ver o que ele sabe fazer não entra na conversa e volta para a tela inicial (dono 27/12 1h12)', !/explicar=/.test(cv) && /onClick=\{\(\) => \{ setSobre\(c\); /.test(tl) && /setSobre\(null\); setSabe\(false\); scrollTo\(0, 0\) \}\}><Icone n="voltar" t=\{20\} \/>Voltar</.test(tl) && /Ver a conversa/.test(tl))
+    trava('Timi: ver o que ele sabe fazer não entra na conversa e volta para a tela inicial (dono 27/12 1h12)', !/explicar=/.test(cv) && /onClick=\{\(\) => \{ setSobre\(c\); /.test(tl) && /setSobre\(null\); setSabe\(false\); rolarTela\(\{ top: 0 \}\) \}\}><Icone n="voltar" t=\{20\} \/>Voltar</.test(tl) && /Ver a conversa/.test(tl))
     const vv = ler('src/telas/fone/TimiVivo.tsx'), vc = ler('src/telas/fone/timi-vivo.css')
     trava('Timi se mexe conforme os avisos e a conversa, e respeita quem pede menos movimento (dono 27/12 1h16)', ['oi', 'ouvindo', 'pensando', 'fala', 'aviso', 'feliz', 'preocupado', 'feito', 'duvida'].every((g) => vc.includes(`[data-gesto=${g}]`)) && /ultima\.aviso \? gestoDoHumor/.test(vv) && /gestoDoHumor\(humorDe\(avisos\), 'aviso'\)/.test(tl) && /TimiVivo gesto=\{gesto\}/.test(ler('src/telas/fone/Completa.tsx')) && vc.indexOf('animation:') > vc.indexOf('prefers-reduced-motion:no-preference'))
     const { humorDoAviso: hu, humorDaResposta: hr } = await import('data:text/javascript,' + encodeURIComponent((await import('node:module')).stripTypeScriptTypes(ler('src/lib/humor.ts'))))

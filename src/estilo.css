@@ -254,6 +254,13 @@ input[type=range] { width:100% }
 
 /* topo enxuto: 🔄 + ☰ (o resto fica no menu) */
 html, body { max-width:100%; overflow-x:hidden }
+/* celular (dono 28/12, a barra e o Timi subiam com a página): a página fica parada e quem rola é o body, por dentro. Nada preso na
+   tela depende mais da rolagem da janela, em aparelho nenhum. Ver src/lib/rolarTela.ts. Travas: trava-barra-no-lugar e robo/barra-no-lugar */
+@media screen and (max-width:899px) { html, body { height:100vh; height:100dvh } html { overflow:hidden } body { overflow:hidden auto; background-attachment:local } }
+@media screen { html[data-fone], html[data-fone] body { height:100vh; height:100dvh } html[data-fone] { overflow:hidden } html[data-fone] body { overflow:hidden auto; background-attachment:local } }
+@media screen and (max-width:899px) { .topo { position:relative } }
+/* o teclado fechou e o aparelho deixou a tela deslocada: a barra e o topo descem a sobra (src/lib/telaNoLugar.ts) */
+html[data-solta] :is(.dock, .topo) { translate:0 var(--solta) }
 .marca-topo span { min-width:0 }
 .marca-topo b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .menu-btn { position:relative; font-size:18px; min-width:42px }

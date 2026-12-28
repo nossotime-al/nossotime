@@ -98,10 +98,11 @@ import { SalaDeVideo } from './telas/SalaVideo'
 import { podeEntrarNaSala, reuniaoDoLinkCurto, salaAberta } from './lib/salaVideo'
 import { SEM_SECS, useOuvirSalas } from './lib/salasAoVivo'
 import { LigarMuse } from './telas/LigarMuse'
+import { rolarTela } from './lib/rolarTela'
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#painel')
-  useEffect(() => { const f = () => { setH(location.hash || '#painel'); scrollTo(0, 0) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  useEffect(() => { const f = () => { setH(location.hash || '#painel'); rolarTela({ top: 0 }) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   return h
 }
 const ir = (h: string) => { location.hash = h }

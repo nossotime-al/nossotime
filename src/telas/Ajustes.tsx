@@ -27,6 +27,7 @@ import '../visual.css'
 import { guardarModeloAviso, lerModeloAviso, MODELOS_AVISO } from '../lib/fixados'
 import { TrocarFoto } from '../lib/fotoPerfil'
 import { lerMeuWhats, limparUsuario, mascaraWhats, normalizarWhats, salvarPerfil, semArroba, sugerirUsuario, usuarioLivre, usuarioValido } from '../lib/perfil'
+import { rolarTela } from '../lib/rolarTela'
 
 const CABE_DO_LADO = '(min-width:1181px)'
 
@@ -69,7 +70,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const [guiaIos, setGuiaIos] = useState(false)
   const cfgP = useMeuPainel()
   const { ocupado, executar, setAviso, Mensagens } = useAcao()
-  useEffect(() => { window.scrollTo({ top: 0 }) }, [parte])
+  useEffect(() => { rolarTela({ top: 0 }) }, [parte])
   // "Ver a cor padrão" só vale com a tela de cores aberta: ao sair dela, volta a cor escolhida
   const [vendoPadrao, setVendoPadrao] = useState(false)
   const verPadrao = (sim: boolean) => { setVendoPadrao(sim); verCorPadrao(sim) }

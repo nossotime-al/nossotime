@@ -42,6 +42,7 @@ import { Ajuda } from './Ajuda'
 import type { Ferias } from '../lib/ferias'
 import { Avatar, EscolherPessoas, useAcao } from '../ui'
 import './comando-voz.css'
+import { rolarTelaMais } from '../lib/rolarTela'
 
 type Pessoa = Membro & { org?: string; org_nome?: string }
 /** Reunião montada pela IA: o formulário de Reuniões abre com isto preenchido (nada é criado sem a pessoa salvar). */
@@ -233,7 +234,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
       const mic = micRef.current?.getBoundingClientRect()
       if (!mic) return
       const d = rolagemDoMic(mic.top, mic.bottom, topoDaBarra(), topoLivre())
-      if (d !== 0) window.scrollBy({ top: d, behavior: 'smooth' })
+      if (d !== 0) rolarTelaMais({ top: d, behavior: 'smooth' })
     })
     return () => cancelAnimationFrame(q)
   }, [passo, arquivos.length, audio, pergunta])

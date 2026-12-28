@@ -13,6 +13,7 @@ import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
 import { toque } from '../lib/toque'
 import { abrirFilme, filmeDaVistoria, type VisitaCompleta } from '../lib/filmeVistoria'
 import { Ajuda } from './Ajuda'
+import { rolarTela } from '../lib/rolarTela'
 
 /*
  * Secretarias do Prefeito / Governador (pedido do dono, 30/11/2026: "ele clica nela e vê todas as informações dela
@@ -54,7 +55,7 @@ export function Prefeitura(_: { orgaos: OrgaoNT[]; trocar: (o: OrgaoNT) => void 
           const l = dados[s.org]
           const n = l ? numeros(l) : null
           return (
-            <button key={s.org} className={'sc-cartao' + (n ? ' com-pct' : '')} data-pct={n ? n.pct : undefined} style={n ? { '--p': n.pct } as CSSProperties : undefined} aria-label={n ? `${s.nome}: ${n.andamento} em aberto, ${n.urgentes} urgentes, ${n.atrasados} atrasados, ${n.pct}% no prazo` : s.nome} onClick={() => { setAberta(s.org); scrollTo(0, 0) }}>
+            <button key={s.org} className={'sc-cartao' + (n ? ' com-pct' : '')} data-pct={n ? n.pct : undefined} style={n ? { '--p': n.pct } as CSSProperties : undefined} aria-label={n ? `${s.nome}: ${n.andamento} em aberto, ${n.urgentes} urgentes, ${n.atrasados} atrasados, ${n.pct}% no prazo` : s.nome} onClick={() => { setAberta(s.org); rolarTela({ top: 0 }) }}>
               <span className="sc-nome">{s.nome}<i aria-hidden="true">›</i></span>
               {n ? (
                 <span className="sc-nums">

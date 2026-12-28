@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { rolagemDaTela, rolarTela } from './rolarTela'
 
 /*
  * Pente-fino: 12 minutos para voltar ao mesmo ponto (dono 24/12, "12 minutos para tudo"). Mexendo, ele não fecha. Quem sai para
@@ -36,11 +37,11 @@ export function useRolagem() {
     const rota = location.hash
     const f = (e: Event) => {
       if (location.hash !== rota) return // saindo: o app sobe a tela, e isso não é a pessoa rolando
-      if (e.target === document) agora.pagina = scrollY
+      if (e.target === document || e.target === document.body) agora.pagina = rolagemDaTela()
       else for (const s of ROLAM) if ((e.target as Element).matches?.(s)) agora[s] = (e.target as Element).scrollTop
     }
     const t = antes ? setTimeout(() => {
-      if (antes.pagina) scrollTo({ top: antes.pagina })
+      if (antes.pagina) rolarTela({ top: antes.pagina })
       for (const s of ROLAM) if (antes[s]) document.querySelector(s)?.scrollTo({ top: antes[s] })
     }, 80) : 0
     addEventListener('scroll', f, { capture: true, passive: true })

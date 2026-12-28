@@ -23,6 +23,7 @@ import { humorDe } from '../../lib/humor'
 import type { Notificacao } from '../../lib/notificacoes'
 import { gestoDoHumor, RostoVivo, TimiVivo, useGesto } from './TimiVivo'
 import './timi.css'
+import { caixaDaTela, rolarTela } from '../../lib/rolarTela'
 
 /** O rosto no botão do meio da barra de baixo: com aviso novo, ele chama com a cara da notícia. */
 export const RostoTimi = ({ avisos }: { avisos: Notificacao[] }) => <RostoVivo gesto={avisos.length ? gestoDoHumor(humorDe(avisos), 'aviso') : 'parado'} />
@@ -33,7 +34,7 @@ const ICONE: Record<string, string> = { Comando: 'enviar', Tarefa: 'enviar', Mon
 export function caixaQueRola(el: HTMLElement): HTMLElement {
   const lado = el.closest<HTMLElement>('.timi-lado'); if (lado) return lado.querySelector<HTMLElement>('.tm-rola') ?? lado
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p }
-  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement
+  return caixaDaTela()
 }
 /** Até o fim de verdade: a última fala inteira e o campo de escrever logo depois dela, em qualquer tamanho de tela. */
 export function paraOFim(el: HTMLElement | null, suave: boolean) {
@@ -140,7 +141,7 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
   const irAo = (id?: string) => lista.current?.querySelector(`[data-fala="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   const oDia = (em?: number) => { if (!em) return ''; const d = (x: number) => new Date(x).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }), h = Date.now(); return d(em) === d(h) ? 'Hoje' : d(em) === d(h - 864e5) ? 'Ontem' : d(em) }
   const lendo = Boolean(sabe || sobre) && !grava && !treino, ultima = n - 1, [gesto, setGesto] = useGesto({ grava, pensa, texto, ultima: falas[ultima], abrindo })
-  const oQueSei = <ul className="tm-lista">{[...conceitosDe(tipo), ...(gestao ? [GESTAO] : [])].map((c) => <li key={c.nome}><button type="button" onClick={() => { setSobre(c); setGesto('fala'); scrollTo(0, 0) }}><Icone n={ICONE[c.nome] ?? 'demandas'} t={22} /><span><b>{c.nome}</b><small>{c.frase}</small></span></button></li>)}</ul>
+  const oQueSei = <ul className="tm-lista">{[...conceitosDe(tipo), ...(gestao ? [GESTAO] : [])].map((c) => <li key={c.nome}><button type="button" onClick={() => { setSobre(c); setGesto('fala'); rolarTela({ top: 0 }) }}><Icone n={ICONE[c.nome] ?? 'demandas'} t={22} /><span><b>{c.nome}</b><small>{c.frase}</small></span></button></li>)}</ul>
   return (
     <div className="tm">
       {/* dono 28/12 16h29 (4ª vez: "o balãozinho está sobrepondo o de escrever"): na tela grande só esta caixa rola, e o campo fica fora dela.
@@ -148,7 +149,7 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
       <div className="tm-rola">
       {noInicio ? <section className={'tm-inicio' + (lendo ? ' tm-lendo' : '')}>
         {/* o Timi é o protagonista (dono 27/12 1h32): fica na tela também enquanto explica, com o Voltar sempre à mostra */}
-        <div className="tm-palco"><TimiVivo className="tm-corpo" gesto={gesto} tocar={() => setGesto(gesto === 'oi' ? 'feito' : 'oi')} />{lendo && <button type="button" className="tm-volta" onClick={() => { setSobre(null); setSabe(false); scrollTo(0, 0) }}><Icone n="voltar" t={20} />Voltar</button>}</div>
+        <div className="tm-palco"><TimiVivo className="tm-corpo" gesto={gesto} tocar={() => setGesto(gesto === 'oi' ? 'feito' : 'oi')} />{lendo && <button type="button" className="tm-volta" onClick={() => { setSobre(null); setSabe(false); rolarTela({ top: 0 }) }}><Icone n="voltar" t={20} />Voltar</button>}</div>
         {sobre && !grava ? <div className="tm-sobre"><h1>{sobre.nome}</h1><p>{sobre.frase} {sobre.detalhes.join(' ')}</p><p className="ex">Por exemplo: {sobre.exemplo}</p></div> : lendo ? <><h1>O que eu <em>sei fazer.</em></h1>{oQueSei}</> : <>
         <h1>{grava ? <>Estou <em>ouvindo.</em></> : treino ? <>Vamos <em>treinar.</em></> : <>Fale. <em>O Timi resolve.</em></>}</h1>
         {treino ? <p>Ninguém recebe nada. Toque em enviar.</p> : <button type="button" className="tm-sei" onClick={() => setSabe(true)}>O que eu sei fazer</button>}

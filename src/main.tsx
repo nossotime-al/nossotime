@@ -18,6 +18,7 @@ import { ligarSemVideo } from './lib/semVideo'
 import { ligarTermo } from './termo/ligar'
 import { entregarArquivo } from './lib/entregarArquivo'
 import { ligarAnexoSeguro } from './lib/anexoSeguro'
+import { ligarTelaNoLugar } from './lib/telaNoLugar'
 import './estilo.css'
 import './aparencias.css'
 import './cores-escolhidas.css'
@@ -36,6 +37,8 @@ import './telas/barra-do-pente.css'
 ligarAnexoSeguro(async () => { await auth.authStateReady(); return auth.currentUser ? auth.currentUser.getIdToken() : null }, { baixar: (b, nome) => entregarArquivo(b, nome) })
 // dono 27/12: nenhum anexo aceita vídeo, em nenhum aparelho
 ligarSemVideo()
+// dono 28/12: a barra de baixo e o topo voltam para o lugar quando o teclado do celular fecha
+ligarTelaNoLugar()
 ligarSentinela({ app: 'NT', db, auth, org: () => ORG })
 // dono 27/12: antes de o aparelho pedir microfone, câmera, localização, notificações ou a tela, o app explica para que serve
 ligarTermo()

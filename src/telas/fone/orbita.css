@@ -42,7 +42,7 @@ html:root[data-fone=orbita][data-fone] {
   .orb-mais { display:block; margin:8px auto 0; min-height:44px; padding:6px 16px; border:0; background:none; box-shadow:none; color:var(--acento); font:inherit; font-size:15.5px; font-weight:600 }
 
   /* o fundo, a barra do alto e a de baixo */
-  body, &:not([data-tema-banco]) body { background:radial-gradient(120% 460px at 50% 0, var(--fo-1) 0, var(--fo-2) 40%, transparent 100%) no-repeat, var(--fo-3); background-attachment:scroll }
+  body, &:not([data-tema-banco]) body { background:radial-gradient(120% 460px at 50% 0, var(--fo-1) 0, var(--fo-2) 40%, transparent 100%) no-repeat, var(--fo-3); background-attachment:local }
   .topo { background:radial-gradient(120% 460px at 50% 0, var(--fo-1) 0, var(--fo-2) 40%, transparent 100%) no-repeat 0 0 / 100% 460px, var(--fo-3) !important; border:0; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; padding-inline:18px 10px }
   .topo-acoes { gap:0 } .topo-acoes :is(.btn, button, a) { min-width:44px; min-height:44px; padding:0 10px; border:0; background:none; box-shadow:none; color:var(--texto) }
   .topo .logo-inst { width:34px; height:34px } .menu-btn .ponto { top:9px; right:9px }
@@ -182,7 +182,7 @@ html:root[data-fone=orbita][data-fone] .orb-item-prazo i { display:block; width:
 html:root[data-fone=orbita][data-fone] .orb-item-prazo { container-type:inline-size }
 html:root[data-fone=orbita][data-fone] .orb-item-prazo b { font-size:min(clamp(24px, 8vw, 32px), calc(100cqw / var(--l, 1))) }
 /* dono 27/12 18h42 ("Destaque e grade"): nas Demandas, pílulas do que mostrar, a mais perto do prazo em destaque e as outras em quadros, dois por linha. Cabe em qualquer largura. */
-html:root[data-fone=orbita][data-fone] .orb-pilulas { display:flex; gap:8px; margin:0 -20px 4px; padding:2px 20px 6px; overflow-x:auto; scrollbar-width:none; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch }
+html:root[data-fone=orbita][data-fone] .orb-pilulas { display:flex; gap:8px; margin:0 -20px 4px; padding:2px 20px 6px; overflow-x:auto; scroll-padding-inline:20px; scrollbar-width:none; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch }
 html:root[data-fone=orbita][data-fone] .orb-pilulas::-webkit-scrollbar { display:none }
 html:root[data-fone=orbita][data-fone] .orb-pilulas > button { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:44px; margin:0; padding:0 16px; border-radius:22px; border:1.5px solid var(--fo-borda); background:none; color:var(--texto); font:inherit; font-size:15px; font-weight:600; white-space:nowrap; scroll-snap-align:start; transition:background .18s ease, transform .12s ease }
 html:root[data-fone=orbita][data-fone] .orb-pilulas > button b { font-weight:800; font-variant-numeric:tabular-nums }
