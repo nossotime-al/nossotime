@@ -4,6 +4,7 @@
  * e a resposta fica guardada para a próxima pessoa do mesmo cliente que perguntar igual, sem novo gasto.
  *  - Só entra o que vale para qualquer pessoa em qualquer dia ("o que é empenho?"). Comando, prazo, nome de gente e número do dia mudam: não entram.
  *  - A resposta guardada é escrita olhando SÓ a pergunta, sem a vida de ninguém no pedido: não tem como levar dado de uma pessoa para outra.
+ *  - "dita" é a pergunta como foi escrita, para o dono ler no Time ADM (IA, Memória do Timi).
  *  - Guarda a pergunta, a resposta e a data; nunca quem perguntou. Não vence (dono 28/12 11h14: "Sem data! Prazo indeterminado"); sai se a pessoa disser que está errada.
  *  - Lugar: instituicoes_extensoes/{inst}/timi_aprendeu/{chave}. Nenhum app lê nem grava direto: só o servidor.
  */
@@ -35,7 +36,7 @@ async function lembrar(inst, pergunta) {
   const v = (await lugar(inst, chaveDe(pergunta)).get().catch(() => null))?.val()
   return v && typeof v.resposta === 'string' && v.regra === REGRA && v.pergunta === chaveTexto(pergunta) ? v.resposta : ''
 }
-const aprender = (inst, pergunta, resposta, agora = Date.now()) => lugar(inst, chaveDe(pergunta)).set({ pergunta: chaveTexto(pergunta), resposta: String(resposta).slice(0, 3500), em: agora, regra: REGRA }).catch((e) => console.error('timi_aprendeu', e.message))
+const aprender = (inst, pergunta, resposta, agora = Date.now()) => lugar(inst, chaveDe(pergunta)).set({ pergunta: chaveTexto(pergunta), dita: String(pergunta).trim().slice(0, 200), resposta: String(resposta).slice(0, 3500), em: agora, regra: REGRA }).catch((e) => console.error('timi_aprendeu', e.message))
 const esquecer = (inst, pergunta) => lugar(inst, chaveDe(pergunta)).set(null).catch(() => undefined)
 /** O pedido limpo: só a pergunta. Resposta "NAO" = não vale para qualquer pessoa em qualquer dia, então não se guarda. */
 const pedidoLimpo = (pergunta) => [{ text: [
@@ -53,4 +54,4 @@ const recusou = (t) => !t || t.length < 12 || DE_ROBO.test(t) || /^\W*n[aã]o\W*
 
 const ehFora = (t) => /^\W*fora\b\W*$/i.test(String(t || ''))
 
-module.exports = { FORA, NO_CONTEXTO, ehFora, lembrar, aprender, esquecer, serveParaTodos, pedidoLimpo, recusou, chaveDe, chaveTexto }
+module.exports = { FORA, REGRA, NO_CONTEXTO, ehFora, lembrar, aprender, esquecer, serveParaTodos, pedidoLimpo, recusou, chaveDe, chaveTexto }

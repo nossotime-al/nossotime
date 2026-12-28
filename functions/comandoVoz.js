@@ -12,6 +12,7 @@
  */
 const { lerTimi, regrasTimi, respostaTimi, acaoTimi, ACOES } = require('./timi')
 const memoria = require('./timi-memoria')
+const placar = require('./timi-placar')
 const admin = { database: () => require('firebase-admin').database() } // carrega só quando usa (as travas testam sem o banco)
 
 const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
@@ -56,7 +57,13 @@ async function ehDoOrgao(u, inst, org) {
   return Boolean(m && m.ativo === true)
 }
 
-async function comandoVoz({ u, inst, org, corpo, comLimite }) {
+async function comandoVoz(p) {
+  const r = await montar(p), { corpo, inst } = p
+  // o placar do Timi (dono 28/12): quem respondeu. Foto e documento não são pergunta que ele pudesse saber; a transcrição também não conta
+  if (corpo.agente === true && corpo.timi && r.formato !== 'ouvi' && !corpo.fotos?.length && !corpo.documentos?.length) await placar.contar(inst, { [r.resposta === memoria.FORA ? 'fora' : r.lembrou ? 'lembrou' : 'gemini']: 1 })
+  return r
+}
+async function montar({ u, inst, org, corpo, comLimite }) {
   // dono 27/12 21h33: o Timi tomou o lugar do botão de comando por voz, e o Servidor(a) usa tudo o que o Timi faz, sem exceção (criar também).
   // Pelo Timi, qualquer pessoa ativa do órgão monta; o app cria com as regras do formulário dela (para quem pode mandar, obra só de chefe,
   // meta só dos chefes, na página do Plano). O comando por voz antigo, sem o Timi, continua só dos gabinetes e chefes.
@@ -82,7 +89,7 @@ async function comandoVoz({ u, inst, org, corpo, comLimite }) {
       const titulos = [...timi.itens.map((i) => i.titulo), ...timi.reunioes.map((r) => r.linha.split(' | ')[0])], gente = (Array.isArray(corpo.pessoas) ? corpo.pessoas : []).slice(0, 800).map((p) => txt(p?.nome, 80))
       if (memoria.serveParaTodos(texto, { gente, titulos })) {
         const sabida = await memoria.lembrar(inst, texto)
-        if (sabida) return responde(sabida)
+        if (sabida) return { ...responde(sabida), lembrou: true }
         // pergunta geral: responde sem mandar nada da vida da pessoa, e já aprende
         const { texto: nova } = await comLimite(inst, memoria.pedidoLimpo(texto), 4000, false, { org, uid: u.uid, parte: 'timi' }).catch((e) => { if (e.codigo === 429) throw e; return { texto: '' } })
         // fora do Nosso Time: não responde, e da próxima vez já sabe que não é daqui

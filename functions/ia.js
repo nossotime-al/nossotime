@@ -993,6 +993,11 @@ functions.http('ia', async (req, res) => {
       const { comandoVoz } = require('./comandoVoz')
       return res.json(await comandoVoz({ u, inst, org, corpo: req.body, comLimite }))
     }
+    if (tipo === 'timi_conta' && idOk(inst) && idOk(org)) return res.json(await require('./timi-placar').contarDoApp({ u, inst, org, corpo: req.body }))
+    if (tipo === 'timi_memoria') {
+      if (!(u.email === DONO && u.email_verified)) return res.status(403).json({ erro: 'Só o dono vê a memória do Timi.' })
+      return res.json(await require('./timi-placar').memoriaDoTimi({ insts: req.body.insts }))
+    }
     if (tipo === 'ata_voz' && idOk(inst) && idOk(org)) {
       const { ataVoz } = require('./ataVoz')
       const fazer = () => ataVoz({ u, inst, org, corpo: req.body, comLimite, token: (req.get('Authorization') || '').replace(/^Bearer /, '') })

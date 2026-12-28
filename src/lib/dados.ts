@@ -1163,6 +1163,8 @@ export const montarComandoVoz = (corpo: CorpoVoz) => chamarIA<ComandoMontado>({ 
 /** Dono 27/12: o agente de regras (src/lib/agente) é o titular. O servidor escreve a fala ("ouvi") e atende o que ele não soube (dono 28/12): primeiro o que o Timi já aprendeu, depois o Gemini (ou a Meta, se ligada no Time ADM). */
 export type ParaOAgente = { formato: 'ouvi' | 'desligado'; transcricao: string }
 export const pedirAoTimi = (corpo: CorpoVoz & { timi: PedidoTimi; /** continua a resposta anterior do apoio: não vale para a memória */ seguida?: boolean; /** a pergunta cuja resposta estava errada: sai da memória */ errada?: string }) => chamarIA<ComandoMontado | RespostaTimi | AcaoTimi | ParaOAgente>({ tipo: 'comando_voz', agente: true, ...corpo })
+/** O placar do Timi (dono 28/12): quantas perguntas ele resolveu sozinho e quantas ficaram sem resposta. Só números (src/lib/placarTimi.ts). */
+export const contarNoPlacar = (somas: { sozinho: number; nao: number }) => chamarIA<{ ok: boolean }>({ tipo: 'timi_conta', somas })
 /** Dono 25/12: a ata falada. O Nosso Time ouve e devolve o resumo e as decisões; quem faz a ata confere e muda antes de mandar. */
 export type AtaMontada = { transcricao: string; resumo: string; decisoes: DecisaoDaAta[] }
 /** Gravação feita em gravador ou celular (dono 25/12). O tipo sai do nome: cada aparelho dá um tipo diferente para o mesmo arquivo. */

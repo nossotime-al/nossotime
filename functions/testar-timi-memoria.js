@@ -20,6 +20,8 @@ const comLimite = async (inst, partes) => {
 }
 const timi = { cargo: 'Compras', ajuda: '', itens: [{ id: 'a1', titulo: 'Mutirão', com: 'Marcos', prazo: 'amanhã', situacao: 'em dia' }] }
 const perguntar = (corpo, inst = 'maceio') => { pedidos = []; return comandoVoz({ u: { uid: 's1' }, inst, org: 'o1', comLimite, corpo: { pessoas: [{ id: 'p1', nome: 'Ana Souza' }], timi, agente: true, ...corpo } }) }
+// o placar (timi-placar.js) tem o teste dele
+require('./timi-placar').contar = async () => undefined
 const guardadas = () => [...banco.entries()].filter(([k]) => k.startsWith('instituicoes_extensoes/maceio/timi_aprendeu/'))
 
 ;(async () => {
