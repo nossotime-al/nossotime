@@ -3933,5 +3933,17 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && /const comQuem = destinos\.length > 1 \? pessoasDoItem\(item\) : ''/.test(ler('src/lib/dados.ts')))
 }
 
+// dono 28/12 23h33: "Marquei duas pessoas e só aparece uma" — com gente de secretarias diferentes saía um comando por secretaria, cada um
+// com uma pessoa. Agora é um comando só, com todos, na pasta do responsável; e o celular mostra os nomes no lugar de "1 pessoa"
+{
+  const nv = ler('src/telas/NovoItem.tsx'), co = ler('src/telas/fone/Completa.tsx'), it = ler('src/telas/ItemTela.tsx'), da = ler('src/lib/dados.ts')
+  trava('Comando com pessoas de secretarias diferentes: um comando só, com todos os marcados e um responsável (celular e tela grande, tela e Timi)',
+    /else if \(porOrg\.size > 1\) \{ const r = marcados\.find\(\(m\) => m\.id === e\.responsavel\) \?\? marcados\[0\], casa = r\.org && r\.org !== ORG \? r\.org : ''; porOrg\.clear\(\); porOrg\.set\(casa, marcados\) \}/.test(nv)
+    && /criar: \(e\) => criarEnviar\(e, true\)/.test(nv) && /ir\(id \? '#item\/' \+ id : deFora \|\| '#painel'\)/.test(nv)
+    && /if \(o\) mud\[indiceFora\(m\.id, id\)\]/.test(da) && /participantes\[m\.id\] = limpo\(\{ nome: m\.nome, papel: 'destino' as const, adicionado_por: eu\.id, em: agora, org: deOutra\(m\) \}\)/.test(da))
+  trava('Comando no celular (Número em destaque): a linha mostra os marcados com o responsável, no lugar de "1 pessoa"',
+    /\['equipe', quem \|\| \(equipe === 1 \? '1 pessoa'/.test(co) && /<LinhaDoItem [^>]*quem=\{outrosDoItem\(i\) \? pessoasDoItem\(i, true\) : undefined\} \/>/.test(it))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
