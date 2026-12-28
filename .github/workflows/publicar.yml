@@ -56,6 +56,8 @@ jobs:
         run: node scripts/trava-prazo-cabe.mjs
       - name: Trava da barra de baixo do celular, com o Chat (dono 28/12)
         run: node scripts/trava-chat-na-barra.mjs
+      - name: Trava da barra de baixo e do Timi no lugar, depois do teclado e da troca de tela (dono 28/12)
+        run: node scripts/trava-barra-no-lugar.mjs
       - name: Trava do campo de escrever do Timi, nenhum balão por cima dele na tela grande (dono 28/12)
         run: node scripts/trava-campo-timi.mjs
       - name: Trava da letra das janelas, "Alertas no iPhone" legível em todas as aparências (dono 28/12)
@@ -75,6 +77,8 @@ jobs:
           (npx vite preview --port 4173 --strictPort > /tmp/previa.log 2>&1 &)
           for i in $(seq 40); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 1; done
           INSTALADO_URLS=http://localhost:4173/ node robo/abrir-instalado.mjs
+      - name: Trava da barra de baixo e do Timi, nada sobe com a página em nenhum navegador (dono 28/12)
+        run: BARRA_URL=http://localhost:4173/ node robo/barra-no-lugar.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }

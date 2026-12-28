@@ -106,6 +106,7 @@ import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, stat
 import { PainelMcmv, statusMcmv, type McmvDados } from './Mcmv'
 import { PainelCvli, statusCvli, type CvliBairros, type PopulacaoBairros } from './CvliBairros'
 import './dados-publicos.css'
+import { rolarTela } from '../lib/rolarTela'
 
 /*
  * Tela "Dados públicos" (barra de APIs do Bloco 1), Modelo B "Quadros das fontes" escolhido pelo dono em 05/12/2026.
@@ -525,7 +526,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const aberto: ItemAberto | null = nomeSaude ? { nome: nomeSaude, voltar: () => setItemSaude(null) } : itemFederal
   // abrir um cartão ocupa a tela toda e começa do alto (quem saiu com Esc volta para a tela toda)
   const temAberto = aberto?.nome
-  useEffect(() => { scrollTo(0, 0); if (temAberto && !document.fullscreenElement && dispositivoAgora() !== 'celular') entrarCheia() }, [temAberto])
+  useEffect(() => { rolarTela({ top: 0 }); if (temAberto && !document.fullscreenElement && dispositivoAgora() !== 'celular') entrarCheia() }, [temAberto])
   const minhas = area ? (em?.areas?.[area] ?? null) : null
   const statusDe = (id: string) => {
     if (novas.some((f) => f.id === id)) return statusRecebido(naPagina(recebidos, id)[0])

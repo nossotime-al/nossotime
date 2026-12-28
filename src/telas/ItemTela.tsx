@@ -46,6 +46,7 @@ import { GastoDoProjeto } from './GastoDoProjeto'
 import { criarAssunto, mudarAssuntosItem } from '../lib/dados'
 import { posicao, ultimaPosicao } from '../lib/posicao'
 import { LigarAoPlano, RitmoDoMonitoramento } from './RitmoMonitoramento'
+import { rolarTela } from '../lib/rolarTela'
 
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: 'Avançou:', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
@@ -76,7 +77,7 @@ export function ItemTela({ reunioes, item, eu, membros, online, veTudo: chefeDaq
   // sugestão 10: cartão fechado há mais de 90 dias, enquanto o histórico guardado não chega
   const guardado = useGuardado()
   const [mais, setMais] = useState(false), [aba, setAba] = useState<AbaItem>('')
-  useEffect(() => { if (orbita && aba && aba !== 'comentar') window.scrollTo({ top: 0 }) }, [aba, orbita])
+  useEffect(() => { if (orbita && aba && aba !== 'comentar') rolarTela({ top: 0 }) }, [aba, orbita])
   const [texto, setTexto] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([])
   const [novos, setNovos] = useState<string[]>([])

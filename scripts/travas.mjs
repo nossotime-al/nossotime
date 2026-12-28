@@ -340,7 +340,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const efeito = (() => { const a = cv.indexOf('const d = rolagemDoMic('); return a < 0 ? '' : cv.slice(cv.lastIndexOf('useEffect', a), cv.indexOf('}, [', a) + 60) })()
   trava('Por voz: o botão de gravar fica inteiro na tela, nem atrás da barra de baixo nem cortado no topo', Boolean(r)
     && r(500, 610, 740, 59) === 0 && r(700, 810, 740, 59) === 106 && r(200, 900, 740, 59) === 97 && r(110, 220, 740, 59) === 0 && r(40, 150, 740, 59) === -63
-    && (cv.match(/window\.scrollBy\(/g) ?? []).length === 1 && /const d = rolagemDoMic\(mic\.top, mic\.bottom, topoDaBarra\(\), topoLivre\(\)\)/.test(cv)
+    && (cv.match(/rolarTelaMais\(/g) ?? []).length === 1 && !/window\.scroll/.test(cv) && /const d = rolagemDoMic\(mic\.top, mic\.bottom, topoDaBarra\(\), topoLivre\(\)\)/.test(cv)
     && /\}, \[passo, arquivos\.length, audio, pergunta\]\)/.test(efeito) && /'\.dock, \.dock \.central'/.test(cv)
     && /height:env\(safe-area-inset-top,0px\)/.test(cv) && /ref=\{micRef\}/.test(cv))
 }

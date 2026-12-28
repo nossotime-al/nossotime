@@ -24,6 +24,7 @@ import { CenaDados, MINI, type ItemCena } from './inicio/CenaDados'
 import { EscolherLayout } from './inicio/Inicio'
 import { ApresViva, BotaoLayoutApres, useVistaApres, type Quadro } from './inicio/ApresViva'
 import './pente-fino.css'
+import { rolarTela } from '../lib/rolarTela'
 
 /*
  * Pente-fino dos contratos e gastos (dono 21/12): página EXCLUSIVA dos chefes, aberta só com a senha de 6 dígitos.
@@ -309,7 +310,7 @@ export function PaginaPente({ d, abaInicial = 'capa', enviar }: { d: PenteFinoDa
   const [fonte, setFonte] = useLugar<Fonte>('fonte', 'pncp')
   useRolagem()
   const [verMais, setVerMais] = useState(false)
-  const setAba = (a: Aba) => { naTelaToda(); setAbaCru(a); setFoco({}); setVerMais(false); scrollTo({ top: 0 }) }
+  const setAba = (a: Aba) => { naTelaToda(); setAbaCru(a); setFoco({}); setVerMais(false); rolarTela({ top: 0 }) }
   // pacotão item 13 (dono 22/12): tudo clicável; cada número, pasta, alerta, empresa e fiscal abre a mesa já filtrada
   const [foco, setFoco] = useLugar<Foco>('foco', {})
   const irMesa = (f: Foco) => { setAba('mesa'); setFoco({ ...f, n: (foco.n ?? 0) + 1 }) }
@@ -774,8 +775,8 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
   const outras = pastas.slice(mostrar.length)
   const verPastas = emPastas && !semAlerta && !alerta && !busca.trim() && (pastas.length > 1 || !pastas.length)
   const palavra = filtro === 'grave' ? ['grave', 'graves'] : filtro === 'atencao' ? ['de olho', 'de olho'] : filtro === 'pagamentos' ? ['pagamento', 'pagamentos'] : ['com alerta', 'com alerta']
-  const abrirPasta = (k: string) => { setSec(k); setEmPastas(false); setAberto(false); scrollTo({ top: 0 }) }
-  const voltarPastas = () => { setSec(''); setBusca(''); setAlerta(''); setSemAlerta(false); setSelSem(null); setAberto(false); setPequenos(false); setEmPastas(true); scrollTo({ top: 0 }) }
+  const abrirPasta = (k: string) => { setSec(k); setEmPastas(false); setAberto(false); rolarTela({ top: 0 }) }
+  const voltarPastas = () => { setSec(''); setBusca(''); setAlerta(''); setSemAlerta(false); setSelSem(null); setAberto(false); setPequenos(false); setEmPastas(true); rolarTela({ top: 0 }) }
   const periodoBotao = <BotaoPeriodo periodo={periodo} mudar={setPeriodo} aberto={verPeriodo} abrir={setVerPeriodo} />
   const comGaveta = Boolean(semAlerta ? atualSem : !verPastas && aberto && atual)
   return (
