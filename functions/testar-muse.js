@@ -127,15 +127,14 @@ console.error = () => undefined
   await daEquipe({ texto: 'oi', timi })
   const m = doMes()
   assert.ok(m.pessoas.s1.chamadas === antesDele + 1 && m.pessoas.s1.org === 'o1' && m.orgs.o1.chamadas === m.chamadas && Object.keys(m.dias).every((d) => /^d\d\d$/.test(d)) && m.reais > 0, 'o custo do Timi não ficou guardado por dia, pessoa e órgão')
-  // dono 27/12: o agente de regras é o titular. Com a Meta desligada nenhuma IA monta por ele; a fala só vira texto
-  const { museLigado } = require('./ia')
-  const doAgente = async (corpo) => { pedidos = []; return comandoVoz({ u: setor, inst: 'maceio', org: 'o1', corpo: { pessoas: [{ id: 'p1', nome: 'Ana' }], timi, agente: true, ...corpo }, comLimite, museLigado }) }
+  // dono 27/12: o agente de regras é o titular e a fala vira texto para ele. Dono 28/12: o que ele não soube, o Gemini responde; a Meta só se ligada
+  const doAgente = async (corpo) => { pedidos = []; return comandoVoz({ u: setor, inst: 'maceio', org: 'o1', corpo: { pessoas: [{ id: 'p1', nome: 'Ana' }], timi, agente: true, ...corpo }, comLimite }) }
   banco.set('orgaos/o1/config/ia_modelo/timi', null)
-  assert.ok((await doAgente({ texto: 'algo solto' })).formato === 'desligado' && !pedidos.length, 'com a Meta desligada alguma IA respondeu no lugar do agente de regras')
+  assert.ok((await doAgente({ texto: 'algo solto do meu dia' })).formato !== 'desligado' && pedidos.length === 1 && pedidos[0].quem === 'gemini', 'com a Meta desligada, o Gemini tem que responder o que o agente não soube')
   const ouviu = await doAgente({ audio: { mime: 'audio/webm', b64: 'AAAA' } })
   assert.ok(ouviu.formato === 'ouvi' && ouviu.transcricao === 'para a Ana, levantar o estoque' && pedidos.length === 1 && pedidos[0].quem === 'gemini', 'a fala tem que voltar escrita para o agente de regras')
   banco.set('orgaos/o1/config/ia_modelo/timi', 'meta')
-  await doAgente({ texto: 'algo solto' })
+  await doAgente({ texto: 'algo solto do meu dia' })
   assert.ok(pedidos.length === 1 && pedidos[0].quem === 'muse', 'ligada no Time ADM, a Meta tem que entrar no que o agente não entendeu')
   banco.set('orgaos/o1/config/ia_modelo/timi', 'gemini')
   await daEquipe({ texto: 'oi', timi })

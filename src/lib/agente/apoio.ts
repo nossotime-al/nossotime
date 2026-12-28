@@ -1,0 +1,27 @@
+import { ehPergunta } from './agenda'
+import { base } from './ler'
+import type { Entendido } from './regras'
+
+/*
+ * Quando o Timi passa a vez (dono 28/12: "quando o Timi não souber o que já foi treinado, automaticamente o Gemini, que já está ouvindo a
+ * conversa, responde"). Primeiro sempre as regras, que são de graça e na hora. Vai para o apoio, no servidor, o que elas não entenderam, o que
+ * elas só respondem "isso eu não faço" (fraco) e a continuação de uma resposta que veio do apoio ("sim", "explica melhor").
+ * Se o apoio não responder (sem internet, limite do mês), vale a resposta das regras, como antes.
+ */
+/** De onde veio a última fala do Timi: do apoio, e se terminou perguntando. '' = das regras. */
+export type Vinha = '' | 'resposta' | 'pergunta'
+export const vinhaDe = (texto: string): Vinha => (/\?\s*$/.test(texto) ? 'pergunta' : 'resposta')
+const ERRADA = /\b(?:(?:ta|esta|foi|e|isso) (?:tudo )?errad[oa]|nao (?:e|foi|era) (?:isso|assim)|resposta errada|errou|voce se enganou|nao esta (?:certo|correto)|incorret[oa])\b/
+/** "Está errado": o que ele tinha aprendido sai da memória e ele responde de novo. */
+export const dizQueErrou = (dito: string) => ERRADA.test(base(dito)) && dito.length < 80
+/** As regras responderam, mas quem deve responder é o apoio. */
+export function passaAVez(r: Entendido, dito: string, vinha: Vinha): boolean {
+  if (r.calma) return false
+  if (vinha && dizQueErrou(dito)) return true
+  if (r.fraco) return true
+  if (!vinha || r.sei || r.j.formato === 'acao' || ehPergunta(dito)) return false
+  // depois de uma pergunta do apoio, "com a Ana, às 15h" é a resposta dela, e não uma reunião nova; depois de uma resposta, só a fala solta continua nela
+  return vinha === 'pergunta' || r.j.formato === 'resposta'
+}
+/** Pergunta de conceito ("o que é FUNDEB?", "qual a diferença entre..."): quem explica é o apoio, e não o quadro de números. */
+export const pedeConceito = (dito: string) => /^(?:(?:oi|ola|timi|e|me|voce sabe)[ ,]+)*(?:o ?que (?:e|eh|sao|significa|quer dizer)|expli(?:ca|que)(?: o que (?:e|eh|sao))?|qual (?:e )?a diferenca|para que serve|pra que serve|defin\w+)\b(?!.*\b(?:meus?|minhas?|hoje|agora|numeros?|dados?|metas?|pente)\b)/.test(base(dito).trim())

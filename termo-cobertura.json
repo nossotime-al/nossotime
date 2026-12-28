@@ -1,7 +1,7 @@
 {
   "app": "nossotime",
-  "termo_versao": "1.11",
-  "termo_hash": "89362cce59600815ff550e3f2d6127783c527f4aecc8ae78fb4d447608ce9896",
+  "termo_versao": "1.12",
+  "termo_hash": "b1dd7efee645f462d74287a87ba24691f5f042bd49e0d8cf911ce232531fccde",
   "pastas": [
     "src",
     "functions",
@@ -731,6 +731,9 @@
         "functions/testar-raiox.js": "revisado",
         "functions/testar-repeticoes.js": "revisado",
         "functions/testar-timi-real.js": "revisado",
+        "functions/testar-timi-gemini.js": "revisado",
+        "functions/testar-timi-memoria.js": "revisado",
+        "functions/timi-memoria.js": "dados",
         "functions/timi.js": "revisado",
         "functions/trabalho-docente.js": "revisado",
         "functions/vaar.js": "revisado",

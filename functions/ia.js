@@ -29,10 +29,10 @@ const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
 const mesDe = (t) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' }).slice(0, 7)
 
 /** Chama o Gemini. Devolve { texto, entrada, saida }. */
-async function gemini(prompt, maxSaida = 1200, json = false) {
+async function gemini(prompt, maxSaida = 1200, json = false, qualModelo = MODELO) {
   const chave = process.env.GEMINI_CHAVE
   if (!chave) { console.error('gemini', 'falta a chave GEMINI_CHAVE'); throw Object.assign(new Error('A análise ainda não está disponível. Tente mais tarde.'), { codigo: 503 }) }
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${qualModelo}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
     body: JSON.stringify({ contents: [{ role: 'user', parts: Array.isArray(prompt) ? prompt : [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxSaida, ...(json ? { responseMimeType: 'application/json' } : {}) } }),
@@ -176,8 +176,8 @@ async function claude(prompt, maxSaida) {
 const ehClienteTeste = (inst) => /(^|-)teste(-|$)/.test(String(inst || ''))
 const TESTE_GUARDA_MS = 30 * 864e5
 async function comLimite(inst, prompt, maxSaida, json = false, onde = {}) {
-  // a gravação é sempre outra reunião: não serve a resposta guardada
-  if (ehClienteTeste(inst) && onde.parte !== 'timi_voz' && !(Array.isArray(prompt) && prompt.some((p) => p.file_data))) {
+  // a gravação é sempre outra reunião, e cada pergunta ao Timi é outra: não serve a resposta guardada
+  if (ehClienteTeste(inst) && !/^timi(?:_voz)?$/.test(onde.parte || '') && !(Array.isArray(prompt) && prompt.some((p) => p.file_data))) {
     const ref = admin.database().ref(`instituicoes_extensoes/${inst}/consumo_ia/resposta_teste/${idOk(onde.parte) ? onde.parte : 'outra'}_${json ? 'json' : 'texto'}`)
     const ja = (await ref.get().catch(() => null))?.val()
     if (ja && typeof ja.texto === 'string' && Date.now() - (Number(ja.em) || 0) < TESTE_GUARDA_MS) return { texto: ja.texto, modelo: ja.modelo || MODELO }
@@ -227,9 +227,10 @@ async function comLimiteReal(inst, prompt, maxSaida, json = false, onde = {}) {
     gastos.push(['claude', ((g.entrada * CLAUDE_ENTRADA + g.saida * CLAUDE_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
     modelo = CLAUDE_MODELO
   } else if (qual === 'gemini') {
-    g = await gemini(prompt, maxSaida, json)
+    const usa = onde.modelo || MODELO
+    g = await gemini(prompt, maxSaida, json, usa)
     gastos.push(['gemini', ((g.entrada * PRECO_ENTRADA + g.saida * PRECO_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
-    modelo = MODELO
+    modelo = usa
   }
   const reais = gastos.reduce((n, x) => n + x[1], 0)
   const r4 = (v) => Math.round(v * 1e4) / 1e4
@@ -974,7 +975,7 @@ functions.http('ia', async (req, res) => {
     }
     if (tipo === 'comando_voz' && idOk(inst) && idOk(org)) {
       const { comandoVoz } = require('./comandoVoz')
-      return res.json(await comandoVoz({ u, inst, org, corpo: req.body, comLimite, museLigado }))
+      return res.json(await comandoVoz({ u, inst, org, corpo: req.body, comLimite }))
     }
     if (tipo === 'ata_voz' && idOk(inst) && idOk(org)) {
       const { ataVoz } = require('./ataVoz')
