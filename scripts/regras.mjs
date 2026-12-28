@@ -1077,6 +1077,8 @@ const instituicoesExtensoes = {
     // Modelo A dos dados públicos (dono 23/12): leitura pronta e história dos valores (functions/leitura.js), só o servidor grava
     indicadores_leitura: { '.read': logado },
     indicadores_historico: { '.read': logado },
+    // 28/12: os mesmos dados públicos, de cada município do estado (functions/municipios.js); só o servidor grava
+    municipios: { '.read': logado },
     // "o que mudou desde a sua última visita": os números que a pessoa viu em cada quadro; cada um lê e grava só os seus
     visitas_dados: { $uid: { '.read': 'auth != null && auth.uid === $uid', $quadro: { '.write': 'auth != null && auth.uid === $uid', '.validate': "$quadro.matches(/^[a-z0-9_]{1,60}$/) && newData.child('dia').isString() && newData.child('dia').val().length <= 10",
       dia: {}, v: { $id: { '.validate': 'newData.isNumber()' } }, ant: { dia: { '.validate': 'newData.isString() && newData.val().length <= 10' }, v: { $id: { '.validate': 'newData.isNumber()' } }, $outro: { '.validate': false } }, $outro: { '.validate': false } } } },
