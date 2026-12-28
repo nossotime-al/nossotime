@@ -444,7 +444,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     ver('último usado primeiro', c.ordenar([{ id: '1', criado_em: 5 }, { id: '2', criado_em: 1, usado_em: 9 }, { id: '3', criado_em: 7 }]).map((x) => x.id).join() === '2,3,1')
   }
   const novo = semComentario(ler('src/telas/NovoItem.tsx')), regras = ler('firebase/database.rules.json')
-  ver('Novo Comando mostra a faixa e o Salvar como modelo', /<ModelosFaixa modelos=\{modelos\}/.test(novo) && /<SalvarModelo /.test(novo) && /usouModelo\(eu\.id, modeloAtivo\)/.test(novo))
+  // dono 27/12 23h00: "salvar modelo tbm do comando" saiu; os modelos já guardados continuam em Usar um modelo
+  ver('Novo Comando mostra a faixa dos modelos guardados, sem Salvar como modelo', /<ModelosFaixa modelos=\{modelos\}/.test(novo) && !/<SalvarModelo /.test(novo) && /usouModelo\(eu\.id, modeloAtivo\)/.test(novo))
   ver('apagar só arquiva (nada some de vez)', /arquivado_em: Date\.now\(\)/.test(semComentario(ler('src/lib/modelosComando.ts'))) && /!m\.arquivado_em/.test(ler('src/lib/modelosComando.ts')) && !/remove\(/.test(semComentario(ler('src/lib/modelosComando.ts'))))
   ver('regra: só a própria pessoa', /modelos_comando: modelosComando/.test(ler('scripts/regras.mjs')) && regras.includes('"modelos_comando"'))
   ver('regras testadas no banco de teste antes de entrar', /node scripts\/testar-regras-modelos\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Bia lê os modelos da Ana/.test(ler('scripts/testar-regras-modelos.mjs')))
@@ -1785,7 +1786,8 @@ await import('./trava-sem-ligacao.mjs')
 // entre as opções que cada coisa já tem (comando/monitoramento, reunião, contrato e tipo de gasto do pente-fino, cartões do Banco).
 {
   const lc = ler('src/lib/central.ts'), ct = ler('src/telas/Central.tsx'), nc = ler('src/telas/NaCentral.tsx')
-  const onde = { item: 'src/telas/ItemTela.tsx', reuniao: 'src/telas/Reunioes.tsx', 'pente-contrato': 'src/telas/PenteFino.tsx', 'pente-gasto': 'src/telas/PenteFino.tsx', banco: 'src/telas/banco/Banco.tsx' }
+  // dono 27/12 23h00: comando e reunião não têm mais o botão (ele dizia Vigiar); o resto continua
+  const onde = { 'pente-contrato': 'src/telas/PenteFino.tsx', 'pente-gasto': 'src/telas/PenteFino.tsx', banco: 'src/telas/banco/Banco.tsx' }
   const falta = Object.entries(onde).filter(([o, f]) => !new RegExp(`<BotaoCentral[^>]*onde="${o}"`).test(ler(f))).map(([o]) => o)
   trava('Central: tudo tem a opção "Colocar na central" (' + (falta.join(', ') || 'todos') + ')', !falta.length
     && /'dado' \| 'item' \| 'reuniao' \| 'pente' \| 'tela'/.test(lc) && /Colocar na central/.test(nc) && /Tirar da central/.test(nc) && /tirarDaCentral\(ja\.id\)/.test(nc))
@@ -2696,7 +2698,7 @@ await import('./trava-sem-ligacao.mjs')
   const lev = ler('src/telas/LevarParaCentral.tsx'), cam = ler('src/telas/CentralCaminho.tsx'), nov = ler('src/telas/NovoItem.tsx')
   trava('Dado: o projeto criado do dado já leva o nome e o número, sem data pronta, e o número vai junto para o objetivo', /ir\('#novo\/projeto'\)/.test(lev) && /prazo: ''/.test(lev) && /porDadoNoPlano\(pid, fonte, resumo\)/.test(nov))
   trava('Número ligado a um objetivo aparece no Caminho da Central', /for \(const \[k, d\] of ligados\)/.test(cam) && /chaveDoNumero\(y\) === k/.test(cam))
-  trava('Dado: todo número aberto vai para a Central, e a Central se atualiza sozinha', /<ParaCentral n=\{n\}/.test(ld) && /acompanhar=\{vigia\}/.test(ld) && /<BotaoVigiar classe=\{classe\} v=\{acompanhar\}/.test(lev) && /partesLido\(c\.ref\)/.test(ct) && /registrarLeituras\(central/.test(ld))
+  trava('Dado: todo número aberto vai para a Central, e a Central se atualiza sozinha', /<ParaCentral n=\{n\}/.test(ld) && /acompanhar=\{vigia\}/.test(ld) && !/<BotaoVigiar/.test(lev) && /partesLido\(c\.ref\)/.test(ct) && /registrarLeituras\(central/.test(ld))
   trava('Dado inteligente: a coleta refaz a leitura no fim, sem mexer no dado coletado e sem derrubar a coleta', /try \{\n    const l = await require\('\.\/leitura'\)\.gravarLeituras/.test(co) && !/`indicadores\/[^`]*`\)\.(set|update|remove)/.test(le))
   trava('Dado inteligente: a cobrança só sai no toque em "Confirmar e enviar", uma vez só', (ld.match(/criarItem\(/g) || []).length === 1 && (ld.match(/enviar\(\)/g) || []).length === 2 && /onClick=\{\(\) => void enviar\(\)\}/.test(ld) && /if \(travou\.current \|\| !pessoa\) return/.test(ld))
   trava('Dado inteligente: linha tocada só mostra a história do número quando nome e valor batem', /const iguais = l\.numeros\.filter\(\(n\) => valor\(n\)\)/.test(ln))
@@ -2752,7 +2754,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && /\.peca\[data-rola="sim"\] > \.peca-corpo \{ overflow-y:auto/.test(css) && /cartoes\.css/.test(ler('src/main.tsx')))
   trava('Monitoramento: a tela não pede nem mostra porcentagem', !/porcentagem|Informar avanço|% do projeto|Informar %|type="range"/i.test(it.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')) && !/porcentagem/i.test(novo) && !/porcentagem/i.test(ler('functions/whatsapp.js')) && !/%/.test((/export function andamento[\s\S]*?\n\}/.exec(ler('src/lib/modelo.ts')) ?? ['%'])[0]))
   trava('Monitoramento: a tela explica como alimentar e mostra a próxima etapa', /Próxima etapa/.test(et) && /Toque nela, escreva uma frase ou mande uma foto/.test(et) && /Registrar o que foi feito/.test(it) && /Como o monitoramento anda/.test(novo))
-  trava('Mais ações: ligar ao Plano e colocar na central ficam; rejeitar e cancelar viraram uma ação só', /<LigarAoPlano /.test(it) && /<BotaoCentral /.test(it) && /Encerrar sem resolver/.test(it) && /podeGerir \? cancelarItem\(i, eu, texto\) : rejeitarItem\(/.test(it) && !/⛔ Rejeitar<|Cancelar item/.test(it))
+  trava('Mais ações: ligar ao Plano fica (o Vigiar saiu, dono 27/12 23h00); rejeitar e cancelar viraram uma ação só', /<LigarAoPlano /.test(it) && !/<BotaoCentral /.test(it) && /Encerrar sem resolver/.test(it) && /podeGerir \? cancelarItem\(i, eu, texto\) : rejeitarItem\(/.test(it) && !/⛔ Rejeitar<|Cancelar item/.test(it))
 }
 
 // 23/12 (dono): testou três visuais novos para a barra do lado e o menu do topo, não gostou de nenhum e pediu o original de volta.
@@ -3143,9 +3145,20 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
 // 24/12 14h52 (dono): "o que ele quer vigiar tem que ter um botão nos cartões, lá anterior a essa tela. O que entra como meta já vai direto."
 {
   const nc = ler('src/telas/NaCentral.tsx')
-  trava('Vigiar: o botão está no cartão do comando, da reunião e do dado público, e no detalhe de cada um', /vigiar=\{<VigiarNoCartao eu=\{eu\} i=\{i\} \/>\}/.test(ler('src/telas/Caixa.tsx')) && /<VigiarNoCartao eu=\{eu\} r=\{r\} \/>/.test(ler('src/telas/Reunioes.tsx'))
-    && ['i=\\{i\\}', 'r=\\{r\\}'].every((x) => new RegExp(`<VigiarNoCartao solto eu=\\{eu\\} ${x} />`).test(ler('src/telas/Folha.tsx'))) && /<BotaoVigiar classe="ini-bt" v=\{v\} \/>/.test(ler('src/telas/DadosTela.tsx')) && ['Inicio', 'InicioEmCena'].every((f) => /<BotaoVigiar /.test(ler(`src/telas/inicio/${f}.tsx`))))
-  trava('Vigiar: tocar de novo tira, monitoramento e obra não se repetem, e no celular não aparece', /if \(ja\) tirarDaCentral\(ja\.id\); else colocarNaCentral\(v\.base, v\.ler\(\), v\.quem\)/.test(nc) && /if \(cel \|\| !eu \|\| !temCentral\(eu\) \|\| \(i && i\.formato !== 'simples'\)/.test(nc) && /acompanhar && !celular && <BotaoVigiar/.test(ler('src/telas/LevarParaCentral.tsx')))
+  // dono 27/12 23h00: "Tire o botão vigiar de tudo". Nenhuma tela tem mais o botão Vigiar, no celular nem na tela grande;
+  // o que já estava em "O que eu acompanho" continua guardado (nada se apaga) e a meta continua entrando sozinha.
+  const telas = ['src/ui.tsx', 'src/telas/Caixa.tsx', 'src/telas/Folha.tsx', 'src/telas/Reunioes.tsx', 'src/telas/ItemTela.tsx', 'src/telas/DadosTela.tsx', 'src/telas/LevarParaCentral.tsx', 'src/telas/LeituraDado.tsx', 'src/telas/inicio/Inicio.tsx', 'src/telas/inicio/InicioEmCena.tsx', 'src/telas/CentralAcompanho.tsx', 'src/telas/fone/Escolha.tsx']
+  const tsx = (d) => readdirSync(raiz + d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? tsx(d + '/' + e.name) : /\.tsx$/.test(e.name) ? [d + '/' + e.name] : [])
+  const comVigiar = [...telas, ...tsx('src').filter((f) => !telas.includes(f))].filter((f) => { const t = semComentario(ler(f)); return /VigiarNoCartao|BotaoVigiar|ChipVigiar|vigiar=\{|['">]Vigia(?:r|ndo)['"<]|onde="(?:item|reuniao)"/.test(t) })
+  trava('Vigiar: o botão saiu de todas as telas, no celular e na tela grande (' + (comVigiar.join(', ') || 'nenhuma') + ')', !comVigiar.length
+    && !/export function (?:BotaoVigiar|VigiarNoCartao)|function ChipVigiar/.test(nc) && !/^\.vigiar\b/m.test(ler('src/telas/central.css'))
+    && /Colocar na central/.test(nc) && /tirarDaCentral\(ja\.id\)/.test(nc) && !/\bremove\(/.test(semComentario(nc)))
+  trava('Vigiar: o Timi e a página O que eu acompanho não mandam mais tocar em Vigiar', !/toque em Vigiar|escolheu vigiar|botão Vigiar/i.test(semComentario(ler('src/telas/CentralAcompanho.tsx')) + ler('src/lib/agente/manual.ts') + ler('src/lib/agente/memoria.ts') + ler('src/lib/agente/regras.ts')))
+  const nvs = semComentario(ler('src/telas/NovoItem.tsx'))
+  trava('Novo Comando: sem Salvar como modelo (os guardados continuam em Usar um modelo), "Escreva aqui o assunto" e a Descrição sem "Use @"',
+    !/<SalvarModelo |id: 'modelo'|Salvar como modelo|guardarModelo\(/.test(nvs) && /<ModelosFaixa /.test(nvs) && /id: 'modelos'/.test(nvs)
+    && /placeholder="Escreva aqui o assunto"/.test(nvs) && !/Use @ para marcar alguém/.test(nvs) && /<TextoComArroba valor=\{descricao\}/.test(nvs)
+    && !/salv\w* como modelo|Salvar como modelo/i.test(ler('src/lib/agente/manual.ts') + ler('src/lib/agente/memoria.ts') + ler('src/lib/agente/regras.ts')))
 }
 // 24/12 13h59 (dono): "Não é o que ele escrever é lei, eu tenho que revisar antes. Se eu quiser acrescentar ou mudar ou apagar, tem que
 // ter essa opção." Tudo que o Nosso Time escreve se edita, e o "Ajustar o conteúdo" da apresentação continua onde estava.
@@ -3445,10 +3458,10 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     { const es = ler('src/telas/fone/Escolha.tsx'), op = es.slice(es.indexOf('const BOTOES'))
       trava('Comando aberto: "Mais opções" abre de baixo, com o comando atrás, e mostra TODOS os botões do comando, lidos da própria tela, e cada um toca no botão de verdade', ['.it-abas > button', '.it-lista > button', '.rodape > button', '.rodape > .aj-par > button', '.acoes-item[data-depois]'].every((x) => op.includes(x)) && /\.click\(\)/.test(op) && /<Ajuda /.test(es) && /data-foco/.test(itf) && /\.detalhe\[data-foco\]/.test(cpf))
       trava('Timi: dá para copiar cada mensagem da conversa (dono 27/12 1h56)', /<Copiar texto=/.test(ler('src/telas/fone/Timi.tsx')) && /navigator\.clipboard\.writeText/.test(ler('src/telas/fone/Timi.tsx'))) }
-    trava('Comando aberto simples: nenhuma função se perdeu', ['Aceitar apoio', 'Recusar apoio', 'Dar ciência', 'Iniciar atendimento', 'Ver as etapas', 'Passar ou pedir apoio', 'Dar prazo ou editar', 'Quero monitorar', 'Encerrar sem resolver', 'Fechar como resolvido', 'Registrar o que foi feito', 'Concluí minha parte', 'Reabrir', 'Parar de repetir', 'Excluir', '<BotaoCentral ', '<LigarAoPlano ', '<BotaoRelatorio ', '<PrazoA ', '<EtapasCartoes ', '<AssuntosNoItem ', '<FatosDoItem ', '<CarimboCiencia '].every((x) => itf.includes(x)))
-    trava('Formulário simples no celular: o que, para quem e prazo; o resto em "Mais opções", e o preenchido não se esconde', /guarda\(nivel === 'normal', 'urgencia'\)/.test(nvf) && /guarda\(!descricao\.trim\(\), 'descricao'\)/.test(nvf) && /const guarda = \(vazio: boolean, parte = ''\) => \(vazio && !abertos/.test(nvf) && /ver = \(cheio: boolean, parte: string\) => !orbita \|\| abertos\.includes\(parte\) \|\| cheio/.test(abf) && ['<ModelosFaixa ', '<SalvarModelo ', '<EscolherArquivos ', 'É uma obra', 'Qual secretaria vai resolver?'].every((x) => nvf.includes(x)))
+    trava('Comando aberto simples: nenhuma função se perdeu', ['Aceitar apoio', 'Recusar apoio', 'Dar ciência', 'Iniciar atendimento', 'Ver as etapas', 'Passar ou pedir apoio', 'Dar prazo ou editar', 'Quero monitorar', 'Encerrar sem resolver', 'Fechar como resolvido', 'Registrar o que foi feito', 'Concluí minha parte', 'Reabrir', 'Parar de repetir', 'Excluir', '<LigarAoPlano ', '<BotaoRelatorio ', '<PrazoA ', '<EtapasCartoes ', '<AssuntosNoItem ', '<FatosDoItem ', '<CarimboCiencia '].every((x) => itf.includes(x)))
+    trava('Formulário simples no celular: o que, para quem e prazo; o resto em "Mais opções", e o preenchido não se esconde', /guarda\(nivel === 'normal', 'urgencia'\)/.test(nvf) && /guarda\(!descricao\.trim\(\), 'descricao'\)/.test(nvf) && /const guarda = \(vazio: boolean, parte = ''\) => \(vazio && !abertos/.test(nvf) && /ver = \(cheio: boolean, parte: string\) => !orbita \|\| abertos\.includes\(parte\) \|\| cheio/.test(abf) && ['<ModelosFaixa ', '<EscolherArquivos ', 'É uma obra', 'Qual secretaria vai resolver?'].every((x) => nvf.includes(x)))
     // dono 27/12 1h59, sobre o Novo Comando: "Cinematográfico"
-    trava('Novo Comando no celular: fita de luz, prazo grande e "Mais opções" com todos os campos guardados', ['tipo', 'sec', 'urgencia', 'descricao', 'arquivos', 'modelos', 'modelo'].every((x) => nvf.includes(`id: '${x}'`) && (nvf.includes(`, '${x}')`) || nvf.includes(`abertos.includes('${x}')`))) && ['formato', 'urgencia', 'arroba'].every((x) => nvf.includes(`AJUDA.${x}`)) && [nvf, abf].every((x) => /<FitaDoFormulario \/>/.test(x) && /className="nv-dia"/.test(x)))
+    trava('Novo Comando no celular: fita de luz, prazo grande e "Mais opções" com todos os campos guardados', ['tipo', 'sec', 'urgencia', 'descricao', 'arquivos', 'modelos'].every((x) => nvf.includes(`id: '${x}'`) && (nvf.includes(`, '${x}')`) || nvf.includes(`abertos.includes('${x}')`))) && ['formato', 'urgencia', 'arroba'].every((x) => nvf.includes(`AJUDA.${x}`)) && [nvf, abf].every((x) => /<FitaDoFormulario \/>/.test(x) && /className="nv-dia"/.test(x)))
     trava('iPhone: campo de data não passa da borda da tela', /input\[type=datetime-local\], input\[type=date\]\) \{ -webkit-appearance:none; appearance:none;[^}]*max-width:100%/.test(cpf)) }
   trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && !/<Mais /.test(ler('src/telas/Caixa.tsx')) && /<BuscaDemandas /.test(ler('src/telas/Caixa.tsx')) && /!orbita && <div className="ab-topo">/.test(ler('src/telas/Abertos.tsx')) && !/<Mais>/.test(ler('src/telas/Reunioes.tsx')) /* dono 28/12: Reuniões no Mosaico, tudo à vista, sem "Mais" */ && /className="fo-mais"[^\n]*>Mais opções</.test(ler('src/telas/ItemTela.tsx'))
     && /if \(!orbita\) return <>\{children\}<\/>/.test(ler('src/telas/fone/Orbita.tsx')))
@@ -3893,5 +3906,32 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Livro da gestão: só o chefe guarda, no banco e no servidor', /livros: \{[\s\S]{0,160}\$k: \{\s*'\.write': chefeConclui/.test(rg) && /podeAnalisar\(u, inst, o\)/.test(fu) && !/\bIA\b|[Ii]ntelig[eê]ncia [Aa]rtificial/.test(li))
   trava('Livro da gestão: o robô testa as páginas, o texto e as regras antes de publicar', /testar-livro-gestao\.js && node scripts\/testar-livro\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /o gabinete não muda o livro/.test(ler('scripts/testar-regras-conclusao.mjs')))
 }
+// Dono 28/12 ("Pode fazer 1"): a lixeira apaga de vez depois de 30 dias, com os anexos só daquele item; cliente apagado fica de fora.
+{
+  const { spawnSync } = await import('node:child_process')
+  const t = spawnSync(process.execPath, [new URL('../functions/testar-lixeira.js', import.meta.url).pathname], { encoding: 'utf8' })
+  trava('Lixeira: só apaga o que passou de 30 dias, com os anexos só daquele item' + (t.status ? ` — ${(t.stdout + t.stderr).split('\n').filter((l) => l.startsWith('FALHOU')).join('; ')}` : ''), t.status === 0)
+  trava('Lixeira: a limpeza roda sozinha todo dia e o termo diz que apaga de vez', /require\('\.\/lixeira'\)/.test(ler('functions/index.js')) && /--schedule="0 3 \* \* \*"/.test(ler('functions/publicar-acoes.sh'))
+    && /publicar-acoes\.sh lixeira/.test(ler('.github/workflows/publicar-funcoes-senha.yml')) && /Depois disso é apagado de vez, com os anexos daquele item/.test(ler('src/termo/termo.json')))
+}
+// dono 28/12: "Quando você marca duas pessoas num comando, tem que aparecer que o comando está com duas pessoas, sendo que uma é responsável,
+// hoje só aparece quem está como responsável" — cartões, tela do comando (tela grande e celular), folha, painel e aviso mostram todos
+{
+  const mo = 'src/lib/modelo.ts'
+  const f = tentar(() => new Function(stripTypeScriptTypes([trecho(mo, 'export const quemFaz', '\n'), trecho(mo, 'export function responsaveisDe', '\n}\n'), trecho(mo, 'export function outrosDoItem', '\n}\n'), trecho(mo, 'export function pessoasDoItem', '\n}\n')].join('\n')).replaceAll('export ', '') + '\nreturn { outrosDoItem, pessoasDoItem }')())
+  const p = (nome, papel = 'destino') => ({ nome, papel, adicionado_por: 'c', em: 1 })
+  const i = { participantes: { a: p('Ana Souza'), r: p('Rita Lima'), v: p('Vera Dias', 'acompanha') }, responsaveis: { a: 'Ana Souza' } }
+  const muitos = { participantes: { a: p('Ana Souza'), b: p('Bia Melo'), c: p('Caio Reis'), d: p('Davi Luz'), e: p('Eva Paz') }, responsaveis: { a: 'Ana Souza' } }
+  const ok = Boolean(f) && f.pessoasDoItem(i) === 'Ana Souza (responsável) e Rita Lima' && f.pessoasDoItem(i, true) === 'Ana (responsável) e Rita' && f.outrosDoItem(i) === 'Rita Lima'
+    && f.pessoasDoItem({ participantes: { a: p('Ana Souza') }, responsaveis: { a: 'Ana Souza' } }) === 'Ana Souza' && f.outrosDoItem(muitos) === 'Bia Melo, Caio Reis e mais 2'
+  const ui = ler('src/ui.tsx'), fo = ler('src/telas/fone/Telas.tsx'), cena = ler('src/telas/CenaDoItem.tsx'), it = ler('src/telas/ItemTela.tsx')
+  trava('Comando com duas pessoas ou mais: aparecem todas, com o responsável marcado (cartões, comando, celular, folha, painel e aviso)', ok
+    && /<small className="resp-cartao">\{pessoasDoItem\(i\) \|\| i\.criador_assinatura\}/.test(ui) && /Responsável: <b>\{nomesResponsaveis\(i\)\}<\/b>\{outrosDoItem\(i\) \?/.test(ui)
+    && (fo.match(/<small>\{pessoasDoItem\(i, true\) \|\| i\.criador_assinatura\}<\/small>/g) ?? []).length === 2 && /responde\$\{outrosDoItem\(x\.i, true\)/.test(fo)
+    && /'responde e fecha' : 'responde'\}\{outrosDoItem\(i\) \?/.test(cena) && /' · quem fecha' : ''\}\{outrosDoItem\(i\) \?/.test(it)
+    && /const quem = pessoasDoItem\(i\) \|\|/.test(ler('src/telas/Folha.tsx')) && /const quem = pessoasDoItem\(i, true\) \|\|/.test(ler('src/telas/PainelEstilo.tsx'))
+    && /const comQuem = destinos\.length > 1 \? pessoasDoItem\(item\) : ''/.test(ler('src/lib/dados.ts')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

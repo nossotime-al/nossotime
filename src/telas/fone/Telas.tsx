@@ -1,7 +1,7 @@
 /* As telas do celular em Órbita. Cada uma recebe pronto o que a tela de sempre já calculava; aqui só muda o desenho. */
 import { useState, type ReactNode } from 'react'
 import { nomeDaReuniao } from '../../lib/ata'
-import { atrasado, fechado, nomesResponsaveis, quando, rotuloItem, type Item, type Membro, type Reuniao } from '../../lib/modelo'
+import { atrasado, fechado, nomesResponsaveis, outrosDoItem, pessoasDoItem, quando, rotuloItem, type Item, type Membro, type Reuniao } from '../../lib/modelo'
 import { Avatar } from '../../ui'
 import { SeloCobrado } from '../SeloCobrado'
 import { BotaoVideo } from '../BotaoVideo'
@@ -37,7 +37,7 @@ export function PainelOrbita({ nome, acoes, outros, abrirItem, ocupado, fazer, p
       {mensagens}
       {!x ? <Circulo trilho={14} partes={[{ de: 0, ate: 1, cor: 'bom', esp: 14 }]}><Grande t="Em dia" cor="bom" /><p>{resumo}</p></Circulo> : <>
         <Giro cores={lista.map((y) => doTempo(y).cor)} atual={atual} mudar={setK} nome="O que pede você">
-          <button type="button" className="orb-abre" onClick={abrirX}><Grande t={t!.grande} cor={t!.cor} />{t!.sub && <small>{t!.sub}</small>}<b className="orb-tit">{titulo}</b><small>{x.i ? (x.i.responsavel_nome ? `${x.i.responsavel_nome} responde` : rotuloItem(x.i)) : x.a!.sub}</small></button>
+          <button type="button" className="orb-abre" onClick={abrirX}><Grande t={t!.grande} cor={t!.cor} />{t!.sub && <small>{t!.sub}</small>}<b className="orb-tit">{titulo}</b><small>{x.i ? (x.i.responsavel_nome ? `${x.i.responsavel_nome} responde${outrosDoItem(x.i, true) ? `, com ${outrosDoItem(x.i, true)}` : ''}` : rotuloItem(x.i)) : x.a!.sub}</small></button>
         </Giro>
         {x.i && <SeloCobrado i={x.i} />}
         <div className="orb-botoes">
@@ -69,7 +69,7 @@ export function LinhaDoItem({ i, abrir, marcas, novidade, pe }: { i: Item; abrir
     <button className={'orb-item' + (novidade ? ' com-novidade' : '')} onClick={abrir}>
       {/* 18h23 "já que vai ter mais espaço, melhore": o número grande, a unidade embaixo dele e uma barra fina de quanto do prazo já passou */}
       <span className={'orb-item-prazo orb-t-' + t.cor}><b>{num ?? t.grande}</b>{unidade && <em>{unidade}</em>}{t.sub && <small>{t.sub}</small>}{t.v > 0 && !fechado(i) && <i aria-hidden="true" style={{ '--v': t.v } as React.CSSProperties} />}</span>
-      <span className="orb-item-t"><strong>{i.titulo}</strong><small>{nomesResponsaveis(i) || i.criador_assinatura}</small>
+      <span className="orb-item-t"><strong>{i.titulo}</strong><small>{pessoasDoItem(i, true) || i.criador_assinatura}</small>
         <span className="orb-marcas">{urg && <em className="orb-t-ruim">Urgente</em>}{marcas}<SeloCobrado i={i} /></span>{pe}</span>
     </button>
   )
@@ -97,7 +97,7 @@ function Destaque({ i, novidade, cobrar, ir }: { i: Item; novidade?: string; cob
       <button type="button" className="orb-dest-abre" onClick={abrir}>
         <span className="orb-dest-rot">{atrasado(i) ? 'A mais atrasada' : 'Mais perto do prazo'}</span>
         <span className={'orb-dest-prazo orb-t-' + t.cor}><b>{num}</b>{(unidade || t.sub) && <em>{[unidade, t.sub].filter(Boolean).join(' ')}</em>}</span>
-        <strong>{i.titulo}</strong><small>{nomesResponsaveis(i) || i.criador_assinatura}</small>
+        <strong>{i.titulo}</strong><small>{pessoasDoItem(i, true) || i.criador_assinatura}</small>
         {novidade && <small className="orb-dest-nov">{novidade}</small>}
         <span className="orb-marcas">{urg && <em className="orb-t-ruim">Urgente</em>}<SeloCobrado i={i} /></span>
       </button>

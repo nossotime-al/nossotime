@@ -20,7 +20,7 @@ import { casaDoProjeto } from './responsaveis'
 import { casas } from './casas'
 import { etapaCompleta, genteDo, mudancasDaTroca } from './etapaTime'
 import { camposDaMudanca, dataPorExtenso, emOutroDia, mudouData, quemAvisar } from './reuniaoData'
-import { assinatura, fechado, chefeDoRadar, JANELA_RESPOSTAS, RESPOSTAS_AO_CHEFE, respondeComCredito, textoRespostasAcabaram, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
+import { pessoasDoItem, assinatura, fechado, chefeDoRadar, JANELA_RESPOSTAS, RESPOSTAS_AO_CHEFE, respondeComCredito, textoRespostasAcabaram, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
 import { daCentral, quemFazAtaJaEsta } from './ata'
 
 /* ---------------------------------------------------------------- escutas */
@@ -158,7 +158,9 @@ export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[],
       await update(ref(db), av)
     } catch { /* o aviso não chega, mas o item já foi criado */ }
   }
-  for (const m of destinos) void avisar(m.id, dados.nivel === 'urgente' ? `URGENTE: ${dados.titulo}` : `${dados.tipo === 'comando' ? 'Novo Comando' : 'Nova Tarefa'}: ${dados.titulo}`, eu.nome, id, dados.nivel === 'urgente', undefined, deOutra(m) ?? org)
+  // dono 28/12: com mais de uma pessoa, o aviso diz com quem está e quem é o responsável
+  const comQuem = destinos.length > 1 ? pessoasDoItem(item) : ''
+  for (const m of destinos) void avisar(m.id, dados.nivel === 'urgente' ? `URGENTE: ${dados.titulo}` : `${dados.tipo === 'comando' ? 'Novo Comando' : 'Nova Tarefa'}: ${dados.titulo}`, comQuem ? `${eu.nome} · ${comQuem}` : eu.nome, id, dados.nivel === 'urgente', undefined, deOutra(m) ?? org)
   return id
 }
 
@@ -616,7 +618,7 @@ export async function marcarPeloArroba(item: Item, eu: Membro, marcados: Convida
   }
   for (const m of marcados) if (m.id !== eu.id) avisarQuemEntra(item, m, `${eu.nome} marcou você: ${item.titulo}`, texto.slice(0, 200))
 }
-/* Lixeira (Diretriz V15): excluir não apaga de vez. Fica 30 dias na lixeira e o ADM pode restaurar. */
+/* Lixeira (Diretriz V15): excluir manda para a lixeira. Fica 30 dias e o ADM pode restaurar; depois o servidor apaga de vez (functions/lixeira.js). */
 export type NaLixeira = { id: string; tipo: 'item' | 'reuniao'; titulo: string; dados: Record<string, unknown>; excluido_por: string; excluido_nome: string; excluido_em: number }
 const euMesmo = () => ({ uid: auth.currentUser?.uid ?? '', nome: auth.currentUser?.displayName ?? '' })
 export const excluirItem = async (item: Item) => {

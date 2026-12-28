@@ -816,9 +816,6 @@
   "aria:Pôr na agenda do celular": "grupo:g4-por-agenda",
   "Fechar": "isento:fechar"
  },
- "src/telas/NaCentral.tsx": {
-  "Vigiando Vigiar": "isento:botão pequeno de ícone; a dica já explica"
- },
  "src/telas/Notificacoes.tsx": {
   "· urgente não lida": "isento:não é botão principal",
   "aria:Notificações": "isento:não é botão principal",
@@ -1245,7 +1242,8 @@
   "já que vai ter mais espaço, melhore": "isento:linha de lista que abre o próprio item",
   "A mais atrasada Mais perto do prazo": "isento:não é botão principal",
   "·": "isento:linha de lista que abre a própria reunião",
-  "Fazer a ata": "isento:não é botão principal"
+  "Fazer a ata": "isento:não é botão principal",
+  ", com": "isento:cartão do centro que abre o próprio item"
  },
  "src/telas/fone/Timi.tsx": {
   "Ver mais": "isento:mostrar mais",
@@ -1365,10 +1363,10 @@
   "·": "isento:cartão de lista que abre o próprio item",
   "×": "isento:✕ que tira da escolha",
   "classe:pb-li": "isento:pessoa da lista de busca",
-  "classe:pb-li pb-acima": "isento:pessoa acima na lista de busca: o toque só mostra o aviso",
+  "classe:pb-li pb-acima": "isento:item de lista; pessoa acima do cargo, só mostra o aviso",
   "Todo o setor": "isento:opção da lista de busca",
   "+": "isento:pessoa da lista para escolher",
-  "classe:pb-li pb-acima": "isento:item de lista; pessoa acima do cargo, só mostra o aviso"
+  "· , com": "isento:cartão de lista que abre o próprio item"
  },
  "src/telas/EscolhaAnexo.tsx": {
   "sem-texto": "isento:clipe; explicado no \"?\" da barra onde ele fica",

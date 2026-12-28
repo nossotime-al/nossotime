@@ -5,7 +5,6 @@ import { useOrbita } from './fone/Orbita'
 import { BuscaDemandas } from './fone/Completa'
 import { DemandasEmGrade } from './fone/Telas'
 import { Icone } from '../icones'
-import { VigiarNoCartao } from './NaCentral'
 import { temCentral } from '../lib/central'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { atrasado, ehNucleo, fechado, monitorado, podeLembrete, soAcompanha, type Item, type Membro } from '../lib/modelo'
@@ -113,11 +112,11 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
         {/* B2-03: cartões com novidade sobem para o topo, com o motivo */}
         {comNovidade.length > 0 && <section className="dem-grupo novidade">
           <p className="nt-sec-caixa">COM NOVIDADE ({comNovidade.length})</p>
-          {comNovidade.map((i) => { const n = novidades.get(i.id)!; return <CartaoItem key={i.id} i={i} grande vigiar={<VigiarNoCartao eu={eu} i={i} />} tags={tags(i)} novidade={`${motivoCurto(n)}${n.prazo ? '' : ' · ' + quandoCurto(n.em)}`} abrir={() => ir('#item/' + i.id)} /> })}
+          {comNovidade.map((i) => { const n = novidades.get(i.id)!; return <CartaoItem key={i.id} i={i} grande tags={tags(i)} novidade={`${motivoCurto(n)}${n.prazo ? '' : ' · ' + quandoCurto(n.em)}`} abrir={() => ir('#item/' + i.id)} /> })}
         </section>}
         {semNovidade.length > 0 && <section className="dem-grupo">
           {comNovidade.length > 0 && <p className="nt-sec-caixa">OUTROS</p>}
-          {semNovidade.map((i) => <CartaoItem key={i.id} i={i} grande vigiar={<VigiarNoCartao eu={eu} i={i} />} tags={tags(i)} abrir={() => ir('#item/' + i.id)} />)}
+          {semNovidade.map((i) => <CartaoItem key={i.id} i={i} grande tags={tags(i)} abrir={() => ir('#item/' + i.id)} />)}
         </section>}
       </div>}
       {orbita && relatorio}
