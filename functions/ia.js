@@ -28,6 +28,22 @@ const CHEFES = ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 
 const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
 const mesDe = (t) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' }).slice(0, 7)
 
+/* Timi (dono 28/12: "coloque o Gemini mais barato no Timi"): do mais barato para o mais caro. O Google tira modelo do ar: se um responder que não
+ * existe (404), vale o seguinte, e no fim o MODELO de sempre. Dólar por 1 milhão de tokens, da página de preços do Google em 28/12/2026:
+ * [texto que entra, áudio que entra, o que sai]. */
+const PRECOS_TIMI = { 'gemini-2.5-flash-lite': [0.1, 0.3, 0.4], 'gemini-3.1-flash-lite': [0.25, 0.5, 1.5] }
+const foraDoAr = new Set()
+async function geminiTimi(prompt, maxSaida, json) {
+  const audio = Array.isArray(prompt) && prompt.some((p) => /^audio\//.test(p.inline_data?.mime_type || ''))
+  for (const m of [...Object.keys(PRECOS_TIMI), MODELO]) {
+    if (foraDoAr.has(m)) continue
+    try {
+      const g = await gemini(prompt, maxSaida, json, m), p = PRECOS_TIMI[m] || [PRECO_ENTRADA, PRECO_ENTRADA, PRECO_SAIDA]
+      return { ...g, modelo: m, dolares: (g.entrada * p[audio ? 1 : 0] + g.saida * p[2]) / 1e6 }
+    } catch (e) { if (e.status !== 404 || m === MODELO) throw e; foraDoAr.add(m) }
+  }
+}
+
 /** Chama o Gemini. Devolve { texto, entrada, saida }. */
 async function gemini(prompt, maxSaida = 1200, json = false, qualModelo = MODELO) {
   const chave = process.env.GEMINI_CHAVE
@@ -38,7 +54,7 @@ async function gemini(prompt, maxSaida = 1200, json = false, qualModelo = MODELO
     body: JSON.stringify({ contents: [{ role: 'user', parts: Array.isArray(prompt) ? prompt : [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxSaida, ...(json ? { responseMimeType: 'application/json' } : {}) } }),
   })
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) { console.error('gemini', r.status, j.error?.message || ''); throw Object.assign(new Error('Não foi possível gerar a análise agora. Tente de novo em instantes.'), { codigo: 502 }) }
+  if (!r.ok) { console.error('gemini', r.status, j.error?.message || ''); throw Object.assign(new Error('Não foi possível gerar a análise agora. Tente de novo em instantes.'), { codigo: 502, status: r.status }) }
   const texto = (j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text || '').join('').trim()
   const u = j.usageMetadata || {}
   return { texto, entrada: u.promptTokenCount || 0, saida: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) }
@@ -227,10 +243,10 @@ async function comLimiteReal(inst, prompt, maxSaida, json = false, onde = {}) {
     gastos.push(['claude', ((g.entrada * CLAUDE_ENTRADA + g.saida * CLAUDE_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
     modelo = CLAUDE_MODELO
   } else if (qual === 'gemini') {
-    const usa = onde.modelo || MODELO
-    g = await gemini(prompt, maxSaida, json, usa)
-    gastos.push(['gemini', ((g.entrada * PRECO_ENTRADA + g.saida * PRECO_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
-    modelo = usa
+    const doTimi = /^timi(?:_voz)?$/.test(onde.parte || '')
+    g = doTimi ? await geminiTimi(prompt, maxSaida, json) : await gemini(prompt, maxSaida, json)
+    gastos.push(['gemini', (doTimi ? g.dolares : (g.entrada * PRECO_ENTRADA + g.saida * PRECO_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
+    modelo = g.modelo || MODELO
   }
   const reais = gastos.reduce((n, x) => n + x[1], 0)
   const r4 = (v) => Math.round(v * 1e4) / 1e4

@@ -8,7 +8,9 @@ const todos = (quem, vinha, ...l) => l.map((f) => [f, quem, vinha])
 /** [frase, quem responde, a última fala do Timi veio do apoio?] */
 const CASOS = [
   ...todos('apoio', '', 'Qual a capital da França?', 'Quanto é 15% de 2300?', 'Qual a diferença entre dispensa e inexigibilidade?', 'O que é FUNDEB?', 'O que diz a lei de responsabilidade fiscal?', 'Me explica o que é empenho',
-    'Me ajuda a escrever um ofício para o Ministério Público pedindo mais prazo', 'Escreve um discurso para a inauguração da creche', 'Me dá uma ideia para reduzir a fila de exames', 'Quem ganhou o jogo ontem?'),
+    'Me dá uma ideia para reduzir a fila de exames'),
+  // isto não é do Nosso Time e as regras já sabem: nem chega ao Gemini (dono 28/12 11h05)
+  ...todos('regras', '', 'Me ajuda a escrever um ofício para o Ministério Público pedindo mais prazo', 'Escreve um discurso para a inauguração da creche', 'Quem ganhou o jogo ontem?', 'Vai chover amanhã?'),
   ...todos('regras', '', 'O que está atrasado?', 'Qual a minha agenda amanhã?', 'O que está com o Carlos?', 'Cobra o Carlos do mutirão', 'Ana, levantar o estoque até sexta', 'Marca uma reunião com a Rita amanhã às 10h sobre a merenda', 'Como peço mais prazo?', 'Quem é você?', 'hummm', 'seu burro', 'Que horas são?'),
   // continua a conversa do apoio
   ...todos('apoio', 'pergunta', 'sim', 'Carlos', 'com a Ana, às 15h'), ...todos('apoio', 'resposta', 'explica melhor', 'está errado'),
