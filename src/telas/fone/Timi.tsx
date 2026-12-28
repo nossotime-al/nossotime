@@ -50,7 +50,7 @@ function FichaTimi({ escrito, ficha, confirmar, desistir, ocupado, online, trein
       <div className="tm-ficha">{ficha.campos.filter((c) => !c.dasMarcadas || marcadas.length > 1).map((c) => {
         const val = v[c.k] ?? '', opcoes: [string, string][] = c.dasMarcadas ? (c.pessoas ?? []).filter((p) => marcadas.includes(p.id)).map((p) => [p.id, p.nome]) : c.opcoes ?? []
         return <div key={c.k} className={aberto === c.k ? 'on' : ''}>
-          <button type="button" aria-expanded={aberto === c.k} onClick={() => setAberto(aberto === c.k ? '' : c.k)}><span>{c.nome}</span><b className={c.tipo === 'longo' ? (val.includes('\n') ? 'longo linhas' : 'longo') : ''}>{comoFica(c, val, arquivos) || (c.opcional && !c.dasMarcadas ? 'Sem' : 'Falta')}</b></button>
+          <button type="button" aria-expanded={aberto === c.k} onClick={() => setAberto(aberto === c.k ? '' : c.k)}><span>{c.nome}</span><b className={c.tipo === 'longo' ? (val.includes('\n') ? 'longo linhas' : 'longo') : ''}>{comoFica(c, val, arquivos) || (c.opcional && !c.dasMarcadas ? c.vazio ?? 'Sem' : 'Falta')}</b></button>
           {aberto === c.k && (c.tipo === 'anexo' ? (mudarArquivos ? <EscolherArquivos arquivos={arquivos} mudar={mudarArquivos} /> : null) : c.tipo === 'longo' ? <textarea rows={3} value={val} maxLength={1500} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
             : c.tipo === 'data' || c.tipo === 'dia' ? <input type={c.tipo === 'data' ? 'datetime-local' : 'date'} value={val} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
               : c.tipo === 'escolha' ? <select value={c.dasMarcadas && !marcadas.includes(val) ? '' : val} aria-label={c.nome} onChange={(e) => { muda(c.k, e.target.value); setAberto('') }}>{c.dasMarcadas && !marcadas.includes(val) && <option value="">Escolha quem fecha…</option>}{opcoes.map(([o, n]) => <option key={o} value={o}>{n}</option>)}</select>
@@ -154,7 +154,7 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
       </>}
       <div ref={fim} className="tm-fim" />
       <div className="tm-barra">
-        {avisos}{miniaturas}
+        {avisos}{/* no celular o formulário já lista os anexos: a fileira de miniaturas não repete */ !ficha?.campos.some((c) => c.vazio) && miniaturas}
         {mais && <div className="tm-extras" onClick={() => setMais(false)}>{extras}<button type="button" onClick={formulario}><Icone n="lapis" />Formulário</button>{chat !== undefined && <button type="button" onClick={() => ir('#chat')}><Icone n="chat" />Chat</button>}{!noInicio && !ficha && !treino && <button type="button" onClick={() => { setCasa(true); setSobre(null); setSabe(true) }}><Icone n="livro" />O que eu sei</button>}</div>}
         <form className={'tm-campo' + (grava ? ' on' : '')} onSubmit={(e) => { e.preventDefault(); setMais(false); mandar() }}>
           <button type="button" className="tm-mais" aria-label="Foto, arquivo ou formulário" aria-expanded={mais} onClick={() => setMais(!mais)}><Icone n={mais ? 'fechar' : 'mais'} t={22} /></button>

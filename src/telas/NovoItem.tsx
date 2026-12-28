@@ -163,7 +163,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
 
   // celular em Órbita: o microfone já é a primeira tela; "Escrever" abre o formulário de sempre
   if (modo === 'escolha' && !orbita) return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
-  if (doLado || (modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita || doLado ? { avisos, eu, itens, reunioes, membros, online, secretarias, ir, cria: true, gestao, chat, criar: (e) => criarEnviar(e, true) } : undefined} escrever={doLado ? () => { doLado(); ir('#novo') } : orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} acima={acima} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
+  if (doLado || (modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita || doLado ? { avisos, eu, itens, reunioes, membros, online, secretarias, ir, cria: true, gestao, chat, criar: (e) => criarEnviar(e, true), celular: !doLado } : undefined} escrever={doLado ? () => { doLado(); ir('#novo') } : orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} acima={acima} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
     reuniao={(r) => { sessionStorage.setItem('pre_reuniao', JSON.stringify(r)); ir('#reunioes') }}
     lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual'); setSemTimi(true) }} />
 
