@@ -32,9 +32,9 @@ const rodar = (b, mais) => M.coletarMunicipios({ db: b.db, lugar, inst: 'gov', g
 ;(async () => {
   // 1. PNI: a leitura do estado separa cada município na mesma passada, e a soma das cidades bate com o estado
   const pni = require('./pni'), csv = ['co_municipio_paciente;sg_uf_paciente;ds_vacina;ds_dose_vacina;nu_idade_paciente',
-    '270670;AL;Vacina BCG;Única;0', '270670;AL;Vacina BCG;Única;0', '270030;AL;Vacina BCG;Única;0', '270430;AL;Vacina tríplice viral;1ª dose;1', '261160;PE;Vacina BCG;Única;0'].join('\n'), arq = path.join(require('os').tmpdir(), `pni-teste-${process.pid}.csv`)
+    '270670;AL;Vacina BCG;Única;0', '270670;AL;Vacina BCG;Única;0', '270030;AL;Vacina BCG;Única;0', '270430;AL;Vacina tríplice viral;1ª dose;1', '261160;PE;Vacina BCG;Única;0'].join('\n'), arq = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'pni-teste-')), 'mes.csv')
   fs.writeFileSync(arq, csv)
-  const mes = await pni.resumirMes(arq, lugar); fs.unlinkSync(arq)
+  const mes = await pni.resumirMes(arq, lugar); fs.rmSync(path.dirname(arq), { recursive: true })
   assert.equal(mes.linhas, 4)
   assert.deepEqual(Object.keys(mes.cidades).sort(), ['270030', '270430', '270670'], 'cada município de Alagoas, e só de Alagoas')
   assert.equal(mes.cidades[270670].alvo.bcg, 2)
