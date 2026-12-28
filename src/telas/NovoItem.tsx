@@ -113,6 +113,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
   const [mais, setMais] = useState(false), [abertos, setAbertos] = useState<string[]>([])
   const guarda = (vazio: boolean, parte = '') => (vazio && !abertos.includes(parte) ? ' nv-guardado' : '')
   const fita = (cheio: boolean) => (orbita ? { 'data-fita': cheio ? 'cheio' : 'vazio' } : {})
+  // dono 27/12 22h45 escolheu "Uma frase" para o Novo Comando no celular: o comando se lê como uma frase, tudo à vista, sem "Mais opções"
+  const frase = orbita && !projeto
   const trazer = (parte: string) => { setAbertos((l) => [...l.filter((x) => x !== parte), parte]); irAoCampo(parte) }
   const nomeDe = (id: string) => possiveis.find((p) => p.id === id)?.nome ?? ''
 
@@ -163,7 +165,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual'); setSemTimi(true) }} />
 
   const tipos = (
-    <div className={'opcoes nv-tipos' + guarda(!aberto && formato === 'simples', 'tipo')} data-parte="tipo" {...fita(true)}>
+    <div className={'opcoes nv-tipos' + (frase ? '' : guarda(!aberto && formato === 'simples', 'tipo'))} data-parte="tipo" {...fita(true)}>
       <p className="dica aj-linha" style={{ flexBasis: '100%' }}>O que criar<Ajuda chave="formato" /></p>
       <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}><Icone n="avisos" t={20} /> {nomeTipo}</button>
       {/* dono 27/12: o botão de criar monitoramento saiu para todos os perfis; virou meta (projeto e obra só pelo Novo da Central) */}
@@ -192,7 +194,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     <>
       <Titulo sobre={assinatura(eu)} titulo={projeto ? 'Novo projeto ou obra' : `${nucleo ? "Novo" : "Nova"} ${nomeTipo}`} />
       <Mensagens />
-      <form className="form nv" data-cena={orbita ? undefined : ''} onSubmit={(e) => {
+      <form className="form nv" data-cena={orbita ? undefined : ''} data-frase={frase ? '' : undefined} onSubmit={(e) => {
         e.preventDefault()
         void executar(async () => {
           if (!titulo.trim()) throw new Error('Escreva o título.')
@@ -209,7 +211,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
           await criarEnviar({ formato, nivel, titulo: titulo.trim(), descricao: descricao.trim(), prazo: p, destinos: escolhidos.map((m) => m.id), responsavel: respDoComando, local: local.trim(), arquivos })
         })
       }}>
-        {orbita && <FitaDoFormulario />}
+        {orbita && !frase && <FitaDoFormulario />}
         {!orbita && <PreviaDoComando titulo={titulo} prazo={doCampo(prazo)} quem={outraSec ? [secretarias.find((x) => x.org === sec)?.nome ?? ''] : escolhidos.map((m) => m.nome)} urgente={nivel === 'urgente'} marcas={<span className="tag">{formatoDito}</span>} />}
         {mais && <OpcoesDoFormulario opcoes={opcoes} escolher={trazer} fechar={() => setMais(false)} />}
         {/* na tela grande dos estilos novos, o que é de um lado e para quem do outro; no resto, estas duas caixas não mudam nada */}
@@ -224,15 +226,15 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
         )}
         {!outraSec && (abertos.includes('modelos') || Boolean(modeloAtivo)) && <ModelosFaixa modelos={modelos} aplicar={aplicarModelo} apagar={(id) => { void apagarModelo(eu.id, id); if (id === modeloAtivo) setModeloAtivo('') }} nomeDe={nomeDe} ativo={modeloAtivo} />}
         {!outraSec && !projeto && tipos}
-        <p className={'dica aj-linha nv-urg' + guarda(nivel === 'normal', 'urgencia')} data-parte="urgencia">Urgência<Ajuda chave="urgencia" /></p>
-        <div className={'opcoes niveis nv-urg' + guarda(nivel === 'normal', 'urgencia')} {...fita(true)}>
+        {!frase && <p className={'dica aj-linha nv-urg' + guarda(nivel === 'normal', 'urgencia')} data-parte="urgencia">Urgência<Ajuda chave="urgencia" /></p>}
+        <div className={'opcoes niveis nv-urg' + (frase ? '' : guarda(nivel === 'normal', 'urgencia'))} aria-label={frase ? 'Urgência' : undefined} {...fita(true)}>
           {NIVEIS.map((n) => <button type="button" key={n.n} className={'opcao nivel-' + n.n + (nivel === n.n ? ' on' : '')} onClick={() => setNivel(n.n)}>{n.nome}</button>)}
         </div>
-        <label className="campo nv-tit" {...fita(Boolean(titulo.trim()))}>O que precisa ser feito<textarea rows={Math.min(4, Math.max(1, Math.ceil(titulo.length / (orbita ? 21 : 34))))} value={titulo} onChange={(e) => setTitulo(e.target.value.replace(/\n/g, ' '))} maxLength={140} required placeholder="Escreva aqui" /></label>
+        <label className="campo nv-tit" {...fita(Boolean(titulo.trim()))}>{frase ? <span className="nv-so-leitor">O que precisa ser feito</span> : 'O que precisa ser feito'}<textarea rows={Math.min(4, Math.max(1, Math.ceil(titulo.length / (orbita ? 21 : 34))))} value={titulo} onChange={(e) => setTitulo(e.target.value.replace(/\n/g, ' '))} maxLength={140} required placeholder="Escreva aqui" /></label>
         <div className={'campo nv-desc' + guarda(!descricao.trim(), 'descricao')} data-parte="descricao" {...fita(Boolean(descricao.trim()))}><span className="aj-linha">Descrição<Ajuda chave="arroba" /></span><TextoComArroba valor={descricao} mudar={setDescricao} rows={(pre.descricao?.length ?? 0) > 600 ? 12 : 4} pessoas={outraSec ? [] : possiveis} online={online} placeholder="Use @ para marcar alguém" /></div>
         </div>
         <div className="nv-b">
-        <label className="campo nv-prazo" {...fita(Boolean(doCampo(prazo)))}>Prazo{doCampo(prazo) > 0 && <b className="nv-dia">{diaGrande(doCampo(prazo))}<small>{horaGrande(doCampo(prazo))}</small></b>}<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
+        <label className="campo nv-prazo" {...fita(Boolean(doCampo(prazo)))}>{frase ? 'até' : 'Prazo'}{doCampo(prazo) > 0 && <b className="nv-dia">{diaGrande(doCampo(prazo))}<small>{horaGrande(doCampo(prazo))}</small></b>}<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
         {/* dono 21/12 (item 9): obra deixou de ser um botão à parte; é um tipo de monitoramento */}
         {formato !== 'simples' && !outraSec && nucleo && (
           <div className="ob-tipo" {...fita(formato === 'obra')}>
@@ -251,7 +253,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
             <small className="dica">{pre.ligar ? `O número “${pre.ligar.nome}” também fica ligado à meta que você escolher.` : 'Dá para ligar depois também, sem perder o que já foi feito.'}</small>
           </label>
         )}
-        {!outraSec && <div className="campo nv-quem" {...fita(escolhidos.length > 0)}>Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
+        {!outraSec && <div className="campo nv-quem" {...fita(escolhidos.length > 0)}>{frase ? 'para' : 'Para quem'}{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
           <EscolherPessoas membros={possiveis} acima={acima} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} soBusca />
         </div>}
         {/* dono 27/12: comando com mais de uma pessoa marcada sempre tem um responsável, que é quem fecha (vale também para o comando simples) */}
@@ -272,7 +274,10 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
           </div>
         )}
         {!outraSec && (abertos.includes('arquivos') || arquivos.length > 0) && <div className="nv-arq" data-parte="arquivos" {...fita(arquivos.length > 0)}><EscolherArquivos arquivos={arquivos} mudar={setArquivos} /></div>}
-        <button type="button" className="fo-mais nv-mais" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções<Ajuda chave="g2-novo-mais" /></button>
+        {frase ? <div className="nv-icones" role="group" aria-label="Mais do comando">
+          {opcoes.filter((o) => o.id !== 'tipo' && o.id !== 'urgencia').map((o) => <button key={o.id} type="button" aria-label={o.nome} title={o.nome} aria-pressed={abertos.includes(o.id) || Boolean(o.n) || (o.id === 'descricao' && Boolean(o.agora))} onClick={() => trazer(o.id)}><Icone n={o.icone ?? 'mais'} t={21} />{o.n ? <b>{o.n}</b> : null}</button>)}
+          <Ajuda texto={`${AJUDA.urgencia} Os ícones, da esquerda para a direita: ${opcoes.filter((o) => o.id !== 'tipo' && o.id !== 'urgencia').map((o) => o.nome).join(', ')}.`} />
+        </div> : <button type="button" className="fo-mais nv-mais" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções<Ajuda chave="g2-novo-mais" /></button>}
         <div className="md-enviar">
           {!outraSec && abertos.includes('modelo') && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
           <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? (projeto ? 'obra' : 'Monitoramento de Obras') : formato === 'monitoramento' ? (projeto ? 'projeto' : 'Monitoramento') : nomeTipo}`}<Ajuda chave="g2-novo-enviar" /></button>

@@ -2064,6 +2064,126 @@
   "Ana e Rita, organizar a semana de saúde na escola até 20/01|a responsável é a Rita": [
    "Comando | Novo comando | titulo=Organizar a semana de saúde na escola; pessoas=ana,rita; prazo=2027-01-20T18:00; nivel=normal",
    "Comando | Novo comando | titulo=Organizar a semana de saúde na escola; pessoas=ana,rita; responsavel=rita; prazo=2027-01-20T18:00; nivel=normal"
+  ],
+  "quantos comandos o Carlos tá segurando": [
+   "Com Carlos: 2 em aberto, 1 atrasado. [mutirao,creche]"
+  ],
+  "quem é o mais enrolado da equipe": [
+   "Carlos Lima: 1 atrasado [mutirao,telhado]"
+  ],
+  "o telhado da escola já foi resolvido?": [
+   "Está com Marcos Dias. [telhado]"
+  ],
+  "faz quanto tempo que o mutirão tá parado": [
+   "Está com Carlos Lima. [mutirao]"
+  ],
+  "a Rita terminou as cadeiras?": [
+   "Resolvido em 24/12/2026 por Rita: Entreg [cadeiras]"
+  ],
+  "quantas cadeiras chegaram": [
+   "Resolvido em 24/12/2026 por Rita: Entreg [cadeiras]"
+  ],
+  "quem pediu mais prazo": [
+   "Marcos pede 31/12/2026, 10:00 em \"Conser [telhado]"
+  ],
+  "que dia vence as vacinas": [
+   "Prazo: 29/12/2026, 10:00, faltam 3 dias. [vacina]"
+  ],
+  "o que cai no meu colo amanhã": [
+   "Você não tem nada marcado amanhã."
+  ],
+  "minha segunda-feira tá como": [
+   "Segunda, 28/12: 1 reunião. [merenda]"
+  ],
+  "com quem é a reunião do orçamento": [
+   "Quem chamou: Ana Souza. [orcam]"
+  ],
+  "onde vai ser a reunião do orçamento": [
+   "29/12 às 14:00, Orçamento 2027, Sala 2.  [orcam]"
+  ],
+  "a Rita aceitou a reunião da merenda?": [
+   "Quem chamou: Paulo Mendes. [merenda]"
+  ],
+  "quantas reuniões eu tenho essa semana": [
+   "Você não tem reunião esta semana."
+  ],
+  "quem tá conectado agora": [
+   "Online agora: Ana e Rita."
+  ],
+  "a Ana leu o comando das vacinas?": [
+   "Ana ainda não deu ciência em 1 cartão. [vacina]"
+  ],
+  "qual comando vence primeiro": [
+   "Responder ao ofício do Ministério Públic [oficio]"
+  ],
+  "me dá um panorama das obras": [
+   "Nenhuma obra em aberto."
+  ],
+  "tem algum comando sem dono": [
+   "Nenhum. Todo cartão em aberto tem respon"
+  ],
+  "quanto falta pra acabar o prazo da creche": [
+   "Prazo: 15/01/2027, 10:00, faltam 20 dias [creche]"
+  ],
+  "como eu boto foto num comando": [
+   "Abra, toque em Responder e no clipe. Vai"
+  ],
+  "pra que serve aquele sininho lá em cima": [
+   "Tudo que aconteceu com você nos últimos "
+  ],
+  "onde eu acho os comandos que já fecharam": [
+   "1. Me pergunte: \"como está o mutirão?\", "
+  ],
+  "o que acontece quando eu cobro alguém": [
+   "Uma janela vermelha na tela, até ela ver"
+  ],
+  "como faço pra ninguém me perturbar de noite": [
+   "Em Configurações, Notificações, desligue"
+  ],
+  "dá pra desfazer um comando que mandei errado?": [
+   "Para corrigir: abra, Mais opções, Editar"
+  ],
+  "como chamo mais gente pra um comando já aberto": [
+   "Me diga: \"pede apoio da Rita no mutirão\""
+  ],
+  "o que quer dizer urgente aqui": [
+   "Diz a pressa. Urgente fica em vermelho n"
+  ],
+  "quem consegue ver o que eu escrevo no chat": [
+   "Só vocês dois. Nem o chefe nem o ADM lee"
+  ],
+  "como coloco o app na tela inicial do meu telefone": [
+   "Em Configurações, Instalar o app. Ele fi"
+  ],
+  "quem tem mais atrasos": [
+   "Carlos Lima: 1 atrasado [mutirao,telhado]"
+  ],
+  "quero falar com quem me mandou o telhado": [
+   "Foi você quem mandou \"Consertar o telhad [telhado]"
+  ],
+  "quero conversar com quem criou a frota": [
+   "Mensagem | Mensagem no chat | pessoa=rita"
+  ],
+  "tenho comando sem responsável?": [
+   "Nenhum. Todo cartão em aberto tem respon"
+  ],
+  "a Ana vai atrasar": [
+   "Não entendi tudo. É sobre Ana? Posso man [vacina]"
+  ],
+  "seu robô de meia tigela": [
+   "Vamos manter o respeito por aqui. Como p"
+  ],
+  "esse aplicativo é uma carniça": [
+   "Vamos manter o respeito por aqui. Como p"
+  ],
+  "a Rita é uma sonsa": [
+   "Vamos manter o respeito por aqui. Como p"
+  ],
+  "que Timi mais sem futuro": [
+   "Vamos manter o respeito por aqui. Como p"
+  ],
+  "o Carlos é um traste, cobra o mutirão": [
+   "Vamos manter o respeito por aqui. Como p"
   ]
  },
  "servidor": {
@@ -2126,6 +2246,96 @@
   ],
   "quem é você?": [
    "Me peça como você falaria com um colega:"
+  ],
+  "o que o chefe quer de mim hoje": [
+   "Nada do chefe em aberto com você. De out [oficio,frota]"
+  ],
+  "chegou coisa nova pra mim?": [
+   "1 vence hoje. [oficio,telhado,mutirao]"
+  ],
+  "qual a minha tarefa mais apertada": [
+   "Responder ao ofício do Ministério Públic [oficio]"
+  ],
+  "até quando tenho pra entregar o ofício": [
+   "Prazo: 26/12/2026, 14:00, faltam 4 h. [oficio]"
+  ],
+  "quem me passou a frota": [
+   "Quem mandou foi Rita Alves, em 17/12/202 [frota]"
+  ],
+  "tô devendo alguma coisa?": [
+   "Com você: 2 em aberto. [oficio,frota]"
+  ],
+  "já dei ciência da frota?": [
+   "Sim, você já deu ciência em \"Revisar a f [frota]"
+  ],
+  "o que eu entreguei esse mês": [
+   "Nada concluído com você."
+  ],
+  "tenho reunião amanhã cedo?": [
+   "Você não tem reunião amanhã."
+  ],
+  "posso faltar na reunião do orçamento?": [
+   "Pode. Me diga \"recuso a reunião\" e o mot"
+  ],
+  "não vou conseguir terminar o ofício hoje": [
+   "Peça mais prazo antes de vencer. Me diga"
+  ],
+  "o ofício tá pronto": [
+   "Fechar como resolvido | Responder ao ofício do Ministério Público | "
+  ],
+  "preciso de mais dois dias no ofício": [
+   "Pedir mais prazo | Responder ao ofício do Ministério Público | prazo=2026-12-28T14:00"
+  ],
+  "a frota vai atrasar por causa da peça": [
+   "Pedir mais prazo | Revisar a frota | prazo=2027-01-01T10:00; texto=Vai atrasar por causa de peça"
+  ],
+  "manda foto da frota pro chefe": [
+   "Comentário | Revisar a frota | "
+  ],
+  "quero falar com quem me mandou o ofício": [
+   "Mensagem | Mensagem no chat | pessoa=ana"
+  ],
+  "como aviso que terminei": [
+   "1. Abra e toque em Fechar como resolvido"
+  ],
+  "como peço mais tempo": [
+   "Me diga qual é, a data nova e o motivo. "
+  ],
+  "errei, concluí sem querer, e agora?": [
+   "Abra o comando e toque em Reabrir. Ele v"
+  ],
+  "onde respondo a cobrança": [
+   "1. A cobrança abre sozinha na tela: escr"
+  ],
+  "eu posso criar comando?": [
+   "Comando é dos chefes e gabinetes. Você m"
+  ],
+  "posso passar minha tarefa pra um colega?": [
+   "Me diga \"passa o mutirão para a Rita\". O"
+  ],
+  "quem é meu chefe aqui no app": [
+   "Não achei a chefia na sua lista. O gabin"
+  ],
+  "o que acontece se eu perder o prazo": [
+   "O comando fica como atrasado, e o chefe "
+  ],
+  "como mando mensagem pra Ana": [
+   "1. Me diga \"manda mensagem para a Ana av"
+  ],
+  "me lembra de levar o crachá amanhã": [
+   "Lembrete | Novo lembrete | titulo=Levar o crachá; dia=2026-12-27; nivel=normal"
+  ],
+  "marca uma reunião com a Ana amanhã às 10": [
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T10:00; modo=presencial"
+  ],
+  "minha senha não entra de jeito nenhum": [
+   "Na tela de entrada, toque em \"Esqueci a "
+  ],
+  "tá difícil enxergar, aumenta a letra": [
+   "Isso eu ainda não faço. Eu cuido dos seu"
+  ],
+  "qual a diferença entre comando e lembrete": [
+   "Comando: O pedido do chefe, com prazo. C"
   ]
  }
 }

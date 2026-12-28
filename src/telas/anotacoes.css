@@ -1,0 +1,64 @@
+/*
+ * Minhas anotações, desenho "Linha do tempo com o Timi" (dono 27/12 22h51). Cores sempre pelas variáveis do app,
+ * para valer em todos os estilos e nas Cores do app. Tela grande: linha do tempo à esquerda e o Timi aberto à direita.
+ */
+.an { --an-linha:color-mix(in srgb, var(--acento) 70%, transparent); color:var(--texto) }
+.an h1 { margin:0; font-size:clamp(26px, 2.6vw, 40px); font-weight:700; letter-spacing:-.025em; line-height:1.1 }
+.an-ouro { color:var(--ouro) }
+.an-sobre, .an-so { margin:0 0 6px; font-size:13px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--ok) }
+.an-so { margin:4px 0 0; letter-spacing:0; text-transform:none; font-size:14px }
+
+/* trancada (tela grande sem a senha) */
+.an-tranca { max-width:520px; margin:12vh auto 0; padding:36px 32px; text-align:center; border:1px solid var(--linha); border-radius:22px; background:var(--cartao) }
+.an-tranca p { margin:12px 0 22px; color:var(--suave); font-size:16px; line-height:1.45 }
+.an-cadeado { display:inline-grid; place-items:center; width:64px; height:64px; margin-bottom:14px; border-radius:50%; color:var(--acento); background:color-mix(in srgb, var(--acento) 14%, transparent) }
+.an-tranca .primario { min-height:48px; padding:0 22px; border-radius:24px }
+
+/* tela grande */
+.an-grande { box-sizing:border-box; max-width:1100px; padding:32px clamp(20px, 3vw, 48px) 48px }
+body:has(.timi-lado) .an-grande { margin-right:min(470px, 40vw) }
+.an-cab { display:flex; align-items:flex-end; gap:24px; flex-wrap:wrap; margin-bottom:30px }
+.an-cab > div:first-child { flex:1; min-width:220px }
+.an-contas { display:flex; gap:26px } .an-contas span { display:flex; flex-direction:column } .an-contas b { font-size:30px; font-weight:700; letter-spacing:-.03em; font-variant-numeric:tabular-nums } .an-contas small { font-size:13.5px; color:var(--suave) }
+.an-falar { display:inline-flex; align-items:center; gap:8px; min-height:46px; padding:0 18px; border-radius:23px; border:1.5px solid color-mix(in srgb, var(--acento) 55%, transparent); background:none; color:var(--texto); font:inherit; font-size:15px; font-weight:600; cursor:pointer }
+body:has(.timi-lado) .an-falar { display:none }
+.an-vazio { color:var(--suave); font-size:16px }
+
+/* a linha do tempo */
+.an-linha { position:relative }
+.an-dia { position:relative }
+.an-dia-nome { margin:4px 0 14px 78px; font-size:13px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--acento) }
+.an-dia ol { list-style:none; margin:0 0 18px; padding:0; position:relative }
+.an-dia ol::before { content:""; position:absolute; left:64px; top:6px; bottom:6px; width:2px; border-radius:1px; background:linear-gradient(var(--an-linha), color-mix(in srgb, var(--acento) 10%, transparent)) }
+.an-item { display:flex; gap:12px; align-items:flex-start; padding:0 0 16px }
+.an-hora { flex:none; width:52px; padding-top:4px; font-size:14px; font-weight:600; color:var(--suave); font-variant-numeric:tabular-nums; text-align:right }
+.an-ponto { flex:none; width:13px; height:13px; margin-top:7px; border-radius:50%; border:2.5px solid var(--acento); background:var(--fundo); position:relative; z-index:1; box-sizing:border-box }
+.an-item.fixada .an-ponto { border-color:var(--ouro) }
+.an-corpo { flex:1; min-width:0 }
+.an-texto { display:flex; flex-direction:column; gap:5px; width:100%; margin:0; padding:2px 10px 4px; border:0; border-radius:12px; background:none; box-shadow:none; color:var(--texto); font:inherit; text-align:left; cursor:pointer; transition:background .15s }
+.an-texto span { font-size:17px; font-weight:600; line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere }
+.an-texto small { font-size:13.5px; color:var(--suave) }
+.an-texto:hover, .an-item.aberta .an-texto { background:var(--cartao) }
+.an-acoes { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px 10px }
+.an-acoes button { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 16px; border-radius:22px; border:1.5px solid var(--linha); background:none; color:var(--texto); font:inherit; font-size:14.5px; font-weight:600; cursor:pointer }
+.an-acoes .primario { background:var(--acento); border-color:var(--acento); color:var(--primario-t, var(--fundo)) }
+.an-acoes .an-apagar { color:var(--alerta); border-color:color-mix(in srgb, var(--alerta) 45%, transparent) }
+.an-editar textarea { box-sizing:border-box; width:100%; padding:12px 14px; border-radius:14px; border:1.5px solid var(--acento); background:var(--campo, var(--cartao)); color:var(--texto); font:inherit; font-size:16px; line-height:1.45; resize:vertical }
+.an :is(button, textarea):focus-visible { outline:3px solid var(--acento); outline-offset:2px }
+
+/* celular, Órbita: anel pequeno, a fala do Timi e a linha do tempo */
+.an-fone { padding:8px 4px 24px }
+.an-topo { display:flex; align-items:center; gap:16px }
+.an-topo h1 { font-size:22px }
+.an-anel { position:relative; flex:none; width:86px; height:86px }
+.an-anel svg { position:absolute; inset:0; width:100%; height:100% } .an-anel circle { fill:none; stroke-width:7; stroke-linecap:round }
+.an-trilho { stroke:color-mix(in srgb, var(--acento) 24%, var(--fundo)) } .an-cheio { stroke:var(--acento) }
+.an-anel b { position:absolute; inset:0; display:grid; place-items:center; font-size:26px; font-weight:700; letter-spacing:-.03em; font-variant-numeric:tabular-nums }
+.an-timi { margin:18px 0 0; padding:14px 16px; border-radius:20px; border:1.5px solid var(--fo-borda, var(--linha)); background:var(--fo-2, var(--cartao)) }
+.an-timi p { margin:0; font-size:16px; line-height:1.45 }
+.an-timi .an-timi-quem { display:flex; align-items:center; gap:8px; margin-bottom:6px; font-weight:700; font-size:15px }
+.an-bola { width:22px; height:22px; border-radius:50%; background:radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--acento) 55%, var(--texto)), var(--acento)) }
+.an-fone .orb-botoes { margin:16px 0 22px }
+.an-fone .an-dia-nome { margin-left:66px } .an-fone .an-dia ol::before { left:55px } .an-fone .an-hora { width:44px; font-size:13.5px }
+.an-fone .an-texto span { font-size:16px }
+@media (prefers-reduced-motion: reduce) { .an-texto { transition:none } }

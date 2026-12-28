@@ -3426,6 +3426,12 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     trava('Comando aberto e Demandas na tela grande: o tempo enorme, um botão e "Mais opções", com o desenho de cada layout', /<CenaDoItem i=\{i\}/.test(itf) && /botaoDoMomento\}\{fechaAqui/.test(itf) && ['nascente', 'orbita', 'cockpit', 'cidade'].every((c) => ler('src/telas/CenaDoItem.tsx').includes(`cara === '${c}'`)) && ['historia', 'numeros', 'origem', 'mural', 'degraus', 'capa'].every((c) => ler('src/telas/cena-do-item.css').includes(`.ce[data-cara=${c}] .ce-caminho`)) && (ler('src/telas/Caixa.tsx').match(/<CartaoItem key=\{i\.id\} i=\{i\} grande/g) ?? []).length === 2)
     { const re3 = ler('src/telas/Reunioes.tsx'), aj3 = ler('src/telas/Ajustes.tsx'), tg = ler('src/telas/telas-grandes.css')
       trava('Novo Comando, reunião, ata e Configurações na tela grande: prévia no desenho do layout, "Mais opções", Timi com as opções em volta e o Sair', /\{!orbita && <PreviaDoComando /.test(nvf) && /<button type="button" className="fo-mais nv-mais"/.test(nvf) && /<CenaDaReuniao r=\{r\}/.test(re3) && /\{comRodape && <button[^\n]*Mais opções/.test(re3) && ['ata', 'gente', 'anexos'].every((x) => re3.includes(`data-lado="${x}"`) && tg.includes(`[data-lado=${x}]`)) && /<ConfigEmOrbita [^\n]*sair=\{[^\n]*grande=\{!orbita\}/.test(aj3) && /if \(!aberto\) return roda/.test(aj3) && /doLado \? 'nome'/.test(aj3)) }
+    // dono 27/12 22h45: escolheu "Uma frase" para o Novo Comando no celular (o quê, para quem, até quando; tudo à vista, sem "Mais opções")
+    { const nvi = ler('src/telas/NovoItem.tsx'), cps = ler('src/telas/fone/completa.css')
+      trava('Novo Comando no celular ("Uma frase"): Comando/Lembrete e urgência sempre à vista, "para" e "até" na frase, o resto em ícones com "?", sem "Mais opções" e sem a fita',
+        /const frase = orbita && !projeto/.test(nvi) && /data-frase=\{frase \? '' : undefined\}/.test(nvi) && /\{orbita && !frase && <FitaDoFormulario \/>\}/.test(nvi) && /'opcoes nv-tipos' \+ \(frase \? '' :/.test(nvi)
+        && /'opcoes niveis nv-urg' \+ \(frase \? '' :/.test(nvi) && /\{frase \? 'até' : 'Prazo'\}/.test(nvi) && /\{frase \? 'para' : 'Para quem'\}/.test(nvi)
+        && /\{frase \? <div className="nv-icones"[\s\S]{0,400}onClick=\{\(\) => trazer\(o\.id\)\}/.test(nvi) && /\.nv\[data-frase\] \.niveis\.nv-urg \{ order:3/.test(cps)) }
     // dono 27/12 22h06: aprovou a proposta A ("Número em destaque") sem o olho do Vigiar ("Tire isso e está aprovado o A")
     { const esc = ler('src/telas/fone/Escolha.tsx'), tl = ler('src/telas/fone/Telas.tsx'), cp = ler('src/telas/fone/Completa.tsx')
       trava('Comando no celular (proposta A): número do prazo grande que abre Datas e prazo, linha de Equipe/Histórico/Etapas, ações em ícones sem o Vigiar, caixa sempre na tela sem "Comentar", fecha com a mesma caixa, sem "Mais opções"',
@@ -3825,6 +3831,17 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   const P = [{ id: 'p', nome: 'Paula Soares' }, { id: 'r', nome: 'Roberto Lima', usuario: 'rlima' }]
   trava('Chefe acima: o Timi acha o chefe pelo nome, pelo sobrenome junto ou pelo @, e não confunde com colega de mesmo nome', !!ach && ach.acimaNoTexto('manda uma tarefa para a Paula Soares', P)?.id === 'p' && ach.acimaNoTexto('manda pra paula', P)?.id === 'p'
     && !ach.acimaNoTexto('manda pra paula', P, [{ nome: 'Paula Melo' }]) && ach.acimaNoTexto('reunião com @rlima amanhã', P)?.id === 'r' && !ach.acimaNoTexto('manda para o Carlos', P))
+}
+// Dono 27/12 22h20 e 22h51: Minhas anotações. "Anota" guarda, "me lembra" segue lembrete; cada pessoa vê só as dela, também no banco;
+// na tela grande abre com a senha (2 minutos parado tranca de novo), no celular direto; nenhuma anotação sai trancada para o servidor.
+{
+  const { execFileSync } = await import('node:child_process'); let ok = true, saiu = ''
+  try { saiu = execFileSync(process.execPath, ['scripts/testar-anotacoes-timi.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { ok = false; saiu = String(e.stdout || e.message) }
+  trava('Minhas anotações: o Timi guarda e responde, lembrete continua lembrete, e trancada ele não conta nada', ok, saiu)
+  const banco = ler('scripts/regras.mjs'), app = ler('src/App.tsx'), cob = JSON.parse(ler('termo-cobertura.json'))
+  trava('Minhas anotações: no banco só a própria pessoa lê e grava (nem dono, nem Entrar como)', /anotacoes: \{\s*\$uid: \{\s*'\.read': e\(`auth\.uid === \$uid`, foraDoEspelho\),\s*'\.write': e\(ativo, `auth\.uid === \$uid`, foraDoEspelho\)/.test(banco)
+    && /testar-regras-anotacoes\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  trava('Minhas anotações: a tela existe e o termo conta (dado, tela e Entrar como)', /rota === 'anotacoes'\) tela = <Anotacoes eu=\{eu\} \/>/.test(app) && cob.dados.nos['instituicoes/$inst/orgaos/$org/anotacoes'] && cob.arquivos.telas.lista['src/telas/Anotacoes.tsx'] && cob.espelho_fecha.nos.includes('anotacoes'))
 }
 // Dono 27/12 23h21: "Tire enviar comando pelo chat para todos os perfis". A mensagem do chat não vira comando nem tarefa (botão, "?" e Timi).
 {

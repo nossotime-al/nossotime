@@ -1,6 +1,7 @@
 import { MODOS, modoDe } from './salaVideo'
 import type { ModoReuniao } from './modelo'
 import { apagarAberto, criarAberto, PRIORIDADES, resolverAberto, type Prioridade } from './abertos'
+import { criarAnotacao } from './anotacoes'
 import { ativarAlertas, prefs } from './alertas'
 import { TEMAS, usarTema } from './banco'
 import { darCiencia } from './ciencia'
@@ -225,6 +226,10 @@ export function fichaDeCriar(j: ComandoMontado, c: ComQuemAge): Ficha {
       campos: [{ k: 'titulo', nome: 'Assunto', tipo: 'texto', valor: j.titulo }, { k: 'pessoas', nome: 'Com', tipo: 'pessoas', valor: dentro.join(), pessoas: p, acima: acimaR }, { k: 'prazo', nome: 'Quando', tipo: 'data', valor: paraCampo(j.prazo || Date.now() + 864e5) }, { k: 'local', nome: 'Onde', tipo: 'texto', valor: j.local || j.link || '', opcional: true }, { k: 'modo', nome: 'Como vai ser', tipo: 'escolha', valor: modoDe({ link: j.link, local: j.local }), opcoes: MODOS.map((m) => [m.id, m.nome]) }, { ...texto('Pauta', j.descricao, true) }],
       fazer: async (v) => { const q = p.filter((m) => ids(v.pessoas).includes(m.id)), link = /^https:\/\//.test(v.local.trim()) ? v.local.trim() : j.link || undefined; await criarReuniao(c.eu, { assunto: v.titulo.trim(), pauta: v.texto.trim() || undefined, quando: doCampo(v.prazo), modo: v.modo as ModoReuniao, local: v.local.trim() && v.local.trim() !== link ? v.local.trim() : undefined, link }, q); return { diz: `Reunião marcada para ${quando(doCampo(v.prazo))} com ${nomes(q)}.` } } }
   }
+  // Minhas anotações (dono 27/12 22h20): o Timi mostra como vai guardar e a pessoa toca em Guardar. Só ela vê, também no banco
+  if (j.formato === 'anotacao') return { nome: 'Anotação', titulo: 'Guardar nas Minhas anotações', botao: 'Guardar',
+    campos: [texto('Anotação', j.descricao || j.titulo)],
+    fazer: async (v) => { await criarAnotacao(c.eu.id, v.texto, 'timi'); return { diz: 'Guardei nas suas anotações. Só você vê.' } } }
   if (j.formato === 'lembrete') return { nome: 'Lembrete', titulo: 'Novo lembrete', botao: 'Salvar lembrete',
     campos: [{ k: 'titulo', nome: 'Lembrar de', tipo: 'texto', valor: j.titulo }, { k: 'dia', nome: 'Dia', tipo: 'dia', valor: paraCampo(j.prazo || Date.now()).slice(0, 10) }, { k: 'nivel', nome: 'Prioridade', tipo: 'escolha', valor: j.prioridade || 'normal', opcoes: PRIORIDADES.map((x) => [x.p, x.nome]) }],
     fazer: async (v) => { await criarAberto(c.eu.id, { titulo: v.titulo.trim(), descricao: j.descricao && j.descricao !== v.titulo ? j.descricao : undefined, prioridade: v.nivel as Prioridade, data: inicioDia(v.dia) }, c.arquivos); return { diz: `Lembrete salvo: ${v.titulo.trim()}.` } } }

@@ -50,6 +50,8 @@ jobs:
         run: node scripts/trava-senha.mjs
       - name: Trava da janela das fotos, Padrão e layouts (dono 27/12)
         run: node scripts/trava-janela-foto.mjs
+      - name: Trava da letra das janelas, "Alertas no iPhone" legível em todas as aparências (dono 28/12)
+        run: node scripts/trava-janela-legivel.mjs
       - name: Trava da tela branca "Tela protegida" ao abrir e fechar no celular (dono 27/12)
         id: travas_tela_branca
         run: node scripts/trava-tela-branca.mjs

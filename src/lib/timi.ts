@@ -1,6 +1,7 @@
 import type { Humor } from './humor'
 import { AJUDA } from './ajuda'
 import type { Aberto } from './abertos'
+import type { Anotacao } from './anotacoes'
 import type { Pendente } from './agente/regras'
 import { manualDoApp } from './comoFazer'
 import type { Conversa } from './dados'
@@ -17,8 +18,8 @@ import { andamento, assinatura, atrasado, cobrado, dia, ehNucleo, falta, fechado
  * o app já mostra a esta pessoa (as regras do banco decidem) e NADA de outra: das reuniões, só as dela; das conversas, só com quem e se há
  * mensagem nova, nunca o texto. As contas são feitas aqui, pelo código, para o número que ele fala ser o mesmo da tela.
  */
-export type VidaTimi = { eu: Membro; itens: Item[]; reunioes: Reuniao[]; membros: Membro[]; online: Set<string>; abertos: Aberto[]; conversas: Conversa[]; avisos: { frase: string; em: number; lido?: boolean; prazo?: boolean }[]; fixados: Fixado[]; ferias: Record<string, Ferias> }
-export type PedidoTimi = { ajuda: string; cargo: string; fatos: string; itens: { id: string; titulo: string; com: string; de: string; prazo: string; situacao: string; tipo: string; papel: string; mais: string }[]; reunioes: { id: string; linha: string }[]; lembretes: { id: string; linha: string }[]; config: string }
+export type VidaTimi = { eu: Membro; itens: Item[]; reunioes: Reuniao[]; membros: Membro[]; online: Set<string>; abertos: Aberto[]; /** Minhas anotações: só da pessoa; na tela grande só depois da senha */ anotacoes?: Anotacao[]; /** tela grande sem a senha dada: o Timi não lê nem conta */ anotacoesTrancadas?: boolean; conversas: Conversa[]; avisos: { frase: string; em: number; lido?: boolean; prazo?: boolean }[]; fixados: Fixado[]; ferias: Record<string, Ferias> }
+export type PedidoTimi = { ajuda: string; cargo: string; fatos: string; itens: { id: string; titulo: string; com: string; de: string; prazo: string; situacao: string; tipo: string; papel: string; mais: string }[]; reunioes: { id: string; linha: string }[]; lembretes: { id: string; linha: string }[]; anotacoes: { id: string; linha: string }[]; config: string }
 const MAX = 160, MAX_REUNIOES = 40, DIA = 864e5
 const curto = (t: unknown, n: number) => { const x = String(t ?? '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1) + '…' : x }
 
@@ -59,6 +60,7 @@ export function resumoDaVida(v: VidaTimi, agora = Date.now()): string {
     l('COBRANÇAS esperando resposta da pessoa', cobrancas),
     `REUNIÕES da pessoa: ${proximas.length} pela frente, ${proximas.filter((r) => dia(r.quando) === dia(agora)).length} hoje, ${proximas.filter((r) => r.participantes?.[uid]?.status === 'convidado').length} esperando a resposta dela, ${minhas.length} no total. Atas para ela fazer: ${minhas.filter((r) => r.ata_de?.id === uid && r.status !== 'encerrada').length}.`,
     l(`LEMBRETES em aberto (${lembretes.length})`, lembretes.map((a) => `${curto(a.titulo, 100)}, para ${dia(a.data)}`)),
+    v.anotacoesTrancadas ? 'ANOTAÇÕES: trancadas nesta tela grande (abrem com a senha em Minhas anotações). Não diga quantas nem o que são.' : `ANOTAÇÕES guardadas: ${(v.anotacoes ?? []).length}${(v.anotacoes ?? []).length ? `, a última em ${quando(Math.max(...v.anotacoes!.map((a) => a.em)))}` : ''}.`,
     l(`CONVERSAS do chat (${novas.length} com mensagem nova; o texto só no Chat)`, [...novas, ...v.conversas.filter((c) => c.lida)].map((c) => `${c.nome}, última em ${quando(c.em)}${c.lida ? '' : ', mensagem nova'}`), 12),
     l('ÚLTIMOS AVISOS que chegaram', [...v.avisos].sort((a, b) => b.em - a.em).map((a) => `${a.prazo ? 'hoje' : quando(a.em)}: ${curto(a.frase, 140)}${a.lido ? '' : ' (não lido)'}`), 15),
     l('COMUNICADOS no ar', fix.map((a) => `${curto(a.titulo, 90)}: ${curto(a.texto, 160)} (de ${a.por_cargo || a.por_nome})`), 6),
@@ -87,6 +89,7 @@ export function contextoTimi(v: VidaTimi, config = '', agora = Date.now()): Pedi
     ajuda: `COMO FAZER\n${manualDoApp(v.eu.tipo)}\nO QUE É CADA BOTÃO\n` + Object.entries(AJUDA).map(([k, t]) => `${k}: ${t}`).join('\n'),
     fatos: resumoDaVida(v, agora), config,
     lembretes: v.abertos.filter((a) => !a.resolvido_em).slice(0, 40).map((a) => ({ id: a.id, linha: `${curto(a.titulo, 120)} | ${dia(a.data)}` })),
+    anotacoes: v.anotacoesTrancadas ? [] : [...(v.anotacoes ?? [])].sort((a, b) => b.em - a.em).slice(0, 40).map((a) => ({ id: a.id, linha: `${quando(a.em)} | ${a.fixada ? 'fixada | ' : ''}${curto(a.texto, 300)}` })),
     itens: [...abertos.slice(0, MAX - fechados.length), ...fechados].map((i) => {
       const papel = papelNo(i, uid)
       return { id: i.id, titulo: i.titulo, tipo: rotuloItem(i), papel, com: comQuem(i), de: quemMandouNome(i, uid), prazo: quando(i.prazo), mais: maisDoItem(i, papel),
@@ -103,7 +106,7 @@ export function contextoTimi(v: VidaTimi, config = '', agora = Date.now()): Pedi
 /** As telas que o Timi pode abrir (mesmas chaves de functions/timi.js). "formulario" abre o de sempre, campo por campo. */
 export const TELAS_TIMI: Record<string, [string, string]> = {
   painel: ['Abrir o Painel', '#painel'], demandas: ['Abrir Demandas', '#caixa/abertos'], atrasados: ['Ver os atrasados', '#caixa/atrasados'], reunioes: ['Abrir Reuniões', '#reunioes'],
-  chat: ['Abrir o Chat', '#chat'], termo: ['Abrir o termo de uso', '#termo'], configuracoes: ['Abrir Configurações', '#ajustes'], formulario: ['Preencher o formulário', ''],
+  chat: ['Abrir o Chat', '#chat'], anotacoes: ['Abrir Minhas anotações', '#anotacoes'], termo: ['Abrir o termo de uso', '#termo'], configuracoes: ['Abrir Configurações', '#ajustes'], formulario: ['Preencher o formulário', ''],
 }
 /** A página que o botão da resposta abre. Dado público leva o endereço junto: "dados:emendas". */
 export function telaDoTimi(abrir?: string): [string, string] | null {

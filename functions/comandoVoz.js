@@ -24,6 +24,8 @@ const MAX_PDFS_B64 = 12.3 * 1024 * 1024 // os PDFs juntos até 9 MB: com áudio 
 const NIVEIS = ['normal', 'media', 'urgente']
 // dono 27/12: monitoramento e obra viraram meta (o chefe cria na Central); pela voz e pelo Timi só comando, reunião e lembrete
 const FORMATOS = ['simples', 'reuniao', 'lembrete']
+// dono 27/12 22h20: pelo Timi também se guarda uma anotação (Minhas anotações), que é só para guardar, sem dia
+const FORMATOS_TIMI = [...FORMATOS, 'anotacao']
 const NUCLEO = new Set(['secretario', 'gabinete', 'assessoria', 'prefeito', 'vice_prefeito', 'gabinete_prefeito'])
 const PRIOR = ['baixa', 'normal', 'alta', 'urgente']
 /** Formato exato da resposta (o Muse segue este desenho; o Gemini segue o texto do pedido). */
@@ -34,7 +36,7 @@ const ESQUEMA = {
 }
 const esquema = { type: 'object', properties: ESQUEMA, required: Object.keys(ESQUEMA), additionalProperties: false }
 /** O Timi também responde (formato "resposta") e prepara ações (formato "acao"). Quem não cria com a voz só recebe estes dois. */
-const esquemaTimi = (cria) => ({ ...esquema, properties: { ...ESQUEMA, formato: { type: 'string', enum: cria ? [...FORMATOS, 'resposta', 'acao'] : ['resposta', 'acao'] }, resposta: T, itens: { type: 'array', items: T }, abrir: T, acao: { type: 'string', enum: ['', ...Object.keys(ACOES)] }, valor: T }, required: [...Object.keys(ESQUEMA), 'resposta', 'itens', 'abrir', 'acao', 'valor'] })
+const esquemaTimi = (cria) => ({ ...esquema, properties: { ...ESQUEMA, formato: { type: 'string', enum: cria ? [...FORMATOS_TIMI, 'resposta', 'acao'] : ['anotacao', 'resposta', 'acao'] }, resposta: T, itens: { type: 'array', items: T }, abrir: T, acao: { type: 'string', enum: ['', ...Object.keys(ACOES)] }, valor: T }, required: [...Object.keys(ESQUEMA), 'resposta', 'itens', 'abrir', 'acao', 'valor'] })
 const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 
 async function podeCriar(u, inst, org) {
@@ -89,9 +91,9 @@ async function comandoVoz({ u, inst, org, corpo, comLimite, museLigado }) {
       `Você monta um ${nomeTipo} (ordem de serviço) de um app de gestão pública brasileira a partir do que o chefe falou${audio ? ' no áudio' : ''}${texto ? ' e/ou escreveu' : ''}${fotos.length ? ' e das fotos que ele mandou' : ''}${docs.length ? `${audio || texto || fotos.length ? ' e' : ''} do documento em PDF que ele anexou (ofício, requerimento, memorando, notificação ou parecer)` : ''}.`,
       `Agora é ${hoje} (horário de Maceió).`,
       'Responda SÓ com JSON neste formato:',
-      '{"transcricao":"o que a pessoa falou, palavra por palavra (vazio se não houver áudio)","formato":"simples|reuniao' + (podeLembrete ? '|lembrete' : '') + (timi ? '|resposta|acao' : '') + '","pessoas":["id"],"responsavel":"id","titulo":"","descricao":"","prazo":"AAAA-MM-DDTHH:MM","data_dita":true,"nivel":"normal|media|urgente","prioridade":"baixa|normal|alta|urgente","local":"","link":"","duvida":"","pergunta":""' + (timi ? ',"resposta":"","itens":["id"],"abrir":"","acao":"","valor":""' : '') + '}',
+      '{"transcricao":"o que a pessoa falou, palavra por palavra (vazio se não houver áudio)","formato":"simples|reuniao' + (podeLembrete ? '|lembrete' : '') + (timi ? '|anotacao|resposta|acao' : '') + '","pessoas":["id"],"responsavel":"id","titulo":"","descricao":"","prazo":"AAAA-MM-DDTHH:MM","data_dita":true,"nivel":"normal|media|urgente","prioridade":"baixa|normal|alta|urgente","local":"","link":"","duvida":"","pergunta":""' + (timi ? ',"resposta":"","itens":["id"],"abrir":"","acao":"","valor":""' : '') + '}',
       'Regras:',
-      `- formato: "reuniao" quando a pessoa quer marcar/agendar/convocar uma REUNIÃO (ou encontro, conversa marcada, videochamada) com alguém${podeLembrete ? '; "lembrete" quando for um lembrete para a própria pessoa, sem mandar para ninguém ("me lembre de", "anota para mim")' : ''}; senão "simples" (${nomeTipo}).`,
+      `- formato: "reuniao" quando a pessoa quer marcar/agendar/convocar uma REUNIÃO (ou encontro, conversa marcada, videochamada) com alguém${podeLembrete ? '; "lembrete" quando for um lembrete para a própria pessoa, sem mandar para ninguém ("me lembre de", "não me deixe esquecer")' : ''}${timi ? '; "anotacao" quando ela pede para anotar ou guardar algo só para ela ("anota que", "guarda para mim", "minhas anotações:"), sem dia' : ''}; senão "simples" (${nomeTipo}).`,
       `- Monitoramento e obra NÃO se criam mais: viraram meta, e quem cria meta são os chefes, na Central. Se a pessoa pedir um monitoramento ou uma obra nova, ${timi ? 'use "resposta" e diga isso em uma frase' : 'use "simples" e escreva isso em "duvida"'}.`,
       '- Se for "reuniao": pessoas = os participantes; titulo = o assunto da reunião; descricao = a pauta (os tópicos que a pessoa citou, um por linha, começando com "- "); prazo = dia e hora da reunião; data_dita = true só se a pessoa disse (em qualquer parte da conversa) o dia da reunião (hora sem dia não basta; dia sem hora: use 09:00); local = sala/lugar se disse; link = endereço da reunião online se disse. Se a pessoa NÃO disse o dia, ou NÃO deu para saber quem participa, escreva em "pergunta" UMA pergunta curta e educada pedindo só o que falta (ex.: "Para qual dia e horário é a reunião?" ou "Quem vai participar da reunião?"). Senão "pergunta" vazio.',
       podeLembrete ? '- Se for "lembrete": pessoas vazio; titulo = o que lembrar; prazo = o dia do lembrete (sem dia dito, hoje); prioridade conforme a urgência dita (senão "normal").' : '',
@@ -127,6 +129,11 @@ async function comandoVoz({ u, inst, org, corpo, comLimite, museLigado }) {
   if (timi && j.formato === 'acao') {
     const a = acaoTimi(j, timi, pessoas)
     return { transcricao: txt(j.transcricao, 4000), ...(a || { formato: 'resposta', ...respostaTimi({ ...j, resposta: 'Não achei em qual cartão fazer isso. Pode me dizer o nome dele?' }, timi) }) }
+  }
+  // Minhas anotações: o texto inteiro, como a pessoa disse; quem grava é o app, quando ela toca em Guardar
+  if (timi && j.formato === 'anotacao') {
+    const tudo = String(j.descricao || j.titulo || '').trim().slice(0, 2000)
+    if (tudo) return { transcricao: txt(j.transcricao, 4000), formato: 'anotacao', pergunta: '', link: '', prioridade: 'normal', pessoas: [], responsavel: '', titulo: txt(j.titulo || tudo, 140), descricao: tudo, prazo: 0, nivel: 'normal', local: '', duvida: '' }
   }
   if (timi && (!cria || j.formato === 'resposta')) return { transcricao: txt(j.transcricao, 4000), formato: 'resposta', ...respostaTimi(j, timi) }
   const ids = new Set(pessoas.map((p) => p.id))

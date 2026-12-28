@@ -115,6 +115,12 @@ export const AJUDA: Record<string, string> = {
   // Abrir dado (banco/Abrir.tsx)
   'g3-abrir-dado': 'Leva para a página deste dado nos Dados públicos.',
   // Resumo da tela (inicio/Abertura.tsx)
+  // Minhas anotações (dono 27/12)
+  'an-abrir-senha': 'Pede a sua senha de 6 dígitos e abre as suas anotações. Na tela grande elas ficam trancadas para guardar a sua privacidade, e trancam de novo depois de 2 minutos sem uso.',
+  'an-falar-timi': 'Abre o Timi do lado. Diga "anota que..." para guardar uma anotação, ou pergunte "quais as minhas últimas anotações?".',
+  'an-anotar': 'Abre o Timi para você dizer o que guardar. Ele mostra como vai ficar e você toca em Guardar. Só você vê.',
+  'an-perguntar': 'Pergunta ao Timi quais são as suas últimas anotações. Ele responde ali mesmo, com a hora de cada uma.',
+  'an-minhas-anotacoes': 'Abre Minhas anotações: o que você pediu para o Timi guardar, por dia e hora. Só você vê. Na tela grande abre com a senha.',
   'g4-completar-perfil': 'Abre o seu perfil nos Ajustes para pôr o que falta: o @usuário ou o WhatsApp. O lembrete some quando estiver completo.',
   'g4-projetos-soltos': 'Abre a lista dos projetos que ainda não estão ligados a nenhuma meta.',
   'g4-primeira-meta': 'Abre a folha de nova meta: você escreve aonde quer chegar e até quando. Depois vêm os projetos, quem cuida e as reuniões.',

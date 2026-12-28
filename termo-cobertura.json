@@ -1,7 +1,7 @@
 {
   "app": "nossotime",
   "termo_versao": "1.8",
-  "termo_hash": "39b80b732484235dab6feaefabf312b3120033cd7e855c7b3d43e8067a32889b",
+  "termo_hash": "6c92ed4608027703046e8b220d3dc899ffe0d2ad67582bb67d61ba0e37f7f68c",
   "pastas": [
     "src",
     "functions",
@@ -210,6 +210,7 @@
       "instituicoes/$inst/orgaos/$org/agenda": "dados",
       "instituicoes/$inst/orgaos/$org/abertos": "dados",
       "instituicoes/$inst/orgaos/$org/timi_conversa": "dados",
+      "instituicoes/$inst/orgaos/$org/anotacoes": "dados",
       "instituicoes/$inst/orgaos/$org/timi_ofensas": "dados",
       "instituicoes/$inst/orgaos/$org/fixados": "dados",
       "instituicoes/$inst/orgaos/$org/pedidos_enviados": "dados",
@@ -292,6 +293,7 @@
         "src/telas/AnaliseIA.tsx": "revisado",
         "src/telas/AnaliseMeta.tsx": "revisado",
         "src/telas/AnexosSlim.tsx": "revisado",
+        "src/telas/Anotacoes.tsx": "funcoes",
         "src/telas/Antessala.tsx": "revisado",
         "src/telas/Anuario.tsx": "revisado",
         "src/telas/Aprendizagem.tsx": "revisado",
@@ -758,7 +760,8 @@
     "nos": [
       "chats",
       "conversas",
-      "timi_conversa"
+      "timi_conversa",
+      "anotacoes"
     ]
   }
 }
