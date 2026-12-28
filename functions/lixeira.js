@@ -33,7 +33,7 @@ const velho = (x, limite) => x && typeof x === 'object' && Number(x.excluido_em)
  * Uma rodada. `banco.ler(c)` e `banco.apagar(c)`; `arquivos.listar(prefixo)` e `arquivos.apagar(c)`.
  * apagar=false só conta. Devolve só números.
  */
-async function rodada({ banco, arquivos, apagar, agora = Date.now() }) {
+async function limpeza({ banco, arquivos, apagar, agora = Date.now() }) {
   const limite = agora - DIAS * DIA
   const r = { nosso_time: { itens: 0, arquivos: 0, guardados: 0 }, time_em_campo: { itens: 0, arquivos: 0, guardados: 0 }, erros: 0 }
   const clientes = (await banco.ler('timeadm/clientes')) || {}
@@ -102,7 +102,7 @@ async function rodarDeVerdade(admin, { soContar = false } = {}) {
   const marca = db.ref('seguranca/lixeira_limpeza')
   const contado = (await marca.child('contado_em').get()).val()
   const apagar = !soContar && Boolean(contado)
-  const r = await rodada({
+  const r = await limpeza({
     apagar,
     banco: { ler: async (c) => (await db.ref(c).get()).val(), apagar: (c) => db.ref(c).remove() },
     arquivos: {
@@ -128,4 +128,4 @@ try {
   })
 } catch { /* fora do servidor (trava) */ }
 
-module.exports = { rodada, rodarDeVerdade, arquivosDe, DIAS }
+module.exports = { limpeza, rodarDeVerdade, arquivosDe, DIAS }

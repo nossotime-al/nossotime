@@ -2,7 +2,7 @@
  * Trava da lixeira que apaga de verdade (dono 28/12). Banco e Storage de mentira; se uma regra afrouxar, a publicação para.
  * Uso: node functions/testar-lixeira.js
  */
-const { rodada } = require('./lixeira')
+const { limpeza } = require('./lixeira')
 const DIA = 864e5, agora = Date.UTC(2026, 11, 28)
 const link = (c) => `https://firebasestorage.googleapis.com/v0/b/b/o/${encodeURIComponent(c)}?alt=media`
 const montar = () => ({
@@ -51,13 +51,13 @@ function falso() {
   const conferir = (nome, ok) => { console.log(`${ok ? 'ok    ' : 'FALHOU'} ${nome}`); if (!ok) falhas.push(nome) }
   // 1. só contar não apaga nada
   const c = falso()
-  const r1 = await rodada({ ...c, apagar: false, agora })
+  const r1 = await limpeza({ ...c, apagar: false, agora })
   conferir('contar não apaga nada do banco', Boolean(c.db.instituicoes['prefeitura-maceio'].orgaos['semed-maceio'].lixeira.item_velho) && Boolean(c.db.orgaos['vistoria-maceio'].lixeira.inspecao_v1))
   conferir('contar não apaga nenhum arquivo', c.arqs.size === arquivosIniciais.length)
   conferir('a contagem vê 1 item do Nosso Time e 2 do Time em Campo', r1.nosso_time.itens === 1 && r1.time_em_campo.itens === 2)
   // 2. apagar de verdade
   const a = falso()
-  const r2 = await rodada({ ...a, apagar: true, agora })
+  const r2 = await limpeza({ ...a, apagar: true, agora })
   const lxNT = a.db.instituicoes['prefeitura-maceio'].orgaos['semed-maceio'].lixeira, lxOP = a.db.orgaos['vistoria-maceio'].lixeira
   conferir('item com mais de 30 dias sai da lixeira', !lxNT.item_velho)
   conferir('item com menos de 30 dias fica', Boolean(lxNT.item_novo) && a.arqs.has('nossotime/prefeitura-maceio/semed-maceio/itens/3-novo.jpg'))
