@@ -3896,5 +3896,13 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   }
   trava('Saudação: Governador(a) no Estado, Prefeito(a) na Prefeitura, e Gabinete ou servidor nunca com o título do chefe', ok)
 }
+// Dono 28/12 ("Pode fazer 1"): a lixeira apaga de vez depois de 30 dias, com os anexos só daquele item; cliente apagado fica de fora.
+{
+  const { spawnSync } = await import('node:child_process')
+  const t = spawnSync(process.execPath, [new URL('../functions/testar-lixeira.js', import.meta.url).pathname], { encoding: 'utf8' })
+  trava('Lixeira: só apaga o que passou de 30 dias, com os anexos só daquele item' + (t.status ? ` — ${(t.stdout + t.stderr).split('\n').filter((l) => l.startsWith('FALHOU')).join('; ')}` : ''), t.status === 0)
+  trava('Lixeira: a limpeza roda sozinha todo dia e o termo diz que apaga de vez', /require\('\.\/lixeira'\)/.test(ler('functions/index.js')) && /--schedule="0 3 \* \* \*"/.test(ler('functions/publicar-acoes.sh'))
+    && /publicar-acoes\.sh lixeira/.test(ler('.github/workflows/publicar-funcoes-senha.yml')) && /Depois disso é apagado de vez, com os anexos daquele item/.test(ler('src/termo/termo.json')))
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

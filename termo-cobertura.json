@@ -1,7 +1,7 @@
 {
   "app": "nossotime",
-  "termo_versao": "1.7",
-  "termo_hash": "3e3a712def8398e1dcf6dd77368aab1be733fa645e3c09502cfb9e4ff82b628d",
+  "termo_versao": "1.8",
+  "termo_hash": "6c92ed4608027703046e8b220d3dc899ffe0d2ad67582bb67d61ba0e37f7f68c",
   "pastas": [
     "src",
     "functions",
@@ -597,6 +597,8 @@
         "functions/leitura.js": "revisado",
         "functions/liberar-emails-rodar.js": "revisado",
         "functions/ligar-totp.js": "revisado",
+        "functions/lixeira-rodar.js": "revisado",
+        "functions/lixeira.js": "revisado",
         "functions/mapa-empresas.js": "revisado",
         "functions/mapas-pdf.js": "revisado",
         "functions/mapbiomas.js": "revisado",
@@ -705,6 +707,7 @@
         "functions/testar-editar.js": "revisado",
         "functions/testar-ferias.js": "revisado",
         "functions/testar-leitura.js": "revisado",
+        "functions/testar-lixeira.js": "revisado",
         "functions/testar-muse.js": "revisado",
         "functions/testar-pergunta-projeto.js": "revisado",
         "functions/testar-porque.js": "revisado",

@@ -1,5 +1,5 @@
 {
-  "versao": "1.7",
+  "versao": "1.8",
   "data": "2026-12-27",
   "empresa": {
     "nome": "Nosso Time",
@@ -232,7 +232,7 @@
       "titulo": "Por quanto tempo guardamos",
       "blocos": [
         "- Os dados do trabalho e das conversas ficam guardados enquanto durar o contrato com o órgão ou enquanto houver acesso. No fim do contrato, o órgão decide com o Nosso Time se os dados são entregues, apagados ou guardados pelo prazo que a lei exigir.",
-        "- O que vai para a lixeira sai da lista depois de 30 dias, mas continua guardado no sistema até o órgão pedir a exclusão.",
+        "- O que vai para a lixeira fica 30 dias, e o ADM do órgão pode restaurar nesse prazo. Depois disso é apagado de vez, com os anexos daquele item.",
         "- Registros de segurança e do Entrar como: 24 meses.",
         "- Erros do aplicativo: 30 dias.",
         "- Códigos de entrada: 5 minutos.",
