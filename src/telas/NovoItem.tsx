@@ -132,13 +132,16 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     for (const m of marcados) { const o = m.org && m.org !== ORG ? m.org : ''; porOrg.set(o, [...(porOrg.get(o) ?? []), m]) }
     // dono 25/12: projeto que entra numa meta da Central nasce sem etapas; quem cuida e o chefe é que montam
     const daCentral = modo === 'manual' && e.formato !== 'simples' && nucleo && Boolean(noPlano)
-    let id = ''
+    let id = '', deFora = ''
     // dono 27/12 17h09: o projeto que entra numa meta é um só, com todos os marcados como responsáveis, mesmo de secretarias diferentes
     if (daCentral) { porOrg.clear(); porOrg.set('', marcados) }
+    // dono 28/12 ("Marquei duas pessoas e só aparece uma"): o comando com gente de secretarias diferentes é um só, com todos os marcados
+    // e um responsável; mora na pasta do responsável, e os outros abrem pela lista de fora (antes saía um comando por secretaria, cada um com uma pessoa)
+    else if (porOrg.size > 1) { const r = marcados.find((m) => m.id === e.responsavel) ?? marcados[0], casa = r.org && r.org !== ORG ? r.org : ''; porOrg.clear(); porOrg.set(casa, marcados) }
     for (const [o, grupo] of porOrg) {
       // comando do topo em várias secretarias: cada uma tem o seu responsável (o escolhido, se for de lá; senão o primeiro marcado)
       const d = { ...dados, responsaveis: daCentral ? grupo.map((m) => m.id) : [grupo.some((m) => m.id === e.responsavel) ? e.responsavel : grupo[0].id] }
-      const novo = await criarItem(eu, d, grupo, e.arquivos, o || undefined, daCentral); if (!o) id = novo
+      const novo = await criarItem(eu, d, grupo, e.arquivos, o || undefined, daCentral); if (!o) id = novo; else if (!deFora) deFora = `#fora/${o}/${novo}`
       // dono 23/12: cobrança de um dado público que passou por "Mudar" também entra em Minhas cobranças
       if (pre.dado) await registrarCobranca(novo, pre.dado, { quem: grupo.map((m) => m.nome).join(', '), prazo: e.prazo, org: o || undefined }).catch(() => undefined)
       // sugestão 5 (14/12): todo monitoramento, de qualquer assunto, ganha cartões e etapas da IA (roda no servidor; falha não desfaz o item)
@@ -154,7 +157,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     // cobrança de um número (dono 23/12): enviou, volta para o número, que já mostra a cobrança feita
     if (lerVolta() && (pre.dado || !id)) { voltar(ir); return id }
     if (projeto) { abrirCaminhoEm((id && noPlano.split('|')[0]) || SEM_OBJETIVO); return id } // já está na Central, no objetivo escolhido ou em "Sem objetivo"
-    ir(id ? '#item/' + id : '#painel')
+    ir(id ? '#item/' + id : deFora || '#painel')
     return id
   }
 

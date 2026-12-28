@@ -13,7 +13,7 @@ import { CHAVE_COBRAR, primeiroNome, useOrbita, veioCobrar, Sinal } from './fone
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, pedirIA, encerrarDiligencia, escutarDiligencia, enviarVarios, excluirItem, fecharItem, reabrirItem, rejeitarItem, validarProgresso, registrarEntrega,
 } from '../lib/dados'
-import { outrosDoItem, acimaDe, apagaProjeto, assinatura, fechaOComando, hojeOuAtrasado, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, euTopo, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
+import { outrosDoItem, pessoasDoItem, acimaDe, apagaProjeto, assinatura, fechaOComando, hojeOuAtrasado, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, euTopo, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
 import { Anexos, Avatar, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { BotaoRelatorio, relatorioAuditoria, relatorioItem } from './Relatorio'
@@ -206,7 +206,7 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
       <div className="it-a">
       {orbita && <div className="l1">{marcas}</div>}
       {orbita ? <><TopoDoItem i={i} prazo={cmd ? () => setAba('pedido') : undefined} />
-        {!painel && (cmd && !emFoco ? <><LinhaDoItem mudar={setAba} etapas={etapasNaTela} equipe={parts.length} historico={regs.length} /><AcoesEmIcones /></>
+        {!painel && (cmd && !emFoco ? <><LinhaDoItem mudar={setAba} etapas={etapasNaTela} equipe={parts.length} historico={regs.length} quem={outrosDoItem(i) ? pessoasDoItem(i, true) : undefined} /><AcoesEmIcones /></>
           : <AbasDoItem aba={aba} mudar={setAba} etapas={etapasNaTela} equipe={parts.length} historico={regs.length} />)}
         <FatosDoItem i={i} /></> : <>
         <CenaDoItem i={i} marcas={<>{marcas}<SeloCobrado i={i} /></>} botoes={!painel && <>{agora === 'prazo' && <button type="button" className="orb-bt cheio" onClick={() => descer('.mpa-card:not(.pe-card)')}>Ver o pedido de prazo</button>}{agora === 'pedido-etapas' && <button type="button" className="orb-bt cheio" onClick={() => descer('.pe-card')}>Ver o pedido de etapas</button>}{botaoDoMomento}{fechaAqui && <span className="aj-par"><button type="button" className="orb-bt cheio" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}<button type="button" className="orb-bt" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button></>} /></>}
