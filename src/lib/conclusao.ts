@@ -7,6 +7,7 @@
 import type { LeituraMeta, MetaDoPlano, Numero } from './metaCentral'
 import type { ProjetoG } from './gestao'
 import type { Plano } from './plano'
+import type { Analise } from './analiseMeta'
 
 export type Resultado = 'cumprida' | 'parte' | 'nao'
 export type Motivo = 'alcancou' | 'projetos' | 'prazo'
@@ -20,11 +21,11 @@ export type Conclusao = {
   projetos?: Record<string, { t: string; quem?: string; feito: number }>
 }
 /** Fase que passou (dono 27/12 13h18: "se o índice melhorou, as etapas e histórico vira fase 2, e ali nasce de novo"): fica em planos/{pid}/fases/{n}. */
-export type Fase = Conclusao & { n: number }
+export type Fase = Conclusao & { n: number; /** a análise do time daquela fase */ analise?: Analise; apresentacao?: Plano['apresentacao'] }
 export const fasesDe = (p: Pick<Plano, 'fases'>) => Object.values(p.fases ?? {}).filter(Boolean).sort((a, b) => a.n - b.n)
 /** O que vale na fase nova: o mesmo número, partindo de onde a outra terminou. Projeto entregue fica na história; o aberto continua. */
 export function novaFase(p: Plano, c: Conclusao, novo: { meta: number | null; prazo: number; m?: MetaDoPlano }, agora: number, fechados: string[]): Record<string, unknown> {
-  const n = fasesDe(p).length + 1, base = c.numero?.fim, m = novo.m ?? p.meta, mud: Record<string, unknown> = { [`fases/f${n}`]: { ...c, n }, prazo: novo.prazo, adiada: null, aviso_conclusao: null, em: agora }
+  const n = fasesDe(p).length + 1, base = c.numero?.fim, m = novo.m ?? p.meta, mud: Record<string, unknown> = { [`fases/f${n}`]: { ...c, n, ...(p.analise ? { analise: p.analise } : {}), ...(p.apresentacao ? { apresentacao: p.apresentacao } : {}) }, analise: null, apresentacao: null, prazo: novo.prazo, adiada: null, aviso_conclusao: null, em: agora }
   if (m && m.de !== 'obra' && base != null && novo.meta != null) mud.meta = { ...m, base, meta: novo.meta, sentido: novo.meta < base ? 'descer' : novo.meta > base ? 'subir' : m.sentido, desde: agora, atual: m.de === 'mao' ? base : undefined, leituras: undefined }
   for (const [g, pr] of Object.entries(p.programas ?? {})) for (const id of Object.keys(pr.itens ?? {})) if (fechados.includes(id)) mud[`programas/${g}/itens/${id}`] = null
   return mud
@@ -171,7 +172,7 @@ export function tracado(c: Pick<Conclusao, 'desde' | 'quando' | 'numero' | 'pont
 export function anexosDaMeta(ps: ProjetoG[]): { fotos: FotoMeta[]; docs: number } {
   const l = ps.flatMap((x) => {
     const r = [...Object.values(x.i.registros ?? {}).map((g) => ({ em: g.em, a: g.anexos })), ...(x.i.fechamento ? [{ em: x.i.fechamento.em, a: x.i.fechamento.anexos }] : []),
-      ...Object.values(x.i.etapas?.cartoes ?? {}).flatMap((c) => Object.values(c.etapas ?? {}).map((e) => ({ em: e.feito?.em ?? 0, a: e.feito?.prova?.anexos })))]
+      ...Object.values(x.i.etapas?.cartoes ?? {}).flatMap((c) => Object.values(c.etapas ?? {}).flatMap((e) => [{ em: e.feito?.em ?? 0, a: e.feito?.prova?.anexos }, ...Object.values(e.notas ?? {}).map((n) => ({ em: n.em, a: n.anexos }))]))]
     return r.flatMap(({ em, a }) => Object.values(a ?? {}).filter((y) => y?.url).map((y) => ({ ...y, em, de: x.i.titulo })))
   })
   const un = [...new Map(l.map((a) => [a.url, a])).values()], fotos = un.filter((a) => !nomeDeDocumento(a))

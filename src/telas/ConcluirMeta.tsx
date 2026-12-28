@@ -15,8 +15,11 @@ import {
   anexosDaMeta, escolherFotos, fasesDe, metaSugerida, motivoDeConcluir, NOME_RES, novaFase, numeroDaMeta, pareceDocumento, quandoTerminou, resultadoSugerido, textoSugerido, tracado,
   type Conclusao, type FotoMeta, type Resultado,
 } from '../lib/conclusao'
+import { lerAnalise, porLinha, VAZIA } from '../lib/analiseMeta'
+import { previsaoDaConclusao } from '../lib/slidesDaMeta'
 import { relerHistorico } from '../lib/historico'
 import { pedirGuardado } from '../lib/usarArquivo'
+import { ApresMeta } from './ApresMeta'
 import { JanelaCentral } from './CentralCaminho'
 import type { MetaNaTela } from './CentralMetas'
 import type { ExtrasPlano } from './Gestao'
@@ -176,7 +179,7 @@ const porChave = (l: FotoMeta[]) => Object.fromEntries(l.map((f, k) => [`f${Stri
 
 /* ------------------------------------------------------------------ concluir */
 const tituloDe = (m: LeituraMeta, n: Conclusao['numero']) => (n ? `${curto(m.curto)}: de ${mostrar(n, n.base)} para ${mostrar(n, n.fim)}.` : `${curto(m.titulo)}.`)
-export function ConcluirMeta({ x, eu, membros, extras, numeros, porMetaPublica, sair, pronto, continuou }: { x: MetaNaTela; eu: Membro; membros: Membro[]; /** a meta nova aparece também nas Metas dos Dados públicos */ porMetaPublica: (k: string, m: { objetivo: string; prazo: number; meta: MetaDoPlano }) => Promise<void>; continuou: (pid: string) => void; extras: ExtrasPlano; numeros: Parameters<typeof numeroDaMeta>[1]; sair: () => void; /** concluída: abre o histórico nela */ pronto: (pid: string) => void }) {
+export function ConcluirMeta({ x, eu, membros, extras, numeros, porMetaPublica, sair, pronto, continuou, analisar }: { x: MetaNaTela; /** a análise do time: por que chegou ou não */ analisar: () => void; eu: Membro; membros: Membro[]; /** a meta nova aparece também nas Metas dos Dados públicos */ porMetaPublica: (k: string, m: { objetivo: string; prazo: number; meta: MetaDoPlano }) => Promise<void>; continuou: (pid: string) => void; extras: ExtrasPlano; numeros: Parameters<typeof numeroDaMeta>[1]; sair: () => void; /** concluída: abre o histórico nela */ pronto: (pid: string) => void }) {
   const { o, m } = x, [agora] = useState(Date.now), fotos = useFotosDaMeta(x)
   const motivo = motivoDeConcluir(m, o.ps.map((p) => p.i.status), agora), numero = numeroDaMeta(o.p, numeros, extras.metas), sugere = resultadoSugerido(m)
   const [minhas, setMinhas] = useState<Escolha | null>(null), [mud, setMud] = useState<Partial<Conclusao>>({}), [janela, setJanela] = useState<'texto' | 'fotos' | 'fase' | null>(null), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState('')
@@ -216,7 +219,7 @@ export function ConcluirMeta({ x, eu, membros, extras, numeros, porMetaPublica, 
   const porque = motivo === 'alcancou' ? (numero ? `A meta era ${mostrar(numero, numero.meta)}.` : 'Tudo foi entregue.') : motivo === 'projetos' ? 'Os projetos terminaram.' : motivo === 'prazo' ? `O prazo era ${dia(o.p.prazo)}.` : `O prazo é ${dia(o.p.prazo)}.`
   return <>
     <Cena titulo={tituloDe(m, numero)} apoio={`${porque} Confira e conclua.${abertos ? ` ${plural(abertos, 'projeto ainda aberto continua', 'projetos ainda abertos continuam')} na Central, sem meta.` : ''}`} c={c} voltar="Voltar à meta" sair={sair}
-      extra={<p className="cq-links"><button type="button" className="gs-link" onClick={() => setJanela('texto')}>Mudar o texto</button><button type="button" className="gs-link" disabled={!fotos.pronto} onClick={() => setJanela('fotos')}>{!fotos.pronto ? 'Separando as fotos…' : esc.fotos.length ? 'Trocar fotos' : 'Pôr fotos'}</button></p>}>
+      extra={<p className="cq-links"><button type="button" className="gs-link" onClick={() => setJanela('texto')}>Mudar o texto</button><button type="button" className="gs-link" disabled={!fotos.pronto} onClick={() => setJanela('fotos')}>{!fotos.pronto ? 'Separando as fotos…' : esc.fotos.length ? 'Trocar fotos' : 'Pôr fotos'}</button><button type="button" className="gs-link" onClick={analisar}>{sugere === 'cumprida' ? 'Ver o esforço da equipe' : 'Ver por que não chegou'}<Ajuda chave="g8-analise-abrir" /></button></p>}>
       {erro && <p className="erro" role="alert">{erro}</p>}
       {melhorContinuar && <button type="button" className="gs-prim" disabled={ocupado || !fotos.pronto} onClick={() => setJanela('fase')}><Icone n="seta" t={18} />Avaliar e continuar na fase {nFase + 1}<Ajuda chave="g8-continuar-fase" /></button>}
       {RES.map((r) => <button key={r} type="button" className={r === sugere && !melhorContinuar ? 'gs-prim' : 'gs-sec'} disabled={ocupado || !fotos.pronto} onClick={() => void concluir(r)}>{r === sugere && !melhorContinuar && <Icone n="cadeado" t={18} />}{rotulo(r)}</button>)}
@@ -234,9 +237,12 @@ export function MetaConcluida({ p, org, fase, chefe, sair, voltou }: { p: Plano;
   const c = (fase ? p.fases?.[fase] : p.conclusao)!, [janela, setJanela] = useState<'texto' | 'fotos' | null>(null), [erro, setErro] = useState('')
   const gravar = async (motivo: string, f: () => Promise<unknown>, depois?: () => void) => { if (!(await pedirSenha(motivo))) return; setErro(''); try { await f(); relerHistorico(); depois?.() } catch { setErro('Não deu para guardar agora. Tente de novo.') } }
   const mudar = (v: Partial<Conclusao>) => void gravar(`Mudar como a meta “${curto(p.objetivo)}” terminou`, () => mudarConclusao(p.id, { ...c, ...v }, org, fase))
+  const [apresenta, setApresenta] = useState(false), an = lerAnalise(fase ? p.fases?.[fase]?.analise : p.analise)
+  if (apresenta) return <ApresMeta pid={p.id} org={org} fase={fase} muda={chefe} voltar={() => setApresenta(false)} rotuloVoltar="Voltar à meta" d={{ titulo: curto(p.objetivo), curto: p.meta?.nome ?? curto(p.objetivo), v: previsaoDaConclusao(c), texto: an ?? { ...VAZIA, deu: porLinha(c.texto.replace(/\. /g, '.\n')) }, quem: Object.values(c.projetos ?? {}).map((x) => (x.quem ? `${x.t}: ${x.quem}` : x.t)), antes: c.antes, depois: c.depois, fotos: Object.values(c.fotos ?? {}), concluida: true, mudou: fase ? p.fases?.[fase]?.apresentacao : p.apresentacao }} />
   return <>
     <Cena titulo={`${fase ? `Fase ${p.fases![fase].n}: ` : ''}${curto(p.objetivo)}.`} apoio={`${NOME_RES[c.res]} em ${dia(c.quando)}. Quem concluiu: ${c.quem}.`} c={c} voltar="Voltar ao histórico" sair={sair}>
       {erro && <p className="erro" role="alert">{erro}</p>}
+      <button type="button" className="gs-prim" onClick={() => setApresenta(true)}><Icone n="tv" t={17} />Apresentar<Ajuda chave="g8-analise-apresentar" /></button>
       {chefe && <><button type="button" className="gs-sec" onClick={() => setJanela('texto')}><Icone n="lapis" t={16} />Mudar o texto</button><button type="button" className="gs-sec" onClick={() => setJanela('fotos')}><Icone n="camera" t={16} />Trocar fotos</button>
         {!fase && <button type="button" className="gs-link cq-depois" onClick={() => void gravar(`Reabrir a meta “${curto(p.objetivo)}”`, () => reabrirMeta(p.id, org), () => (org === ORG ? voltou(p.id) : sair()))}>Reabrir a meta<Ajuda chave="g8-reabrir-meta" /></button>}</>}
     </Cena>

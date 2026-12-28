@@ -10,11 +10,16 @@ import type { Anexo } from './modelo'
 
 export type Prova = { texto?: string; anexos?: Anexo[] }
 export type Feito = { uid: string; nome: string; em: number; prova: Prova }
-export type Etapa = { texto: string; ordem: number; feito?: Feito; criado_por?: string; /** comando em etapas (dono 27/12): dia combinado, opcional */ prazo?: number }
-export type CartaoEtapas = { titulo: string; ordem: number; etapas?: Record<string, Etapa> }
+/** O que a pessoa escreve e anexa na tarefa antes de concluir (dono 27/12: "pode alimentar quantas vezes quiser"). */
+export type Nota = { uid: string; nome: string; em: number; texto?: string; anexos?: Anexo[] }
+/** `de` = de quem é a tarefa, nos projetos da Central (src/lib/etapaTime.ts). */
+export type Etapa = { texto: string; ordem: number; feito?: Feito; criado_por?: string; /** comando em etapas (dono 27/12): dia combinado, opcional */ prazo?: number; de?: string; notas?: Record<string, Nota> }
+export type CartaoEtapas = { titulo: string; ordem: number; etapas?: Record<string, Etapa>; /** todos concluíram as suas tarefas */ fechada?: { em: number; uid: string }; origem?: { jeito: 'sugestao' | 'reuniao'; em: number; reuniao?: string } }
 /** pedida = o app pediu ao criar; gerando = o servidor está com a IA; pronto; erro. */
 export type EstadoIA = { estado: 'pedida' | 'gerando' | 'pronto' | 'erro'; em: number; modelo?: string; erro?: string; por?: string }
-export type Etapas = { cartoes?: Record<string, CartaoEtapas>; ia?: EstadoIA }
+export type Etapas = { cartoes?: Record<string, CartaoEtapas>; ia?: EstadoIA; /** projeto da Central: a equipe disse que não há mais etapas */ fim?: { em: number; uid: string; nome: string } }
+/** Projeto que ainda terá outras etapas não chega a 100% só porque a de agora terminou. */
+export const TETO_ABERTO = 95
 
 export type EtapaV = Etapa & { id: string; cartao: string; n: number }
 export type CartaoV = { id: string; titulo: string; ordem: number; etapas: EtapaV[]; feitas: number }
@@ -48,7 +53,8 @@ export function listaCartoes(e?: Etapas | null): CartaoV[] {
 export function contaEtapas(e?: Etapas | null) {
   const todas = listaCartoes(e).flatMap((c) => c.etapas)
   const feitas = todas.filter((x) => x.feito).length, total = todas.length
-  const pct = total ? (feitas === total ? 100 : Math.min(99, Math.round((feitas / total) * 100))) : 0
+  const teto = !e?.fim && todas.some((x) => x.de) ? TETO_ABERTO : 100
+  const pct = total ? (feitas === total ? teto : Math.min(teto === 100 ? 99 : teto, Math.round((feitas / total) * 100))) : 0
   return { feitas, total, pct, proxima: todas.find((x) => !x.feito) }
 }
 

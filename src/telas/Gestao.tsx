@@ -42,6 +42,7 @@ import { BotaoLayoutCentral, CenaMetas, useVistaCentral } from './inicio/CenaMet
 import { CentralMetas, MudarMeta, type MetaNaTela } from './CentralMetas'
 import { CentralCaminho, JanelaCentral } from './CentralCaminho'
 import { CentralHistorico } from './CentralHistorico'
+import { AnaliseMeta } from './AnaliseMeta'
 import { ConcluirMeta } from './ConcluirMeta'
 import { CentralProjeto } from './CentralProjeto'
 import { CentralRelatorios } from './CentralRelatorios'
@@ -73,13 +74,14 @@ const base = (org = ORG) => `instituicoes/${INST}/orgaos/${org}`
 const quem = (eu: Membro) => (eu.nome || '').trim().split(/\s+/)[0] || 'Você'
 
 /* ------------------------------------------------------------------ endereço: #painel/central/{aba}/{vista ou cartão} */
-type Endereco = { aba: AbaGestao; vista: Vista; cartao?: string; /** meta aberta (caminho) */ meta?: string; /** projeto aberto */ projeto?: string; /** a tela de concluir a meta */ concluir?: boolean }
+type Endereco = { aba: AbaGestao; vista: Vista; cartao?: string; /** meta aberta (caminho) */ meta?: string; /** projeto aberto */ projeto?: string; /** a tela de concluir a meta */ concluir?: boolean; /** a análise do time sobre a meta */ analise?: boolean }
 export function lerEndereco(hash = location.hash): Endereco {
   const p = hash.slice(1).split('/').map((x) => { try { return decodeURIComponent(x) } catch { return x } })
   const metas: Endereco = { aba: 'metas', vista: 'lista' }
   if (p[0] !== 'painel' || p[1] !== 'central') return metas
   if (p[2] === 'meta' && p[3]) return { ...metas, meta: p[3] }
   if (p[2] === 'concluir' && p[3]) return { ...metas, meta: p[3], concluir: true }
+  if (p[2] === 'analise' && p[3]) return { ...metas, meta: p[3], analise: true }
   if (p[2] === 'historico') return { ...metas, aba: 'historico', meta: p[3] || undefined }
   if (p[2] === 'projeto' && p[3]) return { ...metas, projeto: p[3] }
   if (p[2] === 'nova' || p[2] === 'plano') return { ...metas, aba: 'nova', meta: p[3] || undefined }
@@ -91,13 +93,14 @@ export function lerEndereco(hash = location.hash): Endereco {
 const irAba = (a: AbaGestao) => { location.hash = '#painel/central' + (a === 'metas' ? '' : '/' + a) }
 const irMeta = (id: string) => { location.hash = `#painel/central/meta/${encodeURIComponent(id)}` }
 const irConcluir = (id: string) => { location.hash = `#painel/central/concluir/${encodeURIComponent(id)}` }
+const irAnalise = (id: string) => { location.hash = `#painel/central/analise/${encodeURIComponent(id)}` }
 const irProjeto = (id: string) => { location.hash = `#painel/central/projeto/${encodeURIComponent(id)}` }
 const irNova = (pid?: string) => { location.hash = '#painel/central/nova' + (pid ? '/' + encodeURIComponent(pid) : '') }
 
 /* ------------------------------------------------------------------ Voltar um passo e o zoom de uma tela para outra */
 /** Por onde a pessoa passou dentro da Central: Voltar sai sempre para o ponto de onde ela veio. */
 let trilha: string[] = [], empurrou = false
-const fundo = (e: Endereco) => (e.projeto || e.concluir ? 2 : e.meta || e.aba === 'nova' || e.cartao ? 1 : 0)
+const fundo = (e: Endereco) => (e.projeto || e.concluir || e.analise ? 2 : e.meta || e.aba === 'nova' || e.cartao ? 1 : 0)
 const naCentral = () => location.hash.startsWith('#painel/central')
 function anotarPasso() {
   const h = location.hash, k = trilha.lastIndexOf(h)
@@ -294,14 +297,15 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
         : sumiu ? <div className="gs-vazio-c"><Icone n="alvo" t={30} /><b>{end.projeto ? 'Este projeto não está mais aqui.' : 'Esta meta não está mais aqui.'}</b><button type="button" className="gs-sec" onClick={() => irAba('metas')}>Ver todas as metas</button></div>
         : projeto ? <CentralProjeto key={projeto.i.id} x={projeto} eu={eu} reunioes={reunioes} ir={ir} maisPesa={fora === projeto && diasSemNovidade(projeto) >= 0 && projeto.plano.id !== SEM_OBJETIVO}
             painel={<PainelDoProjeto x={projeto} planos={planosVivosCom} irmaos={projs.filter((z) => z.plano.id === projeto.plano.id)} eu={eu} membros={membros ?? []} extras={extras} resposta={respostas[projeto.i.id]} ir={ir} />} />
-        : aberta ? <CentralCaminho key={aberta.o.p.id} eu={eu} o={aberta.o} m={aberta.m} projs={projs} rs={rs} extras={extras} area={area} membros={membros ?? []} ir={ir} abrirProjeto={irProjeto} abrirObjetivo={() => setVendo(true)} irLista={() => irAba('gestao')} montar={() => void montar(aberta)} mudar={() => setMudando(true)} aoSimular={aoSimular} fases={Object.keys(aberta.o.p.fases ?? {}).length} verFases={() => { location.hash = `#painel/central/historico/${encodeURIComponent(aberta.o.p.id + '~f' + Object.keys(aberta.o.p.fases ?? {}).length)}` }} concluir={chefe && prontas.some((x) => x.id === aberta.o.p.id) ? () => irConcluir(aberta.o.p.id) : undefined} />
+        : aberta && end.analise && aberta.o.p.id !== SEM_OBJETIVO ? <AnaliseMeta key={'a' + aberta.o.p.id} x={aberta} eu={eu} extras={extras} numeros={numeros} chefe={chefe} sair={() => voltarUm(`#painel/central/meta/${encodeURIComponent(aberta.o.p.id)}`)} />
+        : aberta ? <CentralCaminho key={aberta.o.p.id} eu={eu} o={aberta.o} m={aberta.m} projs={projs} rs={rs} extras={extras} area={area} membros={membros ?? []} ir={ir} abrirProjeto={irProjeto} abrirObjetivo={() => setVendo(true)} irLista={() => irAba('gestao')} montar={() => void montar(aberta)} mudar={() => setMudando(true)} aoSimular={aoSimular} fases={Object.keys(aberta.o.p.fases ?? {}).length} verFases={() => { location.hash = `#painel/central/historico/${encodeURIComponent(aberta.o.p.id + '~f' + Object.keys(aberta.o.p.fases ?? {}).length)}` }} analisar={aberta.o.p.id !== SEM_OBJETIVO ? () => irAnalise(aberta.o.p.id) : undefined} concluir={chefe && prontas.some((x) => x.id === aberta.o.p.id) ? () => irConcluir(aberta.o.p.id) : undefined} />
         : vistaMetas && lista.length ? <CenaMetas vista={vistaMetas} metas={lista} soltos={solta?.ps.length ?? 0} abrir={entrar} irSoltos={() => irMeta(SEM_OBJETIVO)} />
         : <CentralMetas metas={lista} soltos={solta?.ps.length ?? 0} abrir={entrar} nova={criaMeta ? () => irNova() : undefined} irSoltos={() => irMeta(SEM_OBJETIVO)} />}
       </div>
       {mudando && aberta && <MudarMeta p={aberta.o.p} m={aberta.m} extras={extras} pode={podeMeta} ir={ir} fechar={() => setMudando(false)} />}
       {vendo && aberta && (aberta.o.p.id.startsWith('_ind_') ? <MudarMeta p={aberta.o.p} m={aberta.m} extras={extras} pode={podeMeta} ir={ir} fechar={() => setVendo(false)} />
         : <JanelaCentral larga titulo={aberta.o.p.objetivo} fechar={() => setVendo(false)}><PainelObjetivo o={aberta.o} eu={eu} extras={extras} ir={ir} escolher={irProjeto} concluir={chefe ? () => irConcluir(aberta.o.p.id) : undefined} /></JanelaCentral>)}
-      {end.concluir && aberta && chefe && aberta.o.p.id !== SEM_OBJETIVO && <ConcluirMeta key={'c' + aberta.o.p.id} x={aberta} eu={eu} membros={membros ?? []} porMetaPublica={porMetaPublica} continuou={(pid) => location.replace(`#painel/central/meta/${encodeURIComponent(pid)}`)} extras={extras} numeros={numeros} sair={() => voltarUm(`#painel/central/meta/${encodeURIComponent(aberta.o.p.id)}`)} pronto={(pid) => location.replace(`#painel/central/historico/${encodeURIComponent(pid)}`)} />}
+      {end.concluir && aberta && chefe && aberta.o.p.id !== SEM_OBJETIVO && <ConcluirMeta analisar={() => irAnalise(aberta.o.p.id)} key={'c' + aberta.o.p.id} x={aberta} eu={eu} membros={membros ?? []} porMetaPublica={porMetaPublica} continuou={(pid) => location.replace(`#painel/central/meta/${encodeURIComponent(pid)}`)} extras={extras} numeros={numeros} sair={() => voltarUm(`#painel/central/meta/${encodeURIComponent(aberta.o.p.id)}`)} pronto={(pid) => location.replace(`#painel/central/historico/${encodeURIComponent(pid)}`)} />}
     </TelaFixa>
   )
 }

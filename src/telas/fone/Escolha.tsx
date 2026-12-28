@@ -96,12 +96,18 @@ const ICONES: [RegExp, string][] = [[/^Datas/, 'reunioes'], [/^Etapas/, 'ok'], [
 const BOTOES = '.it-abas > button, .it-lista > button, .rodape > button, .rodape > .aj-par > button, .acoes-item[data-depois] > .aj-par > button, .acoes-item[data-depois] > .acao-unica button'
 const FICA = 'fica' // data-fica: o toque muda o próprio botão, e a tela continua aberta para a pessoa ver
 
+/** O nome que o botão mostra, sem o "?" de ajuda que mora dentro dele (dono 27/12: "Gerar relatório?" aparecia com o "?" no nome). */
+export function nomeDoBotao(b: HTMLElement): string {
+  const c = b.cloneNode(true) as HTMLElement
+  c.querySelectorAll('.aj-b, .aj-balao').forEach((x) => { x.textContent = '' }) // só na cópia: o botão de verdade fica como está
+  return (c.textContent ?? '').replace(/\s+/g, ' ').trim()
+}
 /** "Mais opções" do comando aberto (dono 27/12 1h54: "Cinematográfica aqui"): lê os botões que o comando tem e mostra todos na lista. Tocar aqui é tocar neles. */
 export function OpcoesDoItem({ fechar }: { fechar: () => void }) {
   const ler = useCallback(() => {
     const alvos = [...document.querySelectorAll<HTMLButtonElement>('.detalhe ' + BOTOES.split(', ').join(', .detalhe '))]
     return { alvos, notas: [...document.querySelectorAll('.detalhe .acoes-item[data-depois] small')].map((x) => x.textContent ?? '').filter(Boolean), opcoes: alvos.map((b, k): OpcaoDaEscolha => {
-      const nome = b.dataset.nome ?? (b.textContent ?? '').trim()
+      const nome = b.dataset.nome ?? nomeDoBotao(b)
       return { id: String(k), nome, n: Number(b.dataset.n) || undefined, icone: ICONES.find(([re]) => re.test(nome))?.[1] ?? 'seta', cor: b.classList.contains('perigo') ? 'ruim' : b.dataset.parte || b.closest('.rodape') ? 'azul' : 'atencao',
         ajuda: b.closest('.aj-par')?.querySelector<HTMLElement>('.aj-b')?.dataset.texto, parada: b.disabled, valendo: b.getAttribute('aria-pressed') === 'true' }
     }) }
@@ -118,4 +124,37 @@ export function OpcoesDoItem({ fechar }: { fechar: () => void }) {
     if (b?.dataset[FICA] === undefined) fechar()
     b?.click()
   }} />, document.body)
+}
+
+/*
+ * Comando aberto no celular, proposta A (dono 27/12 22h06, "Número em destaque", aprovada sem o olho do Vigiar):
+ * sem "Mais opções". As ações do comando ficam à vista numa fileira de ícones, sem texto; o "?" diz o que é cada um.
+ * Lê os mesmos botões do comando (a mesma regra e a mesma ação de sempre) e tocar no ícone é tocar neles.
+ * Datas, Equipe, Histórico e Etapas não entram aqui: ficam no prazo e na linha pequena. O Vigiar não entra (dono: "Tire isso").
+ */
+const ACOES = '.it-lista > button, .rodape > button, .rodape > .aj-par > button, .acoes-item[data-depois] > .aj-par:not(.it-fechar) > button, .acoes-item[data-depois] > .acao-unica button'
+export const FICA_FORA = /^Vigi/
+export function AcoesEmIcones() {
+  const ler = useCallback(() => {
+    const alvos = [...document.querySelectorAll<HTMLButtonElement>('.detalhe ' + ACOES.split(', ').join(', .detalhe '))].filter((b) => !FICA_FORA.test(nomeDoBotao(b)))
+    return { alvos, chave: alvos.map((b) => `${nomeDoBotao(b)}|${b.disabled}|${b.getAttribute('aria-pressed')}|${b.classList.contains('perigo')}`).join('·') }
+  }, [])
+  const [agora, setAgora] = useState<{ alvos: HTMLButtonElement[]; chave: string }>({ alvos: [], chave: '' })
+  useEffect(() => {
+    const cartao = document.querySelector('.detalhe'); if (!cartao) return
+    const ver = () => { const n = ler(); setAgora((a) => (a.chave === n.chave ? a : n)) }
+    ver()
+    const olha = new MutationObserver(ver)
+    olha.observe(cartao, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'aria-pressed', 'class'] })
+    return () => olha.disconnect()
+  }, [ler])
+  if (!agora.alvos.length) return null
+  const nomes = agora.alvos.map(nomeDoBotao)
+  return (
+    <div className="it-icones" role="group" aria-label="Ações do comando">
+      {agora.alvos.map((b, k) => <button key={nomes[k] + k} type="button" className={b.classList.contains('perigo') ? 'perigo' : undefined} aria-label={nomes[k]} title={nomes[k]} disabled={b.disabled}
+        aria-pressed={b.getAttribute('aria-pressed') === 'true' ? true : undefined} onClick={() => b.click()}><Icone n={ICONES.find(([re]) => re.test(nomes[k]))?.[1] ?? 'seta'} t={21} /></button>)}
+      <Ajuda texto={`Os ícones, da esquerda para a direita: ${nomes.join(', ')}.`} />
+    </div>
+  )
 }

@@ -98,4 +98,4 @@ async function gerarEtapas({ u, inst, org, item, comLimite, lerJson }) {
   }
 }
 
-module.exports = { gerarEtapas, limparEtapas, montarPrompt, temProva }
+module.exports = { gerarEtapas, podeGerar, limparEtapas, montarPrompt, temProva }
