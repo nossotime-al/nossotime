@@ -332,6 +332,21 @@ export function fechaOComando(i: Item, uid: string): boolean {
 /** Cobrar: quando venceu ou vence hoje (dono 27/12: no dia do prazo, quem mandou vê Cobrar ou Comentar). */
 export const hojeOuAtrasado = (i: Pick<Item, 'prazo'>, agora = Date.now()) => i.prazo < agora || dia(i.prazo) === dia(agora)
 export const nomesResponsaveis = (i: Item) => Object.values(responsaveisDe(i)).filter(Boolean).join(', ')
+/** Dono 28/12: "quando você marca duas pessoas num comando, tem que aparecer que o comando está com duas pessoas, sendo que uma é responsável".
+ *  Quem mais trabalha no item além do responsável (quem só acompanha fica de fora): "Rita Lima", "Rita Lima e Caio Reis", "Rita Lima, Caio Reis e mais 2". */
+export function outrosDoItem(i: Pick<Item, 'participantes' | 'responsavel' | 'responsavel_nome' | 'responsaveis'>, curto = false): string {
+  const r = responsaveisDe(i), nome = (n: string) => (curto ? n.trim().split(/\s+/)[0] : n.trim())
+  if (!Object.keys(r).length) return ''
+  const l = quemFaz(i).filter(([id]) => !r[id]).map(([, p]) => nome(p.nome ?? '')).filter(Boolean)
+  const v = l.length > 3 ? [...l.slice(0, 2), `mais ${l.length - 2}`] : l
+  return v.length < 2 ? v[0] ?? '' : `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}`
+}
+/** Todos do item, com o responsável marcado: "Ana Souza (responsável) e Rita Lima". Só o responsável, quando não há outros. */
+export function pessoasDoItem(i: Pick<Item, 'participantes' | 'responsavel' | 'responsavel_nome' | 'responsaveis'>, curto = false): string {
+  const r = Object.values(responsaveisDe(i)).filter(Boolean).map((n) => (curto ? n.trim().split(/\s+/)[0] : n)), o = outrosDoItem(i, curto)
+  if (!r.length) return ''
+  return o ? `${r.join(', ')} (${r.length > 1 ? 'responsáveis' : 'responsável'}) e ${o}` : r.join(', ')
+}
 /** Monitoramento/Obra sem porcentagem: andamento por entregas. */
 export const semPct = (i: Pick<Item, 'formato' | 'medida'>) => i.formato !== 'simples' && i.medida === 'entrega'
 // sugestão 10: cartão guardado conta as entregas que o robô anotou ao guardar o histórico

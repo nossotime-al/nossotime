@@ -6,7 +6,7 @@ import { EquipeOnline } from './EquipeOnline'
 import { useEffect, useRef, useState } from 'react'
 import { onValue, push, remove, set, update } from 'firebase/database'
 import { no } from '../lib/firebase'
-import { andamento, mostraAndamento, atrasado, cargoChefe, cargoDaPessoa, ehChefe, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { pessoasDoItem, andamento, mostraAndamento, atrasado, cargoChefe, cargoDaPessoa, ehChefe, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { guardarDestaque } from '../lib/visual'
 import { abrirFolha, linhaDoItem, tocavel, type Folha } from './Folha'
 import { iniciais, useAcao } from '../ui'
@@ -72,7 +72,7 @@ function Faixa({ vals }: { vals: number[] }) {
 
 function Prioridade({ i, n, agora }: { i: Item; n?: number; ir?: (h: string) => void; agora: number }) {
   const atr = atrasado(i, agora)
-  const quem = i.responsavel_nome || Object.values(i.participantes ?? {}).map((p) => primeiroNome(p.nome)).join(', ')
+  const quem = pessoasDoItem(i, true) || i.responsavel_nome || Object.values(i.participantes ?? {}).map((p) => primeiroNome(p.nome)).join(', ')
   return (
     <button className={'pe-pri ' + (atr ? 'atr' : 'urg')} onClick={() => abrirFolha({ tipo: 'item', item: i })}>
       {n != null && <span className="pe-num">{n}</span>}

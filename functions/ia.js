@@ -1004,6 +1004,11 @@ functions.http('ia', async (req, res) => {
       const { analisarMeta } = require('./analise-meta')
       return res.json(await analisarMeta({ u, inst, org, corpo: req.body, comLimite, lerJson }))
     }
+    if (tipo === 'livro_gestao' && idOk(inst)) {
+      // dono 27/12: o rascunho da palavra de abertura do livro da gestão, a partir das metas concluídas
+      const { palavraDoLivro } = require('./livro-gestao')
+      return res.json(await palavraDoLivro({ u, inst, org, corpo: req.body, comLimite, lerJson }))
+    }
     if (tipo === 'vistoria' && idOk(org) && idOk(id)) {
       const { notasVistoria } = require('./iaVistoria')
       return res.json(await notasVistoria({ u, org, id, midias, comLimite }))

@@ -20,7 +20,7 @@ import { casaDoProjeto } from './responsaveis'
 import { casas } from './casas'
 import { etapaCompleta, genteDo, mudancasDaTroca } from './etapaTime'
 import { camposDaMudanca, dataPorExtenso, emOutroDia, mudouData, quemAvisar } from './reuniaoData'
-import { assinatura, fechado, chefeDoRadar, JANELA_RESPOSTAS, RESPOSTAS_AO_CHEFE, respondeComCredito, textoRespostasAcabaram, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
+import { pessoasDoItem, assinatura, fechado, chefeDoRadar, JANELA_RESPOSTAS, RESPOSTAS_AO_CHEFE, respondeComCredito, textoRespostasAcabaram, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
 import { daCentral, quemFazAtaJaEsta } from './ata'
 
 /* ---------------------------------------------------------------- escutas */
@@ -158,7 +158,9 @@ export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[],
       await update(ref(db), av)
     } catch { /* o aviso não chega, mas o item já foi criado */ }
   }
-  for (const m of destinos) void avisar(m.id, dados.nivel === 'urgente' ? `URGENTE: ${dados.titulo}` : `${dados.tipo === 'comando' ? 'Novo Comando' : 'Nova Tarefa'}: ${dados.titulo}`, eu.nome, id, dados.nivel === 'urgente', undefined, deOutra(m) ?? org)
+  // dono 28/12: com mais de uma pessoa, o aviso diz com quem está e quem é o responsável
+  const comQuem = destinos.length > 1 ? pessoasDoItem(item) : ''
+  for (const m of destinos) void avisar(m.id, dados.nivel === 'urgente' ? `URGENTE: ${dados.titulo}` : `${dados.tipo === 'comando' ? 'Novo Comando' : 'Nova Tarefa'}: ${dados.titulo}`, comQuem ? `${eu.nome} · ${comQuem}` : eu.nome, id, dados.nivel === 'urgente', undefined, deOutra(m) ?? org)
   return id
 }
 
@@ -1077,6 +1079,8 @@ export const escreverProxima = (item: string, org?: string) => chamarIA<{ titulo
 /** A análise do time sobre a meta, ou a resposta a uma pergunta do chefe (functions/analise-meta.js). Não grava: quem grava é src/lib/analiseDados.ts. */
 export const escreverAnalise = (pid: string, contas: object | null) => chamarIA<TextoAnalise>({ tipo: 'analise_meta', id: pid, contas })
 export const perguntarDaMeta = (pid: string, contas: object | null, pergunta: string) => chamarIA<{ resposta: string }>({ tipo: 'analise_meta', id: pid, contas, pergunta })
+/** O rascunho da palavra de abertura do livro da gestão (functions/livro-gestao.js). Não grava: o chefe lê, muda e guarda. */
+export const escreverPalavra = (periodo: string, metas: { org: string; id: string; fase?: string }[]) => chamarIA<{ palavra: string }>({ tipo: 'livro_gestao', periodo, metas })
 async function chamarIA<T>(corpo: Record<string, unknown>): Promise<T> {
   const token = await auth.currentUser?.getIdToken()
   if (!token) throw new Error('Entre de novo no app.')

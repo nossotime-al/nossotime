@@ -1,0 +1,10 @@
+/* Texto do livro da gestão, sem rede:  node functions/testar-livro-gestao.js */
+const assert = require('node:assert'), { contarMeta, montarPrompt, limparPalavra, palavraDoLivro } = require('./livro-gestao')
+const c = { res: 'parte', hoje: '88%', alvo: 'meta 95%', quando: Date.UTC(2026, 8, 28), texto: 'Faltou vacina\nem agosto.' }, t = contarMeta('Vacinação em 95%', c)
+assert(t.includes('Vacinação em 95%: cumprida em parte, terminou com 88% (meta 95%), em setembro de 2026') && t.includes('Faltou vacina em agosto.'))
+const m = montarPrompt('2025 a 2028', [t])
+assert(m.includes('Não invente') && m.includes('Não peça voto') && m.includes('Período: 2025 a 2028') && m.includes(t))
+const l = limparPalavra({ paragrafos: ['Nestes anos a cidade mudou.', 'x', 'A IA ajudou e ele ia cedo.', 4] })
+assert.equal(l, 'Nestes anos a cidade mudou.\nA análise do time ajudou e ele ia cedo.'); assert.equal(limparPalavra(null), ''); assert(limparPalavra({ paragrafos: Array(9).fill('a'.repeat(2000)) }).length <= 2400)
+const nega = (corpo, codigo) => assert.rejects(palavraDoLivro({ u: { uid: 'u' }, inst: 'al', org: 'gab', corpo, comLimite: () => assert.fail('não pode pedir'), lerJson: JSON.parse }), (e) => e.codigo === codigo)
+Promise.all([nega({}, 400), nega({ metas: [{ org: '../x', id: 'a' }] }, 400), nega(null, 400)]).then(() => console.log('livro da gestão: tudo certo'))

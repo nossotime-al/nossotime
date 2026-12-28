@@ -3,10 +3,11 @@
  * As contas ficam em src/lib/conclusao.ts. Só leitura: quem grava o período é o Time ADM.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { get, onValue, ref } from 'firebase/database'
-import { db, INST, ORG } from './firebase'
+import { get, onValue, ref, set } from 'firebase/database'
+import { db, INST, limpo, ORG } from './firebase'
 import { escutarSecretarias } from './dados'
 import { faixaDaMeta, type Ciclo, type Conclusao, type MetaNoMapa } from './conclusao'
+import type { LivroGuardado } from './livroDaGestao'
 import type { Plano } from './plano'
 
 export type MetaGuardada = { org: string; p: Plano }
@@ -41,4 +42,11 @@ export function useMetasDaGestao(planos: Plano[], topo: boolean, nomeOrg: string
     return { metas, mapa, lendo: topo && !fora }
   }, [planos, fora, secs, topo, nomeOrg])
 }
+/** O que o chefe guardou do livro deste período. undefined = ainda lendo. */
+export function useLivro(k: string): LivroGuardado | null | undefined {
+  const [l, setL] = useState<{ k: string; v: LivroGuardado | null }>()
+  useEffect(() => onValue(ref(db, `instituicoes/${INST}/orgaos/${ORG}/livros/${k}`), (s) => setL({ k, v: s.val() }), () => setL({ k, v: null })), [k])
+  return l?.k === k ? l.v : undefined
+}
+export const guardarLivro = (k: string, l: LivroGuardado, uid: string) => set(ref(db, `instituicoes/${INST}/orgaos/${ORG}/livros/${k}`), limpo({ ...l, em: Date.now(), por: uid }))
 export const relerHistorico = () => dispatchEvent(new Event('nt-historico'))
