@@ -645,6 +645,19 @@ const nossoTime = {
             $id: { '.validate': `newData.hasChildren(['titulo', 'prioridade', 'data', 'criado_em']) && newData.child('titulo').isString() && newData.child('titulo').val().length <= 140` },
           },
         },
+        // Minhas anotações (dono 27/12 22h20): o que a pessoa pede para o Timi guardar. Só ela lê e grava as suas: nem o dono, nem o ADM,
+        // nem o Entrar como abrem (cada pessoa vê só as próprias, também no banco). Testado em scripts/testar-regras-anotacoes.mjs
+        anotacoes: {
+          $uid: {
+            '.read': e(`auth.uid === $uid`, foraDoEspelho),
+            '.write': e(ativo, `auth.uid === $uid`, foraDoEspelho),
+            $id: {
+              '.validate': `newData.hasChildren(['texto', 'em', 'origem']) && newData.child('texto').isString() && newData.child('texto').val().length >= 1 && newData.child('texto').val().length <= 2000 && newData.child('em').isNumber() && newData.child('origem').val().matches(/^(timi|escrita)$/)`,
+              texto: {}, em: {}, origem: {}, fixada: { '.validate': 'newData.val() === true' }, editada_em: { '.validate': 'newData.isNumber()' },
+              $outro: { '.validate': false },
+            },
+          },
+        },
         // A conversa da pessoa com o Timi (dono 27/12): uma só, com histórico. Só ela lê e grava a sua
         timi_conversa: {
           $uid: {

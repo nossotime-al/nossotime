@@ -10,6 +10,8 @@ import { temCentral } from '../lib/central'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { atrasado, ehNucleo, fechado, monitorado, podeLembrete, soAcompanha, type Item, type Membro } from '../lib/modelo'
 import { MeusAbertos, useAbertos } from './Abertos'
+import { useAnotacoes } from './Anotacoes'
+import { Ajuda } from './Ajuda'
 import { CartaoItem, Titulo } from '../ui'
 import { ordenar } from './Painel'
 import { BotaoRelatorio, relatorioItens } from './Relatorio'
@@ -38,6 +40,8 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
   // Lembretes (dono 14/12): todo perfil que cria lembrete vê a própria lista, inclusive Servidor(a)
   const comLembrete = Boolean(eu && podeLembrete(eu.tipo))
   const abertos = useAbertos(eu && comLembrete ? eu.id : '')
+  // Minhas anotações (dono 27/12): no celular a conta aparece no filtro; na tela grande só depois da senha, então o atalho vai sem número
+  const anotacoes = useAnotacoes(eu && orbita ? eu.id : '')
   const meus = Boolean(eu && ehNucleo(eu.tipo))
   const [busca, setBusca] = useState('')
   // sugestão 9 (14/12, desenho A): filtro por assunto, junto com o da situação; fica guardado na aba
@@ -89,11 +93,12 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
     <div className="dem" data-grande={orbita ? undefined : ''}>
       {comLembrete && eu && (filtro === 'meus' || !filtro) && !orbita && <><Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO' : 'MINHAS DEMANDAS'} titulo="Demandas" /><MeusAbertos eu={eu} lista={abertos} /></>}
       {!orbita && comLembrete && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus lembretes · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
+      {!orbita && eu && <button className="ab-atalho" onClick={() => ir('#anotacoes')}>Minhas anotações <Ajuda chave="an-minhas-anotacoes" /><span>›</span></button>}
       <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo={nomeLista}>{!orbita && relatorio}</Titulo>
       {/* dono 27/12 18h21: "Tirar o anel". O anel grande fica só no Painel; nas Demandas o celular abre direto na lista
           (prazo na frente), com a busca e o filtro em cima, sem "Mais" */}
       <>
-      {orbita ? <BuscaDemandas busca={busca} buscar={setBusca} filtro={f} filtros={[...filtros.map((x): [string, string, number] => [x.f, x.t, conta(x.f)]), ...(comLembrete ? [['meus', 'Meus lembretes', abertos.filter((a) => !a.resolvido_em).length] as [string, string, number]] : [])]} filtrar={(x) => ir('#caixa/' + x)}
+      {orbita ? <BuscaDemandas busca={busca} buscar={setBusca} filtro={f} filtros={[...filtros.map((x): [string, string, number] => [x.f, x.t, conta(x.f)]), ...(comLembrete ? [['meus', 'Meus lembretes', abertos.filter((a) => !a.resolvido_em).length] as [string, string, number]] : []), ...(eu ? [['anotacoes', 'Minhas anotações', anotacoes.length] as [string, string, number]] : [])]} filtrar={(x) => ir(x === 'anotacoes' ? '#anotacoes' : '#caixa/' + x)}
         assunto={asF} assuntos={[...todosAssuntos.filter((a) => contaAssuntos.get(a.id)?.total || a.id === asF).map((a): [string, string] => [a.id, a.nome]), ...((contaAssuntos.get('')?.total && todosAssuntos.length) || asF === '-' ? [['-', 'Sem assunto'] as [string, string]] : [])]} porAssunto={mudarAssunto} /> : <>
       <div className="filtros dem-filtros" role="group" aria-label="Filtrar">{filtros.map((x) => <button key={x.f} type="button" aria-pressed={x.f === f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => { ir(x.f === 'monitorados' && dispositivoAgora() !== 'celular' ? '#painel/central' : '#caixa/' + x.f) }}>{x.t}<span className="dem-conta">{conta(x.f)}</span></button>)}</div>
       <div className="dem-linha"><FiltroA assuntos={todosAssuntos} conta={contaAssuntos} ativo={asF} mudar={mudarAssunto} />

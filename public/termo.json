@@ -1,5 +1,5 @@
 {
-  "versao": "1.6",
+  "versao": "1.7",
   "data": "2026-12-27",
   "empresa": {
     "nome": "Nosso Time",
@@ -54,7 +54,7 @@
         "- Monitoramentos e obras com etapas, fotos e, nas obras, o ponto do mapa onde a etapa foi concluída. Nos projetos da Central, cada responsável tem as suas tarefas em cada etapa: o que escreve, anexa e conclui, e se aprovou ou não a próxima etapa, com o motivo, fica à vista da equipe e do chefe. O chefe pode ver a análise da meta, com as entregas de cada um, mandar sugestões para o projeto e gerar a apresentação em vídeo ou PDF, com as fotos das etapas.",
         "- Reuniões com pauta, convidados, ata escrita, falada ou feita a partir da gravação da reunião, e videoconferência própria.",
         "- Chat entre duas pessoas, com texto, foto, PDF e áudio.",
-        "- Timi, o assistente na tela: responde dúvidas e monta comandos, reuniões e lembretes a partir do que você escreve ou fala. Você confere antes de enviar.",
+        "- Timi, o assistente na tela: responde dúvidas, monta comandos, reuniões e lembretes e guarda as suas anotações a partir do que você escreve ou fala. Você confere antes de enviar ou guardar.",
         "- Painel, Central da gestão, metas com conclusão, fases e histórico por ano, projetos, relatórios, Sala de Comando e avisos para todos.",
         "- Dados públicos da sua cidade ou do seu estado, com alertas de recursos e de saúde, e o pente-fino de contratos e gastos.",
         "- Suporte: conversa com a equipe do Nosso Time.",
@@ -74,7 +74,7 @@
       "blocos": [
         "Algumas funções usam análise automática feita por serviços de processamento contratados pelo Nosso Time. Elas só rodam quando alguém toca no botão que pede a análise, ou nas rotinas descritas na política de privacidade.",
         "- **Fala para texto**: o que você fala ao Timi, no botão Criar, na ata falada, na pergunta a um dado público e na vistoria vira texto.",
-        "- **Montar pedidos**: o texto, as fotos e os PDFs que você manda ao Timi ou ao botão Criar viram um comando, uma reunião ou um lembrete preenchido. Para saber para quem é o pedido, vão junto o nome, o cargo, o setor e o @ dos colegas do seu órgão.",
+        "- **Montar pedidos**: o texto, as fotos e os PDFs que você manda ao Timi ou ao botão Criar viram um comando, uma reunião, um lembrete ou uma anotação, já preenchidos. Para saber para quem é o pedido, vão junto o nome, o cargo, o setor e o @ dos colegas do seu órgão.",
         "- **Ata pela gravação**: a gravação inteira da reunião vira a ata. A gravação é apagada assim que a ata fica pronta.",
         "- **Vistorias**: as fotos, as falas e os textos de cada ambiente viram a nota, a descrição e a transcrição.",
         "- **Gestão**: análise dos dados públicos, plano da gestão, etapas do monitoramento, a próxima etapa do projeto (a partir do que cada responsável escreveu ou da ata), a análise da meta (o objetivo, o número, as etapas e as tarefas de cada responsável, com o que ele escreveu ao concluir) e primeira avaliação das diligências.",
@@ -99,7 +99,7 @@
       "id": "muse",
       "titulo": "Muse da Meta, se você quiser ligar",
       "blocos": [
-        "Você pode ligar a sua conta do Muse, da Meta, ao Nosso Time. Ligado, o Muse lê os comandos, reuniões, atas e lembretes que você já vê e cria comandos, reuniões e lembretes em seu nome depois que você confere a prévia. Telefone, e-mail, chat, fotos e documentos não saem por essa ligação.",
+        "Você pode ligar a sua conta do Muse, da Meta, ao Nosso Time. Ligado, o Muse lê os comandos, reuniões, atas e lembretes que você já vê e cria comandos, reuniões e lembretes em seu nome depois que você confere a prévia. Telefone, e-mail, chat, fotos, documentos e as suas anotações não saem por essa ligação.",
         "O Muse é um serviço da Meta, com regras próprias, e pode errar. Em caso de dúvida, vale o que está no Nosso Time. Você desliga quando quiser, no Nosso Time ou no próprio Muse."
       ]
     },
@@ -151,6 +151,7 @@
         "- **Localização**: o ponto do mapa ao concluir a etapa de uma obra (Nosso Time); a chegada à unidade e o ponto de cada foto da vistoria ou do chamado (Time em Campo). A foto leva desenhados a data, a hora, o endereço e a localização.",
         "- **Vistorias**: fotos com os rostos borrados no aparelho, falas transcritas, notas, nome do vistoriador e, se houver, nome e assinatura do responsável pela unidade. Na notificação sanitária, o CNPJ e os dados do estabelecimento.",
         "- **Conversas**: mensagens do chat, conversa com o Timi, conversa com o suporte e a foto de tela que você mandar ao suporte.",
+        "- **Minhas anotações**: o que você pede para o Timi guardar ou muda em Minhas anotações, com o dia e a hora, e se você fixou.",
         "- **Uso**: quem está online e quando foi visto por último, o aparelho cadastrado para receber notificações, avisos recebidos e gasto das análises automáticas por pessoa.",
         "- **Registros de segurança**: ações sensíveis (pessoa nova, administrador novo, acesso tirado, exclusões), entradas da equipe do Nosso Time pelo Entrar como e o resumo do endereço de rede de quem erra a chave das conexões com outros órgãos.",
         "- **Erros do aplicativo**: tela, versão, tipo de aparelho e mensagem do erro, sem nome e sem e-mail.",
@@ -175,6 +176,7 @@
         "- **Diligências**: só o chefe.",
         "- **Chat**: só as duas pessoas da conversa. Ninguém mais lê: nem o chefe, nem o administrador do órgão, nem a equipe do Nosso Time. A equipe vê só a quantidade e o horário das mensagens, sem o texto.",
         "- **Conversa com o Timi, lembretes e painel pessoal**: só você, também no Entrar como. O registro de ofensa a colega também é visto pelo secretário.",
+        "- **Minhas anotações**: só você. Nem o órgão, nem o dono da plataforma, nem o Entrar como abrem. Na tela grande (computador e tablet) elas abrem com a sua senha de 6 dígitos e trancam de novo depois de 2 minutos sem uso; no celular abrem direto.",
         "- **E-mail e WhatsApp**: você e o administrador do seu órgão.",
         "- **Foto do perfil**: qualquer pessoa com conta no sistema.",
         "- **Reuniões, agenda do chefe, férias e quem está online**: as pessoas do seu órgão.",
@@ -182,7 +184,7 @@
         "- **Vistorias, chamados e formulários**: as pessoas ativas da secretaria, o Secretário e o Gabinete.",
         "- **Arquivos anexados**: ficam no Google Cloud e só abrem para quem tem conta no sistema.",
         "- **Equipe do Nosso Time** (dono da plataforma e pessoas convidadas por ele): administra todos os clientes e vê os cadastros, o trabalho, as conversas do suporte, os registros de segurança e os erros.",
-        "- **Entrar como**: para resolver um problema, o dono da plataforma pode abrir o aplicativo como você o vê, sem a sua senha, por até 1 hora. O chat e a conversa com o Timi ficam fechados nesse modo, e ele não aceita o termo, não marca você como online nem dá ciência por você. Cada entrada fica registrada por 24 meses, com quem entrou, como quem, quando e por quanto tempo."
+        "- **Entrar como**: para resolver um problema, o dono da plataforma pode abrir o aplicativo como você o vê, sem a sua senha, por até 1 hora. O chat, a conversa com o Timi e as anotações ficam fechados nesse modo, e ele não aceita o termo, não marca você como online nem dá ciência por você. Cada entrada fica registrada por 24 meses, com quem entrou, como quem, quando e por quanto tempo."
       ]
     },
     {
@@ -234,6 +236,7 @@
         "- Registros de segurança e do Entrar como: 24 meses.",
         "- Erros do aplicativo: 30 dias.",
         "- Códigos de entrada: 5 minutos.",
+        "- Minhas anotações: até você apagar. A anotação apagada sai do sistema.",
         "- Gravação da reunião: até a ata ficar pronta. Sobras com mais de 1 dia também são apagadas.",
         "- Quando o acesso de uma pessoa é tirado de tudo, o login dela é apagado. O que ela fez continua no histórico do órgão."
       ]
@@ -255,6 +258,7 @@
         "Você pode pedir para saber quais dados seus estão guardados, corrigir, pedir cópia, tirar o consentimento das funções opcionais e pedir a exclusão do que a lei permitir apagar.",
         "- Corrija nome, foto, @ e WhatsApp em Configurações, Meu perfil.",
         "- Apague as suas falas na conversa com o Timi pela lixeira ao lado de cada fala.",
+        "- Mude ou apague as suas anotações em Minhas anotações, tocando na anotação.",
         "- Para os outros pedidos, fale com o administrador do seu órgão ou com o Suporte, no menu do aplicativo.",
         "Os pedidos de exclusão são respondidos em até 15 dias. Os registros que o órgão público precisa guardar por lei ficam, sempre que possível, sem identificar você."
       ]
