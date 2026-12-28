@@ -70,7 +70,8 @@ export function Reunioes({ eu, reunioes, membros, online, ir, itens = [], adm = 
   const encerradas = reunioes.filter((r) => r.status === 'encerrada' && ver(r)).sort((a, b) => b.quando - a.quando)
   if (nova) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setNova(false)} pre={pre} comSala={comSala} gestao={gestao} itens={itens} />
   const status = (r: Reuniao) => [r.criador_nome, r.participantes?.[eu.id] && STATUS[r.participantes[eu.id].status]].filter(Boolean).join(' · ')
-  const relatorio = <BotaoRelatorio gerar={(d) => relatorioReunioes(reunioes, d)} />
+  // dono 28/12: dois botões de relatório na mesma tela confundiam; cada um diz de que é
+  const relatorio = <BotaoRelatorio rotulo={<><Icone n="documento" t={15} /> Relatório das reuniões</>} gerar={(d) => relatorioReunioes(reunioes, d)} />
   const filtros = chefe ? <div className={orbita ? 'orb-pilulas' : 'rp-filtro'} role="group" aria-label="Quais reuniões">{([['todas', 'Todas'], ['metas', 'Das metas']] as const).map(([id, nome]) => <button key={id} type="button" aria-pressed={filtro === id} className={filtro === id ? 'on' : undefined} onClick={() => setFiltro(id)}>{nome}</button>)}</div> : null
   const prometido = chefe ? prometidoDe(abertas[0] ?? encerradas[0], reunioes, itens) : null
   if (!orbita) return <Palco eu={eu} abertas={abertas} encerradas={encerradas} reunioes={reunioes} itens={itens} membros={membros} adm={adm} gestao={gestao} ir={ir} filtros={filtros} relatorio={relatorio} marcar={() => setNova(true)} status={status} vazio={filtro === 'metas' ? 'Nenhuma reunião das metas marcada. O dia e a hora são seus.' : 'Nenhuma reunião marcada.'} />
