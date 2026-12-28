@@ -1,5 +1,6 @@
 import { get, ref, type Unsubscribe } from 'firebase/database'
-import { assuntoDe, EXPLICA_PENTE, leiturasDe, perguntaOQueEPente, responderDados, responderMetas, responderPente, type Assunto, type PenteLido, type RespostaGestao } from '../lib/agente/dados'
+import { assuntoDe, EXPLICA_PENTE, leiturasDe, perguntaOQueEPente, responderMetas, responderPente, type Assunto, type PenteLido, type RespostaGestao, type Resto } from '../lib/agente/dados'
+import { mostrarResto, paginaInteira, pedeOResto, responderQualquerDado } from '../lib/agente/detalhes'
 import { montarArvore, semObjetivo, SEM_OBJETIVO } from '../lib/arvore'
 import { escutarItemFora } from '../lib/dados'
 import { meuNumero } from '../lib/donoDoAssunto'
@@ -37,6 +38,14 @@ async function lerDados(area: string | null) {
   const tudo = (await ler<Record<string, unknown>>('indicadores_leitura')) ?? {}, { resumo, ...quadros } = tudo as { resumo?: { itens?: Record<string, ItemResumo> } } & Record<string, Leitura>
   return { fontes: fontesDados(area), leituras: leiturasDe(quadros, area), resumo: Object.values(resumo?.itens ?? {}).filter((i) => meuNumero(i, area)) }
 }
+// a coleta inteira de uma fonte: fica 10 minutos na memória, porque a pessoa costuma perguntar mais de uma coisa do mesmo dado
+const lidas = new Map<string, { em: number; v: Promise<unknown> }>()
+function lerFonte(f: string): Promise<unknown> {
+  const x = lidas.get(f); if (x && Date.now() - x.em < 10 * 60e3) return x.v
+  const v = ler(`indicadores/${f}`); lidas.set(f, { em: Date.now(), v }); void v.then((y) => { if (y == null) lidas.delete(f) })
+  return v
+}
+let resto: Resto | undefined, ultima = ''
 /** A mesma conta da Central (src/telas/Gestao.tsx): metas com gestão e metas dos Dados públicos. */
 async function lerMetas({ area, topo }: GestaoTimi, itens: Item[]): Promise<LeituraMeta[]> {
   const [planos, tipo, salvas, alfa, sc, ed, pn] = await Promise.all([primeira<Plano[]>(escutarPlanos, []), ler<string>('indicadores/lugar/tipo'), ler<Record<string, MetaSalva>>('metas'),
@@ -55,8 +64,16 @@ async function lerMetas({ area, topo }: GestaoTimi, itens: Item[]): Promise<Leit
   return [...com, ...publicas].map((o) => lerMeta(o.p, o.ps, numeros, metas))
 }
 
-/** null = a pergunta não é sobre a gestão: o agente de regras responde. */
-export async function responderGestao(dito: string, g: GestaoTimi, itens: Item[], antes?: Assunto): Promise<FalaGestao | null> {
+/** A última resposta de dado público ainda tem linhas para mostrar: a conversa põe o botão "Ver mais". */
+export const temResto = () => Boolean(resto)
+
+/** null = a pergunta não é sobre a gestão: o agente de regras responde. `semOutra` = o agente de regras não entendeu a frase: vale procurar em todos os dados. */
+export async function responderGestao(dito: string, g: GestaoTimi, itens: Item[], antes?: Assunto, semOutra = false): Promise<FalaGestao | null> {
+  const pedido = async (claro: boolean, fundo: boolean) => { const [dados, tipo] = await Promise.all([lerDados(g.area), lerFonte('lugar/tipo')]); return { dados, area: g.area, claro, fundo, estado: tipo === 'estado', ler: lerFonte } }
+  if (antes === 'dados' && pedeOResto(dito)) {
+    const r = resto ? mostrarResto(resto) : ultima ? await paginaInteira(ultima, await pedido(true, false)) : null
+    if (r) { resto = r.resto; ultima = ''; return { assunto: 'dados', ...r } }
+  }
   if (perguntaOQueEPente(dito)) return { assunto: 'pente', ...EXPLICA_PENTE }
   const a = assuntoDe(dito, antes); if (!a) return null
   if (a.assunto === 'pente') {
@@ -64,6 +81,8 @@ export async function responderGestao(dito: string, g: GestaoTimi, itens: Item[]
     return d ? { assunto: 'pente', reservado: true, ...responderPente(dito, d as PenteLido, Date.now(), frase) } : { assunto: 'pente', texto: 'Sem a senha, o pente-fino continua fechado.', abrir: '' }
   }
   if (a.assunto === 'metas') { const r = responderMetas(dito, await lerMetas(g, itens)); if (r) return { assunto: 'metas', ...r } }
-  const r = responderDados(dito, await lerDados(g.area), a.claro)
+  const r = await responderQualquerDado(dito, await pedido(a.claro, semOutra && a.pergunta))
+  ultima = r?.abrir.split('dados:')[1] ?? ''
+  resto = r?.resto
   return r && { assunto: 'dados', ...r }
 }

@@ -15,9 +15,9 @@ const ha = (ms: number) => { const m = Math.max(1, Math.round((Date.now() - ms) 
 
 // ---------- Painel ----------
 export type AcaoOrbita = { k: string; cor: 'verm' | 'ouro' | 'azul'; titulo: string; sub: string; botao: string; agir: () => void | Promise<void>; abrir: () => void; item?: Item; reuniao?: Reuniao; tipo: string }
-export function PainelOrbita({ nome, acoes, outros, abrirItem, ocupado, fazer, podeCobrar, ir, mensagens, resumo, numeros, alertas, ajuda, verTxt, licao }: {
+export function PainelOrbita({ nome, acoes, outros, abrirItem, ocupado, fazer, podeCobrar, ir, mensagens, resumo, numeros, ajuda, verTxt, licao }: {
   data: string; nome: string; acoes: AcaoOrbita[]; /** os que estão em dia, para completar a volta */ outros: Item[]; abrirItem: (i: Item) => void; ocupado: boolean; fazer: (f: () => void | Promise<void>) => void
-  podeCobrar: boolean; ir: (h: string) => void; mensagens: ReactNode; resumo: string; numeros: { nome: string; valor: number; de?: number; cor: CorOrbita; ir: () => void }[]; alertas: ReactNode; ajuda: ReactNode; verTxt: string; /** a lição do dia do Timi */ licao?: ReactNode
+  podeCobrar: boolean; ir: (h: string) => void; mensagens: ReactNode; resumo: string; numeros: { nome: string; valor: number; de?: number; cor: CorOrbita; ir: () => void }[]; ajuda: ReactNode; verTxt: string; /** a lição do dia do Timi */ licao?: ReactNode
 }) {
   const voltas = [...acoes.map((a) => ({ id: a.k, a, i: a.item })), ...outros.map((i) => ({ id: i.id, a: undefined, i }))]
   const lista = voltas.slice(0, MAX_VOLTA), n = lista.length
@@ -55,7 +55,6 @@ export function PainelOrbita({ nome, acoes, outros, abrirItem, ocupado, fazer, p
         {x && <button type="button" className="orb-mais" onClick={() => ir('#caixa/abertos')}>{voltas.length > n ? `Ver todos (${voltas.length}) em Demandas` : verTxt}</button>}
       <div className="orb-numeros">{numeros.map((x) => (
         <button key={x.nome} type="button" onClick={x.ir}><AnelPequeno t={92} esp={10} v={x.de ? x.valor / x.de : x.valor ? 1 : 0} cor={x.cor}><b className={x.valor ? 'orb-t-' + x.cor : ''}>{x.valor}</b></AnelPequeno><span>{x.nome}</span></button>))}</div>
-      {alertas && <section className="orb-alertas"><h2>Alertas</h2>{alertas}</section>}
       </Mais>
     </div>
   )

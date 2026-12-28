@@ -169,12 +169,12 @@ export function useAgenda(eu: Membro, reunioes: Reuniao[], agora: number, ir: (h
   }, [reunioes, oficial, agora, eu.id])
 }
 
-export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, palavra, pct, entregas7, podeMandar, pedidos, verPedidos, avisos, central }: {
+export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, palavra, pct, entregas7, podeMandar, pedidos, verPedidos, central }: {
   quadro: QuadroInicio; eu: Membro; /** abertos que esta tela mostra (do chefe: só o que é dele) */ itens: Item[]; membros: Membro[]; reunioes: Reuniao[]
   ir: (h: string) => void; celular: boolean; palavra: I.Palavra; pct: number; entregas7: number
   /** pode cobrar e mudar o prazo do que não foi a própria pessoa que criou */
   podeMandar: boolean
-  pedidos: number; verPedidos: () => void; /** alertas dos dados, no celular dos chefes */ avisos?: ReactNode; /** vê a Central (dono 25/12) */ central?: boolean
+  pedidos: number; verPedidos: () => void; /** vê a Central (dono 25/12) */ central?: boolean
 }) {
   const vista = (quadro.layout === 'cartoes' || comBlocos(quadro.layout) ? 'estrada' : quadro.layout) as Vista, f = useFerramentas()
   const raiz = useRef<HTMLDivElement>(null), cena = useRef<Cena | null>(null)
@@ -182,7 +182,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 6e4); return () => clearInterval(t) }, [])
   const [tam, setTam] = useState({ w: innerWidth, h: innerHeight, alto: innerHeight })
   const [puxa, setPuxa] = useState(0), [dia, setDia] = useState(0), [escondidos, setEscondidos] = useState(0)
-  const [agir, setAgir] = useState<Agir | null>(null), [feito, setFeito] = useState(''), [verAvisos, setVerAvisos] = useState(false)
+  const [agir, setAgir] = useState<Agir | null>(null), [feito, setFeito] = useState('')
   useEffect(() => { if (!feito) return; const t = setTimeout(() => setFeito(''), 5000); return () => clearTimeout(t) }, [feito])
 
   // altura: da posição onde a tela começa até o fim (ou até a barra de baixo, no celular). Nada rola.
@@ -305,7 +305,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
           )
         })}
         {!itens.length && <button type="button" className="ini-bt forte ini-primeiro" data-visita="criar" onClick={() => (celular ? ir('#novo') : abrirTimi())}>Pedir ao Timi<Ajuda chave="timi" /></button>}
-        <footer className="ini-pe ini-pe-estrada">{celular ? <>{barra}<div className="ini-linha">{reuniao}{avisos && <button type="button" className="ini-link" onClick={() => setVerAvisos(true)}>Avisos<Ajuda chave="g1-avisos-dados" /></button>}</div></> : <>{ritmo}{reuniao}{barra}</>}</footer>
+        <footer className="ini-pe ini-pe-estrada">{celular ? <>{barra}<div className="ini-linha">{reuniao}</div></> : <>{ritmo}{reuniao}{barra}</>}</footer>
       </section>
 
       {/* ---------- Origem ---------- */}
@@ -367,7 +367,6 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
       </section>
 
       {agir && <JanelaAgir a={agir} eu={eu} agora={agora} fechar={(t) => { setAgir(null); if (t) setFeito(t) }} />}
-      {verAvisos && porCima(<div className="ini-veu" onClick={() => setVerAvisos(false)}><div className="ini-janela ini-avisos" role="dialog" aria-label="Avisos" onClick={(e) => e.stopPropagation()}><header><b>Avisos</b><button type="button" className="ini-x" aria-label="Fechar" onClick={() => setVerAvisos(false)}><Icone n="fechar" t={20} /></button></header>{avisos}</div></div>, true)}
       {feito && <p className="ini-feito" role="status">{feito}</p>}
     </div>
   )
