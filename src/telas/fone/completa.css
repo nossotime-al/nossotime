@@ -148,3 +148,30 @@ html:root[data-fone=orbita][data-fone] {
   .detalhe[data-cmd].detalhe[data-cmd] .acoes-item > .it-fechar > button { display:flex !important; flex:1; min-height:56px; font-size:17px }
   .detalhe[data-cmd] .acoes-item > .it-fechar > .aj-b { display:none }
 }
+
+/* Novo Comando no celular, "Uma frase" (dono 27/12 22h45): o comando se lê como uma frase só — o quê, para quem e até quando —
+   com Comando/Lembrete no alto, a urgência em três pontos e o resto em ícones. Sem "Mais opções", sem a fita, sem molduras */
+html:root[data-fone=orbita][data-fone] {
+  .nv[data-frase] .nv-so-leitor { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+  .nv.nv[data-frase] > * > [data-fita], .nv.nv[data-frase] > [data-fita] { padding-left:0; padding-bottom:14px }
+  .nv.nv[data-frase] :is(.nv-tit, .nv-quem, .nv-prazo) { min-height:0 }
+  .nv[data-frase] .nv-tipos { order:0; display:flex; gap:18px; margin:0 0 18px; padding:0 }
+  .nv[data-frase] .nv-tipos > p { display:none }
+  .nv[data-frase] .nv-tipos > .opcao { min-height:44px; margin:0; padding:0; border:0; background:none; box-shadow:none; font-size:17px; font-weight:500; color:var(--fo-sub) }
+  .nv[data-frase] .nv-tipos > .opcao > svg { display:none }
+  .nv[data-frase] .nv-tipos > .opcao.on { font-weight:750; color:var(--texto) }
+  .nv[data-frase] :is(.nv-quem, .nv-prazo) { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:10px; font-size:17px; font-weight:500; color:var(--fo-sub) }
+  .nv[data-frase] .nv-quem > :not(small) { flex:1 1 0; min-width:0 }
+  .nv[data-frase] .nv-quem .busca { border-bottom:0 !important; color:var(--acento) !important; font-weight:700 !important }
+  .nv[data-frase] .nv-prazo .nv-dia { flex:1 1 0; margin:0 }
+  .nv[data-frase] .niveis.nv-urg { order:3; display:flex; gap:6px; margin:10px 0 0; padding:0 }
+  .nv[data-frase] .niveis > .opcao { display:flex; align-items:center; gap:8px; min-height:44px; margin:0; padding:0 12px 0 0; border:0; background:none; box-shadow:none; font-size:14px; font-weight:500; color:var(--fo-sub) }
+  .nv[data-frase] .niveis > .opcao::before { content:''; width:12px; height:12px; border-radius:50%; background:var(--acento) }
+  .nv[data-frase] .niveis > .nivel-media::before { background:var(--ouro) } .nv[data-frase] .niveis > .nivel-urgente::before { background:var(--alerta) }
+  .nv[data-frase] .niveis > .opcao.on { color:var(--texto); font-weight:700 } .nv[data-frase] .niveis > .opcao.on::before { box-shadow:0 0 0 3px var(--fo-1), 0 0 0 5px currentColor }
+  .nv[data-frase] .nv-icones { order:3; display:flex; align-items:center; gap:8px; margin:14px 0 0 }
+  .nv[data-frase] .nv-icones > button { position:relative; display:grid; place-items:center; width:48px; height:48px; min-height:0; margin:0; padding:0; border:0; border-radius:50%; background:none; box-shadow:none; color:var(--fo-sub) }
+  .nv[data-frase] .nv-icones > button[aria-pressed=true] { color:var(--acento) }
+  .nv[data-frase] .nv-icones > button > b { position:absolute; top:4px; right:4px; font-size:11px; color:var(--acento) }
+  .nv[data-frase] .nv-icones > .aj-b { margin:0 }
+}
