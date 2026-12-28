@@ -29,9 +29,9 @@ export const RostoTimi = ({ avisos }: { avisos: Notificacao[] }) => <RostoVivo g
 
 const ICONE: Record<string, string> = { Comando: 'enviar', Tarefa: 'enviar', Monitoramento: 'grafico', Obra: 'obra', 'Reunião': 'reunioes', Lembrete: 'relogio', [GESTAO.nome]: 'alvo' }
 
-/** A caixa que rola esta conversa: a conversa do lado na tela grande ou a própria janela no celular. */
+/** A caixa que rola esta conversa: só a parte das falas na tela grande (o campo de escrever fica fora dela) ou a própria janela no celular. */
 export function caixaQueRola(el: HTMLElement): HTMLElement {
-  const lado = el.closest<HTMLElement>('.timi-lado'); if (lado) return lado
+  const lado = el.closest<HTMLElement>('.timi-lado'); if (lado) return lado.querySelector<HTMLElement>('.tm-rola') ?? lado
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p }
   return (document.scrollingElement as HTMLElement | null) ?? document.documentElement
 }
@@ -114,7 +114,7 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
 }) {
   const celular = useDispositivo() === 'celular', abreAqui = (abrir?: string) => Boolean(telaDoTimi(abrir)) && !(celular && SO_NA_GRANDE.test(abrir!))
   const [mais, setMais] = useState(false), [sabe, setSabe] = useState(false), [sobre, setSobre] = useState<Conceito | null>(null), [todos, setTodos] = useState(-1)
-  const fim = useRef<HTMLDivElement>(null), lista = useRef<HTMLDivElement>(null), abriu = useRef(false), n = falas.length, ultimoId = falas[n - 1]?.id
+  const fim = useRef<HTMLDivElement>(null), lista = useRef<HTMLDivElement>(null), barra = useRef<HTMLDivElement>(null), abriu = useRef(false), n = falas.length, ultimoId = falas[n - 1]?.id
   // os avisos que ainda esperam a pessoa: um toque leva ao mais antigo (dono 27/12: "pode responder quando puder")
   const visto = new Set<string>(), esperam = falas.filter((f) => { const a = f.aviso?.item ?? f.aviso?.reuniao; if (!a || visto.has(a) || !esperaResposta(respostas(f))) return false; visto.add(a); return true })
   // a tela inicial do Timi continua existindo com a conversa única (dono 27/12 1h12): abre nela quando nada espera resposta e a conversa esfriou.
@@ -133,7 +133,8 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
     const el = lista.current, caixa = el && caixaQueRola(el); if (!el || !caixa) return
     const alvo = caixa === document.scrollingElement ? window : caixa, olha = () => { noFim.current = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 90 }
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (noFim.current) paraOFim(el, false) }) : null
-    ro?.observe(el); alvo.addEventListener('scroll', olha, { passive: true })
+    ro?.observe(el); if (barra.current) ro?.observe(barra.current) // o campo também cresce (texto comprido, aviso, anexo)
+    alvo.addEventListener('scroll', olha, { passive: true })
     return () => { ro?.disconnect(); alvo.removeEventListener('scroll', olha) }
   }, [noInicio])
   const irAo = (id?: string) => lista.current?.querySelector(`[data-fala="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -142,6 +143,9 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
   const oQueSei = <ul className="tm-lista">{[...conceitosDe(tipo), ...(gestao ? [GESTAO] : [])].map((c) => <li key={c.nome}><button type="button" onClick={() => { setSobre(c); setGesto('fala'); scrollTo(0, 0) }}><Icone n={ICONE[c.nome] ?? 'demandas'} t={22} /><span><b>{c.nome}</b><small>{c.frase}</small></span></button></li>)}</ul>
   return (
     <div className="tm">
+      {/* dono 28/12 16h29 (4ª vez: "o balãozinho está sobrepondo o de escrever"): na tela grande só esta caixa rola, e o campo fica fora dela.
+          Assim nenhum balão tem como passar por baixo do campo. No celular ela não existe para o desenho (display:contents) */}
+      <div className="tm-rola">
       {noInicio ? <section className={'tm-inicio' + (lendo ? ' tm-lendo' : '')}>
         {/* o Timi é o protagonista (dono 27/12 1h32): fica na tela também enquanto explica, com o Voltar sempre à mostra */}
         <div className="tm-palco"><TimiVivo className="tm-corpo" gesto={gesto} tocar={() => setGesto(gesto === 'oi' ? 'feito' : 'oi')} />{lendo && <button type="button" className="tm-volta" onClick={() => { setSobre(null); setSabe(false); scrollTo(0, 0) }}><Icone n="voltar" t={20} />Voltar</button>}</div>
@@ -174,7 +178,8 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
         </div>
       </>}
       <div ref={fim} className="tm-fim" />
-      <div className="tm-barra">
+      </div>
+      <div ref={barra} className="tm-barra">
         {avisos}{/* no celular o formulário já lista os anexos: a fileira de miniaturas não repete */ !ficha?.campos.some((c) => c.vazio) && miniaturas}
         {mais && <div className="tm-extras" onClick={() => setMais(false)}>{extras}<button type="button" onClick={formulario}><Icone n="lapis" />Formulário</button>{chat !== undefined && <button type="button" onClick={() => ir('#chat')}><Icone n="chat" />Chat</button>}{!noInicio && !ficha && !treino && <button type="button" onClick={() => { setCasa(true); setSobre(null); setSabe(true) }}><Icone n="livro" />O que eu sei</button>}</div>}
         <form className={'tm-campo' + (grava ? ' on' : '')} onSubmit={(e) => { e.preventDefault(); setMais(false); mandar() }}>

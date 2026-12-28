@@ -56,6 +56,8 @@ jobs:
         run: node scripts/trava-prazo-cabe.mjs
       - name: Trava da barra de baixo do celular, com o Chat (dono 28/12)
         run: node scripts/trava-chat-na-barra.mjs
+      - name: Trava do campo de escrever do Timi, nenhum balão por cima dele na tela grande (dono 28/12)
+        run: node scripts/trava-campo-timi.mjs
       - name: Trava da letra das janelas, "Alertas no iPhone" legível em todas as aparências (dono 28/12)
         run: node scripts/trava-janela-legivel.mjs
       - name: Trava da tela branca "Tela protegida" ao abrir e fechar no celular (dono 27/12)
