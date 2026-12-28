@@ -48,6 +48,18 @@ export const perfilGovernanca = (t?: Tipo) => t === 'secretario' || t === 'gabin
 /** A pessoa LOGADA age como o topo? (Prefeito/Governador, Vice, Gabinete deles ou a super secretaria). */
 export const euTopo = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehTopo(eu) || GOVERNANCA
 /**
+ * Dono 27/12: "Só quem coloca meta é os chefes e na página específica" e "Só chefes criam, com exceção das super secretárias".
+ * Criam meta: Secretário, Prefeito/Governador, Vice, a super secretaria (Secretário e Gabinete dela) e o dono. Só na página
+ * Nova meta da Central (#painel/central/nova, src/telas/Plano.tsx) e na página Metas dos Dados públicos. Gabinetes, assessoria e
+ * servidor não criam. As regras do banco (scripts/regras.mjs, criaMeta) e o servidor (functions/plano.js) seguram o mesmo.
+ */
+export const podeCriarMeta = (eu: { dono?: unknown; tipo?: Tipo } | null | undefined) => Boolean(eu) && (Boolean(eu!.dono) || ehChefe(eu!.tipo) || (GOVERNANCA && perfilGovernanca(eu!.tipo)))
+export const SO_CHEFES_META = 'Quem cria meta são os chefes e a super secretaria.'
+let CRIA_META = false
+/** A pessoa LOGADA cria meta? (o App liga ao entrar, como a super secretaria) */
+export const euCriaMeta = () => CRIA_META
+export function definirCriaMeta(sim: boolean) { CRIA_META = sim }
+/**
  * B2-09/B2-10 (dono, 06/12): ninguém marca nem escolhe como responsável o Prefeito/Governador, os Vices e os Gabinetes
  * deles (eles mandam para todos). Dono 25/12 ("fácil a busca para marcar alguém em tudo"): o próprio topo marca a equipe do seu Gabinete em tudo. O Secretário não tem @ para quem está abaixo dele nem para colegas: só o topo o alcança.
  * Dono 27/12 17h14: o Governador e o Prefeito marcam QUALQUER pessoa, de qualquer lugar e função (também o Vice); o Secretário, qualquer pessoa da secretaria dele. Mesma conta em scripts/regras.mjs e functions/muse-criar.js.
@@ -70,7 +82,46 @@ export const ehChefeTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
  */
 export const podeIniciarChat = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
   ehChefeTopo(eu) || (!ehChefeTopo(alvo) && (alvo.tipo !== 'secretario' || euTopo(eu)))
+/**
+ * Dono 27/12 22h28 e 22h32 ("você consegue ver qualquer usuário... mas você não consegue enviar"): na busca, todos acham qualquer
+ * pessoa. Quem está acima (quem a pessoa não pode marcar: podeMarcar) aparece, mas não recebe tarefa, comando nem reunião de quem
+ * está abaixo; ao tocar no nome, aparece o texto 2 que o dono aprovou. As regras do banco também recusam (scripts/regras.mjs).
+ * O cadastro não diz se é Ele ou Ela: o texto fala "Essa pessoa", que serve para todos.
+ */
+export const textoAcima = (nome: string) => `Não é possível enviar demandas para ${nome} por aqui. Essa pessoa coordena sua área, e as tarefas, comandos e reuniões partem dela.`
+/** Quem aparece na busca só para mostrar o aviso: ativo, não é o dono nem a própria pessoa, e não entra em `pode`. */
+export const acimaDe = <T extends Pick<Membro, 'id' | 'ativo' | 'tipo'> & { dono?: boolean }>(lista: T[], eu: Pick<Membro, 'id'>, pode: (m: T) => boolean, ja: { id: string }[] = []) =>
+  lista.filter((m) => m.ativo && !m.dono && m.id !== eu.id && !pode(m) && !ja.some((x) => x.id === m.id))
+/**
+ * Chat (dono 27/12 22h32 e 23h01): ninguém começa conversa com quem está acima. Quando o chefe manda mensagem, a pessoa ganha 3 respostas
+ * por 24 horas; acabaram ou passou o prazo, só uma nova mensagem do chefe abre mais 3. Fica em chats/{par}/creditos/{uid} e
+ * chats/{par}/desde/{uid} (hora do servidor da última mensagem do chefe); as regras do banco contam igual.
+ */
+export const RESPOSTAS_AO_CHEFE = 3
+/** Na conversa, quem precisa de crédito para responder: quem não pode começar conversa com o outro, mas o outro pode com ele. */
+export const respondeComCredito = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, outro: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => !podeIniciarChat(eu, outro)
+export const textoChatFechado = (nome: string) => `Não é possível iniciar conversa com ${nome} por aqui. Essa pessoa coordena sua área, e as conversas partem dela.`
+export const textoRespostasAcabaram = (nome: string) => `Não há respostas liberadas para ${nome} agora. Quando essa pessoa enviar uma nova mensagem, você terá 3 respostas nas 24 horas seguintes.`
+/** Dono 27/12 23h01: as 3 respostas valem por 24 horas, contadas da última mensagem do chefe; uma nova mensagem dele recomeça as 24 horas e o saldo volta a 3, sem somar. */
+export const JANELA_RESPOSTAS = 24 * 3600e3
+/** "hoje às 19:55", "amanhã às 19:55" */
+export const quandoAte = (ate: number, agora = Date.now()) => {
+  const d = new Date(ate), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), dia = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const dif = Math.round((dia(d) - dia(new Date(agora))) / 864e5)
+  return `${dif <= 0 ? 'hoje' : dif === 1 ? 'amanhã' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${h}`
+}
+export const textoRespostasRestam = (n: number, ate: number) => `Você pode enviar mais ${n} ${n === 1 ? 'resposta' : 'respostas'} até ${quandoAte(ate)}.`
 export const ehChefe = (t?: Tipo) => t === 'secretario' || t === 'prefeito' || t === 'vice_prefeito'
+/** Quem tem a Central de monitoramento (a mesma regra do painel): dono, prefeito, vice, gabinetes e secretários. */
+export const temCentral = (eu: { dono?: unknown; tipo?: string } | null | undefined) => Boolean(eu) && (Boolean(eu!.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu!.tipo ?? ''))
+/**
+ * Dono 27/12: "retire a função criar monitoramento do app para todos os perfis! Essa função virou meta".
+ * Ninguém cria monitoramento nem obra solto (Criar, Por voz, Timi, conector). Projeto e obra só nascem dentro de uma meta,
+ * na Central ("Novo" da Central e o Plano). A trava `Monitoramento virou meta` (scripts/travas.mjs) e as regras do banco seguram isso.
+ */
+export const virouMeta = (eu: { dono?: unknown; tipo?: string } | null | undefined) => (temCentral(eu)
+  ? 'Monitoramento agora é meta. Crie a meta na Central, e os projetos dela nascem lá.'
+  : 'Monitoramento agora faz parte das metas, e quem cria meta são os chefes, na Central.')
 
 export type Membro = {
   id: string; nome: string; tipo: Tipo; setor_id?: string; setor_nome?: string
@@ -262,6 +313,17 @@ export function responsaveisDe(i: Pick<Item, 'responsavel' | 'responsavel_nome' 
 export const encerraProjeto = (i: Pick<Item, 'criador'>, eu: Pick<Membro, 'id' | 'tipo' | 'adm' | 'dono'>, chefe = false) => chefe || i.criador === eu.id || ehChefe(eu.tipo) || Boolean(eu.adm || eu.dono)
 export const ehResponsavel = (i: Item, uid: string) => Boolean(responsaveisDe(i)[uid])
 export const temResponsavel = (i: Item) => Object.keys(responsaveisDe(i)).length > 0
+/** Dono 27/12: "quando eu mando um comando para a pessoa, a responsabilidade é dela". No comando, quem fecha é quem recebeu: com responsável, só ele;
+ *  sem responsável, quem foi marcado (quem só acompanha, não). Quem mandou só fecha o comando que ficou com ele mesmo (sem ninguém marcado); senão cobra ou comenta.
+ *  A mesma regra está nas regras do banco (scripts/regras.mjs), para não ter outro caminho. */
+export function fechaOComando(i: Item, uid: string): boolean {
+  if (temResponsavel(i)) return ehResponsavel(i, uid)
+  const p = i.participantes?.[uid]
+  if (p) return p.papel !== 'acompanha'
+  return i.criador === uid && !Object.keys(i.participantes ?? {}).length
+}
+/** Cobrar: quando venceu ou vence hoje (dono 27/12: no dia do prazo, quem mandou vê Cobrar ou Comentar). */
+export const hojeOuAtrasado = (i: Pick<Item, 'prazo'>, agora = Date.now()) => i.prazo < agora || dia(i.prazo) === dia(agora)
 export const nomesResponsaveis = (i: Item) => Object.values(responsaveisDe(i)).filter(Boolean).join(', ')
 /** Monitoramento/Obra sem porcentagem: andamento por entregas. */
 export const semPct = (i: Pick<Item, 'formato' | 'medida'>) => i.formato !== 'simples' && i.medida === 'entrega'

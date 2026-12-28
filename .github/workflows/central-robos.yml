@@ -25,6 +25,8 @@ jobs:
         run: node scripts/travas.mjs && node scripts/testar-telas-vazias.mjs && node functions/testar-custo.js && node functions/testar-muse.js && node functions/testar-editar.js && node functions/testar-ata-voz.js
       - name: Reunião em outro dia pergunta antes e avisa todos (dono 27/12)
         run: node scripts/testar-reuniao-data.mjs
+      - name: Apagou a meta ou o projeto, sai junto tudo o que era dele (dono 27/12)
+        run: node scripts/testar-apagar-junto.mjs
       - name: Trava da "Entrar como" (dono 13/12)
         run: node scripts/trava-espelho.mjs
       - name: Trava da senha de 6 dígitos nas ações importantes (dono 14/12)
@@ -38,9 +40,11 @@ jobs:
         run: |
           (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null)
           npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-repeticoes.js"
+      - name: Cada aviso sai uma vez só, num banco de teste (dono 27/12)
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-avisos-uma-vez.js"
       - name: Pergunta à equipe e aviso antes do atraso, num banco de teste (dono 23/12)
         # uma pergunta por projeto parado, só em dia útil, sem repetir; o aviso do chefe sai antes do prazo
-        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-pergunta-projeto.js && node scripts/testar-regras-plano-responsavel.mjs && node scripts/testar-regras-conclusao.mjs && node scripts/testar-regras-varias-secretarias.mjs && node scripts/testar-regras-etapa-do-time.mjs && node functions/testar-proxima-etapa.js"
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-pergunta-projeto.js && node scripts/testar-regras-plano-responsavel.mjs && node scripts/testar-regras-conclusao.mjs && node scripts/testar-regras-varias-secretarias.mjs && node scripts/testar-regras-responsavel.mjs && node scripts/testar-regras-etapa-do-time.mjs && node functions/testar-proxima-etapa.js"
       - name: Governador, prefeito e supersecretaria veem e fazem tudo do governo, regras num banco de teste (pacotão item 2, 21/12)
         # dono 21/12: o gabinete do Governador/Prefeito e a supersecretaria têm os poderes do topo; secretaria comum não
         run: |
@@ -68,6 +72,15 @@ jobs:
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-assuntos.mjs"
       - name: Cartões antigos leves, robô e regras num banco de teste (sugestão 10, 14/12)
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-arquivo.js && node scripts/testar-regras-arquivo.mjs"
+      - name: Só os chefes criam meta, regras num banco de teste (dono 27/12)
+        # Secretário, Governador/Prefeito, Vice e a super secretaria criam; gabinetes, assessoria e servidor não
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-quem-cria-meta.mjs"
+      - name: Monitoramento virou meta, regras num banco de teste (dono 27/12)
+        # ninguém sem Central cria monitoramento ou obra; o formato não muda depois; os que já existem seguem andando
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-sem-monitoramento.mjs"
+      - name: Chefe acima, regras num banco de teste (dono 27/12 22h28 a 22h32)
+        # ninguém manda tarefa, comando nem reunião para o chefe; no chat, 3 respostas por mensagem do chefe
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-chefe.mjs && node scripts/testar-regras-chat.mjs && node scripts/testar-regras-marcar.mjs"
       - name: Metas da Prefeitura, regras num banco de teste (sugestão 22, 14/12)
         # Gabinete põe metas de todas as pastas; o Secretário só da dele e não mexe na do Gabinete; ninguém apaga
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-metas.mjs"

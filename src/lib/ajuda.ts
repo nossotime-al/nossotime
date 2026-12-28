@@ -87,8 +87,6 @@ export const AJUDA: Record<string, string> = {
   // Comando por voz (ComandoVoz.tsx)
   'g3-cv-falar': 'Microfone: segure e fale, ou toque para começar e parar.\nEscrever: abre o formulário.\nAnexar e Foto: juntam arquivo ou foto.\nPronto: o Nosso Time monta para você conferir.',
   'g3-cv-enviar': 'Manda para as pessoas escolhidas. Só sai quando você toca aqui.',
-  // Chamada (Chamada.tsx)
-  'g3-ch-controles': 'Microfone e Câmera: ligam ou desligam.\nVirar: troca a câmera.\nMostrar tela: você escolhe o que mostrar.\nPedir tela: pede para ver a tela do cliente.\nEncerrar: desliga.',
   // Etapas (Etapas.tsx)
   // Palco (inicio/Palco.tsx)
   // Mais prazo (MaisPrazo.tsx)
@@ -96,7 +94,7 @@ export const AJUDA: Record<string, string> = {
   'g3-pedir-prazo': 'Abre o pedido de nova data, com o motivo. Quem mandou o comando aprova ou nega, e fica no histórico.',
   // Código das 2 etapas (DuasEtapas.tsx)
   // Chat (Chat.tsx)
-  'g3-chat-envio': 'Raio: respostas rápidas prontas.\nClipe: manda foto ou PDF.\nMicrofone: grava áudio; toque de novo para enviar.\n➜ Comando ou Tarefa: transforma a mensagem num pedido.',
+  'g3-chat-envio': 'Raio: respostas rápidas prontas.\nClipe: manda foto ou PDF.\nMicrofone: grava áudio; toque de novo para enviar.',
   // Modelos de comando (Modelos.tsx)
   'g3-salvar-modelo': 'Guarda o que está preenchido como modelo, com um nome. Depois é só tocar nele para começar um igual.',
   // Código das 2 etapas em Configurações (BlocoDuasEtapas.tsx)
@@ -133,6 +131,7 @@ export const AJUDA: Record<string, string> = {
   'g5-pauta-falar': 'Fale os assuntos, o que precisa ser decidido e quem conduz. O Nosso Time escreve e você confere e muda antes de guardar.',
   'g5-ata-passar': 'Você escolhe quem vai preencher a pauta e fazer a ata. A pessoa já entra na reunião e recebe o aviso. Você continua na reunião.',
   'g5-ata-trocar': 'Avisa quem marcou a reunião que você não pode fazer a ata. Até a pessoa escolher outra, a ata continua com você.',
+  'g5-reu-abrir': 'Abre a reunião em destaque, com a pauta, a ata e quem participa. Quem foi convidado responde ao convite por aqui.',
   'g5-reu-nova': 'Abre o formulário para marcar uma reunião: assunto, pauta, dia, onde vai ser e quem participa.',
   'g5-reu-salvar': 'Guarda a reunião. Na reunião nova, cada participante escolhido recebe o convite na hora.',
   'g5-reu-participar': 'Você entra na reunião na hora, sem pedir. Quem marcou vê você na lista de participantes.',
@@ -233,7 +232,8 @@ export const AJUDA: Record<string, string> = {
   complementos: 'Coloque blocos extras no painel do órgão (avisos, links, números).',
   // comando, tarefa e monitoramento
   novo: 'Crie um pedido para alguém. Comando é ordem de chefe, com prazo e responsável. Tarefa é o trabalho do dia a dia.',
-  formato: 'Comando: uma entrega com prazo. Monitoramento: um trabalho dividido em etapas; quem recebe conclui cada uma com uma foto ou uma frase. Obra: um monitoramento com local e fotos. Lembrete: uma anotação de trabalho só sua, sem ninguém marcado.',
+  // dono 27/12: monitoramento virou meta (o chefe cria na Central)
+  formato: 'Comando: uma entrega com prazo. Lembrete: uma anotação de trabalho só sua, sem ninguém marcado. Monitoramento agora é meta: quem cria são os chefes, na Central.',
   responsavel: 'O responsável é quem responde pela entrega e quem pode concluir. Os outros marcados ajudam e informam a parte deles.',
   urgencia: 'Diz a pressa. Urgente fica em vermelho no topo da lista de quem recebe.',
   arroba: 'Escreva @ e o nome para chamar alguém no texto. A pessoa recebe um aviso e passa a fazer parte.',

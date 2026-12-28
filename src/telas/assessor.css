@@ -40,6 +40,9 @@ html .as-botao.as-botao .as-conta { display:grid; place-items:center; min-width:
 body:has(.as-fala) .toast.toast { display:none }
 
 /* sem a barra do celular embaixo: a escrita encosta no pé da janela e não cobre o Enviar */
-html .timi-lado.timi-lado.timi-lado .tm-barra { bottom:14px; margin-top:auto } html .timi-lado.timi-lado.timi-lado .tm-fim { scroll-margin-bottom:110px }
+/* dono 27/12 21h45 ("a última mensagem... não está responsiva"): a regra do celular (94px acima, para a barra de baixo) ganhava desta pela ordem
+   dos arquivos e o campo subia por cima da última fala. Agora a distância vem de variáveis da própria janela do lado, que não perdem para nada */
+.timi-lado { --tm-barra-pe:14px; --tm-fim-margem:110px }
+html .timi-lado.timi-lado.timi-lado .tm-barra { margin-top:auto } html .timi-lado.timi-lado.timi-lado .tm-falas { padding-bottom:14px }
 /* o menu aberto na tela grande fica na frente da fala dele */
 html:not([data-fone]):has(.menu-fundo) .as-fala { visibility:hidden }

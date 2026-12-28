@@ -16,6 +16,8 @@ import { chegouDoMuse } from './lib/muse'
 import { montarFaixaEspelho } from './telas/FaixaEspelho'
 import { ligarSemVideo } from './lib/semVideo'
 import { ligarTermo } from './termo/ligar'
+import { entregarArquivo } from './lib/entregarArquivo'
+import { ligarAnexoSeguro } from './lib/anexoSeguro'
 import './estilo.css'
 import './aparencias.css'
 import './cores-escolhidas.css'
@@ -30,6 +32,8 @@ import './cartoes-no-estilo.css'
 import './telas/barra-dos-dados.css'
 import './telas/barra-do-pente.css'
 
+// dono 27/12: anexo só abre para quem pode ver (o servidor confere o crachá antes de entregar)
+ligarAnexoSeguro(async () => { await auth.authStateReady(); return auth.currentUser ? auth.currentUser.getIdToken() : null }, { baixar: (b, nome) => entregarArquivo(b, nome) })
 // dono 27/12: nenhum anexo aceita vídeo, em nenhum aparelho
 ligarSemVideo()
 ligarSentinela({ app: 'NT', db, auth, org: () => ORG })

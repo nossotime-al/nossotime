@@ -17,3 +17,14 @@ export function acharPessoas<T extends { nome: string; usuario?: string }>(l: T[
   const peso = (m: T) => { const n = pedacos(m.nome); return n[0]?.startsWith(ps[0]) ? 0 : ps.every((p) => n.some((x) => x.startsWith(p))) ? 1 : 2 }
   return l.filter((m) => (ps.join('').length < 2 ? pedacos(m.nome).some((n) => n.startsWith(ps[0])) : achaPessoa(m, busca, outros(m)))).map((m) => ({ m, p: peso(m) })).sort((a, b) => a.p - b.p).map((x) => x.m)
 }
+/**
+ * Dono 27/12 22h28: no Timi, quem a pessoa citou e está acima dela (não recebe demanda de quem está abaixo).
+ * Vale o nome inteiro, nome e sobrenome, o @usuário, ou só o primeiro nome quando ninguém mais (de quem dá para marcar) tem esse nome.
+ */
+export function acimaNoTexto<T extends { id: string; nome: string; usuario?: string }>(texto: string, acima: T[], possiveis: { nome: string }[] = []): T | undefined {
+  const t = ' ' + pedacos(texto).join(' ') + ' ', primeiro = (n: string) => pedacos(n)[0] ?? ''
+  const tem = (ps: string[]) => ps.length > 0 && t.includes(' ' + ps.join(' ') + ' ')
+  return acima.find((m) => { const n = pedacos(m.nome); return tem(n) || (n.length > 1 && tem([n[0], n[n.length - 1]])) || (n.length > 2 && tem(n.slice(0, 2))) })
+    ?? acima.find((m) => m.usuario && t.includes(' ' + pedacos(m.usuario).join(' ') + ' ') && semAcento(texto).includes('@' + semAcento(m.usuario)))
+    ?? acima.find((m) => { const p = primeiro(m.nome); return p.length > 2 && tem([p]) && acima.filter((x) => primeiro(x.nome) === p).length === 1 && !possiveis.some((x) => primeiro(x.nome) === p) })
+}

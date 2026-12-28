@@ -31,7 +31,8 @@ import { ConversaTimi } from './fone/Timi'
 import { ClipeDuasEscolhas } from './EscolhaAnexo'
 import { pedirSenha } from './PedirSenha'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
-import { NIVEIS, doCampo, ehChefe, quando, nomeTipo as nomeDoTipo, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
+import { NIVEIS, doCampo, ehChefe, quando, nomeTipo as nomeDoTipo, paraCampo, textoAcima, textoChatFechado, type Formato, type Membro, type Nivel } from '../lib/modelo'
+import { acimaNoTexto } from '../lib/achaPessoa'
 import { Icone } from '../icones'
 import { Ajuda } from './Ajuda'
 import type { Ferias } from '../lib/ferias'
@@ -138,11 +139,13 @@ export function EscolhaComando({ nomeTipo, voz, manual }: { nomeTipo: string; vo
   )
 }
 
-export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, online, voltar, enviar, ferias, reuniao, lembrete, timi }: {
+export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], minhaSec, online, voltar, enviar, ferias, reuniao, lembrete, timi }: {
   /** celular em Órbita: o formulário de sempre fica a um toque, na mesma tela */ escrever?: () => void
-  ferias?: Record<string, Ferias>; nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
+  ferias?: Record<string, Ferias>; nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]
+  /** dono 27/12 22h28: quem está acima aparece na busca, mas não recebe demanda de quem está abaixo */
+  acima?: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
   reuniao: (r: PreReuniao) => void; lembrete: (l: PreLembrete) => void
-  /** celular (dono 26/12): o Timi no lugar do Criar. Servidor(a) pergunta; criar com ele é só dos gabinetes e chefes */
+  /** celular (dono 26/12): o Timi no lugar do Criar. Dono 27/12 21h33: todo perfil cria com ele, o Servidor(a) também */
   timi?: BaseTimi & { /** avisos da pessoa: os não lidos ele conta na conversa */ avisos: Notificacao[]; ir: (h: string) => void; cria: boolean; /** chefes e gabinetes: responde sobre dados públicos, metas e pente-fino (dono 27/12) */ gestao?: GestaoTimi; /** tela grande: mensagens do Chat sem ler */ chat?: number; criar: (e: EnvioComando) => Promise<string> }
 }) {
   const { ocupado, executar, Mensagens, setErro } = useAcao()
@@ -301,7 +304,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     })
   }
 
-  const quemAge = (v: VidaTimi): ComQuemAge => ({ eu: v.eu, vida: v, veTudo: ehChefe(v.eu.tipo) || Boolean(v.eu.dono || v.eu.visita), adm: Boolean(v.eu.adm || v.eu.dono), possiveis, nomeTipo, arquivos, ir: timi!.ir, criar: timi!.criar })
+  const quemAge = (v: VidaTimi): ComQuemAge => ({ eu: v.eu, vida: v, veTudo: ehChefe(v.eu.tipo) || Boolean(v.eu.dono || v.eu.visita), adm: Boolean(v.eu.adm || v.eu.dono), possiveis, acima, nomeTipo, arquivos, ir: timi!.ir, criar: timi!.criar })
   const respostasDe = (n: { item?: string; reuniao?: string; prazo?: boolean }) => respostasDoAviso(n, timi!, ehChefe(timi!.eu.tipo) || Boolean(timi!.eu.dono || timi!.eu.visita), Boolean(timi!.eu.adm || timi!.eu.dono))
   // dono 26/12 23h39: "fulano marcou você aqui". Chegou aviso, ele conta na conversa, com o cartão e a resposta embaixo. Três por vez; o resto segue no sino
   const contados = useRef(new Set<string>())
@@ -395,6 +398,17 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
       setFalas((l) => [...l.map((x) => (x === dela && ouvido?.transcricao ? { ...x, texto: disse } : x)), { de: 'timi', ...f }])
       setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nVocê respondeu: ${lembra}`.slice(-3500))
     }
+    // dono 27/12 22h28: pediu para mandar algo a quem está acima. O Timi responde com o texto aprovado (as regras do banco também recusam)
+    const marcou = 'pessoas' in j ? j.pessoas : []
+    const chefeNoChat = j.formato === 'acao' && j.acao === 'mensagem' ? acimaNoTexto(disse, acima.filter((m) => !v.conversas.some((x) => x.outro === m.id)), possiveis) : undefined
+    if (chefeNoChat && !marcou.includes(chefeNoChat.id)) { const aviso = textoChatFechado(chefeNoChat.nome); setArquivos([]); responde({ texto: aviso }, aviso); return }
+    const pedeDemanda = j.formato === 'acao' ? /^(?:passar|apoio)$/.test(j.acao) : j.formato === 'resposta' ? !j.itens.length && !/\?\s*$/.test(disse) && /\b(?:mand(?:a|e|ar)|envi(?:a|e|ar)|marc(?:a|ar)|marque|pass(?:a|e|ar)|cobr(?:a|e|ar)|convid(?:a|e|ar))\b/i.test(disse) : j.formato !== 'lembrete'
+    const deCima = pedeDemanda ? acimaNoTexto(disse, acima, possiveis) : undefined
+    if (deCima && !marcou.includes(deCima.id)) {
+      const aviso = textoAcima(deCima.nome)
+      if (j.formato === 'resposta' || j.formato === 'acao' || j.pergunta || !j.pessoas.length) { setArquivos([]); responde({ texto: aviso }, aviso); return }
+      setFicha(fichaDeCriar(j, age)); responde({ texto: `${aviso} Montei com as outras pessoas para você conferir:`, montou: true }, `${aviso} Montei ${j.formato} "${j.titulo}" com as outras pessoas.`); return
+    }
     if (j.formato === 'resposta') { if (!entendeu || !comArquivo) setArquivos([]); responde({ texto: j.resposta, itens: j.itens, abrir: j.abrir }, j.resposta); return }
     if (j.formato === 'acao') {
       const fi = fichaDaAcao(j, age)
@@ -426,7 +440,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     void executar(async () => { try { if (fi.campos.some((c) => /^(?:texto|longo)$/.test(c.tipo) && temOfensa(v[c.k] ?? ''))) throw new Error('Vamos manter o respeito por aqui. Troque a palavra ofensiva para enviar.'); if (fi.senha && !(await pedirSenha(fi.senha))) return; await concluir(fi, v) } finally { enviando.current = false } })
   }
   function receber(j: ComandoMontado) {
-    setR(j); setFormato((['monitoramento', 'obra'].includes(j.formato) ? j.formato : 'simples') as Formato); setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
+    setR(j); setFormato('simples'); /* dono 27/12: monitoramento virou meta; pela voz só sai comando ou tarefa */ setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
     setPrazo(paraCampo(j.prazo || Date.now() + 2 * 864e5)); setNivel(j.nivel); setLocal(j.local)
   }
 
@@ -506,16 +520,17 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, minhaSec, on
     </div>
   )
 
-  const fmts: [Formato, string][] = [['simples', nomeTipo], ['monitoramento', 'Monitoramento'], ...(nucleo ? [['obra', 'Obras'] as [Formato, string]] : [])]
+  // dono 27/12: "Monitoramento" e "Obras" saíram (viraram meta, que o chefe cria na Central)
+  const fmts: [Formato, string][] = [['simples', nomeTipo]]
   return (
     <div className="cv">
       <div className="cv-topo"><button type="button" className="cv-volta" onClick={() => setPasso('falar')} aria-label="Voltar"><Icone n="voltar" /></button><b>Confira e envie</b></div>
       <Mensagens />
       {r?.duvida && <p className="cv-duvida">{r.duvida}</p>}
       {r?.transcricao && <p className="cv-disse"><small>Você disse</small>“{r.transcricao}”</p>}
-      <div className="cv-seg" role="tablist">{fmts.map(([f, t]) => <button key={f} type="button" className={formato === f ? 'on' : ''} onClick={() => setFormato(f)}>{t}</button>)}</div>
+      {fmts.length > 1 && <div className="cv-seg" role="tablist">{fmts.map(([f, t]) => <button key={f} type="button" className={formato === f ? 'on' : ''} onClick={() => setFormato(f)}>{t}</button>)}</div>}
       <div className="cv-form">
-        <div className="cv-campo"><span>Para quem</span><EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} /></div>
+        <div className="cv-campo"><span>Para quem</span><EscolherPessoas membros={possiveis} acima={acima} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} /></div>
         {escolhidos.length > 1 && (
           <label className="cv-campo"><span>Responsável</span>
             <select value={respFinal} onChange={(e) => setResp(e.target.value)}>

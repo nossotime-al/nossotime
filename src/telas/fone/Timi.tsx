@@ -7,7 +7,7 @@ import { Icone } from '../../icones'
 import { esperaResposta, faltaNaFicha, faltaResponsavel, type Campo, type Ficha } from '../../lib/acoesTimi'
 import type { AcaoTimi } from '../../lib/dados'
 import { EscolherArquivos, EscolherPessoas } from '../../ui'
-import { doCampo, quando, type Item, type Reuniao } from '../../lib/modelo'
+import { doCampo, quando, textoChatFechado, type Item, type Reuniao } from '../../lib/modelo'
 import { rotaItem } from '../../lib/foraDoPlano'
 import { ORG } from '../../lib/firebase'
 import { conceitosDe, GESTAO, type Conceito } from '../../lib/primeiroUso'
@@ -54,7 +54,7 @@ function FichaTimi({ escrito, ficha, confirmar, desistir, ocupado, online, trein
           {aberto === c.k && (c.tipo === 'anexo' ? (mudarArquivos ? <EscolherArquivos arquivos={arquivos} mudar={mudarArquivos} /> : null) : c.tipo === 'longo' ? <textarea rows={3} value={val} maxLength={1500} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
             : c.tipo === 'data' || c.tipo === 'dia' ? <input type={c.tipo === 'data' ? 'datetime-local' : 'date'} value={val} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />
               : c.tipo === 'escolha' ? <select value={c.dasMarcadas && !marcadas.includes(val) ? '' : val} aria-label={c.nome} onChange={(e) => { muda(c.k, e.target.value); setAberto('') }}>{c.dasMarcadas && !marcadas.includes(val) && <option value="">Escolha quem fecha…</option>}{opcoes.map(([o, n]) => <option key={o} value={o}>{n}</option>)}</select>
-                : c.tipo === 'pessoa' || c.tipo === 'pessoas' ? <EscolherPessoas membros={c.pessoas ?? []} escolhidos={val.split(',').filter(Boolean)} mudar={(l) => muda(c.k, l.join())} online={online} soUma={c.tipo === 'pessoa'} />
+                : c.tipo === 'pessoa' || c.tipo === 'pessoas' ? <EscolherPessoas membros={c.pessoas ?? []} acima={c.acima} avisoAcima={c.acimaChat ? textoChatFechado : undefined} escolhidos={val.split(',').filter(Boolean)} mudar={(l) => muda(c.k, l.join())} online={online} soUma={c.tipo === 'pessoa'} />
                   : <input value={val} maxLength={140} aria-label={c.nome} onChange={(e) => muda(c.k, e.target.value)} />)}
         </div> })}</div>
       {ficha.aviso && <p className="tm-falta">{ficha.aviso}</p>}

@@ -20,8 +20,8 @@ import { auth, db, INST, lerVisita, no, noInst, ORG, sairDaVisita, usarOrgao } f
 import { FaixaVisita } from './telas/Visita'
 import { escolherOrgao, linkTimeOperacao, meusOrgaos, orgaoDaReuniao, type OrgaoNT } from './lib/acesso'
 import { type Conversa, escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
-import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { alertar, ativos, suportado, ativarAlertas, vibrar, primeiraVezNoAparelho } from './lib/alertas'
+import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, definirCriaMeta, podeCriarMeta, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
 import { LoginTV } from './telas/LoginTV'
@@ -54,7 +54,7 @@ import { Arrastavel } from './telas/Arrastavel'
 import { ItemFora } from './telas/ItemFora'
 import { TelaChefe } from './telas/TelaChefe'
 import { ItemTela } from './telas/ItemTela'
-import { Reunioes, ReuniaoTela } from './telas/Reunioes'
+import { FILTRO_REUNIOES, Reunioes, ReuniaoTela } from './telas/Reunioes'
 import { Chat } from './telas/Chat'
 import { Adm } from './telas/Adm'
 import { Ajustes } from './telas/Ajustes'
@@ -63,10 +63,7 @@ import { Marca } from './telas/fone/Completa'
 import { EnsinoDoTimi } from './telas/fone/Ensino'
 import { PrimeiroUso } from './telas/PrimeiroUso'
 import { reverPrimeiroUso } from './lib/primeiroUso'
-import { CamadaChamada } from './chamada/Chamada'
-import { ligarChamadas } from './chamada/app'
 import { ProtecaoTela, pedirMostrarAoSuporte } from './telas/ProtecaoTela'
-import './chamada/chamada.css'
 import { Prefeitura, Secretaria } from './telas/Prefeitura'
 import { Icone, unidadesDe } from './icones'
 import { emModoCheio, entrarCheia, sairCheia, useTelaCheia } from './lib/telaCheia'
@@ -77,7 +74,7 @@ import { Sala } from './telas/Sala'
 import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
 import { aplicarMarcaDoCliente, nomeDaMarca } from './lib/marcaApp'
-import { registrarPush } from './lib/push'
+import { registrarPush, pushNesteAparelho } from './lib/push'
 import { useAceiteDoTermo } from './termo/ligar'
 import { lerLateral } from './lib/lateral'
 import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
@@ -219,8 +216,6 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const estilo = useEstilo()
   useEffect(() => { void registrarMeuEmail(eu.id, auth.currentUser?.email) }, [eu.id])
   useEffect(() => escutarConversas(eu.id, (c) => setChatsSemLer(c.filter((x) => !x.lida))), [eu.id])
-  // dono 13/12: chamadas de voz e vídeo (suporte e chat) tocam em qualquer tela do app
-  useEffect(() => ligarChamadas(eu), [eu.id])
   // Prefeito e Vice veem tudo do Gabinete do Prefeito; o Secretário, tudo da secretaria dele
   const veTudo = ehChefe(eu.tipo) || Boolean(eu.dono) || Boolean(eu.visita)
   // Super secretaria (dono, 08/12): o Secretário e o Gabinete da secretaria marcada no Time ADM como governança têm os
@@ -231,6 +226,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => escutarOrgGabinete(setGabOrg), [])
   const governanca = Boolean(govOrg) && perfilGovernanca(eu.tipo) && !eu.dono && (eu.visita ? eu.visita === govOrg : ORG === govOrg)
   definirGovernanca(governanca)
+  definirCriaMeta(podeCriarMeta(eu))
   definirPasta(nomeOrg)
   const doGabinete = ehGabinetePrefeito(eu.tipo) || governanca
   const adm = Boolean(eu.adm || eu.dono)
@@ -247,7 +243,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const areaDados = (doGabinete && !naSecretaria) || admNoTopo ? null : areaDaPasta(nomeOrg, ORG)
   // Sugestão 22: metas nos Dados. Gabinete do Prefeito, super secretaria e o dono põem as de todas as pastas; o Secretário,
   // só as da área dele (igual à regra de instituicoes_extensoes/{inst}/metas); os outros só olham.
-  const podeMetas = doGabinete || admNoTopo ? 'todas' as const : eu.tipo === 'secretario' && areaDados ? 'pasta' as const : null
+  // dono 27/12: só os chefes e a super secretaria põem meta (o Gabinete do Prefeito deixou de pôr)
+  const podeMetas = (doGabinete && podeCriarMeta(eu)) || admNoTopo ? 'todas' as const : eu.tipo === 'secretario' && areaDados ? 'pasta' as const : null
   // (o núcleo da secretaria, o gabinete e o Time ADM, o mesmo da regra planos/ do banco)
   // Modo Prefeitura: o Gabinete da prefeitura (marcado pelo dono) vê todas as secretarias
   const [marcadoGab, setGabinete] = useState(false)
@@ -309,7 +306,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => { if (alertasOk) void registrarPush(eu.id) }, [eu.id, alertasOk])
   useEffect(() => escutarAvisos(eu.id, (a) => {
     setToast(a)
-    void alertar(a.titulo, a.texto, a.urgente, a.item ? './#item/' + a.item : a.reuniao ? './#reuniao/' + a.reuniao : './')
+    // dono 27/12: um alerta só por aviso. Se o servidor já manda para este aparelho, o app não repete; em várias abas, só a primeira avisa.
+    if (!pushNesteAparelho(eu.id) && primeiraVezNoAparelho(a.id)) void alertar(a.titulo, a.texto, a.urgente, a.item ? './#item/' + a.item : a.reuniao ? './#reuniao/' + a.reuniao : './', 'aviso-' + a.id)
     setTimeout(() => setToast((t) => (t?.id === a.id ? null : t)), 6000)
   }), [eu.id])
 
@@ -423,7 +421,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'fora' && arg) tela = <ItemFora key={hash} eu={eu} org={arg} id={hash.slice(1).split('/')[2] ?? ''} nomeOrg={secs.find((s) => s.org === arg)?.nome ?? 'Secretaria'} ir={ir} />
   else if (rota === 'tela-chefe' && arg) tela = <TelaChefe key={arg} eu={eu} chefe={arg} ir={ir} />
   else if (rota === 'item') tela = <ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} />
-  else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
+  else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} itens={itens} adm={adm} gestao={gestaoTimi} />
   else if (rota === 'video' && !arg) tela = <SalasNoFone eu={eu} ir={ir} />
   else if (rota === 'video') tela = <VideoPorta key={arg} r={reunioes.find((r) => r.id === arg) ?? salasVivas.salas.find((s) => s.r.id === arg)?.r} aqui={reunioes.some((r) => r.id === arg)} eu={eu} chegou={reunioesChegaram && salasVivas.chegou} ir={ir} />
   else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} reunioes={reunioes} itens={itens} metas={gestaoTimi} />
@@ -448,6 +446,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
   else if (rota === 'prefeitura' && minhaSec) tela = <Secretaria s={{ org: ORG, nome: nomeOrg }} itens={itens} unidades={un.nome} />
   else if (rota === 'premium' && (veTudo || gabinete)) tela = <Painel area={areaDados} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
+  // dono 27/12: a aba Reunião da Central virou a página única de Reuniões; o endereço antigo cai nela, nas das metas
+  else if (rota === 'painel' && arg === 'central' && /^#painel\/central\/reuniao/.test(location.hash)) { try { sessionStorage.setItem(FILTRO_REUNIOES, 'metas') } catch { /* abre em Todas */ } location.replace('#reunioes'); tela = null }
   // Central de monitoramento (dono 21/12): #painel/central, entre a página 3 e os dados
   else if (rota === 'painel' && arg === 'central') tela = <Painel key="pg-central" area={areaDados} pagina={PAGINA_CENTRAL} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
   else if (rota === 'painel2' || (rota === 'painel' && Number(arg) > 1)) tela = <Painel area={areaDados} palco={naPagina23 ? { layout: layoutPaginas, ...barrasDaCena } : undefined} key={'pg' + (rota === 'painel2' ? 2 : Number(arg))} pagina={rota === 'painel2' ? 2 : Math.min(3 + (paginasDados?.fontes.length ?? 0), Number(arg))} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
@@ -473,11 +473,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const protecao = <ProtecaoTela dono={Boolean(eu.dono)} nome={eu.nome} orgao={ORG} />
   // dono 22/12 ("Aplica a A", proposta Trilho lateral): "Isso tem que abrir a tela toda, não tem que aparecer outras configurações do
   // app nem barras". O Pente-fino abre sem o menu lateral e sem a barra do topo do app; só o trilho dele, com "← Nosso Time".
-  // Ficam a proteção de tela, a janela da senha, as chamadas, a faixa de quem está dentro de outra secretaria e a faixa do Time ADM
+  // Ficam a proteção de tela, a janela da senha, a faixa de quem está dentro de outra secretaria e a faixa do Time ADM
   // (montada à parte, em src/telas/FaixaEspelho.tsx). Trava em scripts/travas.mjs.
-  if (rota === 'pentefino' && veDados) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} soPasta={areaDados != null} eu={eu} /></ProtecaoBloco></>
-  if (naSala) return <>{protecao}<JanelaSenha /><CamadaChamada /><ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalaDeVideo key={naSala.r.id} r={naSala.r} org={naSala.org} orgNome={naSala.org_nome} minhaOrg={nomeOrg} eu={eu} membros={membrosAtivos} online={online} podeConvidar={naSala.org === ORG && (naSala.r.criador === eu.id || adm)} tituloDe={(id) => itens.find((i) => i.id === id)?.titulo} inst={INST} celular={noCelularAgora} voltar={() => ir(salasVivas.salas.length ? '#video' : antesDasSalas.current)} /></div></ProtecaoBloco></>
-  if (salasNaTelaToda) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalasNaTelaGrande eu={eu} ir={ir} voltar={() => ir(antesDasSalas.current)} /></div></ProtecaoBloco></>
+  if (rota === 'pentefino' && veDados) return <>{protecao}<JanelaSenha />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} soPasta={areaDados != null} eu={eu} /></ProtecaoBloco></>
+  if (naSala) return <>{protecao}<JanelaSenha /><ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalaDeVideo key={naSala.r.id} r={naSala.r} org={naSala.org} orgNome={naSala.org_nome} minhaOrg={nomeOrg} eu={eu} membros={membrosAtivos} online={online} podeConvidar={naSala.org === ORG && (naSala.r.criador === eu.id || adm)} tituloDe={(id) => itens.find((i) => i.id === id)?.titulo} inst={INST} celular={noCelularAgora} voltar={() => ir(salasVivas.salas.length ? '#video' : antesDasSalas.current)} /></div></ProtecaoBloco></>
+  if (salasNaTelaToda) return <>{protecao}<JanelaSenha />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><div className="sv-cheia"><SalasNaTelaGrande eu={eu} ir={ir} voltar={() => ir(antesDasSalas.current)} /></div></ProtecaoBloco></>
   if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} eu={eu} area={areaDados} reunioes={reunioes} itens={itens} membros={membros} nomeOrg={nomeOrg} gabinete={gabinete || admNoTopo} todas={modoPrefeitura} />{rota === 'sala' && <FaixaVoltaAnalise rota={rota} ir={ir} />}<CinemaVistoria /></>
   return (
     <div className={'app' + (dadoNaTelaToda && !inicioNaTelaToda ? ' app-dado' : '') + (emCena && !dadoNaTelaToda ? ' sem-barras' : '')} data-lateral={dadoNaTelaToda ? undefined : lateral}>
@@ -494,7 +494,6 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {!espelho && !eu.visita && <><PrimeiroUso eu={eu} ir={ir} sozinho={!eu.dono} /><EnsinoDoTimi eu={eu} itens={itens} ir={ir} /></>}
       {bloqueioAberto && <BloqueioTela fechar={() => setBloqueioAberto(false)} />}
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
-      <CamadaChamada />
       {/* só aparece se a tela do dado ainda não abriu ou falhou: nunca ficar preso sem Voltar nem Sair */}
       {dadoNaTelaToda && !inicioNaTelaToda && (centralNaTelaToda
         ? <button className="btn dado-saida" onClick={() => ir(veioDe.current.startsWith('#painel/central') ? '#painel' : veioDe.current)}><Icone n="voltar" t={18} />Voltar</button>

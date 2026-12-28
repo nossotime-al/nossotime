@@ -28,6 +28,8 @@ const fechado = (i) => i.status === 'resolvido'
 /** o mesmo sentido das regras de src/lib/acoesTimi.ts, resumido */
 const pode = (a, i) => a === 'reabrir' ? fechado(i) : a === 'excluir' ? i.criador === 'eu' : fechado(i) ? false : a === 'cobrar' ? i.prazo < AGORA && i.criador === 'eu' : a === 'ciencia' ? Boolean(i.participantes.eu) && !i.ciencias?.eu : a === 'iniciar' ? Boolean(i.participantes.eu) : /_prazo$/.test(a) ? Boolean(i.pedido_prazo) : a === 'registrar' ? i.formato !== 'simples' : /_apoio$/.test(a) ? false : true
 export const base = { vida, possiveis, cria: true, podeObra: true, nomeTipo: 'Comando', cores, pode, ultimos: [], agora: AGORA }
+/** Servidor(a) como o app monta (dono 27/12 21h33): usa tudo o que o Timi faz, cria também; obra e cobrar continuam só de chefe. */
+export const SERVIDOR = { cria: true, podeObra: false, nomeTipo: 'Tarefa', vida: { ...vida, eu: { ...eu, tipo: 'setor' } } }
 
 const MUSE = null
 /** [frase, o que tem de sair, contexto a mais]. Só os campos escritos são conferidos; /regex/ confere o texto. */
@@ -59,10 +61,10 @@ export const CASOS = [
   ['bom dia Timi, pede pra Rita revisar o cardápio de sexta até quinta', { formato: 'simples', pessoas: ['rita'], titulo: 'Revisar o cardápio de sexta', prazo: em('31/12') }],
   ['pede pro João ver os carros', { formato: 'resposta', resposta: /João Silva[\s\S]*João Pedro/ }], ['pede pro João Pedro ver as notas', { formato: 'simples', pessoas: ['joaop'], titulo: 'Ver as notas' }],
   ['novo comando', { formato: 'resposta', resposta: /Para quem/ }],
-  // monitoramento e obra
-  ['monitorar a pintura do posto central, com o Carlos, até dia 30', { formato: 'monitoramento', pessoas: ['carlos'], titulo: 'Pintura do posto central', prazo: em('30/12') }],
-  ['cria um monitoramento da vacinação nas escolas com a Ana até março', { formato: 'monitoramento', pessoas: ['ana'], titulo: 'Vacinação nas escolas', prazo: em('31/3/2027') }],
-  ['obra da praça do Jacintinho, com o Carlos, até 15 de março', { formato: 'obra', pessoas: ['carlos'], titulo: 'Praça do Jacintinho', prazo: em('15/3/2027') }],
+  // monitoramento e obra (dono 27/12: viraram meta; o Timi explica e não monta)
+  ['monitorar a pintura do posto central, com o Carlos, até dia 30', { formato: 'resposta', resposta: /^Monitoramento agora é meta/ }],
+  ['cria um monitoramento da vacinação nas escolas com a Ana até março', { formato: 'resposta', resposta: /^Monitoramento agora é meta/ }],
+  ['obra da praça do Jacintinho, com o Carlos, até 15 de março', { formato: 'resposta', resposta: /^Monitoramento agora é meta/ }],
   // reunião
   ['Marca uma reunião com a Rita amanhã às 10h sobre a merenda', { formato: 'reuniao', pessoas: ['rita'], titulo: 'Merenda', prazo: em('27/12', 10) }],
   ['marca reunião com Ana e Carlos na quinta às 3 da tarde na sala 2 sobre volta às aulas', { formato: 'reuniao', pessoas: ['ana', 'carlos'], titulo: 'Volta às aulas', prazo: em('31/12', 15), local: 'Sala 2' }],
@@ -103,8 +105,11 @@ export const CASOS = [
   ['abre o chat', { formato: 'resposta', abrir: 'chat' }], ['oi', { formato: 'resposta', resposta: /Oi, Paulo/ }], ['o que você faz?', { formato: 'resposta', resposta: /assessor/ }],
   // o Muse entra: solto, comprido, dois pedidos, gente que não achei, sentido em dúvida
   ['não cobra o Carlos', MUSE], ['cobra o Carlos e marca uma reunião com a Ana', MUSE], ['pede para o Zé da oficina arrumar o carro', MUSE], ['acho que o pessoal está cansado, o que você sugere?', MUSE], ['toda segunda pede para a Ana mandar o balanço', MUSE], ['por que o Carlos atrasa tanto?', MUSE], ['qual a população de Maceió?', { formato: 'resposta', resposta: /Dados públicos/ }], ['escreve um discurso para a inauguração', { formato: 'resposta', resposta: /ainda não faço/ }], ['Ana mandou bem hoje', MUSE], ['o Carlos já resolveu o problema da chuva?', MUSE], ['como resolver a falta de médicos?', MUSE], ['cancela o contrato da empresa de lixo', MUSE], ['pede para a escola mandar a lista', MUSE], ['muda para quinta', MUSE, { comFicha: true }],
-  // Servidor(a) cria pelo formulário
-  ['cria uma tarefa para a Ana revisar o arquivo', { formato: 'resposta', abrir: 'formulario' }, { cria: false }], ['me lembre de ligar na terça', { formato: 'resposta', abrir: 'formulario' }, { cria: false }], ['Ana, levantar o estoque até sexta', { formato: 'resposta', abrir: 'formulario' }, { cria: false }],
+  // dono 27/12 21h33: o Servidor(a) usa tudo o que o Timi faz, sem exceção: monta tarefa, reunião e lembrete pela conversa
+  ['cria uma tarefa para a Ana revisar o arquivo', { formato: 'simples', pessoas: ['ana'] }, SERVIDOR], ['me lembre de ligar na terça', { formato: 'lembrete' }, SERVIDOR], ['Ana, levantar o estoque até sexta', { formato: 'simples', pessoas: ['ana'], titulo: 'Levantar o estoque', prazo: em('1/1/2027') }, SERVIDOR],
+  ['marca uma reunião com a Ana amanhã às 10h sobre a merenda', { formato: 'reuniao', pessoas: ['ana'], prazo: em('27/12', 10) }, SERVIDOR],
+  // quem cria de antes (formulário fechado para quem não cria) continua respeitado
+  ['cria uma tarefa para a Ana revisar o arquivo', { formato: 'resposta', abrir: 'formulario' }, { cria: false }],
 ]
 /** Conversas de mais de uma volta: [falas da pessoa, o resultado da última]. */
 /** Fotos do dono de 27/12 12h08 a 12h12: agenda, chefe e demandas do mês. [fala, resposta, itens] */
@@ -157,7 +162,7 @@ const AVISOS = [
 /** A conversa como na tela (conversar, em src/telas/ComandoVoz.tsx): com o formulário aberto, a fala mexe nele. Devolve, a cada fala, o que o Timi disse e o formulário. */
 export function conversa(falas, mais = {}) {
   let ficha = null, deixada, pendente, anterior, ultimaFala, ultimos = [], perdido = 0; const c0 = { ...base, ...mais }
-  const age = { eu, vida, veTudo: c0.cria, adm: false, possiveis, nomeTipo: 'Comando', arquivos: [], ir() {}, criar: async () => '' }
+  const chefe = c0.vida.eu.tipo !== 'setor', age = { eu: c0.vida.eu, vida: c0.vida, veTudo: chefe && c0.cria, adm: false, possiveis, nomeTipo: c0.nomeTipo, arquivos: [], ir() {}, criar: async () => '' }
   return falas.map((f) => {
     const aberta = ficha, sai = (texto, j) => ({ fala: f, texto, j, nome: ficha?.nome, titulo: ficha?.titulo, v: ficha && Object.fromEntries(ficha.campos.map((c) => [c.k, c.valor])) }); ficha = null
     if (!aberta && !pendente && voltaAoAssunto(f) && deixada) { ficha = deixada; deixada = undefined; return sai('Certo, vamos terminar isso. Confira:') }
@@ -178,7 +183,7 @@ export function conversa(falas, mais = {}) {
 /** Conversas já conferidas, fala a fala (dono 27/12 2h03: "corrija e trave todas as falhas"). O que ele respondeu certo uma vez não pode mudar sem querer.
  * Para travar uma conversa nova: escrever num arquivo, uma por linha, falas separadas por |, e rodar com --gravar arquivo [servidor]. Conferir a lista antes. */
 const ARQUIVO = new URL('./agente-conversas.json', import.meta.url)
-const resumida = (falas, serv) => conversa(falas, { cria: !serv }).map((r) => (r.v ? `${r.nome} | ${r.titulo} | ${Object.entries(r.v).filter(([, x]) => x).map(([k, x]) => `${k}=${x}`).join('; ')}` : `${r.texto.split('\n')[0].slice(0, 40)}${r.j?.itens?.length ? ` [${r.j.itens}]` : ''}`))
+const resumida = (falas, serv) => conversa(falas, serv ? SERVIDOR : {}).map((r) => (r.v ? `${r.nome} | ${r.titulo} | ${Object.entries(r.v).filter(([, x]) => x).map(([k, x]) => `${k}=${x}`).join('; ')}` : `${r.texto.split('\n')[0].slice(0, 40)}${r.j?.itens?.length ? ` [${r.j.itens}]` : ''}`))
 /** O relógio parado no dia do teste: sem isto, "atrasado" mudaria com o tempo. */
 const parado = (faz) => { const h = Date.now; Date.now = () => AGORA; try { return faz() } finally { Date.now = h } }
 const igual = (a, q) => q instanceof RegExp ? q.test(String(a)) : JSON.stringify(a) === JSON.stringify(q)

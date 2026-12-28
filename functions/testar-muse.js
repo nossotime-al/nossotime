@@ -100,11 +100,17 @@ console.error = () => undefined
   const daEquipe = async (corpo) => { pedidos = []; return comandoVoz({ u: setor, inst: 'maceio', org: 'o1', corpo: { pessoas: [{ id: 'p1', nome: 'Ana' }], ...corpo }, comLimite }).catch((e) => e) }
   assert.strictEqual((await daEquipe({ texto: 'oi', timi })).codigo, 403, 'quem não é do órgão falou com o Timi')
   banco.set(base, { ativo: true, tipo: 'setor' })
-  Object.assign(resposta, { formato: 'simples', resposta: 'É pelo formulário.', abrir: 'formulario' })
-  r = await daEquipe({ texto: 'crie uma tarefa', timi })
-  assert.ok(r.formato === 'resposta' && r.abrir === 'formulario' && !r.pessoas, 'Servidor(a) montou comando com o Timi')
-  assert.deepStrictEqual(pedidos[0].corpo.response_format.json_schema.schema.properties.formato.enum, ['resposta', 'acao'])
-  assert.strictEqual((await daEquipe({ texto: 'crie' })).codigo, 403, 'Servidor(a) usou o comando por voz')
+  // dono 27/12 21h33: o Timi tomou o lugar do botão de voz e o Servidor(a) usa tudo o que ele faz, sem exceção: monta tarefa, reunião e lembrete
+  Object.assign(resposta, { formato: 'simples', titulo: 'Levantar o estoque', pessoas: ['p1'], responsavel: 'p1', resposta: '', abrir: '' })
+  r = await daEquipe({ texto: 'Ana, levantar o estoque até sexta', timi })
+  assert.ok(r.formato === 'simples' && r.pessoas?.[0] === 'p1' && r.titulo === 'Levantar o estoque', 'Servidor(a) não conseguiu montar uma tarefa com o Timi')
+  assert.ok(['simples', 'reuniao', 'lembrete', 'resposta', 'acao'].every((f) => pedidos[0].corpo.response_format.json_schema.schema.properties.formato.enum.includes(f)), 'o Timi do Servidor(a) não pode montar tudo')
+  for (const formato of ['reuniao', 'lembrete']) {
+    resposta.formato = formato
+    assert.strictEqual((await daEquipe({ texto: 'monta', timi })).formato, formato, `Servidor(a) não conseguiu montar ${formato} com o Timi`)
+  }
+  Object.assign(resposta, { formato: 'simples', titulo: undefined, pessoas: undefined, responsavel: undefined })
+  assert.strictEqual((await daEquipe({ texto: 'crie' })).codigo, 403, 'o comando por voz antigo, sem o Timi, abriu para o Servidor(a)')
   // dono 26/12 23h26: ele prepara a ação; só ação conhecida, em cartão, reunião e pessoa da lista
   Object.assign(resposta, { formato: 'acao', acao: 'cobrar', itens: ['a1', 'de-outro'], pessoas: ['p1', 'px'], descricao: 'Preciso disso hoje.', valor: 'cor:<b>', resposta: 'Preparei.' })
   r = await daEquipe({ texto: 'cobra o Marcos', timi })

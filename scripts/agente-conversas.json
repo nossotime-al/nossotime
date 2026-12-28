@@ -292,10 +292,10 @@
    "Não dá para fazer isso agora. [frota]"
   ],
   "abre um monitoramento da campanha de vacinação com a Ana até março": [
-   "Monitoramento | Novo monitoramento | titulo=Campanha de vacinação; pessoas=ana; responsavel=ana; prazo=2027-03-31T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "nova obra: reforma do posto do Tabuleiro com o Carlos até julho": [
-   "Obra | Nova obra | titulo=Reforma do posto do Tabuleiro; pessoas=carlos; responsavel=carlos; prazo=2027-07-31T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "dou ciência no ofício": [
    "Dar ciência | Responder ao ofício do Ministério Público | "
@@ -494,10 +494,10 @@
    "Comando | Novo comando | titulo=Desobstruir o canal; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=urgente"
   ],
   "fazer uma obra na praça central com o Carlos até março": [
-   "Obra | Nova obra | titulo=Obra na praça central; pessoas=carlos; responsavel=carlos; prazo=2027-03-31T18:00; nivel=normal; local=Praça central"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "abre um monitoramento da campanha de dengue com a Ana até 30 de janeiro": [
-   "Monitoramento | Novo monitoramento | titulo=Campanha de dengue; pessoas=ana; responsavel=ana; prazo=2027-01-30T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "pede pra Ana e pro Carlos vistoriarem o posto do Benedito": [
    "Comando | Novo comando | titulo=Vistoriar o posto do Benedito; pessoas=ana,carlos; prazo=2026-12-28T18:00; nivel=normal"
@@ -769,10 +769,10 @@
    "Comando | Novo comando | titulo=Contar os pratos; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal"
   ],
   "abre uma obra|calçar a rua do Sol|Carlos|28/02": [
-   "Para quem é a obra, o que precisa ser fe",
-   "Obra | Nova obra | titulo=Calçar a rua do Sol; prazo=2026-12-28T18:00; nivel=normal",
-   "Obra | Nova obra | titulo=Calçar a rua do Sol; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal",
-   "Obra | Nova obra | titulo=Calçar a rua do Sol; pessoas=carlos; responsavel=carlos; prazo=2027-02-28T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta ",
+   "Comando | Novo comando | titulo=Calçar a rua do Sol; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Calçar a rua do Sol; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Calçar a rua do Sol; pessoas=carlos; responsavel=carlos; prazo=2027-02-28T18:00; nivel=normal"
   ],
   "adia a reunião da merenda|em 2 horas": [
    "Mudar reunião | Merenda escolar | quando=2026-12-28T09:00",
@@ -885,7 +885,7 @@
    "Aprovar novo prazo | Consertar o telhado da escola | "
   ],
   "fecha o telhado": [
-   "Fechar como resolvido | Consertar o telhado da escola | "
+   "Não dá para fazer isso agora. [telhado]"
   ],
   "devolve o ofício": [
    "Passar para quem?"
@@ -1115,7 +1115,7 @@
    "Com Marcos: 1 atrasado. [telhado]"
   ],
   "fecha o mutirão, já foi feito": [
-   "Fechar como resolvido | Mutirão de limpeza | texto=Já foi feito"
+   "Não dá para fazer isso agora. [mutirao]"
   ],
   "manda um lembrete pra Ana levar os papéis amanhã": [
    "Comando | Novo comando | titulo=Levar os papéis; pessoas=ana; responsavel=ana; prazo=2026-12-27T18:00; nivel=normal"
@@ -1328,34 +1328,34 @@
    "Comando | Novo comando | titulo=Levar água pro abrigo; pessoas=marcos; responsavel=marcos; prazo=2026-12-28T18:00; nivel=urgente"
   ],
   "quero acompanhar a entrega dos kits escolares até março": [
-   "Monitoramento | Novo monitoramento | titulo=Entrega dos kits escolares; prazo=2027-03-31T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "cria um monitoramento pra reforma do ginásio com o Carlos": [
-   "Monitoramento | Novo monitoramento | titulo=Reforma do ginásio; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "monitorar o estoque de insulina com a Ana até 20/02": [
-   "Monitoramento | Novo monitoramento | titulo=Estoque de insulina; pessoas=ana; responsavel=ana; prazo=2027-02-20T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "novo monitoramento: matrículas 2027, responsável Rita, até 10 de fevereiro": [
-   "Monitoramento | Novo monitoramento | titulo=Matrículas 2027; pessoas=rita; responsavel=rita; prazo=2027-02-10T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "acompanhar de perto a compra dos ônibus": [
-   "Monitoramento | Novo monitoramento | titulo=Compra dos ônibus; prazo=2026-12-28T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "começa um monitoramento sobre evasão escolar": [
-   "Monitoramento | Novo monitoramento | titulo=Evasão escolar; prazo=2026-12-28T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "abre obra da quadra do Vergel com o Carlos, prazo 30 de abril": [
-   "Obra | Nova obra | titulo=Quadra do Vergel; pessoas=carlos; responsavel=carlos; prazo=2027-04-30T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "nova obra pavimentação da rua das Flores": [
-   "Obra | Nova obra | titulo=Pavimentação da rua das Flores; prazo=2026-12-28T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "cadastra a obra da ponte com o Carlos até junho": [
-   "Obra | Nova obra | titulo=Ponte; pessoas=carlos; responsavel=carlos; prazo=2027-06-30T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "quero registrar uma obra no mercado velho": [
-   "Obra | Nova obra | titulo=Obra no mercado velho; prazo=2026-12-28T18:00; nivel=normal; local=Mercado velho"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "marca reunião com a Ana hj 16h30": [
    "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-26T16:30; modo=presencial"
@@ -1430,17 +1430,17 @@
    "Reunião | Nova reunião | titulo=Almoxarifado; pessoas=carlos,marcos; prazo=2026-12-31T09:00; modo=presencial"
   ],
   "novo monitoramento|merenda do ano|com a Rita|até novembro": [
-   "Para quem é o monitoramento, o que preci",
-   "Monitoramento | Novo monitoramento | titulo=Merenda do ano; prazo=2026-12-28T18:00; nivel=normal",
-   "Monitoramento | Novo monitoramento | titulo=Merenda do ano; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal",
-   "Monitoramento | Novo monitoramento | titulo=Merenda do ano; pessoas=rita; responsavel=rita; prazo=2027-11-30T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta ",
+   "Me conte mais: o que precisa ser feito, ",
+   "Comando | Novo comando | titulo=Merenda do ano; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Merenda do ano; pessoas=rita; responsavel=rita; prazo=2027-11-30T18:00; nivel=normal"
   ],
   "nova obra|cobertura da quadra|Carlos|na escola Pompeu|31/03": [
-   "Para quem é a obra, o que precisa ser fe",
-   "Obra | Nova obra | titulo=Cobertura da quadra; prazo=2026-12-28T18:00; nivel=normal",
-   "Obra | Nova obra | titulo=Cobertura da quadra; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal",
-   "Obra | Nova obra | titulo=Cobertura da quadra; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal; local=Escola Pompeu",
-   "Obra | Nova obra | titulo=Cobertura da quadra; pessoas=carlos; responsavel=carlos; prazo=2027-03-31T18:00; nivel=normal; local=Escola Pompeu"
+   "Monitoramento agora é meta. Crie a meta ",
+   "Monitoramento agora é meta. Crie a meta ",
+   "Carlos está com 2 cartões abertos, 1 atr [mutirao,creche]",
+   "Me conte mais: o que precisa ser feito, ",
+   "Comando | Novo comando | titulo=Na escola Pompeu; prazo=2027-03-31T18:00; nivel=normal"
   ],
   "lembrete|comprar bolo|dia 22|muda pra dia 21": [
    "Lembrar de quê, e em que dia?",
@@ -1481,12 +1481,12 @@
   "Vou entrar de férias|Reforma|Vamos fazer a reforma da escola|Comando": [
    "Férias | Férias e substituto | ",
    "Está com Carlos Lima. [creche]",
-   "Obra | Nova obra | titulo=Reforma da escola; prazo=2026-12-28T18:00; nivel=normal",
+   "Monitoramento agora é meta. Crie a meta ",
    "Para quem é o comando, o que precisa ser"
   ],
   "blablabla|Vamos fazer a reforma da escola|Comando": [
    "Estou aqui. O que você precisa?",
-   "Obra | Nova obra | titulo=Reforma da escola; prazo=2026-12-28T18:00; nivel=normal",
+   "Monitoramento agora é meta. Crie a meta ",
    "Para quem é o comando, o que precisa ser"
   ],
   "como está o mutirão?|e como está?": [
@@ -1494,10 +1494,10 @@
    "Está com Carlos Lima. [mutirao]"
   ],
   "Reforma da escola municipal Pompeu Sarmento": [
-   "Obra | Nova obra | titulo=Reforma da escola municipal Pompeu Sarmento; prazo=2026-12-28T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "Vamos construir a creche nova do Benedito Bentes": [
-   "Obra | Nova obra | titulo=Construir a creche nova do Benedito Bentes; prazo=2026-12-28T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta "
   ],
   "Quero comprar 30 computadores": [
    "Comando | Novo comando | titulo=Comprar 30 computadores; prazo=2026-12-28T18:00; nivel=normal"
@@ -1506,9 +1506,9 @@
    "Comando | Novo comando | titulo=Contratar motoristas; prazo=2026-12-28T18:00; nivel=normal"
   ],
   "Vamos ampliar o posto|Carlos|30 de abril": [
-   "Obra | Nova obra | titulo=Ampliar o posto; prazo=2026-12-28T18:00; nivel=normal",
-   "Obra | Nova obra | titulo=Ampliar o posto; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal",
-   "Obra | Nova obra | titulo=Ampliar o posto; pessoas=carlos; responsavel=carlos; prazo=2027-04-30T18:00; nivel=normal"
+   "Monitoramento agora é meta. Crie a meta ",
+   "Carlos está com 2 cartões abertos, 1 atr [mutirao,creche]",
+   "Você não tem nada marcado para sexta, 30"
   ],
   "hum|Vc tá doido|cobra o Carlos": [
    "Estou aqui. O que você precisa?",
@@ -2077,13 +2077,13 @@
    "Pedir mais prazo | Responder ao ofício do Ministério Público | prazo=2026-12-26T14:00; texto=A impressora quebrou"
   ],
   "manda um comando pro Carlos limpar a rua": [
-   "Para criar, use o formulário. Ele está a"
+   "Tarefa | Nova tarefa | titulo=Limpar a rua; pessoas=carlos; responsavel=carlos; prazo=2026-12-28T18:00; nivel=normal"
   ],
   "cria um comando": [
-   "Para criar, use o formulário. Ele está a"
+   "Para quem é o comando, o que precisa ser"
   ],
   "me lembra de levar os papéis amanhã 8h": [
-   "Para criar, use o formulário. Ele está a"
+   "Lembrete | Novo lembrete | titulo=Levar os papéis, às 08:00; dia=2026-12-27; nivel=normal"
   ],
   "não vou na reunião de orçamento, estou de licença": [
    "Recusar reunião | Orçamento 2027 | texto=Estou de licença"
@@ -2095,7 +2095,7 @@
    "Comentário | Revisar a frota | texto=Estou com problema"
   ],
   "marca uma reunião com o Paulo amanhã 10h": [
-   "Para marcar, toque em + Nova reunião."
+   "Reunião | Nova reunião | titulo=Reunião com Paulo; prazo=2026-12-27T10:00; modo=presencial"
   ],
   "quem criou você?": [
    "Sou o Timi, o assistente do Nosso Time. "
@@ -2111,6 +2111,21 @@
   ],
   "muda a letra para grande": [
    "Isso eu ainda não faço. Eu cuido dos seu"
+  ],
+  "manda uma tarefa pra Ana conferir o estoque até sexta": [
+   "Tarefa | Nova tarefa | titulo=Conferir o estoque; pessoas=ana; responsavel=ana; prazo=2027-01-01T18:00; nivel=normal"
+  ],
+  "qual a população de Maceió?": [
+   "Os dados públicos são dos chefes e gabin"
+  ],
+  "cobra o Carlos": [
+   "Não dá para fazer isso agora. [mutirao]"
+  ],
+  "o que você sabe fazer?": [
+   "Me peça como você falaria com um colega:"
+  ],
+  "quem é você?": [
+   "Me peça como você falaria com um colega:"
   ]
  }
 }

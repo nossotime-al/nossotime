@@ -2,7 +2,7 @@ import { PreviaDoComando } from './CenaDoItem'
 import { useOrbita } from './fone/Orbita'
 import { FitaDoFormulario, irAoCampo, OpcoesDoFormulario, type OpcaoDaEscolha } from './fone/Escolha'
 import { AJUDA } from '../lib/ajuda'
-import { abrirCaminhoEm, destinosNoPlano, escutarPlanos, ligarAoPlano, metaDaObra, porDadoNoPlano, type FonteDado, type Plano } from '../lib/plano'
+import { abrirCaminhoEm, destinosNoPlano, escutarPlanos, ligarAoPlano, porDadoNoPlano, type FonteDado, type Plano } from '../lib/plano'
 import { SEM_OBJETIVO } from '../lib/arvore'
 import { chaveLigada } from '../lib/caminho'
 import { Ajuda } from './Ajuda'
@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { registrarCobranca, type DadoCobrado } from '../lib/cobrancasDado'
 import { criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
-import { assinatura, diaGrande, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Item, type Membro, type Nivel, type Reuniao } from '../lib/modelo'
+import { virouMeta, assinatura, diaGrande, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, acimaDe, type Formato, type Item, type Membro, type Nivel, type Reuniao } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { NovoAberto } from './Abertos'
@@ -26,9 +26,7 @@ import { ModelosFaixa, SalvarModelo } from './Modelos'
 import { apagarModelo, guardarModelo, modeloDe, prazoDoModelo, useModelos, usouModelo, type ModeloComando } from '../lib/modelosComando'
 
 /** Núcleo (Secretário, Gabinete, Assessoria) envia Comando para todos. Setor envia Chamado só para setores. */
-const NOVA_META = 'nova'
 const horaGrande = (ms: number) => { const d = Math.ceil((ms - Date.now()) / 864e5), h = new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' }); return d > 0 ? `às ${h}, ${d === 1 ? 'em 1 dia' : `em ${d} dias`}` : `às ${h}, já passou` }
-const lerValor = (t: string) => { const v = Number(t.replace(/\s|R\$/g, '').replace(/\./g, '').replace(',', '.')); return t.trim() && Number.isFinite(v) ? v : undefined }
 
 export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = [], reunioes = [], avisos = [], doLado, gestao, chat }: { /** tela grande: a porta do Chat na conversa do lado, com quantas estão sem ler */ chat?: number; /** chefes e gabinetes: o Timi responde sobre dados públicos, metas e pente-fino */ gestao?: GestaoTimi; /** a conversa com o Timi do lado da tela grande */ doLado?: () => void; /** avisos da pessoa: o Timi conta os novos */ avisos?: Notificacao[]; reunioes?: Reuniao[]; /** os cartões que a pessoa vê: o Timi consulta estes */ itens?: Item[]; eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
   const nucleo = ehNucleo(eu.tipo)
@@ -51,10 +49,11 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     try { const x = JSON.parse(sessionStorage.getItem('pre_item') || '{}'); sessionStorage.removeItem('pre_item'); return x } catch { return {} }
   })
   // Comando por voz (dono 08/12, Modelo C): no celular, o botão Comando abre a escolha Por voz / Manual
-  // Dono 21/12: criar com IA (Por voz) é só dos gabinetes e chefes; Servidor(a) vai direto ao formulário manual
+  // Dono 21/12: o botão antigo "Por voz" é só dos gabinetes e chefes. Dono 27/12 21h33: ele foi trocado pelo Timi, que o Servidor(a) usa inteiro
   const comIa = nucleo, orbita = useOrbita()
   const [modo, setModo] = useState<'escolha' | 'voz' | 'manual'>(() => (comIa && dispositivoAgora() === 'celular' && location.hash === '#novo' && !pre.titulo && !pre.destino ? 'escolha' : 'manual'))
-  // dono 26/12: no celular o Timi fica no lugar do Criar para todos. Servidor(a) pergunta a ele; para criar, ele abre o formulário
+  // dono 26/12: no celular o Timi fica no lugar do Criar para todos. Dono 27/12 21h33: o Servidor(a) usa tudo o que o Timi faz, sem exceção:
+  // ele monta tarefa, reunião e lembrete também, com as regras do formulário dela (obra só de chefe; meta só dos chefes, no Plano)
   const [semTimi, setSemTimi] = useState(() => !(dispositivoAgora() === 'celular' && location.hash === '#novo' && !pre.titulo && !pre.destino)), comTimi = orbita && !comIa
   const [titulo, setTitulo] = useState(pre.titulo ?? '')
   const ferias = useFeriasOrgao()
@@ -62,7 +61,6 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
   const [prazo, setPrazo] = useState(pre.prazo ?? paraCampo(Date.now() + 2 * 864e5))
   const [destinos, setDestinos] = useState<string[]>(pre.destino ? [pre.destino] : [])
   const [local, setLocal] = useState('')
-  const [dinheiro, setDinheiro] = useState('')
   // dono 21/12 (item 9): o monitoramento pode entrar num objetivo do Plano da gestão já na criação (ou fica solto)
   const [planos, setPlanos] = useState<Plano[]>([])
   const [noPlano, setNoPlano] = useState('')
@@ -92,6 +90,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     ...membros.filter((m) => m.ativo && m.id !== eu.id && (nucleo || m.tipo === 'setor') && podeMarcar(eu, m)),
     ...(topo ? fora.filter((m) => m.id !== eu.id && podeMarcar(eu, m)) : []),
   ]
+  // dono 27/12 22h28: quem está acima aparece na busca, mas não se marca (o toque mostra o texto aprovado)
+  const acima = acimaDe([...membros, ...(topo ? fora : [])], eu, () => false, possiveis)
   // B2-21: quem foi marcado pelo @ na descrição também recebe o comando
   const peloArroba = marcadosNoTexto(descricao, possiveis).map((m) => m.id)
   const escolhidos = possiveis.filter((m) => destinos.includes(m.id) || peloArroba.includes(m.id))
@@ -101,7 +101,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
   const todosCuidam = formato !== 'simples' && nucleo && Boolean(noPlano)
   const respDoComando = todosCuidam ? escolhidos[0]?.id ?? '' : escolhidos.length === 1 ? escolhidos[0].id : escolhidos.some((m) => m.id === respCmd) ? respCmd : ''
   // sugestão 4 (14/12, desenho A): modelos de cada pessoa; um toque preenche o formulário
-  const modelos = useModelos(eu.id).filter((m) => (nucleo || m.formato !== 'obra') && (!comCentral || (m.formato !== 'simples') === projeto))
+  const modelos = useModelos(eu.id).filter((m) => (m.formato !== 'simples') === projeto)
   const [modeloAtivo, setModeloAtivo] = useState('')
   function aplicarModelo(m: ModeloComando) {
     const ids = new Set(possiveis.map((p) => p.id))
@@ -118,6 +118,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
 
   /** Cria o comando/monitoramento (formulário manual e comando por voz usam o mesmo caminho). */
   async function criarEnviar(e: EnvioComando, /** o Timi confirma na própria conversa, sem trocar de tela */ fica = false): Promise<string> {
+    // dono 27/12: monitoramento virou meta. Só o projeto da Central (dentro de uma meta) nasce como monitoramento ou obra
+    if (e.formato !== 'simples' && !projeto) throw new Error(virouMeta(eu))
     const marcados = possiveis.filter((m) => e.destinos.includes(m.id))
     const dados = {
       tipo, nivel: e.nivel, formato: e.formato, titulo: e.titulo, descricao: e.descricao || undefined, prazo: e.prazo, local: e.local || undefined,
@@ -140,9 +142,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
       // sugestão 5 (14/12): todo monitoramento, de qualquer assunto, ganha cartões e etapas da IA (roda no servidor; falha não desfaz o item)
       if (e.formato !== 'simples' && !daCentral) void gerarEtapas(novo, o || undefined).catch(() => undefined)
     }
-    // dono 23/12 22h04: a obra também é uma meta; se não entrar numa que já existe, ganha a dela
-    if (id && e.formato === 'obra' && nucleo && noPlano === NOVA_META && modo === 'manual') await metaDaObra({ id, criado_em: Date.now(), prazo: e.prazo }, e.titulo, e.local, lerValor(dinheiro)).catch(() => undefined)
-    else if (id && e.formato !== 'simples' && noPlano && noPlano !== NOVA_META && modo === 'manual') { const [pid, pr] = noPlano.split('|'); await ligarAoPlano({ id, criado_em: Date.now(), prazo: e.prazo }, pid, pr).catch(() => undefined)
+    // dono 27/12: a obra não ganha mais meta própria aqui; entra numa meta que já existe ou fica em "Sem meta"
+    if (id && e.formato !== 'simples' && noPlano && modo === 'manual') { const [pid, pr] = noPlano.split('|'); await ligarAoPlano({ id, criado_em: Date.now(), prazo: e.prazo }, pid, pr).catch(() => undefined)
       if (pre.ligar) { const { resumo, ...fonte } = pre.ligar; await porDadoNoPlano(pid, fonte, resumo).catch(() => undefined) } }
     if (modeloAtivo && modo === 'manual') void usouModelo(eu.id, modeloAtivo).catch(() => undefined)
     // dono 21/12: veio do "Virar comando" da análise/reunião: marca a linha e mantém o "Voltar" no comando criado
@@ -150,14 +151,14 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     if (fica) return id
     // cobrança de um número (dono 23/12): enviou, volta para o número, que já mostra a cobrança feita
     if (lerVolta() && (pre.dado || !id)) { voltar(ir); return id }
-    if (projeto) { abrirCaminhoEm((id && noPlano !== NOVA_META && noPlano.split('|')[0]) || (noPlano === NOVA_META ? '' : SEM_OBJETIVO)); return id } // já está na Central, no objetivo escolhido ou em "Sem objetivo"
+    if (projeto) { abrirCaminhoEm((id && noPlano.split('|')[0]) || SEM_OBJETIVO); return id } // já está na Central, no objetivo escolhido ou em "Sem objetivo"
     ir(id ? '#item/' + id : '#painel')
     return id
   }
 
   // celular em Órbita: o microfone já é a primeira tela; "Escrever" abre o formulário de sempre
   if (modo === 'escolha' && !orbita) return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
-  if (doLado || (modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita || doLado ? { avisos, eu, itens, reunioes, membros, online, secretarias, ir, cria: comIa, gestao, chat, criar: (e) => criarEnviar(e, true) } : undefined} escrever={doLado ? () => { doLado(); ir('#novo') } : orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
+  if (doLado || (modo !== 'manual' && comIa) || (comTimi && !semTimi)) return <ComandoVoz timi={orbita || doLado ? { avisos, eu, itens, reunioes, membros, online, secretarias, ir, cria: true, gestao, chat, criar: (e) => criarEnviar(e, true) } : undefined} escrever={doLado ? () => { doLado(); ir('#novo') } : orbita ? () => { setModo('manual'); setSemTimi(true) } : undefined} ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} acima={acima} minhaSec={minhaSec} online={online} voltar={() => (orbita ? ir('#painel') : setModo('escolha'))} enviar={async (e) => { await criarEnviar(e) }}
     reuniao={(r) => { sessionStorage.setItem('pre_reuniao', JSON.stringify(r)); ir('#reunioes') }}
     lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual'); setSemTimi(true) }} />
 
@@ -165,7 +166,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
     <div className={'opcoes nv-tipos' + guarda(!aberto && formato === 'simples', 'tipo')} data-parte="tipo" {...fita(true)}>
       <p className="dica aj-linha" style={{ flexBasis: '100%' }}>O que criar<Ajuda chave="formato" /></p>
       <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}><Icone n="avisos" t={20} /> {nomeTipo}</button>
-      {!comCentral && <button type="button" className={'opcao' + (!aberto && formato !== 'simples' ? ' on' : '')} onClick={() => { setAberto(false); if (formato === 'simples') setFormato('monitoramento') }}><Icone n="grafico" t={20} /> Criar Monitoramento</button>}
+      {/* dono 27/12: o botão de criar monitoramento saiu para todos os perfis; virou meta (projeto e obra só pelo Novo da Central) */}
       {lembrete && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}><Icone n="relogio" t={20} /> Lembrete</button>}
     </div>
   )
@@ -235,24 +236,23 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [], itens = []
         {/* dono 21/12 (item 9): obra deixou de ser um botão à parte; é um tipo de monitoramento */}
         {formato !== 'simples' && !outraSec && nucleo && (
           <div className="ob-tipo" {...fita(formato === 'obra')}>
-            <label className="troca"><input type="checkbox" checked={formato === 'obra'} onChange={(e) => { setFormato(e.target.checked ? 'obra' : 'monitoramento'); setNoPlano(e.target.checked ? noPlano || NOVA_META : noPlano === NOVA_META ? '' : noPlano) }} /> É uma obra</label>
+            <label className="troca"><input type="checkbox" checked={formato === 'obra'} onChange={(e) => { setFormato(e.target.checked ? 'obra' : 'monitoramento') }} /> É uma obra</label>
             {formato === 'obra' && <small className="dica">Quem for marcado atualiza a obra no painel dele, com fotos e a localização do aparelho na hora. A obra aparece no mapa da Central.</small>}
           </div>
         )}
         {formato === 'obra' && <label className="campo" {...fita(Boolean(local.trim()))}>Local da obra<input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: EM Padre Brandão" /></label>}
-        {formato === 'obra' && nucleo && noPlano === NOVA_META && <label className="campo" {...fita(Boolean(dinheiro.trim()))}>Dinheiro previsto (se já souber)<input inputMode="decimal" value={dinheiro} onChange={(e) => setDinheiro(e.target.value)} placeholder="Ex.: 1.200.000" /></label>}
         {formato !== 'simples' && !outraSec && nucleo && (destinosPlano.length > 0 || formato === 'obra') && (
           <label className="campo" {...fita(Boolean(noPlano))}>Faz parte de uma meta?
             <select value={noPlano} onChange={(e) => setNoPlano(e.target.value)}>
               <option value="">{comCentral ? 'Não, fica em "Sem meta" na Central' : 'Não, fica solto (gestão do dia a dia)'}</option>
-              {formato === 'obra' && <option value={NOVA_META}>A obra é a própria meta (recomendado)</option>}
+              {/* dono 27/12: meta nova só na página Nova meta da Central, e só pelos chefes e pela super secretaria */}
               {destinosPlano.map((o) => <option key={o.pid + o.programa} value={o.pid + '|' + o.programa}>{o.rotulo}</option>)}
             </select>
             <small className="dica">{pre.ligar ? `O número “${pre.ligar.nome}” também fica ligado à meta que você escolher.` : 'Dá para ligar depois também, sem perder o que já foi feito.'}</small>
           </label>
         )}
         {!outraSec && <div className="campo nv-quem" {...fita(escolhidos.length > 0)}>Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
-          <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} soBusca />
+          <EscolherPessoas membros={possiveis} acima={acima} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} soBusca />
         </div>}
         {/* dono 27/12: comando com mais de uma pessoa marcada sempre tem um responsável, que é quem fecha (vale também para o comando simples) */}
         {!outraSec && escolhidos.length > 1 && todosCuidam && <p className="dica">Todos os marcados são responsáveis por este projeto. Quem encerra é você.</p>}

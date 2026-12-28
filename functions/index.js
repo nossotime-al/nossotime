@@ -10,6 +10,8 @@ const admin = require('firebase-admin')
 const { semIngles, semInglesDados, semInglesWhats } = require('./sem-ingles')
 const { tokensDe } = require('./aparelhos')
 const { textoNivel } = require('./niveis')
+const { umaVezPorEvento, primeiraVez, tokensUnicos } = require('./aviso-uma-vez') // dono 27/12: cada aviso sai uma vez só
+const { cobraDemandaFechada } = require('./demanda-fechada') // dono 27/12: resolvida não cobra mais
 admin.initializeApp({ databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
 
 /** B2-03: monta a mensagem completa do aviso (cartão, nível, prazo, descrição) e manda pelo WhatsApp. */
@@ -48,16 +50,21 @@ functions.cloudEvent('avisoPush', async (ev) => {
   const p = caminho.split('/') // instituicoes / inst / orgaos / org / avisos / uid / k
   const uid = p[5]
   if (!uid || !aviso || !aviso.titulo) return
+  // dono 27/12: o mesmo aviso (ou o mesmo texto em 2 minutos) não sai de novo, nem no aparelho nem no WhatsApp
+  if (!(await primeiraVez(admin.database(), p[1], p[3], uid, p[6], aviso))) return // também cobre o evento entregue duas vezes
+  // dono 27/12: demanda já resolvida não cobra mais. Cobrança ou prazo de cartão fechado não sai no celular nem no
+  // WhatsApp, e o aviso fica como lido (o app também tira da lista). A notícia do fechamento continua saindo.
+  if (await cobraDemandaFechada(admin.database(), p[1], p[3], aviso)) { await admin.database().ref(caminho).update({ lido: true }).catch(() => undefined); return }
   // B2-03 (dono): toda notificação da pessoa vai também para o WhatsApp dela, com todos os detalhes.
   // Desligado até a finalização (WHATSAPP_LIGADO=1 e o modelo aviso_pessoa aprovado na Meta).
   await whatsappDoAviso(p[1], p[3], uid, aviso).catch((e) => console.error('whatsapp aviso', e.message))
-  const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op')
+  const lista = tokensUnicos(Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op'))
   if (!lista.length) return
   const url = aviso.item ? `./#item/${aviso.item}` : aviso.reuniao ? `./#reuniao/${aviso.reuniao}` : './'
   const texto = String(aviso.texto || '')
   const r = await admin.messaging().sendEachForMulticast({
     tokens: lista.map(([, t]) => t.token),
-    data: semInglesDados({ titulo: String(aviso.titulo), texto, url, urgente: aviso.urgente ? '1' : '', tag: String(aviso.titulo) + texto }),
+    data: semInglesDados({ titulo: String(aviso.titulo), texto, url, urgente: aviso.urgente ? '1' : '', tag: 'aviso-' + p[6] }), // a mesma etiqueta do app aberto: um alerta por aparelho
     webpush: { headers: { Urgency: 'high', TTL: '86400' } },
   })
   // aparelho que desinstalou ou tirou a permissão: apaga o registro
@@ -81,7 +88,7 @@ const caminhoDe = (ev) => String(ev.ref || ev.subject || '').replace(/^refs\//, 
 async function enviarOp(uids, msg) {
   const alvo = [...new Set(uids.filter(Boolean))]
   for (const uid of alvo) {
-    const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app === 'op')
+    const lista = tokensUnicos(Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app === 'op'))
     if (!lista.length) continue
     const r = await admin.messaging().sendEachForMulticast({
       tokens: lista.map(([, t]) => t.token),
@@ -134,6 +141,7 @@ functions.cloudEvent('opInspecao', async (ev) => {
   const comecou = !antes && Date.now() - Date.parse(agora.created_at || agora.updated_at || '') < 5 * 60e3
   const concluiu = antes && antes.status !== 'completed' && agora.status === 'completed'
   if (!comecou && !concluiu) return
+  if (!(await umaVezPorEvento(db(), ev))) return // dono 27/12: o mesmo evento não avisa duas vezes
   const escola = (await db().ref(`orgaos/${org}/unidades/${agora.unit_id}/name`).get()).val() || 'Escola'
   const quem = (await usuariosOp(org, (u) => u.role === 'adm_operacao')).filter((u) => u !== agora.owner)
   await enviarOp(quem, comecou
@@ -143,6 +151,7 @@ functions.cloudEvent('opInspecao', async (ev) => {
 
 // robôs vigias de segurança (registro e alertas)
 require('./vigias')
+require('./apagar-junto') // dono 27/12: apagou a meta ou o projeto, sai junto tudo o que era dele
 require('./semanal')
 require('./passe')
 require('./codigoWhats') // dono 13/12: segunda etapa pelo WhatsApp nos três apps (entrar e ligar)
@@ -155,6 +164,7 @@ require('./senha') // dono 14/12: senha de 6 dígitos criada, trocada e conferid
 require('./salaVideo') // dono 27/12: passe da sala de vídeo, só para quem pode entrar na reunião (função passeVideo)
 require('./pente-fino') // dono 21/12: página exclusiva Pente-fino dos contratos (função penteFino, depois da senha e do cargo)
 require('./demo') // dono 20/12 (sugestão 46): cliente de demonstração para vendas (função demoCliente)
+require('./anexo') // dono 27/12: anexo só para quem pode ver (função anexoSeguro)
 require('./espelho') // dono 13/12: entrar como qualquer cliente ou usuário pelo Time ADM (função entrarComo)
 require('./assistenteAdm') // assistente do dono no Time ADM (Claude)
 require('./conexoes') // dono 22/12: Central de conexões do Time ADM (conexoesAdm, apiNossoTime, conexoesBuscar)
@@ -172,10 +182,11 @@ functions.cloudEvent('fixadoPush', async (ev) => {
   const p = caminhoDe(ev).split('/') // instituicoes / inst / orgaos / org / fixados / id
   const inst = p[1]; const org = p[3]
   if (!inst || !org || !a || !a.titulo) return
+  if (!(await umaVezPorEvento(db(), ev))) return // dono 27/12: o mesmo evento não avisa duas vezes
   const ms = await db().ref(`instituicoes/${inst}/orgaos/${org}/membros`).get()
   const uids = Object.entries(ms.val() || {}).filter(([, m]) => m && m.ativo === true).map(([uid]) => uid)
   for (const uid of uids) {
-    const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op')
+    const lista = tokensUnicos(Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op'))
     if (!lista.length) continue
     const r = await admin.messaging().sendEachForMulticast({
       tokens: lista.map(([, t]) => t.token),
@@ -193,17 +204,6 @@ functions.cloudEvent('fixadoPush', async (ev) => {
  */
 const { registrarFechamento } = require('./fechamento-indices.js')
 functions.http('fecharIndices', registrarFechamento())
-
-/* ------------------------------------------------------------------ Chamada de voz e vídeo (13/12)
- * O celular toca com o app fechado. Ver chamadas.js.
- */
-const chamadas = require('./chamadas')
-functions.cloudEvent('chamadaPush', async (ev) => {
-  await chamadas.chamadaPush(ev)
-  await chamadas.limparAntigas().catch((e) => console.error('limpar chamadas', e.message))
-})
-functions.http('chamadaServidores', chamadas.chamadaServidores)
-functions.cloudEvent('chamadaUso', chamadas.chamadaUso)
 
 /* ------------------------------------------------------------------ Substituto nas férias (sugestão 7, 14/12)
  * O que entra na caixa de quem está de férias entra também na caixa do substituto. Ver ferias.js.

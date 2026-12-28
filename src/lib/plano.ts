@@ -12,7 +12,7 @@ import { onValue, push, ref, update, type Unsubscribe } from 'firebase/database'
 import { auth, db, INST, ORG, limpo } from './firebase'
 import { listaCartoes, type CartaoEtapas } from './etapas'
 import { fechado, percentual, type Item, type Membro } from './modelo'
-import { fraseDaMeta, type MetaDoPlano } from './metaCentral'
+import type { MetaDoPlano } from './metaCentral'
 import type { Adiada, Conclusao, Fase } from './conclusao'
 
 const DIA = 864e5
@@ -36,6 +36,8 @@ export type Plano = {
   /** sugestões pedidas para uma meta que já vale: aprovadas, entram nela e este rascunho é arquivado */
   para?: string
   /** como a meta terminou (dono 27/12, src/lib/conclusao.ts); só o chefe grava */
+  /** dono 27/12: apagada pelo chefe; o servidor tira junto as reuniões dela (functions/apagar-junto.js) */
+  apagada?: { em: number; por: string; nome?: string; levou?: { reunioes: number; comandos_da_ata_ficaram: number } }
   conclusao?: Conclusao; /** as fases que passaram, quando a meta continua (dono 27/12) */ fases?: Record<string, Fase>; /** "Ainda não, seguir medindo" */ adiada?: Adiada
 }
 export type DadoNoPlano = { nome: string; resumo?: string; em: number; /** de que leitura pronta ele vem: o valor de hoje se atualiza sozinho no Caminho */ quadro?: string; num?: string }
@@ -157,6 +159,12 @@ export function destinosNoPlano(planos: Plano[]): { pid: string; programa: strin
 export async function arquivarPlano(p: Plano) {
   await update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${p.id}`), { estado: 'arquivado' })
 }
+/** Dono 27/12: apagar a meta leva junto o que era dela. A marca "apagada" faz o servidor (functions/apagar-junto.js)
+ *  mandar as reuniões da meta para a lixeira e tirar os avisos delas, em qualquer app e aparelho. */
+export async function apagarMeta(p: Pick<Plano, 'id'>) {
+  const u = auth.currentUser
+  await update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${p.id}`), { estado: 'arquivado', apagada: { em: Date.now(), por: u?.uid ?? '', nome: (u?.displayName ?? '').slice(0, 120) } })
+}
 export const novoPid = () => push(noPlanos()).key!
 export const souEu = () => auth.currentUser?.uid ?? ''
 
@@ -225,11 +233,6 @@ export async function guardarMetaNova(objetivo: string, prazo: number, meta: Met
 export const mudarMeta = (pid: string, campos: Record<string, unknown>) => update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}`), campos)
 /** Meta escrita à mão: a pessoa informa o número novo e o histórico fica guardado. */
 export const informarNumero = (pid: string, v: number, quem: string) => { const em = Date.now(); return mudarMeta(pid, { 'meta/atual': v, 'meta/atual_em': em, 'meta/atual_por': quem, [`meta/leituras/${em}`]: { v, em, por: quem } }) }
-/** A obra criada pelo formulário (também no celular) vira uma meta: 100% das fases até o prazo. */
-export async function metaDaObra(item: { id: string; criado_em: number; prazo: number }, nome: string, local?: string, dinheiro?: number) {
-  const meta: MetaDoPlano = { de: 'obra', nome: nome.slice(0, 120), u: '%', casas: 0, sentido: 'subir', base: 0, meta: 100, desde: Date.now(), local: local || undefined, dinheiro }
-  await ligarAoPlano(item, await guardarMetaNova(fraseDaMeta(meta), item.prazo, meta), SEM_GRUPO)
-}
 
 /* ------------------------------------------------------------------ concluir (dono 27/12: "O Nosso Time avisa e o chefe confirma") */
 const semIndefinido = (c: Conclusao): Conclusao => limpo({ ...c, texto: c.texto.trim().slice(0, 1500), fotos: c.fotos ?? {} }) as Conclusao

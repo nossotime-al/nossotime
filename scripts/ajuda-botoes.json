@@ -15,23 +15,6 @@
  "src/ProtecaoBloco.tsx": {
   "Tentar de novo": "isento:tentar de novo"
  },
- "src/chamada/Chamada.tsx": {
-  "classe:ch-ligar-b": "isento:ícones de ligar por voz e vídeo, com dica no título, dentro do cabeçalho de outras telas",
-  "Parar": "isento:faixa vermelha já diz que a tela está sendo mostrada",
-  "Agora não Recusar": "isento:chamada tocando: ações claras",
-  "Só voz": "isento:chamada tocando: ações claras",
-  "Atender": "isento:chamada tocando: ações claras",
-  "classe:ch-bolha-b": "isento:ícone da bolha da chamada minimizada",
-  "aria:Abrir a chamada": "isento:ícone da bolha da chamada minimizada",
-  "aria:Encerrar a chamada": "isento:ícone da bolha da chamada minimizada",
-  "aria:Minimizar e continuar usando o app": "isento:minimizar",
-  "Cancelar Encerrar": "grupo:g3-ch-controles",
-  "Fechar": "isento:fechar",
-  "sem-texto": "grupo:g3-ch-controles",
-  "Mostrar a tela Você escolhe a tela, a janela ou a aba": "isento:opção já explicada no próprio botão, depois de pergunta clara",
-  "Mostrar só este app Só o app aparece, o resto do aparelho não Este aparelho não ": "isento:opção já explicada no próprio botão, depois de pergunta clara",
-  "Agora não": "isento:agora não"
- },
  "src/lib/fotoPerfil.tsx": {
   "Trocar foto Colocar foto": "isento:não é botão principal",
   "Tirar": "isento:não é botão principal",
@@ -399,7 +382,6 @@
   "· online": "isento:não é botão principal",
   "sem-texto": "grupo:g3-chat-envio",
   "aria:Voltar": "isento:voltar",
-  "➜ Comando Tarefa": "grupo:g3-chat-envio",
   "classe:pilula": "grupo:g3-chat-envio",
   "aria:Respostas rápidas": "grupo:g3-chat-envio",
   "Enviar": "grupo:g3-chat-envio"
@@ -736,7 +718,7 @@
   "Depois": "isento:agora não"
  },
  "src/telas/LevarParaCentral.tsx": {
-  "Criar uma meta Você diz aonde quer chegar e até quando. Aonde quer chegar, os pr": "grupo:g2-central-levar",
+  "Criar uma meta Aonde quer chegar, os projetos, quem cuida e as reuniões.": "grupo:g2-central-levar",
   "Ver na Central Você já acompanha este número.": "grupo:g2-central-levar",
   "Parar de acompanhar Ele sai da aba Acompanho.": "grupo:g2-central-levar",
   "Só acompanhar Fica na aba Acompanho e avisa quando mudar.": "grupo:g2-central-levar",
@@ -852,7 +834,6 @@
  },
  "src/telas/NovoItem.tsx": {
   "sem-texto": "grupo:urgencia",
-  "Criar Monitoramento": "grupo:formato",
   "Lembrete": "grupo:formato"
  },
  "src/telas/ObrasFederais.tsx": {
@@ -1119,7 +1100,13 @@
   "Salvar ata": "isento:não é botão principal",
   "Encerrar reunião": "isento:não é botão principal",
   "Editar": "isento:não é botão principal",
-  "Excluir": "isento:não é botão principal"
+  "Excluir": "isento:não é botão principal",
+  "Fechar Ver": "isento:abre e fecha a lista do prometido antes",
+  "Sem responsável": "isento:linha de lista que abre o comando",
+  "+ Marcar reunião": "grupo:g5-reu-nova",
+  ", · Meta": "isento:cartão da faixa que põe a reunião em destaque",
+  "Encerradas e atas ( )": "isento:mostra a lista das encerradas",
+  "·": "isento:linha de lista que abre a reunião"
  },
  "src/telas/RiscoGeologico.tsx": {
   "Mostrar menos Ver todos ( )": "isento:mostrar mais ou menos"
@@ -1251,7 +1238,8 @@
   "Ver todos ( ) em Demandas": "isento:mostrar todos nas Demandas",
   "já que vai ter mais espaço, melhore": "isento:linha de lista que abre o próprio item",
   "A mais atrasada Mais perto do prazo": "isento:não é botão principal",
-  "·": "isento:linha de lista que abre a própria reunião"
+  "·": "isento:linha de lista que abre a própria reunião",
+  "Fazer a ata": "isento:não é botão principal"
  },
  "src/telas/fone/Timi.tsx": {
   "Ver mais": "isento:mostrar mais",
@@ -1371,6 +1359,7 @@
   "·": "isento:cartão de lista que abre o próprio item",
   "×": "isento:✕ que tira da escolha",
   "classe:pb-li": "isento:pessoa da lista de busca",
+  "classe:pb-li pb-acima": "isento:pessoa acima na lista de busca: o toque só mostra o aviso",
   "Todo o setor": "isento:opção da lista de busca",
   "+": "isento:pessoa da lista para escolher"
  },

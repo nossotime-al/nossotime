@@ -15,7 +15,7 @@ import { criarItem, criarReuniao, montarPlano } from '../lib/dados'
 import { aprovarPlano, arquivarPlano, guardarMetaNova, mudarMeta, novoPid, type Plano as TPlano, type ProgramaProposto, type ProjetoProposto } from '../lib/plano'
 import { alvoDe, datasAte, fraseDaMeta, mostrar, noMes, type MetaDoPlano, type Numero } from '../lib/metaCentral'
 import { listaCartoes, type CartaoEtapas } from '../lib/etapas'
-import { doCampo, paraCampo, type Membro } from '../lib/modelo'
+import { doCampo, paraCampo, podeCriarMeta, SO_CHEFES_META as SO_CHEFES, type Membro } from '../lib/modelo'
 import { ORG } from '../lib/firebase'
 import { casaDoProjeto, sugerirPessoa } from '../lib/responsaveis'
 import { SeletorPessoas, usePessoas } from './Responsaveis'
@@ -236,6 +236,7 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
   const ordem = useMemo(() => ordenados(l), [l])
   useEffect(() => { if (passo !== 2) return; setQuem((q) => ({ ...Object.fromEntries(ordem.map((x) => { const s = sugerirPessoa(x.setor, pessoas); return [x.id, s ? [s] : []] })), ...Object.fromEntries(Object.entries(q).filter(([, v]) => v.length)) })) }, [passo, pessoas, ordem])
   const guardar = async (m: MetaPronta, continuar: boolean) => {
+    if (!podeCriarMeta(eu)) { setErro(SO_CHEFES); return } // dono 27/12
     setOcupado(true); setErro('')
     try {
       const id = await guardarMetaNova(m.objetivo, m.prazo, m.meta)
@@ -268,7 +269,7 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
       }
       // as pessoas daqui que cuidam de algum projeto são convidadas; o aviso vai só na primeira reunião
       const conv = membros.filter((m) => m.id !== eu.id && ordem.some((x) => quem[x.id]?.includes(m.id) && (!pessoas.find((y) => y.id === m.id)?.org || pessoas.find((y) => y.id === m.id)?.org === ORG)))
-      for (const [k, d] of datas.entries()) await criarReuniao(eu, { assunto: `Reunião de monitoramento: ${p.objetivo}`.slice(0, 140), quando: doCampo(d.q) ?? 0, pauta: '', modo, local: '', link: '', meta: p.id }, conv, k > 0)
+      for (const [k, d] of datas.entries()) await criarReuniao(eu, { assunto: `Reunião da meta: ${p.objetivo}`.slice(0, 140), quando: doCampo(d.q) ?? 0, pauta: '', modo, local: '', link: '', meta: p.id }, conv, k > 0)
       abrir(p.id)
     } catch (e) { setErro((e as Error).message || 'Não deu para concluir agora. O que já foi criado está na meta.') } finally { setOcupado(false) }
   }
@@ -282,7 +283,8 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
     <section className="nmt" data-tela="plano" aria-label="Nova meta">
       <header className="nmt-cab"><div><button type="button" className="gv-voltar" onClick={voltar}><Icone n="voltar" t={18} />{passo === 0 ? 'Voltar' : passo === 1 ? (pid || feita ? (obra ? 'Voltar à obra' : 'Voltar à meta') : 'Voltar') : nomePasso(PASSOS[passo === 3 && !ordem.length ? 1 : passo - 1])}</button><h1>{tit}</h1>{p && passo > 0 && <p>{p.objetivo}, até {dataCurta(p.prazo)}</p>}</div>
         <ol className="nmt-passos">{PASSOS.map((t, k) => <li key={t} aria-current={k === passo ? 'step' : undefined} className={k < passo ? 'feito' : k === passo ? 'on' : ''}><i>{k < passo ? <Icone n="ok" t={14} /> : k + 1}</i>{nomePasso(t)}</li>)}</ol><BotaoLayoutCentral /></header>
-      {passo === 0 ? <PassoMeta area={area} numeros={numeros} paginas={paginas} doApp={doApp} pre={pre} guardar={(m, c) => void guardar(m, c)} ocupado={ocupado} erro={erro} />
+      {passo === 0 && !podeCriarMeta(eu) ? <p className="gs-mut gs-vazio" role="note">{SO_CHEFES}</p>
+        : passo === 0 ? <PassoMeta area={area} numeros={numeros} paginas={paginas} doApp={doApp} pre={pre} guardar={(m, c) => void guardar(m, c)} ocupado={ocupado} erro={erro} />
         : !p ? <p className="gs-mut gs-vazio">Carregando a meta…</p>
         : <>
           <div className="nmt-corpo">

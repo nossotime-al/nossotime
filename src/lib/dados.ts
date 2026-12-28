@@ -3,8 +3,9 @@ import type { Local } from './posicao'
 import {
   equalTo, get, increment, orderByChild, query, onChildAdded, onDisconnect, onValue, push, ref, remove, serverTimestamp, set, update, type Unsubscribe,
 } from 'firebase/database'
-import { deleteObject, getDownloadURL, ref as sref, uploadBytes, uploadBytesResumable } from 'firebase/storage'
+import { deleteObject, ref as sref, uploadBytes, uploadBytesResumable } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './firebase'
+import { enderecoSemChave } from './anexoSeguro'
 import { emEspelho } from './espelho'
 import { AVISO_VIDEO, ehVideo } from './semVideo'
 import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
@@ -18,7 +19,7 @@ import { casaDoProjeto } from './responsaveis'
 import { casas } from './casas'
 import { etapaCompleta, genteDo, mudancasDaTroca } from './etapaTime'
 import { camposDaMudanca, dataPorExtenso, emOutroDia, mudouData, quemAvisar } from './reuniaoData'
-import { assinatura, chefeDoRadar, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
+import { assinatura, fechado, chefeDoRadar, JANELA_RESPOSTAS, RESPOSTAS_AO_CHEFE, respondeComCredito, textoRespostasAcabaram, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
 import { daCentral, quemFazAtaJaEsta } from './ata'
 
 /* ---------------------------------------------------------------- escutas */
@@ -83,7 +84,7 @@ export async function enviarArquivo(pasta: string, arquivo: File): Promise<Anexo
   const nome = `${Date.now()}-${arquivo.name.replace(/[^\w.-]+/g, '_').slice(-60)}`
   const r = sref(storage, `nossotime/${INST}/${ORG}/${pasta}/${nome}`)
   await uploadBytes(r, arquivo, { contentType: arquivo.type })
-  return { url: await getDownloadURL(r), nome: arquivo.name, tipo: arquivo.type }
+  return { url: enderecoSemChave(r.fullPath), nome: arquivo.name, tipo: arquivo.type } // sem chave: só abre pelo servidor (anexoSeguro)
 }
 export const enviarVarios = (pasta: string, arqs: File[]) => Promise.all(arqs.map((a) => enviarArquivo(pasta, a)))
 
@@ -389,6 +390,8 @@ export function cobradosPor(item: Pick<Item, 'participantes' | 'criador' | 'form
 }
 export async function cobrar(item: Item, eu: Membro, texto: string, org: string | undefined = item.org) {
   if (!texto.trim()) throw new Error('Escreva a cobrança.')
+  // dono 27/12: demanda já resolvida não se cobra mais (o servidor também barra o aviso)
+  if (fechado(item)) throw new Error('Isso já foi resolvido: não precisa mais cobrar.')
   // Cobrança séria (dono, 06/12): fica no item com para quem foi; cada um vê uma janela vermelha até dar retorno,
   // e quem cobrou vê a hora em que cada um viu. O celular recebe com prioridade alta e o servidor reenvia em 2 horas.
   const para: Record<string, string> = {}
@@ -412,7 +415,7 @@ export async function verCobranca(item: Item, cid: string, eu: Membro, resposta?
 /** Cobranças que esperam retorno meu, mais antigas primeiro. */
 export function cobrancasPendentes(itens: Item[], uid: string) {
   const l: { item: Item; cid: string; c: Cobranca }[] = []
-  for (const i of itens) for (const [cid, c] of Object.entries(i.cobrancas ?? {})) if (c.para?.[uid] && !c.vistas?.[uid] && i.status !== 'resolvido' && i.status !== 'cancelado') l.push({ item: i, cid, c })
+  for (const i of itens) for (const [cid, c] of Object.entries(i.cobrancas ?? {})) if (c.para?.[uid] && !c.vistas?.[uid] && !fechado(i)) l.push({ item: i, cid, c })
   return l.sort((a, b) => a.c.em - b.c.em)
 }
 /* Cancelar, Editar e Repassar (Diretriz V15): só antes da conclusão, sempre com autor, data e motivo no histórico. */
@@ -732,9 +735,35 @@ export async function enviarAnexoChat(p: string, arquivo: Blob, nome: string, or
   if (!/^(image|audio)\//.test(tipo) && tipo !== 'application/pdf') throw new Error('Envie foto, PDF ou áudio.')
   const r = sref(storage, `nossotime/${INST}/${org || ORG}/chats/${p}/${Date.now()}-${nome.replace(/[^\w.-]+/g, '_').slice(-60)}`)
   await uploadBytes(r, arquivo, { contentType: tipo })
-  return { url: await getDownloadURL(r), nome, tipo }
+  return { url: enderecoSemChave(r.fullPath), nome, tipo } // sem chave: só as duas pessoas da conversa, pelo servidor
 }
-export async function enviarMensagem(eu: Membro, outro: Pick<Membro, 'id' | 'nome'>, texto: string, anexo?: Anexo, org?: string) {
+/** Dono 27/12 22h32 e 23h01: as respostas que restam a quem está abaixo nesta conversa e até quando valem (null: nenhuma aberta). */
+export type Respostas = { n: number; ate: number } | null
+const lerRespostas = (v: { creditos?: Record<string, unknown>; desde?: Record<string, unknown> } | null, uid: string): Respostas => {
+  const n = v?.creditos?.[uid], d = v?.desde?.[uid]
+  return typeof n === 'number' && typeof d === 'number' ? { n, ate: d + JANELA_RESPOSTAS } : null
+}
+export const escutarRespostas = (p: string, uid: string, f: (r: Respostas) => void, org?: string) => {
+  if (emEspelho()) { f(null); return () => undefined }
+  let c: unknown = null, d: unknown = null
+  const junta = () => f(lerRespostas({ creditos: { [uid]: c }, desde: { [uid]: d } }, uid))
+  const a = onValue(noDe(org, 'chats', p, 'creditos', uid), (s) => { c = s.val(); junta() }, () => { c = null; junta() })
+  const b = onValue(noDe(org, 'chats', p, 'desde', uid), (s) => { d = s.val(); junta() }, () => { d = null; junta() })
+  return () => { a(); b() }
+}
+/** Dá para responder agora? Tem resposta e as 24 horas não passaram. */
+export const respostaLiberada = (r: Respostas, agora = Date.now()) => Boolean(r && r.n >= 1 && agora < r.ate)
+/**
+ * Dono 27/12 22h32 e 23h01: quem está abaixo gasta 1 das respostas que restam na mesma gravação, dentro das 24 horas (as regras do banco
+ * conferem); quem está acima, ao mandar mensagem, abre 3 respostas por 24 horas para a outra pessoa, contadas na hora do servidor.
+ * Sem o cargo do outro, nada muda aqui.
+ */
+export async function enviarMensagem(eu: Membro, outro: Pick<Membro, 'id' | 'nome'> & Partial<Pick<Membro, 'tipo' | 'prefeito'>>, texto: string, anexo?: Anexo, org?: string) {
+  const comCargo = outro.tipo ? { tipo: outro.tipo, prefeito: outro.prefeito } : null
+  const gasta = comCargo && respondeComCredito(eu, comCargo), abre = comCargo && !gasta && respondeComCredito(comCargo, eu)
+  const conta = gasta ? await Promise.all(['creditos', 'desde'].map((k) => get(noDe(org, 'chats', par(eu.id, outro.id), k, eu.id)).then((x) => x.val(), () => null))) : null
+  const resta = conta ? lerRespostas({ creditos: { [eu.id]: conta[0] }, desde: { [eu.id]: conta[1] } }, eu.id) : null
+  if (gasta && !respostaLiberada(resta)) throw new Error(textoRespostasAcabaram(outro.nome))
   const p = par(eu.id, outro.id)
   const em = Date.now()
   const k = push(noDe(org, 'chats', p, 'msgs')).key!
@@ -743,6 +772,9 @@ export async function enviarMensagem(eu: Membro, outro: Pick<Membro, 'id' | 'nom
     [caminhoDe(org, 'chats', p, 'msgs', k)]: { de: eu.id, texto, em, anexo },
     [caminhoDe(org, 'conversas', eu.id, p)]: { outro: outro.id, nome: outro.nome, ultimo: curto, em, lida: true },
     [caminhoDe(org, 'conversas', outro.id, p)]: { outro: eu.id, nome: eu.nome, ultimo: curto, em, lida: false },
+    ...(gasta && resta ? { [caminhoDe(org, 'chats', p, 'creditos', eu.id)]: resta.n - 1 } : {}),
+    // a hora do servidor ({ '.sv': 'timestamp' }) passa inteira pelo limpo
+    ...(abre ? { [caminhoDe(org, 'chats', p, 'creditos', outro.id)]: RESPOSTAS_AO_CHEFE, [caminhoDe(org, 'chats', p, 'desde', outro.id)]: serverTimestamp() } : {}),
   }))
   // só contagem e horário (sem texto nem nomes), para a auditoria do Time ADM
   void update(noDe(org, 'chats_meta', p), { qtd: increment(1), em: serverTimestamp() }).catch(() => undefined)

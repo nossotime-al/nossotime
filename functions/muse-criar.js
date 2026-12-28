@@ -12,7 +12,10 @@ const admin = require('firebase-admin')
 const NUCLEO = ['secretario', 'gabinete', 'assessoria', 'prefeito', 'vice_prefeito', 'gabinete_prefeito']
 const GABINETE = ['prefeito', 'vice_prefeito', 'gabinete_prefeito']
 const RASCUNHO = 10 * 60e3
-const NOMES = { comando: 'Comando', monitoramento: 'Monitoramento', obra: 'Monitoramento de obra', reuniao: 'Reunião', lembrete: 'Lembrete' }
+// dono 27/12: monitoramento e obra viraram meta e não se criam mais por aqui (nem um pedido montado antes)
+const NOMES = { comando: 'Comando', reuniao: 'Reunião', lembrete: 'Lembrete' }
+const TEXTO_ACIMA = (nome) => `Não é possível enviar demandas para ${nome} por aqui. Essa pessoa coordena sua área, e as tarefas, comandos e reuniões partem dela.`
+const VIROU_META = 'Monitoramento agora é meta. Quem cria meta são os chefes, na Central do Nosso Time.'
 
 const ehTopo = (m) => GABINETE.includes(m.tipo) || Boolean(m.prefeito)
 const ehChefeTopo = (m) => m.tipo === 'prefeito' || m.tipo === 'vice_prefeito' || (Boolean(m.prefeito) && m.tipo === 'secretario')
@@ -51,12 +54,19 @@ module.exports = ({ lerComo, gravarComo, pessoa, erro, txt, horaDe, quando, link
     const fora = eu.topo && !reuniao ? Object.entries(eu.inst.orgaos || {}).filter(([org]) => org !== eu.o.org && org !== eu.inst.gabinete_org && /^[\w-]{1,128}$/.test(org)) : []
     const partes = await Promise.all([[eu.o.org, eu.o.nome], ...fora].map(async ([org, nome]) =>
       Object.entries((await lerComo(eu.id, `instituicoes/${eu.o.inst}/orgaos/${org}/membros`)) || {}).filter(([, m]) => m && m.ativo === true && !m.dono).map(([uid, m]) => ({ ...m, uid, org, onde: nome, id: `${org}/${uid}` }))))
-    return partes.flat().filter((m) => m.uid !== eu.id && (reuniao || podeMarcar(eu, m)))
+    // dono 27/12 22h29: "quem marca a reunião é o chefe para o subordinado": reunião segue a mesma regra do comando
+    return partes.flat().filter((m) => m.uid !== eu.id && podeMarcar(eu, m))
+  }
+  /** Dono 27/12 22h28: quem está acima aparece na busca, mas não recebe demanda de quem está abaixo (texto 2 que o dono aprovou). */
+  async function acimaNaBusca(eu) {
+    const l = Object.entries((await lerComo(eu.id, `instituicoes/${eu.o.inst}/orgaos/${eu.o.org}/membros`)) || {})
+    return l.filter(([uid, m]) => m && m.ativo === true && !m.dono && uid !== eu.id && !podeMarcar(eu, m)).map(([, m]) => ({ nome: txt(m.nome, 80), cargo: cargo(m, eu.estado), aviso: TEXTO_ACIMA(txt(m.nome, 80)) }))
   }
   const soQuemCria = (eu) => { if (!NUCLEO.includes(eu.tipo)) throw erro(403, 'Servidor(a) cria pelo formulário. Use "preparar" e entregue o link.') }
 
   /** Confere o pedido inteiro. Roda ao montar e de novo ao enviar (o cadastro pode ter mudado). */
   async function conferirPedido(uid, a) {
+    if (!Object.hasOwn(NOMES, a.o_que)) throw erro(400, a.o_que === 'monitoramento' || a.o_que === 'obra' ? VIROU_META : 'Diga o que montar: comando, reunião ou lembrete.')
     const eu = await quemCria(uid, a.onde)
     soQuemCria(eu)
     const titulo = txt(a.titulo, 140), agora = Date.now(), quandoMs = a.quando ? horaDe(a.quando) : a.o_que === 'reuniao' ? 0 : agora + 2 * 864e5
@@ -80,7 +90,7 @@ module.exports = ({ lerComo, gravarComo, pessoa, erro, txt, horaDe, quando, link
   }
 
   async function criarComando(a, { eu, titulo, descricao, quandoMs, escolhidos, resp }) {
-    const formato = a.o_que === 'comando' ? 'simples' : a.o_que, nivel = a.urgencia || 'normal', inst = eu.o.inst, feitos = []
+    const formato = 'simples', nivel = a.urgencia || 'normal', inst = eu.o.inst, feitos = []
     // um comando em cada secretaria de quem foi marcado, cada um com o seu responsável
     for (const org of new Set(escolhidos.map((p) => p.org))) {
       const grupo = escolhidos.filter((p) => p.org === org), r = grupo.find((p) => p.id === resp.id) || grupo[0], id = chave(), em = Date.now(), raiz = `instituicoes/${inst}/orgaos/${org}`, fora = org !== eu.o.org
@@ -123,20 +133,21 @@ module.exports = ({ lerComo, gravarComo, pessoa, erro, txt, horaDe, quando, link
 
   return {
     procurar_pessoas: {
-      title: 'Achar pessoas', description: 'Quem a pessoa pode marcar no Nosso Time, com cargo, setor e secretaria. Use antes de "montar" para achar os ids. Se dois nomes servirem, pergunte qual é.',
+      title: 'Achar pessoas', description: 'Quem a pessoa pode marcar no Nosso Time, com cargo, setor e secretaria. Quem está acima dela vem em "nao_recebem", com o aviso para dizer. Use antes de "montar" para achar os ids. Se dois nomes servirem, pergunte qual é.',
       propriedades: { para: { type: 'string', enum: ['comando', 'reuniao'], description: 'Comando, monitoramento e obra: "comando" (padrão).' }, busca: { type: 'string', maxLength: 80, description: 'Nome, @usuário, cargo, setor ou secretaria.' }, onde: { type: 'string', maxLength: 128, description: 'Só se a pessoa trabalha em mais de um lugar.' } },
       async fazer(uid, a) {
         const eu = await quemCria(uid, a.onde), partes = semAcento(a.busca).replace('@', '').split(/\s+/).filter(Boolean)
         soQuemCria(eu)
         const l = (await podeEscolher(eu, a.para === 'reuniao')).map((p) => ({ id: p.id, nome: txt(p.nome, 80), cargo: cargo(p, eu.estado), setor: txt(p.setor_nome, 80), secretaria: txt(p.onde, 100), usuario: txt(p.usuario, 40) }))
           .filter((p) => { const t = semAcento([p.nome, p.cargo, p.setor, p.secretaria, p.usuario].join(' ')); return partes.every((x) => t.includes(x)) }).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'))
-        return { total: l.length, mostrando: Math.min(l.length, 40), pessoas: l.slice(0, 40) }
+        const acima = (await acimaNaBusca(eu)).filter((p) => { const t = semAcento([p.nome, p.cargo].join(' ')); return partes.every((x) => t.includes(x)) }).slice(0, 10)
+        return { total: l.length, mostrando: Math.min(l.length, 40), pessoas: l.slice(0, 40), ...(acima.length ? { nao_recebem: acima, como_dizer: 'Quem está em "nao_recebem" está acima da pessoa e não recebe demanda dela. Diga o "aviso" com essas palavras e não monte nada para essa pessoa.' } : {}) }
       },
     },
     montar: {
-      title: 'Montar para conferir', description: 'Monta um comando, monitoramento, obra, reunião ou lembrete e devolve a prévia com um código. Ainda NÃO envia. Mostre a prévia inteira à pessoa (para quem, título, descrição, prazo e urgência) e pergunte se pode enviar.',
+      title: 'Montar para conferir', description: 'Monta um comando, reunião ou lembrete e devolve a prévia com um código. Ainda NÃO envia. Mostre a prévia inteira à pessoa (para quem, título, descrição, prazo e urgência) e pergunte se pode enviar.',
       propriedades: {
-        o_que: { type: 'string', enum: Object.keys(NOMES), description: 'comando: um pedido com prazo. monitoramento: algo acompanhado por etapas. obra: monitoramento de obra. lembrete: só para a própria pessoa.' },
+        o_que: { type: 'string', enum: Object.keys(NOMES), description: 'comando: um pedido com prazo. lembrete: só para a própria pessoa. Monitoramento e obra não existem mais: viraram meta, que os chefes criam na Central.' },
         titulo: { type: 'string', maxLength: 140, description: 'Curto e claro, começando com verbo; na reunião, o assunto.' }, descricao: { type: 'string', maxLength: 3000, description: 'O pedido completo; na reunião, a pauta.' },
         pessoas: { type: 'array', items: { type: 'string', maxLength: 260 }, maxItems: 30, description: 'Ids de "procurar_pessoas". Vazio no lembrete.' }, responsavel: { type: 'string', maxLength: 260, description: 'Id do responsável, quando há mais de uma pessoa.' },
         quando: { type: 'string', maxLength: 20, description: 'Prazo, hora da reunião ou dia do lembrete, em Maceió: AAAA-MM-DD HH:MM. Sem prazo dito, 2 dias. Na reunião é obrigatório.' },

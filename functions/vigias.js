@@ -170,7 +170,8 @@ functions.cloudEvent('vigiaLixeira', async (ev) => {
   const autor = (item && item.excluido_por) || autorDe(ev)
   const resumo = String((item && (item.titulo || item.nome || (item.dados && (item.dados.titulo || item.dados.unidade_nome)) || item.tipo)) || '').slice(0, 120)
   await registrar('lixeira', caminho, autor, resumo)
-  await contarExclusao(autor, caminho)
+  // dono 27/12: reunião que foi para a lixeira junto com a meta não conta como exclusão em massa (a pessoa apagou uma coisa só)
+  if (!(item && item.junto_de)) await contarExclusao(autor, caminho)
 })
 
 /* Chamado, inspeção ou item apagado de vez (sem passar pela lixeira) */

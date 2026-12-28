@@ -19,9 +19,47 @@ evento() { # nome entrada tipo caminho maxinst
     --trigger-event-filters-path-pattern=ref="$4" >/dev/null
   echo "OK $1"
 }
+# Dono 27/12: apagou a meta ou o projeto, sai junto tudo o que era dele (functions/apagar-junto.js). Opção "junto" publica só isso.
+apagar_junto() {
+  evento apagarJuntoProjeto apagarJuntoProjeto deleted '/instituicoes/{inst}/orgaos/{org}/itens/{id}' 3
+  evento apagarJuntoMeta apagarJuntoMeta created '/instituicoes/{inst}/orgaos/{org}/planos/{pid}/apagada' 3
+  evento apagarJuntoVolta apagarJuntoVolta deleted '/instituicoes/{inst}/orgaos/{org}/lixeira/{id}' 3
+  evento apagarJuntoReuniao apagarJuntoReuniao deleted '/instituicoes/{inst}/orgaos/{org}/reunioes/{id}' 3
+}
+if [ "$1" = junto ]; then
+  apagar_junto
+  echo PUBLICADO_OK
+  exit 0
+fi
+# dono 27/12: a ligação de voz e vídeo saiu dos apps ("isso aí não funcionou, eu quero tirar"). As três funções dela
+# saem do Google também (só as funções; nada do banco é apagado). Se já não existem, segue. Opção "sem-ligacao" faz só isso.
+tirar_ligacao() {
+  for f in chamadaPush chamadaUso chamadaServidores; do
+    if gcloud functions describe "$f" --region=us-central1 --gen2 >/dev/null 2>&1; then
+      gcloud functions delete "$f" --region=us-central1 --gen2 --quiet >/dev/null
+    fi
+    echo "OK sem $f"
+  done
+}
+if [ "$1" = sem-ligacao ]; then
+  tirar_ligacao
+  echo PUBLICADO_OK
+  exit 0
+fi
 # Opção "sentinela" (11/12): publica só o vigia de erros dos apps.
 if [ "$1" = sentinela ]; then
   evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
+  exit 0
+fi
+# Opção "anexo" (dono 27/12): a função que entrega anexo só para quem pode ver (mesmo cliente, secretaria, conversa).
+anexo_seguro() {
+  gcloud functions deploy anexoSeguro $base --entry-point=anexoSeguro --memory=512Mi --cpu=1 --concurrency=40 --max-instances=10 --timeout=60s \
+    --trigger-http --allow-unauthenticated >/dev/null
+  echo "OK anexoSeguro"
+}
+if [ "$1" = anexo ]; then
+  anexo_seguro
+  echo PUBLICADO_OK
   exit 0
 fi
 # Opção "apagar" (11/12, Time em Campo): publica só a função de apagar vistoria com a senha de 6 dígitos.
@@ -166,8 +204,7 @@ evento vigiaApagadoChamado vigiaApagado deleted '/orgaos/{org}/chamados/{id}' 3
 evento vigiaApagadoInspecao vigiaApagado deleted '/orgaos/{org}/inspecoes/{id}' 3
 evento vigiaApagadoItem vigiaApagado deleted '/instituicoes/{inst}/orgaos/{org}/itens/{id}' 3
 evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
-evento chamadaPush chamadaPush created '/chamadas_para/{uid}/{id}'
-evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}' 3
+apagar_junto
 evento feriasCaixa feriasCaixa created '/instituicoes/{inst}/orgaos/{org}/caixa/{uid}/{id}'
 
 # botão "Atualizar agora" da tela Dados públicos
@@ -196,6 +233,7 @@ apagar_vistoria
 senha_seis
 passe_video
 pente_fino
+anexo_seguro
 entrar_como
 demo_cliente
 conexoes
@@ -208,9 +246,5 @@ echo "OK ia"
 gcloud functions deploy assistenteAdm $base --entry-point=assistenteAdm --memory=512Mi --max-instances=2 --timeout=300s \
   --trigger-http --allow-unauthenticated --update-env-vars="ANTHROPIC_CHAVE=${ANTHROPIC_CHAVE:-},GEMINI_CHAVE=${GEMINI_CHAVE:-},GEMINI_MODELO=${GEMINI_MODELO:-gemini-3.5-flash-lite}" >/dev/null
 echo "OK assistenteAdm"
-# Chamada de voz e vídeo (13/12): acesso ao servidor da Cloudflare, com teto do mês. Sem CF_TURN_KEY_ID e CF_TURN_TOKEN,
-# a função responde vazio e a chamada segue só pela ligação direta.
-gcloud functions deploy chamadaServidores $base --entry-point=chamadaServidores --memory=256Mi --max-instances=5 --timeout=20s \
-  --trigger-http --allow-unauthenticated --update-env-vars="CF_TURN_KEY_ID=${CF_TURN_KEY_ID:-},CF_TURN_TOKEN=${CF_TURN_TOKEN:-}" >/dev/null
-echo "OK chamadaServidores"
+tirar_ligacao
 echo PUBLICADO_OK

@@ -5,7 +5,7 @@ import type { Ferias } from './ferias'
 import { escutarFixados, type Fixado } from './fixados'
 import { ORG } from './firebase'
 import { euTopo, type Item, type Membro, type Reuniao } from './modelo'
-import { escutarNotificacoes, type Notificacao } from './notificacoes'
+import { escutarNotificacoes, semPendenciaDoFechado, type Notificacao } from './notificacoes'
 import type { VidaTimi } from './timi'
 
 /** Só a primeira leitura de uma escuta. Se demorar ou não puder ler, segue sem ela: o Timi responde com o resto. */
@@ -26,5 +26,7 @@ export async function vidaAgora(b: BaseTimi): Promise<VidaTimi> {
     uma<Fixado[]>((f) => escutarFixados(f), []), uma<Record<string, Ferias>>((f) => escutarFerias(f), {}),
     Promise.all(fora.map((s) => uma<Item[]>((f) => escutarItensDoChefe(uid, [s], f), []))), Promise.all(fora.map((s) => uma<Conversa[]>((f) => escutarConversas(uid, f, s.org), []))),
   ])
-  return { eu: b.eu, reunioes: b.reunioes, membros: b.membros, online: b.online, itens: [...b.itens, ...itensFora.flat()], abertos, avisos, fixados, ferias, conversas: [...conversas, ...conversasFora.flat()] }
+  const itens = [...b.itens, ...itensFora.flat()]
+  // dono 27/12: demanda resolvida não aparece mais como pendente nem como cobrança para o Timi
+  return { eu: b.eu, reunioes: b.reunioes, membros: b.membros, online: b.online, itens, abertos, avisos: semPendenciaDoFechado(avisos, itens), fixados, ferias, conversas: [...conversas, ...conversasFora.flat()] }
 }

@@ -7,7 +7,7 @@ import { limpo, no, ORG } from './firebase'
 import { avisarNoItem, criarReuniao, definirResponsaveis, enviarVarios, escreverProxima, noDe, registrar } from './dados'
 import { contaEtapas, MIN_PROVA, type EtapaV, type Etapas } from './etapas'
 import { erroDaProposta, etapaCompleta, faltaAprovar, genteDo, guardarTarefas, lerTarefas, montarSozinho, tarefasDoTexto, virarEtapa, type Pessoinha, type Proxima, type TarefaNova } from './etapaTime'
-import { responsaveisDe, type Item, type Membro } from './modelo'
+import { podeMarcar, responsaveisDe, type Item, type Membro } from './modelo'
 
 type Lista = Omit<TarefaNova, 'ordem'>[]
 const aqui = (item: Item) => noDe(item.org, 'itens', item.id)
@@ -114,6 +114,9 @@ export const comecarSozinho = (item: Item, eu: Membro, titulo: string, tarefas: 
 export async function definirEmReuniao(item: Item, eu: Membro, quando: number, local: string, membros: Membro[]) {
   if (!(quando > Date.now())) throw new Error('Escolha um dia e uma hora daqui para a frente.')
   const gente = genteDo(item), daqui = membros.filter((m) => m.id !== eu.id && gente.some((p) => p.id === m.id))
+  // dono 27/12 22h29: quem marca a reunião é o chefe para o subordinado (o banco também recusa)
+  const acima = daqui.find((m) => !podeMarcar(eu, m))
+  if (acima) throw new Error(`Quem marca esta reunião é ${acima.nome}, que coordena a sua área. Ou escolham a próxima etapa por sugestão, aqui no projeto.`)
   const id = await criarReuniao(eu, { assunto: `Próxima etapa: ${item.titulo}`.slice(0, 120), pauta: 'Definir o tema da próxima etapa e a tarefa de cada responsável.', quando, local: local.trim() || undefined }, daqui)
   await update(aqui(item), { ...comeco(item, eu, 'reuniao'), 'proxima/reuniao': `${ORG}/${id}`, atualizado_em: Date.now() })
   avisarTime(item, eu, 'A próxima etapa será definida em reunião', `${new Date(quando).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}${local.trim() ? `, ${local.trim()}` : ''}.`)

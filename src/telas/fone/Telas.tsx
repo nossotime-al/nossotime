@@ -1,5 +1,6 @@
 /* As telas do celular em Órbita. Cada uma recebe pronto o que a tela de sempre já calculava; aqui só muda o desenho. */
 import { useState, type ReactNode } from 'react'
+import { nomeDaReuniao } from '../../lib/ata'
 import { atrasado, fechado, nomesResponsaveis, quando, rotuloItem, type Item, type Membro, type Reuniao } from '../../lib/modelo'
 import { Avatar } from '../../ui'
 import { SeloCobrado } from '../SeloCobrado'
@@ -147,21 +148,21 @@ export function FatosDoItem({ i }: { i: Item }) {
 }
 
 // ---------- Reuniões ----------
-export function ReuniaoEmOrbita({ lista, status, ir }: { lista: Reuniao[]; status: (r: Reuniao) => string; ir: (h: string) => void }) {
+export function ReuniaoEmOrbita({ lista, status, ir, eu }: { lista: Reuniao[]; status: (r: Reuniao) => string; ir: (h: string) => void; /** dono 27/12: quem faz a ata acha o botão logo abaixo do anel */ eu?: { id: string } }) {
   const [k, setK] = useState(0), voltas = lista.slice(0, MAX_VOLTA), atual = Math.min(k, voltas.length - 1), r = voltas[atual]
   if (!r) return null
   const min = Math.round((r.quando - Date.now()) / 6e4), mesmoDia = new Date(r.quando).toDateString() === new Date().toDateString()
   const falta = r.status === 'ativa' ? 'acontecendo agora' : min > 0 && min < 60 ? `daqui a ${min} min` : min >= 60 && mesmoDia ? `hoje, daqui a ${Math.round(min / 60)} h` : mesmoDia ? 'hoje' : diaLongo(r.quando)
   return <>
     <Giro cores={voltas.map((x) => (x.status === 'ativa' ? 'bom' : 'azul'))} atual={atual} mudar={setK} nome="Reuniões marcadas">
-      <button type="button" className="orb-abre" onClick={() => ir('#reuniao/' + r.id)}><small>{falta}</small><Grande t={hora(r.quando)} /><b className="orb-tit">{r.assunto}</b><small>{r.local || status(r)}</small></button>
+      <button type="button" className="orb-abre" onClick={() => ir('#reuniao/' + r.id)}><small>{falta}</small><Grande t={hora(r.quando)} /><b className="orb-tit">{nomeDaReuniao(r.assunto)}</b><small>{r.local || status(r)}</small></button>
     </Giro>
-    <div className="orb-botoes"><button type="button" className="orb-bt cheio" onClick={() => ir('#reuniao/' + r.id)}>Abrir a pauta<Ajuda chave="g1-orb-pauta" /></button></div>
+    <div className="orb-botoes"><button type="button" className="orb-bt cheio" onClick={() => ir('#reuniao/' + r.id)}>Abrir a pauta<Ajuda chave="g1-orb-pauta" /></button>{eu && r.ata_de?.id === eu.id && r.status !== 'encerrada' && <button type="button" className="orb-bt" onClick={() => ir('#reuniao/' + r.id)}>Fazer a ata</button>}</div>
     <ContaGiro atual={atual} n={voltas.length} />
   </>
 }
 /** Todas as marcadas, em lista: ficam atrás do "Mais". */
-export const ReunioesEmLista = ({ lista, status, ir }: { lista: Reuniao[]; status: (r: Reuniao) => string; ir: (h: string) => void }) => <div className="orb-linhas">{lista.map((x) => <button key={x.id} type="button" onClick={() => ir('#reuniao/' + x.id)}><span>{x.assunto}<small>{quando(x.quando)} · {status(x)}</small></span></button>)}</div>
+export const ReunioesEmLista = ({ lista, status, ir }: { lista: Reuniao[]; status: (r: Reuniao) => string; ir: (h: string) => void }) => <div className="orb-linhas">{lista.map((x) => <button key={x.id} type="button" onClick={() => ir('#reuniao/' + x.id)}><span>{nomeDaReuniao(x.assunto)}<small>{quando(x.quando)} · {status(x)}</small></span></button>)}</div>
 
 // ---------- Chat ----------
 export function PessoasEmOrbita({ pessoas, online, tocar }: { pessoas: Membro[]; online: Set<string>; tocar: (m: Membro) => void }) {
