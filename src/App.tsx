@@ -21,7 +21,7 @@ import { FaixaVisita } from './telas/Visita'
 import { escolherOrgao, linkTimeOperacao, meusOrgaos, orgaoDaReuniao, type OrgaoNT } from './lib/acesso'
 import { type Conversa, escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar, primeiraVezNoAparelho } from './lib/alertas'
-import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, esferaGuardada, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, definirCriaMeta, podeCriarMeta, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, esferaGuardada, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, definirCriaMeta, podeCriarMeta, perfilGovernanca, podeLembrete, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
 import { LoginTV } from './telas/LoginTV'
@@ -476,7 +476,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   if (rota === 'relatorio-semanal') tela = <>{tela}<RelatorioSemanal fechar={() => ir('#painel')} gerar={(d) => relatorioItens(itens, d, 'Relatório da semana', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)} /></>
 
   const aba = (r: string, icone: string, nome: string, extra = 0) => (
-    <a href={'#' + r} data-visita={({ caixa: 'demandas', prefeitura: 'secretarias' } as Record<string, string>)[r] ?? r} className={rota === r || (r === 'painel' && !['caixa', 'reunioes', 'chat', 'novo', 'prefeitura', 'painel2', 'ajustes'].includes(rota)) ? 'on' : ''}>
+    <a href={'#' + r} data-visita={({ caixa: 'demandas', prefeitura: 'secretarias' } as Record<string, string>)[r] ?? r} className={rota === r || (r === 'painel' && !['caixa', 'reunioes', 'chat', 'anotacoes', 'novo', 'prefeitura', 'painel2', 'ajustes'].includes(rota)) ? 'on' : ''}>
       <i><Icone n={icone} /></i>{nome}{extra > 0 && <b className="contador">{extra}</b>}
     </a>
   )
@@ -541,6 +541,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               <p className="menu-quem"><span className="menu-av" aria-hidden="true"><FotoOu uid={eu.id}>{(eu.nome || '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || <Icone n="pessoa" t={18} />}</FotoOu></span><span><b>{eu.nome}</b><small>{assinatura(eu)}</small></span></p>
               {!noCelular && <EscolherEstilo depois={() => setMenuAberto(false)} />}
               {/* dono 27/12 11h01: Demandas e Chat saem do menu (painel e Timi abrem). 11h19: "reuniões deve ter" */}
+              {noCelularAgora && <a href="#chat" className="menu-item" data-menu="chat"><Icone n="chat" t={20} />Chat{chatsNovos > 0 && <span className="menu-conta">{chatsNovos}</span>}<Ajuda chave="g6-menu-chat" /></a>}
+              {noCelularAgora && podeLembrete(eu.tipo) && <a href="#caixa/meus" className="menu-item" data-menu="lembretes"><Icone n="relogio" t={20} />Meus lembretes<Ajuda chave="g6-menu-lembretes" /></a>}
               {!noCelularAgora && <a href="#reunioes" className="menu-item"><Icone n="reunioes" t={20} />Reuniões{reunioesPend > 0 && <span className="menu-conta">{reunioesPend}</span>}</a>}
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas<Ajuda chave="g6-menu-alertas" /></button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
@@ -590,7 +592,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         {!soEstaTela && ehGabinetePrefeito(eu.tipo) && !noCelularAgora && modoPrefeitura && aba('prefeitura', 'secretarias', 'Secretarias')}
         {noCelularAgora ? <a href="#novo" className={'central com-timi' + (novosParaMim ? ' pisca-central' : '')} data-visita="criar" aria-label="Timi, seu assessor">{avisosNovos > 0 && <b className="contador-central" title="Avisos novos">{avisosNovos > 9 ? '9+' : avisosNovos}</b>}<i><RostoTimi avisos={notificacoes.filter((n) => !n.lido)} /></i><span>Timi</span></a> : <BotaoTimi classe="central central-timi" />}
         {!soEstaTela && aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
-        {!soEstaTela && aba('chat', 'chat', 'Chat', chatsNovos)}
+        {/* dono 28/12 02h17: no celular, Minhas anotações fica na barra de baixo no lugar do Chat; o Chat e os lembretes vão para o Menu */}
+        {!soEstaTela && (noCelularAgora ? aba('anotacoes', 'lapis', 'Anotações') : aba('chat', 'chat', 'Chat', chatsNovos))}
         <div id="lateral-slot" className="lateral-slot so-lateral" data-lateral-slot />
         <span className="dock-base so-lateral">
           {(veTudo || gabinete) && <a href="#sala"><i><Icone n="sala" /></i>Sala de Comando</a>}

@@ -2964,7 +2964,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Atualizar no alto do painel em todos os layouts da tela grande (dono 27/12 11h30)', /\{!telaDeCelular\(\) && <BotaoAtualizar className="ini-bt so-icone" \/>\}/.test(ler('src/telas/inicio/Barra.tsx')) && /<BotaoAtualizar className="btn quieto" \/>/.test(app))
   trava('Tela grande, fora do painel: só a própria tela, sem a linha Painel, Demandas, Secretarias, Reuniões e Chat, e com o Voltar (dono 27/12 10h58 a 11h03)', /const soEstaTela = !\['painel', 'painel2'\]\.includes\(rota\) && !noCelularAgora/.test(app) && !/<nav|Demandas'|#caixa|#chat/.test(tc) && (app.match(/\{!soEstaTela && [^\n]*aba\('(?:painel|caixa|prefeitura|reunioes|chat)'/g) ?? []).length === 5 && /soEstaTela && <a href="#painel" className="dock-voltar"/.test(app))
   trava('Chat continua à mão na tela grande: porta na conversa com o Timi, e ele avisa a mensagem nova sem mostrar o texto', /ir\('#chat'\)/.test(ler('src/telas/fone/Timi.tsx')) && /doLado=\{fechar\} chat=\{chatsNovos\}/.test(app) && /mensagens=\{chatsSemLer\}/.test(app) && !/\.ultimo/.test(ler('src/lib/assessorTimi.ts')))
-  trava('Menu da tela grande: com Reuniões (dono 27/12 11h19), sem Demandas e Chat, que o Timi abre quando a pessoa pede', !/<a href="#(?:caixa|chat)" className="menu-item"/.test(app) && /\{!noCelularAgora && <a href="#reunioes" className="menu-item"/.test(app) && /'abre o chat', \{ formato: 'resposta', abrir: 'chat' \}/.test(ler('scripts/testar-agente.mjs')))
+  trava('Menu da tela grande: com Reuniões (dono 27/12 11h19), sem Demandas e Chat, que o Timi abre quando a pessoa pede (no celular o Chat fica no Menu, dono 28/12)', !/(?<!\{noCelularAgora && )<a href="#(?:caixa|chat)" className="menu-item"/.test(app) && /\{!noCelularAgora && <a href="#reunioes" className="menu-item"/.test(app) && /'abre o chat', \{ formato: 'resposta', abrir: 'chat' \}/.test(ler('scripts/testar-agente.mjs')))
   trava('Menu: o botão Governo ou Prefeitura (todas as secretarias) fica (dono 27/12 11h21)', /\{modoPrefeitura && <a href="#prefeitura" className="menu-item">[^\n]*\{nomeGoverno\(\)\} \(todas as secretarias\)/.test(app))
   trava('Menu da tela grande termina com Sair do Nosso Time (dono 27/12 11h33)', /\{!noCelularAgora && <button className="menu-item menu-sair" onClick=\{\(\) => \{ setMenuAberto\(false\); void sair\(\) \}\}>[^\n]*Sair do Nosso Time<\/button>\}\n\s*<\/div>/.test(app))
   trava('Menu da tela grande aberto: a nuvenzinha do Timi não fica por cima dele', /:has\(\.menu-fundo\) \.as-fala \{ visibility:hidden \}/.test(ler('src/telas/assessor.css')))
@@ -3913,6 +3913,16 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Lixeira: só apaga o que passou de 30 dias, com os anexos só daquele item' + (t.status ? ` — ${(t.stdout + t.stderr).split('\n').filter((l) => l.startsWith('FALHOU')).join('; ')}` : ''), t.status === 0)
   trava('Lixeira: a limpeza roda sozinha todo dia e o termo diz que apaga de vez', /require\('\.\/lixeira'\)/.test(ler('functions/index.js')) && /--schedule="0 3 \* \* \*"/.test(ler('functions/publicar-acoes.sh'))
     && /publicar-acoes\.sh lixeira/.test(ler('.github/workflows/publicar-funcoes-senha.yml')) && /Depois disso é apagado de vez, com os anexos daquele item/.test(ler('src/termo/termo.json')))
+}
+// Dono 28/12 02h17 e 02h18: no celular (Órbita), Minhas anotações fica na barra de baixo no lugar do Chat; o Chat e Meus lembretes
+// vão para o Menu, cada um com o "?". Na tela grande nada muda. O Chat continua com as mesmas regras.
+{
+  const app = semComentario(ler('src/App.tsx')), aj = ler('src/lib/ajuda.ts')
+  trava('Celular: Minhas anotações na barra de baixo no lugar do Chat, e o Chat continua na barra da tela grande', /\{!soEstaTela && \(noCelularAgora \? aba\('anotacoes', '[a-z]+', 'Anotações'\) : aba\('chat', 'chat', 'Chat', chatsNovos\)\)\}/.test(app)
+    && (app.match(/aba\('chat'/g) || []).length === 1)
+  trava('Celular: o Chat e Meus lembretes ficam no Menu, com o "?" e a conta do Chat', /\{noCelularAgora && <a href="#chat" className="menu-item"[^>]*>.*?Chat\{chatsNovos > 0 && <span className="menu-conta">\{chatsNovos\}<\/span>\}<Ajuda chave="g6-menu-chat" \/><\/a>\}/.test(app)
+    && /\{noCelularAgora && podeLembrete\(eu\.tipo\) && <a href="#caixa\/meus" className="menu-item"[^>]*>.*?Meus lembretes<Ajuda chave="g6-menu-lembretes" \/><\/a>\}/.test(app)
+    && /'g6-menu-chat':/.test(aj) && /'g6-menu-lembretes':/.test(aj) && /"g6-menu-chat"/.test(ler('functions/ajuda.json')))
 }
 // dono 28/12: "Quando você marca duas pessoas num comando, tem que aparecer que o comando está com duas pessoas, sendo que uma é responsável,
 // hoje só aparece quem está como responsável" — cartões, tela do comando (tela grande e celular), folha, painel e aviso mostram todos
