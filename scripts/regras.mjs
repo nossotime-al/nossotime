@@ -85,6 +85,10 @@ const chefeTopoEu = `((${logado} && ${temGabOrg} && ${MG}.child('ativo').val() =
 const fazAta = `(${ativo} && ${B}.child('reunioes').child($id).child('ata_de').child('id').val() === auth.uid && ${B}.child('reunioes').child($id).child('status').val() !== 'encerrada')`
 // dono 27/12: quem conclui uma meta: o Secretário na pasta dele, o Prefeito/Governador e os Vices
 const chefeConclui = `(${secretario} || ${chefeTopoEu})`
+// dono 28/12: a finalização cabe ao chefe que criou a meta (planos/{pid}/por; a proposta da equipe, a quem aprovou). Se ele não é mais chefe
+// ativo daqui, qualquer chefe da pasta finaliza. A mesma conta de quemFinaliza (src/lib/conclusao.ts).
+const autorMeta = (c) => `${B}.child('planos').child($pid).child('${c}')`, chefeAtivo = (c) => `(${autorMeta(c)}.exists() && ${B}.child('membros').child(${autorMeta(c)}.val() + '').child('ativo').val() === true && (${['secretario', 'prefeito', 'vice_prefeito'].map((t) => `${B}.child('membros').child(${autorMeta(c)}.val() + '').child('tipo').val() === '${t}'`).join(' || ')}))`
+const finalizaMeta = `(${chefeConclui} && (${autorMeta('por')}.val() === auth.uid || (!${chefeAtivo('por')} && (${autorMeta('aprovado_por')}.val() === auth.uid || !${chefeAtivo('aprovado_por')}))))`
 /** Quem cria projeto de meta na Central (a mesma lista de temCentral no app): secretário, gabinete, o topo e o dono. */
 const criaProjeto = `((${ativo} && (${tipoEu} === 'secretario' || ${tipoEu} === 'gabinete' || ${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || ${tipoEu} === 'gabinete_prefeito')) || ${doGabinete} || ${dono})`
 /**
@@ -282,7 +286,7 @@ const nossoTime = {
             // dono 27/12: meta NOVA só dos chefes e da super secretaria; a equipe da meta segue montando o que já existe
             '.write': e(ou(nucleo, doGabinete, gabInst), ou('data.exists()', criaMeta), ou(`data.child('estado').val() !== 'concluida'`, chefeConclui), ou(`newData.child('estado').val() !== 'concluida'`, `newData.child('conclusao').child('res').isString()`), ou(`!data.child('fases').exists()`, `newData.child('fases').exists()`, chefeConclui)),
             '.validate': e(`newData.child('objetivo').isString()`, `newData.child('objetivo').val().length >= 8`, `newData.child('objetivo').val().length <= 300`, `newData.child('prazo').isNumber()`),
-            estado: { '.validate': `newData.val() === 'montando' || newData.val() === 'proposta' || newData.val() === 'valendo' || newData.val() === 'erro' || newData.val() === 'arquivado' || (newData.val() === 'concluida' && ${chefeConclui} && newData.parent().child('conclusao').child('res').isString())` },
+            estado: { '.validate': `newData.val() === 'montando' || newData.val() === 'proposta' || newData.val() === 'valendo' || newData.val() === 'erro' || newData.val() === 'arquivado' || (newData.val() === 'concluida' && (data.val() === 'concluida' || ${finalizaMeta}) && ${chefeConclui} && newData.parent().child('conclusao').child('res').isString())` },
             conclusao: {
               '.validate': e(chefeConclui, `newData.hasChildren(['res', 'quando', 'em', 'por', 'texto'])`),
               res: { '.validate': `newData.val() === 'cumprida' || newData.val() === 'parte' || newData.val() === 'nao'` },
@@ -301,7 +305,7 @@ const nossoTime = {
             },
             apresentacao: { $s: { '.validate': chefeConclui, a: { '.validate': `newData.isString() && newData.val().length <= 200` }, b: { '.validate': `newData.isString() && newData.val().length <= 600` }, $outro: { '.validate': false } } },
             // a fase que passou, quando o chefe continua a meta (dono 27/12 13h18)
-            fases: { $f: { '.validate': e(chefeConclui, `newData.hasChildren(['n', 'res', 'quando', 'em', 'por', 'texto'])`, `newData.child('quando').isNumber()`, `newData.child('texto').val().length <= 1500`) } },
+            fases: { $f: { '.validate': e(ou('data.exists()', finalizaMeta), chefeConclui, `newData.hasChildren(['n', 'res', 'quando', 'em', 'por', 'texto'])`, `newData.child('quando').isNumber()`, `newData.child('texto').val().length <= 1500`) } },
           },
         },
         // dono 27/12 22h51: o livro da gestão. O chefe guarda o nome e a frase da capa, a palavra de abertura e as metas que entram
@@ -395,7 +399,11 @@ const nossoTime = {
               ou(`!data.child('pedido_etapas').exists()`, `newData.child('pedido_etapas').exists()`, `data.child('pedido_etapas').child('uid').val() === auth.uid`,
                 `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
               ou(`data.child('formato').val() !== 'simples'`, `!data.child('etapas').exists()`, `newData.child('etapas').exists()`,
-                `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete)),
+                `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
+              // o índice da meta também não se apaga por fora
+              ou(`!data.child('indice').exists()`, `newData.child('indice').exists()`),
+              // dono 28/12: quem lança o gasto do projeto é, obrigatoriamente, um dos responsáveis
+              ou(`!newData.child('plano').child('financeiro').exists()`, `newData.child('responsaveis').child(newData.child('plano').child('financeiro').child('id').val() + '').exists()`)),
             tipo: { '.validate': `newData.val() === 'comando' || newData.val() === 'chamado'` },
             nivel: { '.validate': `newData.val() === 'normal' || newData.val() === 'media' || newData.val() === 'urgente'` },
             // dono 27/12: o formato não muda depois de criado (um comando não vira monitoramento por fora)
@@ -490,7 +498,8 @@ const nossoTime = {
               cartoes: {
                 $c: {
                   // a etapa que já passou (fechada) só volta a abrir por quem decide pelo projeto
-                  '.validate': e(`newData.hasChildren(['titulo', 'ordem'])`, ou(`!data.child('fechada').exists()`, `newData.child('fechada').exists()`, decideProjeto)),
+                  // dono 28/12: meta que o Nosso Time não mede só começa a etapa com quem alimenta o índice
+                  '.validate': e(ou('data.exists()', `${itemNaMudanca(3)}.child('indice').child('de').val() !== 'mao'`, `${itemNaMudanca(3)}.child('indice').child('quem').child('id').isString()`, itemChegando), `newData.hasChildren(['titulo', 'ordem'])`, ou(`!data.child('fechada').exists()`, `newData.child('fechada').exists()`, decideProjeto)),
                   fechada: { '.validate': e(`newData.hasChildren(['em', 'uid'])`, `newData.child('em').isNumber()`, ou(`newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`, itemChegando)) },
                   origem: { '.validate': e(`newData.hasChildren(['jeito', 'em'])`, ou(`newData.child('jeito').val() === 'sugestao'`, `newData.child('jeito').val() === 'reuniao'`), `newData.child('em').isNumber()`) },
                   titulo: { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= 80` },
@@ -554,6 +563,21 @@ const nossoTime = {
               em: { '.validate': 'newData.isNumber()' }, uid: { '.validate': 'newData.isString()' }, nome: { '.validate': 'newData.isString() && newData.val().length <= 120' },
               texto: { '.validate': 'newData.isString() && newData.val().length > 0 && newData.val().length <= 200' },
               pegou: { '.validate': e(`newData.hasChildren(['uid', 'nome', 'em'])`, ou(itemChegando, 'newData.val() === data.val()', `newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`)) },
+              $outro: { '.validate': false },
+            } },
+            // dono 28/12: o responsável financeiro do projeto, escolhido por quem decide por ele (quem criou ou o chefe)
+            plano: { financeiro: {
+              '.validate': e(`newData.hasChildren(['id', 'nome'])`, ou('newData.val() === data.val()', itemChegando, `newData.child('id').val() === data.child('id').val()`, `data.child('id').val() === auth.uid`, decideProjeto)),
+              id: { '.validate': 'newData.isString() && newData.val().length <= 128' }, nome: { '.validate': 'newData.isString() && newData.val().length <= 120' }, $outro: { '.validate': false },
+            } },
+            // dono 28/12: o índice da meta só o servidor grava (functions/indice-meta.js). O projeto que muda de pasta ou volta da lixeira leva o dele
+            indice: { '.validate': itemChegando },
+            // cada gasto do projeto: só o responsável financeiro lança, corrige e tira, em nome próprio. O tirado fica marcado, não some
+            gastos: { $g: {
+              '.validate': e(`newData.hasChildren(['v', 't', 'em', 'uid', 'nome'])`, ou(itemChegando, e(`${itemNaMudanca(2)}.child('plano').child('financeiro').child('id').val() === auth.uid`, ou(`newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`)))),
+              v: { '.validate': 'newData.isNumber() && newData.val() > 0 && newData.val() <= 100000000000' }, t: { '.validate': 'newData.isString() && newData.val().length >= 3 && newData.val().length <= 200' },
+              em: { '.validate': 'newData.isNumber()' }, posto_em: { '.validate': 'newData.isNumber()' }, uid: { '.validate': 'newData.isString()' }, nome: { '.validate': 'newData.isString() && newData.val().length <= 120' },
+              tirado: { '.validate': e(`newData.hasChildren(['em', 'uid'])`, `newData.child('em').isNumber()`, ou(itemChegando, `newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`)) },
               $outro: { '.validate': false },
             } },
             // sugestão 9 (14/12): assuntos do cartão, só ids que existem na lista da secretaria
@@ -738,6 +762,20 @@ const nossoTime = {
             ata: { '.write': fazAta }, anexos: { '.write': fazAta },
             // dono 27/12: quem faz a ata também preenche a pauta, pode passar a missão para outra pessoa ativa ou pedir substituição
             assuntos: { '.write': fazAta, $i: { '.validate': ['t:300', 'ponto:600', 'quem:120', 'item:128'].map((x) => x.split(':')).map(([k, n]) => `(!newData.child('${k}').exists() || (newData.child('${k}').isString() && newData.child('${k}').val().length <= ${n}))`).join(' && ') } },
+            // dono 28/12: a apresentação de cada reunião da meta. O Nosso Time escreve; quem chamou, quem faz a ata, o chefe e o ADM mudam
+            apresentacao: {
+              '.write': ou(fazAta, e(chefeConclui, `${B}.child('reunioes').child($id).child('status').exists()`)),
+              '.validate': `newData.hasChildren(['em', 'por', 'nome', 'telas'])`,
+              em: { '.validate': 'newData.isNumber()' }, mudou: { '.validate': 'newData.isNumber()' }, por: { '.validate': 'newData.isString()' }, nome: { '.validate': 'newData.isString() && newData.val().length <= 120' }, primeira: { '.validate': 'newData.isBoolean()' },
+              telas: { $t: {
+                '.validate': `$t.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['tipo', 't'])`,
+                tipo: { '.validate': `newData.val() === 'capa' || newData.val() === 'numero' || newData.val() === 'lista' || newData.val() === 'texto'` },
+                ...Object.fromEntries([['t', 140], ['b', 500], ['v', 24]].map(([k, n]) => [k, { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= ${n}` }])),
+                l: { $i: { '.validate': 'newData.isString() && newData.val().length > 0 && newData.val().length <= 200' } },
+                $outro: { '.validate': false },
+              } },
+              $outro: { '.validate': false },
+            },
             ata_troca: { '.write': e(fazAta, ou('!newData.exists()', `newData.child('id').val() === auth.uid`)), '.validate': `newData.hasChildren(['id', 'nome', 'em']) && (!newData.child('motivo').exists() || (newData.child('motivo').isString() && newData.child('motivo').val().length <= 300))` },
             ata_de: { '.write': e(fazAta, 'newData.exists()'), '.validate': e(`newData.hasChildren(['id', 'nome'])`, ou(`newData.child('id').val() === data.child('id').val()`, `${B}.child('membros').child(newData.child('id').val() + '').child('ativo').val() === true`)) },
             status: { '.write': e(fazAta, `newData.val() === 'encerrada'`), '.validate': `newData.val() !== 'encerrada' || (${naoVazio("newData.parent().child('ata').child('texto')")})` },

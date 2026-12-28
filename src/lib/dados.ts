@@ -16,8 +16,10 @@ import { CORES_ASSUNTO, MAX_ASSUNTOS_ITEM, erroNomeAssunto, idsDoItem, limparNom
 import { cartaoAprovado, erroEtapas, guardarPedidas, lerPedidas, type EtapaPedida, type PedidoEtapas } from './pedirEtapas'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
 import { linkDaReuniao, linkDaSala } from './salaVideo'
+import { guardarTelas, primeiraDaMeta, telasSozinho, type TelaReuniao } from './apresReuniao'
 import { casaDoProjeto } from './responsaveis'
 import { casas } from './casas'
+import { financeiroDe, financeiroEntre } from './financeiro'
 import { etapaCompleta, genteDo, mudancasDaTroca } from './etapaTime'
 import { camposDaMudanca, dataPorExtenso, emOutroDia, mudouData, quemAvisar } from './reuniaoData'
 import { pessoasDoItem, assinatura, fechado, chefeDoRadar, JANELA_RESPOSTAS, RESPOSTAS_AO_CHEFE, respondeComCredito, textoRespostasAcabaram, encerraProjeto, etapasQueFaltam, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par, quemFaz, type AssuntoPauta, type DecisaoDaAta } from './modelo'
@@ -391,7 +393,7 @@ export function cobradosPor(item: Pick<Item, 'participantes' | 'criador' | 'form
   const colega = comResp && Boolean(item.participantes?.[uid]) && item.criador !== uid && !resp.some(([id]) => id === uid)
   return (colega ? resp.map(([id, nome]) => [id, nome || item.participantes?.[id]?.nome || ''] as [string, string]) : faz.map(([id, p]) => [id, p.nome] as [string, string])).filter(([id]) => id !== uid)
 }
-export async function cobrar(item: Item, eu: Membro, texto: string, org: string | undefined = item.org) {
+export async function cobrar(item: Item, eu: Membro, texto: string, org: string | undefined = item.org, /** dono 28/12: só estas pessoas (sem isso, todos os que cuidam) */ so?: string[]) {
   if (!texto.trim()) throw new Error('Escreva a cobrança.')
   // dono 27/12: demanda já resolvida não se cobra mais (o servidor também barra o aviso)
   if (fechado(item)) throw new Error('Isso já foi resolvido: não precisa mais cobrar.')
@@ -399,7 +401,8 @@ export async function cobrar(item: Item, eu: Membro, texto: string, org: string 
   // e quem cobrou vê a hora em que cada um viu. O celular recebe com prioridade alta e o servidor reenvia em 2 horas.
   const para: Record<string, string> = {}
   // dono 27/12: colega marcado no comando cobra o responsável (quem fecha); a cobrança vai só para ele
-  for (const [id, nome] of cobradosPor(item, eu.id, quemFaz(item))) para[id] = nome
+  for (const [id, nome] of cobradosPor(item, eu.id, quemFaz(item))) if (!so || so.includes(id)) para[id] = nome
+  if (so && !Object.keys(para).length) throw new Error('Escolha quem você quer cobrar.')
   const n = Object.keys(item.cobrancas ?? {}).length + 1
   const cid = push(noDe(org, 'itens', item.id, 'cobrancas')).key!
   const c: Cobranca = { uid: eu.id, nome: eu.nome, assinatura: assinatura(eu), texto: texto.trim(), em: Date.now(), n, para }
@@ -521,6 +524,7 @@ export async function repassarItem(item: Item, eu: Membro, de: string, para: Con
     mud[caminhoDe(item.org, 'itens', item.id, 'responsaveis')] = novo
     mud[caminhoDe(item.org, 'itens', item.id, 'responsavel')] = Object.keys(novo)[0]
     mud[caminhoDe(item.org, 'itens', item.id, 'responsavel_nome')] = Object.values(novo).join(', ')
+    if (item.plano?.financeiro?.id === de) mud[caminhoDe(item.org, 'itens', item.id, 'plano/financeiro')] = { id: para.id, nome: para.nome }
   }
   await update(ref(db), mud)
   // quem saiu perde a caixa (a pessoa não acessa mais), mas o histórico guarda o repasse
@@ -534,12 +538,15 @@ export async function repassarItem(item: Item, eu: Membro, de: string, para: Con
  * Quem sai deixa de ver o projeto, como no repasse. `org` = a secretaria da pessoa, quando ela não é desta pasta: o projeto passa a morar
  * lá (com o mesmo id), porque é lá que ela trabalha, e a meta continua contando com ele (planos/{pid}/fora).
  */
-export async function definirResponsaveis(item: Item, eu: Membro, ms: (Pick<Membro, 'id' | 'nome'> & { org?: string })[]) {
+export async function definirResponsaveis(item: Item, eu: Membro, ms: (Pick<Membro, 'id' | 'nome'> & { org?: string })[], /** dono 28/12: qual deles lança os gastos; sem isso, continua quem já é */ fin?: string) {
   if (!ms.length) throw new Error('Escolha quem vai cuidar do projeto.')
   if (ms.some((m) => m.id === item.criador)) throw new Error('O responsável precisa ser outra pessoa, não quem criou o projeto.')
   const agora = Date.now(), antes = responsaveisDe(item), fica = new Set(ms.map((m) => m.id)), nomes = ms.map((m) => m.nome).join(', ')
   const saem = Object.keys(antes).filter((id) => !fica.has(id) && id !== item.criador && item.participantes?.[id]), entram = ms.filter((m) => !antes[m.id])
   const reg = { uid: eu.id, nome: eu.nome, em: agora, tipo: 'repasse', texto: `${ms.length === 1 ? 'Responsável' : 'Responsáveis'} pelo projeto: ${nomes}${saem.length ? ` (antes: ${Object.values(antes).filter(Boolean).join(', ')})` : ''}` }
+  // o projeto da meta tem sempre um responsável financeiro, e ele é um dos responsáveis
+  const caixa = item.plano?.pid ? financeiroEntre(ms, fin ?? financeiroDe(item)?.id) : null, financeiro = caixa && { id: caixa.id, nome: caixa.nome }
+  if (item.plano?.pid && !financeiro) throw new Error('Escolha qual dos responsáveis lança os gastos do projeto.')
   const resp = { responsaveis: Object.fromEntries(ms.map((m) => [m.id, m.nome])), responsavel: ms[0].id, responsavel_nome: nomes }
   // dono 27/12 13h18: quem entra no lugar de quem saiu herda as tarefas abertas dele; o que já foi concluído continua no nome de quem fez
   const herda = Object.assign({}, ...saem.map((id, k) => mudancasDaTroca(item, id, entram[k]?.id))) as Record<string, unknown>
@@ -547,11 +554,11 @@ export async function definirResponsaveis(item: Item, eu: Membro, ms: (Pick<Memb
   const nova = casaDoProjeto(ms, item.org || ORG), muda = Boolean(nova) && !item.org && item.criador === eu.id && Boolean(item.plano?.pid) && !Object.keys(herda).length && !listaCartoes(item.etapas).some((c) => c.feitas > 0)
   const casa = muda ? nova : item.org || ORG, deOutra = (m: { org?: string }) => ((m.org || ORG) !== casa ? m.org || ORG : undefined)
   const parte = (m: { nome: string; org?: string }) => limpo({ nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora, org: deOutra(m) })
-  if (muda) await mudarDeCasa(item, eu, nova, { ...resp, participantes: Object.fromEntries(ms.map((m) => [m.id, parte(m)])) }, reg)
+  if (muda) await mudarDeCasa(item, eu, nova, { ...resp, plano: { ...item.plano!, financeiro: financeiro! }, participantes: Object.fromEntries(ms.map((m) => [m.id, parte(m)])) }, reg)
   else {
     const c = (...p: string[]) => caminhoDe(item.org, 'itens', item.id, ...p)
     const mud: Record<string, unknown> = { [c('atualizado_em')]: agora, [c('registros', push(no('x')).key!)]: reg }
-    for (const [k, v] of Object.entries({ ...resp, ...herda })) mud[c(k)] = v
+    for (const [k, v] of Object.entries({ ...resp, ...(financeiro ? { 'plano/financeiro': financeiro } : {}), ...herda })) mud[c(k)] = v
     for (const m of ms) { if (deOutra(m)) mud[indiceFora(m.id, item.id)] = { org: casa, em: agora }; else mud[caminhoDe(item.org, 'caixa', m.id, item.id)] = agora; if (item.participantes?.[m.id]?.papel !== 'destino') mud[c('participantes', m.id)] = parte(m) }
     for (const id of saem) mud[c('participantes', id)] = null
     await update(ref(db), mud)
@@ -561,7 +568,7 @@ export async function definirResponsaveis(item: Item, eu: Membro, ms: (Pick<Memb
   for (const m of entram) void avisar(m.id, item.titulo, `Você é ${ms.length === 1 ? 'o responsável, escolhido' : 'um dos responsáveis, na escolha feita'} por ${eu.nome}. ${saem.length && entram.length ? 'As tarefas abertas de quem saiu agora são suas.' : 'Abra o projeto e ponha as suas tarefas na etapa.'}`, item.id, false, undefined, deOutra(m) ?? casa)
 }
 /** O projeto vai para a secretaria de quem vai cuidar, inteiro e com o mesmo id. Só enquanto ninguém entregou etapa: a prova fica presa a quem a mandou. */
-async function mudarDeCasa(item: Item, eu: Membro, org: string, quem: { participantes: Record<string, object>; responsaveis: Record<string, string>; responsavel: string; responsavel_nome: string }, reg: object) {
+async function mudarDeCasa(item: Item, eu: Membro, org: string, quem: { participantes: Record<string, object>; responsaveis: Record<string, string>; responsavel: string; responsavel_nome: string; plano: NonNullable<Item['plano']> }, reg: object) {
   const pid = item.plano?.pid
   if (item.criador !== eu.id || !pid || item.org) throw new Error('Só quem criou o projeto pode passar para outra secretaria.')
   if (listaCartoes(item.etapas).some((c) => c.feitas > 0)) throw new Error('Este projeto já tem etapa entregue aqui. Escolha alguém desta equipe.')
@@ -660,6 +667,9 @@ export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pau
   const verm = eu.tipo === 'secretario'
   if (!quieta) for (const m of convidados) if (m.id !== r.ata_de?.id) void avisar(m.id, verm ? `Convocação do(a) Secretário(a): ${r.assunto}` : `Convite de reunião: ${r.assunto}`, eu.nome, undefined, verm, id)
   if (!quieta && r.ata_de) avisarDaAta(eu, r.ata_de.id, r, id)
+  // dono 28/12: marcou a reunião da meta, a apresentação dela já fica pronta. Não segura a tela; se não sair agora, sai ao abrir a reunião.
+  // As seguintes da série esperam a vez: falam do que já tiver sido feito até lá
+  if (r.meta && !quieta) void montarApres({ ...r, id, criador: eu.id, criador_nome: eu.nome, criada_em: Date.now(), status: 'agendada', participantes }, eu, []).catch(() => undefined)
   return id
 }
 const avisarDaAta = (eu: Membro, uid: string, r: Pick<Reuniao, 'assunto' | 'quando' | 'meta'>, id: string) =>
@@ -1083,6 +1093,27 @@ export const perguntarDaMeta = (pid: string, contas: object | null, pergunta: st
 export const escreverPalavra = (periodo: string, metas: { org: string; id: string; fase?: string }[]) => chamarIA<{ palavra: string }>({ tipo: 'livro_gestao', periodo, metas })
 /** Uma frase curta para cada meta do filme (functions/filme-do-ano.js). Não grava: o chefe lê, muda e guarda. */
 export const escreverFrases = (periodo: string, metas: { org: string; id: string; fase?: string }[]) => chamarIA<{ frases: Record<string, string> }>({ tipo: 'filme_ano', periodo, metas })
+/* A apresentação de cada reunião da meta (functions/apres-reuniao.js escreve; aqui se guarda). */
+export const guardarApres = (r: Pick<Reuniao, 'id' | 'apresentacao'>, eu: Membro, telas: Record<string, TelaReuniao>, x: { mudou?: boolean; primeira?: boolean }) =>
+  update(no('reunioes', r.id), { apresentacao: limpo({ em: x.mudou ? r.apresentacao?.em ?? Date.now() : Date.now(), mudou: x.mudou ? Date.now() : undefined, por: eu.id, nome: eu.nome.slice(0, 120), primeira: x.primeira ?? r.apresentacao?.primeira, telas }) })
+const montando = new Map<string, Promise<void>>()
+/** Escreve e guarda. Se não der para escrever agora, fica a versão simples com o que está nas metas: nenhuma reunião fica sem apresentação. */
+export function montarApres(r: Reuniao, eu: Membro, todas: Reuniao[], d: Omit<Parameters<typeof telasSozinho>[0], 'assunto' | 'quando' | 'primeira'> = {}): Promise<void> {
+  const ja = montando.get(r.id)
+  if (ja) return ja
+  const p = (async () => {
+    const f = await chamarIA<{ telas: TelaReuniao[]; primeira: boolean }>({ tipo: 'apres_reuniao', id: r.id }).catch((e) => { if (!d.meta) throw e; return null }), primeira = f?.primeira ?? primeiraDaMeta(r, todas)
+    await guardarApres(r, eu, guardarTelas(f?.telas ?? telasSozinho({ ...d, assunto: r.assunto, quando: r.quando, primeira })), { primeira })
+  })().finally(() => montando.delete(r.id))
+  montando.set(r.id, p)
+  return p
+}
+/* O índice da meta (functions/indice-meta.js): o servidor confere quem pode, grava na meta e em cada projeto dela e avisa todos. */
+type DoIndice = { item: Pick<Item, 'id' | 'org'> } | { pid: string }
+const ondeIndice = (x: DoIndice) => ('item' in x ? { item: x.item.id, org_item: x.item.org || ORG } : { id: x.pid })
+export const ligarIndice = (x: DoIndice) => chamarIA<{ ok: true }>({ tipo: 'indice_meta', op: 'ligar', ...ondeIndice(x) })
+export const escolherQuemAlimenta = (item: Item, quem: string) => chamarIA<{ ok: true }>({ tipo: 'indice_meta', op: 'quem', quem, ...ondeIndice({ item }) })
+export const informarIndice = (x: DoIndice & { v: number }) => chamarIA<{ ok: true }>({ tipo: 'indice_meta', op: 'informar', v: x.v, ...ondeIndice(x) })
 async function chamarIA<T>(corpo: Record<string, unknown>): Promise<T> {
   const token = await auth.currentUser?.getIdToken()
   if (!token) throw new Error('Entre de novo no app.')

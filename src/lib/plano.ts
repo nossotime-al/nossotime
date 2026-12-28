@@ -12,6 +12,7 @@ import { onValue, push, ref, update, type Unsubscribe } from 'firebase/database'
 import { auth, db, INST, ORG, limpo } from './firebase'
 import { listaCartoes, type CartaoEtapas } from './etapas'
 import { fechado, percentual, type Item, type Membro } from './modelo'
+import type { Financeiro } from './financeiro'
 import type { MetaDoPlano } from './metaCentral'
 import type { Analise } from './analiseMeta'
 import type { Adiada, Conclusao, Fase } from './conclusao'
@@ -47,9 +48,7 @@ export type DadoNoPlano = { nome: string; resumo?: string; em: number; /** de qu
 /** Um dado público que pode ser ligado a um objetivo. */
 export type FonteDado = { id: string; nome: string; quadro?: string; num?: string }
 /** O que o item guarda do plano. */
-export type NoPlano = { pid: string; programa: string; inicio: number; orcamento?: number; fim_base?: number; veio?: 'sugestao' | 'equipe'; por_que?: string; pauta?: { em: number; por: string }
-  /** Central da gestão: ligações confirmadas pelo chefe (src/lib/gestao.ts) */
-  lei?: { acao: string; previsto?: number; confirmado_por?: string; em?: number }; convenio?: { numero: string; objeto?: string; valor?: number; liberado?: number; fim?: string; confirmado_por?: string; em?: number } }
+export type NoPlano = { pid: string; programa: string; inicio: number; orcamento?: number; fim_base?: number; veio?: 'sugestao' | 'equipe'; por_que?: string; /** dono 28/12: um dos responsáveis, quem lança os gastos (src/lib/financeiro.ts) */ financeiro?: Financeiro }
 
 const noPlanos = (org = ORG) => ref(db, `instituicoes/${INST}/orgaos/${org}/planos`)
 export function escutarPlanos(f: (l: Plano[]) => void): Unsubscribe {
@@ -102,7 +101,7 @@ export function lerProjeto(i: Item, agora = Date.now()): Leitura {
 
 /** Aprova a proposta: cada projeto vira um Monitoramento (com as fases e etapas propostas, sem montar de novo), o plano
  *  passa a valer e cada projeto entra na Central de quem aprovou. Devolve os ids dos itens criados. */
-export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProposto[], criar: (titulo: string, descricao: string, prazo: number, ordem: number, j: ProjetoProposto) => Promise<{ id: string; org?: string }>, /** a meta que já vale e recebe estes projetos */ alvo?: Plano): Promise<string[]> {
+export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProposto[], criar: (titulo: string, descricao: string, prazo: number, ordem: number, j: ProjetoProposto) => Promise<{ id: string; org?: string; financeiro?: Financeiro }>, /** a meta que já vale e recebe estes projetos */ alvo?: Plano): Promise<string[]> {
   const agora = Date.now()
   const progs: NonNullable<Plano['programas']> = {}
   const ids: string[] = []
@@ -118,13 +117,13 @@ export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProp
     progs[prid] = { nome: igual ? alvo!.programas![igual].nome : pr.nome, ordem: igual ? alvo!.programas![igual].ordem : k, itens: { ...(igual ? alvo!.programas![igual].itens : {}) } }
     for (const j of pr.projetos) {
       const desc = [`Meta: ${objetivo}`, `Programa: ${pr.nome}`, j.responsavel ? `Responsável: ${j.responsavel}` : '', j.por_que ?? ''].filter(Boolean).join('\n')
-      const { id, org } = await criar(j.titulo, desc, j.fim, ids.length, j)
+      const { id, org, financeiro } = await criar(j.titulo, desc, j.fim, ids.length, j)
       ids.push(id)
       progs[prid].itens![id] = true
       const b = `instituicoes/${INST}/orgaos/${org || ORG}/itens/${id}`
       if (org && org !== ORG) fora[id] = org
       // fim_base = linha de base do Gantt da Central (o prazo aprovado; se o prazo mudar depois, a barra clara mostra o de antes)
-      mud[`${b}/plano`] = limpo({ pid, programa: prid, inicio: Math.min(j.inicio, j.fim - DIA), orcamento: j.orcamento, fim_base: j.fim, veio: j.veio, por_que: j.por_que?.slice(0, 300) })
+      mud[`${b}/plano`] = limpo({ pid, programa: prid, inicio: Math.min(j.inicio, j.fim - DIA), orcamento: j.orcamento, fim_base: j.fim, veio: j.veio, por_que: j.por_que?.slice(0, 300), financeiro })
       if (Object.keys(j.cartoes).length) mud[`${b}/etapas`] = { cartoes: j.cartoes, ia: { estado: 'pronto', em: agora, por: eu.id } }
     }
   }
@@ -234,8 +233,6 @@ export async function guardarMetaNova(objetivo: string, prazo: number, meta: Met
   return pid
 }
 export const mudarMeta = (pid: string, campos: Record<string, unknown>) => update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}`), campos)
-/** Meta escrita à mão: a pessoa informa o número novo e o histórico fica guardado. */
-export const informarNumero = (pid: string, v: number, quem: string) => { const em = Date.now(); return mudarMeta(pid, { 'meta/atual': v, 'meta/atual_em': em, 'meta/atual_por': quem, [`meta/leituras/${em}`]: { v, em, por: quem } }) }
 
 /* ------------------------------------------------------------------ concluir (dono 27/12: "O Nosso Time avisa e o chefe confirma") */
 const semIndefinido = (c: Conclusao): Conclusao => limpo({ ...c, texto: c.texto.trim().slice(0, 1500), fotos: c.fotos ?? {} }) as Conclusao

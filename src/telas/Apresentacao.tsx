@@ -304,8 +304,12 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
           <button type="button" className="s" onClick={() => ir('#apresentacoes')}><Icone n="documento" t={16} />Apresentações salvas</button>
           <button type="button" className={ajustar ? 'p' : 's'} onClick={() => setAjustar(!ajustar)}>{ajustar ? 'Pronto, terminei de ajustar' : 'Ajustar o conteúdo'}</button>
           <button type="button" className="s" disabled={salva} onClick={() => void soSalvar()}>{salva ? '✓ Salva' : 'Só salvar por agora'}</button>
-          <button type="button" className="p" disabled={enviando} onClick={() => void montar()}>{enviando ? 'Enviando os comandos…' : feita.current ? 'Abrir a apresentação de novo' : eu && (vaoSair || marcar) ? `Concordo: enviar ${vaoSair ? vaoSair + (vaoSair === 1 ? ' comando' : ' comandos') : ''}${vaoSair && marcar ? ', marcar a reunião' : marcar ? 'marcar a reunião' : ''} e montar` : 'Concordo, montar a apresentação'}</button>
         </div>
+      </div>
+      {/* dono 28/12: "concordar, marcar a reunião e montar tem que ser destaque e hoje está escondido": fica sempre à vista enquanto se lê o roteiro */}
+      <div className="apx-ok">
+        <p><b>{feita.current ? 'A apresentação está pronta.' : 'Está de acordo com o resumo?'}</b><span>{feita.current ? 'Ela também fica em Apresentações salvas.' : !eu ? 'A apresentação abre em tela cheia.' : [vaoSair ? (vaoSair === 1 ? 'Um comando sai para o técnico' : `${vaoSair} comandos saem para os técnicos`) : '', marcar ? 'a próxima reunião fica marcada' : '', 'a apresentação abre em tela cheia'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' e $1').replace(/^./, (c) => c.toUpperCase()) + '.'}</span></p>
+        <button type="button" className="p" disabled={enviando} aria-busy={enviando} onClick={() => void montar()}><Icone n={feita.current ? 'tv' : 'ok'} t={22} />{enviando ? 'Enviando os comandos…' : feita.current ? 'Abrir a apresentação de novo' : eu && (vaoSair || marcar) ? `Concordo: ${vaoSair ? `enviar ${vaoSair} ${vaoSair === 1 ? 'comando' : 'comandos'}` : ''}${vaoSair && marcar ? ', marcar a reunião' : marcar ? 'marcar a reunião' : ''} e montar` : 'Concordo, montar a apresentação'}</button>
       </div>
       <p className="apx-nota">{erro || (salva ? 'Salva em Apresentações salvas, sem enviar comandos nem marcar reunião. ' : '') + `${telas.length} telas · setas do teclado, toque ou passa sozinha${ajustar ? ' · desmarque as telas que não quer' : ''}`}</p>
       {aberta && <MostrarApresentacao d={aberta} fechar={() => setAberta(null)} />}

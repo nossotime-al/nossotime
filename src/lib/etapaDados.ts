@@ -6,6 +6,7 @@ import { push, update } from 'firebase/database'
 import { limpo, no, ORG } from './firebase'
 import { avisarNoItem, criarReuniao, definirResponsaveis, enviarVarios, escreverProxima, noDe, registrar } from './dados'
 import { contaEtapas, MIN_PROVA, type EtapaV, type Etapas } from './etapas'
+import { financeiroDe } from './financeiro'
 import { erroDaProposta, etapaCompleta, faltaAprovar, genteDo, guardarTarefas, lerTarefas, montarSozinho, tarefasDoTexto, virarEtapa, type Pessoinha, type Proxima, type TarefaNova } from './etapaTime'
 import { podeMarcar, responsaveisDe, type Item, type Membro } from './modelo'
 
@@ -117,7 +118,7 @@ export async function definirEmReuniao(item: Item, eu: Membro, quando: number, l
   // dono 27/12 22h29: quem marca a reunião é o chefe para o subordinado (o banco também recusa)
   const acima = daqui.find((m) => !podeMarcar(eu, m))
   if (acima) throw new Error(`Quem marca esta reunião é ${acima.nome}, que coordena a sua área. Ou escolham a próxima etapa por sugestão, aqui no projeto.`)
-  const id = await criarReuniao(eu, { assunto: `Próxima etapa: ${item.titulo}`.slice(0, 120), pauta: 'Definir o tema da próxima etapa e a tarefa de cada responsável.', quando, local: local.trim() || undefined }, daqui)
+  const id = await criarReuniao(eu, { assunto: `Próxima etapa: ${item.titulo}`.slice(0, 120), pauta: 'Definir o tema da próxima etapa e a tarefa de cada responsável.', quando, local: local.trim() || undefined, ...(item.plano?.pid && !item.org ? { meta: item.plano.pid } : {}) }, daqui)
   await update(aqui(item), { ...comeco(item, eu, 'reuniao'), 'proxima/reuniao': `${ORG}/${id}`, atualizado_em: Date.now() })
   avisarTime(item, eu, 'A próxima etapa será definida em reunião', `${new Date(quando).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}${local.trim() ? `, ${local.trim()}` : ''}.`)
 }
@@ -141,5 +142,6 @@ export const maisUmaEtapa = (item: Item) => update(aqui(item), { 'etapas/fim': n
 /** `entra` fica no lugar de `sai` e herda as tarefas abertas. */
 export async function trocarIntegrante(item: Item, eu: Membro, sai: string, entra: Pessoinha & { org?: string }) {
   const ms = Object.entries(responsaveisDe(item)).filter(([id]) => id !== item.criador).map(([id, nome]) => (id === sai ? entra : { id, nome, org: item.participantes?.[id]?.org ?? item.org }))
-  await definirResponsaveis(item, eu, ms)
+  // quem lança os gastos saiu: quem entra no lugar herda também essa parte
+  await definirResponsaveis(item, eu, ms, financeiroDe(item)?.id === sai ? entra.id : undefined)
 }

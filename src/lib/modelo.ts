@@ -5,6 +5,9 @@ import type { Sugestao } from './analiseMeta'
 import type { Proxima } from './etapaTime'
 import type { PedidoEtapas } from './pedirEtapas'
 import type { PedidoPrazo } from './maisPrazo'
+import type { ApresReuniaoG } from './apresReuniao'
+import type { IndiceDoProjeto } from './indiceMeta'
+import type { Gasto } from './financeiro'
 
 /*
  * Perfis (regra do dono, 30/11/2026):
@@ -187,6 +190,7 @@ export type Registro = {
     | 'prazo_pedido' | 'prazo_aprovado' | 'prazo_negado' | 'prazo_retirado' | 'substituto'
     | 'etapas_pedidas' | 'etapas_aprovadas' | 'etapas_negadas' | 'etapas_retiradas'
     /** projeto da Central: o que a pessoa escreveu ou anexou na sua tarefa, e a etapa que começou (src/lib/etapaDados.ts) */ | 'etapa_nota' | 'etapa_nova'
+    /** o índice da meta mudou, ou a equipe escolheu quem alimenta (functions/indice-meta.js) */ | 'indice'
   texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
   /** sugestão 6: pedido de mais prazo (prazo de antes e o pedido) */
   de?: number; para?: number
@@ -226,7 +230,11 @@ export type Item = {
   pct_parte?: boolean
   local?: string
   /** Plano da gestão (pacotão item 9): o monitoramento é um projeto do plano (src/lib/plano.ts). */
-  plano?: { pid: string; programa: string; inicio: number; orcamento?: number; fim_base?: number; veio?: 'sugestao' | 'equipe'; por_que?: string; lei?: { acao: string; previsto?: number; confirmado_por?: string; em?: number }; convenio?: { numero: string; objeto?: string; valor?: number; liberado?: number; fim?: string; confirmado_por?: string; em?: number }; /** Central: levado à próxima reunião por alguém */ pauta?: { em: number; por: string } }
+  plano?: { pid: string; programa: string; inicio: number; orcamento?: number; fim_base?: number; veio?: 'sugestao' | 'equipe'; por_que?: string; /** dono 28/12: um dos responsáveis, quem lança os gastos (src/lib/financeiro.ts) */ financeiro?: { id: string; nome: string } }
+  /** Dono 28/12: o índice da meta e a linha do tempo dele (src/lib/indiceMeta.ts). Só o servidor grava. */
+  indice?: IndiceDoProjeto
+  /** Dono 28/12: quanto o projeto já custou, lançado pelo responsável financeiro. */
+  gastos?: Record<string, Gasto>
   /** Central, aba Reunião (dono 23/12): este comando é uma decisão da reunião de monitoramento. */
   da_reuniao?: { id?: string; assunto?: string; em: number; sobre?: string }
   /** Sugestão 3 (14/12): comando/tarefa que se repete. O robô (functions/repeticoes.js) cria o próximo em `proxima` e passa a regra para ele. */
@@ -399,6 +407,7 @@ export type Reuniao = {
   na_sala?: Record<string, Record<string, { nome: string; de?: string; em: number }>>
   /** Central, meta primeiro (dono 23/12): de que meta é a reunião e a pauta que o chefe arrumou (projeto do app ou assunto escrito) */
   meta?: string; assuntos?: AssuntoPauta[]
+  /** dono 28/12: a apresentação desta reunião da meta, escrita pelo Nosso Time e mudada por quem quiser (src/lib/apresReuniao.ts) */ apresentacao?: ApresReuniaoG
   /** dono 27/12: o modelo da apresentação desta reunião (src/lib/slidesReuniao.ts) */ apres?: string
   /** dono 27/12: quem ficou com a ata pediu para o chefe escolher outra pessoa */ ata_troca?: { id: string; nome: string; motivo?: string; em: number }
   /** dono 27/12: a data foi mudada depois de marcada; qual era, quem mudou e quando */

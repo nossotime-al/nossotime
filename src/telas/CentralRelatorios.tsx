@@ -3,6 +3,7 @@
  * a pessoa escolhe o que entra, baixa em PDF ou Excel, ou manda para quem acompanha (vai na conversa da pessoa, dentro do app).
  * As Promessas da gestão também se cadastram aqui. O papel é branco de propósito; o resto usa as cores do app.
  */
+import { emReais, financeiroDe } from '../lib/financeiro'
 import { BuscaPessoa } from './BuscaPessoa'
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Icone } from '../icones'
@@ -70,7 +71,7 @@ function Folha({ eu, membros, topo, projs, metas, extras, promessas, nomeOrg, in
     projetos: () => [['Projeto', 'Meta', 'Responsável', 'Feito %', 'Previsto %', 'Situação', 'Prazo'], ...ps.map((x) => [x.i.titulo, x.plano.objetivo, x.i.responsavel_nome ?? '', x.l.feito, x.l.previsto, situacaoProjeto(x, agora).t, data(x.i.prazo)])],
     decisoes: () => [['Decisão', 'Por quê', 'Atraso previsto (dias)'], ...decs.map((d) => [d.titulo, d.porque, d.atraso])],
     riscos: () => [['Risco', 'Chance (1-5)', 'Estrago (1-5)', 'Motivo'], ...rsc.map((r) => [r.x.i.titulo, r.chance, r.impacto, r.motivo])],
-    dinheiro: () => [['Projeto', 'Orçamento previsto', 'Lei ligada', 'Convênio'], ...ps.map((x) => [x.i.titulo, x.orc ?? '', x.lei?.acao ?? '', x.conv?.numero ?? ''])],
+    dinheiro: () => [['Projeto', 'Meta', 'Previsto (R$)', 'Gasto (R$)', 'Quem lança os gastos'], ...ps.map((x) => [x.i.titulo, x.plano.objetivo, x.orc ?? '', x.gasto || '', financeiroDe(x.i)?.nome ?? ''])],
     promessas: () => [['Promessa', 'Onde foi dita', '% entregue'], ...promessas.map((p) => [p.texto, p.fonte, lerPromessa(p, projs).pct ?? ''])],
   }
   const baixarCsv = () => void entregarArquivo(new Blob([csv(secoes.flatMap((s) => [[NOME[s].toUpperCase()], ...linhas[s](), []]))], { type: 'text/csv;charset=utf-8' }), `${nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').slice(0, 60)}.csv`, 'text/csv', { baixar: true })
@@ -107,7 +108,7 @@ function Folha({ eu, membros, topo, projs, metas, extras, promessas, nomeOrg, in
           {tem('projetos') && <section><h2>Os projetos</h2>{ps.map((x) => { const s = situacaoProjeto(x, agora); return <article key={x.i.id} className={'rl-proj e-' + s.e}><div><b>{x.i.titulo}</b><small>{x.i.responsavel_nome || 'Sem responsável'}, até {data(x.i.prazo)}</small></div><span className="rl-barra" style={{ '--f': `${Math.max(2, x.l.feito)}%`, '--d': `${x.l.previsto}%` } as CSSProperties}><i /><u /></span><strong>{x.l.feito}%</strong><em>{s.t}</em></article> })}{!ps.length && <p>Nenhum projeto ainda.</p>}</section>}
           {tem('decisoes') && <section><h2>O que decidir</h2>{decs.map((d) => <article key={d.x.i.id} className="rl-dec"><b>{d.titulo}</b><p>{d.porque}. Atraso previsto: {d.atraso} dias.</p></article>)}{!decs.length && <p>Nada pede decisão agora.</p>}</section>}
           {tem('riscos') && <section><h2>Riscos</h2>{rsc.map((r) => <article key={r.x.i.id} className="rl-dec"><b>{r.x.i.titulo}</b><p>{r.motivo.charAt(0).toUpperCase() + r.motivo.slice(1)}.</p></article>)}{!rsc.length && <p>Nenhum risco aberto.</p>}</section>}
-          {tem('dinheiro') && <section><h2>Dinheiro</h2>{ps.filter((x) => x.orc || x.lei || x.conv).map((x) => <article key={x.i.id} className="rl-meta"><div><b>{x.i.titulo}</b><small>{[x.lei && `Na lei: ${x.lei.acao}`, x.conv && `Convênio ${x.conv.numero}`].filter(Boolean).join('. ') || 'Sem lei nem convênio ligados'}</small></div><strong>{x.orc ? reais(x.orc) : ''}</strong><em>{x.orc ? 'previsto' : 'sem valor informado'}</em></article>)}{!ps.some((x) => x.orc || x.lei || x.conv) && <p>Nenhum projeto com valor informado.</p>}</section>}
+          {tem('dinheiro') && <section><h2>Dinheiro</h2>{ps.filter((x) => x.orc || x.gasto).map((x) => <article key={x.i.id} className={'rl-meta' + (x.orc && x.gasto > x.orc ? ' e-pes' : '')}><div><b>{x.i.titulo}</b><small>{financeiroDe(x.i) ? `${financeiroDe(x.i)!.nome} lança os gastos` : 'Sem responsável financeiro'}</small></div><strong>{emReais(x.gasto)}</strong><em>{x.orc ? `gastos de ${emReais(x.orc)} previstos` : 'gastos até agora'}</em></article>)}{!ps.some((x) => x.orc || x.gasto) && <p>Nenhum gasto lançado ainda.</p>}</section>}
           {tem('promessas') && <section><h2>Promessas da gestão</h2>{promessas.map((p) => { const r = lerPromessa(p, projs); return <article key={p.id} className={'rl-meta' + (r.pct == null ? '' : r.pct >= 70 ? ' e-bom' : r.pct >= 35 ? ' e-reg' : ' e-pes')}><div><b>{p.texto}</b><small>{p.fonte}</small></div><strong>{r.pct != null ? `${r.pct}%` : ''}</strong><em>{r.pct != null ? 'entregue' : 'nenhum projeto ligado'}</em></article> })}{!promessas.length && <p>Nenhuma promessa cadastrada.</p>}</section>}
           <footer>{NOME_E.bom}: anda como o prazo pede. As datas de chegada são a conta do ritmo de hoje.</footer>
         </div></div>

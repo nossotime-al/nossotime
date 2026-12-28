@@ -13,7 +13,7 @@ import { CHAVE_COBRAR, primeiroNome, useOrbita, veioCobrar, Sinal } from './fone
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, pedirIA, encerrarDiligencia, escutarDiligencia, enviarVarios, excluirItem, fecharItem, reabrirItem, rejeitarItem, validarProgresso, registrarEntrega,
 } from '../lib/dados'
-import { outrosDoItem, pessoasDoItem, acimaDe, apagaProjeto, assinatura, fechaOComando, hojeOuAtrasado, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, euTopo, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
+import { outrosDoItem, pessoasDoItem, acimaDe, apagaProjeto, assinatura, fechaOComando, hojeOuAtrasado, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, euTopo, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Reuniao, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
 import { Anexos, Avatar, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { BotaoRelatorio, relatorioAuditoria, relatorioItem } from './Relatorio'
@@ -41,6 +41,8 @@ import { useAssuntos } from '../lib/usarAssuntos'
 import { useGuardado } from '../lib/usarArquivo'
 import { FILTRO_ASSUNTO, assuntosDoItem } from '../lib/assuntos'
 import { AssuntosNoItem } from './Assuntos'
+import { ReunioesDaMeta } from './ApresDaReuniao'
+import { GastoDoProjeto } from './GastoDoProjeto'
 import { criarAssunto, mudarAssuntosItem } from '../lib/dados'
 import { posicao, ultimaPosicao } from '../lib/posicao'
 import { LigarAoPlano, RitmoDoMonitoramento } from './RitmoMonitoramento'
@@ -48,7 +50,7 @@ import { LigarAoPlano, RitmoDoMonitoramento } from './RitmoMonitoramento'
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: 'Avançou:', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
   cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️', inicio: '▶️', recusa_apoio: '🙅 Recusou o apoio:', entrega: 'Fez:', parte_pct: 'Informou a sua parte:', etapa: '✅ Concluiu a etapa:', etapa_desfeita: '↩️ Desfez a etapa:',
-  prazo_pedido: '⏳ Pediu mais prazo', prazo_aprovado: '✅ Aprovou o novo prazo', prazo_negado: '⛔ Negou o pedido de prazo', prazo_retirado: '↩️', etapas_pedidas: '⏳ Pediu para fazer em etapas:', etapas_aprovadas: '✅ Aprovou o pedido:', etapas_negadas: '⛔ Negou o pedido de etapas:', etapas_retiradas: '↩️', etapa_nota: 'Escreveu na tarefa', etapa_nova: 'Começou a etapa:', substituto: 'Substituto nas férias:',
+  prazo_pedido: '⏳ Pediu mais prazo', prazo_aprovado: '✅ Aprovou o novo prazo', prazo_negado: '⛔ Negou o pedido de prazo', prazo_retirado: '↩️', etapas_pedidas: '⏳ Pediu para fazer em etapas:', etapas_aprovadas: '✅ Aprovou o pedido:', etapas_negadas: '⛔ Negou o pedido de etapas:', etapas_retiradas: '↩️', etapa_nota: 'Escreveu na tarefa', etapa_nova: 'Começou a etapa:', indice: 'Índice da meta.', substituto: 'Substituto nas férias:',
 }
 
 type Painel = '' | 'entrega' | 'recusar' | 'fechar' | 'encerrar' | 'gente' | 'apoio' | 'parte' | 'cobrar' | 'editar' | 'repassar'
@@ -57,7 +59,7 @@ type Painel = '' | 'entrega' | 'recusar' | 'fechar' | 'encerrar' | 'gente' | 'ap
 const SO_FIGURA: Partial<Record<Registro['tipo'], string>> = { comentario: 'Comentou:', apoio: 'Apoio:', reaberto: 'Reabriu:', repasse: 'Repasse:', monitorar: 'Monitoramento:', inicio: 'Atendimento:' }
 const rotuloFone = (t: Registro['tipo']) => SO_FIGURA[t] ?? (ROTULO[t] ?? '').replace(/^[^\p{L}]+/u, '')
 
-export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: admDaqui, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
+export function ItemTela({ reunioes, item, eu, membros, online, veTudo: chefeDaqui, adm: admDaqui, ir }: { reunioes?: Reuniao[]; item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
   // dono 27/12: projeto que mora em outra secretaria: a pessoa trabalha nele, mas quem manda é a pasta de lá
   const deLa = Boolean(item?.org && item.org !== ORG), veTudo = chefeDaqui && !deLa, adm = admDaqui && !deLa
   const [painel, setPainel] = useState<Painel>(''), orbita = useOrbita(), idCarregado = item?.id
@@ -210,10 +212,10 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
           : <AbasDoItem aba={aba} mudar={setAba} etapas={etapasNaTela} equipe={parts.length} historico={regs.length} />)}
         <FatosDoItem i={i} /></> : <>
         <CenaDoItem i={i} marcas={<>{marcas}<SeloCobrado i={i} /></>} botoes={!painel && <>{agora === 'prazo' && <button type="button" className="orb-bt cheio" onClick={() => descer('.mpa-card:not(.pe-card)')}>Ver o pedido de prazo</button>}{agora === 'pedido-etapas' && <button type="button" className="orb-bt cheio" onClick={() => descer('.pe-card')}>Ver o pedido de etapas</button>}{botaoDoMomento}{fechaAqui && <span className="aj-par"><button type="button" className="orb-bt cheio" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}<button type="button" className="orb-bt" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button></>} /></>}
-      {/* sugestão 9 (14/12, desenho A): assuntos do cartão; um toque abre as Demandas daquele assunto */}
-      <AssuntosNoItem lista={assuntosDoItem(i, todosAssuntos)} todos={todosAssuntos} pode={pode && !eu.visita} texto={`${i.titulo} ${i.descricao ?? ''}`}
+      {/* sugestão 9 (14/12, desenho A): assuntos do cartão; um toque abre as Demandas daquele assunto. Dono 28/12: só em comando e tarefa, saiu do projeto */}
+      {i.formato === 'simples' && <AssuntosNoItem lista={assuntosDoItem(i, todosAssuntos)} todos={todosAssuntos} pode={pode && !eu.visita} texto={`${i.titulo} ${i.descricao ?? ''}`}
         salvar={(ids) => mudarAssuntosItem(i, eu, ids, todosAssuntos)} criar={(nome, cor) => criarAssunto(eu, nome, cor, todosAssuntos)}
-        filtrar={(id) => { sessionStorage.setItem(FILTRO_ASSUNTO, id); ir('#caixa/todos') }} />
+        filtrar={(id) => { sessionStorage.setItem(FILTRO_ASSUNTO, id); ir('#caixa/todos') }} />}
       {dil?.aberta && (
         <section className="diligencia">
           <p><b>Em diligência de auditoria.</b> {dil.responsavel_nome} (responsável) marcou <b>{dil.pct_responsavel}%</b>; {Object.values(dil.partes).map((x) => `${x.nome} declarou ${x.pct}%`).join(', ')}. Só você (chefe) vê isto.</p>
@@ -268,6 +270,11 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
           mover={(e, para) => void executar(() => moverEtapa(i, e, para))}
           refazerIA={i.plano?.pid ? undefined : i.formato === 'simples' ? undefined : () => void executar(async () => { await gerarEtapas(i.id) })} />
       )}
+
+      {/* dono 28/12: quanto o projeto já custou, lançado pelo responsável financeiro */}
+      {doTime && <div className="bloco"><GastoDoProjeto item={i} eu={eu} /></div>}
+      {/* dono 28/12: cada reunião da meta fica na gestão do projeto, com a apresentação dela */}
+      {doTime && i.plano?.pid && !i.org && <div className="bloco"><ReunioesDaMeta reunioes={reunioes ?? []} pid={i.plano.pid} eu={eu} ir={ir} /></div>}
 
       {i.formato === 'obra' && (fotos.length > 0 || ultimaPosicao(regs)) && (() => {
         // dono 21/12: quem atualiza a obra manda a localização do aparelho; ela vai para o mapa do Plano da gestão

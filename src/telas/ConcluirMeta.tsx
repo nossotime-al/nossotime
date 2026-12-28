@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { Icone } from '../icones'
 import { Ajuda } from './Ajuda'
 import { fechado, paraCampo, type Membro } from '../lib/modelo'
-import { criarReuniao, enviarArquivo } from '../lib/dados'
+import { criarReuniao, enviarArquivo, ligarIndice } from '../lib/dados'
 import { ORG } from '../lib/firebase'
 import { fraseDaMeta, mostrar, type LeituraMeta, type MetaDoPlano } from '../lib/metaCentral'
 import { abrirFase, concluirMeta, guardarMetaNova, mudarConclusao, reabrirMeta, seguirMedindo, type Plano } from '../lib/plano'
@@ -209,6 +209,7 @@ export function ConcluirMeta({ x, eu, membros, extras, numeros, porMetaPublica, 
     // o nome que a meta ganhou sozinha acompanha o número novo; o que a pessoa escreveu fica
     const objetivo = nova && dela && (o.p.id.startsWith('_ind_') || o.p.objetivo === fraseDaMeta(dela)) ? fraseDaMeta(nova) : o.p.objetivo
     await abrirFase(pid, { ...mud, objetivo })
+    if (nova) void ligarIndice({ pid }).catch(() => undefined)
     if (nova?.de === 'publico' && nova.k && !nova.k.includes(':')) await porMetaPublica(nova.k, { objetivo, prazo: f.prazo, meta: nova }).catch(() => undefined)
     if (f.reuniao) await criarReuniao(eu, { assunto: `${sugere === 'cumprida' ? 'Fase nova' : 'Avaliar o resultado'}: ${objetivo}`.slice(0, 140), pauta: sugere === 'cumprida' ? '' : `Por que a meta não chegou: ${m.hoje}, ${m.alvo}.\nO que muda nas etapas da fase ${nFase + 1}.`, quando: f.reuniao, modo: 'presencial', local: '', link: '', meta: pid }, cuidam).catch(() => undefined)
     continuou(pid)

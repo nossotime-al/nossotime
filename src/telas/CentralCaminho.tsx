@@ -292,7 +292,7 @@ function Fazer({ ps, projs, eu, membros, fechar }: { ps: ProjetoG[]; projs: Proj
         <p className="gs-mut">{ps.length > 1 ? `${k + 1} de ${ps.length} · ` : ''}{x.l.feito}% feito, devia estar em {x.l.previsto}% · {x.i.responsavel_nome || 'sem responsável'}</p>
         {semGente(x) || !outros.length ? <EscolherResponsavel item={x.i} eu={eu} membros={membros} fechar={seguir} />
           : acoes.get(x.i.id) === 'simular' ? <OutroPrazo x={x} irmaos={projs.filter((y) => y.plano.id === x.plano.id)} eu={eu} fechar={seguir} />
-          : <Cobranca x={x} eu={eu} para={outros} fechar={seguir} />}
+          : <Cobranca x={x} eu={eu} fechar={seguir} />}
       </div>
     </JanelaCentral>
   )

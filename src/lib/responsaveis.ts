@@ -29,6 +29,8 @@ export function temQuemCuide(i: Item): boolean {
 }
 /** De quem se cobra: quem trabalha no projeto, menos quem cobra. Quem só acompanha não é cobrado. */
 export const deQuemCobrar = (i: Item, eu: string) => quemFaz(i).filter(([id]) => id !== eu).map(([, p]) => p.nome)
+/** O nome no botão Cobrar (dono 28/12: "só está focando em cobrar o José, sendo que existe mais responsáveis"): todos, pelo primeiro nome; muitos, a conta. */
+export const quemCobrar = (nomes: string[]) => { const l = nomes.map((n) => n.trim().split(/[ ,(]/)[0]).filter(Boolean); return !l.length ? 'a equipe' : l.length > 3 ? `os ${l.length} responsáveis` : listaNomes(l) }
 export const ondeTrabalha = (m: Pessoa) => m.org_nome || m.setor_nome || nomeTipo(m.tipo)
 
 const COMUNS = new Set(['diretoria', 'diretor', 'diretora', 'secretaria', 'coordenacao', 'coordenadoria', 'gerencia', 'departamento', 'setor', 'nucleo', 'equipe', 'municipal', 'estadual', 'geral', 'para', 'com', 'das', 'dos'])

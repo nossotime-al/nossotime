@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { get, ref, update } from 'firebase/database'
 import { Icone } from '../icones'
 import { db, INST, ORG } from '../lib/firebase'
-import { cancelarItem, cobrar, escutarSecretarias, editarResposta, excluirItem, perguntarCentral, registrar, type RespostaPainel } from '../lib/dados'
+import { cancelarItem, cobradosPor, cobrar, escutarSecretarias, editarResposta, excluirItem, perguntarCentral, registrar, type RespostaPainel } from '../lib/dados'
 import { TextoEditavel } from './EditarIA'
 import { rotaItem } from '../lib/foraDoPlano'
 import { resumoPergunta } from '../lib/pergunta'
@@ -25,7 +25,12 @@ import {
 } from '../lib/arvore'
 import { type Indicador } from './Metas'
 import { Dinheiro, Escolher, NumerosDoObjetivo, PainelProjeto, Riscos, Territorio, type ExtrasPlano } from './Gestao'
-import { deQuemCobrar, temQuemCuide } from '../lib/responsaveis'
+import { deQuemCobrar, listaNomes, quemCobrar, temQuemCuide } from '../lib/responsaveis'
+import { emReais } from '../lib/financeiro'
+import { ReunioesDaMeta } from './ApresDaReuniao'
+import { IndiceDaMeta } from './IndiceDaMeta'
+import { daMeta } from '../lib/apresReuniao'
+import { JanelaCentral } from './CentralCaminho'
 import { EscolherResponsavel } from './Responsaveis'
 import { Paginas, useTelaFixa } from './TelaFixa'
 import { CenaDaCentral, itemDoProjeto, piorPrimeiro, useCenaDaAba } from './inicio/CenaMetas'
@@ -71,7 +76,7 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
   const escolher = (id: string) => { setSelO(null); setSelP(id); mostrar() }
   const escolherObj = (id: string) => { setSelO(id); mostrar() }
   useEffect(() => { if (pedido) { setFiltro('todos'); setSelO(null); setSelP(pedido); atendido?.() } }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
-  const dinheiro = projs.reduce((s, y) => s + (y.orc ?? 0), 0)
+  const dinheiro = projs.reduce((s, y) => s + (y.orc ?? 0), 0), gasto = projs.reduce((s, y) => s + y.gasto, 0)
   const rs = riscosDe(projs, agora), semResposta = rs.filter((r) => !respostas[r.x.i.id]).length
   const filtrar = (f: FiltroArvore) => { setFiltro(filtro === f ? 'todos' : f); if (!['lista', 'cronograma'].includes(vista)) irVista('lista') }
   const objs = arv.filter((o) => o.p.id !== SEM_OBJETIVO).length
@@ -84,7 +89,7 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
       extra={(i) => <>{meta(i.k) && meta(i.k) !== SEM_OBJETIVO && <button type="button" className="ini-bt" onClick={() => abrirMeta(meta(i.k)!)}>{projs.find((y) => y.i.id === i.k)?.i.formato === 'obra' ? 'Ver a obra inteira' : 'Ver a meta dele'}</button>}<button type="button" className="ini-bt" onClick={() => { escolher(i.k); verTudo() }}>Cobrar, prazo e mais</button></>}
       vazio={filtro === 'todos' ? 'Nenhum projeto ainda. Crie uma meta e aprove os projetos dela.' : 'Nenhum projeto aqui agora.'}>
       {([['todos', 'Todos', n.todos], ['atrasado', 'Atrasados', n.atrasado], ['atrasando', 'Atrasando', n.atrasando], ['ritmo', 'No ritmo', n.ritmo]] as const).filter(([k, , q]) => k === 'todos' || q > 0).map(([k, t, q]) => <button key={k} type="button" className={filtro === k ? 'on' : ''} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} ({q})</button>)}
-      <button type="button" onClick={() => irVista('dinheiro')}>Dinheiro{dinheiro ? `: ${reais(dinheiro)}` : ''}</button>
+      <button type="button" onClick={() => irVista('dinheiro')}>Dinheiro{gasto ? `: ${emReais(gasto)}` : ''}</button>
       <button type="button" onClick={() => irVista('riscos')}>{semResposta ? `Riscos sem resposta (${semResposta})` : 'Riscos'}</button>
       {VISTAS.filter((v) => !['lista', 'dinheiro', 'riscos'].includes(v.k)).map((v) => <button key={v.k} type="button" onClick={() => irVista(v.k)}>{v.nome}</button>)}
       <button type="button" onClick={verTudo}>Ver tudo em lista</button>
@@ -98,7 +103,7 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
         <button type="button" className={'e-bom' + (filtro === 'ritmo' ? ' on' : '')} aria-pressed={filtro === 'ritmo'} onClick={() => filtrar('ritmo')}><b>{n.ritmo}</b><span>no ritmo</span></button>
         <button type="button" className={'e-reg' + (filtro === 'atrasando' ? ' on' : '')} aria-pressed={filtro === 'atrasando'} onClick={() => filtrar('atrasando')}><b>{n.atrasando}</b><span>atrasando</span></button>
         <button type="button" className={'e-pes' + (filtro === 'atrasado' ? ' on' : '')} aria-pressed={filtro === 'atrasado'} onClick={() => filtrar('atrasado')}><b>{n.atrasado}</b><span>{n.atrasado === 1 ? 'atrasado' : 'atrasados'}</span></button>
-        <button type="button" className={vista === 'dinheiro' ? 'on' : ''} aria-pressed={vista === 'dinheiro'} onClick={() => alternar('dinheiro')}><b>{dinheiro ? reais(dinheiro) : 'Ver'}</b><span>dinheiro dos projetos</span></button>
+        <button type="button" className={vista === 'dinheiro' ? 'on' : ''} aria-pressed={vista === 'dinheiro'} onClick={() => alternar('dinheiro')}><b>{gasto ? emReais(gasto) : dinheiro ? reais(dinheiro) : 'Ver'}</b><span>{gasto ? 'gastos nos projetos' : dinheiro ? 'previstos nos projetos' : 'dinheiro dos projetos'}</span></button>
         <button type="button" className={vista === 'riscos' ? 'on' : ''} aria-pressed={vista === 'riscos'} onClick={() => alternar('riscos')}><b>{semResposta}</b><span>{semResposta === 1 ? 'risco sem resposta' : 'riscos sem resposta'}</span></button>
       </div>
       <div className="ca-duas">
@@ -119,7 +124,7 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
               : vista === 'meses' ? <MesAMes arv={arv} escolherObj={escolherObj} />
               : vista === 'mapa' ? <Territorio projs={projs} ir={ir} escolher={escolher} />
               : vista === 'secretarias' ? <PorSecretaria projs={projs} topo={topo} escolher={escolher} ir={ir} />
-              : vista === 'dinheiro' ? <div><Dinheiro projs={projs} planos={planos} eu={eu} ir={ir} abrirObjetivo={abrirMeta} /></div>
+              : vista === 'dinheiro' ? <div><Dinheiro projs={projs} planos={planos} ir={ir} abrirObjetivo={abrirMeta} /></div>
               : <div><Riscos projs={projs} respostas={respostas} eu={eu} membros={membros} ir={ir} /></div>}
           </Paginas></div>
         </section>
@@ -269,7 +274,7 @@ export function MesAMes({ arv, escolherObj }: { arv: Objetivo[]; escolherObj: (i
 }
 
 /* ------------------------------------------------------------------ do lado: tudo do projeto */
-type Caixa = 'dinheiro' | 'resultado' | 'risco' | null
+type Caixa = 'dinheiro' | 'resultado' | 'risco' | 'reunioes' | 'indice' | null
 export function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, resposta, ir }: { x: ProjetoG; planos: Plano[]; irmaos: ProjetoG[]; eu: Membro; membros: Membro[]; extras: ExtrasPlano; resposta?: RespostaRisco; ir: (h: string) => void }) {
   const agora = Date.now()
   const s = situacaoProjeto(x, agora), pq = porQue(x, agora), fases = fasesNoTempo(x, agora)
@@ -283,25 +288,20 @@ export function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, respos
   const [erro, setErro] = useState('')
   const fechado = s.t === 'Entregue'
   const outros = deQuemCobrar(x.i, eu.id), temGente = temQuemCuide(x.i)
-  const primeiro = (x.i.responsavel_nome ?? outros[0] ?? '').split(/[ ,(]/)[0]
   const risco = riscosDe(irmaos, agora).find((r) => r.x.i.id === x.i.id)
   const nivel = !risco ? 'Baixo' : risco.nota >= 15 ? 'Alto' : risco.nota >= 8 ? 'Médio' : 'Baixo'
   const fotos = Object.values(x.i.registros ?? {}).filter((r) => r.local || (r.anexos ?? []).some((a) => a.tipo?.startsWith('image/'))).sort((a, b) => b.em - a.em)
   const foto = fotos.flatMap((r) => r.anexos ?? []).find((a) => a.tipo?.startsWith('image/'))
   const dFoto = fotos.length ? Math.floor((agora - fotos[0].em) / DIA) : null
-  const levado = Boolean(x.i.plano?.pauta)
-  const levar = async () => {
-    setErro('')
-    try { await update(ref(db, `${caminhoItem(x.i)}/plano`), { pauta: levado ? null : { em: Date.now(), por: extras.quem } }); setAviso(levado ? 'Saiu da pauta da reunião.' : 'Entrou na pauta da próxima reunião.') } catch { setErro('Não deu para mudar a pauta agora. Tente de novo.') }
-  }
   const apagar = async () => {
     if (!(await pedirSenha(vaiParaLixeira(x.i, eu) ? `Apagar “${x.i.titulo}”. Ele vai para a lixeira e o ADM pode restaurar em até 30 dias.` : `Apagar “${x.i.titulo}” da Central. O projeto é cancelado e quem está nele recebe o aviso.`))) return
     setErro('')
     try { await apagarProjeto(x.i, eu) } catch { setErro('Não deu para apagar agora. Tente de novo.') }
   }
+  const comMeta = x.plano.id !== SEM_OBJETIVO, doPlano = comMeta ? daMeta(extras.reunioes ?? [], x.plano.id) : [], serie = x.i.indice
   const alternar = (c: Caixa) => setCaixa(caixa === c ? null : c)
   return (
-    <section className={'gs-card ca-proj' + (caixa || fazendo ? ' ca-abriu' : '') + (fazendo ? ' ca-fazendo' : '')} aria-label="Projeto escolhido">
+    <section className={'gs-card ca-proj' + (caixa === 'risco' || fazendo ? ' ca-abriu' : '') + (fazendo ? ' ca-fazendo' : '')} aria-label="Projeto escolhido">
       <div className="ca-proj-cab">
         <div><h2>{x.i.titulo}</h2><p className="gs-mut">{x.l.feito}% feito, devia estar em {x.l.previsto}% · {temGente ? x.i.responsavel_nome || outros.join(', ') : 'sem responsável'}</p></div>
       </div>
@@ -309,28 +309,29 @@ export function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, respos
       {!fechado && x.i.pergunta && <p className={'ca-resp' + (x.i.pergunta.resposta?.tipo === 'problema' ? ' ruim' : '')}><Icone n="conversa" t={16} /><span>{resumoPergunta(x.i.pergunta)}</span></p>}
       {fases.length > 0 && <Fases x={x} fases={fases} agora={agora} atraso={x.l.atraso ?? 0} />}
       <div className="ca-quatro">
-        <button type="button" aria-expanded={caixa === 'dinheiro'} onClick={() => alternar('dinheiro')}><small>Dinheiro</small><b>{x.conv?.valor ? `${reais(x.conv.liberado ?? 0)} de ${reais(x.conv.valor)}` : x.orc ? `${reais(x.orc)} previstos` : 'Sem valor informado'}</b></button>
+        <button type="button" aria-expanded={caixa === 'dinheiro'} onClick={() => alternar('dinheiro')}><small>Dinheiro</small><b>{x.gasto ? `${emReais(x.gasto)}${x.orc ? ` de ${emReais(x.orc)}` : ' gastos'}` : x.orc ? `${emReais(x.orc)} previstos` : 'Nada lançado ainda'}</b></button>
         <button type="button" aria-expanded={caixa === 'risco'} onClick={() => alternar('risco')}><small>Risco</small><b className={risco ? (nivel === 'Alto' ? 'e-pes' : nivel === 'Médio' ? 'e-reg' : '') : 'e-bom'}>{!risco ? 'Baixo' : `${nivel}, ${resposta ? 'com resposta' : 'sem resposta'}`}</b></button>
+        {comMeta && <button type="button" aria-expanded={caixa === 'reunioes'} onClick={() => alternar('reunioes')}><small>Reuniões e apresentações</small><b>{doPlano.length ? `${doPlano.length} ${doPlano.length === 1 ? 'reunião' : 'reuniões'}` : 'Nenhuma marcada'}</b></button>}
+        {serie && <button type="button" aria-expanded={caixa === 'indice'} onClick={() => alternar('indice')}><small>Número da meta</small><b>Ver a linha do tempo</b></button>}
         <button type="button" onClick={() => irVista('mapa')}><small>Fotos e local</small><b>{dFoto == null ? 'Nenhuma ainda' : dFoto === 0 ? 'Última hoje' : `Última há ${dFoto} ${dFoto === 1 ? 'dia' : 'dias'}`}</b></button>
       </div>
       {foto && !caixa && <img className="ca-foto" src={foto.url} alt={`Última foto de ${x.i.titulo}`} loading="lazy" {...fotoClicavel('Ver as fotos do projeto', () => abrirNaFoto('Fotos do projeto', [filmeDoComando(x.i)], foto.url))} />}
-      {caixa && <div className="ca-caixa">
-        {caixa === 'dinheiro' ? <PainelProjeto x={x} extras={extras} />
-          : <><p>{risco ? `Se acontecer: ${risco.motivo}.` : 'O projeto segue no ritmo, sem risco aberto.'}</p>{resposta && <p><b>Resposta:</b> {resposta.resposta}{resposta.responsavel ? `, ${resposta.responsavel}` : ''}{resposta.ate ? `, até ${curta(resposta.ate)}` : ''}</p>}{risco && <button type="button" className="gs-sec" onClick={() => irVista('riscos')}>{resposta ? 'Mudar a resposta' : 'Definir a resposta'}</button>}</>}
-      </div>}
-      {fazendo === 'cobrar' && <Cobranca x={x} eu={eu} para={outros} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
+      {caixa === 'risco' && <div className="ca-caixa"><p>{risco ? `Se acontecer: ${risco.motivo}.` : 'O projeto segue no ritmo, sem risco aberto.'}</p>{resposta && <p><b>Resposta:</b> {resposta.resposta}{resposta.responsavel ? `, ${resposta.responsavel}` : ''}{resposta.ate ? `, até ${curta(resposta.ate)}` : ''}</p>}{risco && <button type="button" className="gs-sec" onClick={() => irVista('riscos')}>{resposta ? 'Mudar a resposta' : 'Definir a resposta'}</button>}</div>}
+      {caixa && caixa !== 'risco' && <JanelaCentral larga titulo={x.i.titulo} fechar={() => setCaixa(null)}>
+        {caixa === 'dinheiro' ? <PainelProjeto x={x} extras={extras} eu={eu} /> : caixa === 'reunioes' ? <ReunioesDaMeta reunioes={extras.reunioes ?? []} pid={x.plano.id} eu={eu} ir={ir} /> : <IndiceDaMeta item={x.i} eu={eu} />}
+      </JanelaCentral>}
+      {fazendo === 'cobrar' && <Cobranca x={x} eu={eu} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
       {fazendo === 'resp' && <EscolherResponsavel item={x.i} eu={eu} membros={membros} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
       {fazendo === 'prazo' && <OutroPrazo x={x} irmaos={irmaos} eu={eu} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
       {aviso && <p className="ca-aviso" role="status">{aviso}</p>}
       {erro && <p className="erro" role="alert">{erro}</p>}
       {!fazendo && <div className="ca-acoes">
         {!fechado && (temGente && outros.length
-          ? <button type="button" className="gs-prim" onClick={() => { setAviso(''); setFazendo('cobrar') }}><Icone n="enviar" t={16} />Cobrar {primeiro || 'a equipe'}</button>
+          ? <button type="button" className="gs-prim" onClick={() => { setAviso(''); setFazendo('cobrar') }}><Icone n="enviar" t={16} />Cobrar {quemCobrar(outros)}</button>
           : <button type="button" className="gs-prim" onClick={() => { setAviso(''); setFazendo('resp') }}><Icone n="pessoa" t={16} />Escolher os responsáveis</button>)}
         {!fechado && temGente && <button type="button" className="gs-sec" onClick={() => { setAviso(''); setFazendo('resp') }}>Mudar os responsáveis</button>}
         {!fechado && <button type="button" className="gs-sec" onClick={() => { setAviso(''); setFazendo('prazo') }}>Testar outro prazo</button>}
         {solto && !fechado && destinos.length > 0 && <button type="button" className="gs-sec" onClick={() => setPondo(true)}>Pôr numa meta</button>}
-        <button type="button" className={'gs-sec' + (levado ? ' on' : '')} onClick={() => void levar()}>{levado ? 'Tirar da reunião' : 'Levar à reunião'}</button>
         <button type="button" className="gs-link" onClick={() => ir(rotaItem(x.i))}>Abrir o projeto</button>
         {podeApagar(x.i, eu) && <button type="button" className="gs-link ca-apagar" onClick={() => void apagar()}><Icone n="lixo" t={15} />Apagar projeto</button>}
       </div>}
@@ -353,17 +354,20 @@ export function Fases({ x, fases, agora, atraso }: { x: ProjetoG; fases: ReturnT
   )
 }
 
-/** A mensagem vem escrita; só sai quando a pessoa confirma. Usa a cobrança de sempre (fica no projeto e avisa no celular). */
-export function Cobranca({ x, eu, para, fechar }: { x: ProjetoG; eu: Membro; para: string[]; fechar: (aviso?: string) => void }) {
-  const [texto, setTexto] = useState(() => cobrancaPronta(x))
+/** A mensagem vem escrita; só sai quando a pessoa confirma. Dono 28/12: vai para todos os que cuidam, e dá para tirar alguém com um toque. */
+export function Cobranca({ x, eu, fechar }: { x: ProjetoG; eu: Membro; fechar: (aviso?: string) => void }) {
+  const [texto, setTexto] = useState(() => cobrancaPronta(x)), [gente] = useState(() => cobradosPor(x.i, eu.id)), [fora, setFora] = useState<string[]>([])
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
-  const enviar = async () => { setOcupado(true); setErro(''); try { await cobrar(x.i, eu, texto); fechar(`Cobrança enviada para ${para.join(', ')}.`) } catch (e) { setErro((e as Error).message || 'Não deu para enviar agora.'); setOcupado(false) } }
+  const vao = gente.filter(([id]) => !fora.includes(id)), nomes = listaNomes(vao.map(([, n]) => n))
+  const enviar = async () => { setOcupado(true); setErro(''); try { await cobrar(x.i, eu, texto, undefined, vao.map(([id]) => id)); fechar(`Cobrança enviada para ${nomes}.`) } catch (e) { setErro((e as Error).message || 'Não deu para enviar agora.'); setOcupado(false) } }
   return (
     <div className="ca-fazer">
-      <label><b>Cobrança para {para.join(', ')}</b><textarea rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} disabled={ocupado} /></label>
+      <b>{gente.length > 1 ? 'Quem recebe a cobrança' : `Cobrança para ${nomes}`}</b>
+      {gente.length > 1 && <div className="gp-quem ca-quem" role="group" aria-label="Quem recebe a cobrança">{gente.map(([id, n]) => { const on = !fora.includes(id); return <button key={id} type="button" aria-pressed={on} className={on ? 'on' : ''} disabled={ocupado} onClick={() => setFora(on ? [...fora, id] : fora.filter((y) => y !== id))}><Icone n={on ? 'ok' : 'mais'} t={15} />{n}</button> })}</div>}
+      <textarea rows={4} aria-label="Texto da cobrança" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} disabled={ocupado} />
       {erro && <p className="erro" role="alert">{erro}</p>}
-      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void enviar()} disabled={!texto.trim() || ocupado} aria-busy={ocupado}>{ocupado ? 'Enviando…' : 'Enviar cobrança'}<Ajuda chave="cobrar" /></button><button type="button" className="gs-sec" onClick={() => fechar()} disabled={ocupado}>Cancelar</button></div>
+      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void enviar()} disabled={!texto.trim() || !vao.length || ocupado} aria-busy={ocupado}>{ocupado ? 'Enviando…' : 'Enviar cobrança'}<Ajuda chave="cobrar" /></button><button type="button" className="gs-sec" onClick={() => fechar()} disabled={ocupado}>Cancelar</button></div>
     </div>
   )
 }
@@ -454,6 +458,7 @@ export function PainelObjetivo({ o, eu, extras, ir, escolher, entrar, concluir }
       {entrar && <div className="ca-acoes"><button type="button" className="gs-prim" onClick={entrar}>Entrar na meta</button></div>}
       {!sem && <><NumerosDoObjetivo p={o.p} extras={extras} ir={ir} />
         <div className="ca-acoes">{o.ps.length > 0 && !resumo && <button type="button" className="gs-sec" onClick={() => setResumo(true)}><Icone n="documento" t={16} />Resumo para a reunião</button>}{concluir && !apagando && <button type="button" className="gs-sec" onClick={concluir}><Icone n="ok" t={16} />Concluir a meta<Ajuda chave="g8-concluir-meta" /></button>}{!apagando && minha && <button type="button" className="gs-link ca-apagar" onClick={() => setApagando(true)}><Icone n="lixo" t={15} />Apagar meta</button>}</div>
+        <ReunioesDaMeta reunioes={extras.reunioes ?? []} pid={o.p.id} eu={eu} ir={ir} />
         {resumo && <ResumoReuniao o={o} fechar={() => setResumo(false)} />}
         {apagando && <ApagarObjetivo o={o} eu={eu} fechar={() => setApagando(false)} />}</>}
     </section>

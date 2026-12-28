@@ -15,6 +15,7 @@ export type MetaDoPlano = {
   base: number; meta: number; desde: number
   /** só na meta escrita à mão: o último valor que a pessoa informou */ atual?: number; atual_em?: number; atual_por?: string
   leituras?: Record<string, { v: number; em: number; por: string }>
+  /** dono 28/12: quem os responsáveis escolheram para alimentar o índice que o Nosso Time não mede */ quem?: { id: string; nome: string; item: string }
   local?: string; dinheiro?: number
 }
 /** O mínimo de um número que muda sozinho (Indicador das Metas ou número do aplicativo). */

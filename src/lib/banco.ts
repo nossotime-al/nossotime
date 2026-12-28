@@ -124,7 +124,7 @@ export const CARTOES_CENTRAL: ItemBanco[] = [
   E('ce-pioraram', 'Números públicos que pioraram', 'O que piorou nos dados públicos e o projeto que pode ter ligação.'),
   E('ce-acompanho', 'O que eu acompanho', 'Tudo o que você mandou acompanhar. O que mudou vem primeiro, com o botão Ciente.'),
   E('ce-riscos', 'Riscos sem resposta', 'Riscos dos projetos que ainda não têm resposta definida.'),
-  E('ce-dinheiro', 'Dinheiro dos projetos', 'O previsto em cada meta e o que falta liberar dos convênios.'),
+  E('ce-dinheiro', 'Dinheiro dos projetos', 'Quanto cada meta já custou e o previsto nos projetos.'),
   E('ce-promessas', 'Promessas da gestão', 'Cada promessa e quanto já foi entregue pelos projetos.'),
   E('ce-pauta', 'Pauta da reunião dos projetos', 'O dia da próxima reunião e os assuntos que já estão na pauta.'),
 ]

@@ -19,6 +19,8 @@ import { Anexos, EscolherArquivos, useAcao } from '../ui'
 import { Ajuda } from './Ajuda'
 import { BuscaPessoa } from './BuscaPessoa'
 import { usePessoasDoProjeto } from './Responsaveis'
+import { faltaQuemAlimenta } from '../lib/indiceMeta'
+import { IndiceDaMeta, PedirQuemAlimenta } from './IndiceDaMeta'
 import { PorCima, useTelaFixa } from './TelaFixa'
 import './etapa-do-time.css'
 
@@ -77,11 +79,12 @@ function EstradaNova({ p, linhas, aceso, diz, eu }: { p: Pessoinha; linhas: stri
 export function EtapaDoTime({ item, eu, membros, manda, voltar, rotuloVoltar = 'Voltar' }: { item: Item; eu: Membro; membros: Membro[]; /** quem criou, o chefe da pasta e o ADM */ manda: boolean; voltar?: () => void; rotuloVoltar?: string }) {
   const fixa = useTelaFixa(), { ocupado, executar, Mensagens } = useAcao(), [aberta, setAberta] = useState<Aberta | null>(null), [vista, setVista] = useState(''), [grupo, setGrupo] = useState(0), titulo = useId()
   const gente = genteDo(item), souUm = gente.some((p) => p.id === eu.id), vivo = !fechado(item), etapas = etapasDoTime(item), agora = etapaDeAgora(etapas), p = item.proxima, so = gente.length === 1
+  const semQuem = vivo && faltaQuemAlimenta(item)
   const mostra = etapas.find((e) => e.id === vista) ?? agora
   const fechar = () => setAberta(null), fazer = (f: () => Promise<unknown>) => void executar(async () => { await f(); fechar() })
   const sugestoes = vivo ? sugestoesAbertas(item.sugestoes) : []
   // dois aprovaram no mesmo instante: quem abrir a tela com todos os aprovos começa a etapa (o nome dela sai da versão, nunca duas)
-  const comecou = useRef(0), pronta = vivo && souUm && !agora && Boolean(p?.titulo) && p?.jeito === 'sugestao' && passouATodos(p, gente)
+  const comecou = useRef(0), pronta = vivo && souUm && !agora && Boolean(p?.titulo) && !(semQuem && !etapas.length) && p?.jeito === 'sugestao' && passouATodos(p, gente)
   useEffect(() => { if (pronta && p?.versao && comecou.current !== p.versao) { comecou.current = p.versao; void comecarEtapa(item, eu, p).catch(() => undefined) } }, [pronta, p?.versao]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const nav = (etapas.length > 0 && (etapas.length > 1 || !agora)) && <nav className="ep-passos" aria-label="Etapas do projeto">
@@ -129,6 +132,8 @@ export function EtapaDoTime({ item, eu, membros, manda, voltar, rotuloVoltar = '
   function daProxima() {
     const n = etapas.length + 1, nome = n === 1 ? 'Primeira etapa' : 'Próxima etapa', mexe = souUm || manda, minhaIdeia = p?.ideias?.[eu.id]?.texto
     if (!gente.length) return topo(nome, 'Escolha primeiro os responsáveis pelo projeto. Eles põem as etapas e as tarefas.')
+    // dono 28/12: meta que o Nosso Time não mede só começa a primeira etapa com quem alimenta o índice
+    if (n === 1 && semQuem) return <>{topo(nome, 'Antes de começar, falta uma escolha da equipe.')}<PedirQuemAlimenta item={item} eu={eu} /></>
     const terminou = etapas.length > 0 && mexe && <button type="button" className="ep-link" onClick={() => setAberta({ q: 'terminou' })}>O projeto terminou</button>
     const reuniao = mexe && !so && <button type="button" className="ep-bt" onClick={() => setAberta({ q: 'reuniao' })}><Icone n="reunioes" t={18} />Definir em reunião<Ajuda chave="g8-etapa-reuniao" /></button>
     if (p?.titulo) {
@@ -176,7 +181,7 @@ export function EtapaDoTime({ item, eu, membros, manda, voltar, rotuloVoltar = '
   const comum = { item, eu, ocupado, fechar, fazer }
   return (
     <section className="bloco et ep" aria-labelledby={titulo}>
-      {corpo}<Mensagens />
+      {corpo}{!(semQuem && !etapas.length) && <IndiceDaMeta item={item} eu={eu} curto />}<Mensagens />
       {aberta?.q === 'tarefa' && alvo && <Janela titulo={alvo.t.texto} fechar={fechar}><VerTarefa {...comum} {...alvo} minha={vivo && !alvo.e.pronta && souUm && (alvo.f.id === eu.id || alvo.f.id === EQUIPE)} manda={vivo && manda} abrir={(q) => setAberta({ q, id: chave(alvo.t) })} /></Janela>}
       {(aberta?.q === 'concluir' || aberta?.q === 'anotar') && minhas.length > 0 && <Janela titulo={aberta.q === 'concluir' ? 'Concluir a tarefa' : 'Escrever ou anexar'} fechar={fechar}><Alimentar {...comum} tarefas={minhas} comeca={aberta.id} concluir={aberta.q === 'concluir'} /></Janela>}
       {aberta?.q === 'por' && agora && <Janela titulo="As minhas tarefas" fechar={fechar}><UmTexto {...comum} rotulo="Uma tarefa por linha" dica={`Escreva o que você vai fazer nesta etapa, até ${MAX_TAREFAS} de cada vez.`} botao="Pôr na etapa" min={3} gravar={(t) => porTarefas(item, eu, agora.id, t)} /></Janela>}

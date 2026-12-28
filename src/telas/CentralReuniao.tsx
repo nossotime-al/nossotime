@@ -11,8 +11,8 @@ import { montarPauta } from '../lib/arvore'
 export type Assunto = { x?: ProjetoG; t: string; a: AssuntoPauta }
 const doProjeto = (x: ProjetoG): Assunto => ({ x, t: x.i.titulo, a: { item: x.i.id, t: x.i.titulo.slice(0, 200) } })
 /** A pauta que o chefe arrumou; enquanto ele não mexe, a que o Nosso Time monta, do mais grave ao menos, só com os projetos da meta. */
-export function pautaDe(r: Reuniao | undefined, projs: ProjetoG[], desde: number): Assunto[] {
+export function pautaDe(r: Reuniao | undefined, projs: ProjetoG[]): Assunto[] {
   if (r?.assuntos) return Object.values(r.assuntos).flatMap((a): Assunto[] => { const x = a.item ? projs.find((y) => y.i.id === a.item) : undefined; return x ? [{ x, t: a.t || x.i.titulo, a }] : a.t ? [{ t: a.t, a }] : [] })
   const ps = r?.meta ? projs.filter((x) => x.plano.id === r.meta) : projs
-  return montarPauta(ps, riscosDe(ps), desde).map(doProjeto)
+  return montarPauta(riscosDe(ps)).map(doProjeto)
 }

@@ -43,6 +43,8 @@ jobs:
         run: node scripts/trava-ajuda.mjs
       - name: Pauta e apresentação da reunião das metas (dono 27/12)
         run: node scripts/testar-pauta.mjs
+      - name: Projeto da meta, responsáveis, gasto, índice e apresentação de cada reunião (dono 28/12)
+        run: node scripts/testar-projeto-da-meta.mjs && node functions/testar-indice-e-reuniao.js && node scripts/gerar-numeros-servidor.mjs --confere
       - name: Trava da "Entrar como" (dono 13/12)
         run: node scripts/trava-espelho.mjs
       - name: Trava da senha de 6 dígitos nas ações importantes (dono 14/12)

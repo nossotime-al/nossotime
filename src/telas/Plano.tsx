@@ -11,13 +11,15 @@ import { OndeReuniao } from './OndeReuniao'
 import type { ModoReuniao } from '../lib/modelo'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icone } from '../icones'
-import { criarItem, criarReuniao, montarPlano } from '../lib/dados'
+import { criarItem, criarReuniao, ligarIndice, montarPlano } from '../lib/dados'
 import { aprovarPlano, arquivarPlano, guardarMetaNova, mudarMeta, novoPid, type Plano as TPlano, type ProgramaProposto, type ProjetoProposto } from '../lib/plano'
 import { alvoDe, datasAte, fraseDaMeta, mostrar, noMes, type MetaDoPlano, type Numero } from '../lib/metaCentral'
 import { listaCartoes, type CartaoEtapas } from '../lib/etapas'
 import { doCampo, paraCampo, podeCriarMeta, SO_CHEFES_META as SO_CHEFES, type Membro } from '../lib/modelo'
 import { ORG } from '../lib/firebase'
 import { casaDoProjeto, sugerirPessoa } from '../lib/responsaveis'
+import { financeiroEntre } from '../lib/financeiro'
+import { QuemLanca } from './GastoDoProjeto'
 import { SeletorPessoas, usePessoas } from './Responsaveis'
 import { JanelaCentral } from './CentralCaminho'
 import { numeroDoPre, type PreMeta } from './LevarParaCentral'
@@ -193,20 +195,28 @@ function PassoProjetos({ p, l, setL, pedir, pedindo, erro }: { p: TPlano; l: Ras
 }
 
 /* ------------------------------------------------------------------ 4. reuniões */
-type Encontro = { id: number; q: string }
-function PassoReunioes({ prazo, l, setL }: { prazo: number; l: Encontro[]; setL: (l: Encontro[]) => void }) {
-  const [q, setQ] = useState(''), [cada, setCada] = useState(30)
+/** `sai` = a data veio do campo de cima e muda junto com ele; mexeu na linha dela, passa a ser da pessoa. */
+type Encontro = { id: number; q: string; sai?: boolean }
+/** Dono 28/12: escolher a data já marca a reunião. As datas do campo entram na lista na hora, sem outro botão. */
+export const comAData = (l: Encontro[], q: string, cada: number, prazo: number, agora = Date.now()): Encontro[] => {
+  const t = q ? doCampo(q) ?? 0 : 0, minhas = l.filter((x) => !x.sai), ja = new Set(minhas.map((x) => x.q))
+  return [...minhas, ...(t > agora ? datasAte(t, cada, prazo).map(paraCampo).filter((x) => !ja.has(x)).map((x) => ({ id: ++conta, q: x, sai: true })) : [])].sort((a, b) => a.q.localeCompare(b.q))
+}
+function PassoReunioes({ prazo, l, setL, q, setQ }: { prazo: number; l: Encontro[]; setL: (l: Encontro[]) => void; q: string; setQ: (q: string) => void }) {
+  const [cada, setCada] = useState(30)
   const t = q ? doCampo(q) ?? 0 : 0
-  const por = () => { const ja = new Set(l.map((x) => x.q)); setL([...l, ...datasAte(t, cada, prazo).map(paraCampo).filter((x) => !ja.has(x)).map((x) => ({ id: ++conta, q: x }))].sort((a, b) => a.q.localeCompare(b.q))); setQ('') }
+  const muda = (novo: string, c: number) => { setQ(novo); setCada(c); setL(comAData(l, novo, c, prazo)) }
+  const outra = () => { setL(l.map(({ sai: _s, ...x }) => x)); setQ(''); setCada(0) }
   return (
     <>
       <div className="nmt-reun">
-        <label className="nmt-c"><span>Primeira reunião</span><input className="gs-campo" type="datetime-local" value={q} min={paraCampo(Date.now())} onChange={(e) => setQ(e.target.value)} /></label>
-        <label className="nmt-c"><span>Repetir</span><select className="gs-campo" value={cada} onChange={(e) => setCada(Number(e.target.value))}><option value={0}>Só esta</option><option value={7}>Toda semana</option><option value={15}>A cada 15 dias</option><option value={30}>A cada 30 dias</option><option value={60}>A cada 60 dias</option></select></label>
-        <button type="button" className="gs-sec" disabled={!(t > Date.now())} onClick={por}>{cada ? 'Pôr até o prazo' : 'Pôr esta reunião'}</button>
+        <label className="nmt-c"><span>{l.some((x) => !x.sai) ? 'Outra reunião' : 'Primeira reunião'}</span><input className="gs-campo" type="datetime-local" value={q} min={paraCampo(Date.now())} onChange={(e) => muda(e.target.value, cada)} /></label>
+        <label className="nmt-c"><span>Repetir</span><select className="gs-campo" value={cada} onChange={(e) => muda(q, Number(e.target.value))}><option value={0}>Só esta</option><option value={7}>Toda semana</option><option value={15}>A cada 15 dias</option><option value={30}>A cada 30 dias</option><option value={60}>A cada 60 dias</option></select></label>
+        {t > Date.now() && <button type="button" className="gs-sec" onClick={outra}><Icone n="mais" t={16} />Pôr outro dia</button>}
       </div>
-      {!l.length ? <div className="nmt-vazio"><b>Quando vocês vão se reunir?</b><p>Os dias e as horas são seus. Você pode mudar, tirar e pôr outros quando quiser. A pauta de cada reunião se arruma na aba Reunião.</p></div>
-        : <Paginas niveis={1} nome="Páginas das reuniões"><div className="nmt-datas">{l.map((x) => <div key={x.id} className="nmt-data"><b>{quando(doCampo(x.q) ?? 0)}</b><input type="datetime-local" className="gs-campo" aria-label={`Dia e hora da reunião de ${quando(doCampo(x.q) ?? 0)}`} value={x.q} onChange={(e) => e.target.value && setL(l.map((y) => (y.id === x.id ? { ...y, q: e.target.value } : y)))} /><button type="button" className="gs-x" aria-label="Tirar esta reunião" onClick={() => setL(l.filter((y) => y.id !== x.id))}><Icone n="lixo" t={16} /></button></div>)}</div></Paginas>}
+      {q && !(t > Date.now()) && <p className="erro" role="alert">Esse dia já passou. Escolha um dia que ainda vai chegar.</p>}
+      {!l.length ? <div className="nmt-vazio"><b>Quando vocês vão se reunir?</b><p>Os dias e as horas são seus. Você pode mudar, tirar e pôr outros quando quiser. Cada reunião ganha a sua apresentação.</p></div>
+        : <Paginas niveis={1} nome="Páginas das reuniões"><div className="nmt-datas">{l.map((x) => <div key={x.id} className="nmt-data"><b>{quando(doCampo(x.q) ?? 0)}</b><input type="datetime-local" className="gs-campo" aria-label={`Dia e hora da reunião de ${quando(doCampo(x.q) ?? 0)}`} value={x.q} onChange={(e) => e.target.value && setL(l.map((y) => (y.id === x.id ? { id: y.id, q: e.target.value } : y)))} /><button type="button" className="gs-x" aria-label="Tirar esta reunião" onClick={() => setL(l.filter((y) => y.id !== x.id))}><Icone n="lixo" t={16} /></button></div>)}</div></Paginas>}
     </>
   )
 }
@@ -224,7 +234,8 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
   const [passo, setPasso] = useState(pid ? 1 : 0)
   const [l, setL] = useState<Rascunho[]>([])
   const [quem, setQuem] = useState<Record<number, string[]>>({})
-  const [datas, setDatas] = useState<Encontro[]>([])
+  const [fin, setFin] = useState<Record<number, string>>({})
+  const [datas, setDatas] = useState<Encontro[]>([]), [dataQ, setDataQ] = useState('')
   const [ocupado, setOcupado] = useState(false), [pedindo, setPedindo] = useState(false), [erro, setErro] = useState('')
   const pessoas = usePessoas(eu, membros, topo)
   // as sugestões que chegam entram na lista uma vez só
@@ -263,9 +274,12 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
           // chefe de outra pasta: o projeto nasce lá, para ele marcar as etapas (a Central do topo lê de volta)
           const ms = pessoas.filter((x) => quem[ordem[k].id]?.includes(x.id)), org = casaDoProjeto(ms, ORG) || undefined
           const id = await criarItem(eu, { tipo: 'comando', nivel: 'normal', formato: j.formato ?? 'monitoramento', titulo, descricao, prazo: fim, local: j.local?.trim() || undefined, responsaveis: ms.map((m) => m.id) }, ms, [], org, true)
-          return { id, org }
+          const f = financeiroEntre(ms, fin[ordem[k].id])
+          return { id, org, financeiro: f ? { id: f.id, nome: f.nome } : undefined }
         }, p.estado === 'valendo' ? p : undefined)
         setL([]); rascunho.current = ''
+        // cada projeto já nasce com o índice da meta dentro dele; se não der agora, a rotina do dia põe
+        await ligarIndice({ pid: p.id }).catch(() => undefined)
       }
       // as pessoas daqui que cuidam de algum projeto são convidadas; o aviso vai só na primeira reunião
       const conv = membros.filter((m) => m.id !== eu.id && ordem.some((x) => quem[x.id]?.includes(m.id) && (!pessoas.find((y) => y.id === m.id)?.org || pessoas.find((y) => y.id === m.id)?.org === ORG)))
@@ -275,8 +289,10 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
   }
   const voltar = () => { setErro(''); if (passo > (pid ? 1 : 0) && !(passo === 1 && feita)) setPasso(passo - 1); else if (feita) abrir(feita); else sair() }
   const ruins = ordem.filter((x) => !x.titulo.trim() || x.fim <= x.inicio)
-  const seguir = () => { if (passo === 1 && ruins.length) { setErro(ruins.some((x) => !x.titulo.trim()) ? 'Dê um nome a cada projeto.' : 'Confira as datas: o fim precisa ser depois do começo.'); return } setErro(''); setPasso(passo === 1 && !ordem.length ? 3 : passo + 1) }
-  const sem = ordem.filter((x) => !quem[x.id]?.length).length
+  const cuidam = (x: Rascunho) => pessoas.filter((y) => quem[x.id]?.includes(y.id))
+  const sem = pessoas.length ? ordem.filter((x) => !cuidam(x).length).length : 0, semFin = ordem.filter((x) => cuidam(x).length && !financeiroEntre(cuidam(x), fin[x.id])).length
+  const falta = sem ? (sem === 1 ? 'Um projeto está sem responsável.' : `${sem} projetos estão sem responsável.`) : semFin ? (semFin === 1 ? 'Falta escolher quem lança os gastos em um projeto.' : `Falta escolher quem lança os gastos em ${semFin} projetos.`) : ''
+  const seguir = () => { if (passo === 1 && ruins.length) { setErro(ruins.some((x) => !x.titulo.trim()) ? 'Dê um nome a cada projeto.' : 'Confira as datas: o fim precisa ser depois do começo.'); return } if (passo === 2 && falta) { setErro(falta); return } setErro(''); setPasso(passo === 1 && !ordem.length ? 3 : passo + 1) }
   const obra = p?.meta?.de === 'obra', nomePasso = (t: string) => (obra && t === PASSOS[0] ? 'A obra' : t)
   const tit = passo === 0 ? 'Qual é a sua meta?' : passo === 1 ? (obra ? 'Como vai ser a obra?' : 'O que vamos fazer?') : passo === 2 ? (obra && ordem.length < 2 ? 'Quem cuida da obra?' : 'Quem cuida de cada projeto?') : 'Quando vamos nos reunir?'
   return (
@@ -289,16 +305,16 @@ export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, d
         : <>
           <div className="nmt-corpo">
             {passo === 1 ? <PassoProjetos p={p} l={l} setL={setL} pedir={() => void pedir()} pedindo={pedindo} erro={erro} />
-              : passo === 2 ? <><p className="gs-mut">Escolha uma ou várias pessoas para cada projeto. Elas recebem no celular, acompanham, marcam as etapas e põem foto, relatório e resultado até o prazo. Só o chefe encerra, e só você apaga.</p>
-                <Paginas niveis={1} nome="Páginas de quem cuida"><div className="nmt-quem">{ordem.map((x) => <div key={x.id}><span><b>{x.titulo}</b><small>{x.grupo}, até {dataCurta(x.fim)}{x.setor ? `. Sugestão: ${x.setor}` : ''}</small></span><SeletorPessoas pessoas={pessoas} ids={quem[x.id] ?? []} rotulo={`Responsáveis por ${x.titulo}`} trava={ocupado} mudar={(v) => setQuem((q) => ({ ...q, [x.id]: v }))} /></div>)}</div></Paginas></>
-              : <><PassoReunioes prazo={p.prazo} l={datas} setL={setDatas} />{datas.length > 0 && <OndeReuniao valor={modo} mudar={setModo} trava={ocupado} />}</>}
+              : passo === 2 ? <><p className="gs-mut">Escolha quantas pessoas quiser para cada projeto e diga qual delas lança os gastos. Todas recebem no celular, acompanham, marcam as etapas e põem foto, relatório e resultado até o prazo. Só o chefe encerra, e só você apaga.</p>
+                <Paginas niveis={1} nome="Páginas de quem cuida"><div className="nmt-quem">{ordem.map((x) => <div key={x.id}><span><b>{x.titulo}</b><small>{x.grupo}, até {dataCurta(x.fim)}{x.setor ? `. Sugestão: ${x.setor}` : ''}</small></span><SeletorPessoas pessoas={pessoas} ids={quem[x.id] ?? []} rotulo={`Responsáveis por ${x.titulo}`} trava={ocupado} mudar={(v) => setQuem((q) => ({ ...q, [x.id]: v }))} />{cuidam(x).length > 0 && <QuemLanca pessoas={cuidam(x)} valor={financeiroEntre(cuidam(x), fin[x.id])?.id} trava={ocupado} rotulo="Quem lança os gastos deste projeto?" mudar={(id) => setFin((q) => ({ ...q, [x.id]: id }))} />}</div>)}</div></Paginas></>
+              : <><PassoReunioes prazo={p.prazo} l={datas} setL={setDatas} q={dataQ} setQ={setDataQ} />{datas.length > 0 && <OndeReuniao valor={modo} mudar={setModo} trava={ocupado} />}</>}
           </div>
           {erro && passo > 1 && <p className="erro" role="alert">{erro}</p>}
           <div className="nmt-pe">
             {passo === 1 && pendente && rascunho.current === pendente.id && <button type="button" className="gs-link" onClick={() => { void arquivarPlano(pendente); rascunho.current = ''; setL(l.filter((x) => x.veio !== 'sugestao')) }}>Descartar as sugestões</button>}
-            {passo === 2 && sem > 0 && <span className="gs-mut">{sem === 1 ? 'Um projeto está sem responsável.' : `${sem} projetos estão sem responsável.`} Dá para escolher depois.</span>}
+            {passo === 2 && falta && !erro && <span className="gs-mut">{falta}</span>}
             {passo < 3 ? <button type="button" className="gs-prim" onClick={seguir} disabled={ocupado}>{passo === 1 ? (obra && ordem.length === 1 ? 'Continuar' : ordem.length ? `Continuar com ${ordem.length} ${ordem.length === 1 ? 'projeto' : 'projetos'}` : 'Continuar sem projetos') : 'Continuar'}</button>
-              : <button type="button" className="gs-prim" onClick={() => void concluir()} disabled={ocupado || (!ordem.length && !datas.length)} aria-busy={ocupado}>{ocupado ? 'Criando tudo…' : datas.length ? (ordem.length ? 'Concluir e avisar a equipe' : 'Marcar as reuniões') : 'Concluir sem reunião'}</button>}
+              : <button type="button" className="gs-prim" onClick={() => void concluir()} disabled={ocupado || (!ordem.length && !datas.length) || Boolean(dataQ && !datas.length)} aria-busy={ocupado}>{ocupado ? 'Criando tudo…' : datas.length ? (ordem.length ? 'Concluir e avisar a equipe' : 'Marcar as reuniões') : 'Concluir sem reunião'}</button>}
           </div>
         </>}
     </section>
