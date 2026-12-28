@@ -3914,16 +3914,8 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Lixeira: a limpeza roda sozinha todo dia e o termo diz que apaga de vez', /require\('\.\/lixeira'\)/.test(ler('functions/index.js')) && /--schedule="0 3 \* \* \*"/.test(ler('functions/publicar-acoes.sh'))
     && /publicar-acoes\.sh lixeira/.test(ler('.github/workflows/publicar-funcoes-senha.yml')) && /Depois disso é apagado de vez, com os anexos daquele item/.test(ler('src/termo/termo.json')))
 }
-// Dono 28/12 02h17 e 02h18: no celular (Órbita), Minhas anotações fica na barra de baixo no lugar do Chat; o Chat e Meus lembretes
-// vão para o Menu, cada um com o "?". Na tela grande nada muda. O Chat continua com as mesmas regras.
-{
-  const app = semComentario(ler('src/App.tsx')), aj = ler('src/lib/ajuda.ts')
-  trava('Celular: Minhas anotações na barra de baixo no lugar do Chat, e o Chat continua na barra da tela grande', /\{!soEstaTela && \(noCelularAgora \? aba\('anotacoes', '[a-z]+', 'Anotações'\) : aba\('chat', 'chat', 'Chat', chatsNovos\)\)\}/.test(app)
-    && (app.match(/aba\('chat'/g) || []).length === 1)
-  trava('Celular: o Chat e Meus lembretes ficam no Menu, com o "?" e a conta do Chat', /\{noCelularAgora && <a href="#chat" className="menu-item"[^>]*>.*?Chat\{chatsNovos > 0 && <span className="menu-conta">\{chatsNovos\}<\/span>\}<Ajuda chave="g6-menu-chat" \/><\/a>\}/.test(app)
-    && /\{noCelularAgora && podeLembrete\(eu\.tipo\) && <a href="#caixa\/meus" className="menu-item"[^>]*>.*?Meus lembretes<Ajuda chave="g6-menu-lembretes" \/><\/a>\}/.test(app)
-    && /'g6-menu-chat':/.test(aj) && /'g6-menu-lembretes':/.test(aj) && /"g6-menu-chat"/.test(ler('functions/ajuda.json')))
-}
+// Dono 28/12 08h50: no celular o Chat voltou para a barra de baixo e Minhas anotações foi para o Menu. A trava está em scripts/trava-chat-na-barra.mjs.
+trava('Barra de baixo do celular: a trava do Chat roda antes de publicar', /node scripts\/trava-chat-na-barra\.mjs/.test(ler('.github/workflows/publicar.yml')))
 // dono 28/12: "Quando você marca duas pessoas num comando, tem que aparecer que o comando está com duas pessoas, sendo que uma é responsável,
 // hoje só aparece quem está como responsável" — cartões, tela do comando (tela grande e celular), folha, painel e aviso mostram todos
 {
