@@ -30,7 +30,9 @@ export const LICOES: Licao[] = [
   { id: 'quem', nome: 'Saber o que está com alguém', texto: 'Pergunte ao Timi: o que está com o Marcos? Ele mostra a lista.', rota: '#painel', alvo: O_TIMI },
   { id: 'reuniao', nome: 'Marcar uma reunião', texto: AJUDA.reunioes, rota: '#reunioes', alvo: /Nova reunião$/, botao: 'reuniao' },
   { id: 'historico', nome: 'Ver o que já aconteceu', texto: 'O Histórico mostra cada passo, com o nome e a hora.', rota: 'item', alvo: /^Histórico/ },
-  { id: 'chat', nome: 'Conversar com a equipe', texto: AJUDA.chat, rota: '#chat', alvo: '[data-visita=chat]' },
+  { id: 'chat', nome: 'Conversar com a equipe', texto: AJUDA.chat, rota: '#chat', alvo: '[data-visita=chat]', em: 'grande' },
+  // dono 28/12 02h17: no celular o Chat fica no Menu
+  { id: 'chat', nome: 'Conversar com a equipe', texto: 'O Chat fica no Menu. ' + AJUDA.chat, rota: '#painel', alvo: '[data-visita=menu]', em: 'celular' },
   { id: 'opcoes', nome: 'Mais opções do comando', texto: 'Passar para outra pessoa, pedir apoio e gerar o relatório ficam em Mais opções.', rota: 'item', alvo: '.detalhe .fo-mais, .detalhe .ce-botoes [aria-haspopup=dialog]' },
   { id: 'sino', nome: 'Ver os avisos', texto: AJUDA.sino, rota: '#painel', alvo: '[data-visita=sino]' },
   { id: 'perfil', nome: 'Pôr a sua foto', texto: AJUDA['cfg-nome'], rota: '#ajustes', alvo: /^Meu perfil/ },

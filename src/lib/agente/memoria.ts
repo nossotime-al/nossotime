@@ -196,11 +196,12 @@ export const MEMORIA: Record<string, Fato[]> = {
   'Minhas anotações': [
     ['O que é Minhas anotações?', 'É onde eu guardo o que você me pede para anotar, por dia e hora. Só você vê. Lembrete tem dia para lembrar; anotação é só para guardar.', { abrir: 'anotacoes', ou: ['Como funciona minhas anotações?', 'Para que serve minhas anotações?'] }],
     ['Como eu anoto?', 'Me diga "anota que..." e o que guardar. Eu mostro como vai ficar e você toca em Guardar.', { ou: ['Como faço uma anotação?', 'Como guardo uma anotação?', 'Como crio uma anotação?'] }],
-    ['Como vejo as minhas anotações?', 'Me pergunte "quais as minhas últimas anotações?" ou abra Minhas anotações, nas Demandas. Na tela grande elas abrem com a sua senha.', { abrir: 'anotacoes', ou: ['Onde ficam as minhas anotações?', 'Onde vejo as minhas anotações?'] }],
+    ['Como vejo as minhas anotações?', 'Me pergunte "quais as minhas últimas anotações?" ou abra Minhas anotações: no celular fica na barra de baixo. Na tela grande elas abrem com a sua senha.', { abrir: 'anotacoes', ou: ['Onde ficam as minhas anotações?', 'Onde vejo as minhas anotações?'] }],
     ['Quem vê as minhas anotações?', 'Só você. Nem o seu chefe, nem o órgão, nem o dono da plataforma abrem.', { ou: ['Meu chefe vê as minhas anotações?'] }],
     ['Por que pede senha nas anotações?', 'Na tela grande, para ninguém ler as suas anotações no seu computador. Depois de 2 minutos sem uso elas trancam de novo. No celular abrem direto.', { ou: ['Por que as anotações pedem senha?'] }],
     ['Qual a diferença entre lembrete e anotação?', 'Lembrete tem dia e eu aviso. Anotação é só para guardar: você pede e eu leio de volta quando quiser.', { ou: ['Anotação é lembrete?'] }],
     ['Como apago uma anotação?', 'Abra Minhas anotações, toque na anotação e em Apagar. Ela sai do sistema.', { abrir: 'anotacoes', ou: ['Como excluo uma anotação?'] }],
+    ['Onde fica o Chat no celular?', 'No celular o Chat fica no Menu, no alto da tela, junto com os seus lembretes. Na barra de baixo ficou Minhas anotações. Na tela grande o Chat continua onde estava.', { abrir: 'chat', ou: ['Onde está o Chat?', 'Cadê o Chat?', 'Sumiu o Chat', 'Onde ficam os meus lembretes no celular?'] }],
     ['Como mudo uma anotação?', 'Abra Minhas anotações, toque na anotação e em Mudar.', { abrir: 'anotacoes', ou: ['Como corrijo uma anotação?'] }],
   ],
   'Reunião': [
