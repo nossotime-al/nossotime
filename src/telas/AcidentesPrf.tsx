@@ -60,7 +60,7 @@ function Tabela({ titulo: t, lista }: { titulo: string; lista: Grupo[] }) {
 
 export function statusAcidentesPrf(d: AcidentesPrfDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.estado) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.estado) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const l = d.cidade ?? d.estado
   return `${int(l.acidentes)} acidentes e ${int(l.mortos)} mortos nas BRs em ${l.ano}`
 }

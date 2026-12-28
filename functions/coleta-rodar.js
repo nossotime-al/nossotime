@@ -1,6 +1,6 @@
 /*
  * Roda o motor de coleta (coleta.js) fora das funções HTTP. Dois lugares (11/12):
- *  - Google Cloud Run em São Paulo (job coleta-dados-sp, publicar-coleta-sp.sh): o principal, todo dia às 6h de Maceió.
+ *  - Google Cloud Run em São Paulo (job coleta-dados-sp, publicar-coleta-sp.sh): o principal, de segunda a sexta, menos feriado, às 6h de Maceió (dia-de-coleta.js).
  *    Os sites de vacinação (PNI), nutrição (SISVAN) e o portal de Alagoas só abrem de endereço do Brasil.
  *    Lá não precisa de chave: usa a conta-robô do projeto. Quem chama é a rotina dos robôs (gcp/rotina.sh) às 6h.
  *  - GitHub Actions (.github/workflows/coleta-dados.yml): reserva. Se a de São Paulo já rodou nas últimas 20 horas,
@@ -27,6 +27,7 @@ const PRAZO_MIN = Number(process.env.COLETA_PRAZO_MIN || 84)
 // Dono 12/12: a conferência roda sozinha no fim de cada coleta e só avisa o dono quando acha problema
 const { conferirColeta } = require('./conferencia-coleta')
 const { avisarDono } = require('./dono-aviso')
+const { semColeta, primeiroDesde, tempoDeColeta } = require('./dia-de-coleta')
 const extras = []
 const ONDE = process.env.CLOUD_RUN_JOB ? 'google-sao-paulo' : 'github'
 // 16/12: a coleta só roda dentro do Brasil (job de São Paulo). Fora dele, só com FORA_DO_BRASIL=1 escrito à mão.
@@ -43,10 +44,12 @@ const t0 = Date.now()
 ;(async () => {
   const marca = admin.database().ref('coleta_status/ultima_rodada')
   if (process.env.RESERVA === '1' && !inst) {
+    // 28/12 (dono): fim de semana e feriado não têm coleta, nem pela reserva
+    if (semColeta()) { console.log(`Hoje não tem coleta (${semColeta()}). Reserva do GitHub não precisa rodar.`); process.exit(0) }
     const u = (await marca.get()).val()
     // 15/12: o horário do GitHub atrasa muito (a reserva das 7h chegou a rodar às 4h da madrugada do dia seguinte, antes da
     // coleta das 6h). Com 20 horas, ela achava que o Google tinha parado quando não tinha. Agora: 26 horas (um dia + folga).
-    if (u && u.onde !== 'github' && Date.now() - u.em < 26 * 3600e3) {
+    if (u && u.onde !== 'github' && tempoDeColeta(u.em, Date.now()) < 26 * 3600e3) {
       console.log(`A coleta de São Paulo já rodou às ${new Date(u.em).toISOString()} (${u.minutos} min). Reserva do GitHub não precisa rodar.`)
       process.exit(0)
     }
@@ -69,11 +72,10 @@ const t0 = Date.now()
   }, 15000).unref()
   // 15/12 (dono): o vigia de hora em hora (vigia-coleta.js) vê se a coleta começou e não terminou
   if (!inst && !soRobo) await admin.database().ref('coleta_status/em_andamento').set({ em: t0, onde: ONDE }).catch(() => undefined)
-  // SISVAN (arquivo de 4,6 GB, sai uma vez por ano): só aos domingos no Google, para o gasto do mês ficar no grátis
+  // SISVAN (arquivo de 4,6 GB, sai uma vez por ano): só no primeiro dia de coleta da semana (era domingo; o dono tirou o fim de semana em 28/12), para o gasto do mês ficar no grátis
   // (no máximo 4 rodadas de 1 hora). Nunca na reserva do GitHub. SISVAN_HOJE=1 força.
-  const domingo = new Date(Date.now() - 3 * 3600e3).getUTCDay() === 0
-  const comSisvan = process.env.SISVAN_HOJE === '1' || (ONDE !== 'github' && domingo)
-  if (!comSisvan) console.log('Nutrição (SISVAN) fica para domingo: o último dado continua na tela.')
+  const comSisvan = process.env.SISVAN_HOJE === '1' || (ONDE !== 'github' && primeiroDesde(1))
+  if (!comSisvan) console.log('Nutrição (SISVAN) fica para o primeiro dia de coleta da semana: o último dado continua na tela.')
   // 19/12: botão Atualizar com arquivo grande (functions/coleta.js pedirJobBrasil): só as fontes pedidas, daquele cliente
   const so = String(process.env.FONTES || '').split(',').filter((f) => FONTES.some((x) => x.id === f))
   let prazo
@@ -81,7 +83,7 @@ const t0 = Date.now()
   const trabalho = so.length && inst ? require('./coleta').coletarFonteAgora(inst, so).then((x) => [x])
     : soRobo ? rodada('', { fontes: FONTES.filter((f) => so.includes(f.id)), comRoboProprio: true })
     : rodada(inst, comSisvan ? undefined : { fontes: FONTES.filter((f) => f.id !== 'sisvan') })
-  // 28/12: às quartas e domingos o robô dos municípios vai de carona, só enquanto esta coleta roda (municipios-carona.js)
+  // 28/12: no primeiro dia de coleta da semana e na quarta o robô dos municípios vai de carona, só enquanto esta coleta roda (municipios-carona.js)
   const carona = !inst && !soRobo && process.env.CLOUD_RUN_JOB ? require('./municipios-carona') : null
   const municipios = carona && carona.diaDaCarona() ? carona.comecar({ emCurso: () => [...EM_CURSO.keys()].map((k) => k.split(' ').pop()) }) : null
   let r

@@ -8,8 +8,8 @@
 #  - 03h: cartões fechados há mais de 90 dias ficam leves (functions/arquivo.js guarda o histórico à parte).
 #  - A cada 4 horas (00, 04, 08, 12, 16, 20): vigia dos sites (antes no GitHub, vigia-sites.yml do timeadm).
 #  - 04h, 12h e 20h: dispara a varredura completa "varredura-google" (gcp/robo-job.sh); a do meio-dia começa pelo fim.
-#  - 06h: dispara a coleta dos dados públicos em São Paulo ("coleta-dados-sp"), se ela existir.
-#  - 06h, 13h e 20h: dispara o pente-fino dos contratos no job próprio, menor (pente-fino-sp); 07h, 14h e 21h: confere os portais.
+#  - 06h (segunda a sexta, menos feriado): dispara a coleta dos dados públicos em São Paulo ("coleta-dados-sp"), se ela existir.
+#  - 06h, 13h e 20h (segunda a sexta, menos feriado): dispara o pente-fino dos contratos no job próprio, menor (pente-fino-sp); 07h, 14h e 21h: confere os portais.
 # Para ficar de graça, guarda as bibliotecas num pacote no balde (não instala tudo de novo a cada hora).
 set -u
 INICIO=$(date +%s)
@@ -77,6 +77,11 @@ if [ "$MODO" = auto ]; then
 [ "$HORA" = 04 ] && disparar varredura-google us-central1
 [ "$HORA" = 12 ] && disparar varredura-google us-central1 '[{"name":"ROBO_INVERTER","value":"1"}]'
 [ "$HORA" = 20 ] && disparar varredura-google us-central1
+# 28/12 (dono: "só funciona de segunda a sexta quando não há feriado"): coleta e pente-fino não rodam no fim de semana nem em
+# feriado (functions/dia-de-coleta.js). Se a conta do dia falhar, roda como antes.
+DIA_COLETA=$( (cd functions && node dia-de-coleta.js) || echo SIM)
+if [ "${DIA_COLETA%% *}" = NAO ]; then echo "sem coleta e sem pente-fino hoje (${DIA_COLETA#NAO })"
+else
 [ "$HORA" = 06 ] && disparar coleta-dados-sp southamerica-east1
 # 22/12 (dono: "A coleta das 6h rodou certinho hoje?"): o horário do GitHub pulou as rodadas do pente-fino (6h, 13h e 20h).
 # Agora quem dispara é esta rotina do Google, que roda toda hora; uma hora depois ela confere se o portal de cada cliente
@@ -96,6 +101,7 @@ if [ "$HORA" != 06 ] && [ -f functions/coleta-recuperar.js ]; then
   echo "== recuperar coleta =="
   (cd functions && node coleta-recuperar.js) | tee /tmp/recuperar.txt
   grep -q '^DISPARAR$' /tmp/recuperar.txt && disparar coleta-dados-sp southamerica-east1
+fi
 fi
 fi
 

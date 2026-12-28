@@ -6,7 +6,7 @@ name: Coleta de dados públicos
 # 15/12: o GitHub atrasa o horário em até 21 horas; por isso 26 horas e não 20 (com 20 dava alarme falso de madrugada).
 on:
   schedule:
-    - cron: '0 10 * * *'
+    - cron: '0 10 * * 1-5' # segunda a sexta (dono 28/12); feriado: coleta-rodar.js para na hora
   workflow_dispatch:
     inputs:
       inst:

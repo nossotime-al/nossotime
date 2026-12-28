@@ -205,7 +205,7 @@ function Folha({ alvo, d, local, fechar, trocar }: { alvo: Alvo; d: SegurancaSin
 
 export function statusSeguranca(d: SegurancaSinesp | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.meses?.length || !tem(d, 'cvli')) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.meses?.length || !tem(d, 'cvli')) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const p = periodo(d), a = soma(serie(d, 'cvli'), p.kAno)
   return `${n(a)} ${a === 1 ? 'morte violenta' : 'mortes violentas'} em ${p.ano}`
 }
@@ -217,7 +217,7 @@ export function PainelSeguranca({ d, local }: { d: SegurancaSinesp | null | unde
     return (
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Segurança pública</b><small>mortes violentas, tentativas, roubos e prisões</small></div>
-        <p className="dica">{d && d.erro ? 'A busca no site do Ministério da Justiça não deu certo desta vez; ela tenta de novo na próxima coleta automática (todo dia às 6h).' : 'Os números aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
+        <p className="dica">{d && d.erro ? 'A busca no site do Ministério da Justiça não deu certo desta vez; ela tenta de novo na próxima coleta automática (dias úteis às 6h).' : 'Os números aparecem aqui depois da primeira coleta automática (dias úteis às 6h).'}</p>
       </section>
     )
   }

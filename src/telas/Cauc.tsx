@@ -61,7 +61,7 @@ export function fraseItem(i: ItemCauc, pesquisa?: string): string {
 export const itensDaPasta = (itens: ItemCauc[], area: string | null) => (area && !area.startsWith('org:') ? itens.filter((i) => i.area === area) : itens)
 export function statusCauc(d: CaucDados | null | undefined, area: string | null) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.itens?.length) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.itens?.length) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const l = itensDaPasta(d.itens, area), soPasta = l.length < d.itens.length
   const pendentes = soPasta ? l.filter(problema).length : d.pendentes, vence = soPasta ? l.filter((i) => i.situacao === 'vence_logo').length : d.vence_logo
   if (pendentes) return `${pendentes} ${pendentes === 1 ? 'pendência' : 'pendências'}`
@@ -123,7 +123,7 @@ export function PainelCauc({ d, local, area }: { d: CaucDados | null | undefined
     return (
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Situação no CAUC</b><small>liberado para receber convênio da União?</small></div>
-        <p className="dica">{d && d.erro ? 'A busca no site do Tesouro não deu certo desta vez; ela tenta de novo na próxima coleta automática (todo dia às 6h).' : 'A situação aparece aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
+        <p className="dica">{d && d.erro ? 'A busca no site do Tesouro não deu certo desta vez; ela tenta de novo na próxima coleta automática (dias úteis às 6h).' : 'A situação aparece aqui depois da primeira coleta automática (dias úteis às 6h).'}</p>
       </section>
     )
   }

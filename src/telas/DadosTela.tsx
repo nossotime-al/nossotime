@@ -990,7 +990,7 @@ function PainelIbge({ lugar, alfa }: { lugar: Lugar | null | undefined; alfa: In
       {lugar?.nome && <div className="dp-lugar"><b>{lugar.nome}</b><span>{lugar.tipo === 'estado' ? 'Estado' : UFS[lugar.uf ?? ''] ?? lugar.uf} · código IBGE {lugar.codigo}</span></div>}
       <p className="dp-sec">DADOS DO IBGE · EDUCAÇÃO</p>
       <div className="dp-tit"><b>Alfabetização</b><small>15 anos ou mais, comparado</small></div>
-      {!alfa && <p className="dica">O dado aparece aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {!alfa && <p className="dica">O dado aparece aqui depois da primeira coleta automática (dias úteis às 6h).</p>}
       {alfa && <>
         <Barras linhas={[{ nome: nome || 'Aqui', valor: alfa.valor, aqui: true }, ...(est != null ? [{ nome: UFS[alfa.comparar?.estado_nome ?? ''] ?? 'Estado', valor: est }] : []), ...(br != null ? [{ nome: 'Brasil', valor: br }] : [])]} />
         <p className="dp-frase">{frase}</p>
@@ -1015,7 +1015,7 @@ function PainelEmendas({ em, area, local }: { em: Emendas | null | undefined; ar
     <section className="bloco dp-card dp-pagina">
       <p className="dp-sec">EMENDAS ENVIADAS PARA {local.toUpperCase()}{em?.anos?.length ? ` · ${[...em.anos].sort().join(' e ')}` : ''}</p>
       <div className="dp-tit"><b>{nomeArea ? `Emendas de ${nomeArea}` : 'Emendas parlamentares'}</b><small>deputados federais e senadores, por área</small></div>
-      {!em && <p className="dica">As emendas aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {!em && <p className="dica">As emendas aparecem aqui depois da primeira coleta automática (dias úteis às 6h).</p>}
       {em && !area && areas.length > 1 && (
         <div className="dp-chips">
           <button className={filtro === 'todas' ? 'on' : ''} onClick={() => setFiltro('todas')}>Todas</button>
@@ -1072,7 +1072,7 @@ function PainelSiconfi({ sc, area }: { sc: Siconfi | null | undefined; area: str
     <section className="bloco dp-card dp-pagina">
       <p className="dp-sec">CONTAS OFICIAIS · {sc?.periodo_rotulo?.toUpperCase() ?? 'TESOURO NACIONAL'}</p>
       <div className="dp-tit"><b>{area ? `Despesa de ${minha?.nome ?? 'sua área'}` : 'Contas da prefeitura'}</b><small>enviadas ao Tesouro Nacional (Siconfi), somadas no ano</small></div>
-      {!sc && <p className="dica">As contas aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {!sc && <p className="dica">As contas aparecem aqui depois da primeira coleta automática (dias úteis às 6h).</p>}
       {sc && area && <>
         {minha ? areaConta(minha) : <p className="dica">O Tesouro não mostra despesa desta área no último relatório.</p>}
         {minha?.subfuncoes && minha.subfuncoes.length > 1 && <>
@@ -1123,7 +1123,7 @@ function PainelRepasses({ rp, area, local }: { rp: Repasses | null | undefined; 
     <section className="bloco dp-card dp-pagina">
       <p className="dp-sec">REPASSES DO ESTADO DE ALAGOAS</p>
       <div className="dp-tit"><b>{rp?.municipios && (!area || area.startsWith('org:')) ? 'Repasses aos municípios' : area === 'saude' ? 'Parte da Saúde nos repasses' : area === 'educacao' ? 'Parte da Educação nos repasses' : `Repasses para ${local}`}</b><small>impostos que o Estado repassa (ICMS, IPVA e outros)</small></div>
-      {!rp && <p className="dica">Os repasses aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {!rp && <p className="dica">Os repasses aparecem aqui depois da primeira coleta automática (dias úteis às 6h).</p>}
       {doMunicipio.length > 0 && <>
         <VerTodos lista={doMunicipio} primeiros={30} nome="municípios">{(vis) => <Barras u="" max={doMunicipio[0].valor || 1} linhas={vis.map((m) => ({ nome: m.municipio, valor: m.valor, texto: reais(m.valor) }))} />}</VerTodos>
       </>}
@@ -1258,8 +1258,8 @@ function Doencas({ sn, estado }: { sn: SinanDados | null; estado?: boolean }) {
   return (
     <section className="bloco dp-card dp-pagina">
       <p className="dp-sec">SAÚDE · SINAN · DOENÇAS DE NOTIFICAÇÃO</p>
-      <div className="dp-tit"><b>Dengue, chikungunya e zika</b><small>{estado ? 'casos por semana no estado inteiro (soma das cidades), todo dia' : 'casos por semana, atualizados todo dia'}</small></div>
-      {!sn && <p className="dica">Os casos aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      <div className="dp-tit"><b>Dengue, chikungunya e zika</b><small>{estado ? 'casos por semana no estado inteiro (soma das cidades), nos dias úteis' : 'casos por semana, atualizados nos dias úteis'}</small></div>
+      {!sn && <p className="dica">Os casos aparecem aqui depois da primeira coleta automática (dias úteis às 6h).</p>}
       {sn?.aviso && <p className="dp-aviso">{sn.aviso}</p>}
       {comSerie.map(([id, d]) => {
         const u = d.ultima!

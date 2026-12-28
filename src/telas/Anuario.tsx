@@ -23,7 +23,7 @@ const num = (v: number | null | undefined, rotulo = '') => {
 
 export function statusAnuario(d: AnuarioDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.tabelas || !d.tabelas.length) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.tabelas || !d.tabelas.length) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const mvi = d.tabelas.find((t) => t.id === 'mvi')
   return mvi && mvi.principal ? `${num(mvi.principal.uf)} mortes violentas por 100 mil (Brasil ${num(mvi.principal.brasil)}), ${mvi.principal.posicao}º estado` : `${d.tabelas.length} temas do Anuário`
 }

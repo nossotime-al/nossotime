@@ -23,7 +23,7 @@ const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZ
 
 export function statusIps(d: IpsDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.ano == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.ano == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   if (d.cidade) return `nota ${n2(d.cidade.ips)}, ${d.cidade.posicao_capitais}ª de ${d.cidade.capitais} capitais`
   if (d.estado) return `nota ${n2(d.estado.ips)}, ${d.estado.posicao}º de ${d.estado.de} estados`
   return `IPS Brasil ${d.ano}`

@@ -51,7 +51,7 @@ const rotulo = (p: PlanoPix) => (impedido(p) ? 'Impedida' : p.prestacao === 'fal
 
 export function statusPix(d: EmendasPix | null | undefined, area: string | null) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.planos) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.planos) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const l = area ? d.planos.filter((p) => p.area === area) : d.planos
   const imp = l.filter(impedido).length
   return imp ? `${imp} ${imp === 1 ? 'impedida' : 'impedidas'}` : `${l.length} ${l.length === 1 ? 'emenda' : 'emendas'}`
@@ -121,7 +121,7 @@ export function PainelEmendasPix({ d, area, estado }: { d: EmendasPix | null | u
     return (
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Emendas PIX</b><small>transferências especiais, plano de ação e prestação de contas</small></div>
-        <p className="dica">{d && d.erro ? 'A busca no Transferegov.br não deu certo desta vez; ela tenta de novo na próxima coleta automática (todo dia às 6h).' : 'As emendas PIX aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
+        <p className="dica">{d && d.erro ? 'A busca no Transferegov.br não deu certo desta vez; ela tenta de novo na próxima coleta automática (dias úteis às 6h).' : 'As emendas PIX aparecem aqui depois da primeira coleta automática (dias úteis às 6h).'}</p>
       </section>
     )
   }
@@ -171,7 +171,7 @@ export function PainelEmendasPix({ d, area, estado }: { d: EmendasPix | null | u
       </div>
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />
-      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Transferegov.br, Ministério da Gestão · todo dia às 6h</span></p>
+      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Transferegov.br, Ministério da Gestão · dias úteis às 6h</span></p>
       <Desatualizado d={d} />
       {aberto && <Folha p={aberto} para={para} fechar={() => setAberto(null)} />}
     </section>

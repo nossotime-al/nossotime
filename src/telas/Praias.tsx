@@ -19,7 +19,7 @@ const dataBR = (s?: string | null) => (s ? s.split('-').reverse().join('/') : '-
 
 export function statusPraias(d: PraiasDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.estado) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.estado) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const a = d.cidade || d.estado
   return `${a.improprios} de ${a.pontos} pontos impróprios para banho (coleta de ${d.coleta ?? dataBR(d.data)})`
 }

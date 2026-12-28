@@ -3,14 +3,15 @@
  * como pode rodar com aquela outra coleta de São Paulo... uma vez por semana, 2 vezes por semana, enfim, todo dia não".
  *
  * Medido em 28/12: a coleta das 6h fica ligada de 15 a 30 minutos usando 0,4 de 8 GB, quase sempre esperando os sites. O robô
- * dos municípios usa essa espera: começa com ela, às quartas e domingos, e é fechado quando ela termina. O computador do
+ * dos municípios usa essa espera: começa com ela, no primeiro dia de coleta da semana e na quarta (feriado empurra para o dia seguinte), e é fechado quando ela termina. O computador do
  * Google não fica ligado nem um minuto a mais por causa dele.
  * É um processo à parte, com menos prioridade e pouca memória: se faltar memória, morre ele, nunca a coleta das 6h.
  *
  * Este arquivo é dos dois lados: comecar() é chamado por coleta-rodar.js; aberto como processo, ele roda o robô.
  */
-const DIAS_DA_SEMANA = [0, 3] // domingo e quarta, em Maceió
-const diaDaCarona = (agora = Date.now()) => process.env.MUNICIPIOS_HOJE === '1' || DIAS_DA_SEMANA.includes(new Date(agora - 3 * 3600e3).getUTCDay())
+const { primeiroDesde } = require('./dia-de-coleta')
+const DIAS_DA_SEMANA = [1, 3] // segunda e quarta, em Maceió
+const diaDaCarona = (agora = Date.now()) => process.env.MUNICIPIOS_HOJE === '1' || DIAS_DA_SEMANA.some((d) => primeiroDesde(d, agora))
 
 /** Abre o robô dos municípios. emCurso() = fontes que a coleta das 6h está lendo agora. Devolve { parar }. */
 function comecar({ emCurso, abrir = require('child_process').fork, log = console.log }) {

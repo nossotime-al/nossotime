@@ -23,7 +23,7 @@ const n = (v?: number | null) => numBR(v ?? 0, undefined, '0')
 const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '')
 const diaIso = (iso?: string) => (iso ? iso.split('-').reverse().join('/') : '')
 const Data = ({ em, fonte, d }: { em?: number; fonte?: string; d?: ComFalha }) => <><Referente d={d as Record<string, unknown>} /><p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(em)} · {fonte}</span></p><Desatualizado d={d} /></>
-const Aguarda = ({ o }: { o: string }) => <p className="dica">{o} aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>
+const Aguarda = ({ o }: { o: string }) => <p className="dica">{o} aparecem aqui depois da primeira coleta automática (dias úteis às 6h).</p>
 
 type Comum = { coletado_em?: number; fonte?: string; erro?: string; aviso?: string; parcial?: boolean }
 type Cidade = { codigo: string; nome: string; valor: number }

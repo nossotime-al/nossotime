@@ -21,6 +21,7 @@ jobs:
         with: { node-version: 22 }
       - run: node functions/testar-dados-publicos.js
       - run: node functions/testar-municipios.js
+      - run: node functions/testar-dia-de-coleta.js
       - run: node functions/testar-raiox.js
       - run: node functions/testar-leitura.js
       - run: node functions/testar-porque.js

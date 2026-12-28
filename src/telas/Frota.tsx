@@ -20,7 +20,7 @@ const doGov = (u?: string) => !!u && /^https:\/\/www\.gov\.br\/transportes\//.te
 
 export function statusFrota(d: FrotaDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.total) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.total) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${n(d.total)} veículos · ${d.mes}`
 }
 

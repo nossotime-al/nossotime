@@ -30,7 +30,7 @@ function Tabela({ titulo, linhas }: { titulo: string; linhas: Conta[] }) {
 
 export function statusSancoes(d: SancoesDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.estado) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.estado) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return d.cidade ? `${int(d.cidade.prefeitura)} sanções registradas pela prefeitura, ${int(d.estado.ativas)} no estado` : `${int(d.estado.ativas)} sanções em vigor registradas no estado`
 }
 
@@ -64,7 +64,7 @@ export function PainelSancoes({ d }: { d: SancoesDados | null | undefined }) {
       {d.brasil && <p className="dica">No Brasil: {int(d.brasil.ativas)} sanções em vigor ({int(d.brasil.ceis)} no CEIS, {int(d.brasil.cnep)} no CNEP, da Lei Anticorrupção). {e.maior ? `${e.maior.uf} é o estado que mais registra (${int(e.maior.n)}).` : ''}</p>}
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />
-      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'CGU'} · todo dia</span></p>
+      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'CGU'} · dias úteis</span></p>
       <Desatualizado d={d} />
     </section>
   )

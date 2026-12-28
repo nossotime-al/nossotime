@@ -178,7 +178,7 @@ export function AlertasRecursos({ eu, todas, nomeOrg, tipo = 'recursos', fontes 
         <span>{saude ? 'ALERTAS DE SAÚDE' : 'RECURSOS E CONTAS'}</span>
         {novos.length > 0 && <em>{novos.length} {novos.length === 1 ? 'novo' : 'novos'}</em>}
       </div>
-      {!novos.length && <p className="dica">{saude ? 'Quando dengue, chikungunya ou zika passar da média do ano anterior, ou uma vacina ficar abaixo da meta, aparece aqui.' : 'Quando chegar emenda, repasse ou receita nova, ou um mínimo da lei mudar, aparece aqui (conferido todo dia às 6h).'}</p>}
+      {!novos.length && <p className="dica">{saude ? 'Quando dengue, chikungunya ou zika passar da média do ano anterior, ou uma vacina ficar abaixo da meta, aparece aqui.' : 'Quando chegar emenda, repasse ou receita nova, ou um mínimo da lei mudar, aparece aqui (conferido nos dias úteis às 6h).'}</p>}
       {soltas.map((a) => <Faixa key={a.id} a={a} eu={eu} noAlertas={noAlertas} orgao={nomeOrg} />)}
       {resto > 0 && (
         <div className="ar-pilha" role="status">

@@ -26,7 +26,7 @@ function Variacao({ l }: { l: Linha }) {
 
 export function statusIndiceIcms(d: IndiceIcmsDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.lista) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.lista) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return d.cidade ? `${pct(d.cidade.indice)} do ICMS repartido, ${d.cidade.posicao}ª de ${d.cidades}` : `${reais(d.total_icms)} de ICMS repartido entre ${d.cidades} prefeituras`
 }
 

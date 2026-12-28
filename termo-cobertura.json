@@ -1,7 +1,7 @@
 {
   "app": "nossotime",
-  "termo_versao": "1.14",
-  "termo_hash": "b990902d94eb9bb616cc8ce9cb63dc9a48d6990c51d7a4118439de5d47576a3c",
+  "termo_versao": "1.15",
+  "termo_hash": "c263a1086991310ea19ec30c3d173a6bb9d826bc6c0ccde077603bc4249be07f",
   "pastas": [
     "src",
     "functions",
@@ -565,6 +565,7 @@
         "functions/despesa-estado.js": "revisado",
         "functions/disque100.js": "revisado",
         "functions/divida-ativa.js": "revisado",
+        "functions/dia-de-coleta.js": "revisado",
         "functions/dolar.js": "revisado",
         "functions/dono-aviso.js": "revisado",
         "functions/dono-do-assunto.js": "revisado",
@@ -727,6 +728,7 @@
         "functions/testar-filme-do-ano.js": "revisado",
         "functions/testar-indice-e-reuniao.js": "revisado",
         "functions/testar-leitura.js": "revisado",
+        "functions/testar-dia-de-coleta.js": "revisado",
         "functions/testar-municipios.js": "revisado",
         "functions/testar-livro-gestao.js": "revisado",
         "functions/testar-lixeira.js": "revisado",

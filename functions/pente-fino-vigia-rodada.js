@@ -10,14 +10,15 @@
 const H = 3600e3
 const HORAS_UTC = [9, 16, 23] // 6h, 13h e 20h de Maceió
 const FOLGA = 1.5 * H
+const { temColeta } = require('./dia-de-coleta') // 28/12 (dono): fim de semana e feriado não têm rodada
 
 /** A rodada mais recente que já devia ter gravado (horário + 1h30), em ms. */
 function rodadaDevida(agora) {
   const d = new Date(agora)
   const dia = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
   const todas = []
-  for (const k of [-1, 0]) for (const h of HORAS_UTC) todas.push(dia + k * 24 * H + h * H)
-  return todas.filter((s) => s + FOLGA <= agora).pop()
+  for (let k = -10; k <= 0; k++) for (const h of HORAS_UTC) todas.push(dia + k * 24 * H + h * H)
+  return todas.filter((s) => s + FOLGA <= agora && temColeta(s)).pop()
 }
 
 /**
@@ -42,6 +43,7 @@ function decidirRodada(ultima, marca, agora = Date.now()) {
  */
 function pedirPorLeitura(leituraNova, ultima, pedidoEm, agora = Date.now()) {
   const l = Number(leituraNova) || 0
+  if (!temColeta(agora)) return { disparar: false, motivo: 'hoje não tem rodada (fim de semana ou feriado); a leitura nova entra na próxima' }
   if (!l || l <= (Number(ultima) || 0)) return { disparar: false, motivo: 'nenhuma leitura nova do computador depois da última rodada' }
   if (agora - l < 10 * 60e3) return { disparar: false, motivo: 'o robô do computador ainda está mandando a leitura' }
   if ((Number(pedidoEm) || 0) > agora - 90 * 60e3) return { disparar: false, motivo: 'já pedi uma rodada pela leitura nova há pouco' }

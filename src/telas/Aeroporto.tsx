@@ -22,7 +22,7 @@ const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZ
 
 export function statusAeroporto(d: AeroportoDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.principal) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.principal) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${n(d.principal.no_ano.pax)} passageiros em ${d.ano}`
 }
 

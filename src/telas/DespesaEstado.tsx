@@ -23,7 +23,7 @@ const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZ
 export function statusDespesaEstado(d: DespesaEstadoDados | null | undefined) {
   if (d === undefined) return 'carregando'
   if (d && d.so_estado) return 'página do Governo do Estado'
-  if (!d || !d.total) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.total) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${reais(d.total.pago)} pagos no ano`
 }
 
@@ -42,7 +42,7 @@ export function PainelDespesaEstado({ d }: { d: DespesaEstadoDados | null | unde
   if (!d || !d.total) {
     return (
       <section className="bloco dp-card dp-pagina">
-        <div className="dp-tit"><b>Gasto do Estado por secretaria</b><small>Portal da Transparência de Alagoas, todo dia</small></div>
+        <div className="dp-tit"><b>Gasto do Estado por secretaria</b><small>Portal da Transparência de Alagoas, dias úteis</small></div>
         <p className="dica">{d && d.erro ? 'A busca não deu certo desta vez; ela tenta de novo na próxima coleta.' : 'Os números aparecem aqui depois da primeira coleta.'}</p>
       </section>
     )
@@ -84,7 +84,7 @@ export function PainelDespesaEstado({ d }: { d: DespesaEstadoDados | null | unde
       {d.aviso && <p className="dica">{d.aviso}</p>}
       {d.link && <p className="dica"><a href={d.link} target="_blank" rel="noreferrer">Abrir no Portal da Transparência de Alagoas</a></p>}
       <Referente d={d as unknown as Record<string, unknown>} />
-      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'Portal da Transparência de Alagoas'} · todo dia</span></p>
+      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'Portal da Transparência de Alagoas'} · dias úteis</span></p>
       <Desatualizado d={d} />
     </section>
   )

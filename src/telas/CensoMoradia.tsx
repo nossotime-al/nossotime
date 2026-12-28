@@ -35,7 +35,7 @@ const Rodape = ({ d }: { d: { coletado_em?: number; fonte?: string } }) => (
 
 export function statusFavelas(d: FavelasDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.pessoas == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.pessoas == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return d.pessoas ? `${n(d.pessoas)} pessoas (${um(d.pct)}%)` : 'nenhuma favela no Censo'
 }
 export function PainelFavelas({ d }: { d: FavelasDados | null | undefined }) {
@@ -72,7 +72,7 @@ export function PainelFavelas({ d }: { d: FavelasDados | null | undefined }) {
 
 export function statusSaneamento(d: SaneamentoDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.esgoto_rede == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.esgoto_rede == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${um(d.esgoto_rede)}% com esgoto na rede`
 }
 export function PainelSaneamento({ d }: { d: SaneamentoDados | null | undefined }) {
@@ -124,7 +124,7 @@ export type PrecariosDados = Prec & { local?: string; moradores_improvisados?: n
 
 export function statusPrecarios(d: PrecariosDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.domicilios == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.domicilios == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${n(d.adensado)} casas com muita gente por quarto`
 }
 export function PainelPrecarios({ d }: { d: PrecariosDados | null | undefined }) {

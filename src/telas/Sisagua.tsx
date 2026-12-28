@@ -23,7 +23,7 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
 
 export function statusSisagua(d: SisaguaDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.amostras == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.amostras == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${pct(d.fora_pct)} das amostras fora do padrão em ${d.ano}`
 }
 

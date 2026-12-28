@@ -19,7 +19,7 @@ const ruim = (nota?: string) => (nota === 'C' || nota === 'D' ? 'ruim' : undefin
 
 export function statusPrevidencia(d: PrevidenciaDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.nota) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.nota) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `nota ${d.nota} · ${d.irregulares?.length ?? 0} critérios irregulares (${d.ano})`
 }
 

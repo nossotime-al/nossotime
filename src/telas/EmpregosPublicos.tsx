@@ -32,7 +32,7 @@ const NOMES: [string, string][] = [['executivo_municipal', 'Prefeituras'], ['leg
 
 export function statusEmpregosPublicos(d: EmpregosPublicosDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.estado) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.estado) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const c = d.cidades?.cidade
   return c ? `${int(c.total)} vínculos públicos na cidade (${d.cidades?.ano})` : `${int(d.estado.total)} vínculos públicos no estado (${d.estado.ano})`
 }

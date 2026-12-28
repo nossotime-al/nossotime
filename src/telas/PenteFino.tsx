@@ -221,7 +221,7 @@ function Volta({ classe = 'pf-volta' }: { classe?: string }) {
 /** "Governo de Alagoas" ou "Prefeitura de Maceió", pelo lugar do cliente (dono 25/12: nada de nome fixo de gabinete ou secretaria). */
 const gestaoDe = (d: PenteFinoDados) => nomeGestao(d.lugar) || d.lugar.nome
 /** Linha discreta do topo: lugar, hora da conferência e de quanto em quanto tempo o robô revê. */
-const linhaBase = (d: PenteFinoDados) => `${gestaoDe(d)} · conferido em ${quando(d.coletado_em)} · ${d.lugar.tipo === 'estado' ? 'revê a cada 2 horas enquanto o computador do robô estiver ligado' : 'revê às 6h, 13h e 20h'}`
+const linhaBase = (d: PenteFinoDados) => `${gestaoDe(d)} · conferido em ${quando(d.coletado_em)} · ${d.lugar.tipo === 'estado' ? 'revê a cada 2 horas enquanto o computador do robô estiver ligado' : 'revê às 6h, 13h e 20h dos dias úteis'}`
 /** Cabeçalho compacto de cada seção: título, uma linha discreta e, à direita, a busca e o período quando a seção tem. */
 function Cabecalho({ titulo, linha, children }: { titulo: string; linha?: ReactNode; children?: ReactNode }) {
   return (
@@ -294,7 +294,7 @@ export function PenteFino({ inst, org, soPasta, eu }: { inst: string; org: strin
   useEffect(() => { if (visita && !d) void abrir().catch((e) => setErro((e as Error).message)) }, [visita]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!d && (visita || esp.carregando)) return <div className="pf pf-tela pf-vazio" role="status"><Volta classe="pf-volta pf-volta-solta" />{erro ? <><h2>Não deu para abrir agora</h2><p className="erro" role="alert">{erro}</p><button className="pf-btn p" onClick={() => void abrir().catch((e) => setErro((e as Error).message))}>Tentar de novo</button></> : <><Icone n="relogio" t={28} /><h2>Abrindo o Pente-fino…</h2></>}</div>
   if (!d) return <Portao abrir={() => void abrir().catch((e) => setErro((e as Error).message))} erro={erro} parado={parado} soPasta={soPasta} />
-  if (d.vazio) return <div className="pf pf-tela pf-vazio"><Volta classe="pf-volta pf-volta-solta" /><Icone n="relogio" t={28} /><h2>O primeiro pente-fino ainda está sendo montado</h2><p>O robô roda às 6h, 13h e 20h e a cada leitura nova do portal. Volte depois da próxima rodada.</p></div>
+  if (d.vazio) return <div className="pf pf-tela pf-vazio"><Volta classe="pf-volta pf-volta-solta" /><Icone n="relogio" t={28} /><h2>O primeiro pente-fino ainda está sendo montado</h2><p>O robô roda às 6h, 13h e 20h dos dias úteis e a cada leitura nova do portal. Volte depois da próxima rodada.</p></div>
   return <PaginaPente d={d} />
 }
 
@@ -1501,7 +1501,7 @@ function Salvos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void })
 
 /* ---------- Como funciona (o garimpo) ---------- */
 const COMO_FUNCIONA = [
-  ['Várias vezes por dia', 'Um robô só do pente-fino lê tudo de novo às 6h, 13h e 20h e logo depois de cada leitura nova do portal (no Estado, a cada 2 horas com o computador do robô ligado). As compras já lidas ficam guardadas; ele busca só o que é novo.'],
+  ['Várias vezes por dia', 'Um robô só do pente-fino lê tudo de novo às 6h, 13h e 20h dos dias úteis e logo depois de cada leitura nova do portal (no Estado, a cada 2 horas com o computador do robô ligado). As compras já lidas ficam guardadas; ele busca só o que é novo.'],
   ['Compras e contratos', 'Portal Nacional de Contratações Públicas: todas as modalidades desde dezembro de 2025, itens comprados e quem venceu.'],
   ['Portal do próprio cliente', 'Contratos, fiscal de cada contrato e pagamentos por empresa no portal da transparência de cada um (estado do estado, prefeitura da prefeitura). Contrato assinado antes de dezembro de 2025 também entra, quando o período escolhido é "Tudo".'],
   ['Empresas punidas', 'Cadastros da CGU (CEIS e CNEP) do dia, conferidos para cada empresa que recebeu.'],
@@ -1525,13 +1525,13 @@ function Fontes({ d }: { d: PenteFinoDados }) {
         <div className="pf-vig"><span className={'pf-chip ' + (d.aviso_cgu ? 'atencao' : 'ok')}>{d.aviso_cgu ? 'Não abriu' : 'Abriu'}</span><b>CGU, empresas punidas</b><span className="pf-sub">{d.aviso_cgu ?? 'cadastros do dia'}</span></div>
         <div className="pf-vig"><span className={'pf-chip ' + (d.gastos?.erro ? 'atencao' : 'ok')}>{d.gastos?.erro ? 'Não abriu' : 'Abriu'}</span><b>Tesouro Nacional, balanço anual</b><span className="pf-sub">{d.gastos?.erro ?? d.gastos?.aviso ?? (d.gastos ? `ano ${d.gastos.ano}` : 'só o chefe vê')}</span></div>
         {v && <div className="pf-vig"><span className={'pf-chip ' + (v.ok ? 'ok' : 'grave')}>{v.ok ? 'Abriu' : 'Fechado'}</span><b><a href={v.link} target="_blank" rel="noopener noreferrer">{v.nome}</a></b>
-          <span className="pf-sub">{v.ok ? `${num(v.contratos ?? 0)} contratos e ${v.meses_pagos ?? 0} meses de pagamentos lidos em ${quando(v.lido_em)}${v.parcial ? ' · o resto entra na próxima rodada' : ''}${v.aviso ? ` · ${v.aviso}` : ''}` : `${v.erro} Tentando todo dia desde ${quando(v.fechado_desde)}${v.lido_em ? `; última leitura em ${quando(v.lido_em)}` : ''}.`}</span></div>}
+          <span className="pf-sub">{v.ok ? `${num(v.contratos ?? 0)} contratos e ${v.meses_pagos ?? 0} meses de pagamentos lidos em ${quando(v.lido_em)}${v.parcial ? ' · o resto entra na próxima rodada' : ''}${v.aviso ? ` · ${v.aviso}` : ''}` : `${v.erro} Tentando nos dias úteis desde ${quando(v.fechado_desde)}${v.lido_em ? `; última leitura em ${quando(v.lido_em)}` : ''}.`}</span></div>}
         {v?.ok && v.leitura && <LeituraEmPartes l={v.leitura} />}
         {dio && <div className="pf-vig"><span className={'pf-chip ' + (dio.ok ? 'ok' : 'grave')}>{dio.ok ? 'Abriu' : 'Fechado'}</span><b><a href={dio.link} target="_blank" rel="noopener noreferrer">{dio.nome}</a></b>
-          <span className="pf-sub">{dio.ok ? `${num(dio.contratos ?? 0)} extratos de contratos lidos em ${quando(dio.lido_em)}${dio.parcial ? ' · o resto entra na próxima rodada' : ''}` : `${dio.erro} Tentando todo dia desde ${quando(dio.fechado_desde)}.`}</span></div>}
+          <span className="pf-sub">{dio.ok ? `${num(dio.contratos ?? 0)} extratos de contratos lidos em ${quando(dio.lido_em)}${dio.parcial ? ' · o resto entra na próxima rodada' : ''}` : `${dio.erro} Tentando nos dias úteis desde ${quando(dio.fechado_desde)}.`}</span></div>}
         {dio?.ok && dio.leitura && <LeituraEmPartes l={dio.leitura} />}
         {d.tce && <div className="pf-vig"><span className={'pf-chip ' + (d.tce.ok ? 'ok' : 'grave')}>{d.tce.ok ? 'Abriu' : 'Fechado'}</span><b><a href={d.tce.link} target="_blank" rel="noopener noreferrer">{d.tce.nome}</a></b>
-          <span className="pf-sub">{d.tce.ok ? `${num(d.tce.contratos ?? 0)} decisões sobre o cliente lidas em ${quando(d.tce.lido_em)}${d.tce.parcial ? ' · o resto entra na próxima rodada' : ''}` : `${d.tce.erro} Tentando todo dia desde ${quando(d.tce.fechado_desde)}.`}</span></div>}
+          <span className="pf-sub">{d.tce.ok ? `${num(d.tce.contratos ?? 0)} decisões sobre o cliente lidas em ${quando(d.tce.lido_em)}${d.tce.parcial ? ' · o resto entra na próxima rodada' : ''}` : `${d.tce.erro} Tentando nos dias úteis desde ${quando(d.tce.fechado_desde)}.`}</span></div>}
         {d.tce?.ok && d.tce.leitura && <LeituraEmPartes l={d.tce.leitura} />}
       </div>
       <div className="pf-cart pf-lst">

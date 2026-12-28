@@ -26,7 +26,7 @@ const NIVEIS = ['Muito alto', 'Alto', 'Médio', 'Baixo', 'Muito baixo']
 
 export function statusIdsc(d: IdscDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.edicao == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.edicao == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   if (d.cidade) return `nota ${n2(d.cidade.idsc)} (${(d.cidade.nivel ?? '').toLowerCase()}), ${numBR(d.cidade.posicao)}ª de ${numBR(d.cidade.de)}`
   if (d.estado) return `média ${n2(d.estado.media)}, ${d.estado.posicao_uf}º de ${d.estado.ufs} estados`
   return `IDSC-BR ${d.edicao}`

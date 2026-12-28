@@ -21,7 +21,7 @@ const ruim = (c?: string | null) => (c && /^[CD]/.test(c) ? 'ruim' : undefined)
 
 export function statusIfgf(d: IfgfDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.conceito) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.conceito) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return d.ifgf != null ? `${v4(d.ifgf)} · ${d.conceito} (${d.ano})` : `média ${v4(d.media)} · ${d.conceito}`
 }
 

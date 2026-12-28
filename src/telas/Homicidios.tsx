@@ -30,7 +30,7 @@ const TXT = {
 }
 export function statusHomicidios(d: HomicidiosDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.total == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.total == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${um(d.taxa)} por 100 mil em ${d.ano}`
 }
 

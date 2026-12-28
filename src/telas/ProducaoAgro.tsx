@@ -33,7 +33,7 @@ function Variacao({ v }: { v: number | null }) {
 
 export function statusProducaoAgro(d: ProducaoAgroDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.total == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.total == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${reais(d.total)} produzidos no campo (${d.ano})`
 }
 

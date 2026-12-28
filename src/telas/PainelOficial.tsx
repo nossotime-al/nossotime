@@ -23,7 +23,7 @@ const oficial = (u?: string) => Boolean(u && /^https:\/\/([a-z0-9-]+\.)*(gov\.br
 export function statusOficial(d: DadosOficiais | null | undefined) {
   if (d === undefined) return 'carregando'
   if (d && d.so_outro) return 'não há para este lugar'
-  if (!d || !d.blocos) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.blocos) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return d.valor != null ? `${numBR(d.valor)} ${d.unidade ?? ''}`.trim() : 'com dados'
 }
 

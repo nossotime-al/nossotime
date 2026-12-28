@@ -33,7 +33,7 @@ function Lista({ titulo, itens, destaque }: { titulo: string; itens: Orgao[]; de
 
 export function statusTransparencia(d: TransparenciaDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.prefeituras_estado) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.prefeituras_estado) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const a = d.prefeitura || d.governo
   return a ? `índice ${n1(a.indice)} (${a.nivel}), ciclo ${d.ciclo}` : `ciclo ${d.ciclo}`
 }

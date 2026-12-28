@@ -4,18 +4,13 @@
  * Aqui só aparece quando há dado antigo (coletado_em) E a última tentativa falhou (erro).
  */
 import { Icone } from '../icones'
+import { proximaColeta } from '../lib/diaDeColeta'
 
 export type ComFalha = { coletado_em?: number; tentativa_em?: number; erro?: string; falhas_seguidas?: number } | null | undefined
 
 const quando = (t?: number) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
 const diaCurto = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', year: 'numeric' }) : '')
 
-/** Próxima coleta automática: todo dia às 6h de Maceió (9h UTC), depois da tentativa que falhou. */
-export function proximaColeta(depois: number) {
-  const d = new Date(depois)
-  const alvo = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 9, 0, 0)
-  return alvo > depois ? alvo : alvo + 864e5
-}
 /** Motivo em uma frase curta (dono 16/12: dizer por que não conseguiu, não só "tentamos de novo"). */
 export function motivoCurto(erro: string) {
   if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET|fetch failed|n[ãa]o abriu|fora do ar/i.test(erro)) return 'o site do governo não respondeu'

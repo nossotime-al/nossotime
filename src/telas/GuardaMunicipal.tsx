@@ -24,7 +24,7 @@ const sn = (b?: boolean) => (b ? 'Sim' : 'Não')
 
 export function statusGuarda(d: GuardaDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.edicao) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.edicao) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   if (d.local === 'estado') return `${n(d.com_guarda)} de ${n(d.cidades_total)} cidades com guarda`
   return d.guarda ? `${n(d.efetivo)} guardas municipais` : 'a cidade não tem guarda'
 }

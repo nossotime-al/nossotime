@@ -22,7 +22,7 @@ const FILTROS: [string, string][] = [['todos', 'Todos'], ['voluntaria', 'Propost
 
 export function statusProgramasAbertos(d: ProgramasAbertosDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.total == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.total == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${n(d.total)} abertos, ${n(d.voluntaria)} para qualquer um`
 }
 
@@ -33,7 +33,7 @@ export function PainelProgramasAbertos({ d }: { d: ProgramasAbertosDados | null 
   if (!d || d.total == null) {
     return (
       <section className="bloco dp-card dp-pagina">
-        <div className="dp-tit"><b>Programas federais abertos</b><small>Transferegov, todo dia</small></div>
+        <div className="dp-tit"><b>Programas federais abertos</b><small>Transferegov, dias úteis</small></div>
         <p className="dica">{d && d.erro ? 'A busca não deu certo desta vez; ela tenta de novo na próxima coleta.' : 'Os números aparecem aqui depois da primeira coleta.'}</p>
       </section>
     )
@@ -65,7 +65,7 @@ export function PainelProgramasAbertos({ d }: { d: ProgramasAbertosDados | null 
       </>}
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />
-      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'Transferegov'} · todo dia</span></p>
+      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'Transferegov'} · dias úteis</span></p>
       <Desatualizado d={d} />
     </section>
   )

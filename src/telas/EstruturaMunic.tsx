@@ -23,7 +23,7 @@ const cor = (a: string) => (/^sim\b/i.test(a) ? 'dp-var bom' : /^(n[ãa]o|nenhum
 export function statusEstrutura(d: EstruturaDados | null | undefined, blocos: string[]) {
   if (d === undefined) return 'carregando'
   const tem = blocos.filter((b) => d?.blocos?.[b])
-  if (!d || !tem.length) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !tem.length) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return tem.map((b) => `${NOME_BLOCO[b] ?? b} (${d.blocos![b].edicao})`).join(' · ')
 }
 

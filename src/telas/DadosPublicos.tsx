@@ -42,7 +42,7 @@ export function VistaIndicador({ d, titulo, sub, abrir }: { d: Indicador | null;
         <div className="dp-tit"><b>{titulo}</b><small>{sub}</small></div>
         {abrir && <span className="dp-abrir"><Icone n="seta" t={18} /></span>}
       </div>
-      {!linhas.length && <p className="dica">O dado aparece aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {!linhas.length && <p className="dica">O dado aparece aqui depois da primeira coleta automática (dias úteis às 6h).</p>}
       {linhas.map((l) => (
         <div key={l.nome} className={'dp-linha' + (l.aqui ? ' aqui' : '')}>
           <div className="dp-t"><span>{l.nome}</span><b>{num(l.valor)}{u}</b></div>

@@ -47,7 +47,7 @@ const setorDe = (m: MesEmprego, id: SetorId): Mov => m.setores?.[id] ?? { adm: 0
 export function statusEmprego(d: EmpregoCaged | null | undefined) {
   if (d === undefined) return 'carregando'
   const ult = d?.meses?.[d.meses.length - 1]
-  if (!ult) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!ult) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${vagas(ult.saldo)} em ${nomeMes(ult.comp, true)}`
 }
 
@@ -176,7 +176,7 @@ export function PainelEmprego({ d, local }: { d: EmpregoCaged | null | undefined
     return (
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Emprego formal</b><small>contratados, desligados e saldo de cada mês</small></div>
-        <p className="dica">{d && d.erro ? 'A busca no site do Ministério do Trabalho não deu certo desta vez; ela tenta de novo na próxima coleta automática (todo dia às 6h).' : 'Os números aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
+        <p className="dica">{d && d.erro ? 'A busca no site do Ministério do Trabalho não deu certo desta vez; ela tenta de novo na próxima coleta automática (dias úteis às 6h).' : 'Os números aparecem aqui depois da primeira coleta automática (dias úteis às 6h).'}</p>
       </section>
     )
   }
