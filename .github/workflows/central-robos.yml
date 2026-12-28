@@ -33,6 +33,8 @@ jobs:
         run: node scripts/trava-senha.mjs
       - name: Trava da janela das fotos, Padrão e layouts (dono 27/12)
         run: node scripts/trava-janela-foto.mjs
+      - name: Trava do prazo grande no celular, "Amanhã" e "Resolvido" inteiros (dono 28/12)
+        run: node scripts/trava-prazo-cabe.mjs
       - name: Trava do "?" nos botões principais (dono 27/12)
         run: node scripts/trava-ajuda.mjs
       - name: Robô dos comandos que se repetem, num banco de teste (sugestão 3, 14/12)

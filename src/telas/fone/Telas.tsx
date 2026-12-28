@@ -5,7 +5,7 @@ import { atrasado, fechado, nomesResponsaveis, outrosDoItem, pessoasDoItem, quan
 import { Avatar } from '../../ui'
 import { SeloCobrado } from '../SeloCobrado'
 import { BotaoVideo } from '../BotaoVideo'
-import { AnelPequeno, Circulo, ContaGiro, Giro, Grande, Mais, pedirCobranca, primeiroNome, tempoDoItem, type CorOrbita } from './Orbita'
+import { AnelPequeno, cabe, Circulo, ContaGiro, Giro, Grande, Mais, pedirCobranca, primeiroNome, tempoDoItem, type CorOrbita } from './Orbita'
 import { Ajuda } from '../Ajuda'
 
 const FUSO = 'America/Maceio'
@@ -66,7 +66,7 @@ const MAX_VOLTA = 12
 export function LinhaDoItem({ i, abrir, marcas, novidade, pe }: { i: Item; abrir: () => void; marcas: ReactNode; novidade?: string; pe: ReactNode }) {
   const t = tempoDoItem(i), urg = i.nivel === 'urgente' && !fechado(i), [, num, unidade] = /^(\d+) (.+)$/.exec(t.grande) ?? []
   return (
-    <button className={'orb-item' + (novidade ? ' com-novidade' : '')} onClick={abrir}>
+    <button style={cabe(num ?? t.grande)} className={'orb-item' + (novidade ? ' com-novidade' : '')} onClick={abrir}>
       {/* 18h23 "já que vai ter mais espaço, melhore": o número grande, a unidade embaixo dele e uma barra fina de quanto do prazo já passou */}
       <span className={'orb-item-prazo orb-t-' + t.cor}><b>{num ?? t.grande}</b>{unidade && <em>{unidade}</em>}{t.sub && <small>{t.sub}</small>}{t.v > 0 && !fechado(i) && <i aria-hidden="true" style={{ '--v': t.v } as React.CSSProperties} />}</span>
       <span className="orb-item-t"><strong>{i.titulo}</strong><small>{pessoasDoItem(i, true) || i.criador_assinatura}</small>
@@ -112,7 +112,7 @@ function Quadro({ i, novidade, ir }: { i: Item; novidade?: string; ir: (h: strin
   const { t, num, unidade } = partesDoPrazo(i), urg = i.nivel === 'urgente' && !fechado(i)
   return (
     <button type="button" className={'orb-quadro' + (novidade ? ' com-novidade' : '')} onClick={() => ir('#item/' + i.id)}>
-      <span className={'orb-quadro-prazo orb-t-' + t.cor}><b>{num}</b>{unidade && <em>{unidade}</em>}</span>
+      <span className={'orb-quadro-prazo orb-t-' + t.cor}><b style={cabe(num)}>{num}</b>{unidade && <em>{unidade}</em>}</span>
       {t.sub && <small>{t.sub}</small>}
       <strong>{i.titulo}</strong>
       {novidade ? <i className="orb-quadro-nov">{novidade}</i> : urg && <i className="orb-quadro-urg">Urgente</i>}
@@ -128,7 +128,7 @@ export function TopoDoItem({ i, prazo }: { i: Item; /** dono 27/12 22h06 (propos
     const { num, unidade } = partesDoPrazo(i)
     return (
       <section className="orb-topo-item it-num">
-        <button type="button" className={'it-num-prazo orb-t-' + t.cor} aria-label={`Datas e prazo: ${t.grande} ${t.sub}`} onClick={prazo}><b>{num}</b><small>{[unidade, t.sub].filter(Boolean).join(' ')}</small></button>
+        <button type="button" className={'it-num-prazo orb-t-' + t.cor} aria-label={`Datas e prazo: ${t.grande} ${t.sub}`} onClick={prazo}><b style={cabe(num)}>{num}</b><small>{[unidade, t.sub].filter(Boolean).join(' ')}</small></button>
         <h1>{i.titulo}</h1>
         <SeloCobrado i={i} />
       </section>
