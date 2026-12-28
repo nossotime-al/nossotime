@@ -642,13 +642,18 @@ export async function restaurar(x: NaLixeira) {
 export const apagarDeVez = (x: NaLixeira) => remove(no('lixeira', x.id))
 
 /* ---------------------------------------------------------------- reuniões */
+// dono 28/12: a mesma reunião (mesmo assunto, mesma hora, mesma pessoa) não é criada duas vezes por toque repetido
+const criadasAgora = new Map<string, { id: string; em: number }>()
 export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pauta' | 'quando' | 'local' | 'link' | 'meta' | 'ata_de' | 'modo' | 'assuntos'>, convidados: Membro[], /** reuniões seguintes de uma série: sem um aviso para cada uma */ quieta = false) {
+  const chave = `${eu.id}|${r.assunto}|${r.quando}`, ja = criadasAgora.get(chave)
+  if (ja && Date.now() - ja.em < 10 * 60_000) return ja.id
   const id = push(no('reunioes')).key!
   const participantes: Reuniao['participantes'] = {}
   for (const m of convidados) participantes[m.id] = { nome: m.nome, status: 'convidado' }
   // dono 27/12: quem o chefe marca para fazer a ata já faz parte da reunião, sem precisar aceitar
   if (r.ata_de) participantes[r.ata_de.id] = { nome: r.ata_de.nome, status: 'participando' }
   await set(no('reunioes', id), limpo({ ...r, link: linkDaReuniao(r.modo, r.link, linkDaSala(INST, ORG, id)), criador: eu.id, criador_nome: eu.nome, criador_tipo: eu.tipo, criada_em: Date.now(), status: 'agendada', participantes }))
+  criadasAgora.set(chave, { id, em: Date.now() })
   const verm = eu.tipo === 'secretario'
   if (!quieta) for (const m of convidados) if (m.id !== r.ata_de?.id) void avisar(m.id, verm ? `Convocação do(a) Secretário(a): ${r.assunto}` : `Convite de reunião: ${r.assunto}`, eu.nome, undefined, verm, id)
   if (!quieta && r.ata_de) avisarDaAta(eu, r.ata_de.id, r, id)

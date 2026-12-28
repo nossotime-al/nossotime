@@ -3742,6 +3742,15 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Reuniões no celular: só o Órbita, com "Fazer a ata" para quem faz a ata e o prometido antes', /<ReuniaoEmOrbita lista=\{abertas\} ir=\{ir\} status=\{status\} eu=\{eu\} \/>/.test(ru) && /r\.ata_de\?\.id === eu\.id && r\.status !== 'encerrada' && <button[^\n]*>Fazer a ata</.test(tl) && /Prometido antes: \{prometido\.feitas\}/.test(ru))
   trava('Reuniões, Palco: só as cores do app, para valer em Aurora, Cockpit e Marca', !/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(ler('src/telas/reunioes-palco.css').replace(/\/\*[\s\S]*?\*\//g, '')))
 }
+// ---- 28/12 (dono, print do celular: a reunião com o time de técnicos apareceu duas vezes e havia dois botões de relatório) ----
+{
+  const ap = semComentario(ler('src/telas/Apresentacao.tsx')), da = semComentario(ler('src/lib/dados.ts')), ru = semComentario(ler('src/telas/Reunioes.tsx')), ag = semComentario(ler('src/telas/AgendaOficial.tsx'))
+  const mo = ap.slice(ap.indexOf('const montar = async'), ap.indexOf('return (', ap.indexOf('const montar = async')))
+  trava('Reuniões: montar a apresentação de novo (ou tocar duas vezes) não cria outra reunião nem reenvia os comandos', /if \(feita\.current\) \{ setAberta\(feita\.current\); return \}/.test(mo) && /if \(correndo\.current\) return/.test(mo) && mo.indexOf('feita.current') < mo.indexOf('criarItem(') && mo.indexOf('correndo.current = true') < mo.indexOf('criarReuniao('))
+  const cri = da.slice(da.indexOf('export async function criarReuniao'), da.indexOf('\n}', da.indexOf('export async function criarReuniao')))
+  trava('Reuniões: a mesma reunião (mesma pessoa, assunto e hora) não é gravada duas vezes por toque repetido', /ja = criadasAgora\.get\(chave\)/.test(cri) && cri.indexOf('return ja.id') < cri.indexOf("push(no('reunioes'))") && cri.indexOf('criadasAgora.set(') > cri.indexOf('await set('))
+  trava('Reuniões: cada botão de relatório diz de que é (das reuniões, da agenda), sem dois "Relatório" iguais na tela', /Relatório das reuniões<\/>\} gerar=\{\(d\) => relatorioReunioes/.test(ru) && /Relatório da agenda<\/>\} gerar=/.test(ag) && !/<BotaoRelatorio gerar=\{\(d\) => relatorioReunioes/.test(ru))
+}
 // Dono 27/12: "Só quem coloca meta é os chefes e na página específica" e "Só chefes criam, com exceção das super secretárias".
 // Cria meta: Secretário, Prefeito/Governador, Vice, a super secretaria e o dono. Só na página Nova meta da Central e nas Metas dos Dados.
 {
