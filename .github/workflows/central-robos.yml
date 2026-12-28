@@ -22,7 +22,7 @@ jobs:
       - run: npx tsc --noEmit -p .
       - run: npm run build
       - name: Travas contra erros já corrigidos
-        run: node scripts/travas.mjs && node scripts/testar-telas-vazias.mjs && node functions/testar-custo.js && node functions/testar-muse.js && node functions/testar-editar.js && node functions/testar-ata-voz.js && node functions/testar-analise-meta.js && node functions/testar-livro-gestao.js && node scripts/testar-livro.mjs && node functions/testar-filme-do-ano.js && node scripts/testar-filme.mjs
+        run: node scripts/travas.mjs && node scripts/testar-telas-vazias.mjs && node functions/testar-custo.js && node functions/testar-muse.js && node functions/testar-timi-memoria.js && node functions/testar-editar.js && node functions/testar-ata-voz.js && node functions/testar-analise-meta.js && node functions/testar-livro-gestao.js && node scripts/testar-livro.mjs && node functions/testar-filme-do-ano.js && node scripts/testar-filme.mjs
       - name: Reunião em outro dia pergunta antes e avisa todos (dono 27/12)
         run: node scripts/testar-reuniao-data.mjs
       - name: Apagou a meta ou o projeto, sai junto tudo o que era dele (dono 27/12)
