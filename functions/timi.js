@@ -85,7 +85,8 @@ function regrasTimi(t, cria) {
 function respostaTimi(j, t) {
   const ids = new Set([...t.itens, ...t.reunioes].map((i) => i.id))
   const itens = [...new Set((Array.isArray(j.itens) ? j.itens : []).filter((x) => ids.has(x)))].slice(0, 20)
-  const resposta = String(j.resposta || '').trim().slice(0, 3500)
+  // regra do dono (16/12): as telas não falam em IA
+  const resposta = String(j.resposta || '').replace(/\bcomo (?:um |uma )?(?:intelig[êe]ncia artificial|IA|modelo de linguagem|assistente virtual)\b[^,.]{0,60}, ?/gi, '').trim().replace(/^\p{Ll}/u, (x) => x.toUpperCase()).slice(0, 3500)
   return { resposta: resposta || (itens.length ? 'Encontrei isto:' : 'Não entendi. Pode dizer de outro jeito?'), itens, abrir: Object.prototype.hasOwnProperty.call(TELAS, j.abrir) ? j.abrir : '' }
 }
 

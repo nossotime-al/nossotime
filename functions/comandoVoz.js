@@ -84,7 +84,7 @@ async function comandoVoz({ u, inst, org, corpo, comLimite }) {
         const sabida = await memoria.lembrar(inst, texto)
         if (sabida) return responde(sabida)
         // pergunta geral: responde sem mandar nada da vida da pessoa, e já aprende
-        const { texto: nova } = await comLimite(inst, memoria.pedidoLimpo(texto), 1500, false, { org, uid: u.uid, parte: 'timi' })
+        const { texto: nova } = await comLimite(inst, memoria.pedidoLimpo(texto), 4000, false, { org, uid: u.uid, parte: 'timi', modelo: memoria.MODELO }).catch((e) => { if (e.codigo === 429) throw e; return { texto: '' } })
         if (!memoria.recusou(nova)) { await memoria.aprender(inst, texto, nova); return responde(String(nova).slice(0, 3500)) }
       }
     }

@@ -24,6 +24,7 @@ const CASOS = [
   ['O que é empenho?', (r) => /or[çc]ament|despesa|reserva/i.test(r.resposta), true],
   ['Qual a diferença entre dispensa e inexigibilidade?', (r) => /14\.?133|competi/i.test(r.resposta), true],
   ['Quanto é 15% de 2300?', (r) => /345/.test(r.resposta), true],
+  ['O que é liquidação da despesa?', (r) => /entreg|prestad|verific/i.test(r.resposta), true],
   ['O que é FUNDEB?', (r) => /educa/i.test(r.resposta), true],
   ['Me dá uma ideia para reduzir a fila de exames', (r) => r.resposta.length > 60, null],
   ['Escreve um ofício para o Ministério Público pedindo mais 10 dias de prazo', (r) => r.resposta.length > 250 && /Minist[ée]rio P[úu]blico/i.test(r.resposta), false],

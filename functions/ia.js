@@ -29,10 +29,10 @@ const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
 const mesDe = (t) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' }).slice(0, 7)
 
 /** Chama o Gemini. Devolve { texto, entrada, saida }. */
-async function gemini(prompt, maxSaida = 1200, json = false) {
+async function gemini(prompt, maxSaida = 1200, json = false, qualModelo = MODELO) {
   const chave = process.env.GEMINI_CHAVE
   if (!chave) { console.error('gemini', 'falta a chave GEMINI_CHAVE'); throw Object.assign(new Error('A análise ainda não está disponível. Tente mais tarde.'), { codigo: 503 }) }
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${qualModelo}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
     body: JSON.stringify({ contents: [{ role: 'user', parts: Array.isArray(prompt) ? prompt : [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxSaida, ...(json ? { responseMimeType: 'application/json' } : {}) } }),
@@ -227,9 +227,10 @@ async function comLimiteReal(inst, prompt, maxSaida, json = false, onde = {}) {
     gastos.push(['claude', ((g.entrada * CLAUDE_ENTRADA + g.saida * CLAUDE_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
     modelo = CLAUDE_MODELO
   } else if (qual === 'gemini') {
-    g = await gemini(prompt, maxSaida, json)
+    const usa = onde.modelo || MODELO
+    g = await gemini(prompt, maxSaida, json, usa)
     gastos.push(['gemini', ((g.entrada * PRECO_ENTRADA + g.saida * PRECO_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
-    modelo = MODELO
+    modelo = usa
   }
   const reais = gastos.reduce((n, x) => n + x[1], 0)
   const r4 = (v) => Math.round(v * 1e4) / 1e4
