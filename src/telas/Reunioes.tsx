@@ -13,8 +13,7 @@ import './reunioes-palco.css'
 import { useState, type ReactNode } from 'react'
 import { OpcoesDoItem } from './fone/Escolha'
 import { maiuscula } from '../lib/inicio'
-import { ReuniaoEmOrbita, ReunioesEmLista } from './fone/Telas'
-import { Mais, useOrbita } from './fone/Orbita'
+import { useOrbita } from './fone/Orbita'
 import { criarReuniao, excluirReuniao, iniciarReuniao, mudarReuniao, remarcarReuniao, responderReuniao } from '../lib/dados'
 import { OndeReuniao } from './OndeReuniao'
 import { veioDeNovaSala } from '../lib/salasAoVivo'
@@ -27,7 +26,9 @@ import { INST, no, ORG } from '../lib/firebase'
 import { set as dbSet } from 'firebase/database'
 import { CartaoReuniao } from './Painel'
 import { DecisoesDaAta, FazerAta, QuemFazAta, querMarcar, TrocarQuemFazAta } from './Ata'
-import { AgendaOficial } from './AgendaOficial'
+import { AgendaOficial, NovoCompromisso, podeNaAgenda, relatorioAgenda, tirarCompromisso, useAgenda } from './AgendaOficial'
+import { deCompromisso } from '../lib/naAgenda'
+import './reunioes-mosaico.css'
 import { BotaoRelatorio, relatorioReunioes } from './Relatorio'
 import type { PreReuniao } from './ComandoVoz'
 import { NaAgendaA } from './NaAgenda'
@@ -75,22 +76,58 @@ export function Reunioes({ eu, reunioes, membros, online, ir, itens = [], adm = 
   const filtros = chefe ? <div className={orbita ? 'orb-pilulas' : 'rp-filtro'} role="group" aria-label="Quais reuniões">{([['todas', 'Todas'], ['metas', 'Das metas']] as const).map(([id, nome]) => <button key={id} type="button" aria-pressed={filtro === id} className={filtro === id ? 'on' : undefined} onClick={() => setFiltro(id)}>{nome}</button>)}</div> : null
   const prometido = chefe ? prometidoDe(abertas[0] ?? encerradas[0], reunioes, itens) : null
   if (!orbita) return <Palco eu={eu} abertas={abertas} encerradas={encerradas} reunioes={reunioes} itens={itens} membros={membros} adm={adm} gestao={gestao} ir={ir} filtros={filtros} relatorio={relatorio} marcar={() => setNova(true)} status={status} vazio={filtro === 'metas' ? 'Nenhuma reunião das metas marcada. O dia e a hora são seus.' : 'Nenhuma reunião marcada.'} />
+  // dono 28/12: no celular, o Mosaico. A próxima grande em cima; as outras, a agenda e as atas em quadrados; tudo à vista, sem "Mais"
+  return <Mosaico eu={eu} abertas={abertas} encerradas={encerradas} reunioes={reunioes} ir={ir} status={status} filtros={filtros} prometido={prometido} marcar={() => setNova(true)} vazio={filtro === 'metas' ? 'Nenhuma reunião das metas marcada.' : 'Nenhuma reunião marcada.'} />
+}
+
+const DIA0 = (t: number) => { const d = new Date(new Date(t).toLocaleString('en-US', { timeZone: 'America/Maceio' })); d.setHours(0, 0, 0, 0); return d.getTime() }
+/** "AMANHÃ · SEG 28 DEZ": quando é, em poucas letras. */
+function quandoCurto(r: Reuniao) {
+  const dias = Math.round((DIA0(r.quando) - DIA0(Date.now())) / DIA_MS)
+  const rel = r.status === 'ativa' ? 'AGORA' : dias <= 0 ? 'HOJE' : dias === 1 ? 'AMANHÃ' : `EM ${dias} DIAS`
+  const d = new Date(r.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '').replace(',', '').replace(/ de /g, ' ')
+  return `${rel} · ${d.toUpperCase()}`
+}
+const diaMesHora = (t: number) => `${new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'short' }).replace('.', '').replace(' de ', ' ')} ${horaDe(t)}`
+
+/** Celular, desenho Mosaico (dono 28/12). As mesmas funções de antes: próxima com Abrir a pauta e Fazer a ata, as outras marcadas,
+ * a agenda oficial (pôr no celular, tirar, marcar), as atas, os dois relatórios e o filtro Das metas. Os botões pequenos são só ícone, com o "?". */
+function Mosaico({ eu, abertas, encerradas, reunioes, ir, status, filtros, prometido, marcar, vazio }: { eu: Membro; abertas: Reuniao[]; encerradas: Reuniao[]; reunioes: Reuniao[]; ir: (h: string) => void; status: (r: Reuniao) => string; filtros: ReactNode; prometido: ReturnType<typeof prometidoDe>; marcar: () => void; vazio: string }) {
+  const agenda = useAgenda(), podeAgenda = podeNaAgenda(eu)
+  const hoje0 = DIA0(Date.now()), compromissos = agenda.filter((c) => c.quando >= hoje0)
+  const [compromisso, setCompromisso] = useState(false), [atas, setAtas] = useState(false), [aberto, setAberto] = useState('')
+  const { ocupado, executar, Mensagens } = useAcao()
+  const r = abertas[0]
+  if (compromisso) return <NovoCompromisso eu={eu} fim={() => setCompromisso(false)} />
+  const sua = (x: Reuniao) => x.ata_de?.id === eu.id && x.status !== 'encerrada'
   return (
-    <>
-      <Titulo sobre="AGENDA" titulo="Reuniões"><span className="linha-botoes"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião<Ajuda chave="g5-reu-nova" /></button></span></Titulo>
-      {filtros}
-      <ReuniaoEmOrbita lista={abertas} ir={ir} status={status} eu={eu} />
-      {!abertas.length && <p className="dica">{filtro === 'metas' ? 'Nenhuma reunião das metas marcada.' : 'Nenhuma reunião marcada.'}</p>}
-      {prometido && prometido.l.length > 0 && <p className="dica rp-prometido-fone">Prometido antes: {prometido.feitas} de {prometido.l.length} {prometido.feitas === 1 ? 'cumprida' : 'cumpridas'}</p>}
-      <Mais>
-      {abertas.length > 1 && <ReunioesEmLista lista={abertas} ir={ir} status={status} />}
-      <AgendaOficial eu={eu} />
-      {encerradas.length > 0 && <details className="bloco"><summary>Encerradas ({encerradas.length})</summary>
-        {encerradas.map((r) => <button key={r.id} className="item" onClick={() => ir('#reuniao/' + r.id)}><strong>{nomeDaReuniao(r.assunto)}</strong><small>{quando(r.quando)} · ata registrada</small></button>)}
-      </details>}
-      {relatorio}
-      </Mais>
-    </>
+    <div className="rm">
+      {filtros && <div className="rm-topo">{filtros}</div>}
+      <Mensagens />
+      <div className="rm-grade">
+        {r ? <section className="rm-destaque">
+          <span className="rm-quando">{quandoCurto(r)}</span>
+          <b className="rm-hora">{horaDe(r.quando)}</b>
+          <p className="rm-nome">{nomeDaReuniao(r.assunto)}{prometido && prometido.l.length > 0 && <span className="rm-prom"> {prometido.feitas}/{prometido.l.length}</span>}</p>
+          <p className="rm-sub">{r.local || status(r)}</p>
+          <div className="rm-acoes"><button type="button" className="rm-pauta" onClick={() => ir('#reuniao/' + r.id)}>Abrir a pauta<Ajuda chave="g1-orb-pauta" /></button>{sua(r) && <button type="button" className="rm-ata" onClick={() => ir('#reuniao/' + r.id)}>Fazer a ata</button>}</div>
+        </section> : <section className="rm-destaque rm-vazio"><p className="rm-nome">{vazio}</p></section>}
+        {abertas.slice(1).map((x) => <button key={x.id} type="button" className="rm-q" onClick={() => ir('#reuniao/' + x.id)}><b>{diaMesHora(x.quando)}</b><span>{nomeDaReuniao(x.assunto)}{sua(x) ? ' · sua ata' : ''}</span></button>)}
+        {compromissos.length ? compromissos.map((c) => <div key={c.id} className="rm-q rm-ag">
+          <button type="button" className="rm-q-toque" aria-expanded={aberto === c.id} onClick={() => setAberto(aberto === c.id ? '' : c.id)}><b>{diaMesHora(c.quando)}</b><span>{c.titulo}</span></button>
+          {aberto === c.id && <span className="rm-q-mais"><small>{c.tipo}{c.local ? ` · ${c.local}` : ''}</small><NaAgendaA evento={deCompromisso(c)} />{podeAgenda && <button type="button" className="mini" disabled={ocupado} title="Tirar da agenda" onClick={() => void executar(() => tirarCompromisso(c))}>✕</button>}</span>}
+        </div>) : <div className="rm-q rm-ag rm-apagado"><b>Agenda</b><span>sem compromissos</span></div>}
+        <button type="button" className="rm-q rm-apagado" aria-expanded={atas} disabled={!encerradas.length} onClick={() => setAtas(!atas)}><b>Atas</b><span>{encerradas.length ? `${encerradas.length} ${encerradas.length === 1 ? 'encerrada' : 'encerradas'}` : 'nenhuma'}</span></button>
+        {atas && encerradas.map((x) => <button key={x.id} type="button" className="rm-q rm-apagado" onClick={() => ir('#reuniao/' + x.id)}><b>{diaMesHora(x.quando)}</b><span>{nomeDaReuniao(x.assunto)}</span></button>)}
+      </div>
+      <div className="rm-barra">
+        <BotaoRelatorio classe="rm-ic" aria="Relatório das reuniões" rotulo={<Icone n="documento" t={20} />} gerar={(d) => relatorioReunioes(reunioes, d)} />
+        <button type="button" className="rm-mais" aria-label="Nova reunião" onClick={marcar}><Icone n="mais" t={22} /><Ajuda chave="g5-reu-nova" /></button>
+        <span className="rm-vao" />
+        {podeAgenda && <button type="button" className="rm-mais rm-ouro" aria-label="Novo compromisso" onClick={() => setCompromisso(true)}><Icone n="mais" t={22} /><Ajuda chave="g5-reu-compromisso" /></button>}
+        <BotaoRelatorio classe="rm-ic rm-ouro" aria="Relatório da agenda" rotulo={<Icone n="documento" t={20} />} gerar={relatorioAgenda(agenda)} />
+      </div>
+    </div>
   )
 }
 

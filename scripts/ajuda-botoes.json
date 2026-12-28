@@ -1106,7 +1106,13 @@
   "+ Marcar reunião": "grupo:g5-reu-nova",
   ", · Meta": "isento:cartão da faixa que põe a reunião em destaque",
   "Encerradas e atas ( )": "isento:mostra a lista das encerradas",
-  "·": "isento:linha de lista que abre a reunião"
+  "·": "isento:linha de lista que abre a reunião",
+  "Fazer a ata": "isento:abre a mesma reunião que o Abrir a pauta, que já tem o \"?\"",
+  "· sua ata": "isento:item de lista (uma reunião marcada)",
+  "classe:rm-q-toque": "isento:item de lista (um compromisso da agenda)",
+  "✕": "isento:tira o compromisso, com senha",
+  "Atas": "isento:mostra as atas encerradas ali mesmo",
+  "classe:rm-q rm-apagado": "isento:item de lista (uma ata encerrada)"
  },
  "src/telas/RiscoGeologico.tsx": {
   "Mostrar menos Ver todos ( )": "isento:mostrar mais ou menos"
