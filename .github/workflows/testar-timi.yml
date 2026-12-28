@@ -20,11 +20,13 @@ permissions:
 jobs:
   timi:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - if: inputs.quem == 'gemini'
+        run: npm ci --no-audit --no-fund # a cópia do app que o Gemini lê sai do código do app, que usa o React
       - if: inputs.quem == 'gemini'
         run: node functions/testar-timi-gemini.js
         env:
