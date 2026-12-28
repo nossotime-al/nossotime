@@ -48,7 +48,7 @@ const acoes = [
   ['Central: apagar objetivo', A + 'CentralArvore.tsx', /await apagarMeta\(/],
   ['Central: deixar de acompanhar', A + 'CentralAcompanho.tsx', /tirarDaCentral\(/],
   ['Excluir reunião', A + 'Reunioes.tsx', /excluirReuniao\(/],
-  ['Tirar da agenda oficial', A + 'AgendaOficial.tsx', /remove\(noAgenda\(org, c\.id\)\)/], // 28/12: tirarCompromisso, o mesmo na tela grande e no celular
+  ['Tirar da agenda oficial', A + 'AgendaOficial.tsx', /remove\(no\(c\.id\)\)/],
   ['Apagar lembrete', A + 'Abertos.tsx', /apagarAberto\(/],
   ['Travar/destravar a tela', A + 'BloqueioTela.tsx', /\$\{vai \? 'Travar' : 'Destravar'\}/],
   ['Tirar do painel e da Sala', A + 'Fixados.tsx', /desafixar\(f\.id\)/],

@@ -1110,7 +1110,6 @@
   "Fazer a ata": "isento:abre a mesma reunião que o Abrir a pauta, que já tem o \"?\"",
   "· sua ata": "isento:item de lista (uma reunião marcada)",
   "classe:rm-q-toque": "isento:item de lista (um compromisso da agenda)",
-  "✕": "isento:tira o compromisso, com senha",
   "Atas": "isento:mostra as atas encerradas ali mesmo",
   "classe:rm-q rm-apagado": "isento:item de lista (uma ata encerrada)"
  },

@@ -31,8 +31,6 @@ export const relatorioAgenda = (lista: Compromisso[], tituloAgenda?: string) => 
   return { titulo: tituloAgenda ?? 'Agenda oficial', sub: 'Compromissos marcados na agenda', numeros: [{ rotulo: 'Compromissos', valor: l.length }, { rotulo: 'Próximos', valor: l.filter((c) => c.quando >= hoje0.getTime()).length }],
     secoes: [{ titulo: 'Compromissos', colunas: ['Data e hora', 'Compromisso', 'Tipo', 'Local', 'Marcado por'], linhas: l.map((c) => [new Date(c.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }), c.titulo, c.tipo, c.local ?? '-', c.por_nome]) }] }
 }
-/** Tira um compromisso, com a senha. */
-export const tirarCompromisso = (c: Compromisso, org = ORG) => pedirSenha(`Tirar "${c.titulo}" da agenda.`).then((ok) => (ok ? remove(noAgenda(org, c.id)) : undefined))
 
 /** O formulário de marcar compromisso (o mesmo na tela grande e no celular). */
 export function NovoCompromisso({ eu, org = ORG, fim }: { eu: Membro; org?: string; fim: () => void }) {
@@ -65,6 +63,7 @@ export function NovoCompromisso({ eu, org = ORG, fim }: { eu: Membro; org?: stri
 
 /** org: de qual órgão é a agenda (padrão: o órgão aberto). B2-18: a antessala cuida da agenda do Gabinete do chefe maior. */
 export function AgendaOficial({ eu, org = ORG, podeEditar, titulo: tituloAgenda }: { eu: Membro; org?: string; podeEditar?: boolean; titulo?: string }) {
+  const no = (...p: string[]) => ref(db, ['instituicoes', INST, 'orgaos', org, 'agenda', ...p].join('/'))
   const lista = useAgenda(org)
   const [nova, setNova] = useState(false)
   const [verTudo, setVerTudo] = useState(false)
@@ -88,7 +87,7 @@ export function AgendaOficial({ eu, org = ORG, podeEditar, titulo: tituloAgenda 
             <span className="agenda-txt"><strong>{c.titulo}</strong><small>{c.tipo}{c.local ? ` · ${c.local}` : ''}{ehHoje ? ' · HOJE' : ''}</small>{c.obs && <small>{c.obs}</small>}</span>
             {/* sugestão 11 (14/12, desenho A): pôr na agenda do celular */}
             <NaAgendaA evento={deCompromisso(c)} />
-            {pode && <button className="mini" disabled={ocupado} title="Tirar da agenda" onClick={() => void executar(() => tirarCompromisso(c, org))}>✕</button>}
+            {pode && <button className="mini" disabled={ocupado} title="Tirar da agenda" onClick={() => void pedirSenha(`Tirar "${c.titulo}" da agenda.`).then((ok) => { if (ok) void executar(() => remove(no(c.id))) })}>✕</button>}
           </div>
         )
       })}

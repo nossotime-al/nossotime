@@ -26,7 +26,7 @@ import { INST, no, ORG } from '../lib/firebase'
 import { set as dbSet } from 'firebase/database'
 import { CartaoReuniao } from './Painel'
 import { DecisoesDaAta, FazerAta, QuemFazAta, querMarcar, TrocarQuemFazAta } from './Ata'
-import { AgendaOficial, NovoCompromisso, podeNaAgenda, relatorioAgenda, tirarCompromisso, useAgenda } from './AgendaOficial'
+import { AgendaOficial, NovoCompromisso, podeNaAgenda, relatorioAgenda, useAgenda } from './AgendaOficial'
 import { deCompromisso } from '../lib/naAgenda'
 import './reunioes-mosaico.css'
 import { BotaoRelatorio, relatorioReunioes } from './Relatorio'
@@ -91,19 +91,17 @@ function quandoCurto(r: Reuniao) {
 const diaMesHora = (t: number) => `${new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: 'numeric', month: 'short' }).replace('.', '').replace(' de ', ' ')} ${horaDe(t)}`
 
 /** Celular, desenho Mosaico (dono 28/12). As mesmas funções de antes: próxima com Abrir a pauta e Fazer a ata, as outras marcadas,
- * a agenda oficial (pôr no celular, tirar, marcar), as atas, os dois relatórios e o filtro Das metas. Os botões pequenos são só ícone, com o "?". */
+ * a agenda oficial (pôr no celular, marcar; tirar só na tela grande, dono 28/12), as atas, os dois relatórios e o filtro Das metas. Os botões pequenos são só ícone, com o "?". */
 function Mosaico({ eu, abertas, encerradas, reunioes, ir, status, filtros, prometido, marcar, vazio }: { eu: Membro; abertas: Reuniao[]; encerradas: Reuniao[]; reunioes: Reuniao[]; ir: (h: string) => void; status: (r: Reuniao) => string; filtros: ReactNode; prometido: ReturnType<typeof prometidoDe>; marcar: () => void; vazio: string }) {
   const agenda = useAgenda(), podeAgenda = podeNaAgenda(eu)
   const hoje0 = DIA0(Date.now()), compromissos = agenda.filter((c) => c.quando >= hoje0)
   const [compromisso, setCompromisso] = useState(false), [atas, setAtas] = useState(false), [aberto, setAberto] = useState('')
-  const { ocupado, executar, Mensagens } = useAcao()
   const r = abertas[0]
   if (compromisso) return <NovoCompromisso eu={eu} fim={() => setCompromisso(false)} />
   const sua = (x: Reuniao) => x.ata_de?.id === eu.id && x.status !== 'encerrada'
   return (
     <div className="rm">
       {filtros && <div className="rm-topo">{filtros}</div>}
-      <Mensagens />
       <div className="rm-grade">
         {r ? <section className="rm-destaque">
           <span className="rm-quando">{quandoCurto(r)}</span>
@@ -115,7 +113,7 @@ function Mosaico({ eu, abertas, encerradas, reunioes, ir, status, filtros, prome
         {abertas.slice(1).map((x) => <button key={x.id} type="button" className="rm-q" onClick={() => ir('#reuniao/' + x.id)}><b>{diaMesHora(x.quando)}</b><span>{nomeDaReuniao(x.assunto)}{sua(x) ? ' · sua ata' : ''}</span></button>)}
         {compromissos.length ? compromissos.map((c) => <div key={c.id} className="rm-q rm-ag">
           <button type="button" className="rm-q-toque" aria-expanded={aberto === c.id} onClick={() => setAberto(aberto === c.id ? '' : c.id)}><b>{diaMesHora(c.quando)}</b><span>{c.titulo}</span></button>
-          {aberto === c.id && <span className="rm-q-mais"><small>{c.tipo}{c.local ? ` · ${c.local}` : ''}</small><NaAgendaA evento={deCompromisso(c)} />{podeAgenda && <button type="button" className="mini" disabled={ocupado} title="Tirar da agenda" onClick={() => void executar(() => tirarCompromisso(c))}>✕</button>}</span>}
+          {aberto === c.id && <span className="rm-q-mais"><small>{c.tipo}{c.local ? ` · ${c.local}` : ''}</small><NaAgendaA evento={deCompromisso(c)} /></span>}
         </div>) : <div className="rm-q rm-ag rm-apagado"><b>Agenda</b><span>sem compromissos</span></div>}
         <button type="button" className="rm-q rm-apagado" aria-expanded={atas} disabled={!encerradas.length} onClick={() => setAtas(!atas)}><b>Atas</b><span>{encerradas.length ? `${encerradas.length} ${encerradas.length === 1 ? 'encerrada' : 'encerradas'}` : 'nenhuma'}</span></button>
         {atas && encerradas.map((x) => <button key={x.id} type="button" className="rm-q rm-apagado" onClick={() => ir('#reuniao/' + x.id)}><b>{diaMesHora(x.quando)}</b><span>{nomeDaReuniao(x.assunto)}</span></button>)}
