@@ -4,12 +4,14 @@
  */
 import { Fragment, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Icone } from '../../icones'
+import { Ajuda } from '../Ajuda'
 import { esperaResposta, faltaNaFicha, faltaResponsavel, type Campo, type Ficha } from '../../lib/acoesTimi'
 import type { AcaoTimi } from '../../lib/dados'
 import { EscolherArquivos, EscolherPessoas } from '../../ui'
 import { doCampo, quando, textoChatFechado, type Item, type Reuniao } from '../../lib/modelo'
 import { rotaItem } from '../../lib/foraDoPlano'
 import { ORG } from '../../lib/firebase'
+import { useDispositivo } from '../../lib/bloqueio'
 import { conceitosDe, GESTAO, type Conceito } from '../../lib/primeiroUso'
 import type { QuadroTimi } from '../../lib/agente/dados'
 import { telaDoTimi, type Fala } from '../../lib/timi'
@@ -74,6 +76,17 @@ function Copiar({ texto }: { texto: string }) {
   return <button type="button" className={'tm-copia' + (foi ? ' foi' : '')} aria-label={foi ? 'Mensagem copiada' : 'Copiar a mensagem'} onClick={() => void copia()}><Icone n={foi ? 'ok' : 'copiar'} t={19} /></button>
 }
 
+/** Dado público respondido pelo Timi: o texto já traz o número, a fonte e a última atualização. O pente-fino é reservado e não se compartilha. */
+const ehDadoPublico = (f: Fala) => f.de === 'timi' && !f.reservado && /^dados(:|$)/.test(f.abrir ?? '') && /Última atualização:/.test(f.texto)
+/** Compartilhar o dado (dono 28/12 10h29): vai o número, a fonte e a data da atualização, pelo aplicativo que a pessoa escolher. */
+function Compartilhar({ texto }: { texto: string }) {
+  const manda = () => {
+    if (navigator.share) { void navigator.share({ text: texto }).catch(() => {}); return } // desistiu na janela do aparelho: nada a fazer
+    window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener')
+  }
+  return <button type="button" className="tm-abrir" onClick={manda}>Compartilhar<Ajuda chave="tm-compartilhar" /></button>
+}
+
 /** Apagar o que a própria pessoa escreveu (dono 27/12 12h02): a lixeira ao lado do balão, com uma confirmação curta embaixo. */
 function Apagar({ id, apagar, ocupado }: { id: string; apagar: (id: string) => void; ocupado: boolean }) {
   const [certeza, setCerteza] = useState(false)
@@ -87,11 +100,14 @@ const Quadro = ({ q, linhas = q.linhas ?? [] }: { q: QuadroTimi; /** o banco nã
   {linhas.length > 0 && <ul>{linhas.map((l, k) => <li key={k}><span>{l.nome}</span><b className={'c-' + l.tom}>{l.valor}</b>{l.detalhe && <small>{l.detalhe}</small>}</li>)}</ul>}
   {q.rodape && <small>{q.rodape}</small>}
 </div>
-export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, pensa, grava, segundos, mic, ficha, respostas, responder, apagar, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas, gestao, chat }: { /** os anexos da conversa, para o campo Anexo do formulário */ arquivos?: File[]; mudarArquivos?: (f: File[]) => void; /** tela grande: o Chat fica no "+" do campo, nunca na tela inicial (dono 28/12 8h42); no celular ele fica na barra */ chat?: number; /** chefes e gabinetes */ gestao?: boolean;
+/** No celular o Timi mostra o dado e pronto (dono 28/12): página de dado público e de pente-fino só abre na tela grande. */
+const SO_NA_GRANDE = /^(dados|pente)(:|$)/
+export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, falas, itens, reunioes, ir, formulario, texto, setTexto, mandar, verMais, pensa, grava, segundos, mic, ficha, respostas, responder, apagar, confirmar, desistir, online, treino, extras, miniaturas, avisos, abrindo, antigas, gestao, chat }: { /** os anexos da conversa, para o campo Anexo do formulário */ arquivos?: File[]; mudarArquivos?: (f: File[]) => void; /** tela grande: o Chat fica no "+" do campo, nunca na tela inicial (dono 28/12 8h42); no celular ele fica na barra */ chat?: number; /** chefes e gabinetes */ gestao?: boolean;
   /** perguntou o que ele sabe fazer */ explica: number; escrito: MutableRefObject<Record<string, string>>; tipo?: Tipo; falas: Fala[]; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; formulario: () => void
-  texto: string; setTexto: (t: string) => void; mandar: () => void; pensa: boolean; grava: boolean; segundos: number; mic: ReactNode
+  texto: string; setTexto: (t: string) => void; mandar: () => void; /** a última resposta ainda tem linhas */ verMais?: () => void; pensa: boolean; grava: boolean; segundos: number; mic: ReactNode
   /** o que ele preparou para a pessoa conferir */ ficha?: Ficha; /** botões de um aviso que chegou */ respostas: (f: Fala) => { nome: string; acao: AcaoTimi }[]; responder: (a: AcaoTimi) => void; /** apaga a fala da pessoa e a resposta dela */ apagar: (id: string) => void; confirmar: (v: Record<string, string>) => void; desistir: () => void; online: Set<string>; treino: boolean; extras: ReactNode; miniaturas: ReactNode; avisos: ReactNode; /** ainda buscando o histórico */ abrindo: boolean; /** há falas mais antigas */ antigas?: () => void;
 }) {
+  const celular = useDispositivo() === 'celular', abreAqui = (abrir?: string) => Boolean(telaDoTimi(abrir)) && !(celular && SO_NA_GRANDE.test(abrir!))
   const [mais, setMais] = useState(false), [sabe, setSabe] = useState(false), [sobre, setSobre] = useState<Conceito | null>(null), [todos, setTodos] = useState(-1)
   const fim = useRef<HTMLDivElement>(null), lista = useRef<HTMLDivElement>(null), abriu = useRef(false), n = falas.length, ultimoId = falas[n - 1]?.id
   // os avisos que ainda esperam a pessoa: um toque leva ao mais antigo (dono 27/12: "pode responder quando puder")
@@ -141,7 +157,8 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
             return <Fragment key={f.id ?? k}>{oDia(f.em) !== oDia(falas[k - 1]?.em) && <small className="tm-dia">{oDia(f.em)}</small>}<div data-fala={f.id} className={'tm-f ' + f.de}>
               {f.quadro ? <Quadro q={f.quadro} /> : <p>{f.feito && <Icone n="ok" t={20} />}{f.texto}</p>}
               {achados.length > 0 && <div className="tm-achados">{vejo.map((a) => <button key={a.id} type="button" onClick={() => ir(a.abre)}><span>{a.titulo}</span><b className={'c-' + a.cor}>{a.lado}</b></button>)}{vejo.length < achados.length && <button type="button" onClick={() => setTodos(k)}><span>Ver mais {achados.length - vejo.length}</span></button>}</div>}
-              {telaDoTimi(f.abrir) && <button type="button" className="tm-abrir" onClick={() => (f.abrir === 'formulario' ? formulario() : ir(telaDoTimi(f.abrir)![1]))}>{telaDoTimi(f.abrir)![0]}</button>}
+              {ehDadoPublico(f) && <span className="tm-botoes"><Compartilhar texto={f.texto} />{verMais && k === ultima && <button type="button" className="tm-abrir" disabled={pensa} onClick={verMais}>Ver mais</button>}</span>}
+              {abreAqui(f.abrir) && <button type="button" className="tm-abrir" onClick={() => (f.abrir === 'formulario' ? formulario() : ir(telaDoTimi(f.abrir)![1]))}>{telaDoTimi(f.abrir)![0]}</button>}
               {f.aviso && !ficha && respostas(f).length > 0 && <span className="tm-resp">{respostas(f).map((r) => <button key={r.nome} type="button" disabled={pensa} onClick={() => responder(r.acao)}>{r.nome}</button>)}</span>}
               {f.texto && !f.montou && !f.reservado && <Copiar texto={[f.texto, ...achados.map((a) => `${a.titulo}: ${a.lado}`)].join('\n')} />}
               {f.de === 'eu' && f.id && <Apagar id={f.id} apagar={apagar} ocupado={pensa} />}

@@ -33,7 +33,7 @@ export const COMO_FAZER: Passo[] = [
   { como: 'ver o que já aconteceu num comando', se: /historico|ja aconteceu/, passos: 'Abra, toque em Mais opções e em Histórico: cada passo, com nome e hora.' },
   { como: 'mandar mensagem', se: /mensagem|convers\w*|\bchat\b/, passos: 'Diga ao Timi "manda mensagem para a Ana avisando que...". Ou diga "abre o chat".' },
   { como: 'gerar um relatório', se: /relatorio|\bpdf\b/, passos: 'Em Demandas: Mais, Gerar relatório. De um comando só: abra, Mais opções, Gerar relatório. Sai em PDF.' },
-  { como: 'ver os dados públicos', se: /dados? publicos?|dados d[aoe]|ibge/, so: 'chefe', passos: 'No menu do alto, toque em Dados públicos. A análise do time fica em cada quadro. A versão completa fica no computador.' },
+  { como: 'ver os dados públicos', se: /dados? publicos?|dados d[aoe]|ibge/, so: 'chefe', passos: 'Pergunte ao Timi: ele mostra o dado, a fonte e a última atualização, e você pode compartilhar. No computador, toque em Dados públicos no menu do alto; a análise do time fica em cada quadro.' },
   { como: 'ver as secretarias', se: /secretarias/, so: 'chefe', passos: 'Quem é Prefeito(a) ou Governador(a) vê todas no menu do alto. Entre em uma para ver o painel dela.' },
   { como: 'mudar a cor, o estilo, o som ou as notificações', se: /\b(?:cor|cores|estilo|som|vibr\w*|notificac\w*|layout|tema)\b/, passos: 'Diga ao Timi, por exemplo "muda a cor para vinho". Ou menu do alto, Configurações.' },
   { como: 'avisar férias', se: /ferias|substituto/, passos: 'Diga ao Timi de que dia a que dia e quem fica no seu lugar. Ou Configurações, Férias.' },

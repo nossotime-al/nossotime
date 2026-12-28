@@ -1255,6 +1255,10 @@
   "Fazer a ata": "isento:não é botão principal",
   ", com": "isento:cartão do centro que abre o próprio item"
  },
+ "src/telas/SoNaTelaGrande.tsx": {
+  "Perguntar ao Timi": "grupo:cel-pc",
+  "Voltar ao painel": "isento:voltar"
+ },
  "src/telas/fone/Timi.tsx": {
   "Ver mais": "isento:mostrar mais",
   "Sem Falta": "isento:não é botão principal",

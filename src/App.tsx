@@ -32,6 +32,7 @@ import { HistoricoTrimestre } from './telas/HistoricoTrimestre'
 import { Complementos } from './telas/Complementos'
 import { Entrada } from './telas/Entrada'
 import { Painel, pendentesDeResposta, type PaginasDados } from './telas/Painel'
+import { ROTAS_DA_TELA_GRANDE, SoNaTelaGrande } from './telas/SoNaTelaGrande'
 import { PAGINA_CENTRAL } from './telas/MesaEditavel'
 import { ProtecaoBloco } from './ProtecaoBloco'
 import { Ajuda } from './telas/Ajuda'
@@ -344,7 +345,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // dono 21/12: o briefing da apresentação manda os comandos e marca a reunião; ele lê a equipe daqui
   useEffect(() => definirEquipe(eu, membrosAtivos), [eu, membrosAtivos])
   // botão do meio pisca com o número de itens novos para mim (ainda não iniciados)
-  const [rota, arg] = hash.slice(1).split('/')
+  const [rotaPedida, arg] = hash.slice(1).split('/')
+  const noCelularAgora = useDispositivo() === 'celular'
+  // dono 28/12: "em versão de celular não se vê dado público e nem se cria meta! Isso é tarefa de tela grande". O Timi responde na conversa
+  const soNaGrande = noCelularAgora && ROTAS_DA_TELA_GRANDE.includes(rotaPedida), rota = soNaGrande ? 'so-na-grande' : rotaPedida
   const abertoAgora = rota === 'item' ? itensCru.find((i) => i.id === arg) : undefined
   useEffect(() => { if (abertoAgora?.arquivado) pedirGuardado([abertoAgora]) }, [abertoAgora])
   // B2-03: notificações (sino) e cartões com novidade; abrir o cartão marca as notificações dele como lidas
@@ -364,7 +368,6 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // dono 22/12: "quando se clicar em qualquer dado público, qualquer outra configuração do site não deve aparecer (colunas do lado,
   // barra)... sempre com botão de voltar e sair, isso tem que abrir a tela toda, vale pra todas as páginas".
   // Aqui some a barra do topo, o menu lateral e a contagem; só fica o dado, com Voltar e Sair. No celular as páginas 4+ não existem.
-  const noCelularAgora = useDispositivo() === 'celular'
   // dono 27/12: dado que outro sistema manda (Time ADM > Conexões), na página escolhida ou numa página só dele, no fim da lista
   const recebidos = useRecebidos(veDados, areaDados == null)
   const fontesDaqui = veDados ? [...fontesDados(areaDados), ...paginasRecebidas(recebidos)] : []
@@ -422,7 +425,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const barrasDaCena = { sino: <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />, menu: () => setMenuAberto(true) }
   useEffect(() => { if (!menuAberto) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuAberto(false) }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [menuAberto])
   let tela
-  if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
+  if (soNaGrande) tela = <SoNaTelaGrande ir={ir} />
+  else if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
   else if (rota === 'criar-tela') tela = <CriarTela eu={eu} />
   // Minhas anotações (dono 27/12): só da pessoa; na tela grande abre com a senha, no celular direto
   else if (rota === 'anotacoes') tela = <Anotacoes eu={eu} />
@@ -552,9 +556,9 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)<Ajuda chave="secretarias" /></a>}
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
-              {veDados && <a href="#apresentacoes" className="menu-item"><Icone n="tv" t={20} />Apresentações salvas</a>}
+              {!noCelular && veDados && <a href="#apresentacoes" className="menu-item"><Icone n="tv" t={20} />Apresentações salvas</a>}
               {!noCelular && veDados && <a href="#dados" className="menu-item"><Icone n="grafico" t={20} />Dados públicos<Ajuda chave="dados" /></a>}
-              {veDados && <a href="#cobrancas" className="menu-item"><Icone n="alvo" t={20} />Minhas cobranças</a>}
+              {!noCelular && <>{veDados && <a href="#cobrancas" className="menu-item"><Icone n="alvo" t={20} />Minhas cobranças</a>}</>}
               {!noCelular && adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM<Ajuda chave="adm" /></a>}
               {outraPlataforma && !noCelular && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time em Campo<Ajuda chave="ir-campo" /></a>}
               {orgaos.length > 1 && <>
