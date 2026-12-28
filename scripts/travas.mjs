@@ -3815,5 +3815,17 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Chat: mensagem não vira comando nem tarefa, para nenhum perfil', !/virarItem|className="mini virar"|Transformar em (?:Comando|Tarefa)|pre_item|#novo/.test(ch)
     && !/➜ Comando/.test(ler('src/lib/ajuda.ts') + ler('functions/ajuda.json') + ler('src/lib/agente/memoria.ts')) && !/Uma mensagem do Chat[^']*pode virar comando/.test(ler('src/lib/agente/manual.ts')))
 }
+// Dono 27/12 13h18 e 21h40 (modelo A): a análise do time sobre a meta (previsão, o que mudar, entregas), a sugestão que vai para o projeto e a apresentação em vídeo ou PDF.
+{
+  const sc = (f) => semComentario(ler(f)), an = sc('src/telas/AnaliseMeta.tsx'), ap = sc('src/telas/ApresMeta.tsx'), fu = sc('functions/analise-meta.js'), et = sc('src/telas/EtapaDoTime.tsx'), rg = ler('scripts/regras.mjs')
+  trava('Análise da meta: abre pela meta na Central e pela tela de concluir', /Análise do time/.test(sc('src/telas/CentralCaminho.tsx')) && /Ver por que não chegou/.test(sc('src/telas/ConcluirMeta.tsx')) && /Ver o esforço da equipe/.test(sc('src/telas/ConcluirMeta.tsx')))
+  trava('Análise da meta: o chefe manda para o projeto, pergunta, lê inteira, muda, escreve de novo, apaga e apresenta', ['Mandar para o projeto', 'Perguntar', 'Ler a análise inteira', 'Mudar o texto', 'Escrever de novo', 'Apagar', 'Apresentar'].every((t) => an.includes(t)))
+  trava('Análise da meta: só o chefe pede, no servidor e no banco', /if \(!\(await podeAnalisar\(u, inst, org\)\)\) throw erro\('Só o chefe pede a análise da meta\.', 403\)/.test(fu) && /analise: \{\s*'\.validate': e\(chefeConclui, /.test(rg) && /apresentacao: \{ \$s: \{ '\.validate': chefeConclui, /.test(rg))
+  trava('Análise da meta: o servidor lê os projetos do banco, não inventa e nunca escreve "IA"', /itens\/\$\{id\}`\)\.get\(\)/.test(fu) && /Não invente ação, causa, nome, número, valor nem data/.test(fu) && /const semSigla = /.test(fu) && !/\bIA\b|[Ii]ntelig[eê]ncia [Aa]rtificial/.test(an + ap))
+  trava('Análise da meta: a sugestão do chefe aparece no projeto para todos, e quem é da equipe leva para as tarefas', /sugestoesAbertas\(/.test(et) && /Levar para as minhas tarefas/.test(et) && /Já resolvemos/.test(et) && /sugestoes: \{ \$s: \{/.test(rg))
+  trava('Apresentação da meta: sai em vídeo e em PDF, com quem gerou, e o chefe muda o texto', /gravarVideo\(/.test(ap) && /pdfDeTelas\(/.test(ap) && /carimboDeQuem\(/.test(ap) && /Mudar o texto/.test(ap) && /carimbarBordas/.test(ler('src/lib/pdfDaFolha.ts')))
+  trava('Apresentação da meta: também abre pelo Histórico das metas', /<ApresMeta /.test(sc('src/telas/ConcluirMeta.tsx')))
+  trava('Análise da meta: o robô testa o texto, as contas e as regras do banco antes de publicar', /testar-analise-meta\.js/.test(ler('.github/workflows/central-robos.yml')) && /o gabinete não guarda a análise/.test(ler('scripts/testar-regras-conclusao.mjs')) && /Ana \(chefe\) manda uma sugestão/.test(ler('scripts/testar-regras-etapa-do-time.mjs')))
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

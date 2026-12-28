@@ -999,6 +999,11 @@ functions.http('ia', async (req, res) => {
       const { proximaEtapa } = require('./proxima-etapa')
       return res.json(await proximaEtapa({ u, inst, org: idOk(req.body?.org_item) ? req.body.org_item : org, item, comLimite, lerJson }))
     }
+    if (tipo === 'analise_meta' && idOk(inst)) {
+      // dono 27/12: a análise do time sobre a meta (vai chegar ou não, o que travou, o que mudar) e a pergunta do chefe
+      const { analisarMeta } = require('./analise-meta')
+      return res.json(await analisarMeta({ u, inst, org, corpo: req.body, comLimite, lerJson }))
+    }
     if (tipo === 'vistoria' && idOk(org) && idOk(id)) {
       const { notasVistoria } = require('./iaVistoria')
       return res.json(await notasVistoria({ u, org, id, midias, comLimite }))

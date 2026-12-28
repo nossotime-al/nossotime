@@ -8,6 +8,8 @@ import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
 import { concluirEtapa, desfazerEtapa, mudarTextoEtapa, tirarEtapa } from '../lib/dados'
 import { anotarTarefa, aprovarProposta, comecarEtapa, comecarSozinho, definirEmReuniao, dizerIdeia, dizerQueTerminou, maisUmaEtapa, montarProposta, mudarProposta, naoAprovar, porTarefas, trocarIntegrante, usarAta, voltarASugestao } from '../lib/etapaDados'
+import { jaResolvemos, levarSugestao, tirarSugestao } from '../lib/analiseDados'
+import { sugestoesAbertas, type Sugestao } from '../lib/analiseMeta'
 import { EQUIPE, etapaDeAgora, etapasDoTime, faltaAprovar, fraseDaEtapa, genteDo, lerTarefas, MAX_TAREFAS, montarSozinho, nomesCurtos, passouATodos, tarefasDoTexto, type EtapaT, type Faixa, type Pessoinha } from '../lib/etapaTime'
 import { MIN_PROVA, type EtapaV } from '../lib/etapas'
 import { posicao } from '../lib/posicao'
@@ -20,7 +22,7 @@ import { usePessoasDoProjeto } from './Responsaveis'
 import { PorCima, useTelaFixa } from './TelaFixa'
 import './etapa-do-time.css'
 
-type Aberta = { q: 'concluir' | 'anotar' | 'tarefa'; id?: string } | { q: 'por' | 'trocar' | 'ideia' | 'texto' | 'nao' | 'reuniao' | 'terminou' }
+type Aberta = { q: 'concluir' | 'anotar' | 'tarefa'; id?: string } | { q: 'por' | 'trocar' | 'ideia' | 'texto' | 'nao' | 'reuniao' | 'terminou' | 'sugestoes' }
 const quando = (t: number) => new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 const conta = (n: number, t: number) => `${n} de ${t} ${t === 1 ? 'tarefa' : 'tarefas'}`
 /** O número da tarefa se repete de uma etapa para outra: a chave junta as duas. */
@@ -28,7 +30,7 @@ const chave = (t: Pick<EtapaV, 'id' | 'cartao'>) => `${t.cartao}/${t.id}`
 /** Na Central nada rola: com muita gente, a estrada mostra um grupo por vez. */
 const POR_VEZ = 5
 
-function Janela({ titulo, fechar, children }: { titulo: string; fechar: () => void; children: ReactNode }) {
+export function Janela({ titulo, fechar, children }: { titulo: string; fechar: () => void; children: ReactNode }) {
   const fixa = useTelaFixa(), caixa = useRef<HTMLDivElement>(null), f = useRef(fechar)
   f.current = fechar
   useEffect(() => {
@@ -77,6 +79,7 @@ export function EtapaDoTime({ item, eu, membros, manda, voltar, rotuloVoltar = '
   const gente = genteDo(item), souUm = gente.some((p) => p.id === eu.id), vivo = !fechado(item), etapas = etapasDoTime(item), agora = etapaDeAgora(etapas), p = item.proxima, so = gente.length === 1
   const mostra = etapas.find((e) => e.id === vista) ?? agora
   const fechar = () => setAberta(null), fazer = (f: () => Promise<unknown>) => void executar(async () => { await f(); fechar() })
+  const sugestoes = vivo ? sugestoesAbertas(item.sugestoes) : []
   // dois aprovaram no mesmo instante: quem abrir a tela com todos os aprovos começa a etapa (o nome dela sai da versão, nunca duas)
   const comecou = useRef(0), pronta = vivo && souUm && !agora && Boolean(p?.titulo) && p?.jeito === 'sugestao' && passouATodos(p, gente)
   useEffect(() => { if (pronta && p?.versao && comecou.current !== p.versao) { comecou.current = p.versao; void comecarEtapa(item, eu, p).catch(() => undefined) } }, [pronta, p?.versao]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -88,6 +91,7 @@ export function EtapaDoTime({ item, eu, membros, manda, voltar, rotuloVoltar = '
   const topo = (t: string, sub: string) => <header className="ep-topo">
     {voltar && <button type="button" className="ep-link ep-volta" onClick={voltar}>‹ {rotuloVoltar}</button>}
     <div className="ep-linha">{/* não é h2: o cartão do painel encolhe todo h2 que mora dentro dele */}<div role="heading" aria-level={2} className="ep-h" id={titulo}>{t}</div>{nav}</div><p>{sub}</p>
+    {sugestoes.length > 0 && <button type="button" className="ep-sug" onClick={() => setAberta({ q: 'sugestoes' })}><Icone n="ia" t={17} /><span><b>{sugestoes.length === 1 ? 'Uma sugestão' : `${sugestoes.length} sugestões`} para o projeto</b><small>{sugestoes[0].texto}</small></span><em>Ver</em></button>}
   </header>
   // a minha estrada vem primeiro
   const dividir = <T extends { id: string }>(todos: T[]) => { const l = [...todos].sort((a, b) => Number(b.id === eu.id) - Number(a.id === eu.id)); return (fixa && l.length > POR_VEZ ? l.slice((grupo * POR_VEZ) % l.length, ((grupo * POR_VEZ) % l.length) + POR_VEZ) : l) }
@@ -181,6 +185,7 @@ export function EtapaDoTime({ item, eu, membros, manda, voltar, rotuloVoltar = '
       {aberta?.q === 'texto' && <Janela titulo={so ? 'A etapa' : 'Mudar a etapa'} fechar={fechar}><EscreverEtapa {...comum} gente={gente} /></Janela>}
       {aberta?.q === 'reuniao' && <Janela titulo="Definir em reunião" fechar={fechar}><MarcarReuniao {...comum} membros={membros} /></Janela>}
       {aberta?.q === 'trocar' && <Janela titulo="Trocar integrante" fechar={fechar}><Trocar {...comum} membros={membros} gente={gente} /></Janela>}
+      {aberta?.q === 'sugestoes' && <Janela titulo="Sugestões para o projeto" fechar={fechar}>{sugestoes.length ? <Sugestoes {...comum} l={sugestoes} souUm={souUm} manda={manda} cartao={agora?.id} /> : <p>Todas as sugestões já foram vistas.</p>}</Janela>}
       {aberta?.q === 'terminou' && <Janela titulo="O projeto terminou?" fechar={fechar}><p>Todas as etapas ficam no histórico e o chefe recebe o aviso para encerrar.</p><div className="ep-fim"><button type="button" className="ep-bt cheio" disabled={ocupado} onClick={() => fazer(() => dizerQueTerminou(item, eu))}>Sim, terminou<Ajuda chave="g8-etapa-terminou" /></button></div></Janela>}
     </section>
   )
@@ -221,6 +226,15 @@ function VerTarefa({ item, eu, t, f, e, minha, manda, abrir, ocupado, fazer }: C
       {t.feito && !e.pronta && (minha || manda) && <button type="button" className="ep-link" disabled={ocupado} onClick={() => fazer(() => desfazerEtapa(item, eu, t))}>Desfazer a conclusão</button>}
     </div>}
   </>
+}
+/** O que o chefe mandou da análise da meta (dono 27/12): todos veem; o responsável leva para as tarefas dele ou diz que já resolveu. */
+function Sugestoes({ item, eu, l, souUm, manda, cartao, ocupado }: Comum & { l: (Sugestao & { id: string })[]; souUm: boolean; manda: boolean; cartao?: string }) {
+  const { executar, Mensagens, ocupado: indo } = useAcao(), preso = ocupado || indo
+  return <><ol className="ep-notas ep-sugs">{l.map((s) => <li key={s.id}><small>{s.nome}, {quando(s.em)}</small><p>{s.texto}</p><div className="ep-fim">
+    {souUm && cartao && <button type="button" className="ep-bt" disabled={preso} onClick={() => void executar(() => levarSugestao(item, eu, s, cartao))}>Levar para as minhas tarefas<Ajuda chave="g8-sugestao-levar" /></button>}
+    {souUm && <button type="button" className="ep-link" disabled={preso} onClick={() => void executar(() => jaResolvemos(item, eu, s.id))}>Já resolvemos</button>}
+    {(manda || s.uid === eu.id) && <button type="button" className="ep-link" disabled={preso} onClick={() => void executar(() => tirarSugestao(item, s.id))}>Tirar</button>}
+  </div></li>)}</ol>{souUm && !cartao && <p className="ep-dica">Use na próxima etapa: diga o que você vai fazer.</p>}<Mensagens /></>
 }
 /** O nome da etapa e as tarefas de cada um, uma por linha. Tudo o que veio pronto se muda aqui. */
 function EscreverEtapa({ item, eu, gente, ocupado, fazer }: Comum & { gente: Pessoinha[] }) {

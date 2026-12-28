@@ -1445,6 +1445,26 @@
   "sem-texto": "isento:opção de uma fileira",
   "Mudar o texto": "isento:não é botão principal",
   "Tirar a tarefa": "isento:não é botão principal",
-  "Desfazer a conclusão": "isento:não é botão principal"
+  "Desfazer a conclusão": "isento:não é botão principal",
+  "Uma sugestão sugestões para o projeto Ver": "isento:abre a lista das sugestões",
+  "Já resolvemos": "isento:não é botão principal",
+  "Tirar": "isento:não é botão principal"
+ },
+ "src/telas/AnaliseMeta.tsx": {
+  "‹ Voltar à meta": "isento:voltar",
+  "Ver mais pessoas ( de )": "isento:não é botão principal",
+  "Ler a análise inteira": "isento:não é botão principal",
+  "Cancelar": "isento:cancelar",
+  "Mudar o texto": "isento:não é botão principal",
+  "Apagar": "isento:não é botão principal",
+  "sem-texto": "isento:item de lista"
+ },
+ "src/telas/ApresMeta.tsx": {
+  "‹": "isento:voltar",
+  "aria:Anterior": "isento:passa a tela",
+  "aria:Próxima": "isento:passa a tela",
+  "Tela cheia": "isento:não é botão principal",
+  "Parar": "isento:não é botão principal",
+  "Voltar ao texto de antes": "isento:não é botão principal"
  }
 }

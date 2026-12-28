@@ -114,6 +114,14 @@ export async function pdfDaFolha(folha: HTMLElement, titulo: string, carimbo = c
   }
 }
 
+/** PDF deitado, uma imagem por página, do tamanho da tela (apresentação da meta, dono 27/12). Leva quem gerou nas bordas, como todo PDF. */
+export async function pdfDeTelas(telas: Blob[], titulo: string, carimbo = carimboDeQuem()): Promise<Blob> {
+  const doc = await PDFDocument.create(), fonte = await doc.embedFont(StandardFonts.Helvetica), W = 960, H = 540
+  doc.setTitle(titulo); doc.setCreator('Nosso Time'); doc.setProducer('Nosso Time'); doc.setAuthor(textoDoPdf(carimbo.replace(/^Gerado por /, '')))
+  for (const [k, b] of telas.entries()) { const img = await doc.embedJpg(new Uint8Array(await b.arrayBuffer())), pag = doc.addPage([W, H]); pag.drawImage(img, { x: 0, y: 0, width: W, height: H }); carimbarBordas(pag, fonte, carimbo, k + 1, telas.length) }
+  return new Blob([(await doc.save()) as BlobPart], { type: 'application/pdf' })
+}
+
 /** Nome do arquivo: título e data, sem acento nem símbolo. */
 export function nomeDoPdf(titulo: string): string {
   const base = titulo.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\s-]/g, ' ').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 60) || 'relatorio'

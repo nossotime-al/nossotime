@@ -6,6 +6,7 @@ import {
 import { deleteObject, ref as sref, uploadBytes, uploadBytesResumable } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './firebase'
 import { enderecoSemChave } from './anexoSeguro'
+import type { TextoAnalise } from './analiseMeta'
 import { emEspelho } from './espelho'
 import { AVISO_VIDEO, ehVideo } from './semVideo'
 import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
@@ -1073,6 +1074,9 @@ export function escutarMeusPedidos(uid: string, f: (l: (PedidoExterno & { dest: 
 const URL_IA = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/ia'
 /** A próxima etapa do projeto escrita com o que cada um disse, ou com a ata (functions/proxima-etapa.js). Devolve o texto; quem grava é o app. */
 export const escreverProxima = (item: string, org?: string) => chamarIA<{ titulo: string; tarefas: { de: string; texto: string }[] }>({ tipo: 'proxima_etapa', item, org_item: org || ORG })
+/** A análise do time sobre a meta, ou a resposta a uma pergunta do chefe (functions/analise-meta.js). Não grava: quem grava é src/lib/analiseDados.ts. */
+export const escreverAnalise = (pid: string, contas: object | null) => chamarIA<TextoAnalise>({ tipo: 'analise_meta', id: pid, contas })
+export const perguntarDaMeta = (pid: string, contas: object | null, pergunta: string) => chamarIA<{ resposta: string }>({ tipo: 'analise_meta', id: pid, contas, pergunta })
 async function chamarIA<T>(corpo: Record<string, unknown>): Promise<T> {
   const token = await auth.currentUser?.getIdToken()
   if (!token) throw new Error('Entre de novo no app.')

@@ -1,6 +1,7 @@
 /* Tipos e regras fixas do Nosso Time (Manual v17.2). Tudo determinístico, sem IA. */
 import type { RepetirItem } from './repeticao'
 import { contaEtapas, type Etapas } from './etapas'
+import type { Sugestao } from './analiseMeta'
 import type { Proxima } from './etapaTime'
 import type { PedidoEtapas } from './pedirEtapas'
 import type { PedidoPrazo } from './maisPrazo'
@@ -230,6 +231,8 @@ export type Item = {
   etapas?: Etapas
   /** Projeto da Central: a próxima etapa, esperando a aprovação de todos ou a ata da reunião (src/lib/etapaTime.ts). */
   proxima?: Proxima
+  /** o que o chefe mandou da análise da meta (dono 27/12, src/lib/analiseMeta.ts) */
+  sugestoes?: Record<string, Sugestao>
   /** Sugestão 6 (14/12): pedido de mais prazo aguardando quem mandou (src/lib/maisPrazo.ts). Só um por vez. */
   pedido_prazo?: PedidoPrazo
   /** Dono 27/12: quem recebeu o comando pediu para fazer em etapas e espera a resposta (src/lib/pedirEtapas.ts). Só um por vez. */

@@ -291,6 +291,15 @@ const nossoTime = {
             },
             // dono 27/12: meta apagada. Quem apaga grava a própria marca; o servidor tira junto as reuniões (functions/apagar-junto.js)
             apagada: { '.validate': e(`newData.parent().child('estado').val() === 'arquivado'`, `newData.child('em').isNumber()`, `newData.child('por').val() === auth.uid`) },
+            // dono 27/12 21h40: a análise do time e os textos da apresentação da meta. Só o chefe pede, muda e apaga; a equipe da meta lê
+            analise: {
+              '.validate': e(chefeConclui, `newData.hasChildren(['em', 'por', 'quem'])`),
+              em: { '.validate': 'newData.isNumber()' }, mudou: { '.validate': 'newData.isNumber()' }, por: { '.validate': 'newData.isString()' }, quem: { '.validate': 'newData.isString() && newData.val().length <= 120' },
+              ...Object.fromEntries(['deu', 'travou', 'mudar'].map((k) => [k, { $i: { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= 200` } }])),
+              ...Object.fromEntries([['porque', 600], ['esforco', 600], ['frase', 80]].map(([k, n]) => [k, { '.validate': `newData.isString() && newData.val().length <= ${n}` }])),
+              $outro: { '.validate': false },
+            },
+            apresentacao: { $s: { '.validate': chefeConclui, a: { '.validate': `newData.isString() && newData.val().length <= 200` }, b: { '.validate': `newData.isString() && newData.val().length <= 600` }, $outro: { '.validate': false } } },
             // a fase que passou, quando o chefe continua a meta (dono 27/12 13h18)
             fases: { $f: { '.validate': e(chefeConclui, `newData.hasChildren(['n', 'res', 'quando', 'em', 'por', 'texto'])`, `newData.child('quando').isNumber()`, `newData.child('texto').val().length <= 1500`) } },
           },
@@ -515,6 +524,14 @@ const nossoTime = {
               nao: { '.validate': e(`newData.hasChildren(['uid', 'nome', 'motivo', 'em'])`, ou(`newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`, itemChegando), `newData.child('motivo').isString() && newData.child('motivo').val().length >= 8 && newData.child('motivo').val().length <= 500`) },
               $outro: { '.validate': false },
             },
+            // dono 27/12 13h18: "manda pra etapa pra todos verem a sugestão dele". O chefe escreve em nome dele; o responsável só marca que pegou
+            sugestoes: { $s: {
+              '.validate': e(`newData.hasChildren(['em', 'uid', 'nome', 'texto'])`, ou(itemChegando, e('data.exists()', ...['em', 'uid', 'nome', 'texto'].map((c) => `newData.child('${c}').val() === data.child('${c}').val()`)), e('!data.exists()', `newData.child('uid').val() === auth.uid`, ou(chefeConclui, `data.parent().parent().child('criador').val() === auth.uid`)))),
+              em: { '.validate': 'newData.isNumber()' }, uid: { '.validate': 'newData.isString()' }, nome: { '.validate': 'newData.isString() && newData.val().length <= 120' },
+              texto: { '.validate': 'newData.isString() && newData.val().length > 0 && newData.val().length <= 200' },
+              pegou: { '.validate': e(`newData.hasChildren(['uid', 'nome', 'em'])`, ou(itemChegando, 'newData.val() === data.val()', `newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`)) },
+              $outro: { '.validate': false },
+            } },
             // sugestão 9 (14/12): assuntos do cartão, só ids que existem na lista da secretaria
             assuntos: { $a: { '.validate': e('newData.val() === true', `${B}.child('assuntos').child($a).child('nome').isString()`) } },
             // sugestão 10 (14/12): só o robô marca o cartão como guardado; no app dá só para manter ou tirar a marca
