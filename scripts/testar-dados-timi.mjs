@@ -54,6 +54,15 @@ export const CASOS = [
   // secretaria: das páginas que somam a cidade, só a linha da área dela
   ['quais contratos da secretaria de saúde?', /insulina|41 mi/i, 'compras', 'saude'], ['qual o contrato da reforma de escolas?', null, null, 'saude'],
 ]
+/** A cor do dado (dono 28/12 11h33, foto): bom verde, regular amarelo, ruim vermelho, e o que não se mede sem cor. [pergunta, linha ('' = o número grande), cor] */
+export const CORES = [
+  ['dados do Anuário de Segurança Pública', 'Estelionato', 'bom'], ['dados do Anuário de Segurança Pública', 'Homicídios de mulheres', 'ruim'], ['quantas pendências no CAUC?', '', 'ruim'], ['como está o desemprego?', '', 'ruim'], ['quantos passageiros no aeroporto?', '', 'bom'],
+  ['dados de Contas (Siconfi)', 'Gasto com pessoal', 'atencao'], ['dados de Contas (Siconfi)', 'Aplicado no ensino', 'ruim'], ['dados de Contas (Siconfi)', 'Fundeb nos salários', 'bom'], ['dados de Dengue por distrito e bairro', 'Casos prováveis', 'atencao'],
+  // achado na coleta inteira, e não no resumo
+  ['quantas mortes violentas no Benedito Bentes?', '', 'ruim'], ['quantas mortes violentas no Jacintinho?', '', 'bom'], ['quantas mortes na Santa Casa?', '', 'ruim'], ['quantos presos temos?', 'Ocupação', 'ruim'], ['qual a perda de água?', '', 'ruim'],
+  // não se mede: só informa, é texto, já passou ou é de outro lugar
+  ['qual a população de Maceió?', '', 'neutro'], ['quantas motos tem na cidade?', '', 'neutro'], ['quando plantar milho?', '', 'neutro'], ['tem teatro municipal?', '', 'neutro'], ['quantos homicídios em 2021?', '', 'neutro'], ['quantas mortes violentas no Benedito Bentes?', 'No mesmo mês do ano passado', 'neutro'], ['dados do Conselho Tutelar', 'Violações no Brasil', 'neutro'], ['qual o contrato da insulina?', '', 'neutro'],
+]
 const HORA = /Última atualização: 28\/12\/2026 às 06:12\./, FEIO = /undefined|NaN|\[object|—|\bIA\b|Gemini|Meta AI|coletado_em|Exemplo: Exemplo: Exemplo/
 export async function testarDados(ver = false) {
   const falhas = [], m = monta('municipio'), e = monta('estado'), limpa = (t) => t.replace(/\u00a0/g, ' ')
@@ -81,11 +90,20 @@ export async function testarDados(ver = false) {
     if (re === null ? /Beta|Reforma/.test(s) : !r || !re.test(s) || !HORA.test(s) || !/Fontes?: /.test(s) || (pagina && r.abrir !== `dados:${pagina}`)) falhas.push(`"${t}" → ${r ? `[${r.abrir}] ${s.slice(0, 260)}` : 'sem resposta'}`)
     if (r?.quadro && (r.quadro.linhas.length > 6 || JSON.stringify(r.quadro).length > 2200)) falhas.push(`"${t}" → resposta grande demais`)
   }
+  // 4b) cada número com a sua cor
+  const t27 = (id, titulo, uf, brasil) => ({ id, titulo, colunas: [], principal: { rotulo: 'Taxa 2025', uf, brasil, posicao: 9, estados: 27 } }), c = monta('municipio')
+  c.bruto.anuario_fbsp.tabelas = [t27('estelionato', 'Estelionato e Estelionato por meio eletrônico', 780, 1019), t27('feminicidio', 'Homicídios de mulheres e feminicídios', 1.8, 1.4)]
+  c.dados.leituras.anuario = { ...montar('anuario', c.bruto, {}), coletado_em: COLETA }; c.dados.lugar = { tipo: 'municipio', nome: 'Maceió' }
+  for (const [t, nome, cor] of CORES) {
+    const r = /^dados d/.test(t) ? await responderQualquerDado(t, { ...c, claro: true, fundo: true }) : await perguntar(t, c), l = nome ? [...(r?.quadro?.linhas ?? []), ...(r?.resto?.linhas ?? [])].find((x) => x.nome.startsWith(nome)) : r?.quadro
+    if (ver) console.log(`cor: ${t} ${nome} → ${l?.tom}`)
+    if (l?.tom !== cor) falhas.push(`"${t}" ${nome}: a cor devia ser ${cor} e veio ${l ? l.tom : 'sem a linha'}`)
+  }
   // 5) lista grande: "mostra o resto" traz tudo, até o fim
   for (const t of ['mostra o resto', 'mais', 'os outros', 'e as outras?']) if (!pedeOResto(t)) falhas.push(`"${t}" não pede o resto da lista`)
   for (const t of ['mais dengue', 'como está a saúde?', 'resto da obra']) if (pedeOResto(t)) falhas.push(`"${t}" virou "mostra o resto"`)
   let r = await responderQualquerDado('dados do Raio-X do bairro', { ...m, claro: true, fundo: true }), voltas = 0; while (r?.resto && voltas++ < 20) r = mostrarResto(r.resto)
   if (!voltas || r?.resto || !HORA.test(limpa(r?.texto ?? ''))) falhas.push(`"mostra o resto" não chega ao fim da lista com a fonte e a hora (${voltas} voltas)`)
-  return { falhas, total: PAGINAS.length * 2 + CASOS.length, linhas }
+  return { falhas, total: PAGINAS.length * 2 + CASOS.length + CORES.length, linhas }
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) { const r = await testarDados(process.argv.includes('--ver')); for (const f of r.falhas) console.error('ERRO ' + f); console.log(`Timi e os dados públicos: ${PAGINAS.length} páginas, ${r.linhas} linhas procuráveis, ${r.total} perguntas, ${r.falhas.length} falhas.`); if (r.falhas.length) process.exit(1) }
