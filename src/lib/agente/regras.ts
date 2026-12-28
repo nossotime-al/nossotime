@@ -85,7 +85,7 @@ export function entender(dito: string, c0: Contexto): Entendido | null {
   if (!c0.pendente && /^(?:eu )?(?:nao quero falar com (?:um |uma )?(?:robo|maquina)|quero falar com (?:gente|uma pessoa|um humano|humano|um atendente|atendente|alguem)(?: de verdade)?)[\s.!]*$/.test(base(dito).trim())) return diz('Para falar com uma pessoa da equipe, abra o Chat.', [], 'chat')
   if (semSentido(dito, Boolean(c0.pendente || c0.comFicha))) return comCalma(SOLTAS, c0)
   // "terça qual a minha agenda?": é pergunta, mesmo com um pedido no meio (dono 27/12 12h09)
-  const ag = perguntaDaAgenda(dito, c0.agora ?? Date.now(), c0.ultimaFala, !c0.pendente && !c0.comFicha && !c0.aviso?.length)
+  const ag = perguntaDaAgenda(dito.replace(/\b(?:cai|sobra|vem) (?:no meu colo|pra mim|para mim)\b/i, 'tenho'), c0.agora ?? Date.now(), c0.ultimaFala, !c0.pendente && !c0.comFicha && !c0.aviso?.length)
   if (ag) { if (!ag.hoje) return agendaDe(c0, ag); const x = resumo(c0); return diz(x.texto, x.itens) }
   const mandaram = perguntaDoQueMandaram(dito); if (mandaram) return oQueMandaram(c0, mandaram)
   if (/^quem\b.*\bnao (?:respondeu|responderam|confirmou|confirmaram|aceitou|aceitaram)\b.*\b(?:convite|reuniao)\b/.test(base(dito).trim())) return semResposta(c0)
@@ -183,6 +183,12 @@ function perguntasSoltas(t: string, b: string, c: Contexto): Entendido | null {
   if (q && /\b(?:lugar|substitu\w*|cobrindo|cobre)\b/.test(b) && /^(?:quem|qual)\b/.test(b)) { const f = v.ferias[q.id]; return diz(f && f.ate > agora ? `${f.substituto_nome || 'Ninguém marcado'}, no lugar de ${primeiro(q.nome)} até ${dia(f.ate)}.` : `${primeiro(q.nome)} não tem férias marcadas, então não há substituto.`) }
   if (q && /\b(?:telefone|celular|whatsapp|zap|numero|contato|e-?mail|endereco)\b/.test(b)) return diz(`Contato pessoal eu não mostro. Posso mandar uma mensagem no Chat: diga "avisa ${primeiro(q.nome)} que" e o recado.`, [], 'chat')
   if (q && /^(?:qual|que|de que|de qual|em que|em qual|onde)\b.*\b(?:setor|cargo|funcao|secretaria|trabalha)\b/.test(b)) return diz(`${q.nome}${q.setor_nome ? `, ${q.setor_nome}` : ''}${q.org_nome ? `, ${q.org_nome}` : ''}.`)
+  if (/^(?:eu )?(?:posso|da para|pode) (?:faltar|nao ir)\b.*\breuniao\b/.test(b)) return diz('Pode. Me diga "recuso a reunião" e o motivo, e eu preparo. Quem chamou fica sabendo.')
+  // rodada de 27/12 19h: comando sem dono, quem chefia, a ciência que eu dei e a conversa com quem mandou
+  if (/\b(?:comandos?|tarefas?|demandas?)\b.*\bsem (?:dono|responsavel|ninguem)\b/.test(b)) { const l = abertos.filter((i) => !nomesResponsaveis(i)); return diz(l.length ? `${n1(l.length, 'cartão sem responsável', 'cartões sem responsável')}.` : 'Nenhum. Todo cartão em aberto tem responsável.', l.map((i) => i.id)) }
+  if (!chefia(c) && /^quem (?:e|eh) (?:o |a )?(?:meu|minha) (?:chefe|chefia|secretari[oa]|superior)\b/.test(b)) { const l = v.membros.filter((m) => m.ativo && m.tipo === 'secretario' && m.id !== uid); return diz(l.length ? `Quem chefia a secretaria: ${lista(l.map((m) => m.nome))}.` : 'Não achei a chefia na sua lista. O gabinete da secretaria sabe dizer.') }
+  const jc = /^(?:eu )?ja (?:dei ciencia|vi|avisei que vi) (?:em |n|d)?(?:[oa]s? )?(.+?)[\s?!.]*$/.exec(b), ic = jc && /\?\s*$/.test(t) ? peloAssunto(abertos.filter((i) => comigo(i, uid)), jc[1], (i) => i.titulo) : []
+  if (ic.length === 1) return diz(ic[0].ciencias?.[uid] ? `Sim, você já deu ciência em "${ic[0].titulo}".` : `Ainda não. Falta a sua ciência em "${ic[0].titulo}". Quer dar agora? É só dizer "dá ciência".`, [ic[0].id])
   if (/^quem\b.*\bmais\b.*\b(?:comandos?|tarefas?|coisas?|trabalho|demandas?|carregad\w*|ocupad\w*)\b|^quem\b.*\b(?:sobrecarregad|mais ocupad|mais carregad)/.test(b)) {
     const m = new Map<string, number>(); for (const i of abertos) for (const x of (nomesResponsaveis(i) || '').split(', ').filter(Boolean)) m.set(x, (m.get(x) ?? 0) + 1)
     return diz(m.size ? [...m].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, n]) => `${k}: ${n} em aberto`).join('\n') : 'Ninguém tem comando em aberto.')
@@ -619,6 +625,10 @@ const qualPessoa = (d: NonNullable<Pessoas['duvida']>, t: string): Entendido => 
 function mensagem(t: string, b: string, c: Contexto): Entendido | null {
   const m = /^(?:(?:mand(?:a|e|ar)|envi(?:a|e|ar)|escrev(?:e|a|er)) (?:uma |um )?(?:mensagem|recado|msg|zap)|avis(?:a|e|ar)|(?:diz|diga|dizer|fal(?:a|e|ar)|respond(?:e|a|er)) (?=para |pra |pro |ao |a )|escrev(?:e|a|er) (?=para |pra |pro |ao )|fal(?:a|e|ar) com (?=(?:o |a )?[a-z]))\s*/.exec(b)
   const oi = /^(?:mand|envi)\w* (?:um |uma |meus? )?(oi|abraco|parabens|bom dia|boa tarde|boa noite|obrigad[oa]|agradecimento)\b(?= (?:para|pra|pro|ao))/.exec(b)
+  // "quero falar com quem me mandou o ofício"
+  const qm = /\b(?:fal|convers)\w* com quem (?:foi que )?(?:me )?(?:mandou|passou|pediu|enviou|criou) (?:o |a |os |as )?(.+?)[.!]?$/.exec(b), im = qm ? peloAssunto(c.vida.itens.filter((i) => !fechado(i)), qm[1], (i) => i.titulo) : []
+  if (im.length === 1 && im[0].criador === c.vida.eu.id) return diz(`Foi você quem mandou "${im[0].titulo}".`, [im[0].id])
+  if (im.length === 1) return { j: acao('mensagem', { pessoas: [im[0].criador], resposta: `Quem mandou foi ${primeiro(im[0].criador_nome)}. Escreva a mensagem e confirme:` }) }
   if (oi) { const q = lerPessoas(t.slice(oi[0].length), gente(c)).achadas; return q.length === 1 ? { j: acao('mensagem', { pessoas: [q[0].m.id], descricao: maiuscula(oi[1] === 'agradecimento' ? 'obrigado' : oi[1] === 'abraco' ? 'um abraço' : t.slice(oi[0].length - oi[1].length, oi[0].length)), resposta: 'Confira a mensagem:' }) } : null }
   if (!m || (/^falar com/.test(b) && lerData(t, c.agora ?? Date.now()).temDia)) return null
   if (!t.slice(m[0].length).trim() && /mensagem|recado|msg|zap/.test(m[0])) return diz('Para quem, e o que eu digo?', [], '', { texto: 'manda mensagem para' })
