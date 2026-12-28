@@ -358,7 +358,7 @@ export const MEMORIA: Record<string, Fato[]> = {
     ['Posso mudar o texto da análise?', 'Pode. Toque em Editar. Para desfazer, toque em Voltar ao original.', { equipe: SO_CHEFE }],
     ['Como transformo um dado em comando?', 'Na análise, toque em Virar comando. Escolha a pessoa, confira e envie.', { equipe: SO_CHEFE }],
     ['O que é a reunião com os técnicos?', 'O resumo pronto para a reunião, com as ações de cada técnico e o prazo. Abre depois da análise.', { equipe: SO_CHEFE, ou: ['Por que a reunião com os técnicos está travada?'] }],
-    ['Como compartilho um dado público?', 'Me pergunte o dado e toque em Compartilhar, embaixo da resposta. Vai o número, a fonte e a data da atualização.', { equipe: SO_CHEFE, ou: ['Como mando um dado público para alguém?'] }],
+    ['Como compartilho um dado público?', 'Me pergunte o dado e toque em Compartilhar, embaixo da resposta. Vai o cartão em imagem, com o número, a fonte e a data da atualização.', { equipe: SO_CHEFE, ou: ['Como mando um dado público para alguém?'] }],
     ['Onde ficam as apresentações salvas?', 'No computador, no menu do alto, em Apresentações salvas.', { equipe: SO_CHEFE }],
     ['Por que não vejo os dados de outra secretaria?', 'O Secretário(a) vê só a área dele. Quem vê todas é o Prefeito(a) ou Governador(a) e o gabinete deles.', { equipe: SO_CHEFE }],
     ['Que dados públicos existem no app?', 'São mais de 90 quadros: saúde, educação, assistência, segurança, dinheiro, obras, mobilidade, habitação, saneamento, cultura, agricultura e economia.', { equipe: SO_CHEFE, abrir: 'dados', ou: ['Quais dados públicos você tem?'] }],

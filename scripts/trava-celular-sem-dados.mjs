@@ -12,7 +12,8 @@ export function celularSemDados() {
   for (const m of ['dados', 'apresentacoes', 'cobrancas']) for (const l of app.split('\n').filter((x) => x.includes(`href="#${m}"`) && x.includes('menu-item'))) exige(l.includes('!noCelular'), `#${m} está no menu do celular`)
   for (const f of ['src/telas/Celular.tsx', 'src/telas/fone/Telas.tsx', 'src/telas/inicio/Inicio.tsx']) exige(!/AlertasRecursos|DadosPublicos|DadosTela|irNova\(|central\/nova/.test(ler(f)), `${f}: dado público ou criação de meta na tela do celular`)
   exige(/!\(celular && SO_NA_GRANDE\.test\(abrir!\)\)/.test(timi) && /\{abreAqui\(f\.abrir\) &&/.test(timi), 'o Timi do celular mostra botão que abre dado público')
-  exige(/ehDadoPublico\(f\) && <span className="tm-botoes"><Compartilhar texto=\{f\.texto\}/.test(timi) && /!f\.reservado && \/\^dados/.test(timi), 'a resposta de dado público perdeu o Compartilhar, ou o pente-fino ganhou')
+  exige(/ehDadoPublico\(f\) && <span className="tm-botoes"><Compartilhar texto=\{f\.texto\} quadro=\{f\.quadro\}/.test(timi) && /!f\.reservado && \/\^dados/.test(timi), 'a resposta de dado público perdeu o Compartilhar, ou o pente-fino ganhou')
+  exige(/entregarArquivo\(await cartaoDadoPng\(q\)/.test(timi) && /escreve\(q\.rodape/.test(ler('src/lib/cartaoDado.ts')), 'o Compartilhar deixou de mandar o cartão em imagem, com a fonte e a data')
   for (const f of ['src/lib/agente/dados.ts', 'src/lib/agente/detalhes.ts', 'src/telas/fone/Timi.tsx']) exige(!/(?:consulte|acesse|veja)[^'"`\n]{0,40}computador/i.test(ler(f)), `${f}: o Timi manda a pessoa para o computador`)
   return erros
 }
