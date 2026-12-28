@@ -1229,7 +1229,8 @@
  },
  "src/telas/fone/Escolha.tsx": {
   "classe:es-abre": "isento:abre a escolha; cada opção tem o seu ?",
-  "aria:Fechar": "isento:fechar"
+  "aria:Fechar": "isento:fechar",
+  "sem-texto": "isento:ícone da fileira de ações do comando; o \"?\" da fileira diz o que é cada um"
  },
  "src/telas/fone/Orbita.tsx": {
   "Menos": "isento:mostrar mais/menos"

@@ -106,7 +106,7 @@ export function Anexos({ lista, filme, titulo = 'Fotos' }: { lista?: Anexo[]; fi
 export function EscolherArquivos({ arquivos, mudar, rotulo = 'Anexar foto ou PDF', camera }: { arquivos: File[]; mudar: (f: File[]) => void; rotulo?: string; camera?: boolean }) {
   return (
     <div className="arquivos">
-      <label className="btn"><Icone n="clipe" t={17} /> {rotulo}
+      <label className="btn" aria-label={rotulo ? undefined : 'Anexar foto ou PDF'} title={rotulo ? undefined : 'Anexar foto ou PDF'}><Icone n="clipe" t={17} />{rotulo ? <> {rotulo}</> : null}
         <input type="file" hidden multiple accept={camera ? 'image/*' : 'image/*,application/pdf'} capture={camera ? 'environment' : undefined}
           onChange={(e) => { mudar([...arquivos, ...Array.from(e.target.files ?? [])]); e.target.value = '' }} />
       </label>

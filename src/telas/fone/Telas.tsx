@@ -121,8 +121,19 @@ function Quadro({ i, novidade, ir }: { i: Item; novidade?: string; ir: (h: strin
 }
 
 // ---------- Abrir um comando ----------
-export function TopoDoItem({ i }: { i: Item }) {
+export function TopoDoItem({ i, prazo }: { i: Item; /** dono 27/12 22h06 (proposta A): tocar no prazo abre Datas e prazo */ prazo?: () => void }) {
   const t = tempoDoItem(i), agora = Date.now()
+  // dono 27/12 22h06, "Número em destaque": no comando, o prazo é o número grande, sem o anel; tocar nele abre Datas e prazo
+  if (i.formato === 'simples' && prazo) {
+    const { num, unidade } = partesDoPrazo(i)
+    return (
+      <section className="orb-topo-item it-num">
+        <button type="button" className={'it-num-prazo orb-t-' + t.cor} aria-label={`Datas e prazo: ${t.grande} ${t.sub}`} onClick={prazo}><b>{num}</b><small>{[unidade, t.sub].filter(Boolean).join(' ')}</small></button>
+        <h1>{i.titulo}</h1>
+        <SeloCobrado i={i} />
+      </section>
+    )
+  }
   const no = atrasado(i, agora) && i.criado_em ? Math.max(0.2, Math.min(0.85, (i.prazo - i.criado_em) / Math.max(1, agora - i.criado_em))) : 0
   // atrasado: o azul foi o prazo, o vermelho é o que passou dele. Em dia: quanto do prazo já andou
   const partes = no ? [{ de: 0.02, ate: no - 0.02, cor: 'azul' as const, esp: 18 }, { de: no + 0.02, ate: 0.98, cor: 'ruim' as const, esp: 26 }] : [{ de: 0, ate: t.v, cor: t.cor, esp: 20 }]

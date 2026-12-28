@@ -75,6 +75,12 @@ export function AbasDoItem({ aba, mudar, etapas, equipe, historico }: { aba: Aba
   return <div className="it-abas">{l.filter(([id]) => id !== 'etapas' || etapas).map(([id, t, n]) => <button key={id} type="button" data-parte={id} data-nome={t} data-n={n} aria-expanded={aba === id} onClick={() => mudar(aba === id ? '' : id)}>{t}{n > 0 && <span>{n}</span>}</button>)}</div>
 }
 
+/** Dono 27/12 22h06 (proposta A, "Número em destaque"): Equipe, Histórico e Etapas viram uma linha pequena, cada parte abre a sua tela. */
+export function LinhaDoItem({ mudar, etapas, equipe, historico }: { mudar: (a: AbaItem) => void; etapas: boolean; equipe: number; historico: number }) {
+  const l: [AbaItem, string][] = [['equipe', equipe === 1 ? '1 pessoa' : `${equipe} pessoas`], ['historico', historico === 1 ? '1 registro' : `${historico} registros`], ...(etapas ? [['etapas', 'etapas'] as [AbaItem, string]] : [])]
+  return <p className="it-linha">{l.map(([id, t]) => <button key={id} type="button" data-parte={id} onClick={() => mudar(id)}>{t}</button>)}</p>
+}
+
 /** Reunião de quem faz a ata: o círculo é do microfone, então o dia, a hora e o lugar vão numa linha só. */
 export const TopoDaAta = ({ quando, assunto }: { quando: string; assunto: string }) => <header className="ata-topo"><p>{quando}</p><h1>{assunto}</h1></header>
 
