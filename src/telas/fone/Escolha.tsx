@@ -99,7 +99,7 @@ const FICA = 'fica' // data-fica: o toque muda o próprio botão, e a tela conti
 /** O nome que o botão mostra, sem o "?" de ajuda que mora dentro dele (dono 27/12: "Gerar relatório?" aparecia com o "?" no nome). */
 export function nomeDoBotao(b: HTMLElement): string {
   const c = b.cloneNode(true) as HTMLElement
-  c.querySelectorAll('.aj-b, .aj-balao').forEach((x) => x.remove())
+  c.querySelectorAll('.aj-b, .aj-balao').forEach((x) => { x.textContent = '' }) // só na cópia: o botão de verdade fica como está
   return (c.textContent ?? '').replace(/\s+/g, ' ').trim()
 }
 /** "Mais opções" do comando aberto (dono 27/12 1h54: "Cinematográfica aqui"): lê os botões que o comando tem e mostra todos na lista. Tocar aqui é tocar neles. */
