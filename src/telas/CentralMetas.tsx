@@ -8,7 +8,10 @@ import { Icone } from '../icones'
 import type { Objetivo } from '../lib/arvore'
 import { diasSemNovidade } from '../lib/arvore'
 import { DIA } from '../lib/gestao'
-import { informarNumero, mudarMeta, type Plano } from '../lib/plano'
+import { mudarMeta, type Plano } from '../lib/plano'
+import { informarIndice, ligarIndice } from '../lib/dados'
+import { serieDaMeta } from '../lib/indiceMeta'
+import { LinhaDoIndice } from './IndiceDaMeta'
 import { fraseDaMeta, mostrar, noMes, type LeituraMeta } from '../lib/metaCentral'
 import { paraCampo } from '../lib/modelo'
 import { ORG } from '../lib/firebase'
@@ -73,20 +76,20 @@ export function MudarMeta({ p, m, extras, pode, ir, fechar }: { p: Plano; m: Lei
   const gravar = async () => {
     setOcupado(true); setErro('')
     try {
-      if (p.meta?.de === 'mao' && v != null) await informarNumero(p.id, v, extras.quem)
+      if (p.meta?.de === 'mao' && v != null) await informarIndice({ pid: p.id, v })
       const mud: Record<string, unknown> = {}
       if (prazo !== p.prazo && prazo > Date.now()) mud.prazo = prazo
       if (numerica && alvo != null && alvo !== p.meta!.meta) { const nova = { ...p.meta!, meta: alvo, sentido: alvo < p.meta!.base ? 'descer' as const : 'subir' as const }; mud['meta/meta'] = alvo; mud['meta/sentido'] = nova.sentido; if (p.objetivo === fraseDaMeta(p.meta!)) mud.objetivo = fraseDaMeta(nova) }
-      if (Object.keys(mud).length) await mudarMeta(p.id, mud)
+      if (Object.keys(mud).length) { await mudarMeta(p.id, mud); void ligarIndice({ pid: p.id }).catch(() => undefined) }
       fechar()
     } catch { setErro('Não deu para guardar agora. Tente de novo.'); setOcupado(false) }
   }
-  const hist = Object.values(p.meta?.leituras ?? {}).sort((a, b) => b.em - a.em).slice(0, 5)
+  const atual = p.meta?.de === 'publico' || p.meta?.de === 'app' ? [...extras.ind, ...(extras.doApp ?? [])].find((y) => y.id === p.meta!.k)?.atual : null
   return (
     <JanelaCentral titulo={m.titulo} fechar={fechar}>
-      <p>{m.de === 'obra' || m.de === 'projetos' ? `O número é a média do que já foi feito nos projetos. Hoje: ${m.hoje}.` : <>Hoje: <b>{m.hoje}</b>, {m.alvo}. {m.de === 'mao' ? 'Quem informa este número é você.' : `Vem de ${m.fonte} e se atualiza sozinho.`}</>} {m.pelo === 'projetos' ? 'A data de chegada é a conta do ritmo dos projetos.' : m.pelo === 'numero' ? 'A data de chegada é a conta do ritmo do próprio número.' : ''}</p>
+      <p>{m.de === 'obra' || m.de === 'projetos' ? `O número é a média do que já foi feito nos projetos. Hoje: ${m.hoje}.` : <>Hoje: <b>{m.hoje}</b>, {m.alvo}. {m.de === 'mao' ? (p.meta?.quem ? `${p.meta.quem.nome} alimenta este número em cada etapa.` : p.programas ? 'Os responsáveis escolhem entre eles quem alimenta este número.' : 'Quem informa este número é você.') : `Vem de ${m.fonte} e se atualiza sozinho.`}</>} {m.pelo === 'projetos' ? 'A data de chegada é a conta do ritmo dos projetos.' : m.pelo === 'numero' ? 'A data de chegada é a conta do ritmo do próprio número.' : ''}</p>
       {p.meta?.de === 'mao' && <label className="nmt-c"><span>Quanto está hoje</span><input className="gs-campo" inputMode="decimal" value={novo} placeholder={mostrar(p.meta, p.meta.atual ?? p.meta.base)} onChange={(e) => setNovo(e.target.value)} /></label>}
-      {hist.length > 0 && <p className="gs-mut">{hist.map((h) => `${new Date(h.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: ${mostrar(p.meta!, h.v)}`).join('; ')}.</p>}
+      {numerica && <LinhaDoIndice s={serieDaMeta(p.meta!, atual)} />}
       {real && <div className="nmt-lado">{numerica && <label className="nmt-c"><span>Meta</span><input className="gs-campo" inputMode="decimal" value={meta} onChange={(e) => setMeta(e.target.value)} /></label>}<label className="nmt-c"><span>Prazo</span><input className="gs-campo" type="date" value={dia} onChange={(e) => setDia(e.target.value)} /></label></div>}
       {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="ca-acoes">{real && <button type="button" className="gs-prim" disabled={ocupado} aria-busy={ocupado} onClick={() => void gravar()}>Guardar</button>}{editaPublica && !p.meta && <button type="button" className={real ? 'gs-sec' : 'gs-prim'} onClick={() => setPublica(true)}><Icone n="lapis" t={16} />Mudar a meta</button>}{n && <button type="button" className="gs-link" onClick={() => ir('#dados/' + n.painel)}>Abrir o dado</button>}</div>

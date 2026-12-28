@@ -1831,8 +1831,8 @@ await import('./trava-sem-ligacao.mjs')
   const pega = (nome) => trecho('src/lib/gestao.ts', nome, '\n}').replace(/^export /, '')
   const fns = tentar(() => new Function(stripTypeScriptTypes(['const DIA = 864e5', pega('export function linhaDeBase'), pega('export function lerObjetivo'), pega('export function indiceGestao'), pega('export function fimPrevisto'),
     pega('export function riscosDe'), (gl.match(/export const corDaNota = [^\n]+/)?.[0] ?? '').replace('export ', ''), pega('export function decisoesDeHoje'),
-    (gl.match(/export const chaveAcao = [^\n]+/)?.[0] ?? '').replace('export ', ''), pega('export function sugerirAcao'), pega('export function sugerirConvenio'), pega('export function verbaParada'), pega('export function lerPromessa'), pega('export function csv')].join('\n'))
-    + '\nreturn { linhaDeBase, indiceGestao, riscosDe, decisoesDeHoje, sugerirAcao, sugerirConvenio, verbaParada, lerPromessa, csv }')())
+    (gl.match(/export const chaveAcao = [^\n]+/)?.[0] ?? '').replace('export ', ''), pega('export function lerPromessa'), pega('export function csv')].join('\n'))
+    + '\nreturn { linhaDeBase, indiceGestao, riscosDe, decisoesDeHoje, lerPromessa, csv }')())
   const D = 864e5, t0 = Date.UTC(2027, 0, 10)
   const plano = { id: 'p1', objetivo: 'Zerar a fila da mamografia', prazo: t0 + 60 * D }
   const pj = (id, feito, previsto, e, atraso, ini, prazo, orc) => ({ i: { id, titulo: 'Projeto ' + id, prazo, registros: {} }, plano, programa: 'Fila', l: { feito, previsto, e, atraso }, ini, base: prazo, orc })
@@ -1848,12 +1848,10 @@ await import('./trava-sem-ligacao.mjs')
   trava('Central da gestão: linha de base é o prazo aprovado (barra clara do Gantt)', Boolean(fns) && fns.linhaDeBase({ prazo: t0 + 9 * D, plano: { fim_base: t0 } }) === t0
     && fns.linhaDeBase({ prazo: t0 + 9 * D, registros: { r: { tipo: 'comentario', de: t0 + 2 * D, em: 5 } } }) === t0 + 2 * D && fns.linhaDeBase({ prazo: t0 }) === t0
     && /fim_base: j\.fim/.test(ler('src/lib/plano.ts')) && /de: x\.i\.prazo, para: novo/.test(ar))
-  trava('Central da gestão: ligação com a lei e o convênio é sugerida e nunca liga sozinha (o chefe confirma)', Boolean(fns)
-    && fns.sugerirConvenio('Perfuração de poços no sertão', [{ numero: '1', objeto: 'Perfuração de poços artesianos no sertão alagoano' }, { numero: '2', objeto: 'Reforma de escola' }])?.numero === '1'
-    && fns.sugerirConvenio('Reforma da praça', [{ numero: '1', objeto: 'Perfuração de poços' }]) === null
-    && fns.sugerirAcao('Mamógrafo móvel', 'Fila da mamografia', [{ nome: 'Atenção especializada' }]) === null
-    && /confirmado_por: extras\.quem/.test(gt) && !/update\([^)]*plano`\), \{ (lei|convenio): sug/.test(gt))
-  trava('Central da gestão: verba de fora parada e promessa com % entregue vindo dos projetos', Boolean(fns) && fns.verbaParada({ valor: 1e6, liberado: 1e5, dias: 60 }) === true && fns.verbaParada({ valor: 1e6, liberado: 8e5, dias: 60 }) === false
+  // dono 28/12: "Retire os convênios de fora que pode pagar os projetos, isso é sem nexo... orçamento da lei e gasto por objeto! Retire isso!"
+  trava('Central da gestão: convênio de fora e orçamento da lei x gasto não voltam; o dinheiro é o gasto que a equipe lança', gt.length > 5000 && gl.length > 5000
+    && !/sugerirConvenio|sugerirAcao|verbaParada|leiGasto|LigacaoLei|LigacaoConvenio/.test(gt + gl) && /gasto: gastoTotal\(i\)/.test(gl) && /<GastoDoProjeto /.test(gt))
+  trava('Central da gestão: promessa com % entregue vindo dos projetos', Boolean(fns)
     && fns.lerPromessa({ itens: { a: true, b: true } }, ps).pct === 35 && fns.lerPromessa({ itens: {} }, ps).pct === null)
   trava('Central da gestão: exportar em Excel (CSV com ; e acentos) e PDF do relatório', Boolean(fns) && fns.csv([['a;b', 'ç']]).startsWith('\ufeff"a;b";ç') && /pdfDaFolha\(copia/.test(gt) && /entregarArquivo\(/.test(gt))
   // dono 27/12: a aba Reunião saiu da Central e virou a página única de Reuniões; o endereço antigo cai nela
@@ -1872,7 +1870,7 @@ await import('./trava-sem-ligacao.mjs')
     const f = tentar(() => new Function(stripTypeScriptTypes(['const DIA = 864e5', um(al, /export const SEM_OBJETIVO[^\n]+/), um(ler('src/lib/etapas.ts'), /const porOrdem = [^\n]+/), cartoes, pega('export function lerObjetivo'), pega('export function fimPrevisto'),
       um(al, /const dias = [^\n]+/), um(al, /const PESO[^\n]+/), um(al, /const falta = [^\n]+/), pg('export function situacaoProjeto'), pg('export function situacaoGrupo'), pg('export function montarArvore'),
       um(al, /export const ultimaNovidade = [^\n]+/), um(al, /export const diasSemNovidade = [^\n]+/), um(al, /export const faseAtual = [^\n]+/), pg('export function porQue'), pg('export function fasesNoTempo'), pg('export function cobrancaPronta'),
-      um(al, /export const grupoDe = [^\n]+/), pg('export function contar'), pg('export function fraseTopo'), pg('export function feitoEm'), pg('export function mesAMes'), pg('export function montarPauta'), pg('export function lerDecisao'), um(al, /const ORD = [^\n]+/), pg('export function separarDecisoes'), um(al, /export const ehPergunta = [^\n]+/)].join('\n'))
+      um(al, /export const grupoDe = [^\n]+/), pg('export function contar'), pg('export function fraseTopo'), pg('export function feitoEm'), pg('export function mesAMes'), um(al, /export const montarPauta = [^\n]+/), pg('export function lerDecisao'), um(al, /const ORD = [^\n]+/), pg('export function separarDecisoes'), um(al, /export const ehPergunta = [^\n]+/)].join('\n'))
       + '\nreturn { situacaoProjeto, situacaoGrupo, montarArvore, porQue, fasesNoTempo, cobrancaPronta, contar, fraseTopo, feitoEm, mesAMes, montarPauta, lerDecisao, separarDecisoes, ehPergunta }')())
     const H = Date.UTC(2027, 3, 15, 15), et = (n, prontas, ini, fim) => ({ cartoes: Object.fromEntries(['Demolição', 'Elétrica'].map((titulo, c) => [`c${c}`, { titulo, ordem: c, etapas: Object.fromEntries(Array.from({ length: n / 2 }, (_, e) => { const k = c * n / 2 + e; return [`e${e}`, { texto: `etapa ${k + 1}`, ordem: e, ...(k < prontas ? { feito: { em: ini + (fim - ini) * (k + 1) / prontas } } : {}) }] })) }])) })
     const obj = { id: 'o1', objetivo: 'Zerar a fila', prazo: H + 300 * D, estado: 'valendo', programas: { p1: { nome: 'Atendimento', ordem: 1, itens: { ubs: true, mut: true } } } }
@@ -1885,14 +1883,16 @@ await import('./trava-sem-ligacao.mjs')
     trava('Central, projeto: diz por que está assim, o que acontece se nada mudar e a fase parada; cobrar não conta como novidade', Boolean(f) && pq.causa === 'Parou na fase "Elétrica" e ninguém atualiza há 12 dias.' && pq.seNada === 'Se nada mudar, termina 34 dias depois do prazo.'
       && fs.map((y) => y.e).join() === 'pronta,andando')
     trava('Central, cobrança: vem escrita com os números do projeto e só sai quando a pessoa confirma', Boolean(f) && /^Carlos, Reforma da UBS está com 60% feito e devia estar com 80%\. Não há atualização há 12 dias\. .*"etapa 7".*\?$/.test(f.cobrancaPronta(ubs, H))
-      && (ar.match(/\bcobrar\(x\.i/g) ?? []).length === 1 && /const enviar = async \(\) => \{[^\n]*await cobrar\(x\.i, eu, texto\)/.test(ar))
+      // dono 28/12: com vários responsáveis, vai para todos e não chama um só pelo nome
+      && /^Reforma da UBS está/.test(f.cobrancaPronta({ ...ubs, i: { ...ubs.i, responsaveis: { a: 'Carlos', b: 'Ana' } } }, H)) && /cobradosPor\(x\.i, eu\.id\)/.test(ar)
+      && (ar.match(/\bcobrar\(x\.i/g) ?? []).length === 1 && /const enviar = async \(\) => \{[^\n]*await cobrar\(x\.i, eu, texto, undefined, vao\.map\(\(\[id\]\) => id\)\)/.test(ar))
     trava('Central, outro prazo: é um teste, nada muda até confirmar', (ar.match(/registrar\(/g) ?? []).length === 1 && /const gravar = async \(\) => \{[^\n]*await registrar\(x\.i, eu/.test(ar) && /nada muda até você confirmar/.test(ar))
     trava('Central, mês a mês: passado pelo que ficou registrado, futuro só com o previsto, sem inventar mês sem registro', Boolean(f) && ms.length === 12 && ms[0].e === 'reg' && ms[0].feito === 0 && ms[3].feito === 60 && ms[3].devia === 80 && ms[3].e === 'pes' && ms[4].e === 'futuro' && ms[4].feito === null && ms[11].e === 'fora'
       && f.feitoEm({ criado_em: 1, registros: {} }, 5) === null)
     const d = (id, status, prazo, em) => ({ id, status, prazo, da_reuniao: { em } })
     const sep = f && f.separarDecisoes([d('hoje', 'aberto', H + 5 * D, H), d('ok', 'resolvido', H - 5 * D, H - 20 * D), d('venceu', 'andamento', H - 5 * D, H - 20 * D), d('velha', 'resolvido', H - 80 * D, H - 90 * D), { id: 'comum', status: 'aberto', prazo: H }], H)
     trava('Central, reunião: decisão é um comando com responsável e prazo, e a tela diz sozinha se foi cumprida', Boolean(f) && sep.hoje.map((y) => y.id).join() === 'hoje' && sep.antes.map((y) => y.id).join() === 'venceu,ok' && f.lerDecisao(d('v', 'andamento', H - 5 * D, 1), H).t === 'Não cumprida, venceu há 5 dias'
-      && f.montarPauta([ubs, { ...mut, i: { ...mut.i, plano: { pauta: { em: H, por: 'J' } } } }], [{ x: ubs }], 0).map((y) => y.i.id).join() === 'mut,ubs'
+      && f.montarPauta([{ x: ubs }, { x: ubs }, { x: mut }]).map((y) => y.i.id).join() === 'ubs,mut' && f.montarPauta([{ x: ubs }, { x: mut }], 1).length === 1 && !/Levar à reunião/.test(semComentario(gt))
       && /da_reuniao: \{ id: r\.id/.test(ler('src/telas/Ata.tsx')) && /responsaveis: \[m\.id\]/.test(ler('src/telas/Ata.tsx')) && /'da_reuniao'/.test(ler('src/lib/dados.ts')))
     // a Central abre em tela cheia (camada 900): a apresentação ficava por baixo dela
     trava('Reunião: a apresentação cobre a tela toda, por cima de tudo', /\.ca-tela \{ position: fixed; inset: 0; z-index: 9000/.test(css) && /return createPortal\(/.test(ler('src/telas/ApresReuniao.tsx')))
@@ -3548,7 +3548,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   trava('Fase nova da meta: parte de onde a outra terminou, guarda o que passou e só tira o projeto já entregue', Boolean(nf) && nf['fases/f2'].n === 2 && nf.meta.base === 28 && nf.meta.meta === 15 && nf.meta.atual === 28 && nf.meta.desde === H && !nf.meta.leituras && nf['programas/a/itens/i'] === null && !('programas/a/itens/j' in nf)
     && c.metaSugerida({ u: '%', casas: 0, base: 50, meta: 90, fim: 95 }, true) === 100 && c.metaSugerida({ u: '', casas: 0, base: 90, meta: 30, fim: 60 }, false) === 30)
   const cm = ler('src/telas/ConcluirMeta.tsx'), ge = ler('src/telas/Gestao.tsx')
-  trava('Concluir a meta: só o chefe, com a senha de 6 dígitos, e reabrir ou mudar também pede', /await pedirSenha\(`Concluir a meta/.test(cm) && /if \(!\(await pedirSenha\(motivo\)\)\) return/.test(cm) && (cm.match(/concluirMeta\(|reabrirMeta\(|mudarConclusao\(|abrirFase\(/g) ?? []).length === 4 && /await pedirSenha\(`Começar a fase/.test(cm) && /end\.concluir && aberta && chefe/.test(ge)
+  trava('Concluir a meta: só o chefe, com a senha de 6 dígitos, e reabrir ou mudar também pede', /await pedirSenha\(`Concluir a meta/.test(cm) && /if \(!\(await pedirSenha\(motivo\)\)\) return/.test(cm) && (cm.match(/concluirMeta\(|reabrirMeta\(|mudarConclusao\(|abrirFase\(/g) ?? []).length === 4 && /await pedirSenha\(`Começar a fase/.test(cm) && /end\.concluir && aberta && finaliza\(aberta\.o\.p\)/.test(ge) && /const finaliza = [^\n]*chefe/.test(ge) && /quemFinaliza\(/.test(ge)
     && /testar-regras-conclusao\.mjs/.test(ler('.github/workflows/central-robos.yml')))
   trava('Concluir a meta e Histórico: sem a palavra "IA" e o Histórico em cena nos outros layouts', !/\bIA\b/.test(semComentario(cm + ler('src/telas/CentralHistorico.tsx'))) && /useCenaDaAba\(\)/.test(ler('src/telas/CentralHistorico.tsx')) && ge.includes("{ k: 'historico', nome: 'Histórico' }"))
 }
@@ -3578,7 +3578,7 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Responsável: os outros marcados veem quem fecha e, no atraso, cobram só o responsável', /const principal = pode && !soChefe && \(i\.formato === 'simples' \? fechaOComando\(i, eu\.id\) : comResp \? souCriador \|\| ehResponsavel\(i, eu\.id\) \|\| veTudo/.test(it)
     && /const colegaCobra = aberto && souPart && !soAcompanha\(i, eu\.id\) && !souCriador && [^\n]*temResponsavel\(i\) && !ehResponsavel\(i, eu\.id\) && atrasado\(i\)/.test(it) && /\|\| colegaCobra\)/.test(it)
     && /' · quem fecha' : ''/.test(it) && /'responde e fecha'/.test(ler('src/telas/CenaDoItem.tsx'))
-    && /for \(const \[id, nome\] of cobradosPor\(item, eu\.id, quemFaz\(item\)\)\) para\[id\] = nome/.test(ler('src/lib/dados.ts')) && /const colega = comResp && Boolean\(item\.participantes\?\.\[uid\]\) && item\.criador !== uid && !resp\.some/.test(ler('src/lib/dados.ts')))
+    && /for \(const \[id, nome\] of cobradosPor\(item, eu\.id, quemFaz\(item\)\)\) if \(!so \|\| so\.includes\(id\)\) para\[id\] = nome/.test(ler('src/lib/dados.ts')) && /const colega = comResp && Boolean\(item\.participantes\?\.\[uid\]\) && item\.criador !== uid && !resp\.some/.test(ler('src/lib/dados.ts')))
 }
 
 // Dono 27/12: nome da tela de Demandas, sinal de que o anel gira e o cliente embaixo da logo

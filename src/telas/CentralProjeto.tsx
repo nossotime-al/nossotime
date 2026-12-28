@@ -11,6 +11,7 @@ import { comentar, enviarArquivo } from '../lib/dados'
 import { diasSemNovidade, fasesNoTempo, faseAtual, porQue, situacaoProjeto } from '../lib/arvore'
 import { listaCartoes } from '../lib/etapas'
 import { ehDoTime } from '../lib/etapaTime'
+import { SEM_OBJETIVO } from '../lib/arvore'
 import type { ProjetoG } from '../lib/gestao'
 import type { Membro, Reuniao } from '../lib/modelo'
 import { JanelaCentral } from './CentralCaminho'
@@ -18,6 +19,9 @@ import type { ItemCena } from './inicio/CenaDados'
 import { CenaDaCentral, itemDoProjeto, useCenaDaAba } from './inicio/CenaMetas'
 import type { ReactNode } from 'react'
 import { Ajuda } from './Ajuda'
+import { ReunioesDaMeta } from './ApresDaReuniao'
+import { IndiceDaMeta } from './IndiceDaMeta'
+import { daMeta } from '../lib/apresReuniao'
 
 const longa = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
 const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`
@@ -35,9 +39,12 @@ export function CentralProjeto({ x, eu, reunioes, ir, maisPesa, painel }: { x: P
   const reuniao = reunioes.filter((r) => r.status !== 'encerrada' && r.quando > agora && (r.meta === x.plano.id || (!r.meta && /monitoramento/i.test(r.assunto)))).sort((a, b) => a.quando - b.quando)[0]
   const [mais, setMais] = useState(false), [pondo, setPondo] = useState(false), [aviso, setAviso] = useState('')
   const atual = fases.findIndex((f) => f.e !== 'pronta')
+  const comMeta = x.plano.id !== SEM_OBJETIVO, minhas = comMeta ? daMeta(reunioes, x.plano.id) : [], serie = x.i.indice, [ver, setVer] = useState<'reunioes' | 'indice' | null>(null)
   const linhas: [string, ReactNode][] = [
     ['Próxima etapa', entregue ? 'Tudo entregue' : prox?.texto ?? (ehDoTime(x.i) ? 'A equipe vai definir' : 'As etapas estão sendo criadas')], ['Provas enviadas', provas.texto],
     ['Próxima reunião', reuniao ? <button type="button" className="gs-link" onClick={() => ir('#reuniao/' + reuniao.id)}>{longa(reuniao.quando)}</button> : 'Nenhuma marcada'],
+    ...(comMeta ? [['Reuniões e apresentações', <button type="button" className="gs-link" onClick={() => setVer('reunioes')}>{minhas.length ? `Ver ${minhas.length === 1 ? 'a reunião' : `as ${minhas.length} reuniões`}` : 'Ainda não houve'}</button>] as [string, ReactNode]] : []),
+    ...(serie ? [['Número da meta', <button type="button" className="gs-link" onClick={() => setVer('indice')}>Ver a linha do tempo</button>] as [string, ReactNode]] : []),
     ['Veio de', x.i.plano?.veio === 'sugestao' ? 'Sugestão do Nosso Time, aprovada' : x.i.criador_nome ? `Criado por ${x.i.criador_nome}` : 'Criado pela equipe'], ['Quem encerra', 'Só o chefe'],
   ]
   // dono 27/12: no projeto com equipe, foto e documento só entram na tarefa da etapa; o botão leva para lá
@@ -46,6 +53,7 @@ export function CentralProjeto({ x, eu, reunioes, ir, maisPesa, painel }: { x: P
   const TOM_FASE = { pronta: 'bom', andando: '', atrasada: 'ruim', depois: '' } as const, cartoes = listaCartoes(x.i.etapas).filter((c) => c.etapas.length)
   const janelas = <>
       {mais && <JanelaCentral larga titulo={x.i.titulo} fechar={() => setMais(false)}>{painel}</JanelaCentral>}
+      {ver && <JanelaCentral larga titulo={ver === 'reunioes' ? x.plano.objetivo : 'O número da meta'} fechar={() => setVer(null)}>{ver === 'reunioes' ? <ReunioesDaMeta reunioes={reunioes} pid={x.plano.id} eu={eu} ir={ir} /> : <IndiceDaMeta item={x.i} eu={eu} />}</JanelaCentral>}
       {pondo && <PorProva x={x} eu={eu} abrir={() => ir(rotaItem(x.i))} fechar={(t) => { setPondo(false); if (t) setAviso(t) }} />}
   </>
   if (cena) return <>
@@ -55,6 +63,8 @@ export function CentralProjeto({ x, eu, reunioes, ir, maisPesa, painel }: { x: P
       {aviso && <span role="status">{aviso}</span>}
       {reuniao && <button type="button" onClick={() => ir('#reuniao/' + reuniao.id)}>Próxima reunião, {longa(reuniao.quando)}</button>}
       <button type="button" onClick={() => setMais(true)}>Cobrar, prazo e mais</button>
+      {comMeta && <button type="button" onClick={() => setVer('reunioes')}>Reuniões e apresentações</button>}
+      {serie && <button type="button" onClick={() => setVer('indice')}>Número da meta</button>}
       <button type="button" onClick={verTudo}>Ver tudo do projeto</button>
     </CenaDaCentral>
     {janelas}

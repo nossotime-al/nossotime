@@ -38,6 +38,10 @@
 .apx-bts button { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 10px 18px; border-radius: 12px; font-weight: 700; font-size: 15px }
 .apx-bts .p, .apx-fim .p { background: linear-gradient(90deg, var(--apx-or), var(--apx-or2)); border: 0; color: var(--apx-sobre-or); box-shadow: 0 0 26px color-mix(in srgb, var(--apx-or) 35%, transparent) }
 .apx-bts .s { background: transparent; border: 1px solid color-mix(in srgb, var(--apx-bl) 45%, transparent); color: var(--apx-ink) }
+.apx-ok { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 28px; margin: 18px 0 0; padding: 16px 20px; border: 1.5px solid var(--apx-or); border-radius: 18px; background: var(--apx-bg2); box-shadow: 0 -14px 34px var(--apx-sombra) }
+.apx-ok p { flex: 1 1 260px; min-width: 0; margin: 0; display: grid; gap: 3px } .apx-ok p b { font: 800 clamp(18px, 1.7vw, 23px)/1.15 'Inter Tight', Inter, sans-serif; color: var(--apx-ink) } .apx-ok p span { font-size: 14.5px; line-height: 1.4; color: var(--apx-ink) }
+.apx-ok .p { flex: 0 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 62px; padding: 14px 28px; border: 0; border-radius: 16px; font-size: 18px; font-weight: 800; line-height: 1.25; text-align: left; background: linear-gradient(90deg, var(--apx-or), var(--apx-or2)); color: var(--apx-sobre-or); box-shadow: 0 0 34px color-mix(in srgb, var(--apx-or) 45%, transparent); cursor: pointer } .apx-ok .p svg { flex: none }
+@media (max-width: 640px) { .apx-ok { padding: 12px; gap: 9px } .apx-ok p span { display: none } .apx-ok p { flex-basis: 100% } .apx-ok .p { width: 100%; font-size: 16.5px; padding: 12px 16px } }
 .apx-nota { font-size: 13px; color: var(--apx-dim); margin-top: 12px }
 
 /* ---------- apresentações salvas ---------- */

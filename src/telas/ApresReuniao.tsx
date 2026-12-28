@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
 import { LAYOUTS_APRES } from '../lib/layoutInicio'
 import { diaMes, ehModelo, MODELO_PADRAO, MODELOS_REUNIAO, preenchido, slidesDaPauta, slidesDaReuniao, type DadosSlides, type LinhaPauta, type Parada, type Slide } from '../lib/slidesReuniao'
+import { telasDe } from '../lib/apresReuniao'
 import { CabeNaTela } from './CabeNaTela'
 import { MiniModelo } from './MiniModelo'
 import { ApresViva, type Quadro } from './inicio/ApresViva'
@@ -19,7 +20,7 @@ type S<T extends Slide['tipo']> = Extract<Slide, { tipo: T }>
 const falta = (d: DadosSlides) => (d.preenche ? `${d.preenche} ainda vai preencher` : 'Ainda sem o que decidir')
 
 export function ApresReuniao({ d, so: so0, assunto, modelo, mudarModelo, fechar }: { d: DadosSlides; so: boolean; /** abre direto neste assunto */ assunto?: number; modelo: string; mudarModelo: (m: string) => void; fechar: () => void }) {
-  const [so, setSo] = useState(so0), [m, setM] = useState(modelo), [troca, setTroca] = useState(false), celular = useOrbita(), completa = Boolean(d.projs), alterna = completa && d.pauta.length > 0
+  const [so, setSo] = useState(so0), [m, setM] = useState(modelo), [troca, setTroca] = useState(false), celular = useOrbita(), completa = Boolean(d.projs || telasDe(d.apres).length), alterna = completa && d.pauta.length > 0
   const slides = useMemo(() => (so || !completa ? slidesDaPauta(d) : slidesDaReuniao(d)), [d, so, completa])
   const [k0, setK] = useState(() => (assunto == null ? 0 : Math.max(0, slides.findIndex((s) => s.tipo === 'assunto' && s.n === assunto + 1)))), k = Math.min(k0, slides.length - 1), s = slides[k]
   const outro = !ehModelo(m) && !celular && LAYOUTS_APRES.some((l) => 'v:' + l.id === m), nome = ehModelo(m) ? m : MODELO_PADRAO
@@ -57,7 +58,7 @@ export function ApresReuniao({ d, so: so0, assunto, modelo, mudarModelo, fechar 
       <div className="rmx-folha" style={{ width: W, height: H, transform: `translate(${(tam.w - W * z) / 2}px, ${(tam.h - H * z) / 2}px) scale(${z})` }}>
         <Fundo s={s} nome={nome} pe={pe} />
         <header className="rmx-cab"><b>{tit}</b><span><button type="button" onClick={() => setTroca(true)}><Icone n="layout" t={18} />Modelo</button>{alterna && <button type="button" onClick={alternar}>{so ? (pe ? 'Completa' : 'Ver a apresentação completa') : 'Só a pauta'}</button>}<button type="button" className="x" aria-label="Fechar" onClick={fechar}><Icone n="fechar" t={20} /></button></span></header>
-        <main key={nome + s.k + pe} className="rmx-cena" aria-live="polite">{s.tipo === 'andamento' ? <Andamento s={s} nome={nome} pe={pe} /> : <CabeNaTela className={'rmx-cabe' + (s.tipo === 'pauta' && nome === 'caminho' ? ' papel' : '')}>{s.tipo === 'lista' ? <Lista s={s} /> : s.tipo === 'pauta' ? <Pauta s={s} d={d} nome={nome} pe={pe} /> : <Assunto s={s} d={d} />}</CabeNaTela>}</main>
+        <main key={nome + s.k + pe} className="rmx-cena" aria-live="polite">{s.tipo === 'andamento' ? <Andamento s={s} nome={nome} pe={pe} /> : <CabeNaTela className={'rmx-cabe' + (s.tipo === 'pauta' && nome === 'caminho' ? ' papel' : '')}>{s.tipo === 'tela' ? <Tela s={s} /> : s.tipo === 'lista' ? <Lista s={s} /> : s.tipo === 'pauta' ? <Pauta s={s} d={d} nome={nome} pe={pe} /> : <Assunto s={s} d={d} />}</CabeNaTela>}</main>
         <footer className="rmx-pe"><span>{k + 1} de {slides.length}</span><button type="button" disabled={k === 0} onClick={() => andar(-1)}>Anterior</button><button type="button" className="cheio" autoFocus disabled={k === slides.length - 1} onClick={() => andar(1)}>Próximo</button></footer>
       </div>
     </div>{janela}</>, document.body)
@@ -104,6 +105,11 @@ function Estrada({ s, cab, prox }: { s: S<'andamento'>; cab: ReactNode; prox?: P
 function Lista({ s }: { s: S<'lista'> }) {
   return <div className="rmx-lista"><h1>{s.titulo}</h1><p>{s.sub}</p><ul>{s.linhas.map((l, i) => <li key={i} className={'e-' + l.e}>{l.v ? <strong>{l.v}</strong> : <i>{l.e === 'bom' ? <Ok /> : <Icone n="relogio" t={28} />}</i>}<span><b>{l.t}</b><small>{l.d}</small></span></li>)}</ul></div>
 }
+/** A tela escrita para esta reunião: abertura, número, lista ou texto. */
+function Tela({ s: { x } }: { s: S<'tela'> }) {
+  if (x.tipo === 'lista') return <div className="rmx-lista rmx-tl"><h1>{x.t}</h1>{x.b && <p>{x.b}</p>}<ol>{(x.l ?? []).map((t, i) => <li key={i}><strong>{i + 1}</strong><span><b>{t}</b></span></li>)}</ol></div>
+  return <div className={'rmx-tela ' + x.tipo}>{x.tipo === 'numero' && x.v && <strong className={x.v.length > 9 ? 'longo' : ''}>{x.v}</strong>}<h1 className={x.t.length > 70 ? 'longo' : ''}>{x.t}</h1>{x.b && <p>{x.b}</p>}</div>
+}
 const texto = (l: LinhaPauta, d: DadosSlides) => l.ponto || l.causa || falta(d)
 function Pauta({ s, d, nome, pe }: { s: S<'pauta'>; d: DadosSlides; nome: string; pe: boolean }) {
   const cartas = nome === 'cartas' && !pe
@@ -115,6 +121,7 @@ function Assunto({ s, d }: { s: S<'assunto'>; d: DadosSlides }) {
 }
 /** O mesmo slide para os layouts em cena do Nosso Time. */
 function quadro(s: Slide, d: DadosSlides): Quadro {
+  if (s.tipo === 'tela') return { k: s.k, olho: d.assunto, titulo: s.x.t, valor: s.x.v, tom: '', apoio: s.x.b, itens: s.x.l?.map((t, i) => ({ nome: t, valor: String(i + 1) })) }
   if (s.tipo === 'andamento') return { k: s.k, olho: s.sub, titulo: s.titulo.join(' '), curto: 'Andamento', valor: s.valor, tom: '', itens: s.paradas.map((p) => ({ nome: p.t, detalhe: p.e === 'pronta' ? (p.data ? `Pronta em ${p.data}` : 'Pronta') : p.e === 'agora' ? 'Agora' : 'Depois', tom: p.e === 'pronta' ? 'bom' as const : p.e === 'agora' ? 'atencao' as const : '' as const })) }
   if (s.tipo === 'lista') return { k: s.k, olho: s.sub, titulo: s.titulo, tom: '', itens: s.linhas.map((l) => ({ nome: l.t, valor: l.v, detalhe: l.d, tom: l.e === 'bom' ? 'bom' as const : l.e === 'reg' ? 'atencao' as const : 'ruim' as const })) }
   if (s.tipo === 'pauta') return { k: s.k, olho: `${s.dia}, ${s.hora}`, titulo: s.titulo, tom: '', itens: s.linhas.map((l) => ({ nome: l.t, valor: String(l.n), detalhe: texto(l, d) + (l.quem ? `. Conduz: ${l.quem}` : '') })) }

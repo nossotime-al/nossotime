@@ -7,6 +7,7 @@ import { listaCartoes, pctCartao } from './etapas'
 import type { ProjetoG } from './gestao'
 import type { LeituraMeta } from './metaCentral'
 import type { Item } from './modelo'
+import { telasDe, type ApresReuniaoG, type TelaReuniao } from './apresReuniao'
 
 export type LinhaPauta = { t: string; ponto?: string; quem?: string; /** o que trava, quando o assunto é um projeto */ causa?: string }
 export type Parada = { t: string; e: 'pronta' | 'agora' | 'depois'; /** quando ficou pronta */ data?: string; falta?: string }
@@ -15,6 +16,7 @@ export type Slide =
   | { tipo: 'andamento'; k: string; titulo: string[]; sub: string; paradas: Parada[]; valor: string; quem: string; antes: number; depois: number; prontas: number }
   | { tipo: 'lista'; k: string; titulo: string; sub: string; linhas: LinhaLista[] }
   | { tipo: 'pauta'; k: string; titulo: string; sub: string; hora: string; dia: string; linhas: (LinhaPauta & { n: number })[] }
+  /** dono 28/12: a tela escrita para esta reunião */ | { tipo: 'tela'; k: string; x: TelaReuniao }
   | { tipo: 'assunto'; k: string; n: number; de: number; linha: LinhaPauta }
 
 export const MODELOS_REUNIAO = [{ id: 'caminho', nome: 'Caminho' }, { id: 'cartas', nome: 'Cartas' }, { id: 'letreiro', nome: 'Letreiro' }] as const
@@ -55,7 +57,7 @@ function andamento(x: ProjetoG, m: LeituraMeta | undefined): Slide {
   return { tipo: 'andamento', k: 'and-' + x.i.id, titulo: p1, sub, paradas: l.slice(de, ate), valor: l.length ? valor : '', quem: x.i.responsavel_nome ?? '', antes: de, depois: l.length - ate, prontas }
 }
 
-export type DadosSlides = { quando: number; assunto: string; pauta: LinhaPauta[]; /** quem preenche a pauta */ preenche?: string; /** vazio para quem não vê as metas */ projs?: ProjetoG[]; meta?: LeituraMeta; /** decisões das reuniões passadas */ antes?: Item[]; ultima?: number }
+export type DadosSlides = { /** a apresentação própria desta reunião */ apres?: ApresReuniaoG; /** já aconteceu: fica só o que foi mostrado nela */ encerrada?: boolean; quando: number; assunto: string; pauta: LinhaPauta[]; /** quem preenche a pauta */ preenche?: string; /** vazio para quem não vê as metas */ projs?: ProjetoG[]; meta?: LeituraMeta; /** decisões das reuniões passadas */ antes?: Item[]; ultima?: number }
 
 export function slidesDaPauta(d: DadosSlides, agora = Date.now()): Slide[] {
   const hoje = diaMes(d.quando) === diaMes(agora) && Math.abs(d.quando - agora) < 864e5, dt = new Date(d.quando)
@@ -65,7 +67,10 @@ export function slidesDaPauta(d: DadosSlides, agora = Date.now()): Slide[] {
     ...l.map((x): Slide => ({ tipo: 'assunto', k: 'as-' + x.n, n: x.n, de: l.length, linha: x }))]
 }
 export function slidesDaReuniao(d: DadosSlides, agora = Date.now()): Slide[] {
-  const ps = d.projs ?? [], s: Slide[] = []
+  const escritas = telasDe(d.apres).map((x, i): Slide => ({ tipo: 'tela', k: 'tela-' + i, x }))
+  // a primeira reunião fala do objetivo; a que já aconteceu fica como foi. Nas outras entra também o andamento de hoje, ao vivo
+  if (escritas.length && (d.apres!.primeira || d.encerrada)) return [...escritas, ...slidesDaPauta(d, agora)]
+  const ps = d.projs ?? [], s: Slide[] = [...escritas]
   const graves = [...ps].sort((a, b) => 'pes reg bom'.indexOf(situacaoProjeto(a, agora).e) - 'pes reg bom'.indexOf(situacaoProjeto(b, agora).e) || a.l.feito - b.l.feito)
   if (ps.length > 1) {
     const pg = porPagina(graves, 5)
@@ -74,7 +79,7 @@ export function slidesDaReuniao(d: DadosSlides, agora = Date.now()): Slide[] {
   // cada projeto com o seu caminho; com muitos, os seis que mais precisam (todos já estão na lista acima)
   graves.slice(0, 6).forEach((x) => s.push(andamento(x, ps.length === 1 ? d.meta : undefined)))
   const feitas = ps.flatMap((x) => listaCartoes(x.i.etapas).flatMap((c) => c.etapas).filter((e) => e.feito).map((e) => ({ t: e.texto, em: e.feito!.em, por: e.feito!.nome }))).sort((a, b) => b.em - a.em)
-  if (feitas.length) {
+  if (feitas.length && !escritas.length) {
     const novas = d.ultima ? feitas.filter((e) => e.em > d.ultima!).length : 0, pg = porPagina(feitas.slice(0, 15), 5)
     pg.forEach((x, i) => s.push({ tipo: 'lista', k: 'feitas-' + i, titulo: (feitas.length === 1 ? 'Uma etapa concluída' : `${feitas.length} etapas concluídas`) + paginas(i, pg.length), sub: novas ? `${novas === 1 ? 'Uma delas' : `${novas} delas`} desde a última reunião.` : feitas.length > 15 ? 'As 15 mais novas.' : 'Da mais nova para a mais antiga.', linhas: x.map((e) => ({ t: e.t, d: `Pronta em ${diaMes(e.em)}${e.por ? `, por ${e.por}` : ''}`, e: 'bom' })) }))
   }

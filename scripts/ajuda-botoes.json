@@ -302,7 +302,11 @@
   "Resumo para a reunião": "isento:não é botão principal",
   "Apagar meta": "isento:não é botão principal",
   "aria:Enviar": "isento:não é botão principal",
-  "Perguntar ao Nosso Time responde com os dados da sua gestão": "isento:não é botão principal"
+  "Perguntar ao Nosso Time responde com os dados da sua gestão": "isento:não é botão principal",
+  "Ver": "isento:não é botão principal",
+  "Dinheiro Nada lançado ainda": "isento:não é botão principal",
+  "Reuniões e apresentações reunião reuniões Nenhuma marcada": "isento:não é botão principal",
+  "Número da meta Ver a linha do tempo": "isento:não é botão principal"
  },
  "src/telas/CentralCaminho.tsx": {
   "aria:Fechar": "isento:fechar",
@@ -349,7 +353,11 @@
   "Ver tudo do projeto": "isento:não é botão principal",
   "Escolher arquivos": "grupo:g6-projeto-prova",
   "sem-texto": "isento:✕ que tira o arquivo escolhido",
-  "Marcar uma etapa como feita": "grupo:g6-projeto-prova"
+  "Marcar uma etapa como feita": "grupo:g6-projeto-prova",
+  "a reunião as reuniões Ver Ainda não houve": "isento:não é botão principal",
+  "Ver a linha do tempo": "isento:não é botão principal",
+  "Reuniões e apresentações": "isento:não é botão principal",
+  "Número da meta": "isento:não é botão principal"
  },
  "src/telas/CentralRelatorios.tsx": {
   "sem-texto": "isento:não é botão principal",
@@ -647,7 +655,8 @@
   "Abrir o projeto": "isento:não é botão principal",
   "Cancelar": "isento:cancelar",
   "Foto de · sem foto há dias atrasa dias": "isento:não é botão principal",
-  "Concluir a meta": "isento:o aviso ao lado explica em texto"
+  "Concluir a meta": "isento:o aviso ao lado explica em texto",
+  "lança os gastos Falta escolher quem lança os gastos": "isento:não é botão principal"
  },
  "src/telas/GuardaMunicipal.tsx": {
   "Mostrar menos Ver as cidades": "isento:mostrar mais ou menos"
@@ -1002,7 +1011,8 @@
   "Voltar Voltar à obra Voltar à meta Voltar": "isento:voltar",
   "Descartar as sugestões": "isento:não é botão principal",
   "Continuar Continuar com Continuar sem projetos Continuar": "isento:não é botão principal",
-  "Criando tudo… Concluir e avisar a equipe Marcar as reuniões Concluir sem reunião": "isento:não é botão principal"
+  "Criando tudo… Concluir e avisar a equipe Marcar as reuniões Concluir sem reunião": "isento:não é botão principal",
+  "Pôr outro dia": "isento:não é botão principal"
  },
  "src/telas/Prefeitura.tsx": {
   "› Dados liberados assim que as regras do banco forem publicadas. Carregando…": "grupo:secretarias",
@@ -1435,7 +1445,9 @@
   "Pôr outro assunto": "isento:não é botão principal",
   "Desistir do pedido": "isento:não é botão principal",
   "Passar para Passar Pedir a": "isento:não é botão principal",
-  "Manter": "isento:não é botão principal"
+  "Manter": "isento:não é botão principal",
+  "Escrever de novo com as novidades": "grupo:g9-apres-mudar",
+  "Montar a apresentação": "grupo:g9-apres-mudar"
  },
  "src/telas/Anotacoes.tsx": {
   "Salvar": "isento:salva a anotação que está sendo mudada",
@@ -1503,5 +1515,31 @@
   "sem-texto": "isento:item de lista",
   "Voltar": "isento:voltar",
   "Voltar ao texto de antes": "isento:não é botão principal"
+ },
+ "src/telas/ApresDaReuniao.tsx": {
+  "Tela , Sem título": "isento:não é botão principal",
+  "classe:ar-i": "isento:não é botão principal",
+  "sem-texto": "isento:não é botão principal",
+  "O que você mudou sai. Escrever de novo mesmo? Escrever de novo": "grupo:g9-apres-guardar",
+  "Montando… Montar a apresentação": "grupo:g9-apres-ver",
+  "Abrir a reunião": "isento:não é botão principal",
+  "Ver só as últimas Ver as reuniões": "isento:mostrar mais/menos"
+ },
+ "src/telas/GastoDoProjeto.tsx": {
+  "sem-texto": "isento:não é botão principal",
+  "Trocar": "isento:não é botão principal",
+  "Guardando… Guardar o gasto": "grupo:g9-gasto-lancar",
+  "Cancelar": "isento:cancelar",
+  "Tirar mesmo? Tirar": "isento:não é botão principal",
+  "Ver só os últimos Ver os gastos": "isento:mostrar mais/menos"
+ },
+ "src/telas/IndiceDaMeta.tsx": {
+  "Ver só os últimos Ver os valores": "isento:mostrar mais/menos",
+  "Eu": "isento:não é botão principal",
+  "Deixar como está": "isento:cancelar",
+  "Guardando… Guardar e avisar todos": "grupo:g9-indice-atualizar",
+  "Cancelar": "isento:cancelar",
+  "Fechar a linha do tempo Ver a linha do tempo": "isento:não é botão principal",
+  "Trocar quem alimenta": "grupo:g9-indice-quem"
  }
 }

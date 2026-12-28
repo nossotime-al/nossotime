@@ -46,7 +46,7 @@ function lerRitmo(item, agora) {
   return { ini, feito, previsto, atraso }
 }
 /** Cobrar não conta como novidade (igual à Central). */
-const diasParado = (item, agora) => Math.floor((agora - Math.max((item.plano && item.plano.inicio) || item.criado_em, ...semBuraco(item.registros).filter((r) => r.tipo !== 'cobranca').map((r) => r.em || 0))) / DIA)
+const diasParado = (item, agora) => Math.floor((agora - Math.max((item.plano && item.plano.inicio) || item.criado_em, ...semBuraco(item.registros).filter((r) => r.tipo !== 'cobranca' && r.tipo !== 'indice').map((r) => r.em || 0))) / DIA)
 
 const casaDe = (item, u) => { const o = item.participantes && item.participantes[u] && item.participantes[u].org; return typeof o === 'string' && /^[\w-]{1,80}$/.test(o) ? o : '' }
 /** Quem responde pelo projeto: os responsáveis; sem eles, quem recebeu. Nunca quem mandou, e só quem está ativo. */

@@ -38,6 +38,14 @@ export function metaSugerida(n: NonNullable<Conclusao['numero']>, alcancada: boo
 export type Adiada = { em: number; motivo: Motivo }
 
 const DIA = 864e5
+/**
+ * Dono 28/12: "mesmo que ele chegue na meta alcançada no início ou na metade, a finalização daquela meta cabe ao chefe que criou".
+ * Devolve quem finaliza; null = quem criou não é mais chefe daqui, e aí vale qualquer chefe da pasta. A mesma regra está em scripts/regras.mjs.
+ */
+export function quemFinaliza(p: Pick<Plano, 'por' | 'aprovado_por'>, membros: { id: string; nome: string; ativo?: boolean; tipo: string }[]): { id: string; nome: string } | null {
+  const chefe = (id?: string) => membros.find((m) => m.id === id && m.ativo === true && ['secretario', 'prefeito', 'vice_prefeito'].includes(m.tipo))
+  return chefe(p.por) ?? chefe(p.aprovado_por) ?? null
+}
 export const NOME_RES: Record<Resultado, string> = { cumprida: 'Cumprida', parte: 'Cumprida em parte', nao: 'Não cumprida' }
 
 /* ------------------------------------------------------------------ quando perguntar ao chefe */

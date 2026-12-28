@@ -871,7 +871,7 @@ function resumoDoPlano(planos, itens, agora) {
       const ini = i.plano?.inicio || i.criado_em
       const devia = Math.max(0, Math.min(100, Math.round((agora - ini) / Math.max(864e5, i.prazo - ini) * 100)))
       const prox = es.find((e) => !e.feito)
-      const ult = Math.max(ini, ...Object.values(i.registros || {}).filter((r) => r && r.tipo !== 'cobranca').map((r) => Number(r.em) || 0))
+      const ult = Math.max(ini, ...Object.values(i.registros || {}).filter((r) => r && r.tipo !== 'cobranca' && r.tipo !== 'indice').map((r) => Number(r.em) || 0))
       out.push(`- projeto "${String(i.titulo || '').slice(0, 120)}" (programa ${String(pr.nome || '').slice(0, 60)}): ${feito}% feito, devia ${devia}%, prazo ${br(i.prazo)}, responsável ${i.responsavel_nome || 'não definido'}, última novidade ${br(ult)}${prox ? `, próxima etapa "${String(prox.texto || '').slice(0, 100)}" na fase "${String(prox.fase || '').slice(0, 60)}"` : ''}`)
     }
   }
@@ -1003,6 +1003,16 @@ functions.http('ia', async (req, res) => {
       // dono 27/12: a análise do time sobre a meta (vai chegar ou não, o que travou, o que mudar) e a pergunta do chefe
       const { analisarMeta } = require('./analise-meta')
       return res.json(await analisarMeta({ u, inst, org, corpo: req.body, comLimite, lerJson }))
+    }
+    if (tipo === 'apres_reuniao' && idOk(inst)) {
+      // dono 28/12: a apresentação de cada reunião da meta (a primeira fala do objetivo; as outras, do que já se fez)
+      const { apresDaReuniao } = require('./apres-reuniao')
+      return res.json(await apresDaReuniao({ u, inst, org, corpo: req.body, comLimite, lerJson }))
+    }
+    if (tipo === 'indice_meta' && idOk(inst)) {
+      // dono 28/12: a linha do tempo do índice da meta e quem alimenta (não usa análise)
+      const { indiceDaMeta } = require('./indice-meta')
+      return res.json(await indiceDaMeta({ u, inst, org, corpo: req.body }))
     }
     if (tipo === 'filme_ano' && idOk(inst)) {
       const { frasesDoFilme } = require('./filme-do-ano')

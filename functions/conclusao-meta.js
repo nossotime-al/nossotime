@@ -10,7 +10,8 @@ const valores = (o) => Object.values(o || {}).filter(Boolean)
 /** 'alcancou' | 'projetos' | 'prazo' | null. itens = { id: item } dos projetos da meta. */
 function motivoDe(p, itens, agora) {
   const m = p.meta, ids = valores(p.programas).flatMap((g) => Object.keys(g.itens || {})), l = ids.map((id) => itens[id]).filter(Boolean)
-  if (m && m.de === 'mao') {
+  // dono 28/12: o índice dos Dados públicos também é anotado (functions/indice-meta.js)
+  if (m && (m.de === 'mao' || (m.de !== 'obra' && m.atual != null))) {
     const v = m.atual != null ? m.atual : m.base, desce = m.meta < m.base || (m.meta === m.base && m.sentido === 'descer')
     if (desce ? v <= m.meta : v >= m.meta) return 'alcancou'
   }

@@ -24,9 +24,9 @@ import { anotarNucleo } from '../lib/dados'
 import { chaveDoNumero, escutarPlanos, guardarMetaNova, porDadoNoPlano, tirarDadoDoPlano, type Plano as TPlano } from '../lib/plano'
 import type { Item, Membro, Reuniao } from '../lib/modelo'
 import {
-  DIA, chaveAcao, corDaNota, indiceGestao, lerObjetivo, lerPromessa,
-  projetosDe, riscosDe, sugerirConvenio, verbaParada,
-  type Estado, type LigacaoConvenio, type LigacaoLei, type ProjetoG, type Promessa, type RespostaRisco,
+  DIA, chaveAcao, corDaNota, indiceGestao, lerPromessa,
+  projetosDe, riscosDe,
+  type Estado, type ProjetoG, type Promessa, type RespostaRisco,
 } from '../lib/gestao'
 import { diasSemNovidade, fraseTopo, montarArvore, semObjetivo, SEM_OBJETIVO, situacaoProjeto } from '../lib/arvore'
 import { fraseCaminho, resultadosDe } from '../lib/caminho'
@@ -34,7 +34,7 @@ import { fraseChegada, fraseDaMeta, fraseMetas, lerMeta, numerosDoApp, type Meta
 import { useLeituras, useResumo } from '../lib/leituraDado'
 import { mudouDesdeVisto } from '../lib/central'
 import { ehChefe, fechado, monitorado, podeCriarMeta } from '../lib/modelo'
-import { fraseDoMotivo, jaConcluida, motivoDeConcluir, pedeConclusao } from '../lib/conclusao'
+import { fraseDoMotivo, jaConcluida, motivoDeConcluir, pedeConclusao, quemFinaliza } from '../lib/conclusao'
 import { useMeuPainel } from '../lib/meuPainel'
 import { CentralArvore, ehVista, PainelDoProjeto, PainelObjetivo, type Vista } from './CentralArvore'
 import { CentralAcompanho, projetoNaCentral } from './CentralAcompanho'
@@ -49,10 +49,11 @@ import { CentralRelatorios } from './CentralRelatorios'
 import { mudouMeta } from '../lib/metaVista'
 import { useIndicadoresCentral } from './Central'
 import { fmt, contaMeta, useMetas, type Indicador } from './Metas'
-import { useIndicador } from './banco/dados'
 import { PlanoTela, type MetaPronta } from './Plano'
 import { fontesDados } from './DadosTela'
 import { PorCima, TelaFixa } from './TelaFixa'
+import { custoDe, emReais, financeiroDe } from '../lib/financeiro'
+import { GastoDoProjeto } from './GastoDoProjeto'
 import { Ajuda } from './Ajuda'
 import './gestao.css'
 import './tela-fixa.css'
@@ -68,8 +69,6 @@ const ANTIGOS: Record<string, Vista> = { dinheiro: 'dinheiro', riscos: 'riscos',
 const NOME_E: Record<Estado, string> = { bom: 'No ritmo', reg: 'Atrasando', pes: 'Atrasado' }
 const dataCurta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
 const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-const reais = (v: number) => (Math.abs(v) >= 1e9 ? `R$ ${(v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} bi` : Math.abs(v) >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil`)
-const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0)
 const base = (org = ORG) => `instituicoes/${INST}/orgaos/${org}`
 const quem = (eu: Membro) => (eu.nome || '').trim().split(/\s+/)[0] || 'Você'
 
@@ -154,9 +153,6 @@ function useNo<T>(caminho: string) {
   return v
 }
 
-type Convenio = { numero: string; objeto: string; situacao: string; orgao: string; convenente: string; ministerio: string; valor: number; liberado: number; fim?: string; dias?: number }
-type Siconfi = { periodo_rotulo?: string; areas?: Record<string, { nome: string; dotacao?: number; empenhado?: number; liquidado?: number; pago?: number; subfuncoes?: { nome: string; dotacao?: number; empenhado?: number; liquidado?: number }[] }> }
-type ProgramaAberto = { nome?: string; programa?: string; orgao?: string; fim?: string; data_fim?: string; valor?: number; objeto?: string }
 
 export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, membros, topo = false }: { eu: Membro; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; area: string | null; podeMetas: boolean; nomeOrg: string; membros?: Membro[]; /** vê todas as secretarias (Governador, Prefeito e o gabinete deles) */ topo?: boolean }) {
   const end = useEndereco()
@@ -204,10 +200,10 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const frase = useMemo(() => fraseTopo(arv, projs), [arv, projs])
   const resumo = useResumo(area)
   const rs = useMemo(() => resultadosDe(resumo ?? [], area), [resumo, area])
-  const podeMeta = topo || podeMetas ? 'todas' as const : eu.tipo === 'secretario' && area ? 'pasta' as const : null
-  const extras: ExtrasPlano = { projs, ind, metas, promessas, podeMetas, quem: quem(eu), comMeta: [...Object.keys(metas ?? {}), ...(planos ?? []).flatMap((p) => (p.estado === 'valendo' && p.meta?.k ? [p.meta.k] : []))] }
-  // todas as metas: as que têm gestão e as dos Dados públicos que ainda não têm (dono 23/12: "meta primeiro, gestão depois")
   const doApp = useMemo(() => numerosDoApp(itensUsados), [itensUsados])
+  const podeMeta = topo || podeMetas ? 'todas' as const : eu.tipo === 'secretario' && area ? 'pasta' as const : null
+  const extras: ExtrasPlano = { reunioes, doApp, projs, ind, metas, promessas, podeMetas, quem: quem(eu), comMeta: [...Object.keys(metas ?? {}), ...(planos ?? []).flatMap((p) => (p.estado === 'valendo' && p.meta?.k ? [p.meta.k] : []))] }
+  // todas as metas: as que têm gestão e as dos Dados públicos que ainda não têm (dono 23/12: "meta primeiro, gestão depois")
   // a meta criada a partir de um número lido na tela do dado se atualiza com a leitura dele
   const kLidos = useMemo(() => (planos ?? []).flatMap((p) => (p.estado === 'valendo' && p.meta?.k?.startsWith('lido:') ? [p.meta.k] : [])), [planos])
   const lidos = useLeituras(kLidos.map((k) => k.split(':')[1]))
@@ -221,7 +217,8 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const chefe = ehChefe(eu.tipo)
   // dono 27/12: só os chefes e a super secretaria criam meta
   const criaMeta = podeCriarMeta(eu)
-  const prontas = useMemo(() => (chefe ? lista.flatMap(({ o, m }) => { const motivo = motivoDeConcluir(m, o.ps.map((x) => x.i.status)); return pedeConclusao(motivo, o.p.adiada) ? [{ id: o.p.id, frase: fraseDoMotivo(motivo!, m.titulo.replace(/\.$/, '')) }] : [] }) : []), [chefe, lista])
+  const finaliza = useCallback((p: TPlano) => { const q = quemFinaliza(p, membros ?? []); return chefe && (!q || q.id === eu.id) }, [chefe, membros, eu.id])
+  const prontas = useMemo(() => (chefe ? lista.filter(({ o }) => finaliza(o.p)).flatMap(({ o, m }) => { const motivo = motivoDeConcluir(m, o.ps.map((x) => x.i.status)); return pedeConclusao(motivo, o.p.adiada) ? [{ id: o.p.id, frase: fraseDoMotivo(motivo!, m.titulo.replace(/\.$/, '')) }] : [] }) : []), [chefe, lista, finaliza])
   // o aviso da aba conta também as metas que mudaram desde o último Ciente
   const mudaram = Object.values(meu.central ?? {}).filter((c) => mudouDesdeVisto(c) && !projetoNaCentral(c, itensUsados)).length + lista.filter(({ m }) => mudouMeta(m, meu.metasVistas?.[m.id])).length
   const projeto = end.projeto ? projs.find((x) => x.i.id === end.projeto) : undefined
@@ -304,62 +301,22 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
       </div>
       {mudando && aberta && <MudarMeta p={aberta.o.p} m={aberta.m} extras={extras} pode={podeMeta} ir={ir} fechar={() => setMudando(false)} />}
       {vendo && aberta && (aberta.o.p.id.startsWith('_ind_') ? <MudarMeta p={aberta.o.p} m={aberta.m} extras={extras} pode={podeMeta} ir={ir} fechar={() => setVendo(false)} />
-        : <JanelaCentral larga titulo={aberta.o.p.objetivo} fechar={() => setVendo(false)}><PainelObjetivo o={aberta.o} eu={eu} extras={extras} ir={ir} escolher={irProjeto} concluir={chefe ? () => irConcluir(aberta.o.p.id) : undefined} /></JanelaCentral>)}
-      {end.concluir && aberta && chefe && aberta.o.p.id !== SEM_OBJETIVO && <ConcluirMeta analisar={() => irAnalise(aberta.o.p.id)} key={'c' + aberta.o.p.id} x={aberta} eu={eu} membros={membros ?? []} porMetaPublica={porMetaPublica} continuou={(pid) => location.replace(`#painel/central/meta/${encodeURIComponent(pid)}`)} extras={extras} numeros={numeros} sair={() => voltarUm(`#painel/central/meta/${encodeURIComponent(aberta.o.p.id)}`)} pronto={(pid) => location.replace(`#painel/central/historico/${encodeURIComponent(pid)}`)} />}
+        : <JanelaCentral larga titulo={aberta.o.p.objetivo} fechar={() => setVendo(false)}><PainelObjetivo o={aberta.o} eu={eu} extras={extras} ir={ir} escolher={irProjeto} concluir={finaliza(aberta.o.p) ? () => irConcluir(aberta.o.p.id) : undefined} /></JanelaCentral>)}
+      {end.concluir && aberta && finaliza(aberta.o.p) && aberta.o.p.id !== SEM_OBJETIVO && <ConcluirMeta analisar={() => irAnalise(aberta.o.p.id)} key={'c' + aberta.o.p.id} x={aberta} eu={eu} membros={membros ?? []} porMetaPublica={porMetaPublica} continuou={(pid) => location.replace(`#painel/central/meta/${encodeURIComponent(pid)}`)} extras={extras} numeros={numeros} sair={() => voltarUm(`#painel/central/meta/${encodeURIComponent(aberta.o.p.id)}`)} pronto={(pid) => location.replace(`#painel/central/historico/${encodeURIComponent(pid)}`)} />}
     </TelaFixa>
   )
 }
 
-/* ------------------------------------------------------------------ painel do projeto no Plano (lei, dinheiro de fora, promessa, indicador) */
-export type ExtrasPlano = { projs: ProjetoG[]; ind: Indicador[]; metas: ReturnType<typeof useMetas>; promessas: Promessa[]; podeMetas: boolean; quem: string; /** números que já são meta de alguém: aparecem primeiro */ comMeta?: string[] }
+/* ------------------------------------------------------------------ painel do projeto no Plano (gasto e promessa) */
+export type ExtrasPlano = { /** as reuniões de cada meta, com as apresentações */ reunioes?: Reuniao[]; doApp?: Numero[]; projs: ProjetoG[]; ind: Indicador[]; metas: ReturnType<typeof useMetas>; promessas: Promessa[]; podeMetas: boolean; quem: string; /** números que já são meta de alguém: aparecem primeiro */ comMeta?: string[] }
 
-/** Ligações do projeto selecionado (cada uma sugerida pelo Nosso Time e confirmada por quem decide). */
-export function PainelProjeto({ x, extras }: { x: ProjetoG; extras: ExtrasPlano }) {
-  const sc = useIndicador<Siconfi>('siconfi')
-  const cv = useIndicador<{ lista?: Convenio[] }>('convenios_federais')
-  const [ligando, setLigando] = useState<'lei' | 'conv' | 'prom' | null>(null)
-  const caminho = `${base(x.i.org)}/itens/${x.i.id}/plano`
-  const opcoesLei = useMemo(() => Object.entries(sc?.areas ?? {}).flatMap(([k, a]) => [
-    { k, nome: a.nome, dotacao: a.dotacao, empenhado: a.empenhado },
-    ...(a.subfuncoes ?? []).map((s) => ({ k, nome: `${a.nome} · ${s.nome}`, dotacao: s.dotacao, empenhado: s.empenhado })),
-  ]), [sc])
-  const lerLei = (l: LigacaoLei) => opcoesLei.find((o) => chaveAcao(o.nome) === chaveAcao(l.acao))
-  const ligarLei = (o: (typeof opcoesLei)[number] | null) => { void update(ref(db, caminho), { lei: o ? limpo({ acao: o.nome, previsto: o.dotacao, confirmado_por: extras.quem, em: Date.now() }) : null }); setLigando(null) }
-  const lista = cv?.lista ?? []
-  const sug = !x.conv ? sugerirConvenio(x.i.titulo + ' ' + x.plano.objetivo, lista) : null
-  const ligarConv = (c: Convenio | null) => { void update(ref(db, caminho), { convenio: c ? limpo({ numero: c.numero, objeto: c.objeto.slice(0, 200), valor: c.valor, liberado: c.liberado, fim: c.fim, confirmado_por: extras.quem, em: Date.now() }) as LigacaoConvenio : null }); setLigando(null) }
-  const convVivo = x.conv ? lista.find((c) => c.numero === x.conv!.numero) : undefined
+/** O gasto do projeto e a promessa que ele cumpre. Dono 28/12: saíram a ligação com a lei do orçamento e os convênios. */
+export function PainelProjeto({ x, extras, eu }: { x: ProjetoG; extras: ExtrasPlano; eu: Membro }) {
+  const [ligando, setLigando] = useState<'prom' | null>(null)
   const prom = extras.promessas.filter((p) => p.itens?.[x.i.id])
-  const lei = x.lei ? lerLei(x.lei) : undefined
   return (
     <div className="gs-pp">
-      <div className={'gs-lig ' + (x.lei ? (lei && lei.dotacao && (lei.empenhado ?? 0) / lei.dotacao < 0.1 ? 'pes' : 'bom') : 'neutro')}>
-        <p className="gs-rot2">NA LEI DO ORÇAMENTO (LOA)</p>
-        {x.lei ? <>
-          <b>{x.lei.acao}</b>
-          {lei ? <span>Previsto na lei: {lei.dotacao ? reais(lei.dotacao) : '—'} · já reservado (empenhado): {lei.empenhado != null ? reais(lei.empenhado) : '—'}{lei.dotacao && lei.empenhado != null ? ` (${pct(lei.empenhado, lei.dotacao)}%)` : ''}</span> : <span>O valor aparece na próxima leitura das contas (Siconfi).</span>}
-          <small>{sc?.periodo_rotulo ? `Contas até ${sc.periodo_rotulo}. ` : ''}Ligado por {x.lei.confirmado_por}.</small>
-          <button type="button" className="gs-link" onClick={() => setLigando('lei')}>Trocar</button>
-        </> : <>
-          <span>Ligue o projeto à área do orçamento para ver o previsto na lei e o gasto.</span>
-          <button type="button" className="gs-sec" onClick={() => setLigando('lei')}>Ligar à lei</button>
-        </>}
-        {ligando === 'lei' && <Escolher titulo="Área e subárea do orçamento" opcoes={opcoesLei.map((o) => ({ id: o.nome, t: o.nome, s: o.dotacao ? `previsto ${reais(o.dotacao)}` : '' }))} vazio="As contas do orçamento aparecem depois da coleta do Siconfi." escolher={(id) => ligarLei(opcoesLei.find((o) => o.nome === id) ?? null)} tirar={x.lei ? () => ligarLei(null) : undefined} fechar={() => setLigando(null)} />}
-      </div>
-
-      <div className={'gs-lig ' + (x.conv ? (verbaParada({ valor: convVivo?.valor ?? x.conv.valor ?? 0, liberado: convVivo?.liberado ?? x.conv.liberado ?? 0, dias: convVivo?.dias }) ? 'reg' : 'bom') : 'neutro')}>
-        <p className="gs-rot2">DINHEIRO DE FORA</p>
-        {x.conv ? <>
-          <b>Convênio {x.conv.numero}</b>
-          <span>{reais(convVivo?.valor ?? x.conv.valor ?? 0)} aprovados · {reais(convVivo?.liberado ?? x.conv.liberado ?? 0)} liberados</span>
-          {(convVivo?.fim ?? x.conv.fim) && <small>Prazo para usar: {convVivo?.fim ?? x.conv.fim}{convVivo?.dias != null ? ` (${convVivo.dias} dias)` : ''}.</small>}
-          <button type="button" className="gs-link" onClick={() => setLigando('conv')}>Trocar</button>
-        </> : <>
-          {sug ? <span>O Nosso Time achou um convênio que parece deste projeto: <b>{sug.numero}</b>, {sug.objeto.slice(0, 90)}{sug.objeto.length > 90 ? '…' : ''}</span> : <span>Nenhum convênio ligado.</span>}
-          <div className="gs-acoes">{sug && <button type="button" className="gs-prim" onClick={() => ligarConv(sug)}>Confirmar</button>}<button type="button" className="gs-sec" onClick={() => setLigando('conv')}>Escolher convênio</button></div>
-        </>}
-        {ligando === 'conv' && <Escolher titulo="Convênios do cliente" opcoes={lista.map((c) => ({ id: c.numero, t: `${c.numero} · ${c.ministerio || c.orgao}`, s: `${reais(c.valor)} · ${c.objeto.slice(0, 80)}` }))} vazio="Os convênios aparecem depois da coleta dos Recursos federais." escolher={(id) => ligarConv(lista.find((c) => c.numero === id) ?? null)} tirar={x.conv ? () => ligarConv(null) : undefined} fechar={() => setLigando(null)} />}
-      </div>
+      <div className="gs-lig neutro"><GastoDoProjeto item={x.i} eu={eu} /></div>
 
       <div className={'gs-lig ' + (prom.length ? 'bom' : 'neutro')}>
         <p className="gs-rot2">PROMESSA DA GESTÃO</p>
@@ -453,73 +410,22 @@ export function PromessasGestao({ extras }: { extras: ExtrasPlano }) {
 }
 
 /* ------------------------------------------------------------------ Dinheiro */
-export function Dinheiro({ projs, planos, eu, ir, abrirObjetivo }: { abrirObjetivo: (id: string) => void; projs: ProjetoG[]; planos: TPlano[]; eu: Membro; ir: (h: string) => void }) {
-  const sc = useIndicador<Siconfi>('siconfi')
-  const cv = useIndicador<{ lista?: Convenio[]; coletado_em?: number }>('convenios_federais')
-  const pa = useIndicador<{ lista?: ProgramaAberto[]; programas?: ProgramaAberto[] }>('programas_abertos')
-  const objs = planos.filter((p) => p.estado === 'valendo').map((p) => {
-    const ps = projs.filter((x) => x.plano.id === p.id)
-    const leis = [...new Map(ps.filter((x) => x.lei).map((x) => [chaveAcao(x.lei!.acao), x.lei!])).values()]
-    const areas = leis.map((l) => {
-      const [a, s] = l.acao.split(' · ')
-      const ar = Object.values(sc?.areas ?? {}).find((y) => chaveAcao(y.nome) === chaveAcao(a))
-      const sub = s ? ar?.subfuncoes?.find((y) => chaveAcao(y.nome) === chaveAcao(s)) : undefined
-      return sub ?? ar
-    }).filter(Boolean) as { dotacao?: number; empenhado?: number; liquidado?: number }[]
-    return { p, ps, orc: ps.reduce((s, x) => s + (x.orc ?? 0), 0), feito: lerObjetivo(ps).feito, lei: areas.reduce((s, a) => s + (a.dotacao ?? 0), 0), emp: areas.reduce((s, a) => s + (a.empenhado ?? 0), 0), liq: areas.reduce((s, a) => s + (a.liquidado ?? 0), 0), ligados: ps.filter((x) => x.lei).length }
-  })
-  const tot = { orc: objs.reduce((s, o) => s + o.orc, 0), lei: objs.reduce((s, o) => s + o.lei, 0), emp: objs.reduce((s, o) => s + o.emp, 0), liq: objs.reduce((s, o) => s + o.liq, 0) }
-  const ligados = projs.filter((x) => x.conv)
-  const lista = cv?.lista ?? []
-  const fora = ligados.map((x) => ({ x, c: lista.find((c) => c.numero === x.conv!.numero) ?? ({ numero: x.conv!.numero, objeto: x.conv!.objeto ?? '', valor: x.conv!.valor ?? 0, liberado: x.conv!.liberado ?? 0, fim: x.conv!.fim } as Convenio) }))
-  const somaFora = fora.reduce((s, y) => s + Math.max(0, y.c.valor - y.c.liberado), 0)
-  const sugestoes = projs.filter((x) => !x.conv).map((x) => ({ x, c: sugerirConvenio(x.i.titulo + ' ' + x.plano.objetivo, lista) })).filter((y) => y.c).slice(0, 3)
-  const parados = lista.filter((c) => verbaParada(c)).sort((a, b) => (a.dias ?? 999) - (b.dias ?? 999)).slice(0, 3)
-  const abertos = (pa?.lista ?? pa?.programas ?? []).slice(0, 3)
-  const mx = Math.max(1, ...objs.map((o) => Math.max(o.lei, o.orc)))
+/** Dono 28/12: no lugar do orçamento da lei e dos convênios, quanto cada meta já custou e quem lança o gasto de cada projeto. */
+export function Dinheiro({ projs, planos, ir, abrirObjetivo }: { abrirObjetivo: (id: string) => void; projs: ProjetoG[]; planos: TPlano[]; ir: (h: string) => void }) {
+  const tot = custoDe(projs), sem = projs.filter((x) => !fechado(x.i) && !financeiroDe(x.i)).length
+  const metas = [...planos.filter((p) => p.estado === 'valendo').map((p) => ({ id: p.id, nome: p.objetivo })), { id: SEM_OBJETIVO, nome: 'Projetos sem meta' }]
+    .map((m) => { const ps = projs.filter((x) => (m.id === SEM_OBJETIVO ? !planos.some((p) => p.id === x.plano.id && p.estado === 'valendo') : x.plano.id === m.id)); return { ...m, ps, c: custoDe(ps) } }).filter((m) => m.ps.length).sort((a, b) => b.c.gasto - a.c.gasto)
   return (
     <div className="gs-din">
-      <section className="gs-card" aria-label="Orçamento da lei e gasto por objetivo">
-        <p className="gs-rot">ORÇAMENTO DA LEI X GASTO, POR OBJETIVO</p>
-        <div className="gs-tres">
-          <div><small>previsto na lei (áreas ligadas)</small><b>{tot.lei ? reais(tot.lei) : '—'}</b></div>
-          <div><small>já reservado (empenhado)</small><b className="gs-acento">{tot.emp ? reais(tot.emp) : '—'}</b></div>
-          <div><small>orçamento previsto dos projetos</small><b className="gs-ouro">{tot.orc ? reais(tot.orc) : '—'}</b></div>
-        </div>
-        <span className="gs-leg"><i className="gs-l-lei" />previsto na lei <i className="gs-l-emp" />já reservado <i className="gs-l-orc" />previsto nos projetos</span>
-        {objs.map((o) => (
-          <button key={o.p.id} type="button" className="gs-din-l" onClick={() => abrirObjetivo(o.p.id)}>
-            <span><b>{o.p.objetivo}</b><small>{o.ligados ? `${o.ligados} de ${o.ps.length} projetos ligados à lei` : 'nenhum projeto ligado à lei ainda'} · {o.feito}% feito</small></span>
-            <span className="gs-barras">
-              {o.lei > 0 && <span className="gs-b-lei" style={{ width: `${(o.lei / mx) * 100}%` }}><i className="gs-b-emp" style={{ width: `${pct(o.emp, o.lei)}%` }} /></span>}
-              {o.orc > 0 && <span className="gs-b-orc" style={{ width: `${(o.orc / mx) * 100}%` }} />}
-            </span>
-            <em className={o.lei && pct(o.emp, o.lei) - o.feito > 20 ? 'gs-ruim' : ''}>{o.lei ? `${pct(o.emp, o.lei)}% da lei já reservado` : o.orc ? reais(o.orc) : '—'}</em>
-          </button>
-        ))}
-        <p className="gs-mut gs-nota">A lei e o gasto vêm das contas públicas do cliente (Siconfi{sc?.periodo_rotulo ? `, até ${sc.periodo_rotulo}` : ''}). Cada projeto é ligado à sua área do orçamento no próprio projeto, em Dinheiro.</p>
-      </section>
-      <section className="gs-card" aria-label="Dinheiro de fora">
-        <p className="gs-rot">DINHEIRO DE FORA QUE PODE PAGAR OS PROJETOS</p>
-        <p className="gs-grande gs-bom">{somaFora ? reais(somaFora) : '—'}</p>
-        <p className="gs-mut">{ligados.length ? `ainda a liberar nos ${ligados.length} convênios ligados aos projetos` : 'Ligue os convênios aos projetos no próprio projeto, em Dinheiro.'}</p>
-        {fora.map(({ x, c }) => { const parado = verbaParada(c); return (
-          <button key={x.i.id} type="button" className={'gs-conv' + (parado ? ' reg' : '')} onClick={() => ir(rotaItem(x.i))}>
-            <span><b>Convênio {c.numero}{c.ministerio ? ` · ${c.ministerio}` : ''}</b><small>paga: {x.i.titulo}</small>{parado && <small className="gs-ouro">Quase nada liberado{c.fim ? `; prazo para usar: ${c.fim}` : ''}.</small>}</span>
-            <span className="gs-dir"><b>{reais(c.valor)}</b><i className={'gs-tag ' + (parado ? 'gs-tag-reg' : 'gs-tag-ok')}>{parado ? 'verba parada' : `liberado ${pct(c.liberado, c.valor)}%`}</i></span>
-          </button>) })}
-        {sugestoes.length > 0 && <div className="gs-sug"><p className="gs-rot2">O NOSSO TIME ACHOU CONVÊNIOS QUE PARECEM DOS PROJETOS</p>
-          {sugestoes.map(({ x, c }) => <div key={x.i.id} className="gs-sug-l"><span><b>{c!.numero}</b> para <b>{x.i.titulo}</b><small>{c!.objeto.slice(0, 110)}</small></span>
-            <button type="button" className="gs-prim" onClick={() => void update(ref(db, `${base(x.i.org)}/itens/${x.i.id}/plano`), { convenio: limpo({ numero: c!.numero, objeto: c!.objeto.slice(0, 200), valor: c!.valor, liberado: c!.liberado, fim: c!.fim, confirmado_por: quem(eu), em: Date.now() }) })}>Confirmar</button></div>)}
-        </div>}
-        {parados.length > 0 && <div className="gs-sug"><p className="gs-rot2">VERBA PARADA NO CLIENTE</p>
-          {parados.map((c) => <p key={c.numero} className="gs-mut">{c.numero} · {reais(c.valor - c.liberado)} sem liberar{c.dias != null ? ` · termina em ${c.dias} dias` : ''}</p>)}
-        </div>}
-        {abertos.length > 0 && <div className="gs-sug gs-novo"><p className="gs-rot2">DINHEIRO NOVO: PROGRAMAS FEDERAIS ABERTOS</p>
-          {abertos.map((a, k) => <p key={k}>{a.nome ?? a.programa}{a.orgao ? ` · ${a.orgao}` : ''}{a.fim ?? a.data_fim ? ` · até ${a.fim ?? a.data_fim}` : ''}</p>)}
-          <button type="button" className="gs-link" onClick={() => ir('#dados/programas')}>Ver todos</button>
-        </div>}
-        <button type="button" className="gs-prim gs-larga" onClick={() => ir('#dados/convenios')}>Ver todos os convênios</button>
+      <section className="gs-card gp-metas" aria-label="Quanto custa cada meta">
+        <div className="gp-tot"><div><b>{emReais(tot.gasto)}</b><small>gastos até agora</small></div>{tot.previsto > 0 && <div><b>{emReais(tot.previsto)}</b><small>previstos nos projetos</small></div>}{sem > 0 && <div><b>{sem}</b><small>{sem === 1 ? 'projeto sem quem lance os gastos' : 'projetos sem quem lance os gastos'}</small></div>}</div>
+        {metas.map((m) => (
+          <div key={m.id} className={'gp-meta' + (m.c.passou ? ' passou' : '')}>
+            <button type="button" onClick={() => abrirObjetivo(m.id)}><b>{m.nome}</b><strong>{emReais(m.c.gasto)}</strong></button>
+            {m.c.pct != null && <span className="gp-barra" role="img" aria-label={`${m.c.pct}% do previsto`}><i style={{ width: `${Math.min(100, m.c.pct)}%` }} /></span>}
+            <ul>{m.ps.map((x) => { const f = financeiroDe(x.i); return <li key={x.i.id}><button type="button" onClick={() => ir(rotaItem(x.i))}><span>{x.i.titulo}<small className={f ? '' : 'falta'}>{f ? `${f.nome} lança os gastos` : 'Falta escolher quem lança os gastos'}</small></span><em>{emReais(x.gasto)}{x.orc ? ` de ${emReais(x.orc)}` : ''}</em></button></li> })}</ul>
+          </div>))}
+        {!metas.length && <p className="gs-mut">Os gastos aparecem aqui quando a meta tiver projetos.</p>}
       </section>
     </div>
   )

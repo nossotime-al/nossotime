@@ -8,17 +8,17 @@ import './busca-pessoa.css'
 
 export type PessoaDaBusca = { id: string; nome: string; usuario?: string; /** setor, cargo ou secretaria: aparece embaixo do nome e também serve para achar */ sub?: string }
 
-export function BuscaPessoa({ pessoas, valor = '', escolher, rotulo, vazio, limpar, trava, foco }: {
+export function BuscaPessoa({ pessoas, valor = '', escolher, rotulo, vazio, limpar, trava, foco, varias }: {
   pessoas: PessoaDaBusca[]; valor?: string; escolher: (id: string) => void; rotulo: string
   /** o que o campo diz sem ninguém escolhido */ vazio: string
   /** a linha que tira a escolha (ex.: "Eu mesmo faço a ata") */ limpar?: string
-  trava?: boolean; foco?: boolean }) {
+  trava?: boolean; foco?: boolean; /** dono 28/12: escolher várias seguidas; a lista continua aberta */ varias?: boolean }) {
   const [aberta, setAberta] = useState(false), [q, setQ] = useState(''), [k, setK] = useState(0), [lugar, setLugar] = useState<CSSProperties>({})
   const campo = useRef<HTMLInputElement>(null), lista = useRef<HTMLDivElement>(null), id = useId()
   const atual = pessoas.find((m) => m.id === valor), achadas = acharPessoas(pessoas, q, (m) => (m.sub ? [m.sub] : []))
   const linhas: PessoaDaBusca[] = [...(limpar && !q.trim() ? [{ id: '', nome: limpar }] : []), ...achadas]
   const fechar = () => { setAberta(false); setQ(''); setK(0) }
-  const pegar = (m?: PessoaDaBusca) => { if (!m) return; escolher(m.id); fechar(); campo.current?.blur() }
+  const pegar = (m?: PessoaDaBusca) => { if (!m) return; escolher(m.id); if (varias && pessoas.length > 1) { setQ(''); setK(0) } else { fechar(); campo.current?.blur() } }
 
   useLayoutEffect(() => {
     if (!aberta) return
@@ -35,7 +35,7 @@ export function BuscaPessoa({ pessoas, valor = '', escolher, rotulo, vazio, limp
     medir()
     addEventListener('scroll', medir, true); addEventListener('resize', medir); window.visualViewport?.addEventListener('resize', medir)
     return () => { removeEventListener('scroll', medir, true); removeEventListener('resize', medir); window.visualViewport?.removeEventListener('resize', medir) }
-  }, [aberta])
+  }, [aberta, pessoas.length]) // cada nome escolhido empurra o campo: a lista acompanha
   useEffect(() => { if (aberta) lista.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }) }, [k, aberta])
 
   const tecla = (e: KeyboardEvent) => {
@@ -49,6 +49,7 @@ export function BuscaPessoa({ pessoas, valor = '', escolher, rotulo, vazio, limp
         value={aberta ? q : atual?.nome ?? ''} placeholder={aberta ? 'Digite o nome' : vazio} disabled={trava} autoFocus={foco}
         onFocus={() => setAberta(true)} onClick={() => setAberta(true)} onBlur={fechar} onChange={(e) => { setQ(e.target.value); setK(0); setAberta(true) }} onKeyDown={tecla} />
       {aberta && <div ref={lista} id={id} className="bp-lista" role="listbox" aria-label={rotulo} popover="manual" style={lugar} onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.preventDefault()}>
+        {varias && !q.trim() && linhas.length > 1 && <p>Toque em quantas pessoas quiser.</p>}
         {linhas.map((m, n) => <button type="button" key={m.id} role="option" aria-selected={n === k} tabIndex={-1} onClick={() => pegar(m)}><b>{m.nome}</b>{m.sub && <small>{m.sub}</small>}</button>)}
         {!linhas.length && <p>Ninguém com esse nome entre quem você pode escolher.</p>}
       </div>}

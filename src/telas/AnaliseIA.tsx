@@ -235,7 +235,7 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
       botao={([quem, oque, ate]) => { const feito = feitas.has(chaveLinha(quem, oque)); return <button type="button" className={'ini-bt av-cmd' + (feito ? '' : ' forte')} onClick={() => comando(quem, oque, ate)}>{feito && <Icone n="ok" t={16} />}{feito ? 'Já virou comando' : 'Virar comando'}</button> }}
       controles={<>
         <button type="button" className="ini-bt" onClick={() => setAba(aba === 'analise' ? 'reuniao' : 'analise')}><Icone n={aba === 'analise' ? 'equipe' : 'ia'} t={18} />{aba === 'analise' ? 'Reunião com os técnicos' : 'Ver a análise'}</button>
-        {aba === 'reuniao' && <button type="button" className={'ini-bt' + (r ? '' : ' cheio')} disabled={gerandoR} onClick={() => (r ? setTudo(true) : void pedirR())}><Icone n="tv" t={18} />{gerandoR ? 'Preparando…' : r ? 'Preparar a apresentação' : 'Preparar o resumo'}</button>}
+        {aba === 'reuniao' && <button type="button" className="ini-bt cheio" disabled={gerandoR} onClick={() => (r ? setTudo(true) : void pedirR())}><Icone n="tv" t={18} />{gerandoR ? 'Preparando…' : r ? 'Preparar a apresentação' : 'Preparar o resumo'}</button>}
         {podeEditar && <button type="button" className="ini-bt" aria-haspopup="dialog" onClick={() => setEditando(aba)}><Icone n="lapis" t={18} />Editar</button>}
         <button type="button" className="ini-bt" aria-haspopup="dialog" onClick={() => setHist(true)}><Icone n="menu" t={18} />Mais</button>
         <button type="button" className="ini-bt" onClick={() => setAba(null)}><Icone n="voltar" t={18} />Voltar</button>

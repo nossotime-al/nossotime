@@ -52,6 +52,8 @@ echo "== cobranças =="; (cd functions && node cobrancas-rodar.js)
 echo "== repetições =="; (cd functions && node repeticoes-rodar.js)
 # 23/12 (dono): uma vez por dia útil pergunta à equipe do projeto parado e avisa o chefe antes do atraso (o robô confere a hora)
 [ -f functions/pergunta-projeto-rodar.js ] && { echo "== perguntas dos projetos =="; (cd functions && node pergunta-projeto-rodar.js) || true; }
+# 28/12 (dono): o índice de cada meta, de manhã e de tarde, vai para a linha do tempo e para todos que acompanham (o robô confere a hora)
+[ -f functions/indice-meta-rodar.js ] && { echo "== índices das metas =="; (cd functions && node indice-meta-rodar.js) || true; }
 # 22/12 (dono): Central de conexões. A busca roda em São Paulo (conexoesBuscar, privada); daqui só chama com o crachá do robô.
 URL_CX=$(curl -s -H "Authorization: Bearer $TOK" "https://cloudfunctions.googleapis.com/v2/projects/$PROJETO/locations/southamerica-east1/functions/conexoesBuscar" | node -pe 'JSON.parse(require("fs").readFileSync(0)).serviceConfig?.uri||""' 2>/dev/null)
 TOK_CX=$(curl -s -H 'Metadata-Flavor: Google' "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=$URL_CX")

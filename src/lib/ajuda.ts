@@ -46,6 +46,13 @@ export const AJUDA: Record<string, string> = {
   'g8-continuar-fase': 'Pede a senha, guarda o que foi feito até aqui como uma fase e começa a próxima, com nova meta e novo prazo. Pode marcar uma reunião.',
   'g8-seguir-medindo': 'Deixa a meta aberta por enquanto. Ela continua sendo medida e você conclui depois.',
   'g8-reabrir-meta': 'Pede a senha e reabre a meta concluída, que volta a ficar aberta para a equipe.',
+  // projeto da meta: gasto, número e apresentação de cada reunião (dono 28/12)
+  'g9-gasto-lancar': 'Lança quanto o projeto gastou, com o dia e no que foi. Só o responsável financeiro lança; todos do projeto veem.',
+  'g9-indice-quem': 'Escolhe, entre os responsáveis, quem vai informar o número da meta. Combinem entre vocês: sem essa pessoa a primeira etapa não começa.',
+  'g9-indice-atualizar': 'Guarda o número de hoje na linha do tempo da meta e avisa todos que acompanham o projeto.',
+  'g9-apres-ver': 'Abre em tela cheia a apresentação daquela reunião.',
+  'g9-apres-mudar': 'Abre cada tela da apresentação para mudar o texto, trocar a ordem, tirar ou pôr outra. Também pede para o Nosso Time escrever de novo.',
+  'g9-apres-guardar': 'Guarda a apresentação como está aqui. Vale para quem abrir esta reunião.',
   // botões soltos
   'g1-video': 'Abre as videoconferências. Fica verde quando uma reunião sua está acontecendo: toque para entrar na sala.',
   'g1-visualizei': 'Marca que você leu este aviso. O visto fica registrado e o app volta a ficar livre para usar.',
@@ -210,7 +217,7 @@ export const AJUDA: Record<string, string> = {
   // reunião: onde e link
   'g6-link-reuniao': 'Copia o link da sala para mandar aos participantes. No celular, abre o compartilhar (WhatsApp, e-mail). Só entra quem tem login.',
   // central: gestão (árvore)
-  'g6-arvore-resumo': 'Projetos: mostra todos, sem filtro.\nNo ritmo, Atrasando, Atrasados: filtram a lista; toque de novo para tirar.\nDinheiro dos projetos: mostra o valor previsto.\nRiscos sem resposta: mostra os riscos que ainda não têm resposta.',
+  'g6-arvore-resumo': 'Projetos: mostra todos, sem filtro.\nNo ritmo, Atrasando, Atrasados: filtram a lista; toque de novo para tirar.\nDinheiro dos projetos: mostra quanto cada meta já gastou.\nRiscos sem resposta: mostra os riscos que ainda não têm resposta.',
   'g6-arvore-prazo': 'Confirmar o prazo novo: grava a data no projeto; o prazo antigo fica no histórico.\n+15, +30, +60 dias: testam um prazo mais longo antes de confirmar.',
   'g6-arvore-copiar': 'Copia as frases acima para colar na conversa ou na pauta da reunião.',
   'g7-trocar-senha': 'Confere a sua senha atual e troca pela nova. Se a sua conta pede código, ele chega antes de trocar.',

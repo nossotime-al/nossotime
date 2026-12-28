@@ -22,6 +22,9 @@ import { pautaDe } from './CentralReuniao'
 import { Circulo, useOrbita } from './fone/Orbita'
 import { useGestaoViva } from './gestaoViva'
 import { MiniModelo } from './MiniModelo'
+import { ficouVelha, mexeNaApres } from '../lib/apresReuniao'
+import { montarApres } from '../lib/dados'
+import { EditarApres } from './ApresDaReuniao'
 import './pauta-reuniao.css'
 
 const ApresReuniao = lazy(() => import('./ApresReuniao').then((m) => ({ default: m.ApresReuniao })))
@@ -33,7 +36,7 @@ type Dados = { pauta: Linha[]; projs?: ProjetoG[]; meta?: LeituraMeta; antes?: I
 
 /** Para os chefes e gabinetes: a pauta com o que está nas metas. Quem não vê as metas recebe só os assuntos escritos. */
 export function PautaDaReuniao(p: { r: Reuniao; eu: Membro; membros: Membro[]; adm: boolean; reunioes: Reuniao[]; itens: Item[]; gestao?: Gestao }) {
-  return p.gestao && daCentral(p.r) ? <ComMetas {...p} gestao={p.gestao} /> : <Miolo {...p} d={{ pauta: pautaDe(p.r.assuntos ? p.r : { ...p.r, assuntos: [] }, [], 0) }} />
+  return p.gestao && daCentral(p.r) ? <ComMetas {...p} gestao={p.gestao} /> : <Miolo {...p} d={{ pauta: pautaDe(p.r.assuntos ? p.r : { ...p.r, assuntos: [] }, []) }} />
 }
 type P = Parameters<typeof PautaDaReuniao>[0]
 function ComMetas(p: P & { gestao: Gestao }) {
@@ -48,25 +51,37 @@ function ComMetas(p: P & { gestao: Gestao }) {
     const daMeta = new Set(reunioes.filter((x) => x.meta === r.meta).map((x) => x.id)), ids = new Set(projs.map((x) => x.i.id))
     const antes = separarDecisoes(itens).antes.filter((i) => !r.meta || daMeta.has(i.da_reuniao?.id ?? '') || ids.has(i.da_reuniao?.sobre ?? ''))
     return { projs, antes, ultima, meta: obj ? lerMeta(obj.p, obj.ps, [...g.ind, ...numerosDoApp(itens), ...lido], g.metas) : undefined,
-      pauta: pautaDe(r, g.projs, ultima).map((y) => ({ t: y.t, a: y.a })) }
+      pauta: pautaDe(r, g.projs).map((y) => ({ t: y.t, a: y.a })) }
   }, [g, r, reunioes, itens, ultima, obj, kLido, lidos])
   return <Miolo {...p} d={d} lendo={g.lendo} />
 }
 
-function Miolo({ r, eu, membros, adm, d, lendo }: P & { d: Dados; lendo?: boolean }) {
+function Miolo({ r, eu, membros, adm, d, lendo, reunioes }: P & { d: Dados; lendo?: boolean }) {
   const [abrir, setAbrir] = useState<{ so: boolean; assunto?: number } | null>(null), fechada = r.status === 'encerrada'
   const dono = r.criador === eu.id || adm, fazAta = r.ata_de?.id === eu.id && !fechada, edita = (dono || fazAta) && !fechada
-  const dados: DadosSlides = { quando: r.quando, assunto: r.assunto, preenche: r.ata_de?.nome, projs: d.projs, meta: d.meta, antes: d.antes, ultima: d.ultima, pauta: d.pauta.map((x) => ({ t: x.t, ponto: x.a.ponto, quem: x.a.quem })) }
+  // dono 28/12: a apresentação própria desta reunião. Falta, ou ficou velha sem ninguém ter mexido: o Nosso Time escreve quando quem pode abre
+  const ap = r.apresentacao, mexe = Boolean(r.meta) && mexeNaApres(r, eu), [escreve, setEscreve] = useState(false), [mudando, setMudando] = useState(false), [erroAp, setErroAp] = useState(''), pediu = useRef('')
+  const velha = Boolean(ap && !fechada && ficouVelha(ap, d.projs)), escrever = () => { setEscreve(true); setErroAp(''); return montarApres(r, eu, reunioes, { meta: d.meta, projs: d.projs }).catch((e) => { setErroAp((e as Error).message || 'Não deu para montar agora. Tente de novo.'); throw e }).finally(() => setEscreve(false)) }
+  const sozinha = mexe && !lendo && !fechada && (!ap || (velha && !ap.mudou && Date.now() - ap.em > 6 * 3600e3))
+  useEffect(() => { if (sozinha && pediu.current !== r.id) { pediu.current = r.id; void escrever().catch(() => undefined) } }, [sozinha, r.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const dados: DadosSlides = { apres: ap, encerrada: fechada, quando: r.quando, assunto: r.assunto, preenche: r.ata_de?.nome, projs: d.projs, meta: d.meta, antes: d.antes, ultima: d.ultima, pauta: d.pauta.map((x) => ({ t: x.t, ponto: x.a.ponto, quem: x.a.quem })) }
   // quem preenche pode não ver as metas: na primeira vez que quem chamou abre, a pauta montada fica guardada para a pessoa
   const deixar = r.criador === eu.id && Boolean(r.ata_de) && !r.assuntos && !fechada && !lendo && d.pauta.length > 0, deixou = useRef(false)
   useEffect(() => { if (deixar && !deixou.current) { deixou.current = true; void guardarPauta(r.id, d.pauta.map((x) => ({ ...x.a, t: x.t.slice(0, 200) }))).catch(() => undefined) } }, [deixar, r.id, d.pauta])
-  const botoes = <Abrir completa={Boolean(d.projs)} vazia={!d.pauta.length} abrir={(so) => setAbrir({ so })} />
+  const botoes = <Abrir completa={Boolean(d.projs || ap)} vazia={!d.pauta.length} abrir={(so) => setAbrir({ so })} />
+  const cuidar = r.meta && (mexe || escreve) && <div className="rpa-cuidar" aria-live="polite">
+    <p>{escreve ? 'O Nosso Time está escrevendo a apresentação desta reunião…' : erroAp || (ap ? (ap.mudou ? (velha ? 'Tem novidade nas etapas desde a última mudança.' : `Mudada por ${ap.nome}.`) : ap.primeira ? 'Escrita pelo Nosso Time com o objetivo da meta.' : 'Escrita pelo Nosso Time com o que já foi feito.') : 'Esta reunião ainda não tem apresentação própria.')}</p>
+    {mexe && !escreve && (ap ? <><button type="button" className="rpa-link" onClick={() => setMudando(true)}><Icone n="lapis" t={16} />Mudar a apresentação<Ajuda chave="g9-apres-mudar" /></button>{velha && ap.mudou && <button type="button" className="rpa-link" onClick={() => void escrever().catch(() => undefined)}>Escrever de novo com as novidades</button>}</> : <button type="button" className="rpa-link" onClick={() => void escrever().catch(() => undefined)}>Montar a apresentação</button>)}
+  </div>
   // quem conduz a reunião acha o que vai para a tela primeiro; quem preenche, a pauta
   return <div className="rpa">
     {!fazAta && botoes}
+    {!fazAta && cuidar}
     <Cartao r={r} eu={eu} membros={membros} l={d.pauta} edita={edita} fazAta={fazAta} lendo={lendo} ver={(k) => setAbrir({ so: true, assunto: k })} />
     {fazAta && botoes}
+    {fazAta && cuidar}
     <Modelo r={r} eu={eu} />
+    {mudando && ap && <EditarApres key={ap.em} r={r} eu={eu} fechar={() => setMudando(false)} refazer={escrever} />}
     {abrir && <Suspense fallback={null}><ApresReuniao d={dados} so={abrir.so} assunto={abrir.assunto} modelo={lerModelo(r)} mudarModelo={(m) => guardarModelo(r, eu, m)} fechar={() => setAbrir(null)} /></Suspense>}
   </div>
 }

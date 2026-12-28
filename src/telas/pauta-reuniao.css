@@ -17,3 +17,5 @@ html body .rpa .rpa-link, html body .rpa-mexe button { display:inline-flex; alig
 .rpa-pedido { display:grid; gap:10px } .rpa-abas { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:16px; background:var(--chip); margin:14px 0 } html body .rpa-abas button { min-height:46px; margin:0; border:0; border-radius:13px; background:none; box-shadow:none; color:var(--texto); font:650 16px/1 Inter, system-ui, sans-serif } html body .rpa-abas button[aria-pressed=true] { background:var(--acento); color:var(--janela) }
 @media (max-width:640px) { .rpa-cartao { padding:22px 18px } html body .rpa-cartao .rpa-bt { justify-self:stretch } .rpa-dois { margin-top:12px } html body .rpa-dois button { flex-basis:100%; font-size:16.5px } }
 .detalhe[data-lado=pauta] .it-b > [data-lado=pauta] { display:block !important }
+.rpa-cuidar { display:flex; flex-wrap:wrap; align-items:center; gap:4px 22px } .rpa-cuidar p { margin:0; flex:1 1 240px; min-width:0; font-size:15px; color:var(--suave) }
+html body .rpa .rpa-cuidar .rpa-link { color:var(--acento) }

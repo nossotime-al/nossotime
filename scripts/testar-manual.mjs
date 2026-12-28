@@ -5,6 +5,7 @@
 const JEITOS = [(n) => `Como funciona ${n}?`, (n) => `o que é ${n}`, (n) => `para que serve ${n}?`, (n) => `me explica ${n}`, (n) => `não sei usar ${n}`, (n) => `Timi, quero saber sobre ${n}`]
 /** Do jeito que se fala: a pergunta e um pedaço da resposta certa. */
 export const PERGUNTAS = [
+  ['como mudo a apresentação da reunião', /^Cada reunião da meta tem/], ['quem lança o gasto do projeto', /^É quem lança quanto/], ['quem alimenta o índice', /^Mostra cada valor do número/], ['o que é a linha do tempo da meta', /^Mostra cada valor do número/],
   ['Como funciona o nosso time', /^O Nosso Time organiza/], ['o que é esse app?', /^O Nosso Time organiza/], ['não sei usar o aplicativo', /^O Nosso Time organiza/], ['não entendo esse sistema', /^O Nosso Time organiza/], ['me explica isso aqui', /^O Nosso Time organiza/],
   ['Como funciona a vídeo conferência?', /^A videoconferência é/], ['como entro na videochamada', /^A videoconferência é/], ['como faço uma reunião online', /^A videoconferência é/], ['não consigo entrar na videoconferência', /^A videoconferência é/],
   ['quais as funções do app?', /^O app tem estas partes/], ['o que tem nesse app?', /^O app tem estas partes/], ['me mostra todas as funções', /^O app tem estas partes/],

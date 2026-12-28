@@ -3,18 +3,16 @@
  * Contas puras (conferidas pela trava em scripts/travas.mjs) da Situação e das abas Plano, Dinheiro, Riscos, Território
  * e Relatórios. Nada de função repetida (regra do dono): os projetos são os Monitoramentos do Plano da gestão
  * (src/lib/plano.ts), o dado público é o mesmo das Metas e do "Colocar na central", as reuniões são as do app.
- * O que é novo aqui: o índice da gestão, as decisões do dia, o risco de cada projeto, a linha de base e as ligações de cada
- * projeto com a lei do orçamento, o convênio e a promessa da gestão.
+ * O que é novo aqui: o índice da gestão, as decisões do dia, o risco de cada projeto, a linha de base e a ligação de cada
+ * projeto com a promessa da gestão. Dono 28/12: a lei do orçamento e os convênios saíram; o dinheiro é o gasto que a equipe lança.
  */
 import { lerProjeto, type Leitura, type Plano } from './plano'
+import { gastoTotal } from './financeiro'
 import type { Item } from './modelo'
 
 export const DIA = 864e5
 export type Estado = 'bom' | 'reg' | 'pes'
 
-/** Ligações de um projeto (guardadas em itens/{id}/plano). Cada uma é sugerida pelo Nosso Time e confirmada pelo chefe. */
-export type LigacaoLei = { acao: string; programa?: string; orgao?: string; previsto?: number; confirmado_por?: string; em?: number }
-export type LigacaoConvenio = { numero: string; objeto?: string; valor?: number; liberado?: number; fim?: string; confirmado_por?: string; em?: number }
 export type Promessa = { id: string; texto: string; fonte: string; itens?: Record<string, true>; por?: string; em: number; tirada_em?: number }
 export type RespostaRisco = { resposta: string; responsavel?: string; ate?: number; por: string; em: number }
 
@@ -23,8 +21,8 @@ export type ProjetoG = {
   ini: number
   /** prazo da linha de base (o primeiro prazo aprovado): a barra clara do Gantt */
   base: number
-  orc?: number
-  lei?: LigacaoLei; conv?: LigacaoConvenio
+  /** o previsto e o que já custou (dono 28/12, src/lib/financeiro.ts) */
+  orc?: number; gasto: number
 }
 
 /** Prazo da linha de base: o guardado na aprovação; para projetos antigos, o primeiro "de" de um prazo mudado; senão o prazo de hoje. */
@@ -44,7 +42,7 @@ export function projetosDe(planos: Plano[], itens: Item[], agora = Date.now()): 
       const i = porId.get(id)
       if (!i || i.status === 'cancelado' || i.status === 'rejeitado') continue
       const np = i.plano
-      out.push({ i, plano: p, programa: pr.nome, l: lerProjeto(i, agora), ini: np?.inicio ?? i.criado_em, base: linhaDeBase(i), orc: np?.orcamento, lei: np?.lei, conv: np?.convenio })
+      out.push({ i, plano: p, programa: pr.nome, l: lerProjeto(i, agora), ini: np?.inicio ?? i.criado_em, base: linhaDeBase(i), orc: np?.orcamento, gasto: gastoTotal(i) })
     }
   }
   return out
@@ -142,50 +140,8 @@ export function fraseSituacao(ps: ProjetoG[], decisoes: Decisao[]): string {
   return f1 + f2 + f3
 }
 
-/** Lei x gasto de um conjunto de projetos: previsto da lei ligada e o gasto lido do portal pela mesma ação. */
-export function leiGasto(ps: ProjetoG[], gastoPorAcao: Record<string, { empenhado: number; pago: number }>) {
-  let previsto = 0, empenhado = 0, pago = 0, ligados = 0
-  for (const x of ps) {
-    if (!x.lei) continue
-    ligados++
-    previsto += x.lei.previsto ?? x.orc ?? 0
-    const g = gastoPorAcao[chaveAcao(x.lei.acao)]
-    if (g) { empenhado += g.empenhado; pago += g.pago }
-  }
-  return { previsto, empenhado, pago, ligados }
-}
 /** Chave para casar o nome da ação da lei com o do portal (sem código, acento e caixa). */
 export const chaveAcao = (t: string) => String(t ?? '').replace(/^[\d.]+\s*[-–]\s*/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim()
-
-/**
- * Sugestão de ligação (o chefe confirma): a ação do orçamento com mais palavras em comum com o projeto e o objetivo.
- * Só sugere com pelo menos 2 palavras de 4 letras ou mais em comum; nunca liga sozinho.
- */
-export function sugerirAcao(titulo: string, objetivo: string, acoes: { nome: string }[]): { nome: string; comum: number } | null {
-  const pal = (t: string) => new Set(chaveAcao(t).split(' ').filter((w) => w.length >= 4))
-  const alvo = pal(titulo + ' ' + objetivo)
-  let melhor: { nome: string; comum: number } | null = null
-  for (const a of acoes) {
-    const c = [...pal(a.nome)].filter((w) => alvo.has(w)).length
-    if (c >= 2 && (!melhor || c > melhor.comum)) melhor = { nome: a.nome, comum: c }
-  }
-  return melhor
-}
-
-/** Convênio que casa com o projeto pelo objeto (mesma regra: 2 palavras ou mais em comum; o chefe confirma). */
-export function sugerirConvenio<T extends { numero: string; objeto: string }>(titulo: string, lista: T[]): T | null {
-  const pal = (t: string) => new Set(chaveAcao(t).split(' ').filter((w) => w.length >= 4))
-  const alvo = pal(titulo)
-  let melhor: { c: T; n: number } | null = null
-  for (const c of lista) { const n = [...pal(c.objeto)].filter((w) => alvo.has(w)).length; if (n >= 2 && (!melhor || n > melhor.n)) melhor = { c, n } }
-  return melhor?.c ?? null
-}
-
-/** Verba de fora parada: convênio com dinheiro aprovado e quase nada liberado, perto do fim. */
-export function verbaParada(c: { valor: number; liberado: number; dias?: number }) {
-  const falta = c.valor - c.liberado
-  return falta > 0 && c.liberado / Math.max(1, c.valor) < 0.3 && (c.dias == null || c.dias <= 180)
-}
 
 /** Promessas: % entregue = média do feito dos projetos ligados. */
 export function lerPromessa(p: Promessa, ps: ProjetoG[]) {

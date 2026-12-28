@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { db, INST, ORG } from '../../lib/firebase'
+import { custoDe } from '../../lib/financeiro'
 import { contar, diasSemNovidade, ehMonitoramento, montarPauta, porQue, SEM_OBJETIVO, situacaoGrupo, situacaoProjeto, ultimaNovidade, type Objetivo } from '../../lib/arvore'
 import { oQueAcontece, resultadosDe } from '../../lib/caminho'
 import { darCiente, mudouDesdeVisto, NOME_ESTADO, ordemCentral, type CartaoCentral, type Estado } from '../../lib/central'
@@ -115,12 +116,12 @@ function Riscos(): Saida {
   return { valor: l.length, alerta: l.length > 0, corpo: g.lendo || resp === undefined ? <Lendo /> : <Linhas vazio={g.projs.length ? 'Nenhum risco sem resposta.' : SEM} l={l.map((r) => ({ k: r.x.i.id, t: r.x.i.titulo, s: `Se nada mudar: ${r.motivo}`, d: `risco ${r.nota >= 15 ? 'alto' : r.nota >= 8 ? 'médio' : 'baixo'}`, e: r.nota >= 15 ? 'pes' : 'reg', tocar: () => g.ir('#painel/central/gestao/riscos') }))} /> }
 }
 function Dinheiro(): Saida {
-  const g = useG(), soma = (ps: ProjetoG[]) => ps.reduce((s, x) => s + (x.orc ?? 0), 0), conv = g.projs.filter((x) => x.conv), falta = conv.reduce((s, x) => s + Math.max(0, (x.conv!.valor ?? 0) - (x.conv!.liberado ?? 0)), 0), tot = soma(g.projs)
-  const l = g.arvore.map((o) => ({ o, v: soma(o.ps) })).filter((x) => x.v).sort((a, b) => b.v - a.v)
+  const g = useG(), tot = custoDe(g.projs), l = g.arvore.map((o) => ({ o, c: custoDe(o.ps) })).filter((x) => x.c.gasto || x.c.previsto).sort((a, b) => b.c.gasto - a.c.gasto || b.c.previsto - a.c.previsto)
   if (g.lendo) return { corpo: <Lendo /> }
-  if (!tot && !conv.length) return { corpo: <Aguarda t={g.projs.length ? 'Nenhum projeto tem valor informado ainda.' : SEM} /> }
-  return { valor: tot, corpo: <><Nums l={[{ v: tot ? reais(tot) : '—', r: 'previsto nos projetos', c: 'azul', q: 'Soma do valor informado em cada projeto.', l: g.projs.filter((x) => x.orc).sort((a, b) => (b.orc ?? 0) - (a.orc ?? 0)).map((x) => ({ ...emLinha(doProjeto(x, g.ir)), d: reais(x.orc!) })) }, { v: conv.length ? reais(falta) : '—', r: 'de convênio a liberar', c: 'ouro', q: 'O que ainda falta entrar dos convênios ligados aos projetos.', l: conv.map((x) => ({ ...emLinha(doProjeto(x, g.ir)), d: reais(Math.max(0, (x.conv!.valor ?? 0) - (x.conv!.liberado ?? 0))) })), vazio: 'Nenhum projeto com convênio.' }]} />
-    <Linhas vazio="" l={l.map(({ o, v }) => { const r = lerObjetivo(o.ps); return { k: o.p.id, t: o.p.objetivo, d: reais(v), s: `${r.feito}% feito`, e: situacaoGrupo(o.ps).e, q: 'Soma do valor dos projetos desta meta.', l: o.ps.map((x) => ({ ...emLinha(doProjeto(x, g.ir)), d: x.orc ? reais(x.orc) : 'sem valor' })) } })} /></> }
+  if (!l.length) return { corpo: <Aguarda t={g.projs.length ? 'Nenhum gasto lançado e nenhum projeto com valor previsto ainda.' : SEM} /> }
+  const linha = (x: ProjetoG, v: number) => ({ ...emLinha(doProjeto(x, g.ir)), d: reais(v) })
+  return { valor: tot.gasto || tot.previsto, corpo: <><Nums l={[{ v: tot.gasto ? reais(tot.gasto) : '—', r: 'gastos nos projetos', c: tot.passou ? 'ruim' : 'ouro', q: 'O que os responsáveis financeiros já lançaram.', l: g.projs.filter((x) => x.gasto).sort((a, b) => b.gasto - a.gasto).map((x) => linha(x, x.gasto)), vazio: 'Nenhum gasto lançado ainda.' }, { v: tot.previsto ? reais(tot.previsto) : '—', r: 'previsto nos projetos', c: 'azul', q: 'Soma do valor informado em cada projeto.', l: g.projs.filter((x) => x.orc).sort((a, b) => (b.orc ?? 0) - (a.orc ?? 0)).map((x) => linha(x, x.orc!)) }]} />
+    <Linhas vazio="" l={l.map(({ o, c }) => { const r = lerObjetivo(o.ps); return { k: o.p.id, t: o.p.objetivo, d: reais(c.gasto), s: `${c.previsto ? `de ${reais(c.previsto)} previstos. ` : ''}${r.feito}% feito`, e: c.passou ? 'pes' : situacaoGrupo(o.ps).e, q: 'O gasto lançado nos projetos desta meta.', l: o.ps.map((x) => linha(x, x.gasto)) } })} /></> }
 }
 function Promessas(): Saida {
   const g = useG(), no = useNo<Record<string, Omit<Promessa, 'id'>>>('promessas')
@@ -129,8 +130,8 @@ function Promessas(): Saida {
 }
 function Pauta(): Saida {
   const g = useG(), d0 = new Date().setHours(0, 0, 0, 0), rs = g.reunioes.filter(ehMonitoramento)
-  const prox = rs.filter((r) => r.status !== 'encerrada' && (r.status === 'ativa' || r.quando >= d0)).sort((a, b) => a.quando - b.quando)[0], ult = rs.filter((r) => r.status === 'encerrada').sort((a, b) => b.quando - a.quando)[0]
-  const l = montarPauta(g.projs, riscosDe(g.projs), ult?.quando ?? 0)
+  const prox = rs.filter((r) => r.status !== 'encerrada' && (r.status === 'ativa' || r.quando >= d0)).sort((a, b) => a.quando - b.quando)[0]
+  const l = montarPauta(riscosDe(g.projs))
   return { valor: l.length, corpo: g.lendo ? <Lendo /> : <><p className="bk-frase">{prox ? `${new Date(prox.quando).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Maceio' })}, ${new Date(prox.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Maceio' })}` : 'Sem reunião marcada.'}</p>
     <Linhas vazio={g.projs.length ? 'Nada na pauta: todos os projetos estão no ritmo.' : SEM} l={l.map((x) => doProjeto(x, g.ir, porQue(x).causa))} /></> }
 }

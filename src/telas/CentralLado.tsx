@@ -13,7 +13,7 @@ import { listaCartoes, type EtapaV } from '../lib/etapas'
 import { ehDoTime } from '../lib/etapaTime'
 import type { ProjetoG } from '../lib/gestao'
 import { ehChefe, ehResponsavel, euTopo, fechado, responsaveisDe, type Item, type Membro } from '../lib/modelo'
-import { deQuemCobrar, listaNomes, temQuemCuide } from '../lib/responsaveis'
+import { deQuemCobrar, listaNomes, quemCobrar, temQuemCuide } from '../lib/responsaveis'
 import { Avatar, useAcao } from '../ui'
 import { Cobranca } from './CentralArvore'
 import { DoisToques, Mover, Mudavel } from './Etapas'
@@ -85,10 +85,10 @@ export function ProjetoAoLado({ x, eu, membros, abrir, verEtapa, fechar }: { /**
       </div>
       {aviso && <p className="ca-aviso" role="status">{aviso}</p>}
       {fazendo === 'resp' ? <EscolherResponsavel item={x.i} eu={eu} membros={membros} fechar={fim} />
-        : fazendo === 'cobrar' ? <Cobranca x={x} eu={eu} para={outros} fechar={fim} />
+        : fazendo === 'cobrar' ? <Cobranca x={x} eu={eu} fechar={fim} />
         : ehDoTime(x.i) && tem ? <ResumoDaEtapa item={x.i} eu={eu} abrir={verEtapa} />
         : podeMontar && (fazendo === 'etapas' || !etapas.length) ? <MontarEtapas item={x.i} comecou={() => setFazendo('etapas')} pronto={fazendo === 'etapas' ? () => setFazendo(null) : undefined} />
-        : etapas.length ? <Paginas niveis={2} ver={String(vez)} nome="Páginas das etapas"><ol className="cl-etapas">{etapas.map((e, k) => <Etapa key={e.id} e={e} k={k} agora={k === vez && aberto} parado={parado} cobrar={tem && outros.length ? { nome: o1(x.i.responsavel_nome) || 'a equipe', f: () => comecar('cobrar') } : undefined} />)}</ol></Paginas>
+        : etapas.length ? <Paginas niveis={2} ver={String(vez)} nome="Páginas das etapas"><ol className="cl-etapas">{etapas.map((e, k) => <Etapa key={e.id} e={e} k={k} agora={k === vez && aberto} parado={parado} cobrar={tem && outros.length ? { nome: quemCobrar(outros), f: () => comecar('cobrar') } : undefined} />)}</ol></Paginas>
         : <p className="gs-mut cl-sem">Os responsáveis ainda vão pôr as etapas deste projeto.</p>}
       {!fazendo && <footer>
         {conversa ? <p><b>Última conversa</b>{o1(conversa.nome)}, {dia(conversa.em)}: “{conversa.texto!.length > 160 ? conversa.texto!.slice(0, 157).trimEnd() + '…' : conversa.texto}”</p> : <p>{porQue(x, agora).causa}</p>}

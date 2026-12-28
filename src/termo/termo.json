@@ -1,5 +1,5 @@
 {
-  "versao": "1.10",
+  "versao": "1.11",
   "data": "2026-12-27",
   "empresa": {
     "nome": "Nosso Time",
@@ -51,8 +51,8 @@
       "blocos": [
         "**Nosso Time**",
         "- Comandos, tarefas e chamados com prazo, responsável, anexos, ciência, cobrança, pedido de mais prazo, pedido para fazer em etapas (quem mandou aprova ou nega), pedido de apoio e histórico.",
-        "- Monitoramentos e obras com etapas, fotos e, nas obras, o ponto do mapa onde a etapa foi concluída. Nos projetos da Central, cada responsável tem as suas tarefas em cada etapa: o que escreve, anexa e conclui, e se aprovou ou não a próxima etapa, com o motivo, fica à vista da equipe e do chefe. O chefe pode ver a análise da meta, com as entregas de cada um, mandar sugestões para o projeto e gerar a apresentação em vídeo ou PDF, com as fotos das etapas. Com as metas concluídas, monta o livro da gestão em PDF, com as fotos escolhidas e o nome de quem fez, e o filme da gestão, com as fotos e música, que também vira apresentação em PDF. O vídeo é gravado no próprio aparelho.",
-        "- Reuniões com pauta, convidados, ata escrita, falada ou feita a partir da gravação da reunião, e videoconferência própria.",
+        "- Monitoramentos e obras com etapas, fotos e, nas obras, o ponto do mapa onde a etapa foi concluída. Nos projetos da Central, cada responsável tem as suas tarefas em cada etapa: o que escreve, anexa e conclui, e se aprovou ou não a próxima etapa, com o motivo, fica à vista da equipe e do chefe. O responsável financeiro lança quanto o projeto gastou, e cada atualização do número da meta fica no projeto, com quem informou, e chega a quem participa. O chefe pode ver a análise da meta, com as entregas de cada um, mandar sugestões para o projeto e gerar a apresentação em vídeo ou PDF, com as fotos das etapas. Com as metas concluídas, monta o livro da gestão em PDF, com as fotos escolhidas e o nome de quem fez, e o filme da gestão, com as fotos e música, que também vira apresentação em PDF. O vídeo é gravado no próprio aparelho.",
+        "- Reuniões com pauta, convidados, apresentação da reunião da meta (que você pode mudar), ata escrita, falada ou feita a partir da gravação da reunião, e videoconferência própria.",
         "- Chat entre duas pessoas, com texto, foto, PDF e áudio.",
         "- Timi, o assistente na tela: responde dúvidas, monta comandos, reuniões e lembretes e guarda as suas anotações a partir do que você escreve ou fala. Você confere antes de enviar ou guardar.",
         "- Painel, Central da gestão, metas com conclusão, fases e histórico por ano, projetos, relatórios, Sala de Comando e avisos para todos.",
@@ -77,7 +77,7 @@
         "- **Montar pedidos**: o texto, as fotos e os PDFs que você manda ao Timi ou ao botão Criar viram um comando, uma reunião, um lembrete ou uma anotação, já preenchidos. Para saber para quem é o pedido, vão junto o nome, o cargo, o setor e o @ dos colegas do seu órgão.",
         "- **Ata pela gravação**: a gravação inteira da reunião vira a ata. A gravação é apagada assim que a ata fica pronta.",
         "- **Vistorias**: as fotos, as falas e os textos de cada ambiente viram a nota, a descrição e a transcrição.",
-        "- **Gestão**: análise dos dados públicos, plano da gestão, etapas do monitoramento, a próxima etapa do projeto (a partir do que cada responsável escreveu ou da ata), a análise da meta (o objetivo, o número, as etapas e as tarefas de cada responsável, com o que ele escreveu ao concluir), o rascunho da abertura do livro e das frases do filme da gestão (as metas concluídas e como terminaram) e primeira avaliação das diligências.",
+        "- **Gestão**: análise dos dados públicos, plano da gestão, etapas do monitoramento, a próxima etapa do projeto (a partir do que cada responsável escreveu ou da ata), a análise da meta (o objetivo, o número, as etapas e as tarefas de cada responsável, com o que ele escreveu ao concluir), a apresentação de cada reunião da meta (o objetivo, o número, os projetos com os responsáveis, a pauta e as atas anteriores), o rascunho da abertura do livro e das frases do filme da gestão (as metas concluídas e como terminaram) e primeira avaliação das diligências.",
         "- **Cadastro no Time ADM**: leitura de documentos, fotos e falas da equipe do Nosso Time.",
         "Os serviços usados são do Google (Gemini), da Meta (Muse) e da Anthropic (Claude). O Nosso Time escolhe qual serviço atende cada cliente. Com a Meta, o Nosso Time usa só o modelo que não treina com os dados enviados.",
         "O resultado é uma sugestão e pode ter erro. Os pedidos que o Timi e o botão Criar montam só saem depois que você confere. As notas de vistoria e as análises dos dados públicos ficam guardadas para quem tem acesso conferir e corrigir."
@@ -146,7 +146,7 @@
       "blocos": [
         "- **Cadastro**: nome, e-mail, cargo, secretaria, setor, @ e data de entrada. Opcionais: foto do perfil e número de WhatsApp.",
         "- **Segurança**: a senha fica só no serviço de login do Google. Da senha de 6 dígitos e dos códigos de entrada o sistema guarda só um resumo que não volta a ser senha. Os códigos valem 5 minutos.",
-        "- **Trabalho**: comandos, tarefas, chamados, monitoramentos, obras, comentários, ciência, cobranças, histórico, reuniões, atas, agenda, férias e lembretes, com o nome de quem fez e a hora. Das metas concluídas ficam o resultado, o texto e as fotos escolhidas. Do livro da gestão ficam o texto da capa, a palavra de abertura, as metas que entram e quem guardou. Do filme da gestão ficam as metas, as fotos e os textos que o chefe mudou e quem guardou. Do Governador, do Prefeito e do Secretário fica o período no cargo, com início e fim, para separar o histórico de cada gestão.",
+        "- **Trabalho**: comandos, tarefas, chamados, monitoramentos, obras, comentários, ciência, cobranças, histórico, reuniões, atas, agenda, férias e lembretes, com o nome de quem fez e a hora. Dos projetos ficam os gastos lançados e os valores do número da meta, com quem informou e quando, e das reuniões da meta, a apresentação e quem mudou. Das metas concluídas ficam o resultado, o texto e as fotos escolhidas. Do livro da gestão ficam o texto da capa, a palavra de abertura, as metas que entram e quem guardou. Do filme da gestão ficam as metas, as fotos e os textos que o chefe mudou e quem guardou. Do Governador, do Prefeito e do Secretário fica o período no cargo, com início e fim, para separar o histórico de cada gestão.",
         "- **Arquivos**: fotos e PDFs que você anexa (até 15 MB), áudios e anexos do chat.",
         "- **Localização**: o ponto do mapa ao concluir a etapa de uma obra (Nosso Time); a chegada à unidade e o ponto de cada foto da vistoria ou do chamado (Time em Campo). A foto leva desenhados a data, a hora, o endereço e a localização.",
         "- **Vistorias**: fotos com os rostos borrados no aparelho, falas transcritas, notas, nome do vistoriador e, se houver, nome e assinatura do responsável pela unidade. Na notificação sanitária, o CNPJ e os dados do estabelecimento.",
