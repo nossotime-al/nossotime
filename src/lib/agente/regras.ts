@@ -1,3 +1,5 @@
+import { assuntoAnotado, sobreAnotacoes, textoParaAnotar } from './anotar'
+import { falaDeSenha, respostaDaSenha } from './senha'
 import type { Campo } from '../acoesTimi'
 import type { AcaoTimi, ComandoMontado, RespostaTimi } from '../dados'
 import { seloFerias } from '../ferias'
@@ -67,6 +69,8 @@ function decorada(dito: string, c: Contexto, ninguem = false): Entendido | null 
  */
 export function entender(dito: string, c0: Contexto): Entendido | null {
   if (pedeSocorro(dito)) return { ...diz(SOCORRO), calma: true }
+  // senha escrita ou pedido para guardar: não guarda, não repete e não vira nada (fotos do dono, 27/12 23h22)
+  const senha = falaDeSenha(dito, c0.ultimaFala); if (senha) return { ...diz(respostaDaSenha(senha)), calma: true }
   // o que ele já sabe de cor: responde, e a pergunta ou o formulário que estava na tela continua
   const deCor = decorada(dito, c0); if (deCor) return deCor
   // "Quais as regras?", "quem vê o meu chat?", "por que pede o microfone?": responde pelo termo de uso (dono 27/12 17h52)
@@ -84,6 +88,8 @@ export function entender(dito: string, c0: Contexto): Entendido | null {
   if (temOfensa(dito) || (contraGente(dito) && lerPessoas(dito, gente(c0)).achadas.length > 0)) return comCalma(CALMAS, c0)
   if (!c0.pendente && /^(?:eu )?(?:nao quero falar com (?:um |uma )?(?:robo|maquina)|quero falar com (?:gente|uma pessoa|um humano|humano|um atendente|atendente|alguem)(?: de verdade)?)[\s.!]*$/.test(base(dito).trim())) return diz('Para falar com uma pessoa da equipe, abra o Chat.', [], 'chat')
   if (semSentido(dito, Boolean(c0.pendente || c0.comFicha))) return comCalma(SOLTAS, c0)
+  // Minhas anotações, em qualquer jeito de falar (dono 27/12 23h24)
+  const nota = dasAnotacoes(dito, c0); if (nota) return nota
   // "terça qual a minha agenda?": é pergunta, mesmo com um pedido no meio (dono 27/12 12h09)
   const ag = perguntaDaAgenda(dito.replace(/\b(?:cai|sobra|vem) (?:no meu colo|pra mim|para mim)\b/i, 'tenho'), c0.agora ?? Date.now(), c0.ultimaFala, !c0.pendente && !c0.comFicha && !c0.aviso?.length)
   if (ag) { if (!ag.hoje) return agendaDe(c0, ag); const x = resumo(c0); return diz(x.texto, x.itens) }
@@ -771,9 +777,23 @@ function criarAnotacao(t: string, b: string, c: Contexto, agora: number): Entend
     // "anota pra mim comprar remédio hoje": tem dia para lembrar, então é lembrete; "anota que..." é só para guardar
     if (!/(?:^| )que\s*$/.test(m[0].trim() + ' ') && lerData(resto, agora, 9).temDia) return null
   }
-  const x = arruma(resto)
+  return montaAnotacao(resto)
+}
+function montaAnotacao(texto: string): Entendido {
+  const x = arruma(texto)
   if (palavras(base(x)).length === 0 && x.length < 3) return diz('Anotar o quê? Me diga e eu guardo nas suas anotações.', [], '', { texto: 'anota que' })
   return { j: montado('anotacao', { titulo: tituloEPedido(maiuscula(x))[0], descricao: maiuscula(x) }) }
+}
+const DA_ANOTACAO: Record<'apagar' | 'mudar' | 'fixar' | 'lembrete' | 'comando' | 'mandar' | 'desistiu' | 'abrir', string> = {
+  apagar: 'Quem apaga é você: em Minhas anotações, toque na anotação e em Apagar. Pede a senha de 6 dígitos.',
+  mudar: 'Em Minhas anotações, toque na anotação e em Mudar.', fixar: 'Em Minhas anotações, toque na anotação e em Fixar, ou em Tirar do topo.',
+  lembrete: 'Em Minhas anotações, toque na anotação e em Virar lembrete.', comando: 'Me diga o pedido e para quem, e eu monto o comando. A anotação continua guardada.',
+  mandar: 'Suas anotações só você vê. Para passar a alguém, me diga o pedido e para quem.', desistiu: 'Tudo bem, não anotei nada.', abrir: 'Aqui estão as suas anotações.' }
+/** Guardar, ler de volta ou mexer nas anotações, com as palavras de cada um (src/lib/agente/anotar.ts). */
+function dasAnotacoes(dito: string, c: Contexto): Entendido | null {
+  const texto = textoParaAnotar(dito); if (texto !== null) return montaAnotacao(texto)
+  const q = sobreAnotacoes(dito); if (!q) return null
+  return q === 'ler' ? listaAnotacoes(base(dito), c, c.agora ?? Date.now()) : diz(DA_ANOTACAO[q], [], q === 'desistiu' || q === 'comando' || q === 'mandar' ? '' : 'anotacoes')
 }
 
 function criarLembrete(t: string, b: string, c: Contexto, agora: number): Entendido | null {
@@ -1090,16 +1110,23 @@ function minhasAnotacoes(b: string, c: Contexto, agora: number): Entendido | nul
   if (!PERGUNTA_ANOTACAO.test(b)) return null
   // como funciona, o que é, por que, diferença: é para ensinar (a memória do Timi responde)
   if (/^(?:e )?(?:como|o que e|oque e|para que|pra que|por que|porque|qual (?:a )?diferenca|onde|quem ve)\b|\bdiferenca\b/.test(b)) return null
+  return listaAnotacoes(b, c, agora)
+}
+function listaAnotacoes(b: string, c: Contexto, agora: number): Entendido {
   const v = c.vida
   if (v.anotacoesTrancadas) return diz('Na tela grande, suas anotações abrem com a sua senha. Toque em Minhas anotações e me pergunte de novo.', [], 'anotacoes')
   const l = [...(v.anotacoes ?? [])].sort((x, y) => y.em - x.em)
   if (!l.length) return diz('Você ainda não tem anotação. Diga "anota que..." e eu guardo.')
   const fixadas = /\bfixad/.test(b), ultima = /\b(?:ultima|mais nova|mais recente)\b/.test(b) && !/\bultimas\b/.test(b)
   const hoje = /\bhoje\b/.test(b), ontem = /\bontem\b/.test(b)
-  const f = l.filter((a) => (!fixadas || a.fixada) && (!hoje || diaDe(a.em) === diaDe(agora)) && (!ontem || diaDe(a.em) === diaDe(agora) - 1))
+  const semana = /\bsemana\b/.test(b), mes = /\b(?:ess[ae]|est[ae]|ness[ae]|nest[ae]|d[ao]) mes\b/.test(b), hj = diaDe(agora), comeco = semana ? hj - ((hj + 3) % 7) : mes ? hj + 1 - new Date(hj * 864e5).getUTCDate() : 0
+  const assunto = assuntoAnotado(b), fala = (a: { texto: string }) => { const w = base(a.texto).split(/[^a-z0-9]+/); return assunto.every((x) => w.some((y) => y.startsWith(x.length > 4 ? x.replace(/s$/, '') : x))) }
+  const f = l.filter((a) => fala(a) && diaDe(a.em) >= comeco && (!fixadas || a.fixada) && (!hoje || diaDe(a.em) === diaDe(agora)) && (!ontem || diaDe(a.em) === diaDe(agora) - 1))
   const linha = (a: { texto: string; em: number }) => `${quando(a.em).replace(/\/\d{2,4},? /, ' às ')}: ${a.texto.length > 140 ? a.texto.slice(0, 137).replace(/\s\S*$/, '') + '…' : a.texto}`
-  if (!f.length) return diz(fixadas ? 'Você não tem anotação fixada.' : hoje ? 'Hoje você ainda não anotou nada.' : ontem ? 'Ontem você não anotou nada.' : 'Não achei anotação assim.', [], 'anotacoes')
+  if (!f.length) return diz(assunto.length ? 'Não achei anotação sobre isso.' : semana ? 'Esta semana você ainda não anotou nada.' : mes ? 'Este mês você ainda não anotou nada.' : fixadas ? 'Você não tem anotação fixada.' : hoje ? 'Hoje você ainda não anotou nada.' : ontem ? 'Ontem você não anotou nada.' : 'Não achei anotação assim.', [], 'anotacoes')
+  if (/\b(?:primeira|mais antiga)\b/.test(b)) return diz(`A primeira foi ${linha(f[f.length - 1])}`, [], 'anotacoes')
   if (ultima) return diz(`A última foi ${linha(f[0])}`, [], 'anotacoes')
-  const n = f.length, de = hoje ? 'Hoje você anotou' : ontem ? 'Ontem você anotou' : fixadas ? 'Fixadas' : 'Suas últimas anotações'
+  if (/\bquantas\b/.test(b)) return diz(`${hoje ? 'Hoje você fez' : ontem ? 'Ontem você fez' : 'Você tem'} ${f.length === 1 ? 'uma anotação' : `${f.length} anotações`}${assunto.length ? ' sobre isso' : ''}. A última: ${f[0].texto.slice(0, 140)}`, [], 'anotacoes')
+  const n = f.length, de = assunto.length ? 'Achei nas suas anotações' : semana ? 'Esta semana você anotou' : mes ? 'Este mês você anotou' : hoje ? 'Hoje você anotou' : ontem ? 'Ontem você anotou' : fixadas ? 'Fixadas' : 'Suas últimas anotações'
   return diz(`${de}${hoje || ontem ? ` ${n === 1 ? 'uma' : n}` : ''}:\n${f.slice(0, 5).map(linha).join('\n')}${n > 5 ? `\nE mais ${n - 5} em Minhas anotações.` : ''}`, [], 'anotacoes')
 }
