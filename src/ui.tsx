@@ -16,7 +16,7 @@ import { abrirNaFoto, filmeDosAnexos, noToque } from './lib/filmeFotos'
 import type { Filme } from './lib/filmeVistoria'
 import { acharPessoas, semAcento } from './lib/achaPessoa'
 import { buscaDoArroba, marcadosNoTexto, partesComArroba, sugestoesDoArroba, textoDoArroba } from './lib/arroba'
-import { andamento, mostraAndamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, textoAcima, type Anexo, type Item, type Membro } from './lib/modelo'
+import { andamento, mostraAndamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, outrosDoItem, pessoasDoItem, rotuloItem, percentual, textoAcima, type Anexo, type Item, type Membro } from './lib/modelo'
 
 export function useAcao() {
   const [erro, setErro] = useState('')
@@ -59,7 +59,7 @@ export function CartaoItem({ i, abrir, novidade, tags, grande }: { i: Item; abri
       <span className="l1"><b className="it-num" data-tam={tempo.grande.length > 7 || tempo.grande === 'Amanhã' ? 'm' : undefined}>{tempo.grande}</b></span>
       {tempo.sub && <small className="it-sub">{tempo.sub}</small>}
       <strong>{i.titulo}</strong>
-      <small className="resp-cartao">{nomesResponsaveis(i) || i.criador_assinatura}</small>
+      <small className="resp-cartao">{pessoasDoItem(i) || i.criador_assinatura}</small>
       <span className="it-marcas">{urg && <em className="ur">Urgente</em>}{i.nivel === 'media' && <em>Média</em>}{mostraAndamento(i) && <em>{rotuloItem(i)} · {andamento(i)}</em>}{tags}<SeloCobrado i={i} /><SeloA lista={assuntos} /></span>
       {i.formato !== 'simples' && contaEtapas(i.etapas).total > 0 && <Barra pct={pct} />}
       {noRadar(i) && <span className="radar-faixa"><Icone n="olho" t={14} />No radar do(a) {Object.values(i.radar ?? {}).join(', ')}</span>}
@@ -83,7 +83,7 @@ export function CartaoItem({ i, abrir, novidade, tags, grande }: { i: Item; abri
       <strong>{i.titulo}</strong>
       <small>{i.criador_assinatura} · {i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado' ? 'fechado' : falta(i.prazo)}{mostraAndamento(i) ? ` · ${andamento(i)}` : ''}</small>
       {i.formato !== 'simples' && contaEtapas(i.etapas).total > 0 && <Barra pct={pct} />}
-      {nomesResponsaveis(i) && <small className="resp-cartao">Responsável: <b>{nomesResponsaveis(i)}</b></small>}
+      {nomesResponsaveis(i) && <small className="resp-cartao">Responsável: <b>{nomesResponsaveis(i)}</b>{outrosDoItem(i) ? `, com ${outrosDoItem(i)}` : ''}</small>}
       {noRadar(i) && <span className="radar-faixa"><Icone n="olho" t={14} />No radar do(a) {Object.values(i.radar ?? {}).join(', ')}</span>}
       {novidade && <span className="nt-faixa"><i className="nt-pt" />{novidade}</span>}
     </button>

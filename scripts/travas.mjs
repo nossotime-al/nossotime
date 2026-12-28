@@ -3904,5 +3904,24 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Lixeira: a limpeza roda sozinha todo dia e o termo diz que apaga de vez', /require\('\.\/lixeira'\)/.test(ler('functions/index.js')) && /--schedule="0 3 \* \* \*"/.test(ler('functions/publicar-acoes.sh'))
     && /publicar-acoes\.sh lixeira/.test(ler('.github/workflows/publicar-funcoes-senha.yml')) && /Depois disso é apagado de vez, com os anexos daquele item/.test(ler('src/termo/termo.json')))
 }
+// dono 28/12: "Quando você marca duas pessoas num comando, tem que aparecer que o comando está com duas pessoas, sendo que uma é responsável,
+// hoje só aparece quem está como responsável" — cartões, tela do comando (tela grande e celular), folha, painel e aviso mostram todos
+{
+  const mo = 'src/lib/modelo.ts'
+  const f = tentar(() => new Function(stripTypeScriptTypes([trecho(mo, 'export const quemFaz', '\n'), trecho(mo, 'export function responsaveisDe', '\n}\n'), trecho(mo, 'export function outrosDoItem', '\n}\n'), trecho(mo, 'export function pessoasDoItem', '\n}\n')].join('\n')).replaceAll('export ', '') + '\nreturn { outrosDoItem, pessoasDoItem }')())
+  const p = (nome, papel = 'destino') => ({ nome, papel, adicionado_por: 'c', em: 1 })
+  const i = { participantes: { a: p('Ana Souza'), r: p('Rita Lima'), v: p('Vera Dias', 'acompanha') }, responsaveis: { a: 'Ana Souza' } }
+  const muitos = { participantes: { a: p('Ana Souza'), b: p('Bia Melo'), c: p('Caio Reis'), d: p('Davi Luz'), e: p('Eva Paz') }, responsaveis: { a: 'Ana Souza' } }
+  const ok = Boolean(f) && f.pessoasDoItem(i) === 'Ana Souza (responsável) e Rita Lima' && f.pessoasDoItem(i, true) === 'Ana (responsável) e Rita' && f.outrosDoItem(i) === 'Rita Lima'
+    && f.pessoasDoItem({ participantes: { a: p('Ana Souza') }, responsaveis: { a: 'Ana Souza' } }) === 'Ana Souza' && f.outrosDoItem(muitos) === 'Bia Melo, Caio Reis e mais 2'
+  const ui = ler('src/ui.tsx'), fo = ler('src/telas/fone/Telas.tsx'), cena = ler('src/telas/CenaDoItem.tsx'), it = ler('src/telas/ItemTela.tsx')
+  trava('Comando com duas pessoas ou mais: aparecem todas, com o responsável marcado (cartões, comando, celular, folha, painel e aviso)', ok
+    && /<small className="resp-cartao">\{pessoasDoItem\(i\) \|\| i\.criador_assinatura\}/.test(ui) && /Responsável: <b>\{nomesResponsaveis\(i\)\}<\/b>\{outrosDoItem\(i\) \?/.test(ui)
+    && (fo.match(/<small>\{pessoasDoItem\(i, true\) \|\| i\.criador_assinatura\}<\/small>/g) ?? []).length === 2 && /responde\$\{outrosDoItem\(x\.i, true\)/.test(fo)
+    && /'responde e fecha' : 'responde'\}\{outrosDoItem\(i\) \?/.test(cena) && /' · quem fecha' : ''\}\{outrosDoItem\(i\) \?/.test(it)
+    && /const quem = pessoasDoItem\(i\) \|\|/.test(ler('src/telas/Folha.tsx')) && /const quem = pessoasDoItem\(i, true\) \|\|/.test(ler('src/telas/PainelEstilo.tsx'))
+    && /const comQuem = destinos\.length > 1 \? pessoasDoItem\(item\) : ''/.test(ler('src/lib/dados.ts')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
