@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SeloCobrado } from './SeloCobrado'
 import { atasParaFazer } from '../lib/ata'
-import { atrasado, cartao, ehChefe, fechado, quando, soAcompanha, tituloChefe, nomeTipo, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { atrasado, cartao, ehChefe, fechado, quando, soAcompanha, cargoDaPessoa, nomeTipo, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { cobrancasPendentes, escutarConversas, responderReuniao } from '../lib/dados'
 import { chefeMeMandou, darCiencia, semCiencia } from '../lib/ciencia'
 import { lerTelaCelular, type TelaCelular } from '../lib/telaCelular'
@@ -108,7 +108,7 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
   const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
   const hojeTxt = new Date().toLocaleDateString('pt-BR', { timeZone: FUSO, weekday: 'long', day: 'numeric', month: 'long' }).replace(/-feira/, '')
   const linhaCima = chefe ? hojeTxt.charAt(0).toUpperCase() + hojeTxt.slice(1) : [nomeTipo(eu.tipo), eu.setor_nome, nomeOrg].filter(Boolean).join(' · ')
-  const nomeChefe = chefe ? `${tituloChefe(eu)} ${primeiro(eu.nome)}` : primeiro(eu.nome)
+  const nomeChefe = cargoDaPessoa(eu) ? `${cargoDaPessoa(eu)} ${primeiro(eu.nome)}` : primeiro(eu.nome)
   const cab = (
     <header className="cel-cab">
       {botaoLayout && <span className="cel-layout">{botaoLayout}</span>}

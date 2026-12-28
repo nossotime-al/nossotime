@@ -3827,5 +3827,27 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Apresentação da meta: também abre pelo Histórico das metas', /<ApresMeta /.test(sc('src/telas/ConcluirMeta.tsx')))
   trava('Análise da meta: o robô testa o texto, as contas e as regras do banco antes de publicar', /testar-analise-meta\.js/.test(ler('.github/workflows/central-robos.yml')) && /o gabinete não guarda a análise/.test(ler('scripts/testar-regras-conclusao.mjs')) && /Ana \(chefe\) manda uma sugestão/.test(ler('scripts/testar-regras-etapa-do-time.mjs')))
 }
+// Dono 28/12 ("A Paula está como prefeita?" / "Corrija e trave"): no Governo de Alagoas a saudação saía "Prefeito(a) Paula".
+// A esfera (Prefeito x Governador) segue o órgão em uso, guardada por órgão, e o app espera por ela. A saudação usa o cargo da própria pessoa.
+{
+  const sc = (f) => semComentario(ler(f)), mo = sc('src/lib/modelo.ts'), app = sc('src/App.tsx')
+  trava('Saudação: a esfera é guardada por órgão, sem uma chave só para o aparelho', /chaveEsfera = \(org: string\) => `nt-estado:\$\{org\}`/.test(mo) && !/getItem\('nt-estado'\)/.test(mo) && /let ESTADO = false/.test(mo))
+  trava('Saudação: a esfera segue o órgão em uso (não só o login) e o app espera por ela', /\}, \[user, orgDaEsfera\]\)/.test(app) && /if \(esferaDe !== INST \+ '\/' \+ ORG\) return/.test(app) && !/config\/modelo`\), \(s\) => \{ definirEsfera\(s\.val\(\) === 2\); setEsfera/.test(app))
+  trava('Saudação: no celular, no painel e no Bom dia usa o cargo da própria pessoa', /cargoDaPessoa\(eu\) \? `\$\{cargoDaPessoa\(eu\)\} \$\{primeiro\(eu\.nome\)\}`/.test(sc('src/telas/Celular.tsx')) && /cargoDaPessoa\(eu\) \? `\$\{cargoDaPessoa\(eu\)\} \$\{primeiroNome\(eu\.nome\)\}`/.test(sc('src/telas/PainelEstilo.tsx')) && /const cargo = cargoDaPessoa\(eu\) \|\|/.test(sc('src/telas/banco/cartoes.tsx')))
+  // a regra do cargo, testada com o Estado ligado e desligado
+  const corpo = mo.match(/export const cargoDaPessoa = ([^\n]+)/)?.[1]
+  let ok = false
+  if (corpo) {
+    const teste = (estado) => { const c = estado ? 'Governador' : 'Prefeito', cargoChefe = () => `${c}(a)`, nomeTipo = (t) => t === 'vice_prefeito' ? `Vice-${c.toLowerCase()}(a)` : t
+      return new Function('cargoChefe', 'nomeTipo', `return (${corpo.replace(/: \{[^}]*\}\)/, ')').replace(/\(m\?\)/, '(m)')})`)(cargoChefe, nomeTipo) }
+    try {
+      const g = teste(true), p = teste(false)
+      ok = g({ tipo: 'prefeito' }) === 'Governador(a)' && g({ tipo: 'secretario', prefeito: true }) === 'Governador(a)' && g({ tipo: 'vice_prefeito' }) === 'Vice-governador(a)'
+        && g({ tipo: 'gabinete_prefeito' }) === '' && g({ tipo: 'assessoria', prefeito: true }) === '' && g({ tipo: 'setor' }) === '' && g({ tipo: 'secretario' }) === 'Secretário(a)'
+        && p({ tipo: 'prefeito' }) === 'Prefeito(a)' && p({ tipo: 'gabinete_prefeito' }) === ''
+    } catch { ok = false }
+  }
+  trava('Saudação: Governador(a) no Estado, Prefeito(a) na Prefeitura, e Gabinete ou servidor nunca com o título do chefe', ok)
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

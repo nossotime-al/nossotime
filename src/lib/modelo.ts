@@ -145,9 +145,13 @@ export type Membro = {
 
 /** Assinatura: "Secretário - Claydon", "Secretário - Orlando - Assessor", "Secretário - Benevaldo - Equipe de Gabinete". */
 /** Governo do Estado (modelo 2 no Time ADM): funciona como o Modo Prefeitura, mas o chefe maior é o "Governador". */
-let ESTADO = (() => { try { return localStorage.getItem('nt-estado') === '1' } catch { return false } })()
+// Dono 28/12 ("Prefeito(a) Paula" no Governo de Alagoas): a esfera é guardada por órgão, nunca uma só para o aparelho,
+// e o app só abre depois de saber a esfera do órgão em uso (App.tsx). Antes ficava a do último cliente aberto neste aparelho.
+let ESTADO = false
 export const ehEstado = () => ESTADO
-export function definirEsfera(estado: boolean) { ESTADO = estado; try { localStorage.setItem('nt-estado', estado ? '1' : '') } catch { /* */ } }
+const chaveEsfera = (org: string) => `nt-estado:${org}`
+export function esferaGuardada(org: string): boolean | null { try { const v = localStorage.getItem(chaveEsfera(org)); return v === null ? null : v === '1' } catch { return null } }
+export function definirEsfera(estado: boolean, org: string) { ESTADO = estado; try { localStorage.setItem(chaveEsfera(org), estado ? '1' : '0'); localStorage.removeItem('nt-estado') } catch { /* */ } }
 export const chefeMaior = () => (ESTADO ? 'Governador' : 'Prefeito')
 /** B2-22 (dono, 06/12): ao mencionar a pessoa, sempre com (a): Prefeito(a), Governador(a), Secretário(a). */
 export const cargoChefe = () => `${chefeMaior()}(a)`
@@ -460,6 +464,8 @@ export function numeros(itens: Item[], agora = Date.now()) {
   }
 }
 
+/** Dono 28/12: a saudação usa o cargo da própria pessoa. Gabinete, assessoria e servidor não ganham o título do chefe. */
+export const cargoDaPessoa = (m?: { prefeito?: boolean; tipo?: Tipo }) => (!m ? '' : m.tipo === 'prefeito' || (Boolean(m.prefeito) && m.tipo === 'secretario') ? cargoChefe() : m.tipo === 'vice_prefeito' ? nomeTipo('vice_prefeito') : m.tipo === 'secretario' ? 'Secretário(a)' : '')
 /** Título do chefe: "Prefeito" no Modo Prefeitura, senão "Secretário". */
 export const tituloChefe = (m?: { prefeito?: boolean; tipo?: Tipo }) => (m?.tipo === 'vice_prefeito' ? nomeTipo('vice_prefeito') : m?.prefeito || ehGabinetePrefeito(m?.tipo) ? cargoChefe() : 'Secretário(a)')
 /** No celular o prazo aparece grande e por extenso: "terça, 29 de dezembro" */
