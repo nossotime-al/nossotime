@@ -38,7 +38,8 @@ if (!process.env.CLOUD_RUN_JOB && process.env.SO_DECIDIR !== '1' && process.env.
 const instPedida = process.argv[2] || process.env.INST || ''
 // 21/12: robô próprio (ex.: pente-fino dos contratos): FONTES sem cliente roda só essas fontes em TODOS os clientes,
 // sem mexer na marca da coleta geral nem na conferência dela
-const soRobo = !instPedida && String(process.env.FONTES || '').split(',').some((f) => require('./coleta').ROBO_PROPRIO.includes(f))
+// 28/12: vale para qualquer fonte pedida sem cliente (o tempo roda sozinho no fim de semana e no feriado)
+const soRobo = !instPedida && String(process.env.FONTES || '').split(',').some((f) => FONTES.some((x) => x.id === f))
 const inst = instPedida
 const t0 = Date.now()
 ;(async () => {

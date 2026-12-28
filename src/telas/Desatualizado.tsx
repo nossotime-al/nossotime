@@ -21,13 +21,13 @@ export function motivoCurto(erro: string) {
 }
 
 /** Linha de aviso: "A fonte não respondeu na coleta de 15/12 06:05. Mostrando o último dado bom, de 12/12/2026." */
-export function Desatualizado({ d }: { d: ComFalha }) {
+export function Desatualizado({ d, todoDia }: { d: ComFalha; todoDia?: boolean }) {
   if (!d || !d.erro || !d.coletado_em) return null
   const vezes = d.falhas_seguidas && d.falhas_seguidas > 1 ? ` (${d.falhas_seguidas} coletas seguidas)` : ''
   return (
     <p className="dp-data dp-velho" role="status">
       <Icone n="alerta" t={13} />
-      <span>A fonte não respondeu na coleta de {quando(d.tentativa_em)}{vezes}. Motivo: {motivoCurto(d.erro)}. Mostrando o último dado bom, de {diaCurto(d.coletado_em)}. Próxima tentativa: {quando(proximaColeta(d.tentativa_em || Date.now()))}.</span>
+      <span>A fonte não respondeu na coleta de {quando(d.tentativa_em)}{vezes}. Motivo: {motivoCurto(d.erro)}. Mostrando o último dado bom, de {diaCurto(d.coletado_em)}. Próxima tentativa: {quando(proximaColeta(d.tentativa_em || Date.now(), todoDia))}.</span>
     </p>
   )
 }
