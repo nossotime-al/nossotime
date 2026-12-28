@@ -3,7 +3,7 @@ import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { numBR } from '../../lib/numero'
 import { onValue, ref } from 'firebase/database'
 import { db, INST } from '../../lib/firebase'
-import { atrasado, cargoChefe, chefeMaior, ehEstado, fechado, tituloChefe, type Item } from '../../lib/modelo'
+import { atrasado, cargoChefe, cargoDaPessoa, ehEstado, fechado, type Item } from '../../lib/modelo'
 import { cienciaDoItem } from '../../lib/ciencia'
 import { faixa } from '../../lib/indice'
 import { mesBanco } from '../../lib/banco'
@@ -489,7 +489,7 @@ function BomDia(): Saida {
   const doencas = (sn?.acima ?? []).length
   const hr = new Date().getHours()
   const sauda = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite'
-  const cargo = eu.tipo === 'secretario' ? 'Secretário(a)' : eu.tipo === 'vice_prefeito' ? `Vice-${chefeMaior().toLowerCase()}(a)` : eu.tipo === 'prefeito' ? cargoChefe() : tituloChefe(eu)
+  const cargo = cargoDaPessoa(eu) || (eu.nome || '').trim().split(/\s+/)[0] || 'equipe'
   return { corpo: <><Frase>{sauda}, {cargo}. Hoje {vencem === 1 ? 'vence 1 comando' : `vencem ${vencem} comandos`}, {atr === 1 ? 'há 1 atrasado' : `há ${atr} atrasados`} e ontem a equipe entregou {ontem}.{doencas ? ` ${doencas === 1 ? 'Uma doença está' : `${doencas} doenças estão`} acima da média.` : ''}</Frase>{atr > 0 && <button type="button" className="bk-link" onClick={() => ir('#caixa/abertos')}>Ver os atrasados<Ajuda chave="g1-ver-atrasados" /></button>}</>, mais: <Nums l={[{ v: vencem, r: 'vencem hoje', c: 'ouro', l: linhasDe(lv, ir) }, { v: atr, r: 'atrasados', c: 'verm', l: linhasDe(la, ir) }, { v: ontem, r: 'entregues ontem', c: 'verde', l: linhasDe(lo, ir) }]} />, alerta: atr > 0 }
 }
 function RankingSec(): Saida {
@@ -572,7 +572,7 @@ function Diretorias(): Saida {
 function MeCobrou(): Saida {
   const { its, todosMembros, eu, ir } = useComandos()
   const topo = new Set(todosMembros.filter((m) => m.tipo === 'prefeito' || m.tipo === 'vice_prefeito' || m.tipo === 'gabinete_prefeito').map((m) => m.id))
-  const l = its.flatMap((i) => Object.values(i.cobrancas ?? {}).filter((c) => c.para?.[eu.id] && (topo.has(c.uid) || /prefeit|governad/i.test(c.assinatura ?? ''))).map((c) => ({ i, c }))).sort((a, b) => b.c.em - a.c.em)
+  const l = its.filter((i) => !fechado(i)).flatMap((i) => Object.values(i.cobrancas ?? {}).filter((c) => c.para?.[eu.id] && (topo.has(c.uid) || /prefeit|governad/i.test(c.assinatura ?? ''))).map((c) => ({ i, c }))).sort((a, b) => b.c.em - a.c.em)
   return { corpo: <Lista abrir={abrirItem(ir)} vazio={`Nenhuma cobrança do(a) ${cargoChefe()} para você.`} l={l.map(({ i, c }) => ({ t: curto(i.titulo), s: `"${curto(c.texto, 40)}"`, d: c.vistas?.[eu.id] ? 'vista' : 'não vista', c: c.vistas?.[eu.id] ? 'azul' : 'verm', id: i.id }))} />, alerta: l.some(({ c }) => !c.vistas?.[eu.id]) }
 }
 

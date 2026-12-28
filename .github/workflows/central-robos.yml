@@ -22,7 +22,7 @@ jobs:
       - run: npx tsc --noEmit -p .
       - run: npm run build
       - name: Travas contra erros já corrigidos
-        run: node scripts/travas.mjs && node scripts/testar-telas-vazias.mjs && node functions/testar-custo.js && node functions/testar-muse.js && node functions/testar-editar.js && node functions/testar-ata-voz.js
+        run: node scripts/travas.mjs && node scripts/testar-telas-vazias.mjs && node functions/testar-custo.js && node functions/testar-muse.js && node functions/testar-editar.js && node functions/testar-ata-voz.js && node functions/testar-analise-meta.js
       - name: Reunião em outro dia pergunta antes e avisa todos (dono 27/12)
         run: node scripts/testar-reuniao-data.mjs
       - name: Apagou a meta ou o projeto, sai junto tudo o que era dele (dono 27/12)
@@ -44,7 +44,7 @@ jobs:
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-avisos-uma-vez.js"
       - name: Pergunta à equipe e aviso antes do atraso, num banco de teste (dono 23/12)
         # uma pergunta por projeto parado, só em dia útil, sem repetir; o aviso do chefe sai antes do prazo
-        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-pergunta-projeto.js && node scripts/testar-regras-plano-responsavel.mjs && node scripts/testar-regras-conclusao.mjs && node scripts/testar-regras-varias-secretarias.mjs && node scripts/testar-regras-responsavel.mjs"
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-pergunta-projeto.js && node scripts/testar-regras-plano-responsavel.mjs && node scripts/testar-regras-conclusao.mjs && node scripts/testar-regras-varias-secretarias.mjs && node scripts/testar-regras-responsavel.mjs && node scripts/testar-regras-etapa-do-time.mjs && node functions/testar-proxima-etapa.js"
       - name: Governador, prefeito e supersecretaria veem e fazem tudo do governo, regras num banco de teste (pacotão item 2, 21/12)
         # dono 21/12: o gabinete do Governador/Prefeito e a supersecretaria têm os poderes do topo; secretaria comum não
         run: |

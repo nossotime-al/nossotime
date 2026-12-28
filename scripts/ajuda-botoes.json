@@ -128,7 +128,7 @@
   "Apresentações salvas": "isento:não é botão principal",
   "Pronto, terminei de ajustar Ajustar o conteúdo": "isento:não é botão principal",
   "✓ Salva Só salvar por agora": "isento:não é botão principal",
-  "Enviando os comandos… , marcar a reunião marcar a reunião Concordo: enviar e mon": "isento:não é botão principal",
+  "Enviando os comandos… Abrir a apresentação de novo , marcar a reunião marcar a r": "isento:não é botão principal",
   "Voltar": "isento:voltar",
   "NOSSO TIME ● BOM CRÍTICO ATENÇÃO reunião com os técnicos": "isento:não é botão principal",
   "Editar": "isento:não é botão principal",
@@ -382,7 +382,6 @@
   "· online": "isento:não é botão principal",
   "sem-texto": "grupo:g3-chat-envio",
   "aria:Voltar": "isento:voltar",
-  "➜ Comando Tarefa": "grupo:g3-chat-envio",
   "classe:pilula": "grupo:g3-chat-envio",
   "aria:Respostas rápidas": "grupo:g3-chat-envio",
   "Enviar": "grupo:g3-chat-envio"
@@ -1107,7 +1106,12 @@
   "+ Marcar reunião": "grupo:g5-reu-nova",
   ", · Meta": "isento:cartão da faixa que põe a reunião em destaque",
   "Encerradas e atas ( )": "isento:mostra a lista das encerradas",
-  "·": "isento:linha de lista que abre a reunião"
+  "·": "isento:linha de lista que abre a reunião",
+  "Fazer a ata": "isento:abre a mesma reunião que o Abrir a pauta, que já tem o \"?\"",
+  "· sua ata": "isento:item de lista (uma reunião marcada)",
+  "classe:rm-q-toque": "isento:item de lista (um compromisso da agenda)",
+  "Atas": "isento:mostra as atas encerradas ali mesmo",
+  "classe:rm-q rm-apagado": "isento:item de lista (uma ata encerrada)"
  },
  "src/telas/RiscoGeologico.tsx": {
   "Mostrar menos Ver todos ( )": "isento:mostrar mais ou menos"
@@ -1225,7 +1229,8 @@
  },
  "src/telas/fone/Escolha.tsx": {
   "classe:es-abre": "isento:abre a escolha; cada opção tem o seu ?",
-  "aria:Fechar": "isento:fechar"
+  "aria:Fechar": "isento:fechar",
+  "sem-texto": "isento:ícone da fileira de ações do comando; o \"?\" da fileira diz o que é cada um"
  },
  "src/telas/fone/Orbita.tsx": {
   "Menos": "isento:mostrar mais/menos"
@@ -1360,6 +1365,7 @@
   "·": "isento:cartão de lista que abre o próprio item",
   "×": "isento:✕ que tira da escolha",
   "classe:pb-li": "isento:pessoa da lista de busca",
+  "classe:pb-li pb-acima": "isento:pessoa acima na lista de busca: o toque só mostra o aviso",
   "Todo o setor": "isento:opção da lista de busca",
   "+": "isento:pessoa da lista para escolher",
   "classe:pb-li pb-acima": "isento:item de lista; pessoa acima do cargo, só mostra o aviso"
@@ -1442,5 +1448,39 @@
   "Mudar": "isento:opção de uma fileira da anotação aberta",
   "Virar lembrete": "isento:opção de uma fileira da anotação aberta",
   "Apagar": "isento:opção de uma fileira; pede a senha"
+ },
+ "src/telas/EtapaDoTime.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "Concluída Falta concluir": "isento:item de lista",
+  "Etapa": "isento:opção de uma fileira",
+  "Situação Próxima": "isento:opção de uma fileira",
+  "‹": "isento:voltar",
+  "Ver mais pessoas ( de )": "isento:não é botão principal",
+  "O projeto terminou": "grupo:g8-etapa-terminou",
+  "Não vai ter reunião": "isento:não é botão principal",
+  "sem-texto": "isento:opção de uma fileira",
+  "Mudar o texto": "isento:não é botão principal",
+  "Tirar a tarefa": "isento:não é botão principal",
+  "Desfazer a conclusão": "isento:não é botão principal",
+  "Uma sugestão sugestões para o projeto Ver": "isento:abre a lista das sugestões",
+  "Já resolvemos": "isento:não é botão principal",
+  "Tirar": "isento:não é botão principal"
+ },
+ "src/telas/AnaliseMeta.tsx": {
+  "‹ Voltar à meta": "isento:voltar",
+  "Ver mais pessoas ( de )": "isento:não é botão principal",
+  "Ler a análise inteira": "isento:não é botão principal",
+  "Cancelar": "isento:cancelar",
+  "Mudar o texto": "isento:não é botão principal",
+  "Apagar": "isento:não é botão principal",
+  "sem-texto": "isento:item de lista"
+ },
+ "src/telas/ApresMeta.tsx": {
+  "‹": "isento:voltar",
+  "aria:Anterior": "isento:passa a tela",
+  "aria:Próxima": "isento:passa a tela",
+  "Tela cheia": "isento:não é botão principal",
+  "Parar": "isento:não é botão principal",
+  "Voltar ao texto de antes": "isento:não é botão principal"
  }
 }

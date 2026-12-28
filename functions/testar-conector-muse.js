@@ -109,7 +109,10 @@ async function main() {
   confere('servidora não cria pelo Muse', (await usar(ana.access_token, 'procurar_pessoas')).isError === true && (await usar(ana.access_token, 'montar', { o_que: 'lembrete', titulo: 'x' })).isError === true)
   confere('secretária marca só a equipe dela', (await nomes(sec)) === 'Ana,Beto,Gil', await nomes(sec))
   confere('prefeito alcança todas as secretarias', (await nomes(pref)) === 'Ana,Beto,Gil,Sara,Sílvia', await nomes(pref))
-  confere('gabinete não marca o secretário em comando, mas convida para reunião', (await nomes(gab)) === 'Ana,Beto' && (await nomes(gab, { para: 'reuniao' })) === 'Ana,Beto,Sílvia')
+  // dono 27/12 22h29: "quem marca a reunião é o chefe para o subordinado": o gabinete não marca a secretária em nada, ela vem em nao_recebem com o aviso
+  const acimaGab = (await usar(gab.access_token, 'procurar_pessoas', { para: 'reuniao' })).structuredContent
+  confere('gabinete não marca a secretária em comando nem em reunião, e ela aparece com o aviso', (await nomes(gab)) === 'Ana,Beto' && (await nomes(gab, { para: 'reuniao' })) === 'Ana,Beto'
+    && acimaGab.nao_recebem?.some((p) => p.nome === 'Sílvia' && /^Não é possível enviar demandas para Sílvia/.test(p.aviso)), acimaGab)
   const antes2 = JSON.stringify(await ler('instituicoes'))
   const m1 = (await usar(sec.access_token, 'montar', { o_que: 'comando', titulo: 'Comprar telhas', descricao: 'Vinte', pessoas: ['semed/ana'], quando: '2027-01-10 09:00', urgencia: 'urgente' })).structuredContent
   confere('prévia mostra tudo e não grava', m1.enviado === false && m1.para[0].startsWith('Ana') && m1.responsavel === 'Ana' && m1.quando.startsWith('10/01/2027') && JSON.stringify(await ler('instituicoes')) === antes2, m1)

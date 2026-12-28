@@ -21,7 +21,7 @@ import { FaixaVisita } from './telas/Visita'
 import { escolherOrgao, linkTimeOperacao, meusOrgaos, orgaoDaReuniao, type OrgaoNT } from './lib/acesso'
 import { type Conversa, escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar, primeiraVezNoAparelho } from './lib/alertas'
-import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, definirCriaMeta, podeCriarMeta, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, cargoChefe, soAcompanha, definirEsfera, esferaGuardada, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, definirCriaMeta, podeCriarMeta, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
 import { LoginTV } from './telas/LoginTV'
@@ -126,8 +126,18 @@ export default function App() {
   const [versao, setVersao] = useState(0)
   useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); if (!u) { setEu(null); esquecerPerfis() } }), [])
   // Governo do Estado (modelo 2 no Time ADM): igual ao Modo Prefeitura, mas com "Governador"
-  const [, setEsfera] = useState(0)
-  useEffect(() => (user ? onValue(ref(db, `orgaos/${ORG}/config/modelo`), (s) => { definirEsfera(s.val() === 2); setEsfera((n) => n + 1) }, () => undefined) : undefined), [user])
+  // dono 28/12: a esfera segue o órgão em uso. Antes lia só o órgão da hora do login e não seguia a troca para o órgão da pessoa,
+  // e no Governo de Alagoas a saudação saía "Prefeito(a)". O app só abre quando a esfera deste órgão é conhecida.
+  const orgDaEsfera = INST + '/' + ORG
+  const [esferaDe, setEsferaDe] = useState(''), [, setVezEsfera] = useState(0)
+  useEffect(() => {
+    if (!user) return
+    const o = ORG, chave = orgDaEsfera, g = esferaGuardada(o)
+    if (g !== null) { definirEsfera(g, o); setEsferaDe(chave) }
+    const sem = setTimeout(() => setEsferaDe(chave), 6000)
+    const fim = onValue(ref(db, `orgaos/${o}/config/modelo`), (s) => { clearTimeout(sem); definirEsfera(s.val() === 2, o); setEsferaDe(chave); setVezEsfera((n) => n + 1) }, () => { clearTimeout(sem); setEsferaDe(chave) })
+    return () => { clearTimeout(sem); fim() }
+  }, [user, orgDaEsfera])
   const [orgaos, setOrgaos] = useState<OrgaoNT[]>([])
   useEffect(() => {
     if (!user) return
@@ -193,6 +203,7 @@ export default function App() {
   if (rotaMuse) return <LigarMuse sair={() => ir('#painel')} />
   if (!layoutPronto) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
   if (!aceitouTermo) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
+  if (esferaDe !== INST + '/' + ORG) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
   return <Logado key={INST + '/' + ORG} eu={eu} orgaos={orgaos} trocar={(o) => { usarOrgao(o.inst, o.org); setVersao((v) => v + 1) }} />
 }
 

@@ -167,7 +167,13 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
     const { reuniao: _r, ...semReuniao } = a
     try { await salvar({ em: Date.now(), quadro, escopo, nome, analise: semReuniao, reuniao: r, telas, estilo, visual, quem: eu?.nome }); setSalva(true) } catch (e) { setErro('Não foi salva: ' + (e as Error).message) }
   }
+  // dono 28/12: a reunião com o time de técnicos apareceu duas vezes. Montar de novo (ou tocar duas vezes) só reabre;
+  // comandos e reunião saem uma vez só
+  const correndo = useRef(false), feita = useRef<Apresentacao | null>(null)
   const montar = async () => {
+    if (feita.current) { setAberta(feita.current); return }
+    if (correndo.current) return
+    correndo.current = true
     setErro(''); setEnviando(true)
     const { reuniao: _r, ...semReuniao } = a
     const enviados: NonNullable<Apresentacao['enviados']> = []
@@ -198,7 +204,8 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
     }
     const d: Omit<Apresentacao, 'id'> = { em: Date.now(), quadro, escopo, nome, analise: semReuniao, reuniao: r, telas, estilo, visual, quem: eu?.nome, enviados, proxima }
     // abre na hora; salvar não pode travar a reunião
-    setAberta({ ...d, id: 'nova' }); setEnviando(false)
+    feita.current = { ...d, id: 'nova' }
+    setAberta(feita.current); setEnviando(false)
     if (falhas.length) setErro(`Não deu para enviar para: ${falhas.join(', ')}. O resto saiu.`)
     try { await salvar(d) } catch (e) { setErro('A apresentação abriu, mas não foi salva: ' + (e as Error).message) }
   }
@@ -297,7 +304,7 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
           <button type="button" className="s" onClick={() => ir('#apresentacoes')}><Icone n="documento" t={16} />Apresentações salvas</button>
           <button type="button" className={ajustar ? 'p' : 's'} onClick={() => setAjustar(!ajustar)}>{ajustar ? 'Pronto, terminei de ajustar' : 'Ajustar o conteúdo'}</button>
           <button type="button" className="s" disabled={salva} onClick={() => void soSalvar()}>{salva ? '✓ Salva' : 'Só salvar por agora'}</button>
-          <button type="button" className="p" disabled={enviando} onClick={() => void montar()}>{enviando ? 'Enviando os comandos…' : eu && (vaoSair || marcar) ? `Concordo: enviar ${vaoSair ? vaoSair + (vaoSair === 1 ? ' comando' : ' comandos') : ''}${vaoSair && marcar ? ', marcar a reunião' : marcar ? 'marcar a reunião' : ''} e montar` : 'Concordo, montar a apresentação'}</button>
+          <button type="button" className="p" disabled={enviando} onClick={() => void montar()}>{enviando ? 'Enviando os comandos…' : feita.current ? 'Abrir a apresentação de novo' : eu && (vaoSair || marcar) ? `Concordo: enviar ${vaoSair ? vaoSair + (vaoSair === 1 ? ' comando' : ' comandos') : ''}${vaoSair && marcar ? ', marcar a reunião' : marcar ? 'marcar a reunião' : ''} e montar` : 'Concordo, montar a apresentação'}</button>
         </div>
       </div>
       <p className="apx-nota">{erro || (salva ? 'Salva em Apresentações salvas, sem enviar comandos nem marcar reunião. ' : '') + `${telas.length} telas · setas do teclado, toque ou passa sozinha${ajustar ? ' · desmarque as telas que não quer' : ''}`}</p>

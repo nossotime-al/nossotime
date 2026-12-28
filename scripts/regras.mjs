@@ -131,6 +131,10 @@ const queimar = e(logado, `data.parent().exists()`, `data.parent().child('usado'
 // item (Comando / Chamado / Monitoramento / Obra) depois da gravação, visto a partir de caixa/$uid/$id
 // dono 27/12: comando em etapas. Quem escreve etapa de um comando (simples): quem mandou, o chefe, o topo ou o ADM; ou cartão que ainda não existe
 const decideEtapas = ou(`${B}.child('itens').child($id).child('formato').val() !== 'simples'`, `${B}.child('itens').child($id).child('criador').val() === auth.uid`, veTudo, adm, doGabinete)
+// etapa com as tarefas de cada responsável (dono 27/12 13h18): quem decide pelo projeto, e o projeto como vai ficar, a n degraus daqui
+const decideProjeto = ou(`${B}.child('itens').child($id).child('criador').val() === auth.uid`, veTudo, adm, doGabinete)
+const itemNaMudanca = (n) => 'newData' + '.parent()'.repeat(n), itemChegando = `!${B}.child('itens').child($id).exists()`
+const cuidaDoProjeto = (n) => ou(`${itemNaMudanca(n)}.child('responsaveis').child(auth.uid).exists()`, decideProjeto)
 const itemNovo = "newData.parent().parent().parent().child('itens').child($id)"
 const naoVazio = (x) => `${x}.isString() && ${x}.val().length > 0`
 
@@ -287,6 +291,15 @@ const nossoTime = {
             },
             // dono 27/12: meta apagada. Quem apaga grava a própria marca; o servidor tira junto as reuniões (functions/apagar-junto.js)
             apagada: { '.validate': e(`newData.parent().child('estado').val() === 'arquivado'`, `newData.child('em').isNumber()`, `newData.child('por').val() === auth.uid`) },
+            // dono 27/12 21h40: a análise do time e os textos da apresentação da meta. Só o chefe pede, muda e apaga; a equipe da meta lê
+            analise: {
+              '.validate': e(chefeConclui, `newData.hasChildren(['em', 'por', 'quem'])`),
+              em: { '.validate': 'newData.isNumber()' }, mudou: { '.validate': 'newData.isNumber()' }, por: { '.validate': 'newData.isString()' }, quem: { '.validate': 'newData.isString() && newData.val().length <= 120' },
+              ...Object.fromEntries(['deu', 'travou', 'mudar'].map((k) => [k, { $i: { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= 200` } }])),
+              ...Object.fromEntries([['porque', 600], ['esforco', 600], ['frase', 80]].map(([k, n]) => [k, { '.validate': `newData.isString() && newData.val().length <= ${n}` }])),
+              $outro: { '.validate': false },
+            },
+            apresentacao: { $s: { '.validate': chefeConclui, a: { '.validate': `newData.isString() && newData.val().length <= 200` }, b: { '.validate': `newData.isString() && newData.val().length <= 600` }, $outro: { '.validate': false } } },
             // a fase que passou, quando o chefe continua a meta (dono 27/12 13h18)
             fases: { $f: { '.validate': e(chefeConclui, `newData.hasChildren(['n', 'res', 'quando', 'em', 'por', 'texto'])`, `newData.child('quando').isNumber()`, `newData.child('texto').val().length <= 1500`) } },
           },
@@ -452,13 +465,24 @@ const nossoTime = {
               ia: { estado: { '.validate': `newData.val() === 'pedida' || newData.val() === 'gerando' || newData.val() === 'pronto' || newData.val() === 'erro'` } },
               cartoes: {
                 $c: {
-                  '.validate': `newData.hasChildren(['titulo', 'ordem'])`,
+                  // a etapa que já passou (fechada) só volta a abrir por quem decide pelo projeto
+                  '.validate': e(`newData.hasChildren(['titulo', 'ordem'])`, ou(`!data.child('fechada').exists()`, `newData.child('fechada').exists()`, decideProjeto)),
+                  fechada: { '.validate': e(`newData.hasChildren(['em', 'uid'])`, `newData.child('em').isNumber()`, ou(`newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`, itemChegando)) },
+                  origem: { '.validate': e(`newData.hasChildren(['jeito', 'em'])`, ou(`newData.child('jeito').val() === 'sugestao'`, `newData.child('jeito').val() === 'reuniao'`), `newData.child('em').isNumber()`) },
                   titulo: { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= 80` },
                   ordem: { '.validate': 'newData.isNumber()' },
                   etapas: {
                     $e: {
                       // dono 27/12: no comando (simples), etapa nova ou mudada só por quem mandou, o chefe ou o ADM; quem recebeu pede
-                      '.validate': e(`newData.hasChildren(['texto', 'ordem'])`, ou('data.exists()', decideEtapas)),
+                      '.validate': e(`newData.hasChildren(['texto', 'ordem'])`, ou('data.exists()', decideEtapas),
+                        // tarefa concluída só volta atrás por quem a concluiu ou por quem decide pelo projeto
+                        ou(`!data.child('de').exists()`, `!data.child('feito').exists()`, `newData.child('feito').exists()`, `data.child('de').val() === auth.uid`, decideProjeto)),
+                      // de quem é a tarefa: sempre um dos responsáveis
+                      de: { '.validate': e('newData.isString()', ou('newData.val() === data.val()', `${itemNaMudanca(6)}.child('responsaveis').child(newData.val()).exists()`, itemChegando)) },
+                      // o que a pessoa escreve e anexa antes de concluir: só o dono da tarefa, em nome próprio
+                      notas: { $n: { '.validate': e(`newData.hasChildren(['uid', 'nome', 'em'])`, `newData.child('em').isNumber()`,
+                        ou(`newData.child('uid').val() === data.child('uid').val()`, itemChegando, e(`newData.child('uid').val() === auth.uid`, ou(`!newData.parent().parent().child('de').exists()`, `newData.parent().parent().child('de').val() === auth.uid`))),
+                        ou(`newData.child('texto').isString() && newData.child('texto').val().length > 0 && newData.child('texto').val().length <= 2000`, `newData.child('anexos').child('0').child('url').isString()`)) } },
                       texto: { '.validate': e(`newData.isString() && newData.val().length > 0 && newData.val().length <= 200`, ou('newData.val() === data.val()', decideEtapas)) },
                       ordem: { '.validate': 'newData.isNumber()' },
                       prazo: { '.validate': e('newData.isNumber()', ou('newData.val() === data.val()', decideEtapas)) },
@@ -466,7 +490,10 @@ const nossoTime = {
                         '.validate': e(`newData.hasChildren(['uid', 'nome', 'em', 'prova'])`, 'newData.child(\'em\').isNumber()',
                           ou(`newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`, `!${B}.child('itens').child($id).exists()`),
                           ou(`newData.child('prova').child('texto').isString() && newData.child('prova').child('texto').val().length >= 8`,
-                            `newData.child('prova').child('anexos').child('0').child('url').isString()`)),
+                            `newData.child('prova').child('anexos').child('0').child('url').isString()`),
+                          // dono 27/12: a tarefa só o dono dela conclui, e sempre com a justificativa escrita
+                          ou(`!newData.parent().child('de').exists()`, `newData.child('uid').val() === data.child('uid').val()`, itemChegando,
+                            e(`newData.parent().child('de').val() === auth.uid`, `newData.child('prova').child('texto').isString() && newData.child('prova').child('texto').val().length >= 8`))),
                       },
                       criado_por: { '.validate': 'newData.isString()' },
                       $outro: { '.validate': false },
@@ -475,7 +502,36 @@ const nossoTime = {
                   $outro: { '.validate': false },
                 },
               },
+              // a equipe disse que não há mais etapas; quem encerra o projeto continua sendo o chefe
+              fim: { '.validate': e(`newData.hasChildren(['em', 'uid', 'nome'])`, ou(`newData.child('uid').val() === data.child('uid').val()`, itemChegando, e(`newData.child('uid').val() === auth.uid`, cuidaDoProjeto(2)))) },
             },
+            // a próxima etapa (dono 27/12 13h18): cada um diz o que vai fazer, o texto é montado e só vale com o aprovo de todos; ou vem da ata.
+            // Cada um escreve e aprova só por si; o aprovo é da versão que a pessoa leu: mudou o texto, a versão muda e o aprovo antigo não conta
+            proxima: {
+              '.validate': e(`newData.hasChildren(['jeito', 'em', 'por', 'por_nome'])`, ou(cuidaDoProjeto(1), itemChegando)),
+              jeito: { '.validate': `newData.val() === 'sugestao' || newData.val() === 'reuniao'` },
+              em: { '.validate': 'newData.isNumber()' }, por: { '.validate': 'newData.isString()' }, por_nome: { '.validate': 'newData.isString()' },
+              versao: { '.validate': 'newData.isNumber()' }, reuniao: { '.validate': `newData.isString() && newData.val().length <= 128` },
+              ideias: { $uid: { '.validate': e(ou('$uid === auth.uid', `newData.child('texto').val() === data.child('texto').val()`, itemChegando), `newData.child('em').isNumber()`, `newData.child('texto').isString() && newData.child('texto').val().length > 0 && newData.child('texto').val().length <= 1000`) } },
+              titulo: { '.validate': e(`newData.isString() && newData.val().length > 0 && newData.val().length <= 80`, ou('newData.val() === data.val()', `newData.parent().child('versao').val() !== data.parent().child('versao').val()`)) },
+              tarefas: { $t: {
+                '.validate': `newData.hasChildren(['de', 'texto', 'ordem'])`, ordem: { '.validate': 'newData.isNumber()' },
+                de: { '.validate': e('newData.isString()', ou('newData.val() === data.val()', `newData.parent().parent().parent().child('versao').val() !== data.parent().parent().parent().child('versao').val()`)) },
+                texto: { '.validate': e(`newData.isString() && newData.val().length > 0 && newData.val().length <= 200`, ou('newData.val() === data.val()', `newData.parent().parent().parent().child('versao').val() !== data.parent().parent().parent().child('versao').val()`)) },
+                $outro: { '.validate': false },
+              } },
+              aprovou: { $uid: { '.validate': ou('newData.val() === data.val()', itemChegando, e('$uid === auth.uid', `newData.val() === newData.parent().parent().child('versao').val()`)) } },
+              nao: { '.validate': e(`newData.hasChildren(['uid', 'nome', 'motivo', 'em'])`, ou(`newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`, itemChegando), `newData.child('motivo').isString() && newData.child('motivo').val().length >= 8 && newData.child('motivo').val().length <= 500`) },
+              $outro: { '.validate': false },
+            },
+            // dono 27/12 13h18: "manda pra etapa pra todos verem a sugestão dele". O chefe escreve em nome dele; o responsável só marca que pegou
+            sugestoes: { $s: {
+              '.validate': e(`newData.hasChildren(['em', 'uid', 'nome', 'texto'])`, ou(itemChegando, e('data.exists()', ...['em', 'uid', 'nome', 'texto'].map((c) => `newData.child('${c}').val() === data.child('${c}').val()`)), e('!data.exists()', `newData.child('uid').val() === auth.uid`, ou(chefeConclui, `data.parent().parent().child('criador').val() === auth.uid`)))),
+              em: { '.validate': 'newData.isNumber()' }, uid: { '.validate': 'newData.isString()' }, nome: { '.validate': 'newData.isString() && newData.val().length <= 120' },
+              texto: { '.validate': 'newData.isString() && newData.val().length > 0 && newData.val().length <= 200' },
+              pegou: { '.validate': e(`newData.hasChildren(['uid', 'nome', 'em'])`, ou(itemChegando, 'newData.val() === data.val()', `newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`)) },
+              $outro: { '.validate': false },
+            } },
             // sugestão 9 (14/12): assuntos do cartão, só ids que existem na lista da secretaria
             assuntos: { $a: { '.validate': e('newData.val() === true', `${B}.child('assuntos').child($a).child('nome').isString()`) } },
             // sugestão 10 (14/12): só o robô marca o cartão como guardado; no app dá só para manter ou tirar a marca

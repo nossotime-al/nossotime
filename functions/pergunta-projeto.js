@@ -28,7 +28,7 @@ function momento(agora) {
 function etapasDe(item) {
   const ordem = (a, b) => (a.ordem || 0) - (b.ordem || 0) || (a.id < b.id ? -1 : 1)
   const lista = (o) => Object.entries(o || {}).filter(([, x]) => x).map(([id, x]) => ({ ...x, id })).sort(ordem)
-  return lista(item.etapas && item.etapas.cartoes).flatMap((c) => lista(c.etapas).filter((e) => typeof e.texto === 'string').map((e) => ({ c: c.id, e: e.id, texto: e.texto, feito: Boolean(e.feito) })))
+  return lista(item.etapas && item.etapas.cartoes).flatMap((c) => lista(c.etapas).filter((e) => typeof e.texto === 'string').map((e) => ({ c: c.id, e: e.id, texto: e.texto, feito: Boolean(e.feito), ...(e.de ? { de: e.de } : {}) })))
 }
 /** % feito, % que devia estar feito e os dias de atraso no ritmo de hoje (null = cedo demais ou projeto que não mede em %). */
 function lerRitmo(item, agora) {
@@ -71,7 +71,9 @@ function perguntaDe(item, membros, agora) {
   if (!Object.keys(para).length) return null
   const ets = etapasDe(item), vez = ets.find((e) => !e.feito)
   if (ets.length && !vez) return null
-  return { em: agora, dias: parado, para, ...(vez ? { etapa: { c: vez.c, e: vez.e, texto: vez.texto } } : {}) }
+  // tarefa com dono (dono 27/12): só ele conclui, então a pergunta vai para ele
+  const donoDaTarefa = vez && vez.de && para[vez.de] !== undefined ? { [vez.de]: para[vez.de] } : para
+  return { em: agora, dias: parado, para: donoDaTarefa, ...(vez ? { etapa: { c: vez.c, e: vez.e, texto: vez.texto } } : {}) }
 }
 /** O aviso antes do atraso, ou null. Volta a avisar só se piorou mais 7 dias ou mais. */
 function previaDe(item, chefe, agora) {

@@ -59,4 +59,5 @@ const pedir = (caminho, t) => fetch(`${FUNCAO}?p=${encodeURIComponent(caminho)}`
   }
   if (falhas.length) { console.error(`\nRobô do anexo: ${falhas.length} passo(s) falharam.`); process.exit(1) }
   console.log('\nRobô do anexo: tudo certo.')
+  process.exit(0) // a conexão com o banco deixava o robô parado depois de terminar
 })().catch((e) => { console.error('Robô do anexo falhou:', e.message); process.exit(1) })

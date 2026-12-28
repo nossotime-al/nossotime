@@ -241,7 +241,7 @@ export const MEMORIA: Record<string, Fato[]> = {
     ['Posso mandar áudio no Chat?', 'Pode. Toque no microfone da conversa.', { abrir: 'chat' }],
     ['Dá para fazer grupo no Chat?', 'Não. A conversa é de um para um. Para várias pessoas, use os comentários do comando ou uma reunião.', { ou: ['Como crio um grupo?'] }],
     ['O que são as respostas rápidas?', 'Frases prontas no Chat, como "Ciente." e "Estou a caminho.". Um toque e vai.'],
-    ['Como transformo uma mensagem em comando?', 'No Chat, toque em "➜ Comando", embaixo da mensagem. Você confere antes de enviar.', { equipe: 'No Chat, toque em "➜ Tarefa", embaixo da mensagem. Você confere antes de enviar.' }],
+    ['Como transformo uma mensagem em comando?', 'Pelo Chat não se envia comando. Para mandar um, peça ao Timi ou toque em Criar.', { equipe: 'Pelo Chat não se envia tarefa. Para mandar uma, peça ao Timi ou toque em Criar.' }],
     ['Por que não consigo mandar mensagem para o Prefeito?', 'O app segue a hierarquia: ninguém começa conversa com o Prefeito(a), Governador(a) ou Vice. Se eles começarem, você responde.', { ou: ['Posso falar com o Prefeito?', 'Tenho que falar com o prefeito, como faço?'] }],
     ['Por que não consigo mandar mensagem para o Secretário?', 'Só o Prefeito(a), os Vices e o gabinete deles começam conversa com o Secretário(a). Se ele começar, você responde.'],
     ['Como tiro relatório do Chat?', 'O Chat não gera relatório, porque a conversa é privada.'],

@@ -55,6 +55,22 @@ export function escutarNotificacoes(uid: string, f: (l: Notificacao[]) => void):
   }, () => f([]))
 }
 
+/**
+ * Demanda resolvida não cobra mais (dono 27/12): "o caso fecha e não fica mostrando para ninguém".
+ * Aviso de cartão já fechado (resolvido, rejeitado ou cancelado): a cobrança sai da lista e o que pedia ação
+ * (marcação, apoio, andamento, prazo) conta como lido, sem ponto, sem número e sem balão do Timi.
+ * O aviso de que foi concluído, rejeitado ou cancelado continua: é a notícia do fechamento.
+ */
+export function semPendenciaDoFechado<T extends Notificacao>(l: T[], itens: Item[]): T[] {
+  const fechados = new Set(itens.filter(fechado).map((i) => i.id))
+  if (!fechados.size) return l
+  return l.flatMap((n) => {
+    if (!n.item || !fechados.has(n.item)) return [n]
+    if (n.tipo === 'cobranca' || n.tipo === 'prazo') return []
+    return n.tipo === 'concluido' || n.tipo === 'outro' ? [n] : [{ ...n, lido: true, urgente: undefined }]
+  })
+}
+
 const CHAVE_PRAZO = 'nt-prazo-lido'
 const hojeMaceio = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Maceio' })
 const lidosPrazo = (): string[] => { try { return JSON.parse(localStorage.getItem(CHAVE_PRAZO) || '[]') } catch { return [] } }

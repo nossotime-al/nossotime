@@ -1,6 +1,8 @@
 /* Tipos e regras fixas do Nosso Time (Manual v17.2). Tudo determinístico, sem IA. */
 import type { RepetirItem } from './repeticao'
 import { contaEtapas, type Etapas } from './etapas'
+import type { Sugestao } from './analiseMeta'
+import type { Proxima } from './etapaTime'
 import type { PedidoEtapas } from './pedirEtapas'
 import type { PedidoPrazo } from './maisPrazo'
 
@@ -143,9 +145,13 @@ export type Membro = {
 
 /** Assinatura: "Secretário - Claydon", "Secretário - Orlando - Assessor", "Secretário - Benevaldo - Equipe de Gabinete". */
 /** Governo do Estado (modelo 2 no Time ADM): funciona como o Modo Prefeitura, mas o chefe maior é o "Governador". */
-let ESTADO = (() => { try { return localStorage.getItem('nt-estado') === '1' } catch { return false } })()
+// Dono 28/12 ("Prefeito(a) Paula" no Governo de Alagoas): a esfera é guardada por órgão, nunca uma só para o aparelho,
+// e o app só abre depois de saber a esfera do órgão em uso (App.tsx). Antes ficava a do último cliente aberto neste aparelho.
+let ESTADO = false
 export const ehEstado = () => ESTADO
-export function definirEsfera(estado: boolean) { ESTADO = estado; try { localStorage.setItem('nt-estado', estado ? '1' : '') } catch { /* */ } }
+const chaveEsfera = (org: string) => `nt-estado:${org}`
+export function esferaGuardada(org: string): boolean | null { try { const v = localStorage.getItem(chaveEsfera(org)); return v === null ? null : v === '1' } catch { return null } }
+export function definirEsfera(estado: boolean, org: string) { ESTADO = estado; try { localStorage.setItem(chaveEsfera(org), estado ? '1' : '0'); localStorage.removeItem('nt-estado') } catch { /* */ } }
 export const chefeMaior = () => (ESTADO ? 'Governador' : 'Prefeito')
 /** B2-22 (dono, 06/12): ao mencionar a pessoa, sempre com (a): Prefeito(a), Governador(a), Secretário(a). */
 export const cargoChefe = () => `${chefeMaior()}(a)`
@@ -180,6 +186,7 @@ export type Registro = {
     | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega' | 'parte_pct' | 'etapa' | 'etapa_desfeita'
     | 'prazo_pedido' | 'prazo_aprovado' | 'prazo_negado' | 'prazo_retirado' | 'substituto'
     | 'etapas_pedidas' | 'etapas_aprovadas' | 'etapas_negadas' | 'etapas_retiradas'
+    /** projeto da Central: o que a pessoa escreveu ou anexou na sua tarefa, e a etapa que começou (src/lib/etapaDados.ts) */ | 'etapa_nota' | 'etapa_nova'
   texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
   /** sugestão 6: pedido de mais prazo (prazo de antes e o pedido) */
   de?: number; para?: number
@@ -226,6 +233,10 @@ export type Item = {
   repetir?: RepetirItem
   /** Sugestão 5 (14/12): cartões e etapas do monitoramento, montados pela IA; cada etapa só se conclui com prova (src/lib/etapas.ts). */
   etapas?: Etapas
+  /** Projeto da Central: a próxima etapa, esperando a aprovação de todos ou a ata da reunião (src/lib/etapaTime.ts). */
+  proxima?: Proxima
+  /** o que o chefe mandou da análise da meta (dono 27/12, src/lib/analiseMeta.ts) */
+  sugestoes?: Record<string, Sugestao>
   /** Sugestão 6 (14/12): pedido de mais prazo aguardando quem mandou (src/lib/maisPrazo.ts). Só um por vez. */
   pedido_prazo?: PedidoPrazo
   /** Dono 27/12: quem recebeu o comando pediu para fazer em etapas e espera a resposta (src/lib/pedirEtapas.ts). Só um por vez. */
@@ -453,6 +464,8 @@ export function numeros(itens: Item[], agora = Date.now()) {
   }
 }
 
+/** Dono 28/12: a saudação usa o cargo da própria pessoa. Gabinete, assessoria e servidor não ganham o título do chefe. */
+export const cargoDaPessoa = (m?: { prefeito?: boolean; tipo?: Tipo }) => (!m ? '' : m.tipo === 'prefeito' || (Boolean(m.prefeito) && m.tipo === 'secretario') ? cargoChefe() : m.tipo === 'vice_prefeito' ? nomeTipo('vice_prefeito') : m.tipo === 'secretario' ? 'Secretário(a)' : '')
 /** Título do chefe: "Prefeito" no Modo Prefeitura, senão "Secretário". */
 export const tituloChefe = (m?: { prefeito?: boolean; tipo?: Tipo }) => (m?.tipo === 'vice_prefeito' ? nomeTipo('vice_prefeito') : m?.prefeito || ehGabinetePrefeito(m?.tipo) ? cargoChefe() : 'Secretário(a)')
 /** No celular o prazo aparece grande e por extenso: "terça, 29 de dezembro" */

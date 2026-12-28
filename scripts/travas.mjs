@@ -1546,6 +1546,17 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Cliente de demonstração: coleta, conferência da coleta, cobranças e conferência de páginas pulam a demonstração',
     robos.every((f) => (ler(f).match(/c\.status !== 'suspenso'/g) ?? []).length === (ler(f).match(/c\.status !== 'suspenso' && !c\.demo/g) ?? []).length && /!c\.demo/.test(ler(f))))
 }
+// dono 27/12 ("já olhe função por função"): no anel do Órbita no celular, cada pedaço é um botão na linha do anel;
+// o centro (número grande e título) não pode cobrir a linha, o pedaço que está no centro diz que é o atual, e o robô toca
+// na linha do anel, não no meio da caixa (o meio é o número do centro: eram 10 "não dá para tocar").
+{
+  const o = ler('src/telas/fone/Orbita.tsx'), css = ler('src/telas/fone/orbita.css'), robo = ler('robo-telas/telas.mjs')
+  trava('Órbita: pedaço do anel é botão na linha, mostra qual é o atual, e o centro não cobre a linha',
+    /role="button" aria-label=\{`\$\{k \+ 1\} de \$\{n\}`\} aria-pressed=\{k === atual\}/.test(o) && /className="orb-toque" d=\{arco\(c, r, k \/ n, \(k \+ 1\) \/ n\)\} strokeWidth=\{44\}/.test(o)
+    && /\.orb-circulo \.orb-toque \{ stroke:transparent; pointer-events:stroke/.test(css) && /\.orb-centro \{[^}]*pointer-events:none \}/.test(css)
+    && /const n = cores\.length, c = 170, r = 146/.test(o) && /\.orb-giro \.orb-centro \{ inset:22% 20%/.test(css))
+  trava('Órbita: o robô toca na linha do anel (desenho), num ponto que o toque alcança', /instanceof SVGGeometryElement/.test(robo) && /document\.elementFromPoint\(x, y\)/.test(robo) && !/await alvo\.click\(/.test(robo) && /mouse\.click\(p\.x, p\.y\)/.test(robo))
+}
 // dono 27/12: a ligação de voz e vídeo saiu dos apps e não pode voltar
 await import('./trava-sem-ligacao.mjs')
 // Item 5 da varredura de dados públicos (dono aprovou 16/12): Criança Alfabetizada, SAEB e estrutura das escolas.
@@ -3096,7 +3107,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const usa = (f, re) => re.test(ler('src/' + f))
   trava('Celular em Órbita: só no celular; a tela grande continua com os oito estilos', /if \(dispositivoAgora\(\) === 'celular'\) document\.documentElement\.dataset\.fone = 'orbita'; else delete/.test(est) && /useOrbita = \(\) => useDispositivo\(\) === 'celular'/.test(orb)
     && css.split('\n').every((l) => !/^[^\s@}]/.test(l) || /^(\.orb-|html:root\[data-fone=orbita\])/.test(l)))
-  trava('Celular em Órbita: todas as telas do dia a dia têm o desenho, do Painel às Reuniões', usa('telas/Celular.tsx', /<PainelOrbita /) && usa('ui.tsx', /<LinhaDoItem /) && usa('telas/ItemTela.tsx', /<TopoDoItem /) && usa('telas/Reunioes.tsx', /<ReuniaoEmOrbita /)
+  trava('Celular em Órbita: todas as telas do dia a dia têm o desenho, do Painel às Reuniões', usa('telas/Celular.tsx', /<PainelOrbita /) && usa('ui.tsx', /<LinhaDoItem /) && usa('telas/ItemTela.tsx', /<TopoDoItem /) && usa('telas/Reunioes.tsx', /<Mosaico /)
     && usa('telas/Chat.tsx', /<PessoasEmOrbita /) && usa('telas/LeituraDado.tsx', /<NumerosEmOrbita /) && usa('telas/ComandoVoz.tsx', /cv-orbita/)
     && ['.dock', '.menu-painel', '.nt-gaveta', '.fo'].every((x) => css.includes(x)))
   trava('Celular em Órbita: nenhuma função some (cobrar, prazo, alertas, mensagens, escrever à mão, criar meta)', usa('telas/Celular.tsx', /<PainelOrbita [\s\S]{0,900}podeCobrar=[\s\S]{0,300}mensagens=[\s\S]{0,300}alertas=\{alertas\}/)
@@ -3332,6 +3343,9 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     // dono 27/12 15h47: "tem que ser fechado com anexo e comentário... o Timi só pede pra escrever"; 15h48: "metas não se fecha pelo timi"
     let ok3 = true, saiu3 = ''; try { saiu3 = execFileSync(process.execPath, ['scripts/testar-fechar-timi.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { ok3 = false; saiu3 = String(e.stdout || e.message) }
     trava('Timi fecha como a tela (texto e anexo), aviso de prazo com Fechar e Pedir prazo na hora certa, e meta e Plano ele não fecha', ok3, saiu3)
+    // dono 27/12 20h25: "demandas já resolvidas... não tem que mandar para o chefe cobrar... o caso fecha e não fica mostrando para ninguém"
+    let ok4 = true, saiu4 = ''; try { saiu4 = execFileSync(process.execPath, ['scripts/testar-resolvida-nao-cobra.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { ok4 = false; saiu4 = String(e.stdout || e.message) }
+    trava('Demanda resolvida não cobra mais: some das cobranças e dos avisos, o Timi para de lembrar e o servidor não manda no celular nem no WhatsApp', ok4, saiu4)
     // dono 27/12 16h35: "na tela grande a conversa do timi tá abrindo cortada" (o campo de escrever cobria a última fala)
     { const tm = ler('src/telas/fone/Timi.tsx')
       trava('Conversa do Timi abre no fim de verdade: a última fala inteira acima do campo, no celular e na tela grande', /const lado = el\.closest<HTMLElement>\('\.timi-lado'\); if \(lado\) return lado/.test(tm) && /c\.scrollTo\(\{ top: c\.scrollHeight/.test(tm) && /paraOFim\(fim\.current, abriu\.current\)/.test(tm) && /new ResizeObserver\(\(\) => \{ if \(noFim\.current\) paraOFim\(el, false\) \}\)/.test(tm) && !/fim\.current\?\.scrollIntoView/.test(tm)) }
@@ -3402,6 +3416,9 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   // dono 27/12 1h45, sobre o menu cinza do iPhone nas Demandas: "Melhore isso, tem que ser foda! Cinematográfico"
   { const cpt = ler('src/telas/fone/Completa.tsx'), esc = ler('src/telas/fone/Escolha.tsx')
     trava('Demandas no celular: o que mostrar em pílulas (dono 27/12 18h42) e o assunto abre de baixo com a lista atrás (dono 27/12 9h19), nunca no menu do aparelho nem na tela inteira', !/<select/.test(cpt.slice(cpt.indexOf('function BuscaDemandas'), cpt.indexOf('function emVolta'))) && /className="orb-pilulas"[^>]*>\{filtros\.map\(/.test(cpt) && /className="esf-fundo"/.test(esc) && !/es-palco|noArco/.test(esc) && /opcoes\.map\(\(o\) => <button/.test(esc) && !/opcoes\.(filter|slice)/.test(esc) && /\.esf \{[^}]*max-height:80svh;[^}]*var\(--fo-3\); color/.test(ler('src/telas/fone/escolha.css'))) }
+  // dono 27/12 21h34 (print): em "Mais opções" aparecia "Gerar relatório?": o "?" de ajuda de dentro do botão entrava no nome
+  { const esc = ler('src/telas/fone/Escolha.tsx')
+    trava('Mais opções: o nome de cada botão sai sem o "?" de ajuda (ex.: Gerar relatório)', /const nome = b\.dataset\.nome \?\? nomeDoBotao\(b\)/.test(esc) && /c\.querySelectorAll\('\.aj-b, \.aj-balao'\)\.forEach\(\(x\) => \{ x\.textContent = '' \}\)/.test(esc) && !/b\.textContent/.test(esc.replace(/\/\*\*[^\n]*\n/g, ''))) }
   trava('Celular: o Voltar do comando fica sempre no alto', /\.detalhe > \.voltar \{[^}]*order:-9 !important/.test(ler('src/telas/fone/completa.css')))
   // dono 26/12 23h45 e 23h47: "simplificar ao máximo, não mudar as configurações e as funções"
   { const itf = ler('src/telas/ItemTela.tsx'), nvf = ler('src/telas/NovoItem.tsx'), abf = ler('src/telas/Abertos.tsx'), cpf = ler('src/telas/fone/completa.css')
@@ -3409,7 +3426,15 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     trava('Comando aberto e Demandas na tela grande: o tempo enorme, um botão e "Mais opções", com o desenho de cada layout', /<CenaDoItem i=\{i\}/.test(itf) && /botaoDoMomento\}\{fechaAqui/.test(itf) && ['nascente', 'orbita', 'cockpit', 'cidade'].every((c) => ler('src/telas/CenaDoItem.tsx').includes(`cara === '${c}'`)) && ['historia', 'numeros', 'origem', 'mural', 'degraus', 'capa'].every((c) => ler('src/telas/cena-do-item.css').includes(`.ce[data-cara=${c}] .ce-caminho`)) && (ler('src/telas/Caixa.tsx').match(/<CartaoItem key=\{i\.id\} i=\{i\} grande/g) ?? []).length === 2)
     { const re3 = ler('src/telas/Reunioes.tsx'), aj3 = ler('src/telas/Ajustes.tsx'), tg = ler('src/telas/telas-grandes.css')
       trava('Novo Comando, reunião, ata e Configurações na tela grande: prévia no desenho do layout, "Mais opções", Timi com as opções em volta e o Sair', /\{!orbita && <PreviaDoComando /.test(nvf) && /<button type="button" className="fo-mais nv-mais"/.test(nvf) && /<CenaDaReuniao r=\{r\}/.test(re3) && /\{comRodape && <button[^\n]*Mais opções/.test(re3) && ['ata', 'gente', 'anexos'].every((x) => re3.includes(`data-lado="${x}"`) && tg.includes(`[data-lado=${x}]`)) && /<ConfigEmOrbita [^\n]*sair=\{[^\n]*grande=\{!orbita\}/.test(aj3) && /if \(!aberto\) return roda/.test(aj3) && /doLado \? 'nome'/.test(aj3)) }
-    trava('Comando aberto simples no celular: um botão do momento e Responder; o resto em "Mais opções", uma linha de cada vez', /const agora = !aberto \? ''/.test(itf) && /<TopoDoItem i=\{i\} \/>/.test(itf) && /it-responder/.test(itf) && /className="fo-mais"[^>]*aria-haspopup="dialog"/.test(itf) && /<OpcoesDoItem fechar=/.test(itf) && /\.it-abas > button, \.it-lista > button, \.detalhe \.rodape[^}]*display:none !important/.test(cpf) && !/em-circulos/.test(itf + cpf))
+    // dono 27/12 22h06: aprovou a proposta A ("Número em destaque") sem o olho do Vigiar ("Tire isso e está aprovado o A")
+    { const esc = ler('src/telas/fone/Escolha.tsx'), tl = ler('src/telas/fone/Telas.tsx'), cp = ler('src/telas/fone/Completa.tsx')
+      trava('Comando no celular (proposta A): número do prazo grande que abre Datas e prazo, linha de Equipe/Histórico/Etapas, ações em ícones sem o Vigiar, caixa sempre na tela sem "Comentar", fecha com a mesma caixa, sem "Mais opções"',
+        /const cmd = orbita && i\.formato === 'simples'/.test(itf) && /<TopoDoItem i=\{i\} prazo=\{cmd \? \(\) => setAba\('pedido'\)/.test(itf) && /<LinhaDoItem mudar=\{setAba\}/.test(itf) && /<AcoesEmIcones \/>/.test(itf)
+        && /\{orbita && !cmd && !painel && !emFoco && <button type="button" className="fo-mais"/.test(itf) && /\{!cmd && <p className="dica aj-linha">Comentar/.test(itf) && /aba === 'comentar' \|\| \(cmd && !aba\)/.test(itf)
+        && /if \(!comentario\.trim\(\)\) \{[^\n]*throw new Error\('Escreva na caixa como foi resolvido\.'\)/.test(itf) && /await fecharItem\(i, eu, comentario\.trim\(\), anexosCom, veTudo \|\| adm\)/.test(itf)
+        && /export const FICA_FORA = \/\^Vigi\//.test(esc) && /filter\(\(b\) => !FICA_FORA\.test\(nomeDoBotao\(b\)\)\)/.test(esc) && /className=\{'it-num-prazo orb-t-'/.test(tl) && /export function LinhaDoItem/.test(cp)
+        && /\.detalhe\[data-cmd\]\.detalhe\[data-cmd\] \.acoes-item > \.it-fechar \{ display:flex !important/.test(cpf)) }
+    trava('Comando aberto simples no celular: um botão do momento e Responder; o resto em "Mais opções", uma linha de cada vez', /const agora = !aberto \? ''/.test(itf) && /<TopoDoItem i=\{i\}/.test(itf) && /it-responder/.test(itf) && /className="fo-mais"[^>]*aria-haspopup="dialog"/.test(itf) && /<OpcoesDoItem fechar=/.test(itf) && /\.it-abas > button, \.it-lista > button, \.detalhe \.rodape[^}]*display:none !important/.test(cpf) && !/em-circulos/.test(itf + cpf))
     // dono 27/12 1h54, sobre a lista cinza do comando aberto: "Cinematográfica aqui"
     { const es = ler('src/telas/fone/Escolha.tsx'), op = es.slice(es.indexOf('const BOTOES'))
       trava('Comando aberto: "Mais opções" abre de baixo, com o comando atrás, e mostra TODOS os botões do comando, lidos da própria tela, e cada um toca no botão de verdade', ['.it-abas > button', '.it-lista > button', '.rodape > button', '.rodape > .aj-par > button', '.acoes-item[data-depois]'].every((x) => op.includes(x)) && /\.click\(\)/.test(op) && /<Ajuda /.test(es) && /data-foco/.test(itf) && /\.detalhe\[data-foco\]/.test(cpf))
@@ -3419,7 +3444,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     // dono 27/12 1h59, sobre o Novo Comando: "Cinematográfico"
     trava('Novo Comando no celular: fita de luz, prazo grande e "Mais opções" com todos os campos guardados', ['tipo', 'sec', 'urgencia', 'descricao', 'arquivos', 'modelos', 'modelo'].every((x) => nvf.includes(`id: '${x}'`) && (nvf.includes(`, '${x}')`) || nvf.includes(`abertos.includes('${x}')`))) && ['formato', 'urgencia', 'arroba'].every((x) => nvf.includes(`AJUDA.${x}`)) && [nvf, abf].every((x) => /<FitaDoFormulario \/>/.test(x) && /className="nv-dia"/.test(x)))
     trava('iPhone: campo de data não passa da borda da tela', /input\[type=datetime-local\], input\[type=date\]\) \{ -webkit-appearance:none; appearance:none;[^}]*max-width:100%/.test(cpf)) }
-  trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && !/<Mais /.test(ler('src/telas/Caixa.tsx')) && /<BuscaDemandas /.test(ler('src/telas/Caixa.tsx')) && /!orbita && <div className="ab-topo">/.test(ler('src/telas/Abertos.tsx')) && /<Mais>/.test(ler('src/telas/Reunioes.tsx')) && /className="fo-mais"[^\n]*>Mais opções</.test(ler('src/telas/ItemTela.tsx'))
+  trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && !/<Mais /.test(ler('src/telas/Caixa.tsx')) && /<BuscaDemandas /.test(ler('src/telas/Caixa.tsx')) && /!orbita && <div className="ab-topo">/.test(ler('src/telas/Abertos.tsx')) && !/<Mais>/.test(ler('src/telas/Reunioes.tsx')) /* dono 28/12: Reuniões no Mosaico, tudo à vista, sem "Mais" */ && /className="fo-mais"[^\n]*>Mais opções</.test(ler('src/telas/ItemTela.tsx'))
     && /if \(!orbita\) return <>\{children\}<\/>/.test(ler('src/telas/fone/Orbita.tsx')))
 }
 
@@ -3649,6 +3674,29 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   const p = conferirFecharEdicao(raiz)
   trava('Editar: X, Cancelar e Esc fecham a janela' + (p.length ? ` — ${p.join('; ')}` : ''), p.length === 0)
 }
+// Dono 27/12 13h18 e 17h07 (modelo A, "uma estrada por pessoa"): cada responsável com as suas tarefas em cada etapa do projeto da Central.
+// As permissões são conferidas no banco de teste (scripts/testar-regras-etapa-do-time.mjs); aqui, as contas e as telas.
+{
+  const semImport = (c) => c.replace(/^import .*$/gm, '')
+  const et = semImport(ler('src/lib/etapaTime.ts')).replace(/responsaveisDe\(i\)/g, '(i.responsaveis ?? {})')
+  const m = await import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(et))).catch(() => null)
+  const gente = [{ id: 'a', nome: 'Ana Lima' }, { id: 'b', nome: 'Bia Reis' }], f = { uid: 'a', nome: 'Ana Lima', em: 1, prova: {} }
+  const card = (x) => ({ titulo: 'E', ordem: 1, etapas: x }), item = (c, p) => ({ criador: 'chefe', responsaveis: { a: 'Ana Lima', b: 'Bia Reis', chefe: 'Chefe' }, etapas: { cartoes: { c1: c } }, proxima: p })
+  trava('Etapa do time: só passa quando TODOS os responsáveis concluem as suas tarefas', Boolean(m)
+    && !m.etapaCompleta(card({ x: { texto: 't', ordem: 1, de: 'a', feito: f } }), gente) && !m.etapaCompleta(card({ x: { texto: 't', ordem: 1, de: 'a', feito: f }, y: { texto: 't', ordem: 2, de: 'b' } }), gente)
+    && m.etapaCompleta(card({ x: { texto: 't', ordem: 1, de: 'a', feito: f }, y: { texto: 't', ordem: 2, de: 'b', feito: f } }), gente) && m.genteDo(item(card({}))).map((p) => p.id).join() === 'a,b')
+  trava('Etapa do time: a proposta vale com o aprovo de todos, na versão que está na tela', Boolean(m)
+    && !m.passouATodos({ versao: 2, aprovou: { a: 2 } }, gente) && !m.passouATodos({ versao: 3, aprovou: { a: 2, b: 3 } }, gente) && m.passouATodos({ versao: 3, aprovou: { a: 3, b: 3 } }, gente))
+  const muda = m?.mudancasDaTroca(item(card({ x: { texto: 't', ordem: 1, de: 'a', feito: f }, y: { texto: 't', ordem: 2, de: 'a' } }), { versao: 5, aprovou: { b: 5 }, ideias: { a: { texto: 'x', em: 1 } }, tarefas: { t1: { de: 'a', texto: 'k', ordem: 1 } } }), 'a', 'c') ?? {}
+  trava('Trocar integrante: quem entra herda as tarefas abertas e o que foi concluído continua no nome de quem fez', muda['etapas/cartoes/c1/etapas/y/de'] === 'c' && !('etapas/cartoes/c1/etapas/x/de' in muda)
+    && muda['proxima/tarefas/t1/de'] === 'c' && muda['proxima/aprovou'] === null && muda['proxima/versao'] > 5 && /mudancasDaTroca\(item, id, entram\[k\]\?\.id\)/.test(ler('src/lib/dados.ts')))
+  const tela = ler('src/telas/EtapaDoTime.tsx'), dd = ler('src/lib/dados.ts'), it = ler('src/telas/ItemTela.tsx'), cp = ler('src/telas/CentralProjeto.tsx')
+  trava('Etapa do time: concluir pede a explicação e só o dono da tarefa conclui', /if \(et\.de && et\.de !== eu\.id\) throw/.test(dd) && /if \(et\.de && t\.length < MIN_PROVA\) throw/.test(dd) && /concluir \? t\.trim\(\)\.length < MIN_PROVA/.test(tela))
+  trava('Etapa do time: foto e documento só dentro da tarefa, nunca soltos no projeto', /\{doTime \? <small className="dica">[^<]*<\/small> : <EscolherArquivos arquivos=\{anexosCom\}/.test(it) && /!comEtapas && !doTime &&/.test(it) && /ehDoTime\(x\.i\) \? <button/.test(cp))
+  trava('Etapa do time: a tarefa é achada pela etapa e pelo número juntos (t1 existe em toda etapa)', /const chave = \(t[^)]*\) => `\$\{t\.cartao\}\/\$\{t\.id\}`/.test(tela) && /chave\(x\.t\) === aberta\.id/.test(tela))
+  trava('Etapa do time: a tela não fala em IA nem usa emoji', !/\bIA\b/.test(tela.replace(/\/\*[\s\S]*?\*\//g, '')) && !/\p{Extended_Pictographic}/u.test(tela))
+  trava('Etapa do time: as regras entram na conferência de toda mudança', /testar-regras-etapa-do-time\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /testar-proxima-etapa\.js/.test(ler('.github/workflows/central-robos.yml')))
+}
 // Dono 27/12 ("Publicar e corrigir"): anexo de um cliente não abre para outro (scripts/trava-anexo.mjs).
 {
   const { conferirAnexo } = await import('./trava-anexo.mjs')
@@ -3702,8 +3750,26 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && /Boolean\(r\.meta\) \|\| \/\^Reunião de monitoramento/.test(ar))
   trava('Reuniões: as antigas "Reunião de monitoramento" aparecem como "Reunião da meta", e as novas já nascem assim', Boolean(fn) && fn.nomeDaReuniao('Reunião de monitoramento: Subir o aprendizado') === 'Reunião da meta: Subir o aprendizado' && fn.nomeDaReuniao('Equipe da merenda') === 'Equipe da merenda'
     && !/`Reunião de monitoramento: /.test(ler('src/telas/Plano.tsx') + ru) && /nomeDaReuniao\(r\.assunto\)/.test(tl))
-  trava('Reuniões no celular: só o Órbita, com "Fazer a ata" para quem faz a ata e o prometido antes', /<ReuniaoEmOrbita lista=\{abertas\} ir=\{ir\} status=\{status\} eu=\{eu\} \/>/.test(ru) && /r\.ata_de\?\.id === eu\.id && r\.status !== 'encerrada' && <button[^\n]*>Fazer a ata</.test(tl) && /Prometido antes: \{prometido\.feitas\}/.test(ru))
+  trava('Reuniões no celular: só o Órbita (Mosaico), com "Fazer a ata" para quem faz a ata e o prometido antes', /return <Mosaico eu=\{eu\} abertas=\{abertas\}/.test(ru) && /sua\(r\) && <button[^\n]*>Fazer a ata</.test(ru) && /const sua = \(x: Reuniao\) => x\.ata_de\?\.id === eu\.id && x\.status !== 'encerrada'/.test(ru) && /\{prometido\.feitas\}\/\{prometido\.l\.length\}/.test(ru))
   trava('Reuniões, Palco: só as cores do app, para valer em Aurora, Cockpit e Marca', !/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(ler('src/telas/reunioes-palco.css').replace(/\/\*[\s\S]*?\*\//g, '')))
+}
+// ---- 28/12 (dono, print do celular: a reunião com o time de técnicos apareceu duas vezes e havia dois botões de relatório) ----
+{
+  const ap = semComentario(ler('src/telas/Apresentacao.tsx')), da = semComentario(ler('src/lib/dados.ts')), ru = semComentario(ler('src/telas/Reunioes.tsx')), ag = semComentario(ler('src/telas/AgendaOficial.tsx'))
+  const mo = ap.slice(ap.indexOf('const montar = async'), ap.indexOf('return (', ap.indexOf('const montar = async')))
+  trava('Reuniões: montar a apresentação de novo (ou tocar duas vezes) não cria outra reunião nem reenvia os comandos', /if \(feita\.current\) \{ setAberta\(feita\.current\); return \}/.test(mo) && /if \(correndo\.current\) return/.test(mo) && mo.indexOf('feita.current') < mo.indexOf('criarItem(') && mo.indexOf('correndo.current = true') < mo.indexOf('criarReuniao('))
+  const cri = da.slice(da.indexOf('export async function criarReuniao'), da.indexOf('\n}', da.indexOf('export async function criarReuniao')))
+  trava('Reuniões: a mesma reunião (mesma pessoa, assunto e hora) não é gravada duas vezes por toque repetido', /ja = criadasAgora\.get\(chave\)/.test(cri) && cri.indexOf('return ja.id') < cri.indexOf("push(no('reunioes'))") && cri.indexOf('criadasAgora.set(') > cri.indexOf('await set('))
+  trava('Reuniões: cada botão de relatório diz de que é (das reuniões, da agenda), sem dois "Relatório" iguais na tela', /Relatório das reuniões<\/>\} gerar=\{\(d\) => relatorioReunioes/.test(ru) && /Relatório da agenda<\/>\} gerar=/.test(ag) && !/<BotaoRelatorio gerar=\{\(d\) => relatorioReunioes/.test(ru))
+}
+// ---- 28/12 (dono escolheu o Mosaico para as Reuniões no celular: "Não se muda funções", tudo à vista, sem "Mais", sem rótulo repetido) ----
+{
+  const ru = semComentario(ler('src/telas/Reunioes.tsx')), ag = semComentario(ler('src/telas/AgendaOficial.tsx'))
+  const mo = ru.slice(ru.indexOf('function Mosaico('), ru.indexOf('function prometidoDe('))
+  trava('Reuniões no celular (Mosaico): a próxima em destaque com Abrir a pauta, e as outras, a agenda e as atas em quadrados à vista', /className="rm-destaque"/.test(mo) && />Abrir a pauta<Ajuda chave="g1-orb-pauta" \/>/.test(mo) && /abertas\.slice\(1\)\.map/.test(mo) && /compromissos\.map/.test(mo) && /encerradas\.map/.test(mo) && !/<Mais/.test(mo) && !/ReunioesEmLista|ReuniaoEmOrbita/.test(ru))
+  trava('Reuniões no celular (Mosaico): nenhuma função some (nova reunião, compromisso, pôr no celular, os dois relatórios, Das metas); tirar compromisso só na tela grande', /aria-label="Nova reunião" onClick=\{marcar\}/.test(mo) && /podeAgenda && <button[^\n]*aria-label="Novo compromisso"/.test(mo) && /<NaAgendaA evento=\{deCompromisso\(c\)\} \/>/.test(mo) && !/remove\(|Tirar da agenda/.test(mo) && /aria="Relatório das reuniões"[^\n]*relatorioReunioes\(reunioes, d\)/.test(mo) && /aria="Relatório da agenda"[^\n]*relatorioAgenda\(agenda\)/.test(mo) && /\{filtros && <div className="rm-topo">\{filtros\}/.test(mo) && /<NovoCompromisso eu=\{eu\}/.test(mo))
+  trava('Agenda oficial: tela grande e celular usam a mesma lista, o mesmo formulário e o mesmo relatório', /export function useAgenda\(/.test(ag) && /export function NovoCompromisso\(/.test(ag) && /<NovoCompromisso eu=\{eu\} org=\{org\}/.test(ag) && /gerar=\{relatorioAgenda\(lista, tituloAgenda\)\}/.test(ag))
+  trava('Reuniões, Mosaico: só as cores do app', !/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(ler('src/telas/reunioes-mosaico.css')))
 }
 // Dono 27/12: "Só quem coloca meta é os chefes e na página específica" e "Só chefes criam, com exceção das super secretárias".
 // Cria meta: Secretário, Prefeito/Governador, Vice, a super secretaria e o dono. Só na página Nova meta da Central e nas Metas dos Dados.
@@ -3770,6 +3836,46 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Minhas anotações: no banco só a própria pessoa lê e grava (nem dono, nem Entrar como)', /anotacoes: \{\s*\$uid: \{\s*'\.read': e\(`auth\.uid === \$uid`, foraDoEspelho\),\s*'\.write': e\(ativo, `auth\.uid === \$uid`, foraDoEspelho\)/.test(banco)
     && /testar-regras-anotacoes\.mjs/.test(ler('.github/workflows/central-robos.yml')))
   trava('Minhas anotações: a tela existe e o termo conta (dado, tela e Entrar como)', /rota === 'anotacoes'\) tela = <Anotacoes eu=\{eu\} \/>/.test(app) && cob.dados.nos['instituicoes/$inst/orgaos/$org/anotacoes'] && cob.arquivos.telas.lista['src/telas/Anotacoes.tsx'] && cob.espelho_fecha.nos.includes('anotacoes'))
+}
+// Dono 27/12 23h21: "Tire enviar comando pelo chat para todos os perfis". A mensagem do chat não vira comando nem tarefa (botão, "?" e Timi).
+{
+  const ch = semComentario(ler('src/telas/Chat.tsx'))
+  trava('Chat: mensagem não vira comando nem tarefa, para nenhum perfil', !/virarItem|className="mini virar"|Transformar em (?:Comando|Tarefa)|pre_item|#novo/.test(ch)
+    && !/➜ Comando/.test(ler('src/lib/ajuda.ts') + ler('functions/ajuda.json') + ler('src/lib/agente/memoria.ts')) && !/Uma mensagem do Chat[^']*pode virar comando/.test(ler('src/lib/agente/manual.ts')))
+}
+// Dono 27/12 13h18 e 21h40 (modelo A): a análise do time sobre a meta (previsão, o que mudar, entregas), a sugestão que vai para o projeto e a apresentação em vídeo ou PDF.
+{
+  const sc = (f) => semComentario(ler(f)), an = sc('src/telas/AnaliseMeta.tsx'), ap = sc('src/telas/ApresMeta.tsx'), fu = sc('functions/analise-meta.js'), et = sc('src/telas/EtapaDoTime.tsx'), rg = ler('scripts/regras.mjs')
+  trava('Análise da meta: abre pela meta na Central e pela tela de concluir', /Análise do time/.test(sc('src/telas/CentralCaminho.tsx')) && /Ver por que não chegou/.test(sc('src/telas/ConcluirMeta.tsx')) && /Ver o esforço da equipe/.test(sc('src/telas/ConcluirMeta.tsx')))
+  trava('Análise da meta: o chefe manda para o projeto, pergunta, lê inteira, muda, escreve de novo, apaga e apresenta', ['Mandar para o projeto', 'Perguntar', 'Ler a análise inteira', 'Mudar o texto', 'Escrever de novo', 'Apagar', 'Apresentar'].every((t) => an.includes(t)))
+  trava('Análise da meta: só o chefe pede, no servidor e no banco', /if \(!\(await podeAnalisar\(u, inst, org\)\)\) throw erro\('Só o chefe pede a análise da meta\.', 403\)/.test(fu) && /analise: \{\s*'\.validate': e\(chefeConclui, /.test(rg) && /apresentacao: \{ \$s: \{ '\.validate': chefeConclui, /.test(rg))
+  trava('Análise da meta: o servidor lê os projetos do banco, não inventa e nunca escreve "IA"', /itens\/\$\{id\}`\)\.get\(\)/.test(fu) && /Não invente ação, causa, nome, número, valor nem data/.test(fu) && /const semSigla = /.test(fu) && !/\bIA\b|[Ii]ntelig[eê]ncia [Aa]rtificial/.test(an + ap))
+  trava('Análise da meta: a sugestão do chefe aparece no projeto para todos, e quem é da equipe leva para as tarefas', /sugestoesAbertas\(/.test(et) && /Levar para as minhas tarefas/.test(et) && /Já resolvemos/.test(et) && /sugestoes: \{ \$s: \{/.test(rg))
+  trava('Apresentação da meta: sai em vídeo e em PDF, com quem gerou, e o chefe muda o texto', /gravarVideo\(/.test(ap) && /pdfDeTelas\(/.test(ap) && /carimboDeQuem\(/.test(ap) && /Mudar o texto/.test(ap) && /carimbarBordas/.test(ler('src/lib/pdfDaFolha.ts')))
+  trava('Apresentação da meta: também abre pelo Histórico das metas', /<ApresMeta /.test(sc('src/telas/ConcluirMeta.tsx')))
+  trava('Análise da meta: o robô testa o texto, as contas e as regras do banco antes de publicar', /testar-analise-meta\.js/.test(ler('.github/workflows/central-robos.yml')) && /o gabinete não guarda a análise/.test(ler('scripts/testar-regras-conclusao.mjs')) && /Ana \(chefe\) manda uma sugestão/.test(ler('scripts/testar-regras-etapa-do-time.mjs')))
+}
+// Dono 28/12 ("A Paula está como prefeita?" / "Corrija e trave"): no Governo de Alagoas a saudação saía "Prefeito(a) Paula".
+// A esfera (Prefeito x Governador) segue o órgão em uso, guardada por órgão, e o app espera por ela. A saudação usa o cargo da própria pessoa.
+{
+  const sc = (f) => semComentario(ler(f)), mo = sc('src/lib/modelo.ts'), app = sc('src/App.tsx')
+  trava('Saudação: a esfera é guardada por órgão, sem uma chave só para o aparelho', /chaveEsfera = \(org: string\) => `nt-estado:\$\{org\}`/.test(mo) && !/getItem\('nt-estado'\)/.test(mo) && /let ESTADO = false/.test(mo))
+  trava('Saudação: a esfera segue o órgão em uso (não só o login) e o app espera por ela', /\}, \[user, orgDaEsfera\]\)/.test(app) && /if \(esferaDe !== INST \+ '\/' \+ ORG\) return/.test(app) && !/config\/modelo`\), \(s\) => \{ definirEsfera\(s\.val\(\) === 2\); setEsfera/.test(app))
+  trava('Saudação: no celular, no painel e no Bom dia usa o cargo da própria pessoa', /cargoDaPessoa\(eu\) \? `\$\{cargoDaPessoa\(eu\)\} \$\{primeiro\(eu\.nome\)\}`/.test(sc('src/telas/Celular.tsx')) && /cargoDaPessoa\(eu\) \? `\$\{cargoDaPessoa\(eu\)\} \$\{primeiroNome\(eu\.nome\)\}`/.test(sc('src/telas/PainelEstilo.tsx')) && /const cargo = cargoDaPessoa\(eu\) \|\|/.test(sc('src/telas/banco/cartoes.tsx')))
+  // a regra do cargo, testada com o Estado ligado e desligado
+  const corpo = mo.match(/export const cargoDaPessoa = ([^\n]+)/)?.[1]
+  let ok = false
+  if (corpo) {
+    const teste = (estado) => { const c = estado ? 'Governador' : 'Prefeito', cargoChefe = () => `${c}(a)`, nomeTipo = (t) => t === 'vice_prefeito' ? `Vice-${c.toLowerCase()}(a)` : t
+      return new Function('cargoChefe', 'nomeTipo', `return (${corpo.replace(/: \{[^}]*\}\)/, ')').replace(/\(m\?\)/, '(m)')})`)(cargoChefe, nomeTipo) }
+    try {
+      const g = teste(true), p = teste(false)
+      ok = g({ tipo: 'prefeito' }) === 'Governador(a)' && g({ tipo: 'secretario', prefeito: true }) === 'Governador(a)' && g({ tipo: 'vice_prefeito' }) === 'Vice-governador(a)'
+        && g({ tipo: 'gabinete_prefeito' }) === '' && g({ tipo: 'assessoria', prefeito: true }) === '' && g({ tipo: 'setor' }) === '' && g({ tipo: 'secretario' }) === 'Secretário(a)'
+        && p({ tipo: 'prefeito' }) === 'Prefeito(a)' && p({ tipo: 'gabinete_prefeito' }) === ''
+    } catch { ok = false }
+  }
+  trava('Saudação: Governador(a) no Estado, Prefeito(a) na Prefeitura, e Gabinete ou servidor nunca com o título do chefe', ok)
 }
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

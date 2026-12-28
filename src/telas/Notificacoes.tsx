@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
-import type { Item } from '../lib/modelo'
-import { escutarNotificacoes, marcarNotifLida, marcarTodasLidas, prazosDeHoje, quandoCurto, type Notificacao } from '../lib/notificacoes'
+import { fechado, type Item } from '../lib/modelo'
+import { escutarNotificacoes, marcarNotifLida, marcarTodasLidas, prazosDeHoje, quandoCurto, semPendenciaDoFechado, type Notificacao } from '../lib/notificacoes'
 import './notificacoes.css'
 
 /*
@@ -16,7 +16,8 @@ export function useNotificacoes(uid: string, itens: Item[]) {
   useEffect(() => (uid ? escutarNotificacoes(uid, setAvisos) : undefined), [uid])
   useEffect(() => { const f = () => setVer((v) => v + 1); addEventListener('nt-notif', f); return () => removeEventListener('nt-notif', f) }, [])
   const prazos = prazosDeHoje(itens, uid)
-  return useMemo(() => [...prazos, ...avisos].sort((a, b) => Number(Boolean(a.lido)) - Number(Boolean(b.lido)) || b.em - a.em), [avisos, JSON.stringify(prazos.map((p) => p.id + p.lido))]) // eslint-disable-line react-hooks/exhaustive-deps
+  const fechados = itens.filter(fechado).map((i) => i.id).join(',')
+  return useMemo(() => semPendenciaDoFechado([...prazos, ...avisos], itens).sort((a, b) => Number(Boolean(a.lido)) - Number(Boolean(b.lido)) || b.em - a.em), [avisos, fechados, JSON.stringify(prazos.map((p) => p.id + p.lido))]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const iniciais = (n?: string) => (n || '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase()
