@@ -365,6 +365,62 @@
                 "apagada": {
                   ".validate": "((newData.parent().child('estado').val() === 'arquivado') && (newData.child('em').isNumber()) && (newData.child('por').val() === auth.uid))"
                 },
+                "analise": {
+                  ".validate": "(((((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'secretario' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito')) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) || ((auth != null && root.child('instituicoes').child($inst).child('config').child('gabinete_org').isString() && root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('ativo').val() === true && (root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito')) || (auth != null && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito' || (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('prefeito').val() === true && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'secretario')))))) && (newData.hasChildren(['em', 'por', 'quem'])))",
+                  "em": {
+                    ".validate": "newData.isNumber()"
+                  },
+                  "mudou": {
+                    ".validate": "newData.isNumber()"
+                  },
+                  "por": {
+                    ".validate": "newData.isString()"
+                  },
+                  "quem": {
+                    ".validate": "newData.isString() && newData.val().length <= 120"
+                  },
+                  "deu": {
+                    "$i": {
+                      ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+                    }
+                  },
+                  "travou": {
+                    "$i": {
+                      ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+                    }
+                  },
+                  "mudar": {
+                    "$i": {
+                      ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+                    }
+                  },
+                  "porque": {
+                    ".validate": "newData.isString() && newData.val().length <= 600"
+                  },
+                  "esforco": {
+                    ".validate": "newData.isString() && newData.val().length <= 600"
+                  },
+                  "frase": {
+                    ".validate": "newData.isString() && newData.val().length <= 80"
+                  },
+                  "$outro": {
+                    ".validate": false
+                  }
+                },
+                "apresentacao": {
+                  "$s": {
+                    ".validate": "(((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'secretario' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito')) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) || ((auth != null && root.child('instituicoes').child($inst).child('config').child('gabinete_org').isString() && root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('ativo').val() === true && (root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito')) || (auth != null && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito' || (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('prefeito').val() === true && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'secretario')))))",
+                    "a": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "b": {
+                      ".validate": "newData.isString() && newData.val().length <= 600"
+                    },
+                    "$outro": {
+                      ".validate": false
+                    }
+                  }
+                },
                 "fases": {
                   "$f": {
                     ".validate": "(((((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'secretario' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito')) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) || ((auth != null && root.child('instituicoes').child($inst).child('config').child('gabinete_org').isString() && root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('ativo').val() === true && (root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito')) || (auth != null && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito' || (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('prefeito').val() === true && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'secretario')))))) && (newData.hasChildren(['n', 'res', 'quando', 'em', 'por', 'texto'])) && (newData.child('quando').isNumber()) && (newData.child('texto').val().length <= 1500))"
@@ -630,6 +686,29 @@
                   },
                   "$outro": {
                     ".validate": false
+                  }
+                },
+                "sugestoes": {
+                  "$s": {
+                    ".validate": "((newData.hasChildren(['em', 'uid', 'nome', 'texto'])) && (((!root.child('instituicoes').child($inst).child('orgaos').child($org).child('itens').child($id).exists()) || (((data.exists()) && (newData.child('em').val() === data.child('em').val()) && (newData.child('uid').val() === data.child('uid').val()) && (newData.child('nome').val() === data.child('nome').val()) && (newData.child('texto').val() === data.child('texto').val()))) || (((!data.exists()) && (newData.child('uid').val() === auth.uid) && ((((((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'secretario' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito')) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) || ((auth != null && root.child('instituicoes').child($inst).child('config').child('gabinete_org').isString() && root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('ativo').val() === true && (root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito')) || (auth != null && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito' || (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('prefeito').val() === true && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'secretario')))))) || (data.parent().parent().child('criador').val() === auth.uid))))))))",
+                    "em": {
+                      ".validate": "newData.isNumber()"
+                    },
+                    "uid": {
+                      ".validate": "newData.isString()"
+                    },
+                    "nome": {
+                      ".validate": "newData.isString() && newData.val().length <= 120"
+                    },
+                    "texto": {
+                      ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+                    },
+                    "pegou": {
+                      ".validate": "((newData.hasChildren(['uid', 'nome', 'em'])) && (((!root.child('instituicoes').child($inst).child('orgaos').child($org).child('itens').child($id).exists()) || (newData.val() === data.val()) || (newData.child('uid').val() === auth.uid) || (newData.child('uid').val() === data.child('uid').val()))))"
+                    },
+                    "$outro": {
+                      ".validate": false
+                    }
                   }
                 },
                 "assuntos": {

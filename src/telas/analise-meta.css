@@ -1,0 +1,38 @@
+/* A análise do time sobre a meta (dono 27/12, modelo A). Só as variáveis de cor do app. Usa a cena e os botões de etapa-do-time.css (.ep). */
+.ca:has(.anm) > .ca-topo { display: none }
+.anm-bom { color: var(--ok) } .anm-atencao { color: var(--ouro) } .anm-ruim { color: var(--alerta) }
+.anm .ep-topo > .anm-porque { color: var(--texto); max-width: 92ch; margin-top: 4px }
+.ca-fixa .anm .anm-porque { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.anm-cena { display: grid; gap: 22px; margin: 16px 0 } .ca-fixa .anm-cena { flex: 1 1 0; min-height: 0; margin: 0 }
+.anm-estrada { position: relative; height: 300px; min-width: 0 } .ca-fixa .anm-estrada { height: auto; min-height: 0 } .anm-estrada > svg { position: absolute; inset: 0; overflow: visible }
+.anm-sem { display: grid; place-items: center; min-height: 160px; color: var(--suave); text-align: center }
+.anm-estrada path { fill: none; stroke-linecap: round; stroke-linejoin: round } .anm-estrada .alvo { stroke: var(--ok); stroke-width: calc(4px * var(--z)); stroke-dasharray: calc(4px * var(--z)) calc(12px * var(--z)) }
+.anm-estrada .halo { stroke: var(--acento); stroke-width: calc(40px * var(--z)); opacity: .14 } .anm-estrada .via { stroke: var(--acento); stroke-width: calc(15px * var(--z)); stroke-dasharray: 100; animation: anm-anda 1.3s cubic-bezier(.3, .7, .2, 1) both }
+.anm-estrada .prev { stroke: var(--ouro); stroke-width: calc(9px * var(--z)); stroke-dasharray: 1 calc(19px * var(--z)) } .anm-estrada .falta { stroke: var(--alerta); stroke-width: calc(5px * var(--z)) }
+.anm-estrada circle { fill: var(--fundo); stroke: var(--acento); stroke-width: calc(6px * var(--z)) } .anm-estrada .fim { stroke: var(--ouro) } .e-chega .prev, .e-chega circle.fim, .e-chegou circle.hoje { stroke: var(--ok) }
+.anm-estrada text { fill: var(--texto); font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums } .anm-estrada .t-sub { fill: var(--suave); font-weight: 500; letter-spacing: 0 } .anm-estrada .t-fim { fill: var(--ouro) } .e-chega .t-fim, .anm-estrada .t-meta { fill: color-mix(in srgb, var(--ok) 82%, var(--texto)) } .anm-estrada .t-falta { fill: var(--alerta) }
+@keyframes anm-anda { from { stroke-dashoffset: 100 } }
+
+.anm-lado { display: grid; gap: 26px; align-content: center; min-width: 0 } .anm-lado h3 { margin: 0 0 4px; font-size: 14.5px; font-weight: 600; letter-spacing: 0; color: var(--suave) } .anm-lado p { margin: 6px 0 0; font-size: 15px; color: var(--suave) }
+.anm-lista, .anm-gente { list-style: none; margin: 0; padding: 0 }
+.anm-lista li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--linha); font-size: 16px; line-height: 1.35; font-weight: 500 } .anm-lista li:first-child { border-top: 0 } .anm-lista i { font-style: normal; font-weight: 700; color: var(--acento) } .anm-lista span { overflow-wrap: anywhere }
+.anm-gente li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 7px 0; --cor: var(--ouro) } .anm-gente .g-bom { --cor: var(--ok) } .anm-gente .g-reg { --cor: var(--acento) } .anm-gente b { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .anm-gente small { font-size: 15px; font-weight: 600; color: color-mix(in srgb, var(--cor) 78%, var(--texto)); font-variant-numeric: tabular-nums }
+.anm-gente li > i { grid-column: 1 / -1; height: 8px; border-radius: 8px; background: color-mix(in srgb, var(--acento) 20%, var(--fundo)); overflow: hidden } .anm-gente li > i > i { display: block; height: 100%; width: calc(var(--p) * 100%); border-radius: 8px; background: var(--cor) }
+.ep-acoes > .anm-fim.anm-fim { margin-left: auto } .anm-ok { font-size: 14.5px; font-weight: 600; color: color-mix(in srgb, var(--ok) 82%, var(--texto)) } .anm-erro { font-size: 14px; color: var(--alerta) }
+@container ep (min-width: 760px) { .anm-cena { grid-template-columns: minmax(0, 1fr) minmax(260px, 29cqw); gap: 44px } .anm-estrada { height: 420px } }
+
+.anm-parte { display: grid; gap: 4px } .anm-parte b { font-size: 14px; color: var(--suave) } .anm-parte ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px } .anm-parte li { line-height: 1.4; padding-left: 14px; position: relative } .anm-parte li::before { content: ''; position: absolute; left: 0; top: .6em; width: 5px; height: 5px; border-radius: 50%; background: var(--acento) }
+.anm-prontas { display: grid } .anm-prontas.anm-prontas button { min-height: 46px; justify-content: flex-start; padding: 8px 0; border: 0; border-bottom: 1px solid var(--linha); background: none; color: var(--texto); font-size: 15px; text-align: left; cursor: pointer }
+.anm-resposta { padding: 14px 16px; border-radius: 14px; background: var(--chip); line-height: 1.5; font-size: 16px; overflow-wrap: anywhere }
+.ep-escolha [role=checkbox] i { border-radius: 6px }
+
+/* a apresentação: a folha no meio e os botões embaixo; em tela cheia só a folha */
+.anm-apres { position: fixed; inset: 0; z-index: 66; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px; padding: max(16px, env(safe-area-inset-top)) clamp(16px, 3vw, 44px) max(18px, env(safe-area-inset-bottom)); background: var(--fundo); color: var(--texto); outline: 0; animation: anm-abre .4s ease-out }
+.anm-apres button { min-height: 0; font: inherit } .anm-apres header { display: flex; align-items: center; justify-content: space-between; gap: 12px } .anm-apres .ep-link { font-size: 14.5px; font-weight: 600 } .anm-apres .ep-bt { font-size: 15px; font-weight: 700 }
+.anm-apres nav { display: flex; align-items: center; gap: 12px; font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums } .anm-apres nav button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--linha); border-radius: 50%; background: none; color: var(--texto); cursor: pointer } .anm-apres nav button:disabled { opacity: .35 }
+.anm-palco { min-height: 0; min-width: 0; display: grid; place-items: center; overflow: hidden } .anm-palco canvas { display: block; border-radius: 16px }
+.anm-apres.cheia { padding: 0; gap: 0; grid-template-rows: minmax(0, 1fr) } .anm-apres.cheia > :is(header, footer) { display: none } .anm-apres.cheia canvas { border-radius: 0 }
+.anm-grava { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--fundo) 86%, transparent) } .anm-grava > div { width: min(420px, 100%); display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; align-items: baseline } .anm-grava b { font-size: 22px; letter-spacing: -.02em } .anm-grava span { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums } .anm-grava > div > i { grid-column: 1 / -1; height: 10px; border-radius: 10px; background: color-mix(in srgb, var(--acento) 20%, var(--fundo)); overflow: hidden } .anm-grava i > i { display: block; height: 100%; background: var(--acento); border-radius: 10px } .anm-grava p { grid-column: 1 / -1; margin: 0; color: var(--suave); line-height: 1.45 } .anm-grava .ep-bt { justify-self: start }
+@keyframes anm-abre { from { opacity: 0 } }
+@media (max-width: 700px) { .anm-apres footer .ep-bt { flex: 1 1 auto } .anm-apres footer .ep-bt.cheio { flex: 1 1 auto } }
+@media (prefers-reduced-motion: reduce) { .anm-estrada .via, .anm-apres { animation: none } }

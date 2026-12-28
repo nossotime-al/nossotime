@@ -18,7 +18,7 @@
 .ep-portao { display: flex; align-items: center; gap: 12px; --cor: var(--ouro) } .ep-portao.abre { --cor: var(--ok) } .ep-portao > i { width: 6px; align-self: stretch; min-height: 38px; border-radius: 6px; background: var(--cor); box-shadow: 0 0 0 5px color-mix(in srgb, var(--cor) 18%, transparent) } .ep-portao b { display: block; font-size: 19px; letter-spacing: -.02em } .ep-portao small { font-size: 14px; color: var(--suave) }
 
 .ep-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px }
-.ep-bt { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 12px 20px; border: 1px solid color-mix(in srgb, var(--acento) 45%, var(--linha)); border-radius: 12px; background: none; color: var(--texto); font-size: 15px; font-weight: 700; cursor: pointer; text-align: left } .ep-bt.cheio { border-color: transparent; background: var(--primario); color: var(--primario-t) } .ep-bt:disabled { opacity: .5; cursor: default }
+.ep-bt { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 12px 20px; border: 1px solid color-mix(in srgb, var(--acento) 45%, var(--linha)); border-radius: 12px; background: none; color: var(--texto); font-size: 15px; font-weight: 700; cursor: pointer; text-align: left } .ep-bt.cheio { border-color: transparent; background: var(--primario); color: var(--primario-t) } .ep-bt:disabled { opacity: .5; cursor: default } .ep-bt.cheio .aj-b.aj-b { color: var(--primario-t); border-color: currentColor; opacity: .7 }
 .ep-link { border: 0; background: none; padding: 8px 2px; color: color-mix(in srgb, var(--acento) 80%, var(--texto)); font-size: 14.5px; font-weight: 600; cursor: pointer; text-align: left }
 
 /* larga: a estrada deitada, com o portão no fim */
@@ -57,5 +57,8 @@
 .ep-resumo ol { margin: 8px 0; display: grid; gap: 11px } .ep-resumo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; font-size: 14.5px; font-weight: 600; --cor: var(--acento) } .ep-resumo li.tudo { --cor: var(--ok) } .ep-resumo li > i { grid-column: 1 / -1; height: 7px; border-radius: 7px; background: var(--chip); overflow: hidden } .ep-resumo li > i > i { display: block; height: 100%; width: calc(var(--p) * 100%); border-radius: 7px; background: var(--cor) }
 .ep-resumo > .ep-bt { align-self: flex-start; margin-top: 4px; padding: 10px 16px; font-size: 14px }
 @media (prefers-reduced-motion: reduce) { .ep-janela { animation: none } .ep-pista > i { transition: none } }
+/* sugestão que o chefe mandou da análise da meta */
+.ep-sug { display: flex; align-items: center; gap: 12px; max-width: 100%; margin-top: 12px; padding: 9px 14px; border: 1px solid color-mix(in srgb, var(--ouro) 45%, var(--linha)); border-radius: 12px; background: color-mix(in srgb, var(--ouro) 10%, transparent); color: var(--texto); text-align: left; cursor: pointer } .ep-sug svg { flex: none; color: var(--ouro) } .ep-sug span { flex: 1 1 auto; min-width: 0 } .ep-sug b { display: block; font-size: 14.5px } .ep-sug small { display: block; font-size: 13.5px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .ep-sug em { flex: none; font-style: normal; font-weight: 700; font-size: 14px }
+.ep-sugs p { font-size: 16px; font-weight: 600 }
 /* a etapa ocupa a cena: o título da meta sai enquanto ela está aberta (o Voltar à meta devolve) */
 .ca-fixa:has(.ep-volta) > .ca-topo { display: none }

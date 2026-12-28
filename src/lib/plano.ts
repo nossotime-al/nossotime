@@ -13,6 +13,7 @@ import { auth, db, INST, ORG, limpo } from './firebase'
 import { listaCartoes, type CartaoEtapas } from './etapas'
 import { fechado, percentual, type Item, type Membro } from './modelo'
 import type { MetaDoPlano } from './metaCentral'
+import type { Analise } from './analiseMeta'
 import type { Adiada, Conclusao, Fase } from './conclusao'
 
 const DIA = 864e5
@@ -39,6 +40,8 @@ export type Plano = {
   /** dono 27/12: apagada pelo chefe; o servidor tira junto as reuniões dela (functions/apagar-junto.js) */
   apagada?: { em: number; por: string; nome?: string; levou?: { reunioes: number; comandos_da_ata_ficaram: number } }
   conclusao?: Conclusao; /** as fases que passaram, quando a meta continua (dono 27/12) */ fases?: Record<string, Fase>; /** "Ainda não, seguir medindo" */ adiada?: Adiada
+  /** a análise do time (dono 27/12, src/lib/analiseMeta.ts) e os textos que o chefe mudou na apresentação; só o chefe grava */
+  analise?: Analise; apresentacao?: Record<string, { a?: string; b?: string }>
 }
 export type DadoNoPlano = { nome: string; resumo?: string; em: number; /** de que leitura pronta ele vem: o valor de hoje se atualiza sozinho no Caminho */ quadro?: string; num?: string }
 /** Um dado público que pode ser ligado a um objetivo. */
