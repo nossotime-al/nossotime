@@ -90,6 +90,7 @@ jobs:
       # trava do Muse no Criar (26/12): só o Criar usa, com o Gemini de reserva e sem treinar com os dados do cliente
       - run: node functions/testar-muse.js
       - run: node functions/testar-timi-memoria.js
+      - run: node functions/testar-timi-placar.js
       # trava da "Entrar como" (13/12): se uma proteção sumiu do servidor, não publica
       - run: node scripts/trava-espelho.mjs
       # trava (dono 27/12): cada aviso sai uma vez só (reunião, chamado, WhatsApp); se repetir, a publicação para

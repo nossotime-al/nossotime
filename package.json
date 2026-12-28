@@ -7,7 +7,7 @@
   "scripts": {
     "termo": "node scripts/termo-paginas.mjs && node scripts/trava-termo.mjs",
     "dev": "vite",
-    "build": "node scripts/termo-paginas.mjs && tsc && vite build",
+    "build": "node scripts/termo-paginas.mjs && node scripts/timi-sabe.mjs && tsc && vite build",
     "preview": "vite preview",
     "regras": "node scripts/regras.mjs"
   },

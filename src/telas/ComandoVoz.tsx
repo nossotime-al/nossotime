@@ -27,6 +27,7 @@ import { semOfensa, temOfensa } from '../lib/agente/calma'
 import { ajustarFicha, sobreQuem, voltaAoAssunto, entender, naoEntendi, type Contexto, type Entendido, type Pendente, perguntaOQueSei } from '../lib/agente/regras'
 import { dizQueErrou, passaAVez, pedeConceito, vinhaDe, type Vinha } from '../lib/agente/apoio'
 import { ehPergunta } from '../lib/agente/agenda'
+import { contaNoPlacar } from '../lib/placarTimi'
 import { TEMAS } from '../lib/banco'
 import { fichaDaAcao, fichaDeCriar, podeFazer, esperaResposta, respostasDoAviso, textoDasConfiguracoes, type ComQuemAge, type Ficha } from '../lib/acoesTimi'
 import { useMeuPainel } from '../lib/meuPainel'
@@ -399,12 +400,16 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     // não é do que ele foi treinado, ou continua a resposta do apoio: passa a vez, e guarda a resposta das regras para se ninguém atender
     const seguida = !comArquivo && !sobreGestao ? apoio.current.vinha : '', reserva = entendeu && !treino && !entendeu.contra && passaAVez(entendeu, disse, seguida) ? entendeu : null
     if (reserva) entendeu = null
+    // o placar que o dono acompanha no Time ADM (dono 28/12): o que ele resolveu sozinho. O que vai ao apoio, o servidor conta
+    const conta = (como: 'sozinho' | 'nao') => { if (!treino && !comArquivo && !entendeu?.calma) contaNoPlacar(como) }
+    if (entendeu) conta('sozinho')
     // dono 27/12 2h10: chefes e gabinetes perguntam aqui dos dados públicos, das metas e do pente-fino, lidos agora. Pedido de fazer algo vem antes,
     // e cartão com aquele nome também: aí o dado público vem logo depois
     const antes = gestao.current; gestao.current = undefined
     const doApp = entendeu && (entendeu.j.formato !== 'resposta' || entendeu.pendente) && !(entendeu.j.formato === 'resposta' && /\?\s*$/.test(disse))
     const g = timi!.gestao && !comArquivo && (!aberta || sobreGestao) && !treino && !doApp && !entendeu?.calma && !entendeu?.sei && !(pedeConceito(disse) && !perguntaOQueEPente(disse)) && !(seguida && !ehPergunta(disse)) ? await responderGestao(semOfensa(disse).resto || disse, timi!.gestao, v.itens, antes, !entendeu || Boolean(entendeu.fraco)) : null
     if (g) {
+      if (!entendeu) conta('sozinho')
       const cartao = entendeu?.j.formato === 'resposta' && entendeu.j.itens.length && g.assunto === 'dados' ? entendeu.j : null
       gestao.current = g.assunto; apoio.current = { vinha: '', pergunta: '' }; setPendente(undefined); setArquivos([]); if (aberta) deixar(aberta)
       setFalas((l) => [...l.map((x) => (x === dela && ouvido?.transcricao ? { ...x, texto: disse } : x)), ...(cartao ? [{ de: 'timi' as const, texto: cartao.resposta, itens: cartao.itens }] : []), { de: 'timi', texto: g.texto, abrir: g.abrir, quadro: g.quadro, ...(g.reservado ? { reservado: true } : {}) }])
@@ -418,6 +423,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     const doApoio = entendeu || treino ? null : await comEspera(aoTimi({ texto: disse, audio: undefined, seguida: Boolean(seguida), errada: seguida && dizQueErrou(disse) ? apoio.current.pergunta : undefined }), comArquivo ? 60000 : 30000)
     // resposta do apoio com um formulário aberto: responde, e o formulário continua ali
     if (aberta && doApoio?.formato === 'resposta') { reabre(aberta, `${doApoio.resposta}\nO formulário continua aqui.`); return }
+    if (!entendeu && (!doApoio || doApoio.formato === 'desligado' || doApoio.formato === 'ouvi')) conta('nao')
     if (!entendeu && (!doApoio || doApoio.formato === 'desligado' || doApoio.formato === 'ouvi')) entendeu = reserva ?? entender(disse, { ...com, sozinho: true }) ?? (aberta && !comArquivo ? null : (!comArquivo && sobreQuem(disse, com)) || naoEntendi(com, comArquivo, perdido, disse))
     if (!entendeu && aberta && (!doApoio || doApoio.formato === 'desligado' || doApoio.formato === 'ouvi')) {
       const texto = semAnexo ? ajustarFicha(disse, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), undefined, { resto: true }) : null
