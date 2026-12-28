@@ -316,6 +316,18 @@ const nossoTime = {
             $outro: { '.validate': false },
           },
         },
+        // dono 28/12 0h00: o filme da gestão. Ficam só as metas, as fotos e os textos que o chefe mudou
+        filmes: {
+          '.read': ou(nucleo, veTudo, doGabinete, gabInst),
+          $k: {
+            '.write': chefeConclui,
+            '.validate': e(`newData.hasChildren(['em', 'por'])`, `newData.child('por').val() === auth.uid`),
+            em: { '.validate': 'newData.isNumber()' }, por: { '.validate': 'newData.isString()' },
+            metas: { $m: { '.validate': 'newData.isBoolean()' } }, fotos: { $f: { '.validate': 'newData.isBoolean()' } },
+            textos: { $c: { a: { '.validate': `newData.isString() && newData.val().length <= 120` }, b: { '.validate': `newData.isString() && newData.val().length <= 160` }, $outro: { '.validate': false } } },
+            $outro: { '.validate': false },
+          },
+        },
         // dono 27/12: o período de cada chefe na pasta, para o histórico do ciclo dele. Só o Time ADM grava.
         ciclos: {
           '.read': ou(nucleo, veTudo, doGabinete, gabInst),

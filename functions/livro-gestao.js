@@ -24,18 +24,23 @@ function montarPrompt(periodo, metas) {
 const semSigla = (t) => t.replace(/\b(IA|[Ii]ntelig[eê]ncia [Aa]rtificial)\b/g, 'análise do time').replace(/\s+/g, ' ').trim()
 function limparPalavra(o) { return (Array.isArray(o?.paragrafos) ? o.paragrafos : []).map((t) => semSigla(linha(t, 900))).filter((t) => t.length > 10).slice(0, 4).join('\n').slice(0, 2400) }
 
-async function palavraDoLivro({ u, inst, org, corpo, comLimite, lerJson }) {
+/** As metas pedidas, lidas do banco: quem pede só diz quais são. */
+async function lerMetas({ u, inst, org, corpo, vazio, negado }) {
   const l = (Array.isArray(corpo?.metas) ? corpo.metas : []).filter((m) => m && idOk(m.org) && idOk(m.id) && (!m.fase || idOk(m.fase))).slice(0, MAX)
-  if (!idOk(inst) || !idOk(org) || !l.length) throw erro('Escolha pelo menos uma meta para o livro.', 400)
+  if (!idOk(inst) || !idOk(org) || !l.length) throw erro(vazio, 400)
   // quem pede precisa ser chefe de cada pasta que entra; o topo é de todas
-  for (const o of new Set([org, ...l.map((m) => m.org)])) if (!(await podeAnalisar(u, inst, o))) throw erro('Só o chefe pede o texto do livro.', 403)
+  for (const o of new Set([org, ...l.map((m) => m.org)])) if (!(await podeAnalisar(u, inst, o))) throw erro(negado, 403)
   const db = admin.database(), metas = (await Promise.all(l.map(async (m) => {
     const p = (await db.ref(`instituicoes/${inst}/orgaos/${m.org}/planos/${m.id}`).get()).val(), c = p && (m.fase ? p.fases?.[m.fase] : p.estado === 'concluida' && p.conclusao)
-    return c && c.quando ? { q: c.quando, t: contarMeta(p.objetivo, c) } : null
-  }))).filter(Boolean).sort((a, b) => a.q - b.q).map((x) => x.t)
+    return c && c.quando ? { q: c.quando, id: m.fase ? `${m.id}~${m.fase}` : m.id, t: contarMeta(p.objetivo, c) } : null
+  }))).filter(Boolean).sort((a, b) => a.q - b.q)
   if (!metas.length) throw erro('Nenhuma meta concluída foi encontrada.', 404)
+  return metas
+}
+async function palavraDoLivro({ u, inst, org, corpo, comLimite, lerJson }) {
+  const metas = (await lerMetas({ u, inst, org, corpo, vazio: 'Escolha pelo menos uma meta para o livro.', negado: 'Só o chefe pede o texto do livro.' })).map((x) => x.t)
   const { texto } = await comLimite(inst, montarPrompt(corpo.periodo, metas), 1200, true, { org, parte: 'analise' }), palavra = limparPalavra(lerJson(texto))
   if (!palavra) throw erro('O texto veio incompleto. Tente de novo.', 502)
   return { palavra }
 }
-module.exports = { palavraDoLivro, montarPrompt, contarMeta, limparPalavra }
+module.exports = { erro, lerMetas, linha, semSigla, palavraDoLivro, montarPrompt, contarMeta, limparPalavra }

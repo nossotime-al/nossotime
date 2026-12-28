@@ -28,16 +28,17 @@ export function ApresMeta({ d, pid, org, fase, muda, voltar, rotuloVoltar = 'Vol
   useEffect(() => { let vivo = true; void abrirFotos(todas).then((f) => { if (vivo) setFotos(f) }); return () => { vivo = false } }, [chaveFotos]) // eslint-disable-line react-hooks/exhaustive-deps
   const andar = (n: number) => setK(Math.max(0, Math.min(telas.length - 1, k + n))), v = useRef({ andar, voltar, mudando, gravando: false }); v.current = { andar, voltar, mudando, gravando: grava != null }
   useEffect(() => {
-    raiz.current?.focus({ preventScroll: true })
+    // o app inteiro pode já estar em tela cheia: só conta quando é esta janela
+    const minha = raiz.current; minha?.focus({ preventScroll: true })
     const f = (e: KeyboardEvent) => {
       if (v.current.mudando || v.current.gravando || document.querySelector('.ep-janela, .senha-fundo, #entrega-arquivo')) return
-      if (e.key === 'Escape') { e.stopPropagation(); if (!document.fullscreenElement) v.current.voltar() }
+      if (e.key === 'Escape') { e.stopPropagation(); if (document.fullscreenElement !== raiz.current) v.current.voltar() }
       else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key) || (e.key === ' ' && !(e.target as Element).closest?.('button'))) { e.preventDefault(); v.current.andar(1) }
       else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); v.current.andar(-1) }
     }
-    const g = () => setCheia(Boolean(document.fullscreenElement))
+    const g = () => setCheia(Boolean(raiz.current) && document.fullscreenElement === raiz.current)
     addEventListener('keydown', f, true); document.addEventListener('fullscreenchange', g)
-    return () => { removeEventListener('keydown', f, true); document.removeEventListener('fullscreenchange', g); parar.current?.abort(); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined) }
+    return () => { removeEventListener('keydown', f, true); document.removeEventListener('fullscreenchange', g); parar.current?.abort(); if (minha && document.fullscreenElement === minha) void document.exitFullscreen().catch(() => undefined) }
   }, [])
   // desenha a tela de agora; depois que tudo entrou, para de gastar
   useEffect(() => {
