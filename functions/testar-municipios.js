@@ -33,12 +33,17 @@ const rodar = (b, mais) => M.coletarMunicipios({ db: b.db, lugar, inst: 'gov', g
   // 1. PNI: a leitura do estado separa cada município na mesma passada, e a soma das cidades bate com o estado
   const pni = require('./pni'), csv = ['co_municipio_paciente;sg_uf_paciente;ds_vacina;ds_dose_vacina;nu_idade_paciente',
     '270670;AL;Vacina BCG;Única;0', '270670;AL;Vacina BCG;Única;0', '270030;AL;Vacina BCG;Única;0', '270430;AL;Vacina tríplice viral;1ª dose;1', '261160;PE;Vacina BCG;Única;0'].join('\n'), arq = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'pni-teste-')), 'mes.csv')
+  const arq2 = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'pni-teste-')), 'mes.csv')
   fs.writeFileSync(arq, csv)
   const mes = await pni.resumirMes(arq, lugar); fs.rmSync(path.dirname(arq), { recursive: true })
   assert.equal(mes.linhas, 4)
   assert.deepEqual(Object.keys(mes.cidades).sort(), ['270030', '270430', '270670'], 'cada município de Alagoas, e só de Alagoas')
   assert.equal(mes.cidades[270670].alvo.bcg, 2)
   assert.equal(Object.values(mes.cidades).reduce((s, c) => s + c.linhas, 0), mes.linhas, 'a soma das cidades é o estado')
+
+  // o atalho da leitura do estado não pode perder linha: com aspas, com espaço, e "AL" no meio de outra palavra não conta
+  fs.writeFileSync(arq2, ['co_municipio_paciente;sg_uf_paciente;ds_vacina;ds_dose_vacina;nu_idade_paciente', '"270670";"AL";"Vacina BCG";"Única";"0"', '270030; AL ;Vacina BCG;Única;0', '292740;BA;HOSPITAL SALVADOR;Única;0', '270030;AL;Vacina BCG;Única;0'].join('\n'))
+  assert.equal((await pni.resumirMes(arq2, lugar)).linhas, 3); fs.rmSync(path.dirname(arq2), { recursive: true })
 
   // 2. a vacinação da cidade sai dos meses já separados, sem baixar nada, com a data em que o arquivo foi lido
   const lido = Date.now() - 2 * D, mesDe = (c) => ({ ...mes.cidades[c], versao: pni.VERSAO_LEITURA, lido_em: lido })
@@ -96,8 +101,18 @@ const rodar = (b, mais) => M.coletarMunicipios({ db: b.db, lugar, inst: 'gov', g
   for (const x of M.SEM_CIDADE) assert.ok(ids.includes(x), `${x} não existe mais na coleta`)
   for (const x of ['pni', 'sinan', 'sim', 'sih', 'cnes', 'educacao_inep', 'seguranca_sinesp', 'emprego_caged', 'cadunico', 'emendas', 'siconfi', 'cauc']) assert.ok(M.comCidade(coleta.FONTES).some((y) => y.id === x), `${x} tem que ser coletada em cada município`)
   // 10. quem dispara, quem lê
-  assert.match(ler('gcp/rotina.sh'), /"\$HORA" = 01 \] && disparar coleta-dados-sp southamerica-east1 '\[\{"name":"MUNICIPIOS"/)
-  assert.match(ler('functions/coleta-sp.sh'), /MUNICIPIOS:-\}" = "1" \]; then node municipios-rodar\.js; exit/)
+  const carona = require('./municipios-carona'), K = { FILAS: coleta.FILAS, PESADAS: coleta.PESADAS }
+  // 11. sem gasto novo (dono 28/12): sem horário próprio, só quarta e domingo, e fecha junto com a coleta das 6h
+  for (const a of ['gcp/rotina.sh', 'functions/coleta-sp.sh', '.github/workflows/coleta-dados.yml']) assert.doesNotMatch(ler(a), /municipios/i, `${a}: o robô dos municípios não pode ligar o computador do Google sozinho`)
+  assert.match(ler('functions/coleta-rodar.js'), /finally \{ if \(municipios\) municipios\.parar\(\) \}/, 'a carona acaba quando a coleta das 6h acaba')
+  const semana = Array.from({ length: 7 }, (_, d) => carona.diaDaCarona(Date.UTC(2026, 11, 27 + d, 9))); assert.deepEqual(semana, [true, false, false, true, false, false, false])
+  let morto = ''; const filho = { connected: true, enviados: [], send(m) { this.enviados.push(m) }, on() {}, kill(s) { morto = s } }
+  const c11 = carona.comecar({ emCurso: () => ['sih'], abrir: () => filho }); assert.deepEqual(filho.enviados[0], { emCurso: ['sih'] }); c11.parar(); assert.equal(morto, 'SIGKILL')
+  carona.comecar({ emCurso: () => [], abrir: () => { throw new Error('sem memória') }, log: () => undefined }).parar() // não derruba a coleta
+  assert.equal(carona.podeIr({ id: 'sim' }, false, ['sih'], K), false, 'o TABNET é da coleta das 6h primeiro'); assert.equal(carona.podeIr({ id: 'cnes' }, true, ['educacao_inep'], K), false); assert.equal(carona.podeIr({ id: 'cnes' }, true, ['pni'], K), true)
+  // 12. o ritmo de cada fonte é o da publicação: nada é refeito todo dia
+  for (const [f, d] of Object.entries(M.DIAS)) { assert.ok(d >= 7, f); assert.ok(ids.includes(f), `${f} não existe mais na coleta`) }
+  for (const f of M.GRANDES_DEMAIS) assert.ok(!M.comCidade(coleta.FONTES).some((y) => y.id === f))
   assert.equal(JSON.parse(ler('firebase/database.rules.json')).rules.instituicoes_extensoes.$inst.municipios['.read'], 'auth != null')
   assert.match(ler('functions/coleta.js'), /gravarCidades: lugar\.tipo === 'estado'/, 'a coleta das 6h também separa a vacinação por município')
   console.log('Robô dos municípios: tudo certo.')

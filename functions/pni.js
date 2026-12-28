@@ -250,7 +250,7 @@ async function resumirMes(arq, lugar) {
   const rl = readline.createInterface({ input: entrada, crlfDelay: Infinity })
   let cab = null, sep = ';', iMun, iMunEst, iVac, iSig, iDose, iIdade, iUf
   const cod6 = String(lugar.codigo).slice(0, 6)
-  const estado = lugar.tipo === 'estado'
+  const estado = lugar.tipo === 'estado', temUf = new RegExp(`(?:^|[;,"\\s])${lugar.uf}(?:$|[;,"\\s])`)
   const vacinas = {}, alvo = {}
   // 28/12 (dono: todo dado da capital tem que existir para os outros municípios): na leitura do estado, a mesma passada
   // também separa por município de quem se vacinou. Assim o arquivo gigante é baixado uma vez só para todas as cidades.
@@ -295,6 +295,8 @@ async function resumirMes(arq, lugar) {
     }
     // filtro rápido antes de dividir a linha
     if (!estado && !bruta.includes(cod6)) continue
+    // 28/12: no estado também (antes abria os 28 milhões de linhas do mês, coluna por coluna; a leitura levava 3 vezes mais que a da cidade)
+    if (estado && iUf >= 0 && !temUf.test(bruta)) continue
     const v = campos(bruta, sep)
     const mun = (iMun >= 0 ? v[iMun] : '') || (iMunEst >= 0 ? v[iMunEst] : '')
     if (estado) { if (!(iUf >= 0 ? v[iUf] === lugar.uf : String(mun).startsWith(String(lugar.codigo)))) continue }
@@ -433,13 +435,13 @@ async function guardarMes(chave, { cidades, ...r }, url, { gravarMes, gravarCida
 }
 
 /** Meses do estado já lidos, mas ainda sem a separação por município: lê de novo, um por vez, até o prazo (ms). */
-async function separarMeses(lugar, { mesesFeitos = {}, gravarMes, gravarCidades, ate = Infinity, log = console.log } = {}) {
+async function separarMeses(lugar, { mesesFeitos = {}, gravarMes, gravarCidades, ate = Infinity, max = Infinity, log = console.log } = {}) {
   const faltam = Object.entries(mesesFeitos).filter(([, m]) => m && m.url && m.versao === VERSAO_LEITURA && m.por_cidade !== VERSAO_LEITURA).sort().reverse()
   let feitos = 0
   const ano = faltam.length ? Number(faltam[0][0].slice(0, 4)) : 0
   const novos = ano ? (await arquivosDoAno(ano).catch(() => null)) || [] : []
   for (const [chave, m] of faltam) {
-    if (Date.now() >= ate) break
+    if (Date.now() >= ate || feitos >= max) break
     // o endereço do arquivo muda quando o Ministério publica de novo: vale o da lista de hoje
     const url = (chave.startsWith(String(ano)) && (novos.find((x) => x.mes === Number(chave.slice(5))) || {}).url) || m.url
     try {

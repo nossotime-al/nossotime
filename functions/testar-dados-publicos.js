@@ -1969,9 +1969,9 @@ teste('Tudo dentro do Brasil: botão, WhatsApp, reserva e qualquer fonte nova co
     'coleta-filho',
     // 22/12: portal-amostra.js só roda dentro do job de São Paulo (coleta-sp.sh com AMOSTRA_PORTAL=1; fora dele, sai)
     'portal-amostra',
-    // 28/12: robô dos municípios, só no job de São Paulo (coleta-sp.sh com MUNICIPIOS=1; fora dele, sai: conferido logo abaixo)
-    'municipios', 'municipios-rodar'])
-  assert.match(ler('functions/municipios-rodar.js'), /if \(!process\.env\.CLOUD_RUN_JOB && process\.env\.FORA_DO_BRASIL !== '1'\) \{[^\n]*process\.exit\(1\)/, 'o robô dos municípios roda fora do Brasil')
+    // 28/12: robô dos municípios, de carona na coleta de São Paulo (coleta-rodar.js abre; sozinho, sai: conferido logo abaixo)
+    'municipios', 'municipios-carona'])
+  assert.match(ler('functions/municipios-carona.js'), /if \(!process\.env\.CLOUD_RUN_JOB \|\| !process\.send\) \{[^\n]*process\.exit\(1\)/, 'o robô dos municípios roda fora do Brasil')
   for (const n of arquivos) {
     const txt = ler(`functions/${n}`)
     for (const m of txt.matchAll(/require\('\.\/([\w-]+)'\)/g)) {

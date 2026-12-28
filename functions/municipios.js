@@ -10,9 +10,13 @@
  *   instituicoes_extensoes/uf-27/municipios_andamento/{fonte}/{código}     quando tentou, quando deu certo, erro
  * Um lugar só por estado: dois clientes do mesmo estado usam a mesma coleta. Quem lê: src/telas/gestaoTimi.ts.
  *
- * Como cabe no tempo e no gasto: vai fonte por fonte (o arquivo grande é baixado uma vez e serve a todas as cidades,
- * lote.js), em filas; do município há mais tempo sem dado para o mais novo; para no prazo e continua na noite seguinte.
- * Fonte com 8 falhas seguidas descansa até a próxima noite. Falhou: fica o último dado bom. NÃO gera alerta nem aviso.
+ * SEM GASTO NOVO (dono 28/12: "Não quero com esses custos não... rodar com aquela outra coleta de São Paulo... uma vez por semana,
+ * 2 vezes por semana, todo dia não"): não tem horário nem máquina próprios. Vai de carona na coleta das 6h, às quartas e
+ * domingos, enquanto ela roda, e PARA quando ela termina (municipios-carona.js). O que faltou continua na próxima carona.
+ * Cada dado é refeito no ritmo em que a fonte publica (DIAS). A coleta das 6h tem sempre a preferência (esperarVez).
+ *
+ * Vai fonte por fonte (o arquivo é baixado uma vez e serve a todas as cidades, lote.js), do município há mais tempo sem
+ * dado para o mais novo. Fonte com 8 falhas seguidas descansa até a próxima. Falhou: fica o último dado bom. NÃO gera alerta.
  */
 const coleta = require('./coleta')
 
@@ -21,21 +25,28 @@ const DIA = 864e5
 const SEM_CIDADE = ['pente_fino', 'comparacao', 'dengue_bairros', 'sesau_samu_violencia', 'saude_bairros', 'bairros_estrutura', 'bairros_populacao', 'sipia_conselho_tutelar', 'sinase_adolescentes',
   'boletins_sesau', 'despesa_estado', 'programas_abertos', 'energia_aneel', 'conab_agro', 'anuario_fbsp', 'ips_brasil', 'tempo_abertura', 'vigitel', 'farmacia_popular', 'sancoes_cgu', 'aeroporto',
   'desemprego_pnad', 'seca_monitor', 'lei_seca', 'balneabilidade', 'ivs_idhm', 'seguranca_alimentar', 'chuva_defesa_civil']
-/** De quantos em quantos dias refaz. Sem linha aqui: 30 dias (a maioria destas fontes muda uma vez por mês ou por ano). */
-const DIAS = { pni: 1, cauc: 7, sinan: 7, srag: 15, emendas: 15, obras_federais: 15, transferencias_federais: 15, repasses_estado: 15,
-  sisvan: 90, sim: 60, sinasc: 60, siscan: 60, homicidios: 90, transito_obitos: 90, rx_evitaveis: 90, rx_vida: 90, rx_doencas: 90, rx_cancer: 90,
-  censo_favelas: 180, censo_saneamento: 180, censo_precarios: 180, alfabetizacao: 90, ibge_perfil: 90, munic_estrutura: 90, educacao_inep: 60, educacao_aprendizagem: 60, enem_escolas: 90, empresas_cempre: 90 }
+/** Arquivo grande demais para caber na carona (4,6 GB e mais de 1 GB): baixar de novo só para as cidades seria gasto novo. */
+const GRANDES_DEMAIS = ['sisvan', 'disque100']
+/** De quantos em quantos dias refaz, no ritmo em que a fonte publica. Sem linha aqui: 30 dias (publicação mensal). */
+const SEMANAL = ['cauc', 'sinan', 'srag', 'queimadas'], QUINZENAL = ['convenios_federais', 'propostas_convenio', 'emendas', 'emendas_pix', 'obras_federais', 'compras_pncp', 'repasses_estado', 'fundo_a_fundo'],
+  BIMESTRAL = ['siconfi', 'contas_mandato', 'siope_indicadores', 'educacao_gasto', 'arrecadacao_propria', 'divida_ativa', 'impostos_comparados'],
+  ANUAL = ['sim', 'sinasc', 'homicidios', 'transito_obitos', 'rx_evitaveis', 'rx_vida', 'rx_doencas', 'rx_cancer', 'alfabetizacao', 'ibge_perfil', 'censo_favelas', 'censo_saneamento', 'censo_precarios', 'munic_estrutura',
+    'educacao_inep', 'educacao_aprendizagem', 'enem_escolas', 'trabalho_docente', 'vaar', 'empresas_cempre', 'producao_agro', 'sinisa_residuos', 'sinisa_agua_esgoto', 'ifgf', 'idsc', 'mapbiomas', 'indice_icms', 'previdencia_isp',
+    'servidores_vinculo', 'guarda_municipal', 'agricultura_familiar', 'patrimonio_iphan', 'transparencia_pntp', 'risco_geologico']
+// o anual é conferido de 3 em 3 meses, porque o mês em que sai muda de um ano para o outro
+const DIAS = Object.fromEntries([[SEMANAL, 7], [QUINZENAL, 15], [BIMESTRAL, 60], [ANUAL, 90]].flatMap(([l, n]) => l.map((f) => [f, n])))
 /** O que o chefe mais pergunta entra primeiro; o resto segue a ordem da coleta. */
-const PRIMEIRO = ['sisvan', 'sinan', 'cauc', 'ibge_perfil', 'siconfi', 'sinasc', 'sim', 'sih', 'cnes', 'leitos', 'educacao_inep', 'cadunico', 'seguranca_sinesp', 'emprego_caged', 'emendas', 'transferencias_federais', 'beneficios_federais', 'convenios_federais', 'alfabetizacao']
+const PRIMEIRO = ['sinan', 'cauc', 'ibge_perfil', 'siconfi', 'sinasc', 'sim', 'sih', 'cnes', 'leitos', 'educacao_inep', 'cadunico', 'seguranca_sinesp', 'emprego_caged', 'emendas', 'transferencias_federais', 'beneficios_federais', 'convenios_federais', 'alfabetizacao']
 /** Baixam arquivo sem estar entre as PESADAS: também rodam em processo separado, para o arquivo servir a todas as cidades. */
 const COM_ARQUIVO = ['vaar', 'previdencia_isp', 'patrimonio_iphan', 'transparencia_pntp']
 const MAX_FALHAS = 8
 
-const dias = (id) => DIAS[id] || 30
+// meio dia de folga: a carona de quarta não pode ficar para domingo por causa de minutos
+const dias = (id) => (DIAS[id] || 30) - 0.5
 /** Este município precisa desta fonte agora? a = andamento dela, dep = andamento da fonte de que ela depende. */
 function precisa(f, a, agora, dep) {
   if (!a || !a.em) return true
-  if (a.erro) return agora - a.em >= (f.id === 'pni' ? 0.5 : 3) * DIA
+  if (a.erro) return agora - a.em >= (f.id === 'pni' ? 0.5 : 2.5) * DIA
   if (f.versao && a.versao !== f.versao) return true
   if (dep && dep.ok > (a.ok || 0)) return true
   return agora - (a.ok || 0) >= (a.parcial ? 1 : dias(f.id)) * DIA
@@ -43,14 +54,14 @@ function precisa(f, a, agora, dep) {
 /** Quem nunca teve vem primeiro; depois, quem tentou há mais tempo (o que falha não trava a fila). */
 const naVez = (f, cidades, feito, agora, dep = {}) => cidades.filter((c) => precisa(f, feito[c.codigo], agora, dep[c.codigo]))
   .sort((a, b) => ((feito[a.codigo] || {}).em || 0) - ((feito[b.codigo] || {}).em || 0))
-const comCidade = (fontes) => fontes.filter((f) => !SEM_CIDADE.includes(f.id))
+const comCidade = (fontes) => fontes.filter((f) => !SEM_CIDADE.includes(f.id) && !GRANDES_DEMAIS.includes(f.id))
   .sort((a, b) => ((PRIMEIRO.indexOf(a.id) + 1) || 99) - ((PRIMEIRO.indexOf(b.id) + 1) || 99))
 
 /**
  * lugar = o estado; inst = o cliente estadual (de onde vêm os meses do PNI e a base do CNPJ já lidos).
  * coletar(f, cidade, ctx) é trocado nos testes.
  */
-async function coletarMunicipios({ db, lugar, inst, grupo, cidades, fontes = coleta.FONTES, ate = Infinity, log = console.log, coletar, gravarLeituras = require('./leitura').gravarLeituras, pni = require('./pni') }) {
+async function coletarMunicipios({ db, lugar, inst, grupo, cidades, fontes = coleta.FONTES, ate = Infinity, log = console.log, coletar, esperarVez = async () => undefined, gravarLeituras = require('./leitura').gravarLeituras, pni = require('./pni') }) {
   const raiz = coleta.baseMunicipios(lugar.codigo), refAnd = `${raiz}_andamento`, baseEstado = `instituicoes_extensoes/${inst}/indicadores`
   const ler = async (c) => (await db().ref(c).get()).val()
   const falta = () => ate - Date.now()
@@ -77,7 +88,7 @@ async function coletarMunicipios({ db, lugar, inst, grupo, cidades, fontes = col
       total.bytes += JSON.stringify(reg).length
       const l = await gravarLeituras(`uf-${lugar.codigo}/municipios/${c.codigo}`, { fontes: [f.id], db: db() })
       for (const e of l.falhou || []) log(`${c.nome} leitura ${e}`)
-      await marca({ em: Date.now(), ok: Date.now(), ...(f.versao ? { versao: f.versao } : {}), ...(dado.parcial || dado.tentar_amanha || (f.id === 'sisvan' && !dado.anterior) ? { parcial: true } : {}) })
+      await marca({ em: Date.now(), ok: Date.now(), ...(f.versao ? { versao: f.versao } : {}), ...(dado.parcial || dado.tentar_amanha ? { parcial: true } : {}) })
       total.ok++
       return true
     } catch (x) {
@@ -89,18 +100,16 @@ async function coletarMunicipios({ db, lugar, inst, grupo, cidades, fontes = col
     }
   }
   /** Uma fonte em todos os municípios que precisam, um de cada vez. */
-  async function aFonte(f, { mais, fatia = Infinity } = {}) {
-    const t0 = Date.now(), vez = naVez(f, cidades, andamento[f.id] || {}, t0, andamento[coleta.DEPOIS[f.id]])
+  async function aFonte(f, { mais, dep = andamento[coleta.DEPOIS[f.id]] } = {}) {
+    const t0 = Date.now(), vez = naVez(f, cidades, andamento[f.id] || {}, t0, dep)
     if (!vez.length) return
     let ok = 0, falhas = 0, seguidas = 0, parou = ''
+    await db().ref(`${refAnd}_vez/${f.id}`).set(t0)
     try {
-      // o SISVAN é um arquivo só de 4,6 GB: as cidades pedem juntas e ele é lido uma vez (só no domingo, e antes das outras)
-      if (f.id === 'sisvan') {
-        for (const r of await Promise.all(vez.map((c) => uma(f, c)))) { if (r) ok++; else falhas++ }
-      } else for (const c of vez) {
+      for (const c of vez) {
         if (falta() <= 0) { parou = ' · parou no prazo'; break }
-        if (Date.now() - t0 > fatia) { parou = ' · continua na próxima noite'; break }
-        if (await uma(f, c, mais)) { ok++; seguidas = 0 } else { falhas++; if (++seguidas >= MAX_FALHAS) { parou = ` · ${MAX_FALHAS} falhas seguidas: descansa até a próxima noite`; break } }
+        await esperarVez(f, isolada(f))
+        if (await uma(f, c, mais)) { ok++; seguidas = 0 } else { falhas++; if (++seguidas >= MAX_FALHAS) { parou = ` · ${MAX_FALHAS} falhas seguidas: descansa até a próxima`; break } }
       }
     } finally { if (isolada(f)) coleta.fecharFilho(f.id) }
     log(`municípios ${f.id}: ${ok} de ${vez.length} coletados${falhas ? `, ${falhas} falharam (${fonteAgora[f.id]})` : ''} em ${Math.round((Date.now() - t0) / 1000)}s${parou}`)
@@ -109,31 +118,41 @@ async function coletarMunicipios({ db, lugar, inst, grupo, cidades, fontes = col
   async function vacinacao(f) {
     const salvos = (await ler(`${baseEstado}/pni_meses`)) || {}, mesesDoEstado = Object.keys(salvos).filter((k) => salvos[k] && salvos[k].versao === pni.VERSAO_LEITURA).sort()
     if (!mesesDoEstado.length) { log('municípios pni: o estado ainda não tem mês lido'); return }
-    const montar = () => aFonte(f, { mais: { lugar: { mesesDoEstado } } })
-    const r = await pni.separarMeses(lugar, { mesesFeitos: salvos, ate, log, gravarCidades: coleta.gravadorPniCidades(lugar, db),
-      gravarMes: (k, m) => db().ref(`${baseEstado}/pni_meses/${k}`).set({ ...m, vacinas: coleta.vacinasEmLista(m.vacinas) }) })
-    if (r.feitos) for (const c of cidades) if (andamento.pni && andamento.pni[c.codigo]) andamento.pni[c.codigo].em = 0 // mês novo: monta todas de novo
-    log(`municípios pni: ${r.feitos} mês(es) separados agora, faltam ${r.faltam}`)
-    await montar()
+    // cidade montada antes do último mês lido, ou antes dos nascidos novos: monta de novo (não baixa nada)
+    const montar = async () => {
+      const lido = Math.max(...Object.values((await ler(`${baseEstado}/pni_meses`)) || {}).map((m) => (m && m.lido_em) || 0)), nasc = andamento.sinasc || {}
+      await aFonte(f, { mais: { lugar: { mesesDoEstado } }, dep: Object.fromEntries(cidades.map((c) => [c.codigo, { ok: Math.max(lido, (nasc[c.codigo] || {}).ok || 0) }])) })
+    }
+    const meses = Object.values(salvos).filter((m) => m && m.por_cidade === pni.VERSAO_LEITURA).length
+    if (meses) await montar() // primeiro o que já está separado: a carona pode acabar antes do próximo mês
+    // um mês por vez, e as cidades já ficam com ele: o que foi lido nunca se perde
+    for (let n = 0; n < 12 && falta() > 0; n++) {
+      const agora = (await ler(`${baseEstado}/pni_meses`)) || {}
+      const r = await pni.separarMeses(lugar, { mesesFeitos: agora, ate, max: 1, log, gravarCidades: coleta.gravadorPniCidades(lugar, db),
+        gravarMes: (k, m) => db().ref(`${baseEstado}/pni_meses/${k}`).set({ ...m, vacinas: coleta.vacinasEmLista(m.vacinas) }) })
+      if (!r.feitos) { if (!meses && !n) await montar(); break }
+      log(`municípios pni: mês separado, faltam ${r.faltam}`)
+      await montar()
+    }
   }
 
-  const domingo = new Date(Date.now() - 3 * 3600e3).getUTCDay() === 0 || process.env.SISVAN_HOJE === '1'
   const cnpjLido = Boolean(await ler(`${baseEstado}/empresas_cnpj/cache/chave`)) // sem a leitura do estado, a cidade baixaria os 5 GB
-  const lista = comCidade(fontes).filter((f) => (f.id !== 'sisvan' || domingo) && (f.id !== 'empresas_cnpj' || cnpjLido)), umaDaFila = (fila) => async () => { for (let f; falta() > 0 && (f = fila.shift());) await (f.id === 'pni' ? vacinacao(f) : aFonte(f, await opcoes(f))).catch((x) => log(`municípios ${f.id}: ERRO ${x && x.message}`)) }
+  // quem nunca teve a vez primeiro, na ordem do que mais se pergunta; depois, quem teve a vez há mais tempo
+  const jaTeve = (await ler(`${refAnd}_vez`)) || {}
+  const lista = comCidade(fontes).filter((f) => (f.id !== 'empresas_cnpj' || cnpjLido)).sort((a, b) => (jaTeve[a.id] || 0) - (jaTeve[b.id] || 0)), umaDaFila = (fila) => async () => { for (let f; falta() > 0 && (f = fila.shift());) await (f.id === 'pni' ? vacinacao(f) : aFonte(f, await opcoes(f))).catch((x) => log(`municípios ${f.id}: ERRO ${x && x.message}`)) }
   const opcoes = async (f) => ({
-    fatia: isolada(f) ? 40 * 60e3 : 20 * 60e3,
     // a base do CNPJ (5 GB) já foi lida para o estado inteiro: a cidade só tira o pedaço dela
     ...(f.id === 'empresas_cnpj' ? { mais: { antigo: { cache: await ler(`${baseEstado}/empresas_cnpj/cache`) } } } : {}),
   })
   const vac = lista.filter((f) => f.id === 'pni'), tabnet = lista.filter((f) => coleta.FILAS[f.id] === 'tabnet'), pesadas = lista.filter((f) => isolada(f) && !vac.includes(f) && !tabnet.includes(f))
   const leves = lista.filter((f) => !vac.includes(f) && !tabnet.includes(f) && !pesadas.includes(f))
-  await Promise.all([vac, tabnet, pesadas, leves, leves, leves].map((fila) => umaDaFila(fila)()))
+  await Promise.all([vac, tabnet, pesadas, leves, leves, leves, leves, leves].map((fila) => umaDaFila(fila)()))
   await db().ref(`${refAnd}_resumo`).set({ em: Date.now(), ...total, fontes: lista.length, municipios: cidades.length }).catch(() => undefined)
   return total
 }
 
 /** Todos os estados que têm cliente ativo (de demonstração e de teste não entram). */
-async function rodarMunicipios({ db, ate, fontes, log = console.log }) {
+async function rodarMunicipios({ db, ate, fontes, esperarVez, log = console.log }) {
   const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && !c.demo)
   const grupos = {}, estados = new Map()
   for (const c of clientes) (grupos[coleta.instituicaoDe(c)] ||= []).push(c)
@@ -145,10 +164,10 @@ async function rodarMunicipios({ db, ate, fontes, log = console.log }) {
   for (const e of estados.values()) {
     const cidades = await coleta.municipiosDoEstado(e.lugar.codigo)
     log(`Municípios de ${e.lugar.nome}: ${cidades.length}`)
-    const t = await coletarMunicipios({ db, ...e, cidades, ate, log, ...(fontes ? { fontes } : {}) })
+    const t = await coletarMunicipios({ db, ...e, cidades, ate, esperarVez, log, ...(fontes ? { fontes } : {}) })
     log(`Municípios de ${e.lugar.nome}: ${t.ok} coletas certas, ${t.falhou} falharam, ${Math.round(t.bytes / 1e6)} MB gravados`)
   }
   return estados.size
 }
 
-module.exports = { coletarMunicipios, rodarMunicipios, precisa, naVez, comCidade, SEM_CIDADE, DIAS, PRIMEIRO, COM_ARQUIVO }
+module.exports = { coletarMunicipios, rodarMunicipios, precisa, naVez, comCidade, SEM_CIDADE, GRANDES_DEMAIS, DIAS, PRIMEIRO, COM_ARQUIVO }

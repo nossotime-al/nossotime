@@ -8,7 +8,6 @@
 #  - 03h: cartões fechados há mais de 90 dias ficam leves (functions/arquivo.js guarda o histórico à parte).
 #  - A cada 4 horas (00, 04, 08, 12, 16, 20): vigia dos sites (antes no GitHub, vigia-sites.yml do timeadm).
 #  - 04h, 12h e 20h: dispara a varredura completa "varredura-google" (gcp/robo-job.sh); a do meio-dia começa pelo fim.
-#  - 01h: dispara a coleta dos dados de cada município do estado, no mesmo job (functions/municipios.js).
 #  - 06h: dispara a coleta dos dados públicos em São Paulo ("coleta-dados-sp"), se ela existir.
 #  - 06h, 13h e 20h: dispara o pente-fino dos contratos no job próprio, menor (pente-fino-sp); 07h, 14h e 21h: confere os portais.
 # Para ficar de graça, guarda as bibliotecas num pacote no balde (não instala tudo de novo a cada hora).
@@ -79,8 +78,6 @@ if [ "$MODO" = auto ]; then
 [ "$HORA" = 12 ] && disparar varredura-google us-central1 '[{"name":"ROBO_INVERTER","value":"1"}]'
 [ "$HORA" = 20 ] && disparar varredura-google us-central1
 [ "$HORA" = 06 ] && disparar coleta-dados-sp southamerica-east1
-# 28/12 (dono: "Se o perfil é gov ele ver todo o estado e não só a capital"): de madrugada, os dados dos 102 municípios
-[ "$HORA" = 01 ] && disparar coleta-dados-sp southamerica-east1 '[{"name":"MUNICIPIOS","value":"1"}]'
 # 22/12 (dono: "A coleta das 6h rodou certinho hoje?"): o horário do GitHub pulou as rodadas do pente-fino (6h, 13h e 20h).
 # Agora quem dispara é esta rotina do Google, que roda toda hora; uma hora depois ela confere se o portal de cada cliente
 # abriu e avisa o dono (functions/pente-fino-conferir-rodar.js). O pente-fino.yml do GitHub fica só para rodar à mão.

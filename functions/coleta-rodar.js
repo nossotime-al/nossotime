@@ -81,7 +81,11 @@ const t0 = Date.now()
   const trabalho = so.length && inst ? require('./coleta').coletarFonteAgora(inst, so).then((x) => [x])
     : soRobo ? rodada('', { fontes: FONTES.filter((f) => so.includes(f.id)), comRoboProprio: true })
     : rodada(inst, comSisvan ? undefined : { fontes: FONTES.filter((f) => f.id !== 'sisvan') })
-  let r = await Promise.race([trabalho, fimDoPrazo])
+  // 28/12: às quartas e domingos o robô dos municípios vai de carona, só enquanto esta coleta roda (municipios-carona.js)
+  const carona = !inst && !soRobo && process.env.CLOUD_RUN_JOB ? require('./municipios-carona') : null
+  const municipios = carona && carona.diaDaCarona() ? carona.comecar({ emCurso: () => [...EM_CURSO.keys()].map((k) => k.split(' ').pop()) }) : null
+  let r
+  try { r = await Promise.race([trabalho, fimDoPrazo]) } finally { if (municipios) municipios.parar() }
   clearTimeout(prazo)
   if (r === 'prazo') {
     const faltaram = [...EM_CURSO.keys()]
