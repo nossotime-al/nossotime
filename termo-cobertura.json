@@ -1,7 +1,7 @@
 {
   "app": "nossotime",
-  "termo_versao": "1.15",
-  "termo_hash": "c263a1086991310ea19ec30c3d173a6bb9d826bc6c0ccde077603bc4249be07f",
+  "termo_versao": "1.16",
+  "termo_hash": "a72ae503a546633ae9e86c9de3db2c8ea4d12aefd8cfba325e97d537d2677653",
   "pastas": [
     "src",
     "functions",

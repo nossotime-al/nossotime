@@ -34,6 +34,10 @@ disparar() { # job, região, [env extra em JSON]
 # existir, roda no job da coleta, como antes
 pente_fino() { disparar pente-fino-sp southamerica-east1; [ $? = 44 ] && disparar coleta-dados-sp southamerica-east1 '[{"name":"FONTES","value":"pente_fino"}]'; }
 
+# 28/12 (dono: "manter as do tempo de segunda a domingo, independente do feriado"): só a chuva e os alertas da Defesa Civil, no
+# job pequeno (o mesmo do pente-fino, poucos minutos)
+tempo() { local v='[{"name":"FONTES","value":"chuva_defesa_civil"}]'; disparar pente-fino-sp southamerica-east1 "$v"; [ $? = 44 ] && disparar coleta-dados-sp southamerica-east1 "$v"; }
+
 mkdir -p /w && cd /w
 # 19/12: repositórios privados; o código vem do balde do Google (gcp/partida.sh já baixou em /c)
 cp -r /c/functions /c/gcp . 2>/dev/null || { baixar codigo/nossotime.tgz codigo.tgz && tar xzf codigo.tgz functions gcp; } || { echo "não achou o código no balde (codigo/nossotime.tgz)"; exit 1; }
@@ -80,7 +84,9 @@ if [ "$MODO" = auto ]; then
 # 28/12 (dono: "só funciona de segunda a sexta quando não há feriado"): coleta e pente-fino não rodam no fim de semana nem em
 # feriado (functions/dia-de-coleta.js). Se a conta do dia falhar, roda como antes.
 DIA_COLETA=$( (cd functions && node dia-de-coleta.js) || echo SIM)
-if [ "${DIA_COLETA%% *}" = NAO ]; then echo "sem coleta e sem pente-fino hoje (${DIA_COLETA#NAO })"
+if [ "${DIA_COLETA%% *}" = NAO ]; then
+  echo "sem coleta e sem pente-fino hoje (${DIA_COLETA#NAO }); às 6h roda só o tempo"
+  [ "$HORA" = 06 ] && tempo
 else
 [ "$HORA" = 06 ] && disparar coleta-dados-sp southamerica-east1
 # 22/12 (dono: "A coleta das 6h rodou certinho hoje?"): o horário do GitHub pulou as rodadas do pente-fino (6h, 13h e 20h).

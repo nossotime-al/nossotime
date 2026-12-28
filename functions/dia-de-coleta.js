@@ -6,6 +6,8 @@
  * pela Páscoa. Lista conferida com o decreto 10.234/2025 da Prefeitura de Maceió (feriados nacionais, de Alagoas e de Maceió).
  * Ponto facultativo (Cinzas, Quinta-feira Santa, Dia do Servidor, 24 e 31/12) não é feriado: a coleta roda. Só a segunda e a
  * terça de Carnaval entram junto dos feriados. Feriado novo em lei: pôr em FIXOS aqui e em src/lib/diaDeColeta.ts.
+ * Exceção (dono 28/12: "manter as do tempo de segunda a domingo, independente do feriado"): a chuva e os alertas da Defesa Civil
+ * (chuva_defesa_civil) rodam todos os dias às 6h; nos dias sem coleta a rotina do Google liga só essa fonte.
  * Uso na rotina do Google: node dia-de-coleta.js → "SIM" ou "NAO motivo".
  */
 const DIA = 864e5, FUSO = 3 * 3600e3

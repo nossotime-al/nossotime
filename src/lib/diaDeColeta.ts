@@ -16,10 +16,10 @@ export function temColeta(agora: number) {
   const dia = Math.floor((agora - 3 * 3600e3) / DIA) * DIA, d = new Date(dia), sem = d.getUTCDay()
   return sem !== 0 && sem !== 6 && !FIXOS.includes(d.toISOString().slice(5, 10)) && !MOVEIS.includes(Math.round((dia - pascoa(d.getUTCFullYear())) / DIA))
 }
-/** Próxima coleta automática: 6h de Maceió (9h UTC) do próximo dia de coleta, depois da hora dada. */
-export function proximaColeta(depois: number) {
+/** Próxima coleta automática: 6h de Maceió (9h UTC) do próximo dia de coleta, depois da hora dada. todoDia = o tempo, que roda até no feriado. */
+export function proximaColeta(depois: number, todoDia = false) {
   const d = new Date(depois)
   let alvo = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 9)
-  while (alvo <= depois || !temColeta(alvo)) alvo += DIA
+  while (alvo <= depois || (!todoDia && !temColeta(alvo))) alvo += DIA
   return alvo
 }
