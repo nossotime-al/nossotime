@@ -3,6 +3,8 @@ import type { ItemResumo, Leitura, NumeroLido } from '../leituraDado'
 import { metasComigo } from './agenda'
 import { fraseChegada, fraseMetas, noMes, type LeituraMeta } from '../metaCentral'
 import { meuNumero } from '../donoDoAssunto'
+import { foraDaGestao, type Gestao } from '../daGestao'
+import { tomDoNumero } from '../tomDoNumero'
 import { base } from './ler'
 
 /*
@@ -13,10 +15,12 @@ import { base } from './ler'
  */
 export type Assunto = 'pente' | 'metas' | 'dados'
 export type FonteLida = { id: string; nome: string; assunto: string }
-export type DadosLidos = { fontes: FonteLida[]; leituras: Record<string, Leitura>; resumo: ItemResumo[] }
-export type LinhaQuadro = { nome: string; valor: string; detalhe: string; tom: 'ruim' | 'atencao' | 'bom' | 'neutro' }
+export type DadosLidos = { fontes: FonteLida[]; leituras: Record<string, Leitura>; resumo: ItemResumo[]; /** de quem é a gestão: número de outro lugar não acende */ lugar?: Gestao }
+export type LinhaQuadro = { nome: string; valor: string; detalhe: string; tom: Cor }
+/** Verde, amarelo, vermelho; 'neutro' = não se mede, fica sem cor. */
+export type Cor = 'ruim' | 'atencao' | 'bom' | 'neutro'
 /** O desenho da resposta: o número que importa grande, até quatro linhas e a fonte miúda. O `texto` diz o mesmo, para copiar e para o histórico. */
-export type QuadroTimi = { grande?: string; titulo: string; apoio?: string; linhas: LinhaQuadro[]; rodape: string }
+export type QuadroTimi = { grande?: string; /** a cor do número grande */ tom?: Cor; titulo: string; apoio?: string; linhas: LinhaQuadro[]; rodape: string }
 export type RespostaGestao = { texto: string; quadro?: QuadroTimi; /** página que o botão abre: ver telaDoTimi em src/lib/timi.ts */ abrir: string
   /** o que não coube: o botão Ver mais traz as próximas linhas (dono 28/12: ele dá todo o dado) */ resto?: Resto; /** palavras da pergunta que os números resumidos não têm: src/lib/agente/detalhes.ts procura no dado inteiro */ faltou?: string[]; /** nenhum número tem exatamente o nome pedido */ parecido?: boolean }
 export type Resto = { titulo: string; linhas: LinhaQuadro[]; rodape: string; abrir: string }
@@ -106,7 +110,7 @@ export const paginaDoQuadro = (q: string) => { const k = q.replace(/^datasus_/, 
 /** Emendas, contas e outros somam a cidade inteira: secretário(a) não ouve esse total como se fosse da pasta; a página mostra a parte dele(a). */
 export const leiturasDe = (l: Record<string, Leitura>, area: string | null) => (area == null ? l : Object.fromEntries(Object.entries(l).filter(([q]) => meuNumero({ quadro: q }, area))))
 const NOME_QUADRO: Record<string, string> = { pni: 'vacinacao vacina cobertura', sinan: 'doencas notificacao dengue', sim: 'mortes obitos mortalidade', sinasc: 'nascimentos nascidos', siscan: 'cancer exames mamografia', sisvan: 'nutricao peso', sih: 'internacoes hospital', sia: 'atendimentos ambulatorio', leitos: 'leitos hospital' }
-type Achado = { q: string; pagina: string; assunto: string; n: NumeroLido; l: Leitura; nota: number; cobre: number }
+type Achado = { q: string; pagina: string; assunto: string; n: NumeroLido; l: Leitura; nota: number; cobre: number; tom: Cor }
 export const casa = (alvo: string[], p: string) => alvo.some((w) => w === p || raiz(w) === raiz(p) || (p.length >= 5 && w.startsWith(raiz(p))))
 function procurar(d: DadosLidos, ps: string[]): Achado[] {
   const de = new Map(d.fontes.map((f) => [f.id, f])), l: Achado[] = []
@@ -118,7 +122,7 @@ function procurar(d: DadosLidos, ps: string[]): Achado[] {
       const nome = palavras(x.nome), perto = [...(x.alias ?? []).flatMap(palavras), ...palavras(x.setor ?? '')], soma = (p: string) => (casa(nome, p) ? 5 : casa(perto, p) ? 4 : casa(daPagina, p) ? 3 : casa(doAssunto, p) ? 1 : 0)
       let nota = 0, bateu = 0
       for (const p of ps) { const v = Math.max(soma(p), ...(IGUAIS[p] ?? '').split(' ').filter(Boolean).map((y) => soma(y) * 0.9)); nota += v; if (v) bateu++ }
-      if (bateu) l.push({ q, pagina, assunto: f.assunto, n: x, l: lt, nota: nota / ps.length, cobre: bateu / ps.length })
+      if (bateu) l.push({ q, pagina, assunto: f.assunto, n: x, l: lt, nota: nota / ps.length, cobre: bateu / ps.length, tom: corDoLido(x, f.nome, d.lugar) })
     }
   }
   return l.sort((a, b) => b.nota - a.nota || b.n.peso - a.n.peso)
@@ -129,10 +133,20 @@ export const rodapeDe = (fontes: [string, number | null | undefined][]) => {
   return `${v.length === 1 ? 'Fonte' : 'Fontes'}: ${v.map(([f]) => f).join('; ')}. ${t ? `Última atualização: ${data(t, true)}.` : 'A fonte não informou a hora da atualização.'}`
 }
 const fontesDe = (l: Achado[]) => rodapeDe(l.map((a) => [a.l.fonte, a.l.coletado_em ?? a.l.em]))
+/**
+ * A cor do número (dono 28/12 11h33: "se tiver bom, verde; médio, regular, amarelo; ruim, vermelho; e se não se medir, não tem cor"). É a mesma
+ * regra das páginas de dados (src/lib/tomDoNumero.ts). O de outro lugar só compara, não acende.
+ */
+export function corDoLido(x: NumeroLido, pagina = '', lugar?: Gestao): Cor {
+  if (x.de_fora || /\b(?:no|do) Brasil\b/.test(x.nome) || foraDaGestao({ nome: x.nome }, lugar)) return 'neutro'
+  // melhorou, mas ainda pede atenção ("dengue caiu, e segue entre as piores"): é o regular
+  if (x.situacao === 'atencao' && x.curta?.tom === 'bom') return 'atencao'
+  return tomDoNumero({ nome: x.nome, valor: x.mostra, lido: x, assunto: `|${pagina}` }) || 'neutro'
+}
 /** Nome, número e o que mudou, nas palavras da coleta. */
-const linhaDe = ({ n: x }: Achado): LinhaQuadro => {
+const linhaDe = ({ n: x, tom }: Achado): LinhaQuadro => {
   const mudou = x.curta ? `${x.curta.forte} ${x.curta.resto}`.replace(/^(Subiu|Caiu): estava em /, '$1, era ').replace(/^Quase igual: estava em /, 'Estável, era ').trim() : x.ref ? `dado de ${x.ref}` : ''
-  return { nome: x.nome, valor: x.mostra, tom: x.situacao, detalhe: x.meta_mostra && !/meta|limite/i.test(mudou) ? `${ponto(mudou)} Meta: ${x.meta_mostra}`.trim() : mudou }
+  return { nome: x.nome, valor: x.mostra, tom, detalhe: x.meta_mostra && !/meta|limite/i.test(mudou) ? `${ponto(mudou)} Meta: ${x.meta_mostra}`.trim() : mudou }
 }
 const semRepetir = (l: Achado[]) => l.filter((a, k) => l.findIndex((b) => b.n.frase === a.n.frase) === k)
 function resumoDosDados(d: DadosLidos): RespostaGestao {
@@ -156,17 +170,17 @@ export function responderDados(dito: string, d: DadosLidos, claro: boolean): Res
   const chave = ps.filter((p) => !/^(?:problemas?|preocupa\w*|alertas?|atencao|critic\w+|urgente|positivo)$/.test(p))
   if (!chave.length) {
     if (!claro) return null
-    if (bons) { const l = Object.entries(d.leituras).flatMap(([q, x]) => { const f = d.fontes.find((y) => y.id === paginaDoQuadro(q)); return f ? (x.numeros ?? []).filter((y) => y.situacao === 'bom').map((y) => ({ q, pagina: f.id, assunto: f.assunto, n: y, l: x, nota: 0, cobre: 0 })) : [] }).sort((a, z) => z.n.peso - a.n.peso).slice(0, 4)
+    if (bons) { const l = Object.entries(d.leituras).flatMap(([q, x]) => { const f = d.fontes.find((y) => y.id === paginaDoQuadro(q)); return f ? (x.numeros ?? []).map((y): Achado => ({ q, pagina: f.id, assunto: f.assunto, n: y, l: x, nota: 0, cobre: 0, tom: corDoLido(y, f.nome, d.lugar) })).filter((a) => a.tom === 'bom') : [] }).sort((a, z) => z.n.peso - a.n.peso).slice(0, 4)
       if (l.length) return mostra({ titulo: 'O que vai bem', linhas: l.map(linhaDe), rodape: fontesDe(l) }, 'dados') }
     return resumoDosDados(d)
   }
   const area = AREAS.find(([re]) => re.test(chave.join(' ')))?.[1]
   if (area) {
-    const paginas = new Set(d.fontes.filter((f) => f.assunto === area).map((f) => f.id)), l = semRepetir(Object.entries(d.leituras).flatMap(([q, x]) => (paginas.has(paginaDoQuadro(q)) ? (x.numeros ?? []).filter((y) => y.frase).map((y): Achado => ({ q, pagina: paginaDoQuadro(q), assunto: area, n: y, l: x, nota: 0, cobre: 1 })) : [])))
+    const paginas = new Set(d.fontes.filter((f) => f.assunto === area).map((f) => f.id)), l = semRepetir(Object.entries(d.leituras).flatMap(([q, x]) => (paginas.has(paginaDoQuadro(q)) ? (x.numeros ?? []).filter((y) => y.frase).map((y): Achado => ({ q, pagina: paginaDoQuadro(q), assunto: area, n: y, l: x, nota: 0, cobre: 1, tom: corDoLido(y, d.fontes.find((f) => f.id === paginaDoQuadro(q))?.nome, d.lugar) })) : [])))
     if (l.length) {
       const ordem = bons ? ['bom', 'neutro', 'atencao', 'ruim'] : ['ruim', 'atencao', 'neutro', 'bom'], vistos = new Set<string>()
       // um número por quadro primeiro: a resposta mostra a área, não um dado só
-      const s = semRepetir(l.sort((a, z) => ordem.indexOf(a.n.situacao) - ordem.indexOf(z.n.situacao) || z.n.peso - a.n.peso)), top = [...s.filter((a) => (vistos.has(a.q) ? false : (vistos.add(a.q), true))), ...s].filter((a, k, t) => t.indexOf(a) === k), mostro = top.slice(0, 4), mal = l.filter((a) => a.n.situacao === 'ruim' || a.n.situacao === 'atencao').length
+      const s = semRepetir(l.sort((a, z) => ordem.indexOf(a.tom) - ordem.indexOf(z.tom) || z.n.peso - a.n.peso)), top = [...s.filter((a) => (vistos.has(a.q) ? false : (vistos.add(a.q), true))), ...s].filter((a, k, t) => t.indexOf(a) === k), mostro = top.slice(0, 4), mal = l.filter((a) => a.tom === 'ruim' || a.tom === 'atencao').length
       return mostra({ titulo: area, apoio: mal ? `${n(mal, 'número pede', 'números pedem')} atenção, de ${l.length}` : `${l.length === 1 ? 'O número está' : `Os ${l.length} números estão`} sem alerta`, linhas: mostro.map(linhaDe), rodape: fontesDe(mostro) }, mostro.every((a) => a.pagina === mostro[0].pagina) ? `dados:${mostro[0].pagina}` : 'dados', top.slice(4).map(linhaDe), fontesDe(top.slice(4)))
     }
     if (!claro && !d.fontes.some((f) => f.assunto === area)) return { texto: `Os dados de ${area} não fazem parte da sua secretaria.`, abrir: 'dados' }
@@ -184,19 +198,20 @@ export function responderDados(dito: string, d: DadosLidos, claro: boolean): Res
   const aviso = faltou.length ? `Não achei "${faltou.join(' ')}" nos números. ` : '', abrir = `dados:${top[0].pagina}`
   if (!um) return { ...mostra({ titulo: maiuscula(d.fontes.find((f) => f.id === top[0].pagina && chave.some((p) => casa(palavras(f.nome), p)))?.nome ?? chave.map((p) => palavraDita(dito, p)).join(' ')), linhas: top.map(linhaDe), rodape: aviso + fontesDe(top) }, abrir, todos.slice(3).map(linhaDe), todos.length > 3 ? fontesDe(todos.slice(3)) : ''), ...(faltou.length ? { faltou } : {}), ...(exato ? {} : { parecido: true }) }
   const x = linhaDe(top[0]), prev = um.prev?.mostra && um.prev.quando ? `No ritmo de hoje, ${um.prev.mostra} em ${um.prev.quando.replace(/^em /, '')}` : '', comp = um.compara ? `${um.compara.forte}${um.compara.resto}` : ''
-  return { ...mostra({ grande: x.valor, titulo: x.nome, apoio: [x.detalhe, comp, prev].filter(Boolean).map((t) => ponto(maiuscula(t))).join(' '), linhas: [], rodape: aviso + fontesDe(top) }, abrir), ...(faltou.length ? { faltou } : {}), ...(exato ? {} : { parecido: true }) }
+  return { ...mostra({ grande: x.valor, tom: x.tom, titulo: x.nome, apoio: [x.detalhe, comp, prev].filter(Boolean).map((t) => ponto(maiuscula(t))).join(' '), linhas: [], rodape: aviso + fontesDe(top) }, abrir), ...(faltou.length ? { faltou } : {}), ...(exato ? {} : { parecido: true }) }
 }
 
 /* ------------------------------------------------------------------ metas */
+const corDaMeta = (m: LeituraMeta) => ({ pes: 'ruim', reg: 'atencao', bom: 'bom' } as const)[m.e]
 export function responderMetas(dito: string, l: LeituraMeta[]): RespostaGestao | null {
   const b = limpa(dito), chave = uteis(b).filter((p) => !/^(?:metas?|atrasad\w*|alcancad\w*|batid\w*|bateu|bater|batemos|cumprid\w*|prazo|risco|chega\w*|andando|parad\w*|gestao|central|falta|faltam|perto|longe|nenhuma|alguma|problemas?|em)$/.test(p))
-  const linha = (m: LeituraMeta): LinhaQuadro => ({ nome: m.titulo, valor: m.hoje, detalhe: m.alcancada ? m.quando : `${m.alvo}, ${m.quando}`, tom: { pes: 'ruim', reg: 'atencao', bom: 'bom' }[m.e] as LinhaQuadro['tom'] }), ordem = (x: LeituraMeta) => (x.alcancada ? 3 : { pes: 0, reg: 1, bom: 2 }[x.e])
+  const linha = (m: LeituraMeta): LinhaQuadro => ({ nome: m.titulo, valor: m.hoje, detalhe: m.alcancada ? m.quando : `${m.alvo}, ${m.quando}`, tom: corDaMeta(m) }), ordem = (x: LeituraMeta) => (x.alcancada ? 3 : { pes: 0, reg: 1, bom: 2 }[x.e])
   if (chave.length) {
     const bate = l.map((m) => { const t = palavras(`${m.titulo} ${m.curto}`); return { m, v: chave.filter((p) => casa(t, p) || (IGUAIS[p] ?? '').split(' ').some((y) => y && casa(t, y))).length / chave.length } }).filter((x) => x.v >= 0.5).sort((a, z) => z.v - a.v), top = bate.filter((x) => x.v === bate[0].v)
     if (!top.length) return null // quem chamou procura nos dados públicos
     if (top.length > 1) return mostra({ titulo: `${n(top.length, 'meta', 'metas')} sobre isso`, linhas: top.slice(0, 5).map((x) => linha(x.m)), rodape: '' }, '')
     const m = top[0].m
-    return mostra({ grande: m.hoje, titulo: m.titulo, apoio: `${maiuscula(m.alvo)}, prazo ${noMes(m.prazo)}. ${fraseChegada(m)}${m.projetos ? ` ${n(m.projetos, 'projeto cuida', 'projetos cuidam')} dela.` : ''}`, linhas: [], rodape: `Fonte: ${m.fonte}.` }, '')
+    return mostra({ grande: m.hoje, tom: corDaMeta(m), titulo: m.titulo, apoio: `${maiuscula(m.alvo)}, prazo ${noMes(m.prazo)}. ${fraseChegada(m)}${m.projetos ? ` ${n(m.projetos, 'projeto cuida', 'projetos cuidam')} dela.` : ''}`, linhas: [], rodape: `Fonte: ${m.fonte}.` }, '')
   }
   if (!l.length) return { texto: 'Ainda não há metas criadas. A primeira nasce na Central, no computador.', abrir: '' }
   const so = /\balcancad|\bbatid|\bbateu|\bbatemos|\bcumprid/.test(b) ? { l: l.filter((m) => m.alcancada), t: 'alcançada', ts: 'alcançadas' } : /\batrasad|\brisco|\bnao cheg|\bfora do prazo|\bruim|\bruins|\bpior|\bproblema|\bparad/.test(b) ? { l: l.filter((m) => !m.alcancada && m.e !== 'bom'), t: 'que pede atenção', ts: 'que pedem atenção' } : null
@@ -215,14 +230,14 @@ export function responderPente(dito: string, d: PenteLido, agora = Date.now(), f
   const quem = (i: I) => i.fornecedor || i.fornecedores?.[0]?.nome || '', linha = (i: I): LinhaQuadro => ({ nome: corta(frase(i.origem === 'pagamentos' && i.fornecedor ? i.fornecedor : i.objeto), 70), valor: reais(i.valor), detalhe: `${i.flags.slice(0, 2).map((f) => f.nome).join('; ') || 'Sem alerta'}. ${corta(frase(i.sec_nome), 50)}`, tom: i.nivel === 'grave' ? 'ruim' : i.nivel === 'atencao' ? 'atencao' : 'neutro' })
   const nivel = { grave: 0, atencao: 1, ok: 2 }, pioresDe = (l: I[]) => [...l].sort((a, z) => nivel[a.nivel] - nivel[z.nivel] || z.risco - a.risco || z.valor - a.valor), fim = `É indício para conferir, não é prova. ${quando}`
   const absurdos = d.filtro?.absurdos ?? [], curva = d.curva?.itens ?? []
-  if (/\babsurdos?\b/.test(b)) return absurdos.length ? mostra({ grande: absurdos.length.toLocaleString('pt-BR'), titulo: absurdos.length === 1 ? 'gasto absurdo' : 'gastos absurdos', linhas: [...absurdos].sort((a, z) => (z.valor ?? 0) - (a.valor ?? 0)).slice(0, 4).map((a) => ({ nome: corta(frase(a.titulo), 70), valor: a.valor ? reais(a.valor) : '', detalhe: `${ponto(corta(a.detalhe, 120))} ${corta(frase(a.orgao), 50)}`, tom: 'ruim' })), rodape: fim }, abrir) : { texto: `Nenhum gasto absurdo nesta leitura. ${quando}`, abrir }
-  if (/\bfora da curva\b/.test(b)) return curva.length ? mostra({ grande: curva.length.toLocaleString('pt-BR'), titulo: curva.length === 1 ? 'caso fora da curva' : 'casos fora da curva', linhas: [...curva].sort((a, z) => Number(z.nivel === 'grave') - Number(a.nivel === 'grave') || z.valor - a.valor).slice(0, 4).map((c) => ({ nome: corta(frase(c.nome), 70), valor: reais(c.valor), detalhe: `${ponto(corta(c.explica, 120))} ${corta(frase(c.orgao), 50)}`, tom: c.nivel === 'grave' ? 'ruim' : 'atencao' })), rodape: fim }, abrir) : { texto: `Nada fora da curva nesta leitura. ${quando}`, abrir }
+  if (/\babsurdos?\b/.test(b)) return absurdos.length ? mostra({ grande: absurdos.length.toLocaleString('pt-BR'), tom: 'ruim', titulo: absurdos.length === 1 ? 'gasto absurdo' : 'gastos absurdos', linhas: [...absurdos].sort((a, z) => (z.valor ?? 0) - (a.valor ?? 0)).slice(0, 4).map((a) => ({ nome: corta(frase(a.titulo), 70), valor: a.valor ? reais(a.valor) : '', detalhe: `${ponto(corta(a.detalhe, 120))} ${corta(frase(a.orgao), 50)}`, tom: 'ruim' })), rodape: fim }, abrir) : { texto: `Nenhum gasto absurdo nesta leitura. ${quando}`, abrir }
+  if (/\bfora da curva\b/.test(b)) return curva.length ? mostra({ grande: curva.length.toLocaleString('pt-BR'), tom: curva.some((c) => c.nivel === 'grave') ? 'ruim' : 'atencao', titulo: curva.length === 1 ? 'caso fora da curva' : 'casos fora da curva', linhas: [...curva].sort((a, z) => Number(z.nivel === 'grave') - Number(a.nivel === 'grave') || z.valor - a.valor).slice(0, 4).map((c) => ({ nome: corta(frase(c.nome), 70), valor: reais(c.valor), detalhe: `${ponto(corta(c.explica, 120))} ${corta(frase(c.orgao), 50)}`, tom: c.nivel === 'grave' ? 'ruim' : 'atencao' })), rodape: fim }, abrir) : { texto: `Nada fora da curva nesta leitura. ${quando}`, abrir }
   const chave = uteis(b).filter((p) => !/^(?:pente|fino|graves?|contratos?|compras?|pagamentos?|pagas?|pagos?|contratad[oa]s?|suspeit\w*|estranh\w*|irregular\w*|errad\w*|alertas?|atencao|olho|indicios?|empresas?|fornecedor(?:es)?|secretarias?|problemas?|fortes?|maior(?:es)?|principa\w+|licitac\w+|orgaos?|dinheiro|novidades?|novos?|nov[ao])$/.test(p))
   if (chave.length) {
     const sec = d.resumo.secretarias.filter((s) => chave.every((p) => casa(palavras(`${s.nome} ${s.sec}`), p)))
     if (sec.length) {
       const s = sec.sort((a, z) => z.n - a.n)[0], l = pioresDe(d.itens.filter((i) => (i.sec === s.sec || i.sec_nome === s.nome) && i.nivel !== 'ok'))
-      return mostra({ grande: s.graves ? s.graves.toLocaleString('pt-BR') : undefined, titulo: `${s.graves === 1 ? 'caso grave' : s.graves ? 'casos graves' : 'Nenhum caso grave'}: ${maiuscula(frase(s.nome))}`, apoio: `Em ${n(s.n, 'compra', 'compras')}, ${reais(s.valor)}`, linhas: l.slice(0, 3).map(linha), rodape: fim }, abrir)
+      return mostra({ grande: s.graves ? s.graves.toLocaleString('pt-BR') : undefined, tom: 'ruim', titulo: `${s.graves === 1 ? 'caso grave' : s.graves ? 'casos graves' : 'Nenhum caso grave'}: ${maiuscula(frase(s.nome))}`, apoio: `Em ${n(s.n, 'compra', 'compras')}, ${reais(s.valor)}`, linhas: l.slice(0, 3).map(linha), rodape: fim }, abrir)
     }
     const l = pioresDe(d.itens.filter((i) => { const t = palavras(`${i.objeto} ${i.sec_nome} ${quem(i)} ${(i.fornecedores ?? []).map((f) => f.nome).join(' ')} ${i.flags.map((f) => f.nome).join(' ')}`); return chave.every((p) => casa(t, p)) }))
     if (!l.length) return { texto: `Não achei "${chave.join(' ')}" no pente-fino. ${quando}`, abrir }
@@ -233,5 +248,5 @@ export function responderPente(dito: string, d: PenteLido, agora = Date.now(), f
   const r = d.resumo, din = d.dinheiro
   if (din && /\bquanto\b.*\b(?:pag\w+|contratad\w+|gast\w+|dinheiro)\b/.test(b)) return mostra({ grande: reais(din.pago.valor), titulo: `pagos a ${n(din.pago.empresas, 'empresa', 'empresas')}`, apoio: `Contratado: ${reais(din.contratado.valor)}`, linhas: [], rodape: quando }, abrir)
   const piores = pioresDe(d.itens).filter((i) => i.nivel !== 'ok').slice(0, 3)
-  return mostra({ grande: r.graves ? r.graves.toLocaleString('pt-BR') : undefined, titulo: r.graves ? `${r.graves === 1 ? 'caso grave' : 'casos graves'}, somando ${reais(r.valor_graves)}` : 'Nenhum caso grave', apoio: `${r.atencao.toLocaleString('pt-BR')} de olho, em ${n(r.compras, 'compra', 'compras')}${absurdos.length ? `. ${n(absurdos.length, 'gasto absurdo', 'gastos absurdos')}` : ''}`, linhas: piores.map(linha), rodape: fim }, abrir)
+  return mostra({ grande: r.graves ? r.graves.toLocaleString('pt-BR') : undefined, tom: 'ruim', titulo: r.graves ? `${r.graves === 1 ? 'caso grave' : 'casos graves'}, somando ${reais(r.valor_graves)}` : 'Nenhum caso grave', apoio: `${r.atencao.toLocaleString('pt-BR')} de olho, em ${n(r.compras, 'compra', 'compras')}${absurdos.length ? `. ${n(absurdos.length, 'gasto absurdo', 'gastos absurdos')}` : ''}`, linhas: piores.map(linha), rodape: fim }, abrir)
 }

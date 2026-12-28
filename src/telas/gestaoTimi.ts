@@ -69,7 +69,7 @@ export const temResto = () => Boolean(resto)
 
 /** null = a pergunta não é sobre a gestão: o agente de regras responde. `semOutra` = o agente de regras não entendeu a frase: vale procurar em todos os dados. */
 export async function responderGestao(dito: string, g: GestaoTimi, itens: Item[], antes?: Assunto, semOutra = false): Promise<FalaGestao | null> {
-  const pedido = async (claro: boolean, fundo: boolean) => { const [dados, tipo] = await Promise.all([lerDados(g.area), lerFonte('lugar/tipo')]); return { dados, area: g.area, claro, fundo, estado: tipo === 'estado', ler: lerFonte } }
+  const pedido = async (claro: boolean, fundo: boolean) => { const [dados, tipo, nome] = await Promise.all([lerDados(g.area), lerFonte('lugar/tipo'), lerFonte('lugar/nome')]); return { dados: { ...dados, lugar: { tipo: String(tipo ?? ''), nome: String(nome ?? '') } }, area: g.area, claro, fundo, estado: tipo === 'estado', ler: lerFonte } }
   if (antes === 'dados' && pedeOResto(dito)) {
     const r = resto ? mostrarResto(resto) : ultima ? await paginaInteira(ultima, await pedido(true, false)) : null
     if (r) { resto = r.resto; ultima = ''; return { assunto: 'dados', ...r } }

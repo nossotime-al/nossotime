@@ -14,6 +14,7 @@ export type NumeroLido = {
   prev: { v?: number; mostra?: string; quando?: string; base?: string; motivo?: string }; nota?: string; parcial?: boolean; alias?: string[]; setor?: string
   /** o que abre no toque: o rumo (com a seta) e a posição entre os outros estados ou capitais */ curta?: Curta & { seta?: 'sobe' | 'cai' | 'igual' }; compara?: Curta
   frase: string; situacao: 'ruim' | 'atencao' | 'bom' | 'neutro'; peso: number
+  /** de outro lugar: só para comparar, sem cor */ de_fora?: boolean
   /** na página da Saúde: cartão de onde o número veio */ abre?: string; fonte?: string
 }
 export type Leitura = { em: number; fonte: string; plural: string; coletado_em?: number | null; total?: number; ruins?: number; numeros: NumeroLido[]; /** número → o que mudou junto com a piora dele (functions/porque.js) */ porque?: Record<string, PorQue> }

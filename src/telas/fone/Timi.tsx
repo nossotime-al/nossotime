@@ -101,7 +101,7 @@ function Apagar({ id, apagar, ocupado }: { id: string; apagar: (id: string) => v
 
 /** Dado público, meta e pente-fino: o número que importa grande, poucas linhas e a fonte miúda. */
 const Quadro = ({ q, linhas = q.linhas ?? [] }: { q: QuadroTimi; /** o banco não guarda lista vazia: do histórico, o campo pode vir sem nada */ linhas?: QuadroTimi['linhas'] }) => <div className="tm-quadro">
-  {q.grande && <strong>{q.grande}</strong>}<b>{q.titulo}</b>{q.apoio && <p>{q.apoio}</p>}
+  {q.grande && <strong className={'c-' + (q.tom ?? 'neutro')}>{q.grande}</strong>}<b>{q.titulo}</b>{q.apoio && <p>{q.apoio}</p>}
   {linhas.length > 0 && <ul>{linhas.map((l, k) => <li key={k}><span>{l.nome}</span><b className={'c-' + l.tom}>{l.valor}</b>{l.detalhe && <small>{l.detalhe}</small>}</li>)}</ul>}
   {q.rodape && <small>{q.rodape}</small>}
 </div>
