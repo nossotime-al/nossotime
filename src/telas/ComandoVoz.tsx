@@ -14,7 +14,7 @@
 import { cobreSenha, falaDeSenha, respostaDaSenha } from '../lib/agente/senha'
 import { useEffect, useRef, useState } from 'react'
 import { montarComandoVoz, pedirAoTimi, type AcaoTimi, type ComandoMontado, type ParaOAgente } from '../lib/dados'
-import { chegouPergunta, chegouTreino, contextoTimi, fecharReservadas, guardarConversa, lerConversa, type Fala, type VidaTimi } from '../lib/timi'
+import { chegouPergunta, chegouTreino, contextoTimi, fecharReservadas, guardarConversa, lerConversa, ultimosDitos, type Fala, type VidaTimi } from '../lib/timi'
 import { registrarOfensa } from '../lib/respeito'
 import { vidaAgora, type BaseTimi } from '../lib/vidaTimi'
 import { apagarFalas, buscarFalas, falasDaPergunta, gravarFalas, juntarFalas, lembrarGravadas, POR_VEZ, type Gravadas } from '../lib/conversaTimi'
@@ -375,7 +375,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     // os avisos que ele acabou de contar esperam resposta: "aceito" é sobre eles
     const contou: Fala[] = []; for (const f of [...falas].reverse()) { if (f.de !== 'timi' || !f.aviso) break; contou.push(f) }
     let perdido = 0; for (const f of [...falas].reverse()) { if (f.de !== 'timi') continue; if (!/^(?:Não entendi\. |Ainda não entendi)/.test(f.texto)) break; perdido++ }
-    const com: Contexto = { aviso: contou.reverse().flatMap((f) => respostasDe(f.aviso!).map((r) => r.acao)), vida: v, possiveis, cria: timi!.cria, podeObra: nucleo, nomeTipo, cores: TEMAS, pode: (a, i) => podeFazer(a, i, age.eu, age.veTudo, age.adm), ultimos: [...falas].reverse().find((f) => f.de === 'timi' && f.itens?.length)?.itens ?? [], pendente, anterior: anterior.current, comFicha: tinhaFicha, daFicha: aberta ? aberta.acao : undefined, ultimaFala: [...falas].reverse().find((f) => f.de === 'timi')?.texto }
+    const com: Contexto = { aviso: contou.reverse().flatMap((f) => respostasDe(f.aviso!).map((r) => r.acao)), vida: v, possiveis, cria: timi!.cria, podeObra: nucleo, nomeTipo, cores: TEMAS, pode: (a, i) => podeFazer(a, i, age.eu, age.veTudo, age.adm), ultimos: ultimosDitos(falas), pendente, anterior: anterior.current, comFicha: tinhaFicha, daFicha: aberta ? aberta.acao : undefined, ultimaFala: [...falas].reverse().find((f) => f.de === 'timi')?.texto }
     const comArquivo = corpo.fotos.length + corpo.documentos.length > 0
     if (sobreGestao) com.pendente = undefined
     let entendeu: Entendido | null = comArquivo ? null : entender(disse, com)
@@ -405,7 +405,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     setPendente(entendeu?.pendente)
     if (entendeu?.pendente) anterior.current = entendeu.pendente; else if (j.formato !== 'resposta') anterior.current = undefined
     const responde = (f: Omit<Fala, 'de'>, lembra: string) => {
-      setFalas((l) => [...l.map((x) => (x === dela && ouvido?.transcricao ? { ...x, texto: disse } : x)), { de: 'timi', ...f }])
+      setFalas((l) => [...l.map((x) => (x === dela && ouvido?.transcricao ? { ...x, texto: disse } : x)), { de: 'timi', ...f }, ...(entendeu?.acompanhar ? [{ de: 'timi' as const, ...entendeu.acompanhar }] : [])])
       setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nVocê respondeu: ${lembra}`.slice(-3500))
     }
     // dono 27/12 22h28: pediu para mandar algo a quem está acima. O Timi responde com o texto aprovado (as regras do banco também recusam)
@@ -419,7 +419,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
       if (j.formato === 'resposta' || j.formato === 'acao' || j.pergunta || !j.pessoas.length) { setArquivos([]); responde({ texto: aviso }, aviso); return }
       setFicha(fichaDeCriar(j, age)); responde({ texto: `${aviso} Montei com as outras pessoas para você conferir:`, montou: true }, `${aviso} Montei ${j.formato} "${j.titulo}" com as outras pessoas.`); return
     }
-    if (j.formato === 'resposta') { if (!entendeu || !comArquivo) setArquivos([]); responde({ texto: j.resposta, itens: j.itens, abrir: j.abrir }, j.resposta); return }
+    if (j.formato === 'resposta') { if (!entendeu || !comArquivo) setArquivos([]); responde({ texto: j.resposta, itens: j.itens, abrir: j.abrir }, `${j.resposta}${entendeu?.acompanhar ? `\n${entendeu.acompanhar.texto}` : ''}`); return }
     if (j.formato === 'acao') {
       const fi = fichaDaAcao(j, age)
       if (typeof fi === 'string') { responde({ texto: fi, itens: j.itens }, fi); return }

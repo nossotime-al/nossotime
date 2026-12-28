@@ -57,6 +57,7 @@ export const MANUAL: Funcao[] = [
   // Timi
   f('Timi', 'lição do dia', /lic(?:ao|oes)(?: do dia)?/, 'Uma dica curta por dia, nos primeiros 20 dias, sobre algo que você ainda não usou.'),
   f('Timi', 'conversa com o Timi', /(?:historico da )?(?:nossa )?conversa com (?:o timi|voce)|apagar (?:o que (?:eu )?escrevi|(?:a |uma )?(?:conversa|mensagem|fala))/, 'A nossa conversa é uma só e fica guardada. Para apagar o que você escreveu, toque na lixeira ao lado da fala. O que já foi enviado continua com quem recebeu.'),
+  f('Timi', 'fazer e acompanhar', /fazer e acompanhar|para (?:eu|voce) acompanhar/, 'Pergunte: o que tem pra mim amanhã? Eu separo o que é para você fazer e o que é para você acompanhar. Para fazer é o que está com você. Para acompanhar é o que você mandou para outras pessoas.'),
   f('Timi', 'falar com o Timi', /microfone|falar (?:com (?:o timi|voce)|por voz)|por voz|comando de voz/, 'Toque no microfone, fale o que precisa e pare de gravar. Eu escrevo, monto o pedido e você confere antes de enviar.'),
   // painel
   f('Painel', 'páginas do painel', /paginas?(?: d[oa]s? painel)?|passar (?:as )?paginas/, 'O painel do computador tem páginas. Da 1 à 3 fica o trabalho do dia. Da 4 em diante ficam os dados públicos.', 'chefe'),
