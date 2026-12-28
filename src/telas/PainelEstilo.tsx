@@ -6,7 +6,7 @@ import { EquipeOnline } from './EquipeOnline'
 import { useEffect, useRef, useState } from 'react'
 import { onValue, push, remove, set, update } from 'firebase/database'
 import { no } from '../lib/firebase'
-import { andamento, mostraAndamento, atrasado, cargoChefe, ehChefe, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { andamento, mostraAndamento, atrasado, cargoChefe, cargoDaPessoa, ehChefe, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { guardarDestaque } from '../lib/visual'
 import { abrirFolha, linhaDoItem, tocavel, type Folha } from './Folha'
 import { iniciais, useAcao } from '../ui'
@@ -145,7 +145,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
 
   if (estilo === 'cartao') return (
     <div className="pe pe-cartao">
-      {so('ola', <p className="pe-ola pe-clic" onClick={() => ir2(precisa ? '#caixa/atrasados' : '#caixa/abertos')}>{saud},<b>{papel === 'Secretário(a)' || papel === cargoChefe() ? `${papel} ${primeiroNome(eu.nome)}` : nome}</b></p>)}
+      {so('ola', <p className="pe-ola pe-clic" onClick={() => ir2(precisa ? '#caixa/atrasados' : '#caixa/abertos')}>{saud},<b>{cargoDaPessoa(eu) ? `${cargoDaPessoa(eu)} ${primeiroNome(eu.nome)}` : nome}</b></p>)}
       {so('ritmo', <div {...vai('#caixa/abertos')} className="pe-cx pe-clic">
         <div className="pe-cx-t"><span>{veTudo ? 'RITMO DA SECRETARIA' : 'MEU RITMO'} · SEMANA</span><i /></div>
         <b>{c.pct}<sup>%</sup></b>
