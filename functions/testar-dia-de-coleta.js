@@ -27,7 +27,7 @@ for (const [ano, ds] of Object.entries(moveis)) for (const d of ds) assert.match
 for (const d of ['01-01', '04-03', '04-21', '05-01', '06-04', '06-24', '06-29', '08-27', '09-07', '09-16', '10-12', '11-02', '11-20', '11-30', '12-08', '12-25']) assert.match(D.semColeta(as(`2026-${d}`)), /^feriado/, d)
 for (const d of ['02-18', '04-02', '10-28', '12-24', '12-31']) assert.strictEqual(D.semColeta(as(`2026-${d}`)), '', `${d} é ponto facultativo: roda`)
 // 4. a tela faz a mesma conta (20 anos, dia por dia)
-const ts = ler('src/lib/diaDeColeta.ts').replace(/export function/g, 'function').replace(/\((ano|agora|depois): number\)/g, '($1)')
+const ts = ler('src/lib/diaDeColeta.ts').replace(/export function/g, 'function').replace(/\b(ano|agora|depois): number/g, '$1')
 const T = new Function(`${ts}; return { temColeta, proximaColeta }`)()
 for (let t = as('2026-01-01'); t < as('2046-01-01'); t += 24 * H) assert.strictEqual(T.temColeta(t), D.temColeta(t), new Date(t).toISOString())
 assert.strictEqual(T.proximaColeta(as('2026-12-31', 6, 10)), as('2027-01-04'), 'falhou na quinta 31/12: a próxima tentativa é segunda 4/1')
