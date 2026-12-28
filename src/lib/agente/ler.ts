@@ -107,6 +107,7 @@ export function lerData(texto: string, agora: number, horaPadrao = 18, comDe = f
   achaH(`(?:\\bate\\s+)?\\b(?:as|pelas)\\s+(${N})(?:\\s+horas?)?(?:\\s+e\\s+(meia|quinze|trinta))?\\b(?![/%])${PERIODO}`, (m) => (num(m[1]) > 23 || asCoisas(m) ? null : [certa(num(m[1]), m[3]), m[2] === 'quinze' ? 15 : m[2] ? 30 : 0]))
   if (!horas.length) achaH(`\\b(\\d{1,2}|${N}) e (meia|quinze)\\b${PERIODO}`, (m) => (num(m[1]) > 23 || !num(m[1]) ? null : [certa(num(m[1]), m[3] ?? m[4]), m[0].includes('quinze') ? 15 : 30]))
   if (!horas.length) achaH('\\b(?:bem )?cedo\\b', () => [8, 0])
+  if (!horas.length) achaH('\\b(?:logo )?depois do almoco\\b', () => [14, 0])
   if (!horas.length) achaH('\\b(?:de|pela|a|na|no periodo da|durante a)\\s+(manha|tarde|noite)\\b', (m) => [m[1] === 'manha' ? 9 : m[1] === 'tarde' ? 15 : 19, 0])
 
   if (mesQueVem && !(dias.length === 1 && comAte.length === 1)) confuso = true
@@ -185,7 +186,7 @@ export const palavras = (t: string) => base(t).split(/[^a-z0-9]+/).filter((w) =>
 const raiz = (w: string) => (w.length <= 4 ? w.replace(/s$/, '') : w.replace(/(?:oes|aes|ao)$/, 'a').replace(/(?:s|es)$/, '').replace(/[aeo]$/, ''))
 /** Os cartões em que TODAS as palavras ditas aparecem no título. Um título igual ao dito vence os outros. */
 export function peloAssunto<T>(l: T[], dito: string, titulo: (x: T) => string): T[] {
-  const ps = palavras(dito).map(raiz); if (!ps.length) return []
+  const ps = palavras(dito).map((w) => raiz(w).replace(/(?<=[a-z]{4})[ai]mento?$/, '')); if (!ps.length) return []
   const bate = l.filter((x) => { const ts = base(titulo(x)).split(/[^a-z0-9]+/).filter(Boolean); return ps.every((p) => ts.some((w) => w === p || raiz(w) === p || (p.length >= 4 && w.startsWith(p)))) })
   const igual = bate.filter((x) => palavras(titulo(x)).length === ps.length)
   return igual.length ? igual : bate
