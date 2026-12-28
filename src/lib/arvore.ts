@@ -98,7 +98,8 @@ export function fasesNoTempo(x: ProjetoG, agora = Date.now()): FaseT[] {
 /** Cobrança já escrita (a pessoa lê, muda se quiser e só então envia). */
 export function cobrancaPronta(x: NoRitmo, agora = Date.now()): string {
   const fase = faseAtual(x), prox = fase?.etapas.find((e) => !e.feito), parado = diasSemNovidade(x, agora)
-  const nome = (x.i.responsavel_nome ?? '').split(/[ ,(]/)[0]
+  // dono 28/12: com vários responsáveis a cobrança vai para todos, então não chama um só pelo nome
+  const nome = Object.keys(x.i.responsaveis ?? {}).length > 1 ? '' : (x.i.responsavel_nome ?? '').split(/[ ,(]/)[0]
   const quadro = `${x.i.titulo} está com ${x.l.feito}% feito e devia estar com ${x.l.previsto}%.`
   const novidade = parado > 7 ? ` Não há atualização há ${dias(parado)}.` : ''
   const pedido = prox ? ` O que falta para concluir "${prox.texto}" e em que data fica pronto?` : ' O que está segurando e em que data volta ao ritmo?'

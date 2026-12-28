@@ -24,7 +24,7 @@ import { anotarNucleo } from '../lib/dados'
 import { chaveDoNumero, escutarPlanos, guardarMetaNova, porDadoNoPlano, tirarDadoDoPlano, type Plano as TPlano } from '../lib/plano'
 import type { Item, Membro, Reuniao } from '../lib/modelo'
 import {
-  DIA, chaveAcao, corDaNota, indiceGestao, lerObjetivo, lerPromessa,
+  DIA, chaveAcao, corDaNota, indiceGestao, lerPromessa,
   projetosDe, riscosDe,
   type Estado, type ProjetoG, type Promessa, type RespostaRisco,
 } from '../lib/gestao'
@@ -49,7 +49,6 @@ import { CentralRelatorios } from './CentralRelatorios'
 import { mudouMeta } from '../lib/metaVista'
 import { useIndicadoresCentral } from './Central'
 import { fmt, contaMeta, useMetas, type Indicador } from './Metas'
-import { useIndicador } from './banco/dados'
 import { PlanoTela, type MetaPronta } from './Plano'
 import { fontesDados } from './DadosTela'
 import { PorCima, TelaFixa } from './TelaFixa'
@@ -70,8 +69,6 @@ const ANTIGOS: Record<string, Vista> = { dinheiro: 'dinheiro', riscos: 'riscos',
 const NOME_E: Record<Estado, string> = { bom: 'No ritmo', reg: 'Atrasando', pes: 'Atrasado' }
 const dataCurta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
 const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-const reais = (v: number) => (Math.abs(v) >= 1e9 ? `R$ ${(v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} bi` : Math.abs(v) >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil`)
-const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0)
 const base = (org = ORG) => `instituicoes/${INST}/orgaos/${org}`
 const quem = (eu: Membro) => (eu.nome || '').trim().split(/\s+/)[0] || 'Você'
 
@@ -156,9 +153,6 @@ function useNo<T>(caminho: string) {
   return v
 }
 
-type Convenio = { numero: string; objeto: string; situacao: string; orgao: string; convenente: string; ministerio: string; valor: number; liberado: number; fim?: string; dias?: number }
-type Siconfi = { periodo_rotulo?: string; areas?: Record<string, { nome: string; dotacao?: number; empenhado?: number; liquidado?: number; pago?: number; subfuncoes?: { nome: string; dotacao?: number; empenhado?: number; liquidado?: number }[] }> }
-type ProgramaAberto = { nome?: string; programa?: string; orgao?: string; fim?: string; data_fim?: string; valor?: number; objeto?: string }
 
 export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, membros, topo = false }: { eu: Membro; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; area: string | null; podeMetas: boolean; nomeOrg: string; membros?: Membro[]; /** vê todas as secretarias (Governador, Prefeito e o gabinete deles) */ topo?: boolean }) {
   const end = useEndereco()

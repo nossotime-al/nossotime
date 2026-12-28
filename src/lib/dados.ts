@@ -1096,16 +1096,16 @@ export const escreverFrases = (periodo: string, metas: { org: string; id: string
 /* A apresentação de cada reunião da meta (functions/apres-reuniao.js escreve; aqui se guarda). */
 export const guardarApres = (r: Pick<Reuniao, 'id' | 'apresentacao'>, eu: Membro, telas: Record<string, TelaReuniao>, x: { mudou?: boolean; primeira?: boolean }) =>
   update(no('reunioes', r.id), { apresentacao: limpo({ em: x.mudou ? r.apresentacao?.em ?? Date.now() : Date.now(), mudou: x.mudou ? Date.now() : undefined, por: eu.id, nome: eu.nome.slice(0, 120), primeira: x.primeira ?? r.apresentacao?.primeira, telas }) })
-const montando = new Map<string, Promise<void>>()
+const montando: Record<string, Promise<void> | undefined> = {}
 /** Escreve e guarda. Se não der para escrever agora, fica a versão simples com o que está nas metas: nenhuma reunião fica sem apresentação. */
 export function montarApres(r: Reuniao, eu: Membro, todas: Reuniao[], d: Omit<Parameters<typeof telasSozinho>[0], 'assunto' | 'quando' | 'primeira'> = {}): Promise<void> {
-  const ja = montando.get(r.id)
+  const ja = montando[r.id]
   if (ja) return ja
   const p = (async () => {
     const f = await chamarIA<{ telas: TelaReuniao[]; primeira: boolean }>({ tipo: 'apres_reuniao', id: r.id }).catch((e) => { if (!d.meta) throw e; return null }), primeira = f?.primeira ?? primeiraDaMeta(r, todas)
     await guardarApres(r, eu, guardarTelas(f?.telas ?? telasSozinho({ ...d, assunto: r.assunto, quando: r.quando, primeira })), { primeira })
-  })().finally(() => montando.delete(r.id))
-  montando.set(r.id, p)
+  })().finally(() => { montando[r.id] = undefined })
+  montando[r.id] = p
   return p
 }
 /* O índice da meta (functions/indice-meta.js): o servidor confere quem pode, grava na meta e em cada projeto dela e avisa todos. */

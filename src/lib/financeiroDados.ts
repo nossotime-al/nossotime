@@ -1,6 +1,6 @@
 /* Gravações do dinheiro do projeto (dono 28/12). As contas ficam em src/lib/financeiro.ts. */
 import { push } from 'firebase/database'
-import { avisarNoItem, noDe, registrar } from './dados'
+import { avisarNoItem, registrar } from './dados'
 import { emReais, financeiroDe, type Gasto } from './financeiro'
 import { no } from './firebase'
 import { responsaveisDe, type Item, type Membro } from './modelo'

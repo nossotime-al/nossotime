@@ -7,7 +7,7 @@
  */
 import { abrirNaFoto, filmeDoComando, fotoClicavel } from '../lib/filmeFotos'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { get, ref, update } from 'firebase/database'
+import { get, ref } from 'firebase/database'
 import { Icone } from '../icones'
 import { db, INST, ORG } from '../lib/firebase'
 import { cancelarItem, cobradosPor, cobrar, escutarSecretarias, editarResposta, excluirItem, perguntarCentral, registrar, type RespostaPainel } from '../lib/dados'
@@ -41,7 +41,6 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
 const curta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
 const longa = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
 const reais = (v: number) => (Math.abs(v) >= 1e9 ? `R$ ${(v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} bi` : Math.abs(v) >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil`)
-const caminhoItem = (i: Item) => `instituicoes/${INST}/orgaos/${i.org || ORG}/itens/${i.id}`
 
 /** Barra do feito com o risco de onde devia estar hoje. */
 export function Barra({ feito, devia, e }: { feito: number; devia: number; e: Estado }) {
