@@ -17,7 +17,7 @@ export function usePessoas(eu: Membro, membros: Membro[], topo: boolean): Pessoa
 }
 
 /** As pessoas que servem para este projeto: as da secretaria onde ele está; o topo, no projeto que ele criou, também passa para outra secretaria. */
-function usePessoasDoProjeto(item: Item, eu: Membro, membros: Membro[]) {
+export function usePessoasDoProjeto(item: Item, eu: Membro, membros: Membro[]) {
   const passa = Boolean(item.plano?.pid) && (euTopo(eu) || Boolean(eu.dono))
   const daqui = usePessoas(eu, membros, passa), [deLa, setDeLa] = useState<SecretarioInst[]>([])
   useEffect(() => (item.org && !passa ? escutarPessoasDe([{ org: item.org, nome: '' }], (l) => setDeLa(l)) : undefined), [item.org, passa])

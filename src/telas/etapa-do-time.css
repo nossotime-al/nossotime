@@ -1,0 +1,61 @@
+/* A etapa com uma estrada por pessoa (dono 27/12, modelo A). Só as variáveis de cor do app. Larga: estradas e portão; estreita: lista por pessoa. */
+.ep { container: ep / inline-size; color: var(--texto); min-width: 0 }
+.ca-fixa .ep.ep { height: 100%; display: flex; flex-direction: column; gap: 22px; background: none; border: 0; box-shadow: none; padding: 6px 0 0; margin: 0; border-radius: 0 }
+.ep-topo > p { margin: 8px 0 0; font-size: 15px; line-height: 1.45; color: var(--suave); overflow-wrap: anywhere } .ep-volta { margin-bottom: 6px }
+.ep-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px } .ep-h { flex: 1 1 300px; min-width: 0; margin: 0; font-family: inherit; font-size: clamp(22px, 3.4cqw, 38px); line-height: 1.12; letter-spacing: -.03em; font-weight: 700; overflow-wrap: anywhere }
+.ep button { min-height: 0; font: inherit }
+.ep-passos { display: flex; flex-wrap: wrap; gap: 6px } .ep-passos button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; border: 1px solid var(--linha); border-radius: 999px; background: none; color: var(--suave); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap } .ep-passos .feita svg { color: var(--ok) } .ep-passos [aria-pressed=true] { border-color: var(--acento); color: var(--texto); background: color-mix(in srgb, var(--acento) 14%, transparent) }
+
+.ep-cena { display: grid; gap: 18px; margin: 18px 0 } .ca-fixa .ep-cena { flex: 1 1 0; min-height: 0; margin: 0 }
+.ep-faixas, .ep-faixas ol, .ep-textos, .ep-notas, .ep-resumo ol { list-style: none; margin: 0; padding: 0 }
+.ep-faixa { min-width: 0; padding: 14px 0; border-top: 1px solid var(--linha); --cor: var(--acento) } .ep-faixa:first-child { border-top: 0 } .ep-faixa.tudo { --cor: var(--ok) }
+.ep-quem { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; min-width: 0 } .ep-quem b { font-size: 16px; overflow-wrap: anywhere } .ep-quem small { font-size: 13px; color: var(--suave); flex: none } .ep-faixa.tudo .ep-quem small { color: color-mix(in srgb, var(--ok) 80%, var(--texto)); font-weight: 600 }
+.ep-pista { display: none } .ep-vazio { margin: 6px 0 0; font-size: 14px; color: var(--suave) }
+.ep-via ol { margin-top: 6px } .ep-via ol button { width: 100%; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; min-height: 48px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer }
+.ep-via ol button > i { order: -1; box-sizing: border-box; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 2px dashed color-mix(in srgb, var(--acento) 55%, var(--linha)) } .ep-via ol .feita > i { border: 0; background: var(--cor); color: var(--janela, var(--fundo)) }
+.ep-via ol span { font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere } .ep-via em { display: block; font-style: normal; font-weight: 500; font-size: 12.5px; color: var(--suave) } .ep-so { font-size: 12.5px; color: var(--suave) }
+.ep-textos { margin-top: 6px; display: grid; gap: 5px } .ep-textos li { font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere }
+.ep-portao { display: flex; align-items: center; gap: 12px; --cor: var(--ouro) } .ep-portao.abre { --cor: var(--ok) } .ep-portao > i { width: 6px; align-self: stretch; min-height: 38px; border-radius: 6px; background: var(--cor); box-shadow: 0 0 0 5px color-mix(in srgb, var(--cor) 18%, transparent) } .ep-portao b { display: block; font-size: 19px; letter-spacing: -.02em } .ep-portao small { font-size: 14px; color: var(--suave) }
+
+.ep-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px }
+.ep-bt { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 12px 20px; border: 1px solid color-mix(in srgb, var(--acento) 45%, var(--linha)); border-radius: 12px; background: none; color: var(--texto); font-size: 15px; font-weight: 700; cursor: pointer; text-align: left } .ep-bt.cheio { border-color: transparent; background: var(--primario); color: var(--primario-t) } .ep-bt:disabled { opacity: .5; cursor: default }
+.ep-link { border: 0; background: none; padding: 8px 2px; color: color-mix(in srgb, var(--acento) 80%, var(--texto)); font-size: 14.5px; font-weight: 600; cursor: pointer; text-align: left }
+
+/* larga: a estrada deitada, com o portão no fim */
+@container ep (min-width: 760px) {
+  .ep-cena { grid-template-columns: minmax(0, 1fr) 150px; gap: 0 }
+  .ep-faixas { display: flex; flex-direction: column } .ep-faixa { flex: 1 1 0; max-height: 190px; min-height: 92px; border: 0; padding: 0; display: grid; grid-template-columns: clamp(120px, 14cqw, 190px) minmax(0, 1fr); gap: 0 10px; align-items: center }
+  .ep-quem { display: block; padding-top: 22px } .ep-quem b { font-size: 17px; line-height: 1.2; display: block } .ep-quem small { font-size: 14px }
+  .ep-via { position: relative; align-self: stretch; display: grid; align-content: center; padding-top: 22px; min-width: 0 }
+  .ep-pista { display: block; position: absolute; left: 0; right: -8px; top: calc(50% + 11px); height: 14px; transform: translateY(-50%); border-radius: 14px; background: color-mix(in srgb, var(--acento) 26%, var(--fundo)) }
+  .ep-pista > i { position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 100%); border-radius: 14px; background: repeating-linear-gradient(90deg, transparent 0 18px, color-mix(in srgb, var(--texto) 92%, transparent) 18px 31px, transparent 31px 66px) 0 50% / auto 4px no-repeat, var(--cor); background-repeat: repeat-x, no-repeat; box-shadow: 0 0 0 10px color-mix(in srgb, var(--cor) 16%, transparent); transition: width .7s cubic-bezier(.2, .7, .2, 1) } .ep-via[style*='--p: 0;'] .ep-pista > i, .ep-via[style$='--p: 0'] .ep-pista > i { display: none }
+  .ep-via ol { position: absolute; inset: 0; margin: 0; display: flex } .ep-via ol > li { flex: 1 1 0; min-width: 0; position: relative }
+  .ep-via ol button { position: absolute; inset: 0; display: block; padding: 0; text-align: center }
+  .ep-via ol button > i { position: absolute; left: 50%; top: calc(50% + 11px); width: 38px; height: 38px; transform: translate(-50%, -50%); background: var(--fundo); border: 3px dashed color-mix(in srgb, var(--acento) 60%, var(--linha)) } .ep-via ol .feita > i { border: 4px solid var(--cor); background: var(--fundo); color: var(--cor) } .ep-via ol button:hover > i { box-shadow: 0 0 0 6px color-mix(in srgb, var(--acento) 22%, transparent) }
+  .ep-via ol span { position: absolute; left: 6px; right: 6px; bottom: calc(50% + 16px); font-size: 15px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden } .ep-so { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .ep-vazio { position: absolute; left: 26px; bottom: calc(50% + 6px) }
+  .ep-textos { position: absolute; left: 26px; right: 12px; bottom: calc(50% + 6px); margin: 0; gap: 1px } .ep-textos li { font-size: 16px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .ep-textos:has(> :nth-child(3)) li { font-size: 13.5px }
+  .ep-portao { gap: 18px } .ep-portao > i { width: 10px; margin: 8px 0; box-shadow: 0 0 0 14px color-mix(in srgb, var(--cor) 16%, transparent); z-index: 1 } .ep-portao b { font-size: 21px }
+  .ep-acoes > .ep-link:last-child { margin-left: auto }
+  .detalhe .ep-faixa { min-height: 112px }
+}
+
+/* a janela: no meio na tela grande, de baixo no celular */
+.ep-fundo { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--fundo) 74%, transparent) }
+.ep-janela.ep-janela { box-sizing: border-box; width: min(560px, 100%); max-height: calc(88dvh / var(--z, 1)); overflow: auto; padding: 22px 24px; border-radius: 20px; border: 1px solid var(--linha); background: var(--janela, var(--cartao)); color: var(--texto); box-shadow: var(--sombra); outline: 0; display: grid; gap: 14px; align-content: start; grid-template-rows: none }
+.ep-janela button { min-height: 0; font: inherit } .ep-janela header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px } .ep-janela h3 { margin: 0; font-size: 21px; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere } .ep-janela p { margin: 0 } .ep-janela .ep-bt { font-size: 15px; font-weight: 700 } .ep-janela .ep-link { font-size: 14.5px; font-weight: 600 }
+.ep-x { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--chip); color: var(--texto); cursor: pointer }
+.ep-campo { display: grid; gap: 6px; font-size: 14px; font-weight: 600; color: var(--texto) } .ep-campo :is(input, textarea):not(.bp-campo input) { box-sizing: border-box; width: 100%; margin: 0; padding: 11px 13px; border: 1px solid var(--linha); border-radius: 12px; background: var(--chip); color: var(--texto); font: inherit; font-size: 16px; font-weight: 500; resize: vertical }
+.ep-dica { font-size: 13.5px; line-height: 1.45; color: var(--suave) } .ep-qual { font-weight: 700 } .ep-dois { display: grid; grid-template-columns: 1fr 1fr; gap: 12px } .ep-cada { display: grid; gap: 12px }
+.ep-fim { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px }
+.ep-escolha { display: grid } .ep-janela .ep-escolha button { justify-content: flex-start } .ep-escolha > span { font-size: 14px; font-weight: 600 } .ep-escolha button { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--linha); background: none; color: var(--texto); text-align: left; font-size: 15px; cursor: pointer } .ep-escolha i { flex: none; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--suave) } .ep-escolha [aria-checked=true] { font-weight: 700 } .ep-escolha [aria-checked=true] i { border: 6px solid var(--acento) }
+.ep-notas li { padding: 10px 0; border-top: 1px solid var(--linha) } .ep-notas small { color: var(--suave); font-size: 13px } .ep-notas .fim small { color: color-mix(in srgb, var(--ok) 80%, var(--texto)); font-weight: 600 } .ep-notas p { margin: 3px 0 6px; line-height: 1.45; overflow-wrap: anywhere }
+@media (max-width: 700px) { .ep-fundo { padding: 0; place-items: end stretch } .ep-janela.ep-janela { width: 100%; border-radius: 22px 22px 0 0; border-width: 1px 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); animation: ep-sobe .28s ease-out both } .ep-acoes .ep-bt.cheio { flex: 1 1 100% } }
+@keyframes ep-sobe { from { transform: translateY(40px); opacity: 0 } }
+
+.ep-resumo { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 6px } .ep-resumo > small, .ep-resumo li small { color: var(--suave); font-size: 13px } .ep-resumo h3 { margin: 0; font-size: 19px; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere } .ep-resumo > p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--suave) }
+.ep-resumo ol { margin: 8px 0; display: grid; gap: 11px } .ep-resumo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; font-size: 14.5px; font-weight: 600; --cor: var(--acento) } .ep-resumo li.tudo { --cor: var(--ok) } .ep-resumo li > i { grid-column: 1 / -1; height: 7px; border-radius: 7px; background: var(--chip); overflow: hidden } .ep-resumo li > i > i { display: block; height: 100%; width: calc(var(--p) * 100%); border-radius: 7px; background: var(--cor) }
+.ep-resumo > .ep-bt { align-self: flex-start; margin-top: 4px; padding: 10px 16px; font-size: 14px }
+@media (prefers-reduced-motion: reduce) { .ep-janela { animation: none } .ep-pista > i { transition: none } }
+/* a etapa ocupa a cena: o título da meta sai enquanto ela está aberta (o Voltar à meta devolve) */
+.ca-fixa:has(.ep-volta) > .ca-topo { display: none }

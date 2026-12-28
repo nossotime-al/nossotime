@@ -34,6 +34,8 @@ import { decidirEtapas, decidirPrazo, pedirEtapas, pedirPrazo, retirarPedidoEtap
 import { PedirEtapas } from './PedirEtapas'
 import { ultimaNegada } from '../lib/pedirEtapas'
 import { adicionarEtapa, concluirEtapa, desfazerEtapa, editarAvaliacao, gerarEtapas, moverEtapa, mudarNomeCartao, mudarTextoEtapa, tirarEtapa } from '../lib/dados'
+import { EtapaDoTime } from './EtapaDoTime'
+import { ehDoTime } from '../lib/etapaTime'
 import { TextoEditavel } from './EditarIA'
 import { useFeriasOrgao } from '../lib/usarFerias'
 import { useAssuntos } from '../lib/usarAssuntos'
@@ -47,7 +49,7 @@ import { LigarAoPlano, RitmoDoMonitoramento } from './RitmoMonitoramento'
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: 'Avançou:', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
   cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️', inicio: '▶️', recusa_apoio: '🙅 Recusou o apoio:', entrega: 'Fez:', parte_pct: 'Informou a sua parte:', etapa: '✅ Concluiu a etapa:', etapa_desfeita: '↩️ Desfez a etapa:',
-  prazo_pedido: '⏳ Pediu mais prazo', prazo_aprovado: '✅ Aprovou o novo prazo', prazo_negado: '⛔ Negou o pedido de prazo', prazo_retirado: '↩️', etapas_pedidas: '⏳ Pediu para fazer em etapas:', etapas_aprovadas: '✅ Aprovou o pedido:', etapas_negadas: '⛔ Negou o pedido de etapas:', etapas_retiradas: '↩️', substituto: 'Substituto nas férias:',
+  prazo_pedido: '⏳ Pediu mais prazo', prazo_aprovado: '✅ Aprovou o novo prazo', prazo_negado: '⛔ Negou o pedido de prazo', prazo_retirado: '↩️', etapas_pedidas: '⏳ Pediu para fazer em etapas:', etapas_aprovadas: '✅ Aprovou o pedido:', etapas_negadas: '⛔ Negou o pedido de etapas:', etapas_retiradas: '↩️', etapa_nota: 'Escreveu na tarefa', etapa_nova: 'Começou a etapa:', substituto: 'Substituto nas férias:',
 }
 
 type Painel = '' | 'entrega' | 'recusar' | 'fechar' | 'encerrar' | 'gente' | 'apoio' | 'parte' | 'cobrar' | 'editar' | 'repassar'
@@ -132,8 +134,9 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
   // dono 27/12: quem recebeu o comando pede para fazer em etapas; quem mandou, o chefe ou o ADM aprova ou nega
   const podePedirEtapas = aberto && souPart && !podeGerir && i.formato === 'simples' && !comEtapas && !i.pedido_etapas && !convite
   const faltamEtapas = podeGerir ? 0 : etapasQueFaltam(i)
+  const doTime = ehDoTime(i)
   const parteEtapas = i.formato === 'simples' && aberto && Boolean(i.pedido_etapas || podePedirEtapas)
-  const agora = !aberto ? '' : podeDecidirPrazo && i.pedido_prazo ? 'prazo' : podeGerir && i.pedido_etapas ? 'pedido-etapas' : convite ? 'convite' : ciencia ? 'ciencia' : podeCobrarJa ? 'cobrar' : comEtapas ? 'etapas' : ''
+  const agora = !aberto ? '' : podeDecidirPrazo && i.pedido_prazo ? 'prazo' : podeGerir && i.pedido_etapas ? 'pedido-etapas' : convite ? 'convite' : ciencia ? 'ciencia' : podeCobrarJa ? 'cobrar' : comEtapas || ehDoTime(i) ? 'etapas' : ''
   // B2-21: no comentário, @ marca quem você pode marcar (quem já está no comando só recebe o alerta)
   const paraArroba = membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono && (meuNucleo || m.tipo === 'setor' || i.participantes?.[m.id] || m.id === i.criador) && (podeMarcar(eu, m) || i.participantes?.[m.id] || m.id === i.criador)).concat(deLonge)
   const paraRepasse = [...membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m)), ...deLonge]
@@ -168,7 +171,7 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
         {agora === 'convite' && <><button type="button" className="orb-bt cheio" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>Aceitar apoio</button><button type="button" className="orb-bt" disabled={ocupado} onClick={() => abrir('recusar')}>Recusar apoio</button></>}
         {agora === 'ciencia' && <span className="aj-par largo"><button type="button" className="orb-bt cheio" disabled={ocupado} onClick={() => void executar(() => darCiencia(eu, [i.id]))}>Dar ciência</button><Ajuda chave="ciencia" /></span>}
         {agora === 'cobrar' && <span className="aj-par largo"><button type="button" className="orb-bt cheio" onClick={() => abrir('cobrar')}>Cobrar {primeiroNome(i.responsavel_nome)}</button><Ajuda chave="cobrar" /></span>}
-        {agora === 'etapas' && <button type="button" className="orb-bt cheio" onClick={() => (orbita ? setAba('etapas') : descer('.eta-pilha'))}>Ver as etapas</button>}
+        {agora === 'etapas' && <button type="button" className="orb-bt cheio" onClick={() => (orbita ? setAba('etapas') : descer('.et'))}>Ver as etapas</button>}
       </div>
   const equipe = <section className="bloco it-equipe">
         <h2>Equipe e apoio</h2>
@@ -196,7 +199,7 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
       <div className="it-a">
       {orbita && <div className="l1">{marcas}</div>}
       {orbita ? <><TopoDoItem i={i} />
-        {!painel && <AbasDoItem aba={aba} mudar={setAba} etapas={comEtapas || parteEtapas || (i.formato !== 'simples' && podeAjustarEtapas)} equipe={parts.length} historico={regs.length} />}
+        {!painel && <AbasDoItem aba={aba} mudar={setAba} etapas={comEtapas || doTime || parteEtapas || (i.formato !== 'simples' && podeAjustarEtapas)} equipe={parts.length} historico={regs.length} />}
         <FatosDoItem i={i} /></> : <>
         <CenaDoItem i={i} marcas={<>{marcas}<SeloCobrado i={i} /></>} botoes={!painel && <>{agora === 'prazo' && <button type="button" className="orb-bt cheio" onClick={() => descer('.mpa-card:not(.pe-card)')}>Ver o pedido de prazo</button>}{agora === 'pedido-etapas' && <button type="button" className="orb-bt cheio" onClick={() => descer('.pe-card')}>Ver o pedido de etapas</button>}{botaoDoMomento}{fechaAqui && <span className="aj-par"><button type="button" className="orb-bt cheio" onClick={() => abrir('fechar')}>{i.formato === 'simples' ? 'Fechar como resolvido' : 'Concluir o monitoramento'}</button><Ajuda chave="concluir" /></span>}<button type="button" className="orb-bt" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais opções</button></>} /></>}
       {/* sugestão 9 (14/12, desenho A): assuntos do cartão; um toque abre as Demandas daquele assunto */}
@@ -245,7 +248,8 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
       {parteEtapas && <PedirEtapas prazo={i.prazo} pedido={i.pedido_etapas} negada={ultimaNegada(regs)} quemDecide={i.criador_nome || 'quem mandou'}
         podePedir={podePedirEtapas} podeDecidir={podeGerir} souQuemPediu={i.pedido_etapas?.uid === eu.id}
         pedir={(l) => pedirEtapas(i, eu, l)} decidir={(ok, t) => decidirEtapas(i, eu, ok, t)} retirar={() => retirarPedidoEtapas(i, eu)} />}
-      {(comEtapas || (i.formato !== 'simples' && podeAjustarEtapas)) && (
+      {/* dono 27/12, modelo A: no projeto da Central cada responsável tem as suas tarefas em cada etapa */}
+      {doTime ? <EtapaDoTime item={i} eu={eu} membros={membros} manda={podeGerir} /> : (comEtapas || (i.formato !== 'simples' && podeAjustarEtapas)) && (
         <EtapasCartoes etapas={i.etapas} podeMarcar={aberto && pode} podeEditar={podeAjustarEtapas}
           concluir={async (e, t, f) => concluirEtapa(i, eu, e, t, f, i.formato === 'obra' ? await posicao() : undefined)}
           desfazer={(e) => void executar(() => desfazerEtapa(i, eu, e))}
@@ -291,7 +295,7 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
         // Só o essencial à vista: a ação principal grande; o resto fica em "Mais ações".
         const parteCmd = pode && i.formato === 'simples' && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu
         // dono 23/12: monitoramento anda pelas etapas; sem etapas ainda, uma ação só: registrar o que foi feito
-        const registrar = pode && i.formato !== 'simples' && !comEtapas && (souPart || souCriador || ehResponsavel(i, eu.id))
+        const registrar = pode && i.formato !== 'simples' && !comEtapas && !doTime && (souPart || souCriador || ehResponsavel(i, eu.id))
         const podeApoio = !deLa && pode && (souPart || souCriador)
         // dono 25/12: projeto da Central só quem criou apaga ou cancela
         const podeEncerrar = !soChefe && (podeGerir || podeApoio) && (!i.plano || apagaProjeto(i, eu.id))
@@ -441,7 +445,8 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
           <div className="comentar">
             <p className="dica aj-linha">Comentar<Ajuda texto={`${AJUDA.comentar} ${AJUDA.arroba} ${AJUDA.anexar}`} /></p>
             <TextoComArroba placeholder={orbita ? 'Escreva aqui' : 'Escreva aqui. Use @ para marcar alguém'} valor={comentario} mudar={setComentario} rows={2} pessoas={paraArroba} online={online} />
-            <EscolherArquivos arquivos={anexosCom} mudar={setAnexosCom} />
+            {/* dono 27/12: no projeto da Central foto e documento ficam dentro da tarefa da etapa, nunca soltos */}
+            {doTime ? <small className="dica">Foto e documento vão dentro da sua tarefa, na etapa.</small> : <EscolherArquivos arquivos={anexosCom} mudar={setAnexosCom} />}
             <button disabled={ocupado || (!comentario.trim() && !anexosCom.length)} onClick={() => void executar(async () => {
               const anexos = anexosCom.length ? await enviarVarios(`itens/${i.id}`, anexosCom) : undefined
               await comentar(i, eu, comentario.trim(), anexos, marcadosNoTexto(comentario, paraArroba)); setComentario(''); setAnexosCom([]); if (orbita) setAba('historico')

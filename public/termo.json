@@ -1,5 +1,5 @@
 {
-  "versao": "1.4",
+  "versao": "1.5",
   "data": "2026-12-27",
   "empresa": {
     "nome": "Nosso Time",
@@ -51,7 +51,7 @@
       "blocos": [
         "**Nosso Time**",
         "- Comandos, tarefas e chamados com prazo, responsável, anexos, ciência, cobrança, pedido de mais prazo, pedido para fazer em etapas (quem mandou aprova ou nega), pedido de apoio e histórico.",
-        "- Monitoramentos e obras com etapas, fotos e, nas obras, o ponto do mapa onde a etapa foi concluída.",
+        "- Monitoramentos e obras com etapas, fotos e, nas obras, o ponto do mapa onde a etapa foi concluída. Nos projetos da Central, cada responsável tem as suas tarefas em cada etapa: o que escreve, anexa e conclui, e se aprovou ou não a próxima etapa, com o motivo, fica à vista da equipe e do chefe.",
         "- Reuniões com pauta, convidados, ata escrita, falada ou feita a partir da gravação da reunião, e videoconferência própria.",
         "- Chat entre duas pessoas, com texto, foto, PDF e áudio.",
         "- Timi, o assistente na tela: responde dúvidas e monta comandos, reuniões e lembretes a partir do que você escreve ou fala. Você confere antes de enviar.",
@@ -77,7 +77,7 @@
         "- **Montar pedidos**: o texto, as fotos e os PDFs que você manda ao Timi ou ao botão Criar viram um comando, uma reunião ou um lembrete preenchido. Para saber para quem é o pedido, vão junto o nome, o cargo, o setor e o @ dos colegas do seu órgão.",
         "- **Ata pela gravação**: a gravação inteira da reunião vira a ata. A gravação é apagada assim que a ata fica pronta.",
         "- **Vistorias**: as fotos, as falas e os textos de cada ambiente viram a nota, a descrição e a transcrição.",
-        "- **Gestão**: análise dos dados públicos, plano da gestão, etapas do monitoramento e primeira avaliação das diligências.",
+        "- **Gestão**: análise dos dados públicos, plano da gestão, etapas do monitoramento, a próxima etapa do projeto (a partir do que cada responsável escreveu ou da ata) e primeira avaliação das diligências.",
         "- **Cadastro no Time ADM**: leitura de documentos, fotos e falas da equipe do Nosso Time.",
         "Os serviços usados são do Google (Gemini), da Meta (Muse) e da Anthropic (Claude). O Nosso Time escolhe qual serviço atende cada cliente. Com a Meta, o Nosso Time usa só o modelo que não treina com os dados enviados.",
         "O resultado é uma sugestão e pode ter erro. Os pedidos que o Timi e o botão Criar montam só saem depois que você confere. As notas de vistoria e as análises dos dados públicos ficam guardadas para quem tem acesso conferir e corrigir."

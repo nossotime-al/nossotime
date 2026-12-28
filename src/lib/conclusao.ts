@@ -171,7 +171,7 @@ export function tracado(c: Pick<Conclusao, 'desde' | 'quando' | 'numero' | 'pont
 export function anexosDaMeta(ps: ProjetoG[]): { fotos: FotoMeta[]; docs: number } {
   const l = ps.flatMap((x) => {
     const r = [...Object.values(x.i.registros ?? {}).map((g) => ({ em: g.em, a: g.anexos })), ...(x.i.fechamento ? [{ em: x.i.fechamento.em, a: x.i.fechamento.anexos }] : []),
-      ...Object.values(x.i.etapas?.cartoes ?? {}).flatMap((c) => Object.values(c.etapas ?? {}).map((e) => ({ em: e.feito?.em ?? 0, a: e.feito?.prova?.anexos })))]
+      ...Object.values(x.i.etapas?.cartoes ?? {}).flatMap((c) => Object.values(c.etapas ?? {}).flatMap((e) => [{ em: e.feito?.em ?? 0, a: e.feito?.prova?.anexos }, ...Object.values(e.notas ?? {}).map((n) => ({ em: n.em, a: n.anexos }))]))]
     return r.flatMap(({ em, a }) => Object.values(a ?? {}).filter((y) => y?.url).map((y) => ({ ...y, em, de: x.i.titulo })))
   })
   const un = [...new Map(l.map((a) => [a.url, a])).values()], fotos = un.filter((a) => !nomeDeDocumento(a))

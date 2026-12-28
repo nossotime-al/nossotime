@@ -1,6 +1,7 @@
 /* Tipos e regras fixas do Nosso Time (Manual v17.2). Tudo determinístico, sem IA. */
 import type { RepetirItem } from './repeticao'
 import { contaEtapas, type Etapas } from './etapas'
+import type { Proxima } from './etapaTime'
 import type { PedidoEtapas } from './pedirEtapas'
 import type { PedidoPrazo } from './maisPrazo'
 
@@ -180,6 +181,7 @@ export type Registro = {
     | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega' | 'parte_pct' | 'etapa' | 'etapa_desfeita'
     | 'prazo_pedido' | 'prazo_aprovado' | 'prazo_negado' | 'prazo_retirado' | 'substituto'
     | 'etapas_pedidas' | 'etapas_aprovadas' | 'etapas_negadas' | 'etapas_retiradas'
+    /** projeto da Central: o que a pessoa escreveu ou anexou na sua tarefa, e a etapa que começou (src/lib/etapaDados.ts) */ | 'etapa_nota' | 'etapa_nova'
   texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
   /** sugestão 6: pedido de mais prazo (prazo de antes e o pedido) */
   de?: number; para?: number
@@ -226,6 +228,8 @@ export type Item = {
   repetir?: RepetirItem
   /** Sugestão 5 (14/12): cartões e etapas do monitoramento, montados pela IA; cada etapa só se conclui com prova (src/lib/etapas.ts). */
   etapas?: Etapas
+  /** Projeto da Central: a próxima etapa, esperando a aprovação de todos ou a ata da reunião (src/lib/etapaTime.ts). */
+  proxima?: Proxima
   /** Sugestão 6 (14/12): pedido de mais prazo aguardando quem mandou (src/lib/maisPrazo.ts). Só um por vez. */
   pedido_prazo?: PedidoPrazo
   /** Dono 27/12: quem recebeu o comando pediu para fazer em etapas e espera a resposta (src/lib/pedirEtapas.ts). Só um por vez. */

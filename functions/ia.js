@@ -994,6 +994,11 @@ functions.http('ia', async (req, res) => {
       const onde = idOk(req.body?.org_item) ? req.body.org_item : org
       return res.json(await gerarEtapas({ u, inst, org: onde, item, comLimite, lerJson }))
     }
+    if (tipo === 'proxima_etapa' && idOk(inst)) {
+      // dono 27/12: a próxima etapa do projeto escrita com o que cada responsável disse, ou com a ata da reunião
+      const { proximaEtapa } = require('./proxima-etapa')
+      return res.json(await proximaEtapa({ u, inst, org: idOk(req.body?.org_item) ? req.body.org_item : org, item, comLimite, lerJson }))
+    }
     if (tipo === 'vistoria' && idOk(org) && idOk(id)) {
       const { notasVistoria } = require('./iaVistoria')
       return res.json(await notasVistoria({ u, org, id, midias, comLimite }))

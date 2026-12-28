@@ -1432,5 +1432,19 @@
   "Desistir do pedido": "isento:não é botão principal",
   "Passar para Passar Pedir a": "isento:não é botão principal",
   "Manter": "isento:não é botão principal"
+ },
+ "src/telas/EtapaDoTime.tsx": {
+  "aria:Fechar": "isento:fechar",
+  "Concluída Falta concluir": "isento:item de lista",
+  "Etapa": "isento:opção de uma fileira",
+  "Situação Próxima": "isento:opção de uma fileira",
+  "‹": "isento:voltar",
+  "Ver mais pessoas ( de )": "isento:não é botão principal",
+  "O projeto terminou": "grupo:g8-etapa-terminou",
+  "Não vai ter reunião": "isento:não é botão principal",
+  "sem-texto": "isento:opção de uma fileira",
+  "Mudar o texto": "isento:não é botão principal",
+  "Tirar a tarefa": "isento:não é botão principal",
+  "Desfazer a conclusão": "isento:não é botão principal"
  }
 }
