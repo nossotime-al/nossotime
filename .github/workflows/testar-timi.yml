@@ -5,6 +5,11 @@ name: Testar o Timi com a Meta
 on:
   workflow_dispatch:
     inputs:
+      quem:
+        description: Quem responde (gemini = o que o Timi não sabe, dono 28/12)
+        type: choice
+        options: [meta, gemini]
+        default: meta
       modelo:
         description: Modelo da Meta
         type: choice
@@ -20,7 +25,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node functions/testar-timi-real.js
+      - if: inputs.quem == 'gemini'
+        run: node functions/testar-timi-gemini.js
+        env:
+          GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
+      - if: inputs.quem != 'gemini'
+        run: node functions/testar-timi-real.js
         env:
           MUSE_CHAVE: ${{ secrets.MUSE_CHAVE }}
           MUSE_MODELO: ${{ inputs.modelo }}

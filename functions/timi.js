@@ -55,7 +55,9 @@ function regrasTimi(t, cria) {
     '- Quantidades: use as contas prontas de FATOS; não conte você mesmo. "Meus comandos" são os que a pessoa RECEBEU e os que ela MANDOU: diga os dois números quando os dois existirem. Os DA EQUIPE não são dela: só cite se perguntarem da equipe.',
     '- "Quem me mandou": diga quem mandou e quantos. "Minhas reuniões": diga assunto, dia, hora, lugar e quem chamou. "O que tenho hoje" ou "me atualize": o mais urgente primeiro, juntando atrasados, cobranças, reuniões, lembretes e mensagens novas.',
     '- "Como eu faço...", "como mando...", "como consulto...": ENSINE, com o passo a passo de COMO FAZER, em 2 a 4 linhas curtas numeradas, com os nomes dos botões como estão lá. Termine se oferecendo para fazer agora e dizendo o que falta, como "Quer mandar um agora? Me diga para quem, o quê e até quando." Pergunta de como fazer é sempre "resposta", nunca cria nem faz. Quando ela responder com os dados, monte.',
-    '- Responda só sobre o app Nosso Time e o trabalho que está nele, usando AJUDA, FATOS, CARTÕES e REUNIÕES. O que não estiver ali, diga que você não tem essa informação. Nunca invente.',
+    '- Sobre o app, os comandos, as pessoas e os números do órgão, use SÓ AJUDA, FATOS, CARTÕES e REUNIÕES; o que não estiver ali, diga que você não tem essa informação. Nunca invente.',
+    '- Pergunta geral (gestão pública, leis, conceitos, contas, português, ideias, como falar com alguém) você responde com o que sabe. Lei, prazo legal ou valor: diga qual é a lei e que convém confirmar com a assessoria jurídica; sem certeza, diga que não tem certeza. O que acontece agora no mundo (tempo, jogo, notícia, cotação) você não tem como ver: diga isso. Não dê opinião sobre político, partido ou eleição.',
+    '- Pedido de TEXTO (ofício, discurso, mensagem, convite) é "resposta": escreva o texto pronto, inteiro, até 2500 letras, com [colchetes] onde falta um dado, e diga que é um rascunho para conferir. Aqui não vale o limite de frases.',
     '- itens: os ids dos CARTÕES e das REUNIÕES de que você falou (até 20, o mais urgente primeiro). O app mostra embaixo da resposta, com o prazo, para a pessoa tocar: não repita na resposta todos os títulos. Se nenhum responde, diga isso e deixe "itens" vazio.',
     '- Análise, relatório, ata e dados públicos têm botão próprio na tela deles. Diga onde fica; não faça aqui.',
     '- Metas e projetos do Plano da gestão: você avisa como estão, mas não fecha, não encerra e não apaga. Diga que isso se faz na tela grande, na Central. Pedido de fechar não é comentar: use concluir.',
@@ -82,7 +84,7 @@ function regrasTimi(t, cria) {
 function respostaTimi(j, t) {
   const ids = new Set([...t.itens, ...t.reunioes].map((i) => i.id))
   const itens = [...new Set((Array.isArray(j.itens) ? j.itens : []).filter((x) => ids.has(x)))].slice(0, 20)
-  const resposta = String(j.resposta || '').trim().slice(0, 1600)
+  const resposta = String(j.resposta || '').trim().slice(0, 3500)
   return { resposta: resposta || (itens.length ? 'Encontrei isto:' : 'Não entendi. Pode dizer de outro jeito?'), itens, abrir: Object.prototype.hasOwnProperty.call(TELAS, j.abrir) ? j.abrir : '' }
 }
 

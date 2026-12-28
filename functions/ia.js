@@ -176,8 +176,8 @@ async function claude(prompt, maxSaida) {
 const ehClienteTeste = (inst) => /(^|-)teste(-|$)/.test(String(inst || ''))
 const TESTE_GUARDA_MS = 30 * 864e5
 async function comLimite(inst, prompt, maxSaida, json = false, onde = {}) {
-  // a gravação é sempre outra reunião: não serve a resposta guardada
-  if (ehClienteTeste(inst) && onde.parte !== 'timi_voz' && !(Array.isArray(prompt) && prompt.some((p) => p.file_data))) {
+  // a gravação é sempre outra reunião, e cada pergunta ao Timi é outra: não serve a resposta guardada
+  if (ehClienteTeste(inst) && !/^timi(?:_voz)?$/.test(onde.parte || '') && !(Array.isArray(prompt) && prompt.some((p) => p.file_data))) {
     const ref = admin.database().ref(`instituicoes_extensoes/${inst}/consumo_ia/resposta_teste/${idOk(onde.parte) ? onde.parte : 'outra'}_${json ? 'json' : 'texto'}`)
     const ja = (await ref.get().catch(() => null))?.val()
     if (ja && typeof ja.texto === 'string' && Date.now() - (Number(ja.em) || 0) < TESTE_GUARDA_MS) return { texto: ja.texto, modelo: ja.modelo || MODELO }
@@ -974,7 +974,7 @@ functions.http('ia', async (req, res) => {
     }
     if (tipo === 'comando_voz' && idOk(inst) && idOk(org)) {
       const { comandoVoz } = require('./comandoVoz')
-      return res.json(await comandoVoz({ u, inst, org, corpo: req.body, comLimite, museLigado }))
+      return res.json(await comandoVoz({ u, inst, org, corpo: req.body, comLimite }))
     }
     if (tipo === 'ata_voz' && idOk(inst) && idOk(org)) {
       const { ataVoz } = require('./ataVoz')

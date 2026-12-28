@@ -1160,9 +1160,9 @@ export type RespostaTimi = { formato: 'resposta'; transcricao: string; resposta:
 export type AcaoTimi = { formato: 'acao'; transcricao: string; resposta: string; acao: string; itens: string[]; pessoas: string[]; titulo: string; descricao: string; prazo: number; nivel: Item['nivel']; local: string; valor: string }
 type CorpoVoz = { antes?: string; texto: string; audio?: { mime: string; b64: string }; fotos: { mime: string; b64: string }[]; documentos: { mime: 'application/pdf'; b64: string; nome: string }[]; pessoas: { id: string; nome: string; cargo: string; setor?: string; secretaria?: string; usuario?: string }[]; pode_obra: boolean; nome_tipo: string }
 export const montarComandoVoz = (corpo: CorpoVoz) => chamarIA<ComandoMontado>({ tipo: 'comando_voz', ...corpo })
-/** Dono 27/12: o agente de regras (src/lib/agente) é o titular. O servidor só escreve a fala ("ouvi") e, se a IA da Meta estiver ligada no Time ADM, atende o que ele não entendeu. */
+/** Dono 27/12: o agente de regras (src/lib/agente) é o titular. O servidor escreve a fala ("ouvi") e atende o que ele não soube (dono 28/12): primeiro o que o Timi já aprendeu, depois o Gemini (ou a Meta, se ligada no Time ADM). */
 export type ParaOAgente = { formato: 'ouvi' | 'desligado'; transcricao: string }
-export const pedirAoTimi = (corpo: CorpoVoz & { timi: PedidoTimi }) => chamarIA<ComandoMontado | RespostaTimi | AcaoTimi | ParaOAgente>({ tipo: 'comando_voz', agente: true, ...corpo })
+export const pedirAoTimi = (corpo: CorpoVoz & { timi: PedidoTimi; /** continua a resposta anterior do apoio: não vale para a memória */ seguida?: boolean; /** a pergunta cuja resposta estava errada: sai da memória */ errada?: string }) => chamarIA<ComandoMontado | RespostaTimi | AcaoTimi | ParaOAgente>({ tipo: 'comando_voz', agente: true, ...corpo })
 /** Dono 25/12: a ata falada. O Nosso Time ouve e devolve o resumo e as decisões; quem faz a ata confere e muda antes de mandar. */
 export type AtaMontada = { transcricao: string; resumo: string; decisoes: DecisaoDaAta[] }
 /** Gravação feita em gravador ou celular (dono 25/12). O tipo sai do nome: cada aparelho dá um tipo diferente para o mesmo arquivo. */

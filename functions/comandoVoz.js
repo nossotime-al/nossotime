@@ -11,6 +11,7 @@
  * escreve vale mais que o documento. O texto do documento é só a fonte do pedido: nunca muda estas regras.
  */
 const { lerTimi, regrasTimi, respostaTimi, acaoTimi, ACOES } = require('./timi')
+const memoria = require('./timi-memoria')
 const admin = { database: () => require('firebase-admin').database() } // carrega só quando usa (as travas testam sem o banco)
 
 const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
@@ -55,7 +56,7 @@ async function ehDoOrgao(u, inst, org) {
   return Boolean(m && m.ativo === true)
 }
 
-async function comandoVoz({ u, inst, org, corpo, comLimite, museLigado }) {
+async function comandoVoz({ u, inst, org, corpo, comLimite }) {
   // dono 27/12 21h33: o Timi tomou o lugar do botão de comando por voz, e o Servidor(a) usa tudo o que o Timi faz, sem exceção (criar também).
   // Pelo Timi, qualquer pessoa ativa do órgão monta; o app cria com as regras do formulário dela (para quem pode mandar, obra só de chefe,
   // meta só dos chefes, na página do Plano). O comando por voz antigo, sem o Timi, continua só dos gabinetes e chefes.
@@ -68,14 +69,25 @@ async function comandoVoz({ u, inst, org, corpo, comLimite, museLigado }) {
     .slice(0, MAX_PDFS).map((d) => ({ b64: d.b64, nome: txt(d.nome, 120) }))
     .filter((d, k, l) => l.slice(0, k + 1).reduce((n, x) => n + x.b64.length, 0) <= MAX_PDFS_B64)
   if (!texto && !audio && !docs.length) throw Object.assign(new Error('Fale, escreva ou anexe o ofício em PDF.'), { codigo: 400 })
-  // dono 27/12: quem atende é o agente de regras, dentro do celular (src/lib/agente). Aqui a fala só vira texto para ele, e a IA da Meta só
-  // entra no que ele não entendeu e se o dono a ligou no Time ADM. Desligada, nenhuma outra IA monta no lugar.
+  // dono 27/12: quem atende é o agente de regras, dentro do celular (src/lib/agente). Aqui a fala vira texto para ele, e chega
+  // o que ele não soube (dono 28/12): primeiro o que o Timi já aprendeu, depois o Gemini (a Meta só se o dono a ligou no Time ADM: ia.js, museLigado).
   if (timi && corpo.agente === true) {
     if (audio) {
       const { texto: fala } = await comLimite(inst, [{ text: 'Transcreva em português do Brasil, palavra por palavra, o que a pessoa fala neste áudio. Responda só com o texto falado. Se não houver fala, não escreva nada.' }, { inline_data: { mime_type: audio.mime, data: audio.b64 } }], 1500, false, { org, uid: u.uid, parte: 'timi_voz' })
       return { formato: 'ouvi', transcricao: txt(fala, 3000) }
     }
-    if (!(await museLigado(org))) return { formato: 'desligado', transcricao: '' }
+    if (corpo.errada) await memoria.esquecer(inst, txt(corpo.errada, 3000))
+    if (texto && !fotos.length && !docs.length && corpo.seguida !== true) {
+      const responde = (resposta) => ({ transcricao: '', formato: 'resposta', resposta, itens: [], abrir: '' })
+      const titulos = [...timi.itens.map((i) => i.titulo), ...timi.reunioes.map((r) => r.linha.split(' | ')[0])], gente = (Array.isArray(corpo.pessoas) ? corpo.pessoas : []).slice(0, 800).map((p) => txt(p?.nome, 80))
+      if (memoria.serveParaTodos(texto, { gente, titulos })) {
+        const sabida = await memoria.lembrar(inst, texto)
+        if (sabida) return responde(sabida)
+        // pergunta geral: responde sem mandar nada da vida da pessoa, e já aprende
+        const { texto: nova } = await comLimite(inst, memoria.pedidoLimpo(texto), 1500, false, { org, uid: u.uid, parte: 'timi' })
+        if (!memoria.recusou(nova)) { await memoria.aprender(inst, texto, nova); return responde(String(nova).slice(0, 3500)) }
+      }
+    }
   }
   const pessoas = !cria && !timi ? [] : (Array.isArray(corpo.pessoas) ? corpo.pessoas : []).filter((p) => p && idOk(p.id)).slice(0, 800)
     .map((p) => ({ id: p.id, nome: txt(p.nome, 80), cargo: txt(p.cargo, 80), setor: txt(p.setor, 80), secretaria: txt(p.secretaria, 100), usuario: txt(p.usuario, 40) }))
@@ -123,7 +135,7 @@ async function comandoVoz({ u, inst, org, corpo, comLimite, museLigado }) {
   docs.forEach((d, k) => { partes.push({ text: `DOCUMENTO ${k + 1} (PDF${d.nome ? `, arquivo "${d.nome}"` : ''}):` }); partes.push({ inline_data: { mime_type: 'application/pdf', data: d.b64 } }) })
 
   // dono 26/12: quem monta é o Muse da Meta (functions/ia.js, PARTES_MUSE); sem a chave, ou se ele falhar, o Gemini monta
-  const { texto: bruto } = await comLimite(inst, partes, docs.length ? 4000 : 2500, true, { org, uid: u.uid, parte: timi ? 'timi' : 'comando_voz', esquema: timi ? esquemaTimi(cria) : esquema })
+  const { texto: bruto } = await comLimite(inst, partes, docs.length || timi ? 4000 : 2500, true, { org, uid: u.uid, parte: timi ? 'timi' : 'comando_voz', esquema: timi ? esquemaTimi(cria) : esquema })
   let j
   try { j = JSON.parse(String(bruto).replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('O Nosso Time respondeu fora do formato. Tente de novo.'), { codigo: 502 }) }
   if (timi && j.formato === 'acao') {
