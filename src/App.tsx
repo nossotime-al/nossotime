@@ -345,7 +345,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // dono 21/12: o briefing da apresentação manda os comandos e marca a reunião; ele lê a equipe daqui
   useEffect(() => definirEquipe(eu, membrosAtivos), [eu, membrosAtivos])
   // botão do meio pisca com o número de itens novos para mim (ainda não iniciados)
-  const [rotaPedida, arg] = hash.slice(1).split('/'), noCelularAgora = useDispositivo() === 'celular'
+  const [rotaPedida, arg] = hash.slice(1).split('/')
+  const noCelularAgora = useDispositivo() === 'celular'
   // dono 28/12: "em versão de celular não se vê dado público e nem se cria meta! Isso é tarefa de tela grande". O Timi responde na conversa
   const soNaGrande = noCelularAgora && ROTAS_DA_TELA_GRANDE.includes(rotaPedida), rota = soNaGrande ? 'so-na-grande' : rotaPedida
   const abertoAgora = rota === 'item' ? itensCru.find((i) => i.id === arg) : undefined
