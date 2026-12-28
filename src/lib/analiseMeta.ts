@@ -17,7 +17,7 @@ export type Previsao = Regua & {
   /** o caminho do número até hoje */ pontos: Ponto[]; base: number; hoje: number; alvo: number; desde: number; prazo: number; agora: number
   /** onde vai parar no dia do prazo; null = cedo demais para dizer, ou já acabou */ fim: number | null
   /** quanto falta para a meta no dia do prazo (0 = chega) */ falta: number
-  e: 'chegou' | 'chega' | 'nao' | 'cedo' | 'venceu'; /** o número é a parte pronta dos projetos */ obra: boolean
+  e: 'chegou' | 'chega' | 'nao' | 'cedo' | 'venceu'; /** o número é a parte pronta dos projetos */ obra: boolean; /** meta concluída: o último número é o do fim, não o de hoje */ acabou?: boolean
 }
 type Publicas = Record<string, { meta: number; base: number; desde: number }> | null | undefined
 
@@ -146,7 +146,7 @@ export function rotulosDaEstrada(v: Previsao, t: Traco, z = 1): Rotulo[] {
   const vaoX = t.fim ? t.fim[0] - t.hoje[0] : Infinity, perto = vaoX < 120 * z
   // linha caindo ou subindo depressa: o nome vai para o lado livre
   const ant = t.pontos[t.pontos.length - 2], ingreme = Math.abs(t.hoje[1] - ant[1]) > 0.5 * (t.hoje[0] - ant[0])
-  por(t.hoje, 'hoje', mostrar(v, v.hoje), v.e === 'venceu' ? 'no fim do prazo' : 'hoje', ingreme && t.fim && vaoX > 80 * z ? 'start' : perto ? 'end' : t.fim || t.hoje[0] - x0 < 120 * z ? 'middle' : 'end')
+  por(t.hoje, 'hoje', mostrar(v, v.hoje), v.acabou ? 'no fim' : v.e === 'venceu' ? 'no fim do prazo' : 'hoje', ingreme && (t.fim || v.acabou) && vaoX > 80 * z ? 'start' : perto ? 'end' : t.fim || t.hoje[0] - x0 < 120 * z ? 'middle' : 'end')
   const vao = t.falta ? Math.abs(t.falta[1] - t.yAlvo) : 0, fala = t.falta ? `${t.fim ? 'faltam' : 'faltaram'} ${v.obra ? mostrar(v, v.falta) : diferenca(v, v.falta)}` : ''
   if (t.fim) por(t.fim, 'fim', mostrar(v, v.fim!), quandoAcaba(v) + (fala && vao < 34 * z ? `, ${fala}` : ''), vaoX < 300 * z ? 'start' : 'middle')
   if (t.falta && vao >= 34 * z) l.push({ k: 'falta', x: t.falta[0] + 16 * z, y: (t.falta[1] + t.yAlvo) / 2 + 7 * z, t: fala, a: 'start', tam: 19 * z })

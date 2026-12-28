@@ -9,6 +9,8 @@ import { ehChefe, type Membro } from '../lib/modelo'
 import type { Plano } from '../lib/plano'
 import { anosDe, arrumarFaixa, cicloDeQuem, contarRes, doAno, faixasDe, fraseDoAno, noPeriodo, NOME_RES, periodoInteiro, recortar, type MetaNoMapa, type Periodo } from '../lib/conclusao'
 import { useCiclos, useMetasDaGestao } from '../lib/historico'
+import { LivroGestao } from './LivroGestao'
+import { Ajuda } from './Ajuda'
 import { MetaConcluida } from './ConcluirMeta'
 import { CenaDaCentral, useCenaDaAba } from './inicio/CenaMetas'
 import { Paginas, useTelaFixa } from './TelaFixa'
@@ -59,7 +61,7 @@ const Lista = ({ metas, abrir }: { metas: MetaNoMapa[]; abrir: (m: MetaNoMapa) =
 
 export function CentralHistorico({ eu, planos, topo, nomeOrg, aberta, abrir, sair, irMeta, aoFrase }: { eu: Membro; planos: Plano[]; topo: boolean; nomeOrg: string; /** meta concluída aberta */ aberta?: string; abrir: (id: string) => void; sair: () => void; irMeta: (id: string) => void; /** a frase do ano vai no alto da Central */ aoFrase: (f: [string, string] | null) => void }) {
   const ciclos = useCiclos(), { metas, mapa, lendo } = useMetasDaGestao(planos, topo, nomeOrg), fixa = useTelaFixa(), { cena, verTudo, volta } = useCenaDaAba()
-  const [qualCiclo, setQual] = useState<string | null>(null), [escolhido, setEscolhido] = useState<string | null>(null)
+  const [qualCiclo, setQual] = useState<string | null>(null), [escolhido, setEscolhido] = useState<string | null>(null), [livro, setLivro] = useState(false)
   const ciclo = qualCiclo === 'todos' ? undefined : ciclos.find((c) => c.id === qualCiclo) ?? cicloDeQuem(ciclos, eu.id)
   const quandos = useMemo(() => mapa.filter((m) => m.res !== 'aberta').map((m) => m.quando), [mapa])
   const anos = anosDe(quandos, ciclo), k = escolhido && (escolhido === 'tudo' || anos.includes(Number(escolhido))) ? escolhido : String(anos[anos.length - 1])
@@ -79,18 +81,21 @@ export function CentralHistorico({ eu, planos, topo, nomeOrg, aberta, abrir, sai
   </>
   const quem = ciclos.length > 0 && <label className="hq-ciclo"><span>Período de</span><select value={qualCiclo === 'todos' ? 'todos' : ciclo?.id ?? 'todos'} onChange={(e) => { setQual(e.target.value); setEscolhido(null) }}>
     {[...ciclos].reverse().map((c) => <option key={c.id} value={c.id}>{c.uid === eu.id ? 'Meu ciclo' : c.nome}, {new Date(c.inicio).getFullYear()} a {c.fim ? new Date(c.fim).getFullYear() : 'hoje'}</option>)}<option value="todos">Todos os chefes</option></select></label>
+  // o livro deste período: um ano, o ciclo do chefe ou tudo
+  const temLivro = !lendo && l.some((m) => m.res !== 'aberta'), abrirLivro = temLivro && <button type="button" className="gs-sec hq-livro" onClick={() => setLivro(true)}><Icone n="livro" t={18} />Livro<Ajuda chave="g8-livro-abrir" /></button>
+  if (livro && temLivro) return <LivroGestao eu={eu} metas={metas} mapa={mapa} p={p} chave={`${ciclo?.id ?? 'todos'}_${k}`} periodo={k === 'tudo' ? `${new Date(p.ini).getFullYear()} a ${new Date(p.fim).getFullYear()}` : k} lugar={nomeOrg} quem={ciclo?.nome ?? ''} voltar={() => setLivro(false)} />
   const janela = guardada && <MetaConcluida key={aberta} p={guardada.p} fase={fase} org={guardada.org} chefe={ehChefe(eu.tipo)} sair={sair} voltou={irMeta} />
   if (cena && l.length) return <>
     <CenaDaCentral vista={cena} chave={`historico|${k}|${ciclo?.id ?? ''}`} agir={(i) => { const m = l.find((x) => x.id === i.k); if (m) ver(m) }}
       itens={[...l].reverse().sort((a, b) => Number(a.res === 'aberta') - Number(b.res === 'aberta')).map((m) => ({ k: m.id, nome: m.titulo, valor: m.valor, detalhe: `${nomeRes(m)}, ${diaMes(m.quando)}`, tom: m.res === 'cumprida' ? 'bom' : m.res === 'nao' ? 'ruim' : m.res === 'parte' ? 'atencao' : '', seta: '', acao: m.res === 'aberta' ? 'Entrar na meta' : 'Ver como foi', lido: { u: 'n', prev: {}, frase: `${m.faixa}. ${frase}` } }))}>
-      <span className="hq-anos">{escolher}</span>{quem}<button type="button" onClick={verTudo}>Ver o mapa do ano</button>
+      <span className="hq-anos">{escolher}</span>{quem}{abrirLivro}<button type="button" onClick={verTudo}>Ver o mapa do ano</button>
     </CenaDaCentral>{janela}
   </>
   return (
     <div className="hq">
       {volta}
       {l.length ? (fixa ? <Estradas metas={l} p={{ ...p, fim: Math.max(p.fim, p.ini + DIA) }} abrir={ver} /> : <Lista metas={l} abrir={ver} />) : <div className="hq-vazio"><Icone n="alvo" t={34} /></div>}
-      <div className="hq-pe"><div className="hq-anos" role="group" aria-label="Ano">{escolher}</div>{quem}</div>
+      <div className="hq-pe"><div className="hq-anos" role="group" aria-label="Ano">{escolher}</div>{quem}{abrirLivro}</div>
       {janela}
     </div>
   )
