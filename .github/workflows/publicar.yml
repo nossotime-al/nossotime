@@ -80,7 +80,7 @@ jobs:
       - name: Trava da barra de baixo e do Timi, nada sobe com a página em nenhum navegador (dono 28/12)
         run: BARRA_URL=http://localhost:4173/ node robo/barra-no-lugar.mjs
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with: { path: dist }
       # o Pages às vezes responde "Deployment failed, try again later" (06/12): espera e tenta de novo, sem novo artefato
       - id: deploy1
