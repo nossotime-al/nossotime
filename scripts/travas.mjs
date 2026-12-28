@@ -3872,5 +3872,15 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   }
   trava('Saudação: Governador(a) no Estado, Prefeito(a) na Prefeitura, e Gabinete ou servidor nunca com o título do chefe', ok)
 }
+// Dono 27/12 13h e 22h51 (modelo A): o livro da gestão, pelo Histórico da Central, em PDF para ler e nos arquivos prontos da gráfica.
+{
+  const sc = (f) => semComentario(ler(f)), li = sc('src/telas/LivroGestao.tsx'), de = sc('src/lib/desenhoDoLivro.ts'), rg = ler('scripts/regras.mjs'), fu = sc('functions/livro-gestao.js')
+  trava('Livro da gestão: abre pelo Histórico, no ano ou no mandato que está na tela', /<LivroGestao /.test(sc('src/telas/CentralHistorico.tsx')) && /g8-livro-abrir/.test(sc('src/telas/CentralHistorico.tsx')))
+  trava('Livro da gestão: folhear, baixar em PDF, mandar para a gráfica, escolher as metas e mudar o texto', ['Baixar em PDF', 'Para a gráfica', 'Páginas de dentro', 'Escolher as metas', 'Mudar o texto', 'Escrever um rascunho'].every((t) => li.includes(t)))
+  trava('Livro da gestão: os arquivos da gráfica saem com sangria, caixa de corte, marcas e 300 pontos por polegada', /setTrimBox\(/.test(de) && /setBleedBox\(/.test(de) && /risca\(/.test(de) && /sangria: 3, folga: 14, dpi: 300/.test(ler('src/lib/livroDaGestao.ts')))
+  trava('Livro da gestão: todo PDF leva quem gerou nas bordas', /carimbarBordas\(pag, letra, x\.carimbo/.test(de) && /carimbo: carimboDeQuem\(\)/.test(li))
+  trava('Livro da gestão: só o chefe guarda, no banco e no servidor', /livros: \{[\s\S]{0,160}\$k: \{\s*'\.write': chefeConclui/.test(rg) && /podeAnalisar\(u, inst, o\)/.test(fu) && !/\bIA\b|[Ii]ntelig[eê]ncia [Aa]rtificial/.test(li))
+  trava('Livro da gestão: o robô testa as páginas, o texto e as regras antes de publicar', /testar-livro-gestao\.js && node scripts\/testar-livro\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /o gabinete não muda o livro/.test(ler('scripts/testar-regras-conclusao.mjs')))
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

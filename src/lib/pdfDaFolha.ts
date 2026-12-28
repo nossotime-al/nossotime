@@ -43,7 +43,7 @@ export const textoDoPdf = (t: string) => t.replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
  * Dono 15/12: identificação de quem gerou gravada nas 4 bordas de TODAS as páginas (em cima, embaixo e nas duas laterais).
  * Trava: scripts/travas.mjs.
  */
-export function carimbarBordas(pag: PDFPage, fonte: PDFFont, carimbo: string, n: number, total: number) {
+export function carimbarBordas(pag: PDFPage, fonte: PDFFont, carimbo: string, n: number, total: number, marca = true) {
   const { width: w, height: h } = pag.getSize()
   const cor = rgb(0.36, 0.42, 0.52), t = 6.5
   const linha = textoDoPdf(carimbo)
@@ -56,6 +56,7 @@ export function carimbarBordas(pag: PDFPage, fonte: PDFFont, carimbo: string, n:
   const l = fonte.widthOfTextAtSize(lado, t)
   pag.drawText(lado, { x: 14, y: (h - l) / 2, size: t, font: fonte, color: cor, rotate: degrees(90) })
   pag.drawText(lado, { x: w - 14, y: (h + l) / 2, size: t, font: fonte, color: cor, rotate: degrees(-90) })
+  if (!marca) return
   // marca d'água: quem gerou em diagonal, repetido por cima de toda a página (dono 15/12: qualquer print do PDF identifica)
   const m = caber(linha.replace(/^Gerado por /, ''), 330), tm = 10
   for (let yy = -60; yy < h + 60; yy += 120) for (let xx = -40 + ((yy / 120) % 2 ? 110 : 0); xx < w; xx += 260) {
