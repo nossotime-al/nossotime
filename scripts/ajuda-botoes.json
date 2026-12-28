@@ -816,9 +816,6 @@
   "aria:Pôr na agenda do celular": "grupo:g4-por-agenda",
   "Fechar": "isento:fechar"
  },
- "src/telas/NaCentral.tsx": {
-  "Vigiando Vigiar": "isento:botão pequeno de ícone; a dica já explica"
- },
  "src/telas/Notificacoes.tsx": {
   "· urgente não lida": "isento:não é botão principal",
   "aria:Notificações": "isento:não é botão principal",

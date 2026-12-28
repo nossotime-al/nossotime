@@ -89,7 +89,7 @@ export function CentralAcompanho({ metas, abrirMeta, aberto, itens, reunioes, in
           {todos.length > 0 && (['todos', ...tipos] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={filtro === t} className={filtro === t ? 'on' : ''} onClick={() => setFiltro(t)}>{t === 'todos' ? 'Tudo' : PLURAL[t]} {t === 'todos' ? todos.length : todos.filter((x) => x.tipo === t).length}</button>)}
         </div>
       </div>}
-      {!todos.length && !minhas.length && <section className="gs-card gs-vazio-c"><Icone n="olho" t={30} /><b>Nada para acompanhar ainda</b><span className="gs-mut">A meta que você criar entra aqui sozinha. Para vigiar outra coisa, toque em Vigiar no cartão dela: dado público, comando ou reunião.</span></section>}
+      {!todos.length && !minhas.length && <section className="gs-card gs-vazio-c"><Icone n="olho" t={30} /><b>Nada para acompanhar ainda</b><span className="gs-mut">A meta que você criar entra aqui sozinha.</span></section>}
       {todos.length > 0 && !lista.length && <p className="gs-mut gs-vazio">Nada deste tipo agora.</p>}
       {grupos.map((g) => <section key={g.t} aria-label={g.t}><h2 className="ca-acomp-t">{g.t} <span>{g.l.length}</span></h2><div className="ca-acomp-g">{g.l.map((x) => <Cartao key={x.id} c={x} quem={quem} virar={() => virar(x)} jaMeta={Boolean(metaDoCartao(x, metas))} />)}</div></section>)}
       {todos.filter((x) => x.tipo === 'tela').map((x) => <LeitorTela key={x.id} c={x} />)}

@@ -1,7 +1,7 @@
 /*
  * "O que eu acompanho" como tela de apresentação (dono 24/12 14h52): "imagine que o gestor tá com essa tela lá ligada no telão dele".
  * Um assunto por vez, enorme, com o caminho do número atrás; o resto fica na fileira de baixo e a tela troca sozinha.
- * O que mudou vem primeiro e pulsa até o Ciente. Aqui não se escolhe nada: a meta entra sozinha e o resto entra pelo botão Vigiar do cartão.
+ * O que mudou vem primeiro e pulsa até o Ciente. Aqui não se escolhe nada: a meta entra sozinha (dono 27/12 23h00: o botão Vigiar saiu de tudo; o que já estava guardado continua aqui).
  * "Pôr no telão" cobre a janela inteira. Os botões de cada cartão continuam em "Ver todos os cartões".
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'

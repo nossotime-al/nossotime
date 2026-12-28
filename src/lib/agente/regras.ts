@@ -851,7 +851,7 @@ function criarComando(t: string, b: string, c: Contexto, agora: number, texto0: 
     if (!INFINITIVO.test(depois) && depois !== 'preciso' && !(ORDEM.has(depois)) && !(CONJ[depois] && /^\s*[,:]/.test(corpo.slice(u0.trecho[1])))) return null
   }
   if (d.confuso && !c.sozinho) return null
-  if (d.confuso && /\btod[oa]s?\b|mente\b|\bcada\b/.test(br) && c.cria) return diz('Ainda não crio comando que se repete sozinho. Diga o primeiro prazo e salve como modelo para usar de novo.', [], 'formulario')
+  if (d.confuso && /\btod[oa]s?\b|mente\b|\bcada\b/.test(br) && c.cria) return diz('Ainda não crio comando que se repete sozinho. Diga o primeiro prazo e, quando precisar, mande de novo.', [], 'formulario')
   if (ps.duvida && (['', ',', 'para', 'pra', 'pro', 'ao', 'a', 'o', 'com', 'e'].includes(ps.duvida.antes))) return c.cria ? qualPessoa(ps.duvida, t) : diz(PELO_FORMULARIO, [], 'formulario')
   if (!recebe.length) {
     // falou de alguém que não achei ("para o Zé", "para a escola"): o Muse procura
