@@ -20,7 +20,7 @@ exige(/overflow:hidden/.test(regra('')), 'a janela do lado voltou a rolar inteir
 exige(/(^|[ ;])height:100%/.test(regra(' .tm')) && /min-height:0/.test(regra(' .tm')), 'a conversa não tem mais a altura da janela (assessor.css)')
 exige(/flex:1 1 0/.test(regra(' .tm-rola')) && /min-height:0/.test(regra(' .tm-rola')) && /overflow:hidden auto/.test(regra(' .tm-rola')), 'a caixa das falas não rola sozinha (assessor.css)')
 exige(/position:static/.test(regra(' .tm-barra')) && /flex:none/.test(regra(' .tm-barra')), 'o campo de escrever voltou a flutuar por cima das falas (assessor.css)')
-exige(/^\.tm-rola \{ display:contents \}/m.test(fone) && (fone.match(/\.tm-rola/g) ?? []).length === 1, 'o timi.css mexe na caixa das falas e pode ganhar da tela grande')
+exige(/^html:root\[data-fone=orbita\]\[data-fone\] \.tm-rola \{ display:contents \}/m.test(fone) && (fone.match(/\.tm-rola/g) ?? []).length === 1, 'o timi.css mexe na caixa das falas e pode ganhar da tela grande')
 
 if (falhas.length) { console.error('Trava do campo de escrever do Timi:\n - ' + falhas.join('\n - ')); process.exit(1) }
 console.log('Campo do Timi: fica fora da caixa que rola, nenhum balão passa por baixo dele na tela grande.')
