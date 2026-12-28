@@ -21,6 +21,52 @@ const PEDIR = '(?:ped|solicit|quero|precis|gostaria|queria)'
 const VERBO = /^(?:[a-z]{2,}(?:ar|er|ir)|que|para|pra)\b/
 /** Valem antes das regras: a frase seria entendida como outra coisa. */
 export const PRIMEIRO: Jeito[] = [
+  // rodada de 28/12 6h
+  [/^(?:sent|conver?s|fal)\w* comigo (.+?) (?:para|pra) (?:falar|conversar|tratar|discutir) (?:de|d[oa]s?|sobre) (.+)$/, (g) => `marca uma reunião com ${g(1)} sobre ${g(2)}`],
+  [/^(?:bot|coloc|poe|ponh|anot)\w* na (?:minha )?agenda\s*[:,]?\s*(?:uma )?(reuniao .+)$/, (g) => `marca uma ${g(1)}`],
+  [/^(?:o |a )?([a-z]+) (?:ficou de|prometeu|disse que ia|ia) ([a-z]{2,}(?:ar|er|ir) .+?),? (?:e )?(?:cobr|lembr)\w* (?:isso|ele|ela|dele|dela)(?: (.+))?$/, (g, m) => `${g(1)}, ${g(2)}${m[3] ? ` ${g(3)}` : ''}`],
+  [/^(?:segur|aguent|esper)\w* (?:o |a |os |as )?(.+?) (?:por )?mais ((?:\d{1,2}|uma?|dois|duas|tres|quatro|cinco|dez|quinze) (?:dias?|semanas?))[.!]?$/, (g, m) => (/reuniao/.test(m[1]) ? null : `dá mais ${g(2)} para ${g(1)}`)],
+  [/^(?:troc|mud)\w* (?:o |a )?responsavel (?:do|da|de) (.+?),? (?:agora |quem )(?:e|eh|vai ser|passa a ser|fica) (?:o |a |com o |com a )?([a-z]+(?: [a-z]+)?)[.!]?$/, (g) => `passa ${g(1)} para ${g(2)}`],
+  [/^(?:fal|diz|dig|escrev)\w* (n[oa] (?!reuniao\b|agenda\b|grupo\b|chat\b).{3,40}? que .+)$/, (g) => `comenta ${g(1)}`],
+  [/^o prazo (d[oa]s? .+?) (?:esta|ta|e|ficou) (?:muito |bem )?(?:curto|apertado|pequeno|longo|folgado|errado),? (?:e )?(?:bot|coloc|poe|mud|pass|deix|jog)\w* (?:para |pra )(?:o )?(.+)$/, (g) => `muda o prazo ${g(1)} para ${g(2)}`],
+  [/^(aceit|aprov|autoriz|liber|neg|recus)\w* o (?:pedido d[oa]|que [oa]) ([a-z]+)(?: (?:pediu|quer|solicitou))?[.!]?$/, (g, m) => `${/^(?:neg|recus)/.test(m[1]) ? 'nega' : 'aprova'} o prazo do ${g(2)}`],
+  [/^(?:deix|coloc|bot|poe|marc)\w* (.+?) como (?:super |muito |bem )?urgent(?:e|issim[oa])[.!]?$/, (g) => `muda ${g(1)} para urgente`],
+  [/^(?:alguem|algum deles|o pessoal) (?:ja )?(?:me )?(?:respondeu|retornou|deu (?:retorno|resposta|noticia))(?: (hoje|ontem|essa semana))?[\s?!.]*$/, (g, m) => `o que aconteceu ${m[1] ? g(1) : 'hoje'}?`],
+  [/^quant(?:o|os dias)(?: tempo)? falta[m]? (?:para|pra|pro|ate) (?:o |a |os |as )?(.+?) (?:vencer|acabar|terminar|estourar)[\s?!.]*$/, (g) => `qual o prazo de ${g(1)}?`],
+  [/^(?:teve|tem|houve|deu|esta tendo) (?:algum |um )?(?:problema|atraso|imprevisto|contratempo)s? (?:n|com )([oa]s?) (.+?)[\s?!.]*$/, (g) => `como está ${g(1)} ${g(2)}?`],
+  [/^(?:qual |que horas )?(?:e |eh )?(?:a )?(?:minha )?(?:primeira|ultima) reuniao (?:de |da |na )?(hoje|amanha|segunda|terca|quarta|quinta|sexta)[\s?!.]*$/, (g) => `qual a minha agenda ${g(1)}?`],
+  [/^pergunt\w* (?:para |pra |pro |ao |a )(?:o |a )?([a-z]+) se (?:ele |ela )?(.+?)[?.!]*$/, (g) => `manda mensagem para ${g(1)}: ${g(2)}?`],
+  // avaliação de 28/12 0h e rodada de 28/12 1h
+  [new RegExp(`^(?:eu )?(?:preciso|precisamos|quero|queria)(?: de)? (?:alguem|uma pessoa|gente) (?:para|pra|que) (.+?),? (?:pode ser|talvez|acho que|de preferencia|que tal|quem sabe|manda) (?:com )?(?:o |a )?([a-z]+)[.!]?$`), (g) => `${g(2)}, ${g(1)}`],
+  [new RegExp(`^(?:vou )?me (?:avis|alert|lembr|cham|cutuc|toc)\\w* ((?!(?:d[eoa]s?|que|quando|se|para|pra)\\b).{3,30}?) (?:para|pra|de|que (?:eu )?tenho que) ([a-z]{2,}(?:ar|er|ir|or)\\b.*)$`), (g) => `me lembra de ${g(2)} ${g(1)}`],
+  [/^(?:eu )?nao (?:posso|quero|devo|vou) (?:me )?esquecer (?:d[eoa]s? )?(.+)$/, (g) => `me lembra de ${g(1)}`],
+  [/^((?:o |a )?[a-z]+(?:(?:, | e )(?:o |a )?[a-z]+)*) (?:vai|vao|fica|ficam|ficou|ficaram|esta encarregad[oa]|ficou encarregad[oa])(?: de)? ((?!atrasar|vencer|demorar|acabar|faltar|viajar|sair|chegar|ser |ter |ficar|estar|precisar|dar |ver se)[a-z]{2,}(?:ar|er|ir)) (.+)$/, (g) => (/\?\s*$/.test(g(3)) || !g(1).split(/, | e /).every((n) => /^(?:[oa] )?\p{Lu}/iu.test(n) && /^\p{Lu}/u.test(n.replace(/^[oa] /i, ''))) ? null : `cria um comando para ${g(1)}: ${g(2)} ${g(3)}`)],
+  [/^pass\w* (?:para |pra |pro |ao |a )(?:o |a )?([a-z]+) (a|o) ((?:compra|troca|limpeza|pintura|reforma|entrega|conserto|busca|visita|vistoria|manutencao|organizacao|conferencia|revisao|instalacao|montagem|retirada|poda|coleta|distribuicao|arrumacao) .+)$/, (g) => `${g(1)}, cuidar d${g(2)} ${g(3)}`],
+  [/^(?:o |a |os |as )?(.+?) (?:ja )?(?:foi|foram|esta|ta|estao|ficou) (?:tudo )?(?:feit|pront|concluid|resolvid|terminad|finalizad)[oa]s?,? (?:e )?(?:ja )?(?:pode )?(?:encerr|fech|conclu|finaliz|dar baixa|baix)\w*[.!]?$/, (g) => `conclui ${g(1)}`],
+  [/^(?:o |a |os |as )?(.+?) (?:ja )?(?:terminou|acabou),? (?:e )?(?:pode )(?:encerr|fech|conclu|finaliz|dar baixa|baix)\w*[.!]?$/, (g) => `conclui ${g(1)}`],
+  [/^(?:da|de|dar) (?:uma |um )?(?:apertada|prensa|cutucada|chamada|pressao|pressionada|aperto|cutucao|puxao de orelha) (?:em|n[oa]) (?:o |a )?([a-z]+) (?:sobre|por causa d[oea]s?|pel[oa]s?|por conta d[oea]s?|n[oa]s?) (?:o |a |os |as )?(.+)$/, (g) => `cobra ${g(2)}`],
+  [/^(?:tir|troc|remov)\w* (?:o |a )?[a-z]+ d([oa]s?) (.+?),? e (?:bot|coloc|poe|deix|pass|ponh)\w* (?:para |pra |pro )?(?:o |a )?([a-z]+)(?: no lugar)?[.!]?$/, (g) => `passa ${g(1)} ${g(2)} para ${g(3)}`],
+  [/^(aceit|aprov|autoriz|liber|neg|recus)\w* o (?:novo |mais )?prazo (?:novo |maior )?que (?:o |a )?([a-z]+(?: [a-z]+)?) pediu[.!]?$/, (g, m) => `${/^(?:neg|recus)/.test(m[1]) ? 'nega' : 'aprova'} o prazo do ${g(2)}`],
+  [/^(?:eu )?ja (?:li|vi|recebi) (?:o |a |os |as )(.+)$/, (g) => (/^\p{Lu}/u.test(g(1)) || /\b(?:hoje|ontem|anteontem|mensagem|recado)\b|\?/.test(base(g(1))) ? null : `dá ciência no ${g(1)}`)],
+  [/^(?:devolv|recus|rejeit)\w* (?:o |a |os |as )?(.+?)(?:,| porque| pois)? (?:que )?(?:isso )?(nao (?:e|eh) (?:comigo|meu|minha|da minha area|do meu setor).*|nao me cabe.*)$/, (g, m) => (/reuniao|prazo/.test(m[1]) ? null : `encerra ${g(1)} porque ${g(2)}`)],
+  [/^(?:cancel|encerr)\w* (?:o |a |os |as )?(.+?), (?:que )?((?:nao (?:precisa|preciso|vai precisar|e mais)|ja nao) .+|nao precisa)$/, (g, m) => (/reuniao/.test(m[1]) ? null : `encerra ${g(1)} porque ${g(2)}`)],
+  [/^(?:deix|coloc|bot|poe|marc)\w* (.+?) (?:como |com |em |na )(?:a )?(?:prioridade|urgencia) (maxima|alta|total|normal|baixa|media)[.!]?$/, (g, m) => `muda ${g(1)} para ${NIVEL[m[2]] ?? 'urgente'}`],
+  [/^quem (?:e que )?(?:esta|ta|anda|vive) (?:me )?(?:enrolando|empurrando com a barriga|embromando|enrolad[oa]|em falta|devendo)(?: (?:comigo|a gente|o servico|as coisas))?[\s?!.]*$/, () => 'quem está mais atrasado?'],
+  [/^(?:tem|ha|existe) (?:alguma coisa|algo|alguma tarefa|algum comando|coisa) (?:parad[oa]|pendente|aberto|aberta|encalhad[oa]|travad[oa]) (?:com |na mao d[oea] |no |na )(?:o |a )?([a-z]+)[\s?!.]*$/, (g) => `o que está com ${g(1)}?`],
+  [/^(?:o |a )?([a-z]+) (?:esta|ta) com (?:quant[oa]s (?:coisas|tarefas|comandos|demandas)|quanta coisa|o que)(?: (?:em )?(?:aberto|abertas|na mao|hoje))*[\s?!.]*$/, (g) => `o que está com ${g(1)}?`],
+  [/^qual (?:foi )?(?:a |o )?ultim[oa] (?:coisa|comando|tarefa|pedido|demanda) que (?:o |a )?([a-z]+) (?:me )?(?:passou|mandou|pediu|enviou|deu)(?: (?:para|pra) mim)?[\s?!.]*$/, (g) => `quais comandos a ${g(1)} me mandou?`],
+  [/^(?:a )?(?:que horas?|quando|qual) (?:e|eh|sera|vai ser)? ?(?:o )?(?:meu )?proximo (?:compromisso|encontro|horario|evento)(?: (?:de )?hoje)?[\s?!.]*$/, () => 'qual a minha próxima reunião?'],
+  [/^(?:o |a )?[a-z]+ (?:ja )?(?:deu|mandou|trouxe|tem) (?:alguma |uma )?(?:noticias?|retorno|resposta|satisfacao|novidades?|posicao) (?:d|sobre )([oa]s?) (.+?)[\s?!.]*$/, (g) => `como está ${g(1)} ${g(2)}?`],
+  [/^(?:me )?(?:resum|cont|fal|diz|mostr)\w* (?:como (?:esta|ta|anda|vai) )?(?:a |o )?(?:minha |meu |nossa )?(?:equipe|time|pessoal|turma)[\s?!.]*$/, () => 'como está a equipe?'],
+  [/^(?:quando|que dia|em que dia) (?:acaba|vence|termina|estoura|e) o prazo d([oa]s?) (.+?)[\s?!.]*$/, (g) => `qual o prazo d${g(1)} ${g(2)}?`],
+  [/^falta (?:muito|quanto|pouco)(?: tempo)? (?:para|pra) (?:terminar|acabar|vencer|concluir|entregar|ficar pront[oa]) (?:o |a |os |as )?(.+?)[\s?!.]*$/, (g) => `qual o prazo de ${g(1)}?`],
+  [/^(?:o )?que (?:e|eh|esta) (?:o )?mais (?:importante|urgente|critico|prioritario|serio)(?: (?:para|pra) (?:eu |mim ))?(?: ?(?:resolver|fazer|ver|agora|hoje|primeiro))*[\s?!.]*$/, () => 'minhas pendências'],
+  [/^(?:eu )?(?:quero|preciso|vou|tenho que) cobrar (?:alguem|uma pessoa|um pessoal|gente)[.!]?$/, () => 'cobra'],
+  [/^(?:me lembr\w*|lembra) (?:de |d)?(?:uma |outra )?(?:coisa|coisinha)[.!]?$/, () => 'me lembra'],
+  [/^(?:eu )?(?:confirmo|confirma) (?:que (?:eu )?(?:vou|estarei|irei|participo)|(?:a )?(?:minha )?(?:presenca|participacao)) (?:n|a |d)?([oa]?) ?(reuniao.*)$/, (g) => `confirma a ${g(2)}`],
+  [/^(?:marc\w* |faz\w* )?(?:uma )?(?:reuniao|encontro) (?:online|virtual|remot[oa]|por video|a distancia|por videochamada|por videoconferencia) (.+)$/, (g) => `marca uma videochamada ${g(1)}`],
+  [/^(?:uma )?reuniao ((?:hoje|amanha|segunda|terca|quarta|quinta|sexta|sabado|dia \d{1,2})\b(?=.*\d).*)$/, (g) => (/\?/.test(g(1)) ? null : `marca uma reunião ${g(1)}`)],
+  [/^(?:cham|convid|reun|junt)\w* (?:a |o )?(.+?) (?:para|pra) (?:conversar|falar|uma conversa|um papo|bater um papo|um encontro)(?: comigo)?(?: (?!sobre)(.+))?$/, (g) => `marca uma reunião com ${g(1)} ${g(2)}`],
   // dos 500 pedidos (dono 27/12 13h03)
   [/^(?:(?:cri|faz|fac|anot|abr)\w* )?(?:uma )?tarefa (?:para|pra) mim\s*[:,]?\s*(.+)$/, (g) => `me lembra de ${g(1)}`], [/^(?:eu )?(?:preciso|tenho que) (?:me )?lembrar d[aeo] (.+)$/, (g) => `me lembra de ${g(1)}`],
   [/^(?:bot|coloc|poe|anot)\w* na minha agenda (?:para |pra )?(?:[oa] )?(?!reuniao)(.+)$/, (g) => `me lembra de ${g(1)}`],
@@ -84,6 +130,8 @@ export const PRIMEIRO: Jeito[] = [
 /** Só quando as regras não entenderam. */
 const PERIODO = '(?:hoje|ontem|amanha|depois de amanha|(?:n?ess[ea]|n?est[ea]|na) semana|(?:na |a )?semana que vem|(?:na |a )?semana passada|segunda|terca|quarta|quinta|sexta|sabado|domingo|dia \\d{1,2})'
 export const DEPOIS: Jeito[] = [
+  // avaliação de 28/12: "reunião de alinhamento com o Carlos e a Rita dia 29"
+  [/^(?:marc\w* )?(?:uma )?reuniao (?:de|sobre|do|da) ((?!com\b)[a-z][^,]{2,40}?) com (.+)$/, (g) => (/\d|\b(?:hoje|amanha|segunda|terca|quarta|quinta|sexta)\b/.test(base(g(1))) ? null : `marca uma reunião com ${g(2)} sobre ${g(1)}`)],
   // rodada de 27/12 19h: perguntas sobre pessoas, cartões, prazos e reuniões
   [/^quant[oa]s (?:comandos|tarefas|coisas|demandas) (?:o |a )?([a-z]+) (?:(?:esta|ta) )?(?:tem|segurando|carregando|tocando|cuidando|com ele|com ela)[\s?!.]*$/, (g) => `o que está com ${g(1)}?`],
   [/^(?:o |a |os |as )?(.+?) (?:ja )?(?:foi|foram|esta|estao|ta|tao) (?:mesmo )?(?:resolvid|concluid|feit|entregue|terminad|finalizad|fechad)[oa]?s?\s*\?+$/, (g) => `como está ${g(1)}`],
@@ -135,7 +183,7 @@ export const DEPOIS: Jeito[] = [
   [/^(?:eu )?(?:preciso|quero|precisamos) d[oa] ([a-z]+) (n[oa]s? .+)$/, (g) => `${g(1)}, estar ${g(2)}`],
   [/^(?:ve|veja|ver|olha|confere) (?:ai )?se (?:o |a )?([a-z]+) (?:consegue|pode|resolve|arruma) (.+)$/, (g) => `${g(1)}, ${/^[a-z]+(?:ar|er|ir)\b/.test(base(g(2))) ? '' : 'conseguir '}${g(2)}`],
   [/^(?:que tal|e se|bem que|sera que) (?:o |a )?([a-z]+) (?:podia |pudesse )?([a-z]{2,}(?:ar|er|ir)\b.+)$/, (g) => `${g(1)}, ${g(2)}`],
-  [/^(?:bot|coloc|poe|deix)\w* (?:o |a )?([a-z]+) (?:como )?responsavel (?:por|pel[oa]|d[oa]) (.+)$/, (g) => `${g(1)}, ${/^[a-z]+(?:ar|er|ir)\b/.test(base(g(2))) ? '' : 'cuidar de '}${g(2)}`],
+  [/^(?:bot|coloc|poe|deix)\w* (?:o |a )?([a-z]+) (?:como )?responsavel (por|pel[oa]|d[oa]) (.+)$/, (g, m) => `${g(1)}, ${/^[a-z]+(?:ar|er|ir)\b/.test(base(g(3))) ? '' : m[2] === 'por' ? 'cuidar de ' : `cuidar d${m[2].slice(-1)} `}${g(3)}`],
   [/^(?:comec|inici|cadastr|lanc|abr|registr|inclu)\w* (?:um |uma |o |a )?(?:novo |nova )?(monitoramento|obra|comando|tarefa) (?:sobre |para |d[oea] )?(.+)$/, (g, m) => `cria ${/^(?:obra|tarefa)$/.test(m[1]) ? 'uma' : 'um'} ${m[1]} de ${g(2)}`],
   [/^(?:bora|vamos|vamo|simbora) (.+)$/, (g) => g(1)],
   [/^((?:marc|agend|cri|faz)\w*) ai (.+)$/, (g) => `${g(1)} ${g(2)}`],
