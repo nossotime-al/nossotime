@@ -170,45 +170,52 @@ export const PRONTA = 60
 export const TAM = { W: 1600, H: 900 }
 type Aparelho = typeof globalThis & { MediaRecorder?: typeof MediaRecorder }
 const TIPOS = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.42E01F', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
-export const tipoDeVideo = (): string | null => { const M = (globalThis as Aparelho).MediaRecorder; return M && typeof HTMLCanvasElement !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype ? TIPOS.find((t) => M.isTypeSupported(t)) ?? null : null }
+const COM_SOM = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+export type Som = { saida: MediaStreamTrack[]; tocar: (de: number) => void; parar: () => void; esperar: () => void; seguir: () => void }
+export const tipoDeVideo = (som = false): string | null => { const M = (globalThis as Aparelho).MediaRecorder; return M && typeof HTMLCanvasElement !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype ? (som ? COM_SOM : TIPOS).find((t) => M.isTypeSupported(t)) ?? null : null }
 /** A última tela do vídeo leva quem gerou, como no PDF (dono 15/12). */
 function assinar(g: G, c: Cores, quem: string) { const { W, H } = TAM; g.save(); g.globalAlpha = 0.75; g.font = `500 17px ${c.fonte}`; g.fillStyle = c.suave; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(quem, W / 2, H - 22, W - 120); g.restore() }
 /**
  * Grava as telas em tempo real no próprio aparelho. Se a pessoa sai da janela, a gravação espera e continua quando ela volta.
  * `parar.aborted` desiste. Devolve o arquivo pronto.
  */
-export async function gravarVideo(telas: TelaMeta[], fotos: Fotos, c: Cores, quem: string, anda: (feito: number) => void, parar: AbortSignal): Promise<Blob> {
-  const tipo = tipoDeVideo(); if (!tipo) throw new Error('Este aparelho não grava vídeo. Use o computador ou baixe em PDF.')
-  const tela = document.createElement('canvas'); tela.width = 1920; tela.height = 1080
-  const g = tela.getContext('2d', { alpha: false })!, z = tela.width / TAM.W, dura = telas.map(segundos), total = dura.reduce((s, x) => s + x, 0), TROCA = 0.45
-  const quadro = (t: number) => {
+export function gravarVideo(telas: TelaMeta[], fotos: Fotos, c: Cores, quem: string, anda: (feito: number) => void, parar: AbortSignal): Promise<Blob> {
+  const dura = telas.map(segundos), total = dura.reduce((s, x) => s + x, 0), TROCA = 0.45
+  return gravar(total, (g, t) => {
     let k = 0, x = t; while (k < telas.length - 1 && x >= dura[k]) x -= dura[k++]
-    g.setTransform(z, 0, 0, z, 0, 0); desenhar(g, telas[k], x, { ...TAM, c, fotos })
+    desenhar(g, telas[k], x, { ...TAM, c, fotos })
     if (k === telas.length - 1) assinar(g, c, quem)
     // escurece na saída e clareia na entrada, para uma tela não pular para a outra
     const a = Math.max(k < telas.length - 1 ? limite(1 - (dura[k] - x) / TROCA) : 0, k > 0 ? limite(1 - x / TROCA) : 0)
     if (a > 0) { g.globalAlpha = a; g.fillStyle = c.fundo; g.fillRect(0, 0, TAM.W, TAM.H); g.globalAlpha = 1 }
-  }
+  }, anda, parar)
+}
+/** A gravação em si: `desenha` pinta o segundo `t`. Com `som`, a música entra no mesmo arquivo. */
+export async function gravar(total: number, desenha: (g: G, t: number) => void, anda: (feito: number) => void, parar: AbortSignal, som?: Som | null): Promise<Blob> {
+  const tipo = tipoDeVideo(Boolean(som)); if (!tipo) throw new Error('Este aparelho não grava vídeo. Use o computador ou baixe em PDF.')
+  const tela = document.createElement('canvas'); tela.width = 1920; tela.height = 1080
+  const g = tela.getContext('2d', { alpha: false })!, z = tela.width / TAM.W, quadro = (t: number) => { g.setTransform(z, 0, 0, z, 0, 0); desenha(g, t) }
   quadro(0)
-  const fluxo = tela.captureStream(30), rec = new MediaRecorder(fluxo, { mimeType: tipo, videoBitsPerSecond: 8_000_000 }), partes: Blob[] = []
+  const fluxo = tela.captureStream(30); som?.saida.forEach((x) => fluxo.addTrack(x))
+  const rec = new MediaRecorder(fluxo, { mimeType: tipo, videoBitsPerSecond: 8_000_000 }), partes: Blob[] = []
   rec.ondataavailable = (e) => { if (e.data.size) partes.push(e.data) }
   const fim = new Promise<void>((ok, nao) => { rec.onstop = () => ok(); rec.onerror = () => nao(new Error('A gravação parou. Tente de novo ou baixe em PDF.')) })
   try {
-    rec.start(1000)
+    rec.start(1000); som?.tocar(0)
     await new Promise<void>((ok, nao) => {
       let t = 0, ant = performance.now()
       const passo = () => {
         if (parar.aborted) return nao(new DOMException('Parado', 'AbortError'))
         const agora = performance.now(), d = (agora - ant) / 1000; ant = agora
-        if (document.hidden || d > 1) { if (rec.state === 'recording') rec.pause(); setTimeout(() => { ant = performance.now(); passo() }, 250); return }
-        if (rec.state === 'paused') rec.resume()
+        if (document.hidden || d > 1) { if (rec.state === 'recording') { rec.pause(); som?.esperar() } setTimeout(() => { ant = performance.now(); passo() }, 250); return }
+        if (rec.state === 'paused') { rec.resume(); som?.seguir() }
         t += d; quadro(Math.min(t, total - 0.01)); anda(Math.min(1, t / total))
         if (t >= total) ok(); else requestAnimationFrame(passo)
       }
       requestAnimationFrame(passo)
     })
     rec.stop(); await fim
-  } finally { if (rec.state !== 'inactive') rec.stop(); fluxo.getTracks().forEach((x) => x.stop()) }
+  } finally { if (rec.state !== 'inactive') rec.stop(); som?.parar(); fluxo.getTracks().forEach((x) => x.stop()) }
   if (!partes.length) throw new Error('O vídeo não ficou pronto. Tente de novo ou baixe em PDF.')
   return new Blob(partes, { type: tipo.split(';')[0] })
 }

@@ -1489,5 +1489,20 @@
   "Páginas de dentro": "grupo:g8-livro-grafica",
   "Capa": "grupo:g8-livro-grafica",
   ",": "isento:item de lista"
+ },
+ "src/telas/FilmeGestao.tsx": {
+  "‹ Voltar ao histórico": "isento:voltar",
+  "Filme": "isento:opção de uma fileira",
+  "Apresentação": "isento:opção de uma fileira",
+  "aria:Cena anterior": "isento:passa a cena",
+  "aria:Próxima cena": "isento:passa a cena",
+  "classe:fl-play": "isento:toca e para o filme",
+  "Tela cheia": "isento:não é botão principal",
+  "Com música Sem música": "isento:liga e desliga",
+  "Parar": "isento:não é botão principal",
+  ",": "isento:item de lista",
+  "sem-texto": "isento:item de lista",
+  "Voltar": "isento:voltar",
+  "Voltar ao texto de antes": "isento:não é botão principal"
  }
 }

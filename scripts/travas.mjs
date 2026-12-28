@@ -3955,5 +3955,15 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     /\['equipe', quem \|\| \(equipe === 1 \? '1 pessoa'/.test(co) && /<LinhaDoItem [^>]*quem=\{outrosDoItem\(i\) \? pessoasDoItem\(i, true\) : undefined\} \/>/.test(it))
 }
 
+// Dono 27/12 13h e 28/12 0h00 (modelo B): o filme da gestão, com as fotos na tela toda; as mesmas cenas viram apresentação e PDF.
+{
+  const sc = (f) => semComentario(ler(f)), te = sc('src/telas/FilmeGestao.tsx'), de = sc('src/lib/desenhoDoFilme.ts'), rg = ler('scripts/regras.mjs'), fu = sc('functions/filme-do-ano.js')
+  trava('Filme da gestão: abre pelo Histórico, ao lado do Livro', /<FilmeGestao /.test(sc('src/telas/CentralHistorico.tsx')) && /g8-filme-abrir/.test(sc('src/telas/CentralHistorico.tsx')) && /g8-livro-abrir/.test(sc('src/telas/CentralHistorico.tsx')))
+  trava('Filme da gestão: vídeo, PDF, tela cheia, música, escolher as fotos e mudar o texto', ['Baixar o vídeo', 'Baixar em PDF', 'Tela cheia', 'Com música', 'Escolher as fotos', 'Mudar o texto', 'Escrever as frases das metas'].every((t) => te.includes(t)))
+  trava('Filme da gestão: vídeo e PDF levam quem gerou', /gravarFilme\(cenas, fotos!, coresDoFilme\(\), carimboDeQuem\(\)/.test(te) && /T >= ultima/.test(de) && /pdfDeTelas\(/.test(te))
+  trava('Filme da gestão: só o chefe guarda, no banco e no servidor', /filmes: \{[\s\S]{0,160}\$k: \{\s*'\.write': chefeConclui/.test(rg) && /lerMetas\(\{ u, inst, org, corpo/.test(fu) && !/\bIA\b|[Ii]ntelig[eê]ncia [Aa]rtificial/.test(te))
+  trava('Filme e apresentação da meta: os botões não somem quando o app inteiro já está em tela cheia', [te, sc('src/telas/ApresMeta.tsx')].every((t) => /document\.fullscreenElement === raiz\.current\)/.test(t) && !/setCheia\(Boolean\(document\.fullscreenElement\)\)/.test(t)))
+  trava('Filme da gestão: o robô testa as cenas, as frases e as regras antes de publicar', /testar-filme-do-ano\.js && node scripts\/testar-filme\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /o gabinete não muda o filme/.test(ler('scripts/testar-regras-conclusao.mjs')))
+}
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

@@ -7,6 +7,7 @@ import { get, onValue, ref, set } from 'firebase/database'
 import { db, INST, limpo, ORG } from './firebase'
 import { escutarSecretarias } from './dados'
 import { faixaDaMeta, type Ciclo, type Conclusao, type MetaNoMapa } from './conclusao'
+import type { FilmeGuardado } from './filmeDoAno'
 import type { LivroGuardado } from './livroDaGestao'
 import type { Plano } from './plano'
 
@@ -43,10 +44,14 @@ export function useMetasDaGestao(planos: Plano[], topo: boolean, nomeOrg: string
   }, [planos, fora, secs, topo, nomeOrg])
 }
 /** O que o chefe guardou do livro deste período. undefined = ainda lendo. */
-export function useLivro(k: string): LivroGuardado | null | undefined {
-  const [l, setL] = useState<{ k: string; v: LivroGuardado | null }>()
-  useEffect(() => onValue(ref(db, `instituicoes/${INST}/orgaos/${ORG}/livros/${k}`), (s) => setL({ k, v: s.val() }), () => setL({ k, v: null })), [k])
+export const useLivro = (k: string) => useGuardado<LivroGuardado>('livros', k)
+/** O mesmo para o filme: as metas, as fotos e os textos que o chefe mudou. */
+export const useFilme = (k: string) => useGuardado<FilmeGuardado>('filmes', k)
+function useGuardado<T>(no: 'livros' | 'filmes', k: string): T | null | undefined {
+  const [l, setL] = useState<{ k: string; v: T | null }>()
+  useEffect(() => onValue(ref(db, `instituicoes/${INST}/orgaos/${ORG}/${no}/${k}`), (s) => setL({ k, v: s.val() }), () => setL({ k, v: null })), [no, k])
   return l?.k === k ? l.v : undefined
 }
 export const guardarLivro = (k: string, l: LivroGuardado, uid: string) => set(ref(db, `instituicoes/${INST}/orgaos/${ORG}/livros/${k}`), limpo({ ...l, em: Date.now(), por: uid }))
+export const guardarFilme = (k: string, l: FilmeGuardado, uid: string) => set(ref(db, `instituicoes/${INST}/orgaos/${ORG}/filmes/${k}`), limpo({ ...l, em: Date.now(), por: uid }))
 export const relerHistorico = () => dispatchEvent(new Event('nt-historico'))

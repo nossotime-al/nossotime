@@ -9,6 +9,7 @@ import { ehChefe, type Membro } from '../lib/modelo'
 import type { Plano } from '../lib/plano'
 import { anosDe, arrumarFaixa, cicloDeQuem, contarRes, doAno, faixasDe, fraseDoAno, noPeriodo, NOME_RES, periodoInteiro, recortar, type MetaNoMapa, type Periodo } from '../lib/conclusao'
 import { useCiclos, useMetasDaGestao } from '../lib/historico'
+import { FilmeGestao } from './FilmeGestao'
 import { LivroGestao } from './LivroGestao'
 import { Ajuda } from './Ajuda'
 import { MetaConcluida } from './ConcluirMeta'
@@ -61,7 +62,7 @@ const Lista = ({ metas, abrir }: { metas: MetaNoMapa[]; abrir: (m: MetaNoMapa) =
 
 export function CentralHistorico({ eu, planos, topo, nomeOrg, aberta, abrir, sair, irMeta, aoFrase }: { eu: Membro; planos: Plano[]; topo: boolean; nomeOrg: string; /** meta concluída aberta */ aberta?: string; abrir: (id: string) => void; sair: () => void; irMeta: (id: string) => void; /** a frase do ano vai no alto da Central */ aoFrase: (f: [string, string] | null) => void }) {
   const ciclos = useCiclos(), { metas, mapa, lendo } = useMetasDaGestao(planos, topo, nomeOrg), fixa = useTelaFixa(), { cena, verTudo, volta } = useCenaDaAba()
-  const [qualCiclo, setQual] = useState<string | null>(null), [escolhido, setEscolhido] = useState<string | null>(null), [livro, setLivro] = useState(false)
+  const [qualCiclo, setQual] = useState<string | null>(null), [escolhido, setEscolhido] = useState<string | null>(null), [obra, setObra] = useState<'filme' | 'livro' | null>(null)
   const ciclo = qualCiclo === 'todos' ? undefined : ciclos.find((c) => c.id === qualCiclo) ?? cicloDeQuem(ciclos, eu.id)
   const quandos = useMemo(() => mapa.filter((m) => m.res !== 'aberta').map((m) => m.quando), [mapa])
   const anos = anosDe(quandos, ciclo), k = escolhido && (escolhido === 'tudo' || anos.includes(Number(escolhido))) ? escolhido : String(anos[anos.length - 1])
@@ -81,9 +82,9 @@ export function CentralHistorico({ eu, planos, topo, nomeOrg, aberta, abrir, sai
   </>
   const quem = ciclos.length > 0 && <label className="hq-ciclo"><span>Período de</span><select value={qualCiclo === 'todos' ? 'todos' : ciclo?.id ?? 'todos'} onChange={(e) => { setQual(e.target.value); setEscolhido(null) }}>
     {[...ciclos].reverse().map((c) => <option key={c.id} value={c.id}>{c.uid === eu.id ? 'Meu ciclo' : c.nome}, {new Date(c.inicio).getFullYear()} a {c.fim ? new Date(c.fim).getFullYear() : 'hoje'}</option>)}<option value="todos">Todos os chefes</option></select></label>
-  // o livro deste período: um ano, o ciclo do chefe ou tudo
-  const temLivro = !lendo && l.some((m) => m.res !== 'aberta'), abrirLivro = temLivro && <button type="button" className="gs-sec hq-livro" onClick={() => setLivro(true)}><Icone n="livro" t={18} />Livro<Ajuda chave="g8-livro-abrir" /></button>
-  if (livro && temLivro) return <LivroGestao eu={eu} metas={metas} mapa={mapa} p={p} chave={`${ciclo?.id ?? 'todos'}_${k}`} periodo={k === 'tudo' ? `${new Date(p.ini).getFullYear()} a ${new Date(p.fim).getFullYear()}` : k} lugar={nomeOrg} quem={ciclo?.nome ?? ''} voltar={() => setLivro(false)} />
+  // o filme e o livro deste período: um ano, o ciclo do chefe ou tudo
+  const temLivro = !lendo && l.some((m) => m.res !== 'aberta'), abrirLivro = temLivro && <span className="hq-obras"><button type="button" className="gs-sec hq-livro" onClick={() => setObra('filme')}><Icone n="video" t={18} />Filme<Ajuda chave="g8-filme-abrir" /></button><button type="button" className="gs-sec hq-livro" onClick={() => setObra('livro')}><Icone n="livro" t={18} />Livro<Ajuda chave="g8-livro-abrir" /></button></span>
+  if (obra && temLivro) { const x = { eu, metas, mapa, p, chave: `${ciclo?.id ?? 'todos'}_${k}`, periodo: k === 'tudo' ? `${new Date(p.ini).getFullYear()} a ${new Date(p.fim).getFullYear()}` : k, lugar: nomeOrg, voltar: () => setObra(null) }; return obra === 'livro' ? <LivroGestao {...x} quem={ciclo?.nome ?? ''} /> : <FilmeGestao {...x} /> }
   const janela = guardada && <MetaConcluida key={aberta} p={guardada.p} fase={fase} org={guardada.org} chefe={ehChefe(eu.tipo)} sair={sair} voltou={irMeta} />
   if (cena && l.length) return <>
     <CenaDaCentral vista={cena} chave={`historico|${k}|${ciclo?.id ?? ''}`} agir={(i) => { const m = l.find((x) => x.id === i.k); if (m) ver(m) }}

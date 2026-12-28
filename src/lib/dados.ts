@@ -1081,6 +1081,8 @@ export const escreverAnalise = (pid: string, contas: object | null) => chamarIA<
 export const perguntarDaMeta = (pid: string, contas: object | null, pergunta: string) => chamarIA<{ resposta: string }>({ tipo: 'analise_meta', id: pid, contas, pergunta })
 /** O rascunho da palavra de abertura do livro da gestão (functions/livro-gestao.js). Não grava: o chefe lê, muda e guarda. */
 export const escreverPalavra = (periodo: string, metas: { org: string; id: string; fase?: string }[]) => chamarIA<{ palavra: string }>({ tipo: 'livro_gestao', periodo, metas })
+/** Uma frase curta para cada meta do filme (functions/filme-do-ano.js). Não grava: o chefe lê, muda e guarda. */
+export const escreverFrases = (periodo: string, metas: { org: string; id: string; fase?: string }[]) => chamarIA<{ frases: Record<string, string> }>({ tipo: 'filme_ano', periodo, metas })
 async function chamarIA<T>(corpo: Record<string, unknown>): Promise<T> {
   const token = await auth.currentUser?.getIdToken()
   if (!token) throw new Error('Entre de novo no app.')
