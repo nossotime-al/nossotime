@@ -33,9 +33,9 @@ const guardadas = () => [...banco.entries()].filter(([k]) => k.startsWith('insti
   await perguntar({ texto: geral }, 'arapiraca')
   assert.strictEqual(pedidos.length, 1, 'a memória de um cliente apareceu em outro')
 
-  // venceu: pergunta de novo
-  const [k, v] = guardadas()[0]; banco.set(k, { ...v, em: Date.now() - memo.VALE_MS - 1 })
-  await perguntar({ texto: geral }); assert.strictEqual(pedidos.length, 1, 'usou resposta vencida')
+  // não vence: vale até alguém dizer que está errada (dono 28/12 11h14: "Sem data! Prazo indeterminado")
+  const [k, v] = guardadas()[0]; banco.set(k, { ...v, em: Date.now() - 5 * 365 * 864e5 })
+  await perguntar({ texto: geral }); assert.strictEqual(pedidos.length, 0, 'a memória do Timi venceu sozinha')
 
   await perguntar({ texto: 'está errado', seguida: true, errada: geral })
   assert.strictEqual(guardadas().length, 0, 'a resposta errada continuou na memória')

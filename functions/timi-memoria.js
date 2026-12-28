@@ -4,7 +4,7 @@
  * e a resposta fica guardada para a próxima pessoa do mesmo cliente que perguntar igual, sem novo gasto.
  *  - Só entra o que vale para qualquer pessoa em qualquer dia ("o que é empenho?"). Comando, prazo, nome de gente e número do dia mudam: não entram.
  *  - A resposta guardada é escrita olhando SÓ a pergunta, sem a vida de ninguém no pedido: não tem como levar dado de uma pessoa para outra.
- *  - Guarda a pergunta, a resposta e a data; nunca quem perguntou. Vence em 180 dias (lei e valor mudam) e sai se a pessoa disser que está errada.
+ *  - Guarda a pergunta, a resposta e a data; nunca quem perguntou. Não vence (dono 28/12 11h14: "Sem data! Prazo indeterminado"); sai se a pessoa disser que está errada.
  *  - Lugar: instituicoes_extensoes/{inst}/timi_aprendeu/{chave}. Nenhum app lê nem grava direto: só o servidor.
  */
 const { createHash } = require('crypto')
@@ -14,7 +14,6 @@ const REGRA = 2
 /** Dono 28/12 11h05: "as perguntas a ele vão se limitar somente ao Nosso Time, perguntas fora desse contexto não são respondidas". */
 const FORA = 'Eu só respondo sobre o Nosso Time: os seus comandos, reuniões, lembretes, a equipe, os dados que aparecem aqui e como usar o app.'
 const NO_CONTEXTO = 'É do Nosso Time: o app e as telas dele; o trabalho que está nele (comandos, tarefas, reuniões, lembretes, metas, obras, chamados, vistorias, a equipe); e o significado de termo de gestão pública que aparece nos dados, nas metas e nos contratos do app (FUNDEB, CAUC, IDEB, empenho, liquidação, licitação, dispensa, emenda, repasse, cobertura vacinal). NÃO é do Nosso Time, e não se responde: conhecimento geral, geografia, conta solta, tradução, receita, saúde da pessoa, esporte, notícia, tempo, política e eleição, programação, conselho pessoal, e escrever ofício, discurso, carta ou outro texto que não seja comando, mensagem, reunião ou anotação do app.'
-const VALE_MS = 180 * 864e5
 const base = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9%$.,\s]/g, ' ').replace(/[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim()
 /** Rodeio do começo e palavrinhas: "Timi, me explica o que é um empenho?" e "o que é empenho" são a mesma pergunta. A ordem das palavras fica. */
 const COMECO = /^(?:(?:oi|ola|ei|timi|bom dia|boa tarde|boa noite|por favor|por gentileza|voce sabe|sabe|sabe me dizer|(?:voce )?pode|me (?:diz|diga|fala|fale|explica|explique|conta|ajuda a entender)|explica|explique|eu quero saber|quero saber|queria saber|gostaria de saber) )+/
@@ -32,9 +31,9 @@ function serveParaTodos(pergunta, { gente = [], titulos = [] } = {}) {
   return !titulos.some((n) => { const x = base(n); return x.length > 4 && b.includes(` ${x} `) })
 }
 const lugar = (inst, k) => admin.database().ref(`instituicoes_extensoes/${inst}/timi_aprendeu/${k}`)
-async function lembrar(inst, pergunta, agora = Date.now()) {
+async function lembrar(inst, pergunta) {
   const v = (await lugar(inst, chaveDe(pergunta)).get().catch(() => null))?.val()
-  return v && typeof v.resposta === 'string' && v.regra === REGRA && v.pergunta === chaveTexto(pergunta) && agora - (Number(v.em) || 0) < VALE_MS ? v.resposta : ''
+  return v && typeof v.resposta === 'string' && v.regra === REGRA && v.pergunta === chaveTexto(pergunta) ? v.resposta : ''
 }
 const aprender = (inst, pergunta, resposta, agora = Date.now()) => lugar(inst, chaveDe(pergunta)).set({ pergunta: chaveTexto(pergunta), resposta: String(resposta).slice(0, 3500), em: agora, regra: REGRA }).catch((e) => console.error('timi_aprendeu', e.message))
 const esquecer = (inst, pergunta) => lugar(inst, chaveDe(pergunta)).set(null).catch(() => undefined)
@@ -54,4 +53,4 @@ const recusou = (t) => !t || t.length < 12 || DE_ROBO.test(t) || /^\W*n[aã]o\W*
 
 const ehFora = (t) => /^\W*fora\b\W*$/i.test(String(t || ''))
 
-module.exports = { FORA, NO_CONTEXTO, ehFora, lembrar, aprender, esquecer, serveParaTodos, pedidoLimpo, recusou, chaveDe, chaveTexto, VALE_MS }
+module.exports = { FORA, NO_CONTEXTO, ehFora, lembrar, aprender, esquecer, serveParaTodos, pedidoLimpo, recusou, chaveDe, chaveTexto }
