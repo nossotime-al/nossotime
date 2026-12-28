@@ -34,15 +34,15 @@ exige(/export const cabe = \(t: string\) => \(\{ '--l': larguraDaPalavra\(t\) \}
 const px = (v, tela) => v.endsWith('vw') ? parseFloat(v) * tela / 100 : parseFloat(v)
 const LUGARES = [
   { nome: 'comando aberto', css: completaCss, letra: '.it-num-prazo b', caixa: '.detalhe[data-cmd] .it-num {', usa: /className=\{'it-num-prazo [^\n]*<b style=\{cabe\(num\)\}>\{num\}<\/b>/, largura: (t) => Math.min(t, 560) - 40 },
-  { nome: 'linha da lista', css: orbitaCss, letra: '.orb-item-prazo b', caixa: '.orb-item-prazo {', usa: /className=\{'orb-item-prazo [^\n]*<b style=\{cabe\(num \?\? t\.grande\)\}>/, largura: (t) => Math.max(70, Math.min(t * 0.21, 88)) },
+  { nome: 'linha da lista', css: orbitaCss, letra: '.orb-item-prazo b', caixa: '.orb-item-prazo {', usa: /<button style=\{cabe\(num \?\? t\.grande\)\} className=\{'orb-item' /, largura: (t) => Math.max(70, Math.min(t * 0.21, 88)) },
   { nome: 'quadro de Demandas', css: orbitaCss, letra: '.orb-quadro-prazo b', caixa: '.orb-quadro-prazo {', usa: /className=\{'orb-quadro-prazo [^\n]*<b style=\{cabe\(num\)\}>/, largura: (t) => t <= 330 ? t - 68 : (Math.min(t, 560) - 50) / 2 - 28 },
 ]
 for (const l of LUGARES) {
   exige(l.usa.test(telas), `${l.nome}: a palavra do prazo não passa mais por cabe() (Telas.tsx)`)
-  const caixa = l.css.split('\n').find((x) => x.includes(l.caixa)) ?? ''
-  exige(caixa.includes('container-type:inline-size'), `${l.nome}: sumiu o container-type:inline-size, a letra não sabe a largura do lugar`)
+  exige(l.css.split('\n').some((x) => x.includes(l.caixa) && x.includes('container-type:inline-size')), `${l.nome}: sumiu o container-type:inline-size, a letra não sabe a largura do lugar`)
   const regras = l.css.split('\n').filter((x) => x.includes(l.letra + ' {') && x.includes('font-size'))
-  const m = regras.length === 1 && /font-size:min\(clamp\(([\d.]+px), ([\d.]+vw), ([\d.]+px)\), calc\(100cqw \/ var\(--l, 1\)\)\)/.exec(regras[0])
+  // vale a última regra do arquivo (mesma força, a de baixo ganha)
+  const m = regras.length > 0 && /font-size:min\(clamp\(([\d.]+px), ([\d.]+vw), ([\d.]+px)\), calc\(100cqw \/ var\(--l, 1\)\)\)/.exec(regras.at(-1))
   if (!m) { exige(false, `${l.nome}: o tamanho da letra não diminui mais para a palavra caber`); continue }
   for (let tela = 280; tela <= 900; tela += 5) {
     const lugar = l.largura(tela), base = Math.max(px(m[1]), Math.min(px(m[2], tela), px(m[3])))

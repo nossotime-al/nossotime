@@ -66,9 +66,9 @@ const MAX_VOLTA = 12
 export function LinhaDoItem({ i, abrir, marcas, novidade, pe }: { i: Item; abrir: () => void; marcas: ReactNode; novidade?: string; pe: ReactNode }) {
   const t = tempoDoItem(i), urg = i.nivel === 'urgente' && !fechado(i), [, num, unidade] = /^(\d+) (.+)$/.exec(t.grande) ?? []
   return (
-    <button className={'orb-item' + (novidade ? ' com-novidade' : '')} onClick={abrir}>
+    <button style={cabe(num ?? t.grande)} className={'orb-item' + (novidade ? ' com-novidade' : '')} onClick={abrir}>
       {/* 18h23 "já que vai ter mais espaço, melhore": o número grande, a unidade embaixo dele e uma barra fina de quanto do prazo já passou */}
-      <span className={'orb-item-prazo orb-t-' + t.cor}><b style={cabe(num ?? t.grande)}>{num ?? t.grande}</b>{unidade && <em>{unidade}</em>}{t.sub && <small>{t.sub}</small>}{t.v > 0 && !fechado(i) && <i aria-hidden="true" style={{ '--v': t.v } as React.CSSProperties} />}</span>
+      <span className={'orb-item-prazo orb-t-' + t.cor}><b>{num ?? t.grande}</b>{unidade && <em>{unidade}</em>}{t.sub && <small>{t.sub}</small>}{t.v > 0 && !fechado(i) && <i aria-hidden="true" style={{ '--v': t.v } as React.CSSProperties} />}</span>
       <span className="orb-item-t"><strong>{i.titulo}</strong><small>{pessoasDoItem(i, true) || i.criador_assinatura}</small>
         <span className="orb-marcas">{urg && <em className="orb-t-ruim">Urgente</em>}{marcas}<SeloCobrado i={i} /></span>{pe}</span>
     </button>
