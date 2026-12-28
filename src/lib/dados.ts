@@ -669,7 +669,7 @@ export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pau
   if (!quieta && r.ata_de) avisarDaAta(eu, r.ata_de.id, r, id)
   // dono 28/12: marcou a reunião da meta, a apresentação dela já fica pronta. Não segura a tela; se não sair agora, sai ao abrir a reunião.
   // As seguintes da série esperam a vez: falam do que já tiver sido feito até lá
-  if (r.meta && !quieta) void montarApres({ ...r, id, criador: eu.id, criador_nome: eu.nome, criada_em: Date.now(), status: 'agendada', participantes }, eu, []).catch(() => undefined)
+  if (r.meta && !quieta) void montarApres({ ...r, id, criador: eu.id, criador_nome: eu.nome, criador_tipo: eu.tipo, criada_em: Date.now(), status: 'agendada', participantes }, eu, []).catch(() => undefined)
   return id
 }
 const avisarDaAta = (eu: Membro, uid: string, r: Pick<Reuniao, 'assunto' | 'quando' | 'meta'>, id: string) =>
