@@ -48,7 +48,21 @@ confere('na tela do comando: quem fecha segue fechaOComando, e o banco tem a mes
 // o anexo escolhido no formulário vai junto ao fechar, e a tela mostra o campo
 const at = ler('src/lib/acoesTimi.ts'), cv = ler('src/telas/ComandoVoz.tsx'), tm = ler('src/telas/fone/Timi.tsx')
 confere('o anexo do formulário chega no fechamento', /fazer: async \(v, arquivos\) => \{ const cc = arquivos \? \{ \.\.\.c, arquivos \} : c;/.test(at) && /await def\.faz\(x\.i, v, x\.d, cc\)/.test(at) && /fi\.fazer\(v, arquivos\)/.test(cv))
-confere('o formulário do Timi mostra o anexo', /c\.tipo === 'anexo' \? \(mudarArquivos \? <EscolherArquivos arquivos=\{arquivos\} mudar=\{mudarArquivos\} \/>/.test(tm) && /<ConversaTimi arquivos=\{arquivos\} mudarArquivos=\{setArquivos\}/.test(cv))
+confere('o formulário do Timi mostra o anexo', /c\.tipo === 'anexo' \? \(mudarArquivos \? <EscolherArquivos arquivos=\{arquivos\} mudar=\{mudarArquivos\} \/>/.test(tm) && /<ConversaTimi arquivos=\{arquivos\} mudarArquivos=\{mudarDoFormulario\}/.test(cv))
+// dono 28/12 ("Faltando opção de anexo"): "Montei para você conferir" no celular também deixa anexar, e o arquivo vai no envio
+const montou = (formato) => ({ formato, transcricao: '', titulo: 'Levantar o estoque', descricao: '', pessoas: ['lia'], responsavel: 'lia', prazo: AGORA + 2 * D, nivel: 'normal', local: '', duvida: '' })
+let enviado = null; const noCelular = { ...age, celular: true, possiveis: [lia], criar: async (e) => { enviado = e; return 'novo' } }
+for (const [formato, nome] of [['simples', 'comando'], ['lembrete', 'lembrete']]) {
+  const x = acoes.fichaDeCriar(montou(formato), noCelular), l = x.campos.find((c) => c.tipo === 'anexo')
+  confere(`conferir o ${nome} no celular: linha Anexo, opcional, dizendo Foto ou PDF`, l?.nome === 'Anexo' && l.opcional && l.vazio === 'Foto ou PDF', campos(x))
+}
+const novoComando = acoes.fichaDeCriar(montou('simples'), noCelular), foto = { name: 'foto.jpg' }
+await novoComando.fazer(Object.fromEntries(novoComando.campos.map((c) => [c.k, c.valor])), [foto])
+confere('o anexo escolhido ao conferir vai junto no comando', enviado?.arquivos?.length === 1 && enviado.arquivos[0] === foto, enviado)
+confere('o botão do anexo no formulário aparece com a cor do texto do balão', /\.arquivos\.arquivos > \.btn \{[^}]*color:var\(--fo-3\)/.test(ler('src/telas/fone/timi.css')))
+confere('sem anexo, o comando segue podendo ser enviado', acoes.faltaNaFicha(novoComando, Object.fromEntries(novoComando.campos.map((c) => [c.k, c.valor]))) === '')
+confere('a tela do celular liga o anexo ao conferir', /criar: \(e\) => criarEnviar\(e, true\), celular: !doLado \}/.test(ler('src/telas/NovoItem.tsx')) && /celular: timi!\.celular,/.test(cv) && /c\.vazio \?\? 'Sem'/.test(tm))
+confere('com anexo no formulário, "muda para sexta" continua mexendo nele, e Não descarta o arquivo', /novos = ficha \? arquivos\.filter\(\(f\) => !doFormulario\.current\.has\(f\)\) : arquivos/.test(cv) && /desistir=\{\(\) => \{ setFicha\(null\); setArquivos\(\[\]\)/.test(cv))
 confere('aviso de prazo diz a hora do prazo, não a do aviso', /const quandoDiz = \(n: Notificacao\) => \{ const p = n\.prazo \?/.test(cv) && /quandoDiz\(n\)/.test(cv) && !/conta = [^\n]*chegouEm\(n\.em\)/.test(cv) && /a\.prazo \? 'hoje' : quando\(a\.em\)/.test(ler('src/lib/timi.ts')))
 confere('o Timi sabe: fechar é concluir, e meta e Plano não fecha', /Metas e projetos do Plano da gestão: você avisa como estão, mas não fecha/.test(ler('functions/timi.js')))
 console.log(falhas.length ? falhas.map((x) => 'FALHOU ' + x).join('\n') : 'O Timi fecha como a tela, e não fecha meta nem Plano.')

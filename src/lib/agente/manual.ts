@@ -30,7 +30,7 @@ export const MANUAL: Funcao[] = [
   f('Comandos', 'diligência', /\bdiligencias?\b/, AJUDA.diligencias, 'chefe'),
   f('Comandos', 'pedidos de outras secretarias', /pedidos? (?:entre|d[ea]s?|para|a) (?:outr\w+ )?secretarias?/, 'Uma secretaria pode pedir algo a outra. O pedido aparece para os dois lados. Quem recebe aceita ou recusa com o motivo, marca as pessoas e fecha quando terminar.'),
   f('Comandos', 'selo cobrado', /selo(?: (?:de )?cobrad\w+)?|cobrado \d*x?/, 'O selo Cobrado mostra quantas vezes aquele comando já foi cobrado.'),
-  f('Comandos', 'foto e arquivo', /(?:anex\w+|(?:foto|arquivo|pdf|documento)s?)(?: (?:e|ou) (?:foto|arquivo|pdf|documento)s?)?(?: (?:n[oa]|em|a[oe]?) (?:um )?(?:comando|tarefa))?$/, 'Abra o comando e toque em Responder. O clipe junta foto, PDF ou documento. Aparece no histórico e no relatório.'),
+  f('Comandos', 'foto e arquivo', /(?:anex\w+|(?:foto|arquivo|pdf|documento)s?)(?: (?:e|ou) (?:foto|arquivo|pdf|documento)s?)?(?: (?:n[oa]|em|a[oe]?) (?:um )?(?:comando|tarefa))?$/, 'Abra o comando e toque em Responder. O clipe junta foto, PDF ou documento. Se eu montei um comando no celular, toque em Anexo antes de enviar. Aparece no histórico e no relatório.'),
   // demandas
   f('Demandas', 'busca', /\b(?:busca|filtros?|filtrar)\b(?: (?:d[aeo]s?|n[ao]s?) (?:demandas|comandos?))?/, 'Em Demandas, toque em Mais. Ali ficam a busca e a escolha: abertos, atrasados, urgentes e fechados. Ou me pergunte pelo nome.'),
   f('Demandas', 'meus lembretes', /meus lembretes/, 'A lista das suas anotações, abertas e resolvidas. Só você vê. Fica em Demandas, Mais, Meus lembretes.'),
