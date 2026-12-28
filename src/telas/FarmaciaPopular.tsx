@@ -22,7 +22,7 @@ const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZ
 
 export function statusFarmaciaPopular(d: FarmaciaPopularDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.local) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.local) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${int(d.local.pessoas)} pessoas atendidas em ${d.uf} em ${d.ano}`
 }
 

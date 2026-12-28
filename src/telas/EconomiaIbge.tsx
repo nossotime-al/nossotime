@@ -39,7 +39,7 @@ function Rodape({ d, freq }: { d: Base; freq: string }) {
 
 export function statusEmpresas(d: EmpresasDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.ocupados == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.ocupados == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${n(d.empresas)} empresas · salário médio ${reais(d.salario)} (${d.ano})`
 }
 
@@ -76,7 +76,7 @@ export function PainelEmpresas({ d }: { d: EmpresasDados | null | undefined }) {
 
 export function statusDesemprego(d: DesempregoDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.taxa == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.taxa == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${um(d.taxa)}% sem trabalho (${d.trimestre})`
 }
 

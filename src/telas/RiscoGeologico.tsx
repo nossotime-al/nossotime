@@ -23,7 +23,7 @@ const doSgb = (u?: string) => !!u && /^https:\/\/geoportal\.sgb\.gov\.br\//.test
 
 export function statusRisco(d: RiscoDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.setores == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.setores == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   if (!d.setores) return 'nenhum setor de risco mapeado'
   return `${n(d.setores)} setores · ${n(d.pessoas)} pessoas`
 }

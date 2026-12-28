@@ -13,6 +13,7 @@
  */
 const H = 3600e3
 const TZ = 'America/Maceio'
+const { temColeta, tempoDeColeta } = require('./dia-de-coleta')
 const hora = (t) => new Date(t).toLocaleString('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 /** Meia-noite de hoje em Maceió (UTC-3, sem horário de verão). */
 const inicioDoDia = (agora) => { const d = new Date(agora - 3 * H); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 3 * H }
@@ -38,13 +39,14 @@ function conferir(st, agora = Date.now()) {
   // 2. coleta principal das 6h não rodou hoje (confere a partir das 8h)
   const hoje = inicioDoDia(agora)
   const google = Number(st.por_onde && st.por_onde['google-sao-paulo'] && st.por_onde['google-sao-paulo'].em) || 0
-  if (agora >= hoje + 8 * H && google < hoje + 5 * H) {
+  const util = temColeta(agora) // 28/12 (dono): fim de semana e feriado não têm coleta, então não falta nada
+  if (util && agora >= hoje + 8 * H && google < hoje + 5 * H) {
     novo(`google-${diaDe(agora)}`, 'Coleta das 6h não rodou', `A coleta principal de dados públicos (Google, São Paulo) não rodou hoje até as 8h${google ? `; a última foi em ${hora(google)}` : ''}. Os quadros continuam com os últimos dados bons.`)
   }
 
   // 3. nenhuma coleta em 26 horas (nem a reserva)
   const ultima = Number(st.ultima_rodada && st.ultima_rodada.em) || 0
-  if (ultima && agora - ultima > 26 * H) {
+  if (util && ultima && tempoDeColeta(ultima, agora) > 26 * H) {
     novo(`nenhuma-${ultima}`, 'Nenhuma coleta de dados em 26 horas', `Nem a coleta do Google nem a reserva do GitHub rodaram desde ${hora(ultima)}. Os quadros continuam com os últimos dados bons.`)
   }
 

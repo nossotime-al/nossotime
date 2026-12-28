@@ -25,7 +25,7 @@ const mesAno = (u?: { ano: number; mes: number }) => (u ? `${String(u.mes).padSt
 
 export function statusEnergiaAneel(d: EnergiaAneelDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.doze_meses) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.doze_meses) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${um(d.doze_meses.dec)} horas sem luz em 12 meses; ${d.posicao}ª de ${d.de} distribuidoras`
 }
 

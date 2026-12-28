@@ -28,7 +28,7 @@ const LINHAS: [string, string][] = [
 
 export function statusPesca(d: PescaDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.estado) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.estado) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return d.cidade ? `${int(d.cidade.registros)} pescadores registrados na cidade, ${int(d.estado.registros)} no estado` : `${int(d.estado.registros)} pescadores registrados no estado`
 }
 

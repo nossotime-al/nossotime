@@ -28,7 +28,7 @@ const ok = <T extends { erro?: string }>(x?: T | null): x is T => !!x && !x.erro
 
 export function statusContasMandato(d: ContasMandatoDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || (!d.divida && !d.caixa && !d.capag)) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || (!d.divida && !d.caixa && !d.capag)) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   if (ok(d.caixa) && d.caixa.caixa_liquido_depois < 0) return `faltam ${reais(-d.caixa.caixa_liquido_depois)} de caixa`
   if (ok(d.capag)) return `CAPAG ${d.capag.nota}`
   return ok(d.divida) ? `dívida ${pc(d.divida.pct_dcl_rcl)} da receita` : 'contas'
@@ -40,7 +40,7 @@ export function PainelContasMandato({ d }: { d: ContasMandatoDados | null | unde
     return (
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Contas de fim de mandato</b><small>caixa, restos a pagar, dívida e CAPAG</small></div>
-        <p className="dica">{d && d.erro ? 'A busca no Tesouro não deu certo desta vez; ela tenta de novo na próxima coleta automática (todo dia às 6h).' : 'Os números aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
+        <p className="dica">{d && d.erro ? 'A busca no Tesouro não deu certo desta vez; ela tenta de novo na próxima coleta automática (dias úteis às 6h).' : 'Os números aparecem aqui depois da primeira coleta automática (dias úteis às 6h).'}</p>
       </section>
     )
   }
@@ -79,7 +79,7 @@ export function PainelContasMandato({ d }: { d: ContasMandatoDados | null | unde
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <a className="primario cc-pncp" href={LINK_CONTAS} target="_blank" rel="noopener noreferrer"><span>Ver o Relatório de Gestão Fiscal no Siconfi</span><Icone n="seta" t={16} /></a>
       <Referente d={d as unknown as Record<string, unknown>} />
-      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Tesouro Nacional (Siconfi e CAPAG) · todo dia às 6h</span></p>
+      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Tesouro Nacional (Siconfi e CAPAG) · dias úteis às 6h</span></p>
       <Desatualizado d={d} />
     </section>
   )

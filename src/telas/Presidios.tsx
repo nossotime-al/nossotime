@@ -22,7 +22,7 @@ const nomeBonito = (t: string) => t.toLowerCase().replace(/(^|\s)(\p{L})/gu, (_,
 
 export function statusPresidios(d: PresidiosDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.vagas == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.vagas == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   if (!d.unidades_cela) return 'nenhum presídio na cidade'
   return `${um(d.ocupacao)}% das vagas ocupadas`
 }

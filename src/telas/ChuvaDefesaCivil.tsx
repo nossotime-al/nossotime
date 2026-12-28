@@ -31,7 +31,7 @@ const tom = (peso: number) => (peso >= 3 ? 'ruim' : peso === 2 ? 'atencao' : 'ne
 
 export function statusChuva(d: ChuvaDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || (!d.inmet && !d.cemaden)) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || (!d.inmet && !d.cemaden)) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const n = (d.inmet?.avisos?.length ?? 0) + (d.cemaden?.alertas?.length ?? 0)
   return n ? `${n} ${n === 1 ? 'aviso em vigor' : 'avisos em vigor'}` : 'nenhum aviso em vigor'
 }
@@ -91,7 +91,7 @@ export function PainelChuva({ d }: { d: ChuvaDados | null | undefined }) {
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <a className="primario cc-pncp" href={LINK_CHUVA} target="_blank" rel="noopener noreferrer"><span>Ver o mapa de avisos do INMET</span><Icone n="seta" t={16} /></a>
       <Referente d={d as unknown as Record<string, unknown>} />
-      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · INMET, CEMADEN, Marinha e Diário Oficial da União · todo dia às 6h e no Atualizar agora</span></p>
+      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · INMET, CEMADEN, Marinha e Diário Oficial da União · dias úteis às 6h e no Atualizar agora</span></p>
       <Desatualizado d={d} />
     </section>
   )

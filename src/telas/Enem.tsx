@@ -36,7 +36,7 @@ function Dif({ a, b }: { a?: number | null; b?: number | null }) {
 
 export function statusEnem(d: EnemDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.estado || d.estado.media == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.estado || d.estado.media == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const m = d.cidade ?? d.estado
   return `média ${nota(m.media)} no ENEM ${d.ano}`
 }

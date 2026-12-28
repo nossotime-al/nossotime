@@ -46,12 +46,12 @@ export function semBoletimNovo(d: CvliBairros | null | undefined, agora = new Da
   const m = d?.mes_ref?.match(/^(\d{4})-(\d{2})$/)
   if (!m) return null
   const meses = (agora.getFullYear() - Number(m[1])) * 12 + (agora.getMonth() + 1 - Number(m[2]))
-  return meses > 2 ? `A Segurança Pública de Alagoas não publica boletim novo desde ${d?.mes_rotulo ?? 'o último lido'}. Aqui fica o último publicado; o robô confere todo dia se saiu um novo.` : null
+  return meses > 2 ? `A Segurança Pública de Alagoas não publica boletim novo desde ${d?.mes_rotulo ?? 'o último lido'}. Aqui fica o último publicado; o robô confere nos dias úteis se saiu um novo.` : null
 }
 
 export function statusCvli(d: CvliBairros | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || (!d.bairros_cidades && !d.cidade)) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : d && d.aviso ? 'só para Alagoas' : 'aguardando coleta'
+  if (!d || (!d.bairros_cidades && !d.cidade)) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : d && d.aviso ? 'só para Alagoas' : 'aguardando coleta'
   const c = d.cidade ?? d.bairros_cidades?.[0]?.total
   return c ? `${mortes(c.mes)} em ${d.mes_rotulo ?? 'no mês'}${semBoletimNovo(d) ? ' (último publicado)' : ''}` : 'sem dado'
 }
@@ -156,7 +156,7 @@ export function PainelCvli({ d, estado, populacao }: { d: CvliBairros | null | u
     return (
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Mortes violentas por bairro</b><small>boletim mensal da Segurança Pública de Alagoas</small></div>
-        <p className="dica">{d && d.erro ? 'O site de dados de Alagoas não abriu para o robô hoje; ele tenta de novo todo dia às 6h. Na conferência de dezembro de 2026, o boletim mais novo da SSP era o de abril de 2026: a SSP não publicou outro desde então.' : d && d.aviso ? d.aviso : 'Os bairros aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
+        <p className="dica">{d && d.erro ? 'O site de dados de Alagoas não abriu para o robô hoje; ele tenta de novo nos dias úteis às 6h. Na conferência de dezembro de 2026, o boletim mais novo da SSP era o de abril de 2026: a SSP não publicou outro desde então.' : d && d.aviso ? d.aviso : 'Os bairros aparecem aqui depois da primeira coleta automática (dias úteis às 6h).'}</p>
         {!(d && d.aviso) && <EnviarBoletim siteFora={Boolean(d && d.erro)} />}
       </section>
     )
@@ -168,7 +168,7 @@ export function PainelCvli({ d, estado, populacao }: { d: CvliBairros | null | u
     {d.aviso && <p className="dica">{d.aviso}</p>}
     <EnviarBoletim siteFora={Boolean(d.site_fora)} />
     <Referente d={d as unknown as Record<string, unknown>} />
-    <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Secretaria de Segurança Pública de Alagoas (boletim mensal) · todo dia às 6h</span></p>
+    <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Secretaria de Segurança Pública de Alagoas (boletim mensal) · dias úteis às 6h</span></p>
     <Desatualizado d={d} />
   </>
   const listaCid = d.bairros_cidades ?? []

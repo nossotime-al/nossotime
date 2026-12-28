@@ -24,7 +24,7 @@ const val = (v: unknown, un: string) => {
 
 export function statusAguaEsgoto(d: AguaEsgotoDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || (d.agua_total === undefined && d.esgoto_total === undefined)) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || (d.agua_total === undefined && d.esgoto_total === undefined)) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `esgoto em ${val(d.esgoto_total, '%')}, água em ${val(d.agua_total, '%')}`
 }
 

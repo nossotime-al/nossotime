@@ -102,10 +102,10 @@ const rodar = (b, mais) => M.coletarMunicipios({ db: b.db, lugar, inst: 'gov', g
   for (const x of ['pni', 'sinan', 'sim', 'sih', 'cnes', 'educacao_inep', 'seguranca_sinesp', 'emprego_caged', 'cadunico', 'emendas', 'siconfi', 'cauc']) assert.ok(M.comCidade(coleta.FONTES).some((y) => y.id === x), `${x} tem que ser coletada em cada município`)
   // 10. quem dispara, quem lê
   const carona = require('./municipios-carona'), K = { FILAS: coleta.FILAS, PESADAS: coleta.PESADAS }
-  // 11. sem gasto novo (dono 28/12): sem horário próprio, só quarta e domingo, e fecha junto com a coleta das 6h
+  // 11. sem gasto novo (dono 28/12): sem horário próprio, só no primeiro dia de coleta da semana e na quarta, e fecha junto com a coleta das 6h
   for (const a of ['gcp/rotina.sh', 'functions/coleta-sp.sh', '.github/workflows/coleta-dados.yml']) assert.doesNotMatch(ler(a), /municipios/i, `${a}: o robô dos municípios não pode ligar o computador do Google sozinho`)
   assert.match(ler('functions/coleta-rodar.js'), /finally \{ if \(municipios\) municipios\.parar\(\) \}/, 'a carona acaba quando a coleta das 6h acaba')
-  const semana = Array.from({ length: 7 }, (_, d) => carona.diaDaCarona(Date.UTC(2026, 11, 27 + d, 9))); assert.deepEqual(semana, [true, false, false, true, false, false, false])
+  const semana = Array.from({ length: 7 }, (_, d) => carona.diaDaCarona(Date.UTC(2026, 11, 27 + d, 9))); assert.deepEqual(semana, [false, true, false, true, false, false, false])
   let morto = ''; const filho = { connected: true, enviados: [], send(m) { this.enviados.push(m) }, on() {}, kill(s) { morto = s } }
   const c11 = carona.comecar({ emCurso: () => ['sih'], abrir: () => filho }); assert.deepEqual(filho.enviados[0], { emCurso: ['sih'] }); c11.parar(); assert.equal(morto, 'SIGKILL')
   carona.comecar({ emCurso: () => [], abrir: () => { throw new Error('sem memória') }, log: () => undefined }).parar() // não derruba a coleta

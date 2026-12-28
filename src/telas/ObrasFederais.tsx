@@ -54,7 +54,7 @@ const minha = (d: ObrasFederais) => (o: Obra) => (d.local === 'estado' ? !!o.do_
 
 export function statusObras(d: ObrasFederais | null | undefined, area: string | null) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.obras) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.obras) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const l = area ? d.obras.filter((o) => o.area === area) : d.obras
   const p = l.filter(minha(d)).filter(parada).length
   return p ? `${p} ${p === 1 ? 'obra parada' : 'obras paradas'}` : `${l.length} ${l.length === 1 ? 'obra' : 'obras'}`
@@ -121,7 +121,7 @@ export function PainelObras({ d, area, estado }: { d: ObrasFederais | null | und
     return (
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Obras federais</b><small>obras com dinheiro da União, paradas primeiro</small></div>
-        <p className="dica">{d && d.erro ? 'A busca no Obrasgov.br não deu certo desta vez; ela tenta de novo na próxima coleta automática (todo dia às 6h).' : 'As obras aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
+        <p className="dica">{d && d.erro ? 'A busca no Obrasgov.br não deu certo desta vez; ela tenta de novo na próxima coleta automática (dias úteis às 6h).' : 'As obras aparecem aqui depois da primeira coleta automática (dias úteis às 6h).'}</p>
       </section>
     )
   }
@@ -170,7 +170,7 @@ export function PainelObras({ d, area, estado }: { d: ObrasFederais | null | und
       </div>
       {d.aviso && <p className="dica">{d.aviso}{d.parcial ? ' Nesta coleta parte das obras ficou sem o % feito; a próxima completa.' : ''}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />
-      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Obrasgov.br, Ministério da Gestão · todo dia às 6h</span></p>
+      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Obrasgov.br, Ministério da Gestão · dias úteis às 6h</span></p>
       <Desatualizado d={d} />
       {aberta && <Folha o={aberta} fechar={() => setAberta(null)} />}
     </section>

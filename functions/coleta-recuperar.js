@@ -10,6 +10,7 @@
  */
 const H = 3600e3
 const MAX_POR_DIA = 3
+const { semColeta } = require('./dia-de-coleta')
 const diaDe = (agora) => new Date(agora - 3 * H).toISOString().slice(0, 10)
 const inicioDoDia = (agora) => { const d = new Date(agora - 3 * H); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 3 * H }
 
@@ -20,6 +21,7 @@ const inicioDoDia = (agora) => { const d = new Date(agora - 3 * H); return Date.
  */
 function decidir(st, agora = Date.now()) {
   st = st || {}
+  if (semColeta(agora)) return { disparar: false, motivo: `hoje não tem coleta (${semColeta(agora)})` }
   const hoje = inicioDoDia(agora)
   const hora = Math.floor((agora - hoje) / H)
   if (hora < 7 || hora > 20) return { disparar: false, motivo: 'fora do horário de recuperar (7h às 20h)' }
@@ -40,7 +42,7 @@ async function rodar({ db, avisar, agora = Date.now(), log = console.log, argv =
     const st = (await db().ref('coleta_status').get()).val() || {}
     const feitas = Number(st.recuperar && st.recuperar[diaDe(agora)]) || 0
     const texto = feitas >= MAX_POR_DIA
-      ? `A coleta de dados caiu de novo (código ${cod}), pela ${feitas}ª vez hoje. O painel continua com os últimos dados bons; amanhã às 6h ela roda de novo.`
+      ? `A coleta de dados caiu de novo (código ${cod}), pela ${feitas}ª vez hoje. O painel continua com os últimos dados bons; no próximo dia útil, às 6h, ela roda de novo.`
       : `A coleta de dados caiu no meio (código ${cod}). O painel continua com os últimos dados bons e a rotina do Google tenta de novo sozinha na próxima hora.`
     log(texto)
     await avisar('A coleta de dados caiu', texto, 'conferencia-coleta').catch((x) => log(`aviso não saiu: ${String(x.message || x).slice(0, 120)}`))

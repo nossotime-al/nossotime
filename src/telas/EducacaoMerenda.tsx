@@ -151,7 +151,7 @@ function Folha({ q, d, fechar, local }: { q: Qual; d: EducacaoGasto; fechar: () 
 
 export function statusEducMerenda(d: EducacaoGasto | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || (!d.educacao && !d.merenda)) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || (!d.educacao && !d.merenda)) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const anos = d.educacao?.anos ?? []
   const m = anos[anos.length - 1]?.mde
   if (m?.aplicado != null) return `${pct(m.aplicado)} na educação${cumpre(m) ? ' · cumpre a lei' : ' · abaixo dos 25%'}`
@@ -174,7 +174,7 @@ export function PainelEducMerenda({ d, local }: { d: EducacaoGasto | null | unde
     return (
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Educação e merenda</b><small>as regras da lei e o dinheiro da merenda</small></div>
-        <p className="dica">{d && d.erro ? 'A busca no Tesouro e no Portal da Transparência não deu certo desta vez. Tenta de novo na próxima coleta automática (todo dia às 6h).' : 'Os números aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
+        <p className="dica">{d && d.erro ? 'A busca no Tesouro e no Portal da Transparência não deu certo desta vez. Tenta de novo na próxima coleta automática (dias úteis às 6h).' : 'Os números aparecem aqui depois da primeira coleta automática (dias úteis às 6h).'}</p>
       </section>
     )
   }

@@ -21,7 +21,7 @@ const texto = (l: string[]) => (l.length ? l.join('; ') : 'nenhum decêndio')
 
 export function statusZarc(d: ZarcDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.estado) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.estado) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return d.cidade ? `${int(d.cidade.culturas)} culturas com calendário na cidade, safra ${d.safra}` : `${int(d.estado.culturas)} culturas com calendário no estado, safra ${d.safra}`
 }
 

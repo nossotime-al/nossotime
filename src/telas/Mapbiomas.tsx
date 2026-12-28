@@ -72,7 +72,7 @@ function Cob({ c, onde }: { c: Cobertura; onde: string }) {
 export function statusMapbiomas(d: MapbiomasDados | null | undefined) {
   if (d === undefined) return 'carregando'
   const l = d?.cidade ?? d?.estado
-  if (!d || !l || (!l.cobertura && !l.desmatamento)) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !l || (!l.cobertura && !l.desmatamento)) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return l.desmatamento ? `${um(l.desmatamento.total)} ha desmatados em ${l.desmatamento.ano}` : `${um(l.cobertura?.natural_pct)}% com vegetação nativa`
 }
 

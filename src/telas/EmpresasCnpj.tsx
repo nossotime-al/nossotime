@@ -31,7 +31,7 @@ function Comparar({ agora, antes, maiorBom }: { agora?: number; antes?: number; 
 
 export function statusEmpresasCnpj(d: EmpresasCnpjDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.ativas == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.ativas == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${n(d.abertas_ano)} abertas e ${n(d.fechadas_ano)} fechadas em ${d.ano}`
 }
 

@@ -124,7 +124,7 @@ function ListaSec({ s, abrir }: { s: Sec; abrir: (c: ContratoPncp) => void }) {
 
 export function statusCompras(d: ComprasPncp | null | undefined, area: string | null) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.secretarias) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.secretarias) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const secs = Object.values(d.secretarias).filter((s) => !area || s.area === area)
   const n = secs.reduce((t, s) => t + (s.quantos || 0), 0)
   const abertas = (d.compras ?? []).filter((c) => !area || c.area === area).length
@@ -151,7 +151,7 @@ export function PainelCompras({ d, area, governo, local }: { d: ComprasPncp | nu
     return (
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Compras e contratos</b><small>o que {quem} publicou no PNCP</small></div>
-        <p className="dica">{d && d.erro ? 'A busca no Portal Nacional de Contratações Públicas não deu certo desta vez. Tenta de novo na próxima coleta automática (todo dia às 6h).' : 'Os contratos e as compras aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
+        <p className="dica">{d && d.erro ? 'A busca no Portal Nacional de Contratações Públicas não deu certo desta vez. Tenta de novo na próxima coleta automática (dias úteis às 6h).' : 'Os contratos e as compras aparecem aqui depois da primeira coleta automática (dias úteis às 6h).'}</p>
       </section>
     )
   }

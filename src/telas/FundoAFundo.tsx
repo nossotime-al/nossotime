@@ -26,7 +26,7 @@ const data = (s?: string) => (s ? s.slice(0, 10).split('-').reverse().join('/') 
 
 export function statusFundo(d: FundoDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.planos == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.planos == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${d.ativos} planos em vigência · ${reais(d.valor_ativos)}`
 }
 
@@ -70,7 +70,7 @@ export function PainelFundo({ d }: { d: FundoDados | null | undefined }) {
       </>}
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />
-      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'Transferegov'} · atualiza todo dia</span></p>
+      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'Transferegov'} · atualiza nos dias úteis</span></p>
       <Desatualizado d={d} />
     </section>
   )

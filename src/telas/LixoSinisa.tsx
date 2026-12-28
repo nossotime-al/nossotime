@@ -24,7 +24,7 @@ const val = (v: unknown, un: string) => {
 
 export function statusLixo(d: LixoDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.coleta_total === undefined) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.coleta_total === undefined) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   if (d.respondeu === false) return 'a prefeitura não respondeu ao SINISA'
   return `coleta em ${val(d.coleta_total, '%')} da população`
 }

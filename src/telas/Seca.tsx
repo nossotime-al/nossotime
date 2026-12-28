@@ -21,7 +21,7 @@ const daAna = (u?: string) => !!u && /^https:\/\/monitordesecas\.ana\.gov\.br\//
 
 export function statusSeca(d: SecaDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.atual) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.atual) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${d.pior_nome} · ${d.mes}`
 }
 

@@ -20,7 +20,7 @@ const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZ
 
 export function statusInternetAnatel(d: InternetAnatelDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.densidade) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.densidade) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const x = d.densidade
   return x.cidade != null ? `${um(x.cidade)} acessos por 100 domicílios, ${x.posicao}ª de ${x.cidades} cidades` : `${um(x.estado)} acessos por 100 domicílios no estado`
 }

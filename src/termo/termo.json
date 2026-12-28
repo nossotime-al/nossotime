@@ -1,5 +1,5 @@
 {
-  "versao": "1.14",
+  "versao": "1.15",
   "data": "2026-12-28",
   "empresa": {
     "nome": "Nosso Time",
@@ -222,7 +222,7 @@
       "id": "robos",
       "titulo": "Rotinas automáticas",
       "blocos": [
-        "- Coleta diária dos dados públicos, às 6h, e conferência dos contratos às 6h, 13h e 20h. Usam só dados públicos.",
+        "- Coleta dos dados públicos às 6h e conferência dos contratos às 6h, 13h e 20h, de segunda a sexta, menos nos feriados. Usam só dados públicos.",
         "- Lembrete de cobrança não vista em 2 horas, comandos que se repetem e aviso antes do prazo vencer.",
         "- Relatório da semana na segunda-feira, às 8h.",
         "- Cartões fechados há mais de 90 dias vão para o arquivo. Nada é apagado.",

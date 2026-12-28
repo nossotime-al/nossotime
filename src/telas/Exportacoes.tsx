@@ -27,7 +27,7 @@ const sinal = (v: number | null) => (v == null ? '' : ` (${v > 0 ? '+' : ''}${um
 
 export function statusComex(d: ComexDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.exportacoes == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.exportacoes == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${dolar(d.exportacoes)} exportados em ${d.ano}${sinal(d.var_exportacoes)}`
 }
 

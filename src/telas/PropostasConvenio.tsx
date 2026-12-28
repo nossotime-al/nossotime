@@ -28,7 +28,7 @@ const data = (s?: string) => (s ? s.slice(0, 10).split('-').reverse().join('/') 
 
 export function statusPropostas(d: PropostasDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.total == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.total == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const c = d.grupos?.find((g) => g.grupo === 'complementar')
   return c ? `${c.n} esperando o governo complementar` : `${d.total} propostas em 3 anos`
 }
@@ -91,7 +91,7 @@ export function PainelPropostas({ d }: { d: PropostasDados | null | undefined })
       </>}
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />
-      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'Transferegov'} · atualiza todo dia</span></p>
+      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'Transferegov'} · atualiza nos dias úteis</span></p>
       <Desatualizado d={d} />
     </section>
   )

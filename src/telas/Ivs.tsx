@@ -39,7 +39,7 @@ function Mudou({ agora, antes, menorMelhor }: { agora: unknown; antes: unknown; 
 
 export function statusIvs(d: IvsDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.estado || typeof d.estado.ivs !== 'number') return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.estado || typeof d.estado.ivs !== 'number') return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `IVS ${ind(d.estado.ivs)} e IDHM ${ind(d.estado.idhm)} no estado (${d.estado.ano})`
 }
 

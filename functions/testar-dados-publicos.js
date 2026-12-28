@@ -269,9 +269,9 @@ teste('recursos federais: nome de ação com ponto ou barra não derruba a grava
   assert.ok(chaves.some((k) => /10․973/.test(k)), 'o nome da ação tem que continuar legível')
 })
 
-teste('SISVAN não gasta 1 hora todo dia: só aos domingos e com vigia de relógio', () => {
+teste('SISVAN não gasta 1 hora todo dia: só uma vez por semana e com vigia de relógio', () => {
   const rodar = ler('functions/coleta-rodar.js')
-  assert.match(rodar, /domingo/, 'SISVAN tem que ficar só para domingo na coleta diária')
+  assert.match(rodar, /const comSisvan = [^\n]*primeiroDesde\(1\)/, 'SISVAN tem que ficar só para o primeiro dia de coleta da semana')
   assert.match(rodar, /f\.id !== 'sisvan'/, 'nos outros dias a coleta tem que rodar sem o SISVAN')
   assert.match(ler('functions/sisvan.js'), /setInterval\(/, 'SISVAN precisa do vigia de relógio (leitura travada não manda pedaços)')
 })
@@ -1756,22 +1756,22 @@ teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela
 teste('coleta que cai se recupera sozinha: 4 GiB, rotina tenta de novo até 3 vezes no dia e avisa o dono (dono 19/12)', async () => {
   const { decidir, rodar } = require('./coleta-recuperar')
   const as = (dia, h, m = 0) => Date.UTC(2026, 11, dia, h + 3, m) // hora de Maceió
-  // caso de 19/12: a coleta das 6h morreu sem memória; a última boa foi ontem
-  const caiu = { por_onde: { 'google-sao-paulo': { em: as(18, 6, 16) } }, em_andamento: { em: as(19, 6, 8) } }
-  assert.strictEqual(decidir(caiu, as(19, 7, 7)).disparar, false, 'coleta com menos de 2 horas pode estar rodando: espera')
-  assert.strictEqual(decidir(caiu, as(19, 9, 7)).disparar, true, 'coleta caída (marca velha) tem que ser disparada de novo')
-  assert.strictEqual(decidir({ ...caiu, em_andamento: null }, as(19, 7, 7)).disparar, true, 'sem marca (a coleta avisou que caiu): tenta já')
-  assert.strictEqual(decidir({ por_onde: { 'google-sao-paulo': { em: as(19, 6, 20) } } }, as(19, 9, 7)).disparar, false, 'coleta de hoje já terminou')
-  assert.strictEqual(decidir({ por_onde: {} }, as(19, 5, 7)).disparar, false, 'antes das 7h não mexe (a das 6h ainda vai rodar)')
-  assert.strictEqual(decidir({ por_onde: {}, recuperar: { '2026-12-19': 3 } }, as(19, 15, 7)).disparar, false, 'no máximo 3 por dia')
+  // caso de 19/12 (aqui em 22/12, terça: 19/12 foi sábado, e sábado não tem mais coleta): a coleta das 6h morreu sem memória; a última boa foi ontem
+  const caiu = { por_onde: { 'google-sao-paulo': { em: as(21, 6, 16) } }, em_andamento: { em: as(22, 6, 8) } }
+  assert.strictEqual(decidir(caiu, as(22, 7, 7)).disparar, false, 'coleta com menos de 2 horas pode estar rodando: espera')
+  assert.strictEqual(decidir(caiu, as(22, 9, 7)).disparar, true, 'coleta caída (marca velha) tem que ser disparada de novo')
+  assert.strictEqual(decidir({ ...caiu, em_andamento: null }, as(22, 7, 7)).disparar, true, 'sem marca (a coleta avisou que caiu): tenta já')
+  assert.strictEqual(decidir({ por_onde: { 'google-sao-paulo': { em: as(22, 6, 20) } } }, as(22, 9, 7)).disparar, false, 'coleta de hoje já terminou')
+  assert.strictEqual(decidir({ por_onde: {} }, as(22, 5, 7)).disparar, false, 'antes das 7h não mexe (a das 6h ainda vai rodar)')
+  assert.strictEqual(decidir({ por_onde: {}, recuperar: { '2026-12-22': 3 } }, as(22, 15, 7)).disparar, false, 'no máximo 3 por dia')
   // conta a tentativa e manda disparar; o --caiu tira a marca e avisa o dono
   dados.coleta_status = { ...caiu, em_andamento: null }
   const db = () => ({ ref })
   const avisos = []
-  assert.strictEqual(await rodar({ db, avisar: async (t) => avisos.push(t), agora: as(19, 7, 7), log: () => undefined, argv: [] }), 'DISPARAR')
-  assert.strictEqual(dados.coleta_status.recuperar['2026-12-19'], 1)
-  dados.coleta_status.em_andamento = { em: as(19, 7, 8) }
-  assert.strictEqual(await rodar({ db, avisar: async (t) => avisos.push(t), agora: as(19, 7, 20), log: () => undefined, argv: ['--caiu', '134'] }), 'CAIU')
+  assert.strictEqual(await rodar({ db, avisar: async (t) => avisos.push(t), agora: as(22, 7, 7), log: () => undefined, argv: [] }), 'DISPARAR')
+  assert.strictEqual(dados.coleta_status.recuperar['2026-12-22'], 1)
+  dados.coleta_status.em_andamento = { em: as(22, 7, 8) }
+  assert.strictEqual(await rodar({ db, avisar: async (t) => avisos.push(t), agora: as(22, 7, 20), log: () => undefined, argv: ['--caiu', '134'] }), 'CAIU')
   assert.ok(!dados.coleta_status.em_andamento, 'coleta que caiu tem que tirar a marca "em andamento"')
   assert.deepStrictEqual(avisos, ['A coleta de dados caiu'])
   // ligado nos lugares certos
@@ -1827,7 +1827,7 @@ teste('vigia da coleta: avisa quando a rotina do Google ou a coleta ficam 2 hora
   assert.doesNotMatch(ler('gcp/robo-job.sh'), /curl -sf -X POST/, 'subir não pode falhar calado')
   assert.match(ler('functions/coleta-rodar.js'), /coleta_status\/por_onde\/\$\{ONDE\}/)
   // 15/12: a reserva atrasada do GitHub (rodou às 4h) achou que o Google tinha parado; a folga tem que ser de 26 horas
-  assert.match(ler('functions/coleta-rodar.js'), /Date\.now\(\) - u\.em < 26 \* 3600e3/, 'reserva com menos de 26 horas dá alarme falso quando o GitHub atrasa')
+  assert.match(ler('functions/coleta-rodar.js'), /tempoDeColeta\(u\.em, Date\.now\(\)\) < 26 \* 3600e3/, 'reserva com menos de 26 horas dá alarme falso quando o GitHub atrasa')
 })
 
 

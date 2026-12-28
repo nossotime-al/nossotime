@@ -24,7 +24,7 @@ const ind = (v: number | null) => (v == null ? '-' : numBR(v, { minimumFractionD
 
 export function statusVaar(d: VaarDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || d.ano == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || d.ano == null) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return d.beneficiario ? `recebe ${reais(d.valor_previsto)} em ${d.ano}` : `fora do VAAR ${d.ano}`
 }
 

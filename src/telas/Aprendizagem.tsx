@@ -28,7 +28,7 @@ const BASICO = ['agua', 'esgoto', 'energia', 'internet', 'acessibilidade']
 
 export function statusAprendizagem(d: AprendizagemDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || (!d.alfabetizacao && !d.saeb)) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || (!d.alfabetizacao && !d.saeb)) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const a = d.alfabetizacao
   if (a && !a.erro && a.alfabetizados != null) return `${pc(a.alfabetizados)} alfabetizados no 2º ano`
   if (a && !a.erro && a.cidades) return `${a.abaixo_meta ?? 0} cidades abaixo da meta`

@@ -25,7 +25,7 @@ function Var({ agora, antes }: { agora: number; antes: number }) {
 
 export function statusSrag(d: SragDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.local) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.local) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   return `${int(d.local.casos)} internações e ${int(d.local.obitos)} mortes por SRAG em ${d.ano}`
 }
 
@@ -69,7 +69,7 @@ export function PainelSrag({ d }: { d: SragDados | null | undefined }) {
       </>}
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />
-      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'Ministério da Saúde, SIVEP-Gripe'} · todo dia</span></p>
+      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'Ministério da Saúde, SIVEP-Gripe'} · dias úteis</span></p>
       <Desatualizado d={d} />
     </section>
   )

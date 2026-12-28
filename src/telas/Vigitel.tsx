@@ -26,7 +26,7 @@ function Compara({ i }: { i: Indicador }) {
 
 export function statusVigitel(d: VigitelDados | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || !d.indicadores) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  if (!d || !d.indicadores) return d && d.erro ? 'a busca falhou; tenta de novo no próximo dia útil' : 'aguardando coleta'
   const ob = d.indicadores.find((i) => i.id === 'obesid_i')
   return ob ? `obesidade ${pct(ob.valor)} em ${d.capital} (${ob.ano}), ${ob.posicao}ª de ${ob.de} capitais` : `${d.indicadores.length} fatores de risco em ${d.capital}`
 }
