@@ -116,7 +116,7 @@ export const MANUAL: Funcao[] = [
   f('Administrador', 'trocar de órgão', /troc\w+ (?:de )?(?:orgao|secretaria)/, 'Quem trabalha em mais de um órgão troca no menu do alto, em Trocar de órgão.'),
   f('Administrador', 'setores', /\bsetor(?:es)?\b/, 'As áreas dentro da secretaria. O administrador cria em ADM, Setores, no computador.'),
   f('Administrador', 'convite de acesso', /convites? (?:de acesso|para (?:o app|pessoa|servidor))|link de convite/, 'Um link que dá acesso ao app e vale uma vez. O administrador cria em ADM, no computador, e manda para a pessoa.'),
-  f('Administrador', 'lixeira', /\blixeira\b/, 'O que foi apagado fica na lixeira por 30 dias. O administrador do órgão pode restaurar, em ADM, no computador.'),
+  f('Administrador', 'lixeira', /\blixeira\b/, 'O que foi apagado fica na lixeira por 30 dias. O administrador do órgão pode restaurar, em ADM, no computador. Depois disso é apagado de vez.'),
   f('Administrador', 'ADM', /\badm\b|administrador/, 'A área do administrador do órgão: convidar pessoas, criar setores, mandar link de nova senha, desativar acesso e restaurar da lixeira.' + PC),
   // configurações
   f('Configurações', 'senha de 6 dígitos', /senha de (?:6|seis)(?: digitos)?|(?:6|seis) digitos/, 'Confirma as ações importantes, como apagar e abrir o pente-fino. É diferente da senha de entrar. Para trocar: Configurações, Senha.'),

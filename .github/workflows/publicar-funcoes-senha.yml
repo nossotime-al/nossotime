@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [functions/anexo.js, functions/testar-anexo.js, functions/robo-anexo-rodar.js, functions/apagar.js, functions/senha.js, functions/pente-fino*.js, functions/espelho.js, functions/conexoes.js, functions/conexoes-paginas.js, functions/paginas-dados.json, functions/publicar-acoes.sh, .github/workflows/publicar-funcoes-senha.yml]
+    paths: [functions/lixeira.js, functions/testar-lixeira.js, functions/lixeira-rodar.js, functions/anexo.js, functions/testar-anexo.js, functions/robo-anexo-rodar.js, functions/apagar.js, functions/senha.js, functions/pente-fino*.js, functions/espelho.js, functions/conexoes.js, functions/conexoes-paginas.js, functions/paginas-dados.json, functions/publicar-acoes.sh, .github/workflows/publicar-funcoes-senha.yml]
 permissions:
   contents: read
 concurrency:
@@ -27,6 +27,8 @@ jobs:
       - run: node scripts/trava-senha.mjs
       # dono 27/12: anexo de outro cliente tem que ser barrado antes de publicar a função anexoSeguro
       - run: node functions/testar-anexo.js
+      # dono 28/12: a lixeira só apaga o que passou de 30 dias, com os anexos só daquele item
+      - run: node functions/testar-lixeira.js
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
@@ -49,6 +51,14 @@ jobs:
       # dono 27/12: depois de publicar, o robô tenta abrir anexo de outro cliente no servidor de verdade e tem que ser barrado
       - name: Robô do anexo
         run: node robo-anexo-rodar.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+      # dono 28/12: lixeira que apaga de vez (todo dia às 3h); a primeira rodada só conta
+      - name: Publicar a limpeza da lixeira
+        run: bash functions/publicar-acoes.sh lixeira
+      - name: Contar a lixeira (primeira rodada, não apaga)
+        run: node lixeira-rodar.js
         working-directory: functions
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}

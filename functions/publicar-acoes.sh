@@ -51,6 +51,24 @@ if [ "$1" = sentinela ]; then
   evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
   exit 0
 fi
+# Opção "lixeira" (dono 28/12): apaga de vez o que passou de 30 dias na lixeira, todo dia às 3h de Maceió (functions/lixeira.js).
+lixeira_de_vez() {
+  gcloud functions deploy limparLixeira $base --entry-point=limparLixeira --memory=2Gi --cpu=1 --max-instances=1 --timeout=540s \
+    --trigger-http --no-allow-unauthenticated >/dev/null
+  URL=$(gcloud functions describe limparLixeira --gen2 --region=us-central1 --format='value(serviceConfig.uri)')
+  SA=$(gcloud projects describe $P --format='value(projectNumber)')-compute@developer.gserviceaccount.com
+  gcloud functions add-invoker-policy-binding limparLixeira --region=us-central1 --member="serviceAccount:$SA" --quiet >/dev/null
+  gcloud scheduler jobs delete limpar-lixeira --location=us-central1 --quiet 2>/dev/null || true
+  gcloud scheduler jobs create http limpar-lixeira --location=us-central1 \
+    --schedule="0 3 * * *" --time-zone="America/Maceio" --uri="$URL" --http-method=POST --attempt-deadline=540s \
+    --oidc-service-account-email="$SA" --oidc-token-audience="$URL" >/dev/null
+  echo "OK limparLixeira (todo dia às 3h)"
+}
+if [ "$1" = lixeira ]; then
+  lixeira_de_vez
+  echo PUBLICADO_OK
+  exit 0
+fi
 # Opção "anexo" (dono 27/12): a função que entrega anexo só para quem pode ver (mesmo cliente, secretaria, conversa).
 anexo_seguro() {
   gcloud functions deploy anexoSeguro $base --entry-point=anexoSeguro --memory=512Mi --cpu=1 --concurrency=40 --max-instances=10 --timeout=60s \

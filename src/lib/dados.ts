@@ -616,7 +616,7 @@ export async function marcarPeloArroba(item: Item, eu: Membro, marcados: Convida
   }
   for (const m of marcados) if (m.id !== eu.id) avisarQuemEntra(item, m, `${eu.nome} marcou você: ${item.titulo}`, texto.slice(0, 200))
 }
-/* Lixeira (Diretriz V15): excluir não apaga de vez. Fica 30 dias na lixeira e o ADM pode restaurar. */
+/* Lixeira (Diretriz V15): excluir manda para a lixeira. Fica 30 dias e o ADM pode restaurar; depois o servidor apaga de vez (functions/lixeira.js). */
 export type NaLixeira = { id: string; tipo: 'item' | 'reuniao'; titulo: string; dados: Record<string, unknown>; excluido_por: string; excluido_nome: string; excluido_em: number }
 const euMesmo = () => ({ uid: auth.currentUser?.uid ?? '', nome: auth.currentUser?.displayName ?? '' })
 export const excluirItem = async (item: Item) => {
