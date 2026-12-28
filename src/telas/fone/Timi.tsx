@@ -12,6 +12,8 @@ import { doCampo, quando, textoChatFechado, type Item, type Reuniao } from '../.
 import { rotaItem } from '../../lib/foraDoPlano'
 import { ORG } from '../../lib/firebase'
 import { useDispositivo } from '../../lib/bloqueio'
+import { cartaoDadoPng, nomeDoCartao, quadroDoTexto } from '../../lib/cartaoDado'
+import { entregarArquivo } from '../../lib/entregarArquivo'
 import { conceitosDe, GESTAO, type Conceito } from '../../lib/primeiroUso'
 import type { QuadroTimi } from '../../lib/agente/dados'
 import { telaDoTimi, type Fala } from '../../lib/timi'
@@ -78,13 +80,16 @@ function Copiar({ texto }: { texto: string }) {
 
 /** Dado público respondido pelo Timi: o texto já traz o número, a fonte e a última atualização. O pente-fino é reservado e não se compartilha. */
 const ehDadoPublico = (f: Fala) => f.de === 'timi' && !f.reservado && /^dados(:|$)/.test(f.abrir ?? '') && /Última atualização:/.test(f.texto)
-/** Compartilhar o dado (dono 28/12 10h29): vai o número, a fonte e a data da atualização, pelo aplicativo que a pessoa escolher. */
-function Compartilhar({ texto }: { texto: string }) {
-  const manda = () => {
-    if (navigator.share) { void navigator.share({ text: texto }).catch(() => {}); return } // desistiu na janela do aparelho: nada a fazer
-    window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener')
+/** Compartilhar o dado (dono 28/12 11h36: "tem que ir o cartãozinho"): vai o cartão em imagem, com o número, a fonte e a data da atualização. */
+function Compartilhar({ texto, quadro }: { texto: string; quadro?: QuadroTimi }) {
+  const [monta, setMonta] = useState(false)
+  const manda = async () => {
+    if (monta) return
+    setMonta(true)
+    try { const q = quadro ?? quadroDoTexto(texto); await entregarArquivo(await cartaoDadoPng(q), nomeDoCartao(q), 'image/png') } catch { window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener') } // aparelho sem desenho: vai o texto
+    setMonta(false)
   }
-  return <button type="button" className="tm-abrir" onClick={manda}>Compartilhar<Ajuda chave="tm-compartilhar" /></button>
+  return <button type="button" className="tm-abrir" disabled={monta} onClick={() => void manda()}>Compartilhar<Ajuda chave="tm-compartilhar" /></button>
 }
 
 /** Apagar o que a própria pessoa escreveu (dono 27/12 12h02): a lixeira ao lado do balão, com uma confirmação curta embaixo. */
@@ -157,7 +162,7 @@ export function ConversaTimi({ arquivos, mudarArquivos, escrito, explica, tipo, 
             return <Fragment key={f.id ?? k}>{oDia(f.em) !== oDia(falas[k - 1]?.em) && <small className="tm-dia">{oDia(f.em)}</small>}<div data-fala={f.id} className={'tm-f ' + f.de}>
               {f.quadro ? <Quadro q={f.quadro} /> : <p>{f.feito && <Icone n="ok" t={20} />}{f.texto}</p>}
               {achados.length > 0 && <div className="tm-achados">{vejo.map((a) => <button key={a.id} type="button" onClick={() => ir(a.abre)}><span>{a.titulo}</span><b className={'c-' + a.cor}>{a.lado}</b></button>)}{vejo.length < achados.length && <button type="button" onClick={() => setTodos(k)}><span>Ver mais {achados.length - vejo.length}</span></button>}</div>}
-              {ehDadoPublico(f) && <span className="tm-botoes"><Compartilhar texto={f.texto} />{verMais && k === ultima && <button type="button" className="tm-abrir" disabled={pensa} onClick={verMais}>Ver mais</button>}</span>}
+              {ehDadoPublico(f) && <span className="tm-botoes"><Compartilhar texto={f.texto} quadro={f.quadro} />{verMais && k === ultima && <button type="button" className="tm-abrir" disabled={pensa} onClick={verMais}>Ver mais</button>}</span>}
               {abreAqui(f.abrir) && <button type="button" className="tm-abrir" onClick={() => (f.abrir === 'formulario' ? formulario() : ir(telaDoTimi(f.abrir)![1]))}>{telaDoTimi(f.abrir)![0]}</button>}
               {f.aviso && !ficha && respostas(f).length > 0 && <span className="tm-resp">{respostas(f).map((r) => <button key={r.nome} type="button" disabled={pensa} onClick={() => responder(r.acao)}>{r.nome}</button>)}</span>}
               {f.texto && !f.montou && !f.reservado && <Copiar texto={[f.texto, ...achados.map((a) => `${a.titulo}: ${a.lado}`)].join('\n')} />}

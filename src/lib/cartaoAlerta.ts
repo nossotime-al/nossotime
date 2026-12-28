@@ -24,11 +24,12 @@ export type CartaoAlerta = {
 }
 
 const L = 1080, M = 84
-const FONTE = 'Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+export const FONTE_DO_CARTAO = 'Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+const FONTE = FONTE_DO_CARTAO
 const TOM = { ruim: '#FF6B6B', bom: '#4FE3A1', neutro: '#5BB8F5' } as const
 
 type Ctx = CanvasRenderingContext2D
-function quebrar(c: Ctx, texto: string, largura: number, max: number): string[] {
+export function quebrar(c: Ctx, texto: string, largura: number, max: number): string[] {
   const out: string[] = []
   let linha = ''
   for (const p of texto.split(/\s+/).filter(Boolean)) {
@@ -47,17 +48,27 @@ function quebrar(c: Ctx, texto: string, largura: number, max: number): string[] 
   return out
 }
 
+/** O fundo azul-marinho da marca e o "nossotime." dos cartões que se compartilham. */
+export function fundoDoCartao(c: Ctx, altura: number) {
+  const g = c.createLinearGradient(0, 0, L, altura)
+  g.addColorStop(0, '#0B2A55'); g.addColorStop(1, '#061630')
+  c.fillStyle = g; c.fillRect(0, 0, L, altura)
+  c.strokeStyle = 'rgba(91,184,245,.06)'; c.lineWidth = 1
+  for (let x = 0; x <= L; x += 36) { c.beginPath(); c.moveTo(x + .5, 0); c.lineTo(x + .5, altura); c.stroke() }
+  for (let y = 0; y <= altura; y += 36) { c.beginPath(); c.moveTo(0, y + .5); c.lineTo(L, y + .5); c.stroke() }
+}
+export function marcaDoCartao(c: Ctx, x: number, y: number) {
+  c.font = `800 44px ${FONTE}`
+  c.fillStyle = '#FFFFFF'; c.fillText('nossotime', x, y)
+  c.fillStyle = '#5BB8F5'; c.fillText('.', x + c.measureText('nossotime').width, y)
+}
+
 /** Desenha (ou só mede, com desenhar=false) o cartão e devolve a altura usada. */
 function montar(c: Ctx, d: CartaoAlerta, desenhar: boolean, altura: number): number {
   const cor = TOM[d.tom]
   const w = L - 2 * M
   if (desenhar) {
-    const g = c.createLinearGradient(0, 0, L, altura)
-    g.addColorStop(0, '#0B2A55'); g.addColorStop(1, '#061630')
-    c.fillStyle = g; c.fillRect(0, 0, L, altura)
-    c.strokeStyle = 'rgba(91,184,245,.06)'; c.lineWidth = 1
-    for (let x = 0; x <= L; x += 36) { c.beginPath(); c.moveTo(x + .5, 0); c.lineTo(x + .5, altura); c.stroke() }
-    for (let y = 0; y <= altura; y += 36) { c.beginPath(); c.moveTo(0, y + .5); c.lineTo(L, y + .5); c.stroke() }
+    fundoDoCartao(c, altura)
     c.fillStyle = cor; c.fillRect(0, 0, 14, altura)
   }
   let y = M
@@ -65,8 +76,7 @@ function montar(c: Ctx, d: CartaoAlerta, desenhar: boolean, altura: number): num
   c.textBaseline = 'top'
   c.font = `800 44px ${FONTE}`
   if (desenhar) {
-    c.fillStyle = '#FFFFFF'; c.fillText('nossotime', M, y)
-    c.fillStyle = '#5BB8F5'; c.fillText('.', M + c.measureText('nossotime').width, y)
+    marcaDoCartao(c, M, y)
     c.font = `500 28px ${FONTE}`; c.fillStyle = 'rgba(232,238,248,.7)'; c.textAlign = 'right'
     c.fillText(d.data, L - M, y + 10); c.textAlign = 'left'
   }

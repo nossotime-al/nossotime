@@ -212,8 +212,9 @@ const LEITURAS_OUTROS = {
     N('com_plano', 'O número de cidades com plano municipal de segurança', 'Cidades com plano de segurança', 'cidades com plano', d.com_plano, { bom: SOBE, ref: String(d.edicao || ''), setor: 'seguranc|prevenc' }),
   ]) },
   anuario: { fontes: ['anuario_fbsp'], fonte: 'Anuário Brasileiro de Segurança Pública', plural: 'números', ler: ({ anuario_fbsp: d }) => lista(d && d.tabelas).filter((t) => t.id && t.principal).map((t) => {
-    const bom = /^armas/.test(t.id) ? SOBE : /desaparecid/.test(t.id) ? null : CAI, p = t.principal
-    return N(t.id, `O número do estado em ${minus(t.titulo)}`, t.titulo, t.titulo, p.uf, { bom, casas: 1, ref: String(d.ano_dados || ''), ...(/taxa/i.test(p.rotulo || '') ? media(p.brasil, 'a média do Brasil') : {}), setor: 'seguranc|prevenc|inteligencia' })
+    const bom = /^armas/.test(t.id) ? SOBE : /desaparecid/.test(t.id) ? null : CAI, p = t.principal, taxa = /taxa/i.test(p.rotulo || '')
+    // "Estelionato: 780" parecia quantidade, e é taxa (dono compartilhou assim em 28/12)
+    return N(t.id, `${taxa ? 'A taxa' : 'O número'} do estado em ${minus(t.titulo)}`, taxa ? `${t.titulo} (taxa)` : t.titulo, t.titulo, p.uf, { bom, casas: 1, ref: String(d.ano_dados || ''), ...(taxa ? media(p.brasil, 'a média do Brasil') : {}), setor: 'seguranc|prevenc|inteligencia' })
   }) },
   armas: oficial('sinarm_armas', 'SINARM, Polícia Federal', 'números', [
     [/^armas registradas/, { a: 'O número de armas registradas', nome: 'Armas registradas' }], [/^portes emitidos/, { a: 'O número de portes emitidos', nome: 'Portes de arma emitidos' }],
