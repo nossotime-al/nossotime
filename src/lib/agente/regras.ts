@@ -463,7 +463,7 @@ function aprender(t: string, b: string, c: Contexto): Entendido | null {
   const r = ensinar(/^onde\b/.test(b) && /\b(?:concluid|atrasad|fechad|abert|comando|tarefa)/.test(resto) ? 'consulto um comando' : resto, tipo)
   return r ? diz(r + (/Me diga|me diga|Me peça/.test(r) ? '\n\nSe quiser, me diga agora e eu preparo.' : '')) : null
 }
-const TELAS: [RegExp, string, string][] = [[/painel|inicio/, 'painel', 'Aqui está o Painel.'], [/atrasad/, 'atrasados', 'Aqui estão as atrasadas.'], [/demandas/, 'demandas', 'Aqui estão as Demandas.'], [/reunioes|agenda/, 'reunioes', 'Aqui estão as Reuniões.'], [/\bchat\b|conversas/, 'chat', 'Aqui está o Chat.'], [/configuracoes|ajustes/, 'configuracoes', 'Aqui estão as Configurações.'], [/formulario/, 'formulario', 'Aqui está o formulário.']]
+const TELAS: [RegExp, string, string][] = [[/painel|inicio/, 'painel', 'Aqui está o Painel.'], [/atrasad/, 'atrasados', 'Aqui estão as atrasadas.'], [/demandas/, 'demandas', 'Aqui estão as Demandas.'], [/reunioes|agenda/, 'reunioes', 'Aqui estão as Reuniões.'], [/\bchat\b|conversas/, 'chat', 'Aqui está o Chat.'], [/anotac/, 'anotacoes', 'Aqui estão as suas anotações.'], [/configuracoes|ajustes/, 'configuracoes', 'Aqui estão as Configurações.'], [/formulario/, 'formulario', 'Aqui está o formulário.']]
 function navegar(b: string): Entendido | null {
   if (/^(?:abr|vai|ir|va|me lev|mostr|ver)\w* .*\bdados publicos\b/.test(b)) return diz('Dados públicos ficam no menu do alto. Lá cada quadro tem os números e a análise do time.')
   const m = /^(?:abr(?:e|a|ir)|vai|ir|va|me leva|me leve)\s+(?:para |pra |pro |em |no |na |o |a |as |os |ao |tela (?:de |do |da )?)*([a-z ]{4,24})[.!]?$/.exec(b)
@@ -750,7 +750,30 @@ const PELO_FORMULARIO = 'Para criar, use o formulário. Ele está aqui embaixo.'
 function criar(t: string, b: string, c: Contexto, texto0: string): Entendido | null {
   const agora = c.agora ?? Date.now()
   if (/\?\s*$/.test(t) && !/^[a-z ]{3,30},? (?:voce |vc )?(?:pode|poderia|consegue) /.test(b) && !/^(?:cri|marc|agend|mand|ped)/.test(b)) return null
-  return criarLembrete(t, b, c, agora) ?? criarReuniao(t, b, c, agora) ?? criarComando(t, b, c, agora, texto0)
+  return criarAnotacao(t, b, c, agora) ?? criarLembrete(t, b, c, agora) ?? criarReuniao(t, b, c, agora) ?? criarComando(t, b, c, agora, texto0)
+}
+
+/*
+ * Minhas anotações (dono 27/12 22h20): "anota que...", "guarda para mim...", "minhas anotações: ..." vira anotação, que é só para guardar.
+ * "Me lembra de..." e "lembrete" continuam lembrete (tem dia). Qualquer perfil anota: é dela e só ela vê.
+ */
+export const ANOTAR = /^(?:anot(?:a|e|ar)|guard(?:a|e|ar)(?= (?:isso |isto |aqui |ai )?(?:(?:para|pra) mim|nas? (?:minhas? )?anotac|que\b|:)))(?: (?:ai|aqui|isso|isto))?(?: (?:para|pra) mim)?(?: (?:nas?|em) (?:minhas? )?anotac(?:ao|oes))?(?: (?:que|de|isso|isto))?\b\s*[:,]?\s*|^(?:(?:cri|faz|faca|coloc|poe|bot)\w*\s+(?:uma )?(?:nova )?anotacao|(?:minhas? |nova )?anotac(?:ao|oes)\s*[:,-])(?: (?:que|de|com))?\s*[:,]?\s*/
+function criarAnotacao(t: string, b: string, c: Contexto, agora: number): Entendido | null {
+  const m = ANOTAR.exec(b); if (!m) return null
+  const resto = t.slice(m[0].length), br = base(resto)
+  // dito com todas as letras ("minhas anotações:", "nas minhas anotações", "guarda para mim"): é anotação, mesmo com data no texto
+  const certeza = /anotac|^guard/.test(m[0])
+  if (!certeza) {
+    // "anota um comando: ...", "anota uma tarefa", "anota na agenda": é o outro pedido, como sempre foi
+    if (/^(?:(?:um|uma|o|a|outr[oa]|nov[oa]) )*(?:comando|tarefa|demanda|lembrete|reuniao|pedido|ordem)\b|^(?:na|no|em) (?:agenda|calendario)\b/.test(br)) return null
+    // "anota aí, Ana tem que renovar o contrato": é para a Ana, vira comando
+    const p = lerPessoas(resto, gente(c)); if (p.achadas.some((x) => x.trecho[0] <= 1)) return null
+    // "anota pra mim comprar remédio hoje": tem dia para lembrar, então é lembrete; "anota que..." é só para guardar
+    if (!/(?:^| )que\s*$/.test(m[0].trim() + ' ') && lerData(resto, agora, 9).temDia) return null
+  }
+  const x = arruma(resto)
+  if (palavras(base(x)).length === 0 && x.length < 3) return diz('Anotar o quê? Me diga e eu guardo nas suas anotações.', [], '', { texto: 'anota que' })
+  return { j: montado('anotacao', { titulo: tituloEPedido(maiuscula(x))[0], descricao: maiuscula(x) }) }
 }
 
 function criarLembrete(t: string, b: string, c: Contexto, agora: number): Entendido | null {
@@ -966,6 +989,7 @@ function consultaReunioes(t: string, b: string, c: Contexto, agora: number): Ent
 function consultaAvulsas(b: string, c: Contexto, agora: number): Entendido | null {
   const { vida: v } = c, uid = v.eu.id, poucas = palavras(b.replace(DA_PERGUNTA, ' ')).length
   if (!PERGUNTA.test(b)) return null
+  const an = minhasAnotacoes(b, c, agora); if (an) return an
   if (/\blembretes?\b/.test(b) && !poucas) { const l = v.abertos.filter((a) => !a.resolvido_em && (!/\bhoje\b/.test(b) || diaDe(a.data) <= diaDe(agora))).sort((x, y) => x.data - y.data); return diz(l.length ? l.slice(0, 6).map((a) => `${a.titulo}, ${dia(a.data)}`).join('\n') + (l.length > 6 ? `\nE mais ${l.length - 6}.` : '') : 'Você não tem lembrete aberto.') }
   if (/\bcobrancas?\b|\bme cobr(?:ou|aram)\b/.test(b) && poucas <= 1) { const l = v.itens.filter((i) => !fechado(i)).flatMap((i) => Object.values(i.cobrancas ?? {}).filter((x) => x.para?.[uid] && !x.vistas?.[uid]).map((x) => ({ i, x }))); return diz(l.length ? l.slice(0, 5).map(({ i, x }) => `${primeiro(x.nome)} cobrou "${i.titulo}".`).join('\n') : 'Nenhuma cobrança espera resposta sua.', [...new Set(l.map((x) => x.i.id))]) }
   if (/\bmensage(?:m|ns)\b/.test(b) && poucas <= 2) { const l = v.conversas.filter((x) => !x.lida); return diz(l.length ? `Mensagem nova de ${lista(l.slice(0, 6).map((x) => x.nome))}.` : 'Nenhuma mensagem nova.', [], l.length ? 'chat' : '') }
@@ -1058,4 +1082,24 @@ function umCartao(i: Item, pergunta: string, uid: string, agora: number): string
   if (/quem/.test(pergunta)) return `Está com ${com}. ${prazo}`.trim()
   if (fechado(i)) return `${i.status === 'resolvido' ? 'Resolvido' : 'Encerrado sem resolver'}${f ? ` em ${dia(f.em)} por ${primeiro(f.nome)}${f.texto ? `: ${f.texto.slice(0, 160)}` : ''}` : ''}.`.replace(/\.\.$/, '.')
   return [`Está com ${com}.`, prazo, i.pedido_prazo ? 'Tem um pedido de mais prazo esperando.' : '', passo ? `Último passo, ${dia(passo.em)}, ${primeiro(passo.nome)}: ${passo.texto!.slice(0, 160)}` : i.iniciado_nome ? `${primeiro(i.iniciado_nome)} já começou.` : 'Ainda sem nenhum registro.'].filter(Boolean).join('\n')
+}
+
+/** "Quais minhas últimas anotações?", "o que eu anotei?": responde na conversa. Na tela grande, trancadas, pede a senha antes (dono 27/12 22h51). */
+export const PERGUNTA_ANOTACAO = /\banotac(?:ao|oes)\b|\b(?:anotei|anotou|tenho anotado|deixei anotado|guardei nas)\b/
+function minhasAnotacoes(b: string, c: Contexto, agora: number): Entendido | null {
+  if (!PERGUNTA_ANOTACAO.test(b)) return null
+  // como funciona, o que é, por que, diferença: é para ensinar (a memória do Timi responde)
+  if (/^(?:e )?(?:como|o que e|oque e|para que|pra que|por que|porque|qual (?:a )?diferenca|onde|quem ve)\b|\bdiferenca\b/.test(b)) return null
+  const v = c.vida
+  if (v.anotacoesTrancadas) return diz('Na tela grande, suas anotações abrem com a sua senha. Toque em Minhas anotações e me pergunte de novo.', [], 'anotacoes')
+  const l = [...(v.anotacoes ?? [])].sort((x, y) => y.em - x.em)
+  if (!l.length) return diz('Você ainda não tem anotação. Diga "anota que..." e eu guardo.')
+  const fixadas = /\bfixad/.test(b), ultima = /\b(?:ultima|mais nova|mais recente)\b/.test(b) && !/\bultimas\b/.test(b)
+  const hoje = /\bhoje\b/.test(b), ontem = /\bontem\b/.test(b)
+  const f = l.filter((a) => (!fixadas || a.fixada) && (!hoje || diaDe(a.em) === diaDe(agora)) && (!ontem || diaDe(a.em) === diaDe(agora) - 1))
+  const linha = (a: { texto: string; em: number }) => `${quando(a.em).replace(/\/\d{2,4},? /, ' às ')}: ${a.texto.length > 140 ? a.texto.slice(0, 137).replace(/\s\S*$/, '') + '…' : a.texto}`
+  if (!f.length) return diz(fixadas ? 'Você não tem anotação fixada.' : hoje ? 'Hoje você ainda não anotou nada.' : ontem ? 'Ontem você não anotou nada.' : 'Não achei anotação assim.', [], 'anotacoes')
+  if (ultima) return diz(`A última foi ${linha(f[0])}`, [], 'anotacoes')
+  const n = f.length, de = hoje ? 'Hoje você anotou' : ontem ? 'Ontem você anotou' : fixadas ? 'Fixadas' : 'Suas últimas anotações'
+  return diz(`${de}${hoje || ontem ? ` ${n === 1 ? 'uma' : n}` : ''}:\n${f.slice(0, 5).map(linha).join('\n')}${n > 5 ? `\nE mais ${n - 5} em Minhas anotações.` : ''}`, [], 'anotacoes')
 }

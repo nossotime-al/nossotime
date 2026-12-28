@@ -1,5 +1,7 @@
 import type { Unsubscribe } from 'firebase/database'
 import { escutarAbertos, type Aberto } from './abertos'
+import { escutarAnotacoes, type Anotacao } from './anotacoes'
+import { anotacoesLivres } from './anotacoesSenha'
 import { escutarConversas, escutarFerias, escutarItensDoChefe, type Conversa } from './dados'
 import type { Ferias } from './ferias'
 import { escutarFixados, type Fixado } from './fixados'
@@ -21,12 +23,14 @@ export type BaseTimi = { eu: Membro; itens: Item[]; reunioes: Reuniao[]; membros
 /** Junta o que é da pessoa na hora da pergunta: o que o app já tem aberto e o que mora em outras telas. */
 export async function vidaAgora(b: BaseTimi): Promise<VidaTimi> {
   const uid = b.eu.id, fora = euTopo(b.eu) ? b.secretarias.filter((s) => s.org !== ORG) : []
-  const [abertos, conversas, avisos, fixados, ferias, itensFora, conversasFora] = await Promise.all([
-    uma<Aberto[]>((f) => escutarAbertos(uid, f), []), uma<Conversa[]>((f) => escutarConversas(uid, f), []), uma<Notificacao[]>((f) => escutarNotificacoes(uid, f), []),
+  // Minhas anotações: na tela grande só com a senha dada há menos de 2 minutos (dono 27/12 22h51); trancadas, nem se leem
+  const livres = anotacoesLivres()
+  const [abertos, anotacoes, conversas, avisos, fixados, ferias, itensFora, conversasFora] = await Promise.all([
+    uma<Aberto[]>((f) => escutarAbertos(uid, f), []), livres ? uma<Anotacao[]>((f) => escutarAnotacoes(uid, f), []) : Promise.resolve([] as Anotacao[]), uma<Conversa[]>((f) => escutarConversas(uid, f), []), uma<Notificacao[]>((f) => escutarNotificacoes(uid, f), []),
     uma<Fixado[]>((f) => escutarFixados(f), []), uma<Record<string, Ferias>>((f) => escutarFerias(f), {}),
     Promise.all(fora.map((s) => uma<Item[]>((f) => escutarItensDoChefe(uid, [s], f), []))), Promise.all(fora.map((s) => uma<Conversa[]>((f) => escutarConversas(uid, f, s.org), []))),
   ])
   const itens = [...b.itens, ...itensFora.flat()]
   // dono 27/12: demanda resolvida não aparece mais como pendente nem como cobrança para o Timi
-  return { eu: b.eu, reunioes: b.reunioes, membros: b.membros, online: b.online, itens, abertos, avisos: semPendenciaDoFechado(avisos, itens), fixados, ferias, conversas: [...conversas, ...conversasFora.flat()] }
+  return { eu: b.eu, reunioes: b.reunioes, membros: b.membros, online: b.online, itens, abertos, anotacoes, anotacoesTrancadas: !livres, avisos: semPendenciaDoFechado(avisos, itens), fixados, ferias, conversas: [...conversas, ...conversasFora.flat()] }
 }

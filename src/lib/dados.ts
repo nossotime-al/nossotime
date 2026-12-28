@@ -1114,7 +1114,7 @@ export async function perguntarCentral(pergunta: string): Promise<RespostaPainel
 }
 /** Comando por voz (dono 08/12, Modelo C): a IA entende a fala/texto/fotos e devolve o comando montado. Quem cria é o app. */
 export type ComandoMontado = {
-  transcricao: string; formato: 'simples' | 'monitoramento' | 'obra' | 'reuniao' | 'lembrete'; pessoas: string[]; responsavel: string; titulo: string; descricao: string; prazo: number
+  transcricao: string; formato: 'simples' | 'monitoramento' | 'obra' | 'reuniao' | 'lembrete' | /** Minhas anotações (dono 27/12): só para guardar */ 'anotacao'; pessoas: string[]; responsavel: string; titulo: string; descricao: string; prazo: number
   nivel: 'normal' | 'media' | 'urgente'; local: string; duvida: string
   /** 14/12: reunião sem dia ou sem participantes volta com uma pergunta; link da reunião online; prioridade do lembrete */
   pergunta?: string; link?: string; prioridade?: 'baixa' | 'normal' | 'alta' | 'urgente'

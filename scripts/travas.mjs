@@ -3832,6 +3832,17 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   trava('Chefe acima: o Timi acha o chefe pelo nome, pelo sobrenome junto ou pelo @, e não confunde com colega de mesmo nome', !!ach && ach.acimaNoTexto('manda uma tarefa para a Paula Soares', P)?.id === 'p' && ach.acimaNoTexto('manda pra paula', P)?.id === 'p'
     && !ach.acimaNoTexto('manda pra paula', P, [{ nome: 'Paula Melo' }]) && ach.acimaNoTexto('reunião com @rlima amanhã', P)?.id === 'r' && !ach.acimaNoTexto('manda para o Carlos', P))
 }
+// Dono 27/12 22h20 e 22h51: Minhas anotações. "Anota" guarda, "me lembra" segue lembrete; cada pessoa vê só as dela, também no banco;
+// na tela grande abre com a senha (2 minutos parado tranca de novo), no celular direto; nenhuma anotação sai trancada para o servidor.
+{
+  const { execFileSync } = await import('node:child_process'); let ok = true, saiu = ''
+  try { saiu = execFileSync(process.execPath, ['scripts/testar-anotacoes-timi.mjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } catch (e) { ok = false; saiu = String(e.stdout || e.message) }
+  trava('Minhas anotações: o Timi guarda e responde, lembrete continua lembrete, e trancada ele não conta nada', ok, saiu)
+  const banco = ler('scripts/regras.mjs'), app = ler('src/App.tsx'), cob = JSON.parse(ler('termo-cobertura.json'))
+  trava('Minhas anotações: no banco só a própria pessoa lê e grava (nem dono, nem Entrar como)', /anotacoes: \{\s*\$uid: \{\s*'\.read': e\(`auth\.uid === \$uid`, foraDoEspelho\),\s*'\.write': e\(ativo, `auth\.uid === \$uid`, foraDoEspelho\)/.test(banco)
+    && /testar-regras-anotacoes\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  trava('Minhas anotações: a tela existe e o termo conta (dado, tela e Entrar como)', /rota === 'anotacoes'\) tela = <Anotacoes eu=\{eu\} \/>/.test(app) && cob.dados.nos['instituicoes/$inst/orgaos/$org/anotacoes'] && cob.arquivos.telas.lista['src/telas/Anotacoes.tsx'] && cob.espelho_fecha.nos.includes('anotacoes'))
+}
 // Dono 27/12 23h21: "Tire enviar comando pelo chat para todos os perfis". A mensagem do chat não vira comando nem tarefa (botão, "?" e Timi).
 {
   const ch = semComentario(ler('src/telas/Chat.tsx'))
