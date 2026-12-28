@@ -541,7 +541,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               <p className="menu-quem"><span className="menu-av" aria-hidden="true"><FotoOu uid={eu.id}>{(eu.nome || '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || <Icone n="pessoa" t={18} />}</FotoOu></span><span><b>{eu.nome}</b><small>{assinatura(eu)}</small></span></p>
               {!noCelular && <EscolherEstilo depois={() => setMenuAberto(false)} />}
               {/* dono 27/12 11h01: Demandas e Chat saem do menu (painel e Timi abrem). 11h19: "reuniões deve ter" */}
-              {noCelularAgora && <a href="#chat" className="menu-item" data-menu="chat"><Icone n="chat" t={20} />Chat{chatsNovos > 0 && <span className="menu-conta">{chatsNovos}</span>}<Ajuda chave="g6-menu-chat" /></a>}
+              {noCelularAgora && <a href="#anotacoes" className="menu-item" data-menu="anotacoes"><Icone n="lapis" t={20} />Minhas anotações<Ajuda chave="g6-menu-anotacoes" /></a>}
               {noCelularAgora && podeLembrete(eu.tipo) && <a href="#caixa/meus" className="menu-item" data-menu="lembretes"><Icone n="relogio" t={20} />Meus lembretes<Ajuda chave="g6-menu-lembretes" /></a>}
               {!noCelularAgora && <a href="#reunioes" className="menu-item"><Icone n="reunioes" t={20} />Reuniões{reunioesPend > 0 && <span className="menu-conta">{reunioesPend}</span>}</a>}
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas<Ajuda chave="g6-menu-alertas" /></button>}
@@ -592,8 +592,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         {!soEstaTela && ehGabinetePrefeito(eu.tipo) && !noCelularAgora && modoPrefeitura && aba('prefeitura', 'secretarias', 'Secretarias')}
         {noCelularAgora ? <a href="#novo" className={'central com-timi' + (novosParaMim ? ' pisca-central' : '')} data-visita="criar" aria-label="Timi, seu assessor">{avisosNovos > 0 && <b className="contador-central" title="Avisos novos">{avisosNovos > 9 ? '9+' : avisosNovos}</b>}<i><RostoTimi avisos={notificacoes.filter((n) => !n.lido)} /></i><span>Timi</span></a> : <BotaoTimi classe="central central-timi" />}
         {!soEstaTela && aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
-        {/* dono 28/12 02h17: no celular, Minhas anotações fica na barra de baixo no lugar do Chat; o Chat e os lembretes vão para o Menu */}
-        {!soEstaTela && (noCelularAgora ? aba('anotacoes', 'lapis', 'Anotações') : aba('chat', 'chat', 'Chat', chatsNovos))}
+        {/* dono 28/12 08h50: "Volte o chat para o lugar das anotações". No celular, Minhas anotações e os lembretes ficam no Menu. Trava: scripts/trava-chat-na-barra.mjs */}
+        {!soEstaTela && aba('chat', 'chat', 'Chat', chatsNovos)}
         <div id="lateral-slot" className="lateral-slot so-lateral" data-lateral-slot />
         <span className="dock-base so-lateral">
           {(veTudo || gabinete) && <a href="#sala"><i><Icone n="sala" /></i>Sala de Comando</a>}
