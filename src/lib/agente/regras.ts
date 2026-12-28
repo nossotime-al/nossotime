@@ -153,7 +153,9 @@ function interpretar(dito0: string, c: Contexto): Entendido | null {
   return (outro && ler(outro, c)) || nomeNoFim(t, c) || perguntasSoltas(t, base(t), c)
 }
 /** Os jeitos de pedir uma tarefa (pedidos.ts), já no formulário. */
-function novaTarefa(dito: string, c: Contexto): Entendido | null {
+function novaTarefa(dito0: string, c: Contexto): Entendido | null {
+  // "a Rita ficou de mandar o cardápio, cobra isso até sexta": o prazo já faz a cobrança
+  const dito = /\bficou de\b/i.test(dito0) ? dito0.replace(/,? (?:e )?cobr\p{L}* (?:isso|ele|ela|dele|dela)(?=\s|$)/iu, '') : dito0
   const p = lerPedido(dito, c.possiveis, c.agora ?? Date.now()); if (!p) return null
   if (p.monitora) return diz(virouMeta(c.vida.eu)) // dono 27/12: monitoramento virou meta
   if (!c.cria) return diz(PELO_FORMULARIO, [], 'formulario')
@@ -241,6 +243,7 @@ function perguntasSoltas(t: string, b: string, c: Contexto): Entendido | null {
     const obra = /^(?:fazer |comecar |iniciar |realizar )?(?:a |o |uma |um )?(?:reform|constru|paviment|recape|ampli|drenagem|calcamento|asfalt|cobertura da|urbaniz)/.test(bs)
     if (palavras(bs).length > 1 && (obra || (s !== arruma(t) && INFINITIVO.test(v1)))) { const x = obra && fazer ? s.slice(fazer[0].length) : s; return entender(`${obra ? 'cria uma obra' : 'cria um comando'}: ${x}`, { ...c, sozinho: true, pendente: undefined }) }
     // uma palavra solta: "reforma"
+    const nao = c.sozinho && !c.pendente && !c.comFicha && semCartao(s, c); if (nao) return nao
     if (palavras(bs).length && palavras(bs).length <= 2 && bs.split(' ').length <= 4 && c.sozinho && !c.comFicha && !c.pendente && !lerPessoas(s, gente(c)).achadas.length) return falaDele(s) ? comCalma(SOLTAS, c) : diz('Me conte mais: o que precisa ser feito, para quem e até quando?', [], '', { texto: `cria um comando: ${s}`, solta: true })
   }
   // "como está a segurança em Alagoas?": não há cartão disso
@@ -307,12 +310,17 @@ function soONome(t: string, b: string, c: Contexto): Entendido | null {
   return !x.length ? null : x.length === 1 ? diz(umCartao(x[0], 'como', c.vida.eu.id, c.agora ?? Date.now()), [x[0].id]) : diz(`Achei ${x.length} com esse nome:`, x.map((i) => i.id))
 }
 /** Não entendeu o pedido inteiro, mas achou o cartão ou a pessoa: mostra e diz o que dá para fazer, em vez de "Não entendi". */
+/** "reabre a pintura", e não existe cartão disso. */
+function semCartao(t: string, c: Contexto): Entendido | null {
+  const m = /^(?:reabr|cobr|conclu|encerr|finaliz|adi|arquiv)[a-z]* (?:[oa]s? )?(?=[a-z]{4,})/.exec(base(t))
+  return m && t.length < 60 && !lerPessoas(t, gente(c)).achadas.length ? diz(`Não achei nenhum comando sobre "${arruma(t.slice(m[0].length)).replace(/[.!]+$/, '')}". Diga outra palavra do nome dele.`) : null
+}
 export function sobreQuem(dito: string, c: Contexto): Entendido | null {
   if (c.pendente || c.comFicha) return null
   const t = arruma(dito), v = c.vida, agora = c.agora ?? Date.now(), p = lerPessoas(t, gente(c)), sem = semTrechos(t, p.achadas.map((x) => x.trecho))
   const l = v.itens.filter((i) => !fechado(i) && palavras(base(sem)).some((w) => w.length > 4 && palavras(base(i.titulo)).includes(w)))
   if (l.length && l.length <= 3) return diz(l.length === 1 ? `Não entendi tudo. É sobre "${l[0].titulo}"?\n${umCartao(l[0], 'como', v.eu.id, agora)}\nPosso cobrar, mudar o prazo, comentar ou concluir. É só dizer.` : 'Não entendi tudo. É sobre qual destes, e o que eu faço?', l.map((i) => i.id))
-  const q = p.achadas.length === 1 ? p.achadas[0].m : null; if (!q) return null
+  const q = p.achadas.length === 1 ? p.achadas[0].m : null; if (!q) return semCartao(t, c)
   const dela = v.itens.filter((i) => !fechado(i) && estaCom(i, q.id)).sort(porPrazo)
   return diz(`Não entendi tudo. É sobre ${primeiro(q.nome)}? ${chefia(c) ? 'Posso mandar uma mensagem, criar um comando, marcar uma reunião ou cobrar.' : c.cria ? `Posso mandar uma mensagem, criar ${c.nomeTipo === 'Tarefa' ? 'uma tarefa' : 'um comando'} ou marcar uma reunião.` : 'Posso mandar uma mensagem.'} É só dizer.`, dela.slice(0, 5).map((i) => i.id))
 }
@@ -341,7 +349,7 @@ const capacidades = (c: Contexto) => (chefia(c)
   : 'Me peça como você falaria com um colega:\n"O que eu tenho para hoje?"\n"Dá ciência em tudo"\n"Pede mais prazo no mutirão até sexta"\n"Quais são minhas reuniões?"\n"O que é ciência?"')
 
 /* ------------------------------------------------------------------ Continuação: "qual deles?", "para que dia?" */
-const semRodeio = (texto: string) => texto.replace(/^(?:(?:pode ser|que tal|vai ser|seria|[ée]|bota|coloca|p[õo]e|ent[ãa]o|t[áa] bom|t[áa]|ok|certo|beleza|sim|claro|isso|bom|olha|veja|ah|hum)(?!\p{L})[\s,.:!]+)+/iu, '').replace(/^(?:s[óo] )?(?:comigo|eu)(?:\s+mesm[oa])?\s*(?:(?:e|é|mais|com)\s+|,\s*)(?:com\s+)?/i, 'com ').replace(/\s+(?:e|mais)\s+(?:comigo|eu)\b/gi, '').replace(/ é (?=[A-ZÀ-Ý])/g, ' e ')
+const semRodeio = (texto: string) => texto.replace(/^(?:(?:desculpa|desculpe|perd[ãa]o|ops|digo|quer dizer|pode ser|que tal|vai ser|seria|[ée]|bota|coloca|p[õo]e|ent[ãa]o|t[áa] bom|t[áa]|ok|certo|beleza|sim|claro|isso|bom|olha|veja|ah|hum)(?!\p{L})[\s,.:!]+)+/iu, '').replace(/^(?:s[óo] )?(?:comigo|eu)(?:\s+mesm[oa])?\s*(?:(?:e|é|mais|com)\s+|,\s*)(?:com\s+)?/i, 'com ').replace(/\s+(?:e|mais)\s+(?:comigo|eu)\b/gi, '').replace(/ é (?=[A-ZÀ-Ý])/g, ' e ')
 function continuar(texto: string, b: string, c: Contexto, p: Pendente): Entendido | null {
   if (/^(?:nao|nada|deixa|deixa pra la|cancela|esquece|nenhum|nenhuma)[\s.!]*$/.test(b)) return diz('Tudo bem, não fiz nada.')
   if (/^(?:ainda )?nao (?:sei|decidi|defini|tenho)\b|^(?:depois|mais tarde|daqui a pouco) (?:eu )?(?:te |lhe )?(?:vejo|digo|falo|respondo|aviso)\b/.test(b)) return diz(`Tudo bem. Quando souber, me diga aqui. ${p.pergunta ?? ''}`.trim(), [], '', p)
@@ -390,7 +398,14 @@ export function ajustarFicha(dito: string, campos: Campo[], v: Record<string, st
   const { ofendeu, resto } = semOfensa(dito); if (ofendeu) return resto ? ajustarFicha(resto, campos, v, agora, mais) : null
   if (pedeSocorro(dito) || semSentido(dito, true) || temOfensa(dito) || contraGente(dito)) return null
   if (perguntaDaAgenda(dito, agora) || perguntaDoQueMandaram(dito) || quemConvidou(dito) || metasComigo(dito)) return null
-  const t = arruma(dito), b = base(t)
+  // "hoje não, amanhã": vale o que veio depois; "10 da manhã" é hora (rodada de 28/12 6h)
+  const t = arruma(dito).replace(/^(?:hoje|amanhã|amanha|segunda|terça|terca|quarta|quinta|sexta|sábado|sabado|domingo|dia \d{1,2}) n[ãa]o[, ]+(?:[ée] )?(?=\S)/iu, '').replace(/^(?=\d{1,2}(?::\d\d)? (?:e meia )?da (?:manhã|manha|tarde|noite)[.!]?$)/i, 'às '), b = base(t)
+  // "pode ser", "sim", com o formulário pronto na tela: quem confirma é o botão
+  if (campos.length && !campo0(campos, v) && /^(?:(?:ok|okay|sim|pode|pode ser|certo|beleza|isso|confirmo|confirma|esta bom|ta bom|perfeito|fechado)[\s,.!]*)+$/.test(b)) return { v, mudou: '', pergunta: 'Está pronto. Confira e toque no botão para confirmar.' }
+  // "pergunta se ele já comprou as telhas", na mensagem aberta: vira a pergunta
+  const pg = /^pergunt\w* (?:(?:para|pra) (?:ele|ela) )?se (?:ele |ela )?(?=\S)/.exec(b); if (pg && campos.some((x) => x.k === 'texto') && !campos.some((x) => x.k === 'titulo')) return { v: { ...v, texto: `${maiuscula(t.slice(pg[0].length).replace(/[?.!]+$/, ''))}?` }, mudou: 'o texto' }
+  // "na escola do Jacintinho", no comando aberto, que não tem campo de lugar: entra no assunto
+  if (v.titulo && campos.some((x) => x.k === 'prazo' && /prazo/i.test(x.nome)) && !campos.some((x) => x.k === 'local') && /^(?:e |la )?(?:n[oa]s?) (?!lugar\b|prazo\b|verdade\b|mesm[oa]\b|minha\b|meu\b)[a-z]/.test(b) && b.length < 50 && !/\?$/.test(b) && !lerData(t, agora).temDia && !lerData(t, agora).temHora && !base(v.titulo).endsWith(b)) return { v: { ...v, titulo: `${v.titulo} ${t.replace(/^(?:e|l[áa]) /i, '').replace(/[.!]+$/, '').replace(/^N/, 'n')}` }, mudou: 'o assunto' }
   // "a da merenda", com a reunião da merenda aberta: é essa mesma
   if (mais.titulo && /^(?:e |eh |nao[, ]+)?(?:[oa] )?(?:d?[oa]s? |ess[ea] )/.test(b) && !/\?/.test(b) && palavras(b).length && peloAssunto([mais.titulo], t.replace(/^\s*(?:é |não,? )/i, ''), (x) => x).length) return { v, mudou: '' }
   if (/^(?:entao |pode |melhor )*(?:aprov|neg|recus|autoriz|aceit)\w*(?: (?:o|a|esse|ele|ela|pedido|prazo|entao))*[.!]?$/.test(b)) return null
@@ -447,7 +462,7 @@ export function ajustarFicha(dito: string, campos: Campo[], v: Record<string, st
   const lo = campo('local') && /\b(?:na|no|em|pelo|pela)\s+((?:sala|gabinete|auditorio|escola|secretaria|prefeitura|palacio|posto|unidade|hospital|meet|zoom|teams)\b(?:\s+(?!(?:com|para|pra|as|amanha|hoje|dia|e)\b)[a-z0-9]+){0,3})/.exec(b.replace(/./g, (x, k) => (tr.some(([a, z]) => k >= a && k < z) ? '\u0001' : x)))
   if (lo) { novo.local = maiuscula(t.slice(lo.index + lo[0].length - lo[1].length, lo.index + lo[0].length)); tr.push([lo.index, lo.index + lo[0].length]); disse.push('o local') }
   const u = lerUrgencia(t); if (campo('nivel')?.opcoes?.some(([o]) => o === u.nivel) && u.trechos.length) { novo.nivel = u.nivel; tr.push(...u.trechos); disse.push('a urgência') }
-  const sobra = palavras(semTrechos(t, tr)).filter((w) => !new RegExp(`^(?:${MUDAR}|nao|verdade|desculpa|errei|alias|tambem|junt[oa]s?|prazo|data|dia|hora|horario|reuniao|local|lugar|pessoas?|responsavel|fica|melhor|entao|sem|agora|vai|ser|sera)$`).test(w))
+  const sobra = palavras(semTrechos(t, tr)).filter((w) => !new RegExp(`^(?:${MUDAR}|nao|verdade|desculpa|errei|alias|tambem|como|junt[oa]s?|ajud\\w*|ele|ela|eles|elas|prazo|data|dia|hora|horario|reuniao|local|lugar|pessoas?|responsavel|fica|melhor|entao|sem|agora|vai|ser|sera)$`).test(w))
   if (disse.length && !sobra.length) return pronto()
   // "a cor é azul", com o comando na tela: é detalhe do pedido e vai para a descrição
   const de0 = campos.find((c) => c.k === 'texto' && c.nome === 'Descrição'); if (de0 && !disse.length && /^(?:e )?(?:o|a|os|as|tem que ser|precisa ser) (?:[a-z]+ ){1,4}?(?:e|eh|sao|sera|vai ser|tem que ser|deve ser) \S/.test(b) && !/\b(?:prazo|responsavel|assunto|titulo)\b/.test(b)) return { v: { ...v, [de0.k]: [v[de0.k], maiuscula(t.trim())].filter(Boolean).join('\n') }, mudou: 'a descrição' }
@@ -658,6 +673,8 @@ function mensagem(t: string, b: string, c: Contexto): Entendido | null {
   if (/^avis\w* (?:a )?(?:todo mundo|todos|tod[oa]s? (?:o |a |os |as )?(?:equipe|time|secretaria|servidores))\b/.test(b)) return diz('Para todos de uma vez, use os Avisos, no menu do alto. ' + explicar('avisos', c.vida.eu.tipo))
   const [quem, dito0] = recado(t.slice(m[0].length), QUE), dito = dito0, p = lerPessoas(quem, gente(c))
   if (p.duvida) return qualPessoa(p.duvida, t)
+  // "avisa o Carlos e o Marcos que amanhã é ponto facultativo": a mensagem vai para uma pessoa por vez
+  if (p.achadas.length > 1 && dito && !palavras(semTrechos(quem, p.achadas.map((x) => x.trecho))).length) return { j: acao('mensagem', { pessoas: [p.achadas[0].m.id], descricao: dito, resposta: `Mando para uma pessoa por vez. Esta é para ${primeiro(p.achadas[0].m.nome)}. Depois me peça ${p.achadas.length > 2 ? 'as outras' : `a de ${primeiro(p.achadas[1].m.nome)}`}.` }) }
   // "avisa a Ana da reunião": o recado não ficou claro
   if (p.achadas.length !== 1 || palavras(semTrechos(quem, p.achadas.map((x) => x.trecho))).length) return null
   return { j: acao('mensagem', { pessoas: [p.achadas[0].m.id], descricao: dito, resposta: dito ? 'Confira a mensagem:' : 'Escreva a mensagem e confirme:' }) }
@@ -750,7 +767,7 @@ function passarOuApoio(t: string, b: string, c: Contexto): Entendido | null {
 const INTRO = /^(?:(?:(?:de )?(?:um|uma) )(?=(?:nov[oa] )?(?:comando|tarefa|demanda|monitoramento|obra|ordem))|(?:cri(?:a|e|ar)|faz|faca|fazer|mand(?:a|e|ar)|envi(?:a|e|ar)|pass(?:a|e|ar)|ger(?:a|e|ar)|abr(?:e|a|ir)|mont(?:a|e|ar)|registr(?:a|e|ar))\s+(?:um |uma |o |a )?|nov[oa] |^)(?:nov[oa] )?(comando|tarefa|demanda|ordem de servico|monitoramento de obra|monitoramento|obra|lembrete)\b(?: nov[oa])?\s*[:,]?\s*(?:urgente\s*)?/
 const PEDE = /^(?:passa (?=para |pra |pro |ao )|pec?(?:a|o)|pede|pedir|mand(?:a|e|ar)|solicit(?:a|e|ar)|determin(?:a|e|ar)|orden(?:a|e|ar)|orient(?:a|e|ar)|diz|diga|fal(?:a|e))\b\s*/
 const INFINITIVO = /^(?:[a-z]{2,}(?:ar|er|ir)|ver|ir|dar|ler|por|repor|propor|compor|dispor|expor)$/
-const CONJ: Record<string, string> = { faca: 'fazer', facam: 'fazer', resolva: 'resolver', resolvam: 'resolver', veja: 'ver', vejam: 'ver', va: 'ir', traga: 'trazer', tragam: 'trazer', mande: 'mandar', envie: 'enviar', envia: 'enviar', prepare: 'preparar', prepara: 'preparar', levante: 'levantar', levanta: 'levantar', verifique: 'verificar', verifica: 'verificar', organize: 'organizar', organiza: 'organizar', apresente: 'apresentar', apresenta: 'apresentar', visite: 'visitar', visita: 'visitar', confira: 'conferir', confere: 'conferir', limpe: 'limpar', limpa: 'limpar', compre: 'comprar', compra: 'comprar', responda: 'responder', responde: 'responder', entregue: 'entregar', entrega: 'entregar', atualize: 'atualizar', atualiza: 'atualizar', providencie: 'providenciar', providencia: 'providenciar', ligue: 'ligar', liga: 'ligar', faz: 'fazer', resolve: 'resolver', conserte: 'consertar', conserta: 'consertar', monte: 'montar', monta: 'montar', elabore: 'elaborar', elabora: 'elaborar', acompanhe: 'acompanhar', acompanha: 'acompanhar', fale: 'falar', cuide: 'cuidar', cuida: 'cuidar' }
+const CONJ: Record<string, string> = { esteja: 'estar', estejam: 'estar', compareca: 'comparecer', comparecam: 'comparecer', faca: 'fazer', facam: 'fazer', resolva: 'resolver', resolvam: 'resolver', veja: 'ver', vejam: 'ver', va: 'ir', traga: 'trazer', tragam: 'trazer', mande: 'mandar', envie: 'enviar', envia: 'enviar', prepare: 'preparar', prepara: 'preparar', levante: 'levantar', levanta: 'levantar', verifique: 'verificar', verifica: 'verificar', organize: 'organizar', organiza: 'organizar', apresente: 'apresentar', apresenta: 'apresentar', visite: 'visitar', visita: 'visitar', confira: 'conferir', confere: 'conferir', limpe: 'limpar', limpa: 'limpar', compre: 'comprar', compra: 'comprar', responda: 'responder', responde: 'responder', entregue: 'entregar', entrega: 'entregar', atualize: 'atualizar', atualiza: 'atualizar', providencie: 'providenciar', providencia: 'providenciar', ligue: 'ligar', liga: 'ligar', faz: 'fazer', resolve: 'resolver', conserte: 'consertar', conserta: 'consertar', monte: 'montar', monta: 'montar', elabore: 'elaborar', elabora: 'elaborar', acompanhe: 'acompanhar', acompanha: 'acompanhar', fale: 'falar', cuide: 'cuidar', cuida: 'cuidar' }
 const ORDEM = new Set('faca facam resolva resolvam veja vejam traga tragam mande envie prepare levante verifique organize apresente visite confira limpe compre responda entregue atualize providencie ligue conserte monte elabore acompanhe cuide'.split(' '))
 /** Arruma o assunto: sem a sobra das palavras que ligavam a data e a pessoa, com o verbo no começo. */
 function assunto(t: string): string {

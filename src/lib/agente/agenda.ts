@@ -50,7 +50,7 @@ export function mesDito(b: string, agora: number): { de: number; ate: number; no
 /** livre: nada esperando resposta, então "essa semana" sozinho é a agenda da semana. ultima: o que o Timi acabou de responder. "E amanhã?" depois da agenda continua na agenda. */
 export function perguntaDaAgenda(dito: string, agora: number, ultima = '', livre = false): PeriodoDaAgenda | null {
   // a vírgula depois do dia da semana deixa a leitura da data valer em "terça qual a minha agenda"; manhã e tarde não mudam a lista, que já traz as horas
-  const b0 = base(dito).replace(/\b(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:[- ]feira)?(?: que vem)?\b/g, '$&,').replace(/\b(?:de|da|pela|a|na) (?:manha|tarde|noite)\b/g, ' '), hoje = diaDe(agora)
+  const b0 = base(dito).replace(/^(?:qual |que horas )?(?:e |eh )?(?:a )?(?:minha )?(?:primeira|ultima) reuniao (?=(?:de |da |na )?(?:hoje|amanha|segunda|terca|quarta|quinta|sexta)\b)/, 'minha agenda ').replace(/\b(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:[- ]feira)?(?: que vem)?\b/g, '$&,').replace(/\b(?:de|da|pela|a|na) (?:manha|tarde|noite)\b/g, ' '), hoje = diaDe(agora)
   if (/\b(?:ontem|passad[oa]s?|anteontem)\b/.test(b0)) return null
   let resto = b0, faixa: [number, number, string] | null = null
   if (!PROXIMOS.test(b0)) for (const [re, f] of PERIODOS) if (re.test(b0)) { faixa = f(hoje); resto = b0.replace(re, ' '); break }
