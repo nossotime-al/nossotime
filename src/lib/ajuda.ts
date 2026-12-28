@@ -64,6 +64,7 @@ export const AJUDA: Record<string, string> = {
   'g1-blocos': 'Mostra os seus blocos desta página por cima da cena. O número diz quantos blocos ela tem.',
   // Central · Reunião
   'g1-marcar': 'Abre a janela para marcar a reunião: dia, hora, onde e quem faz a ata. Na lista abaixo, toque numa data para ver a pauta dela.',
+  'tm-compartilhar': 'Manda este dado para quem você escolher, com a fonte e a data da última atualização.',
   'g1-apresentar': 'Mostra a pauta em tela cheia, um assunto por vez, para todos verem na reunião. Use as setas do teclado para passar.',
   'g1-marcar-ok': 'Marca a reunião. Se escolheu repetir, marca todas até o prazo da meta e chama quem cuida dela. Ao mudar, guarda o novo dia e hora.',
   'g1-decidir': 'Cria um comando com o que foi decidido para o responsável, com prazo até o dia escolhido às 18h. A pessoa é avisada.',

@@ -4,6 +4,7 @@
  */
 import { Fragment, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Icone } from '../../icones'
+import { Ajuda } from '../Ajuda'
 import { esperaResposta, faltaNaFicha, faltaResponsavel, type Campo, type Ficha } from '../../lib/acoesTimi'
 import type { AcaoTimi } from '../../lib/dados'
 import { EscolherArquivos, EscolherPessoas } from '../../ui'
@@ -83,7 +84,7 @@ function Compartilhar({ texto }: { texto: string }) {
     if (navigator.share) { void navigator.share({ text: texto }).catch(() => {}); return } // desistiu na janela do aparelho: nada a fazer
     window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener')
   }
-  return <button type="button" className="tm-abrir" onClick={manda}>Compartilhar</button>
+  return <button type="button" className="tm-abrir" onClick={manda}>Compartilhar<Ajuda chave="tm-compartilhar" /></button>
 }
 
 /** Apagar o que a própria pessoa escreveu (dono 27/12 12h02): a lixeira ao lado do balão, com uma confirmação curta embaixo. */
