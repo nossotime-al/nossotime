@@ -13,7 +13,7 @@ import { CHAVE_COBRAR, primeiroNome, useOrbita, veioCobrar, Sinal } from './fone
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, pedirIA, encerrarDiligencia, escutarDiligencia, enviarVarios, excluirItem, fecharItem, reabrirItem, rejeitarItem, validarProgresso, registrarEntrega,
 } from '../lib/dados'
-import { acimaDe, apagaProjeto, assinatura, fechaOComando, hojeOuAtrasado, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, euTopo, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
+import { outrosDoItem, acimaDe, apagaProjeto, assinatura, fechaOComando, hojeOuAtrasado, soAcompanha, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, nomesResponsaveis, temResponsavel, falta, euTopo, fechado, NIVEIS, rotuloItem, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
 import { Anexos, Avatar, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, useAcao } from '../ui'
 import { marcadosNoTexto } from '../lib/arroba'
 import { BotaoRelatorio, relatorioAuditoria, relatorioItem } from './Relatorio'
@@ -238,7 +238,7 @@ export function ItemTela({ item, eu, membros, online, veTudo: chefeDaqui, adm: a
         {/* sugestão 3 (14/12): comando que se repete; mostra a regra e quando chega o próximo */}
         {i.repetir && <span className="it-repete"><Sinal icone="atualizar" sempre="🔁" /> {frase(i.prazo, i.repetir)} · <b>próximo chega em {diaCurto(i.repetir.proxima)}</b>{i.repetir.ate ? ` · até ${diaCurto(i.repetir.ate)}` : ''}</span>}
         {i.iniciado_em && <Cronometro desde={i.iniciado_em} ate={aberto ? 0 : (i.fechamento?.em ?? i.rejeicao?.em ?? i.cancelamento?.em ?? i.atualizado_em ?? 0)} quem={i.iniciado_nome} />}
-        {orbita && (i.formato !== 'simples' || (temResponsavel(i) && Object.keys(i.participantes ?? {}).length > 1)) && <span><Sinal icone="pessoa" sempre="👤" /> {Object.keys(i.responsaveis ?? {}).length > 1 ? 'Responsáveis' : 'Responsável'}: <b>{nomesResponsaveis(i) || 'sem responsável'}</b>{i.formato === 'simples' && temResponsavel(i) ? ' · quem fecha' : ''}</span>}
+        {orbita && (i.formato !== 'simples' || (temResponsavel(i) && Object.keys(i.participantes ?? {}).length > 1)) && <span><Sinal icone="pessoa" sempre="👤" /> {Object.keys(i.responsaveis ?? {}).length > 1 ? 'Responsáveis' : 'Responsável'}: <b>{nomesResponsaveis(i) || 'sem responsável'}</b>{i.formato === 'simples' && temResponsavel(i) ? ' · quem fecha' : ''}{outrosDoItem(i) ? <>, com <b>{outrosDoItem(i)}</b></> : null}</span>}
       </div>
       </section>
       {/* dono 21/12 (item 9): todo monitoramento mostra o previsto x realizado pela data e avisa antes de atrasar */}

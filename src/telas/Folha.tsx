@@ -4,7 +4,7 @@ import { SeloCobrado } from './SeloCobrado'
 import { Ajuda } from './Ajuda'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cobrar, responderReuniao } from '../lib/dados'
-import { semPct, andamento, mostraAndamento, atrasado, falta, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { pessoasDoItem, semPct, andamento, mostraAndamento, atrasado, falta, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 
 /*
  * Folha de detalhe do painel (29/11/2026): tocar em qualquer número, atrasado, item, reunião ou compromisso
@@ -53,7 +53,7 @@ function DetalheItem({ i, eu, membros, ir }: { i: Item; eu: Membro; membros: Mem
   const ult = regs.find((r) => r.texto)
   const cobr = regs.filter((r) => r.tipo === 'cobranca').length
   const resp = i.responsavel || Object.keys(i.participantes ?? {})[0]
-  const quem = i.responsavel_nome || Object.values(i.participantes ?? {}).map((p) => p.nome).join(', ')
+  const quem = pessoasDoItem(i) || i.responsavel_nome || Object.values(i.participantes ?? {}).map((p) => p.nome).join(', ')
   const setor = membros.find((m) => m.id === resp)?.setor_nome
   const campos: [string, string][] = [
     ['Situação', (ST[i.status] ?? i.status) + (i.nivel === 'urgente' && !fechado(i) ? ' · URGENTE' : '')],
