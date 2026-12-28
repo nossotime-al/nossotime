@@ -25,7 +25,8 @@ export async function criarAnotacao(uid: string, texto: string, origem: Anotacao
   return id
 }
 export const mudarAnotacao = (uid: string, id: string, texto: string) => { const t = limpar(texto); if (!t) throw new Error('A anotação ficou vazia.'); return update(no('anotacoes', uid, id), { texto: t, editada_em: Date.now() }) }
-export const fixarAnotacao = (uid: string, id: string, fixada: boolean) => (fixada ? update(no('anotacoes', uid, id), { fixada: true }) : remove(no('anotacoes', uid, id, 'fixada')))
+/** Fixar ou tirar do topo: um campo só, sem apagar nada da anotação. */
+export const fixarAnotacao = (uid: string, id: string, fixada: boolean) => update(no('anotacoes', uid, id), { fixada: fixada || null })
 export const apagarAnotacao = (uid: string, id: string) => remove(no('anotacoes', uid, id))
 
 /** A mais nova primeiro. */
