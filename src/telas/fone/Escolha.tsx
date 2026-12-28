@@ -96,12 +96,18 @@ const ICONES: [RegExp, string][] = [[/^Datas/, 'reunioes'], [/^Etapas/, 'ok'], [
 const BOTOES = '.it-abas > button, .it-lista > button, .rodape > button, .rodape > .aj-par > button, .acoes-item[data-depois] > .aj-par > button, .acoes-item[data-depois] > .acao-unica button'
 const FICA = 'fica' // data-fica: o toque muda o próprio botão, e a tela continua aberta para a pessoa ver
 
+/** O nome que o botão mostra, sem o "?" de ajuda que mora dentro dele (dono 27/12: "Gerar relatório?" aparecia com o "?" no nome). */
+export function nomeDoBotao(b: HTMLElement): string {
+  const c = b.cloneNode(true) as HTMLElement
+  c.querySelectorAll('.aj-b, .aj-balao').forEach((x) => { x.textContent = '' }) // só na cópia: o botão de verdade fica como está
+  return (c.textContent ?? '').replace(/\s+/g, ' ').trim()
+}
 /** "Mais opções" do comando aberto (dono 27/12 1h54: "Cinematográfica aqui"): lê os botões que o comando tem e mostra todos na lista. Tocar aqui é tocar neles. */
 export function OpcoesDoItem({ fechar }: { fechar: () => void }) {
   const ler = useCallback(() => {
     const alvos = [...document.querySelectorAll<HTMLButtonElement>('.detalhe ' + BOTOES.split(', ').join(', .detalhe '))]
     return { alvos, notas: [...document.querySelectorAll('.detalhe .acoes-item[data-depois] small')].map((x) => x.textContent ?? '').filter(Boolean), opcoes: alvos.map((b, k): OpcaoDaEscolha => {
-      const nome = b.dataset.nome ?? (b.textContent ?? '').trim()
+      const nome = b.dataset.nome ?? nomeDoBotao(b)
       return { id: String(k), nome, n: Number(b.dataset.n) || undefined, icone: ICONES.find(([re]) => re.test(nome))?.[1] ?? 'seta', cor: b.classList.contains('perigo') ? 'ruim' : b.dataset.parte || b.closest('.rodape') ? 'azul' : 'atencao',
         ajuda: b.closest('.aj-par')?.querySelector<HTMLElement>('.aj-b')?.dataset.texto, parada: b.disabled, valendo: b.getAttribute('aria-pressed') === 'true' }
     }) }

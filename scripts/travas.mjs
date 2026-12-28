@@ -3416,6 +3416,9 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
   // dono 27/12 1h45, sobre o menu cinza do iPhone nas Demandas: "Melhore isso, tem que ser foda! Cinematográfico"
   { const cpt = ler('src/telas/fone/Completa.tsx'), esc = ler('src/telas/fone/Escolha.tsx')
     trava('Demandas no celular: o que mostrar em pílulas (dono 27/12 18h42) e o assunto abre de baixo com a lista atrás (dono 27/12 9h19), nunca no menu do aparelho nem na tela inteira', !/<select/.test(cpt.slice(cpt.indexOf('function BuscaDemandas'), cpt.indexOf('function emVolta'))) && /className="orb-pilulas"[^>]*>\{filtros\.map\(/.test(cpt) && /className="esf-fundo"/.test(esc) && !/es-palco|noArco/.test(esc) && /opcoes\.map\(\(o\) => <button/.test(esc) && !/opcoes\.(filter|slice)/.test(esc) && /\.esf \{[^}]*max-height:80svh;[^}]*var\(--fo-3\); color/.test(ler('src/telas/fone/escolha.css'))) }
+  // dono 27/12 21h34 (print): em "Mais opções" aparecia "Gerar relatório?": o "?" de ajuda de dentro do botão entrava no nome
+  { const esc = ler('src/telas/fone/Escolha.tsx')
+    trava('Mais opções: o nome de cada botão sai sem o "?" de ajuda (ex.: Gerar relatório)', /const nome = b\.dataset\.nome \?\? nomeDoBotao\(b\)/.test(esc) && /c\.querySelectorAll\('\.aj-b, \.aj-balao'\)\.forEach\(\(x\) => \{ x\.textContent = '' \}\)/.test(esc) && !/b\.textContent/.test(esc.replace(/\/\*\*[^\n]*\n/g, ''))) }
   trava('Celular: o Voltar do comando fica sempre no alto', /\.detalhe > \.voltar \{[^}]*order:-9 !important/.test(ler('src/telas/fone/completa.css')))
   // dono 26/12 23h45 e 23h47: "simplificar ao máximo, não mudar as configurações e as funções"
   { const itf = ler('src/telas/ItemTela.tsx'), nvf = ler('src/telas/NovoItem.tsx'), abf = ler('src/telas/Abertos.tsx'), cpf = ler('src/telas/fone/completa.css')
