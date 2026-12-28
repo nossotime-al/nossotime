@@ -3107,7 +3107,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const usa = (f, re) => re.test(ler('src/' + f))
   trava('Celular em Órbita: só no celular; a tela grande continua com os oito estilos', /if \(dispositivoAgora\(\) === 'celular'\) document\.documentElement\.dataset\.fone = 'orbita'; else delete/.test(est) && /useOrbita = \(\) => useDispositivo\(\) === 'celular'/.test(orb)
     && css.split('\n').every((l) => !/^[^\s@}]/.test(l) || /^(\.orb-|html:root\[data-fone=orbita\])/.test(l)))
-  trava('Celular em Órbita: todas as telas do dia a dia têm o desenho, do Painel às Reuniões', usa('telas/Celular.tsx', /<PainelOrbita /) && usa('ui.tsx', /<LinhaDoItem /) && usa('telas/ItemTela.tsx', /<TopoDoItem /) && usa('telas/Reunioes.tsx', /<ReuniaoEmOrbita /)
+  trava('Celular em Órbita: todas as telas do dia a dia têm o desenho, do Painel às Reuniões', usa('telas/Celular.tsx', /<PainelOrbita /) && usa('ui.tsx', /<LinhaDoItem /) && usa('telas/ItemTela.tsx', /<TopoDoItem /) && usa('telas/Reunioes.tsx', /<Mosaico /)
     && usa('telas/Chat.tsx', /<PessoasEmOrbita /) && usa('telas/LeituraDado.tsx', /<NumerosEmOrbita /) && usa('telas/ComandoVoz.tsx', /cv-orbita/)
     && ['.dock', '.menu-painel', '.nt-gaveta', '.fo'].every((x) => css.includes(x)))
   trava('Celular em Órbita: nenhuma função some (cobrar, prazo, alertas, mensagens, escrever à mão, criar meta)', usa('telas/Celular.tsx', /<PainelOrbita [\s\S]{0,900}podeCobrar=[\s\S]{0,300}mensagens=[\s\S]{0,300}alertas=\{alertas\}/)
@@ -3436,7 +3436,7 @@ const trechoDe = (s, ini, fim) => { const i = s.indexOf(ini); return i < 0 ? '' 
     // dono 27/12 1h59, sobre o Novo Comando: "Cinematográfico"
     trava('Novo Comando no celular: fita de luz, prazo grande e "Mais opções" com todos os campos guardados', ['tipo', 'sec', 'urgencia', 'descricao', 'arquivos', 'modelos', 'modelo'].every((x) => nvf.includes(`id: '${x}'`) && (nvf.includes(`, '${x}')`) || nvf.includes(`abertos.includes('${x}')`))) && ['formato', 'urgencia', 'arroba'].every((x) => nvf.includes(`AJUDA.${x}`)) && [nvf, abf].every((x) => /<FitaDoFormulario \/>/.test(x) && /className="nv-dia"/.test(x)))
     trava('iPhone: campo de data não passa da borda da tela', /input\[type=datetime-local\], input\[type=date\]\) \{ -webkit-appearance:none; appearance:none;[^}]*max-width:100%/.test(cpf)) }
-  trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && !/<Mais /.test(ler('src/telas/Caixa.tsx')) && /<BuscaDemandas /.test(ler('src/telas/Caixa.tsx')) && /!orbita && <div className="ab-topo">/.test(ler('src/telas/Abertos.tsx')) && /<Mais>/.test(ler('src/telas/Reunioes.tsx')) && /className="fo-mais"[^\n]*>Mais opções</.test(ler('src/telas/ItemTela.tsx'))
+  trava('Celular sem poluição: Painel, Demandas, Reuniões e comando mostram o principal, e o resto fica em "Mais"', /<Mais>\s*\{proximos/.test(ft) && !/<Mais /.test(ler('src/telas/Caixa.tsx')) && /<BuscaDemandas /.test(ler('src/telas/Caixa.tsx')) && /!orbita && <div className="ab-topo">/.test(ler('src/telas/Abertos.tsx')) && !/<Mais>/.test(ler('src/telas/Reunioes.tsx')) /* dono 28/12: Reuniões no Mosaico, tudo à vista, sem "Mais" */ && /className="fo-mais"[^\n]*>Mais opções</.test(ler('src/telas/ItemTela.tsx'))
     && /if \(!orbita\) return <>\{children\}<\/>/.test(ler('src/telas/fone/Orbita.tsx')))
 }
 
@@ -3742,7 +3742,7 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
     && /Boolean\(r\.meta\) \|\| \/\^Reunião de monitoramento/.test(ar))
   trava('Reuniões: as antigas "Reunião de monitoramento" aparecem como "Reunião da meta", e as novas já nascem assim', Boolean(fn) && fn.nomeDaReuniao('Reunião de monitoramento: Subir o aprendizado') === 'Reunião da meta: Subir o aprendizado' && fn.nomeDaReuniao('Equipe da merenda') === 'Equipe da merenda'
     && !/`Reunião de monitoramento: /.test(ler('src/telas/Plano.tsx') + ru) && /nomeDaReuniao\(r\.assunto\)/.test(tl))
-  trava('Reuniões no celular: só o Órbita, com "Fazer a ata" para quem faz a ata e o prometido antes', /<ReuniaoEmOrbita lista=\{abertas\} ir=\{ir\} status=\{status\} eu=\{eu\} \/>/.test(ru) && /r\.ata_de\?\.id === eu\.id && r\.status !== 'encerrada' && <button[^\n]*>Fazer a ata</.test(tl) && /Prometido antes: \{prometido\.feitas\}/.test(ru))
+  trava('Reuniões no celular: só o Órbita (Mosaico), com "Fazer a ata" para quem faz a ata e o prometido antes', /return <Mosaico eu=\{eu\} abertas=\{abertas\}/.test(ru) && /sua\(r\) && <button[^\n]*>Fazer a ata</.test(ru) && /const sua = \(x: Reuniao\) => x\.ata_de\?\.id === eu\.id && x\.status !== 'encerrada'/.test(ru) && /\{prometido\.feitas\}\/\{prometido\.l\.length\}/.test(ru))
   trava('Reuniões, Palco: só as cores do app, para valer em Aurora, Cockpit e Marca', !/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(ler('src/telas/reunioes-palco.css').replace(/\/\*[\s\S]*?\*\//g, '')))
 }
 // ---- 28/12 (dono, print do celular: a reunião com o time de técnicos apareceu duas vezes e havia dois botões de relatório) ----
@@ -3753,6 +3753,15 @@ trava('Publicação: todo robô que roda as travas instala as bibliotecas do app
   const cri = da.slice(da.indexOf('export async function criarReuniao'), da.indexOf('\n}', da.indexOf('export async function criarReuniao')))
   trava('Reuniões: a mesma reunião (mesma pessoa, assunto e hora) não é gravada duas vezes por toque repetido', /ja = criadasAgora\.get\(chave\)/.test(cri) && cri.indexOf('return ja.id') < cri.indexOf("push(no('reunioes'))") && cri.indexOf('criadasAgora.set(') > cri.indexOf('await set('))
   trava('Reuniões: cada botão de relatório diz de que é (das reuniões, da agenda), sem dois "Relatório" iguais na tela', /Relatório das reuniões<\/>\} gerar=\{\(d\) => relatorioReunioes/.test(ru) && /Relatório da agenda<\/>\} gerar=/.test(ag) && !/<BotaoRelatorio gerar=\{\(d\) => relatorioReunioes/.test(ru))
+}
+// ---- 28/12 (dono escolheu o Mosaico para as Reuniões no celular: "Não se muda funções", tudo à vista, sem "Mais", sem rótulo repetido) ----
+{
+  const ru = semComentario(ler('src/telas/Reunioes.tsx')), ag = semComentario(ler('src/telas/AgendaOficial.tsx'))
+  const mo = ru.slice(ru.indexOf('function Mosaico('), ru.indexOf('function prometidoDe('))
+  trava('Reuniões no celular (Mosaico): a próxima em destaque com Abrir a pauta, e as outras, a agenda e as atas em quadrados à vista', /className="rm-destaque"/.test(mo) && />Abrir a pauta<Ajuda chave="g1-orb-pauta" \/>/.test(mo) && /abertas\.slice\(1\)\.map/.test(mo) && /compromissos\.map/.test(mo) && /encerradas\.map/.test(mo) && !/<Mais/.test(mo) && !/ReunioesEmLista|ReuniaoEmOrbita/.test(ru))
+  trava('Reuniões no celular (Mosaico): nenhuma função some (nova reunião, compromisso, pôr no celular, os dois relatórios, Das metas); tirar compromisso só na tela grande', /aria-label="Nova reunião" onClick=\{marcar\}/.test(mo) && /podeAgenda && <button[^\n]*aria-label="Novo compromisso"/.test(mo) && /<NaAgendaA evento=\{deCompromisso\(c\)\} \/>/.test(mo) && !/remove\(|Tirar da agenda/.test(mo) && /aria="Relatório das reuniões"[^\n]*relatorioReunioes\(reunioes, d\)/.test(mo) && /aria="Relatório da agenda"[^\n]*relatorioAgenda\(agenda\)/.test(mo) && /\{filtros && <div className="rm-topo">\{filtros\}/.test(mo) && /<NovoCompromisso eu=\{eu\}/.test(mo))
+  trava('Agenda oficial: tela grande e celular usam a mesma lista, o mesmo formulário e o mesmo relatório', /export function useAgenda\(/.test(ag) && /export function NovoCompromisso\(/.test(ag) && /<NovoCompromisso eu=\{eu\} org=\{org\}/.test(ag) && /gerar=\{relatorioAgenda\(lista, tituloAgenda\)\}/.test(ag))
+  trava('Reuniões, Mosaico: só as cores do app', !/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(ler('src/telas/reunioes-mosaico.css')))
 }
 // Dono 27/12: "Só quem coloca meta é os chefes e na página específica" e "Só chefes criam, com exceção das super secretárias".
 // Cria meta: Secretário, Prefeito/Governador, Vice, a super secretaria e o dono. Só na página Nova meta da Central e nas Metas dos Dados.

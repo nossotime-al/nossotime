@@ -52,8 +52,8 @@ export function textoWhatsApp(d: DadosRelatorio, p: Periodo) {
 }
 
 /** Botão + folha do relatório. `gerar` recebe a data inicial do período escolhido (0 = tudo). */
-export function BotaoRelatorio({ gerar, rotulo = '📄 Gerar relatório', classe = '', semPeriodo }: { gerar: (desde: number) => DadosRelatorio; rotulo?: ReactNode; classe?: string; semPeriodo?: boolean }) {
-  const aria = typeof rotulo === 'string' ? undefined : 'Gerar relatório'
+export function BotaoRelatorio({ gerar, rotulo = '📄 Gerar relatório', classe = '', semPeriodo, aria: rotuloAria }: { gerar: (desde: number) => DadosRelatorio; rotulo?: ReactNode; classe?: string; semPeriodo?: boolean; /** botão só de ícone: o nome que o leitor de tela fala */ aria?: string }) {
+  const aria = typeof rotulo === 'string' ? undefined : rotuloAria ?? 'Gerar relatório'
   const [aberto, setAberto] = useState(false)
   return (
     <>

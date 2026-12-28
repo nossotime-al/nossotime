@@ -142,6 +142,7 @@ export const AJUDA: Record<string, string> = {
   'g5-ata-passar': 'Você escolhe quem vai preencher a pauta e fazer a ata. A pessoa já entra na reunião e recebe o aviso. Você continua na reunião.',
   'g5-ata-trocar': 'Avisa quem marcou a reunião que você não pode fazer a ata. Até a pessoa escolher outra, a ata continua com você.',
   'g5-reu-abrir': 'Abre a reunião em destaque, com a pauta, a ata e quem participa. Quem foi convidado responde ao convite por aqui.',
+  'g5-reu-compromisso': 'Marca um compromisso na agenda oficial do chefe: o que é, o tipo, o dia, a hora e onde vai ser.',
   'g5-reu-nova': 'Abre o formulário para marcar uma reunião: assunto, pauta, dia, onde vai ser e quem participa.',
   'g5-reu-salvar': 'Guarda a reunião. Na reunião nova, cada participante escolhido recebe o convite na hora.',
   'g5-reu-participar': 'Você entra na reunião na hora, sem pedir. Quem marcou vê você na lista de participantes.',
