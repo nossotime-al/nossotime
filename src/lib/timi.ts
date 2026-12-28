@@ -4,6 +4,7 @@ import type { Aberto } from './abertos'
 import type { Anotacao } from './anotacoes'
 import type { Pendente } from './agente/regras'
 import { manualDoApp } from './comoFazer'
+import { MANUAL, textoDoManual } from './agente/manual'
 import type { Conversa } from './dados'
 import type { QuadroTimi } from './agente/dados'
 import { PRAZO_PENTE } from './penteLugar'
@@ -19,7 +20,7 @@ import { andamento, assinatura, atrasado, cobrado, dia, ehNucleo, falta, fechado
  * mensagem nova, nunca o texto. As contas são feitas aqui, pelo código, para o número que ele fala ser o mesmo da tela.
  */
 export type VidaTimi = { eu: Membro; itens: Item[]; reunioes: Reuniao[]; membros: Membro[]; online: Set<string>; abertos: Aberto[]; /** Minhas anotações: só da pessoa; na tela grande só depois da senha */ anotacoes?: Anotacao[]; /** tela grande sem a senha dada: o Timi não lê nem conta */ anotacoesTrancadas?: boolean; conversas: Conversa[]; avisos: { frase: string; em: number; lido?: boolean; prazo?: boolean }[]; fixados: Fixado[]; ferias: Record<string, Ferias> }
-export type PedidoTimi = { ajuda: string; cargo: string; fatos: string; itens: { id: string; titulo: string; com: string; de: string; prazo: string; situacao: string; tipo: string; papel: string; mais: string }[]; reunioes: { id: string; linha: string }[]; lembretes: { id: string; linha: string }[]; anotacoes: { id: string; linha: string }[]; config: string }
+export type PedidoTimi = { /** as páginas de dados que a pessoa vê: o apoio sabe o que o app tem para procurar */ dados?: string; ajuda: string; cargo: string; fatos: string; itens: { id: string; titulo: string; com: string; de: string; prazo: string; situacao: string; tipo: string; papel: string; mais: string }[]; reunioes: { id: string; linha: string }[]; lembretes: { id: string; linha: string }[]; anotacoes: { id: string; linha: string }[]; config: string }
 const MAX = 160, MAX_REUNIOES = 40, DIA = 864e5
 const curto = (t: unknown, n: number) => { const x = String(t ?? '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1) + '…' : x }
 
@@ -82,6 +83,11 @@ function maisDoItem(i: Item, papel: string) {
   ].filter(Boolean).join('. ')
 }
 
+/** Tudo o que o app tem e como se usa, para o apoio ler antes de responder (dono 28/12 15h46: "manda pra ele decorar... e cada atualização uma cópia vai
+ *  pra ele também"). Sai do próprio código do app: função nova no manual ou botão novo na ajuda já vai junto. Trava em scripts/testar-apoio-timi.mjs. */
+const cadaFuncao = (tipo?: Membro['tipo']) => `CADA FUNÇÃO DO APP\n${MANUAL.map((f) => `${f.nome}: ${textoDoManual(f, tipo)}`).join('\n')}\n`
+export const tudoDoApp = (v: { eu: Pick<Membro, 'tipo'> }) =>
+  `COMO FAZER\n${manualDoApp(v.eu.tipo)}\nO QUE É CADA BOTÃO\n` + Object.entries(AJUDA).map(([k, t]) => `${k}: ${t}`).join('\n') + `\n${cadaFuncao(v.eu.tipo)}`
 export function contextoTimi(v: VidaTimi, config = '', agora = Date.now()): PedidoTimi {
   const uid = v.eu.id, dela = (i: Item) => (papelNo(i, uid) === 'da equipe' ? 1 : 0)
   const abertos = v.itens.filter((i) => !fechado(i)).sort((a, b) => dela(a) - dela(b) || a.prazo - b.prazo)
@@ -89,7 +95,7 @@ export function contextoTimi(v: VidaTimi, config = '', agora = Date.now()): Pedi
   const minhas = minhasReunioes(v.reunioes, uid), adiante = minhas.filter((r) => r.quando > agora - 2 * 3600e3).sort((a, b) => a.quando - b.quando).slice(0, MAX_REUNIOES - 15), antigas = minhas.filter((r) => !adiante.includes(r)).sort((a, b) => b.quando - a.quando)
   return {
     cargo: assinatura(v.eu),
-    ajuda: `COMO FAZER\n${manualDoApp(v.eu.tipo)}\nO QUE É CADA BOTÃO\n` + Object.entries(AJUDA).map(([k, t]) => `${k}: ${t}`).join('\n'),
+    ajuda: tudoDoApp(v),
     fatos: resumoDaVida(v, agora), config,
     lembretes: v.abertos.filter((a) => !a.resolvido_em).slice(0, 40).map((a) => ({ id: a.id, linha: `${curto(a.titulo, 120)} | ${dia(a.data)}` })),
     anotacoes: v.anotacoesTrancadas ? [] : [...(v.anotacoes ?? [])].sort((a, b) => b.em - a.em).slice(0, 40).map((a) => ({ id: a.id, linha: `${quando(a.em)} | ${a.fixada ? 'fixada | ' : ''}${curto(a.texto, 300)}` })),

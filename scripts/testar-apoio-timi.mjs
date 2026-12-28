@@ -1,7 +1,9 @@
 // Quem responde: as regras do Timi ou o apoio (Gemini)? Dono 28/12. Confere só a escolha, sem chamar ninguém.
 // Rodar: node scripts/testar-apoio-timi.mjs (as travas também rodam).
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { apoio, entender } from './agente-carregar.mjs'
+import { createRequire } from 'node:module'
+import { ajuda, apoio, entender, MANUAL, paginasDoTimi, timi } from './agente-carregar.mjs'
 import { base } from './testar-agente.mjs'
 
 const todos = (quem, vinha, ...l) => l.map((f) => [f, quem, vinha])
@@ -18,6 +20,13 @@ const CASOS = [
   ...todos('regras', 'pergunta', 'O que está atrasado?', 'Cobra o Carlos do mutirão', 'hummm'), ...todos('regras', 'resposta', 'Ana, levantar o estoque até sexta', 'O que está atrasado?'),
 ]
 const CONCEITO = [['O que é FUNDEB?', true], ['me explica o que é empenho', true], ['como está a dengue?', false], ['quais os números do FUNDEB?', false], ['o que é o pente-fino hoje', false]]
+/** [o que o apoio mandou procurar, o que ele respondeu, o que a pessoa disse, o que o app busca] (dono 28/12 15h43) */
+const BUSCAS = [
+  ['quantos passageiros no aeroporto de Maceió?', '', 'ver aeroporto', 'dados públicos: quantos passageiros no aeroporto de Maceió?|ver aeroporto'],
+  ['pente-fino: qual o maior gasto absurdo da saúde', '', 'Falo maior absurdo', 'pente-fino: qual o maior gasto absurdo da saúde?|Falo maior absurdo'],
+  ['', 'Você pode consultar os dados públicos diretamente no menu do alto, na opção Dados públicos.', 'passageiros', 'passageiros'],
+  ['', 'Eu só respondo sobre o Nosso Time: os dados que aparecem aqui e como usar o app. Para consultar dados públicos, acesse o menu.', 'capital da França', ''], ['', 'Você tem 2 comandos.', 'meus comandos', ''],
+]
 export function conferirApoio() {
   const falhas = []
   for (const [f, quem, vinha] of CASOS) {
@@ -25,6 +34,15 @@ export function conferirApoio() {
     if (x !== quem) falhas.push(`"${f}" (${vinha || 'solta'}) foi para ${x}: ${JSON.stringify(r?.j.resposta ?? r?.j.formato)}`)
   }
   for (const [f, q] of CONCEITO) if (apoio.pedeConceito(f) !== q) falhas.push(`conceito: "${f}"`)
-  return { falhas, total: CASOS.length + CONCEITO.length }
+  for (const [procurar, resposta, dito, espera] of BUSCAS) { const l = apoio.buscasDoApoio(procurar, resposta, dito); if (l.join('|') !== espera) falhas.push(`busca do apoio: "${dito}" → ${l.join('|')}`) }
+  const tela = readFileSync(new URL('../src/telas/ComandoVoz.tsx', import.meta.url), 'utf8')
+  if (!/t\.dados = oQueTem\(/.test(tela) || !/buscasDoApoio\(doApoio\.procurar/.test(tela)) falhas.push('o apoio não recebe a lista do que o app tem, ou o app não procura o que ele pediu')
+  // a cópia do app que o apoio lê: inteira, com toda função, todo botão e toda página de dados (dono 28/12 15h46: "cada atualização uma cópia vai pra ele")
+  const { lerTimi, MAX_AJUDA, MAX_DADOS } = createRequire(import.meta.url)('../functions/timi.js'), tudo = timi.tudoDoApp({ eu: { tipo: 'secretario' } }), chega = lerTimi({ ajuda: tudo }).ajuda
+  for (const f of MANUAL) if (!chega.includes(`${f.nome}: `)) falhas.push(`o apoio não recebe a função "${f.nome}"`)
+  for (const k of Object.keys(ajuda.AJUDA)) if (!chega.includes(`${k}: `)) falhas.push(`o apoio não recebe o botão "${k}"`)
+  if (tudo.length > MAX_AJUDA) falhas.push(`a cópia do app passou de ${MAX_AJUDA} letras e chega cortada: aumente MAX_AJUDA em functions/timi.js`)
+  const paginas = Object.values(paginasDoTimi.PAGINAS_DO_TIMI).reduce((s, x) => s + x.diz.length + 60, 0); if (paginas > MAX_DADOS) falhas.push('a lista de dados chega cortada: aumente MAX_DADOS em functions/timi.js')
+  return { falhas, total: CASOS.length + CONCEITO.length + BUSCAS.length, letras: tudo.length }
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) { const r = conferirApoio(); r.falhas.forEach((f) => console.error('ERRO ' + f)); console.log(`${r.total - r.falhas.length} de ${r.total}`); process.exit(r.falhas.length ? 1 : 0) }
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const r = conferirApoio(); r.falhas.forEach((f) => console.error('ERRO ' + f)); console.log(`${r.total - r.falhas.length} de ${r.total}. A cópia do app que o apoio lê tem ${r.letras} letras.`); process.exit(r.falhas.length ? 1 : 0) }

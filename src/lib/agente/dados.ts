@@ -32,9 +32,14 @@ export type PenteLido = {
   curva?: { itens: { nome: string; orgao: string; valor: number; nivel: string; explica: string }[] } | null; filtro?: { absurdos: { titulo: string; orgao: string; valor?: number; detalhe: string; nivel?: string }[] }
 }
 
-const PENTE = /\bpente ?-?fino\b|\bgastos? absurdos?\b|\babsurdos\b|\bfora da curva\b|\bindicios?\b|\bsem licitac(?:ao|oes)\b|\b(?:contratos?|compras?|gastos?|pagamentos?|empresas?|fornecedor(?:es)?) (?:mais )?(?:suspeit|grave|estranh|irregular|errad|com alerta|de olho|com problema)/
+const PENTE = /\bpente ?-?fino\b|\bgastos? absurdos?\b|\babsurdos\b|\b(?:maior(?:es)?|pior(?:es)?|principa(?:l|is)) absurdos?\b|\bfora da curva\b|\bindicios?\b|\bsem licitac(?:ao|oes)\b|\b(?:contratos?|compras?|gastos?|pagamentos?|empresas?|fornecedor(?:es)?) (?:mais )?(?:suspeit|grave|estranh|irregular|errad|com alerta|de olho|com problema)/
 const METAS = /\bmetas?\b/, DADOS = /\b(?:dados? publicos?|dados d[aoe]s?|indicador(?:es)?|numeros d[aoe]s?|estatisticas?)\b/
 const PERGUNTA = /^(?:e |me |timi |entao )*(?:quant[oa]s?|quais|qual|que|quem|onde|quando|cade|como|tem|temos|ha|houve|existe|mostr\w*|list\w*|ver|vejo|diz|diga|dizer|fal[ae]|cont[ae]|o que|oque|sera que|resumo|resuma|a quantas|atualiz\w*|explic\w*|quero (?:ver|saber)|queria (?:ver|saber)|preciso (?:ver|saber)|sabe|analis\w*|(?:me )?(?:da|de) (?:um |o |os |a |as )?(?:resumo|dados|numeros?|situacao|panorama))\b|\?\s*$/
+/** "Veja em dados públicos...", "olha no pente-fino...", "consulta a dengue": pedir para ver é perguntar (dono 28/12 15h42, fotos). O verbo só conta no
+ *  começo e seguido de "o", "no", "quantos"...: "busca ativa" e "consultas de pré-natal" são dados. */
+const VEJA = /^(?:(?:timi|por favor|entao|me|pode|voce pode|oi|ola) )*(?:vej[ao]|ve|olh[ae]r?|consult(?:a|e|ar)|verifi(?:ca|que|car)|pesquis(?:a|e|ar)|procur(?:a|e|ar)|bus(?:ca|que|car)|confer(?:e|ir)|confira|inform(?:a|e|ar)|abr(?:e|ir)|abra|me (?:pass[ae]|tra[gz]a?|traz|mand[ae]|inform[ae])) (?=(?:ai|la|para|pra|o|a|os|as|em|n[oa]s?|se|dados|quant\w+|qual|quais|como|numeros?)\b)/
+/** Com prazo ou com alguém no meio é tarefa: "veja o estoque até sexta", "veja com a Ana o relatório". */
+const TAREFA = /\b(?:ate (?:o dia|dia|as|segunda|terca|quarta|quinta|sexta|sabado|domingo|amanha|hoje)|amanha|com (?:o|a) \w+)\b/
 /** Conversa sobre o próprio trabalho no app: comando, reunião, equipe. Não é dado público. */
 const DO_APP = /\b(?:comandos?|tarefas?|demandas?|reunia\w*|reunioes|lembretes?|cobr\w+|prazos?|pendencias?|ciencia|online|ferias|chat|mensagens?|conversas?|avisos?|comigo|equipe|agenda|formulario|configurac\w*|senha|perfil|botao|monitoramentos?|vence[mr]?|vencendo|recebi|mandei|conclui|resolvi|concluid[oa]s?|criar|cria|marcar|mandar|enviar|convid\w+|participantes?|atas?)\b/
 const COMO_USA = /^(?:o que (?:e|sao|significa|quer dizer)|para que serve|pra que serve|como (?:funciona|uso|usar|abro|abrir|entro|entrar|vejo|ver|acesso|crio|criar|faco|fazer))\b/
@@ -50,11 +55,11 @@ const VAZIAS = new Set(('a o as os e de da do das dos em no na nos nas um uma un
   + 'me mim eu nos nosso nossa nossos nossas meu minha seu sua mostra mostre mostrar mostrai lista liste listar ver vejo diz diga dizer fala fale falar conta conte contar saber quero queria preciso sabe sobre hoje agora atual atuais atualmente atualizado atualizada atualizados '
   + 'dados dado publicos publico publica numeros numero indicador indicadores estatistica estatisticas situacao resumo resuma panorama tudo todos todas toda todo geral valor total cidade municipio estado prefeitura governo maceio alagoas al ai la aqui isso esse essa este ano mes semana dia timi '
   + 'oi ola bom boa tarde noite favor anda andam vai vao andando indo ficou ficaram fica ficam subiu subiram caiu cairam aumentou aumentaram diminuiu diminuiram melhorou melhoraram piorou pioraram mudou mudaram mais menos muito muita bem mal ruim ruins melhor pior piores melhores ja ainda ultimo ultima ultimos ultimas taxa indice casos caso gente pessoas '
-  + 'explica explique explicar analisa analise da de dar ate so se ou ao aos pelo pela entao tambem quantas tenho recebemos recebeu gastou gastamos gasta gastando gastos gasto gastar temos pagou pagamos feito feita recebe recebem recebeu chega chegam chegou chegaram veio vieram achou acharam encontrou apontou algo alguma algum coisa nada meta metas esteve mostrou nivel quadro tivemos teve tiveram houveram aconteceu aconteceram usam vivem moram passam leva estamos nota ficamos').split(' '))
+  + 'explica explique explicar analisa analise da de dar ate so se ou ao aos pelo pela entao tambem quantas tenho recebemos recebeu gastou gastamos gasta gastando gastos gasto gastar temos pagou pagamos feito feita recebe recebem recebeu chega chegam chegou chegaram veio vieram achou acharam encontrou apontou algo alguma algum coisa nada meta metas esteve mostrou nivel quadro quantidade falo informe tivemos teve tiveram houveram aconteceu aconteceram usam vivem moram passam leva estamos nota ficamos').split(' '))
 export const raiz = (w: string) => { const x = w.replace(/(?:oes|aes|ao)$/, 'a').replace(/ais$/, 'al').replace(/eis$/, 'el').replace(/ns$/, 'm').replace(/([rz])es$/, '$1').replace(/s$/, ''); return x.length > 3 ? x : w }
 /** "O prefeito quer saber da dengue, o que eu digo?" é a pergunta da dengue. */
 const RECADO = /^(?:(?:o|a) )?(?:prefeit|governador|secretari|chefe|vice)\w* (?:quer|pediu|perguntou|precisa|vai perguntar)(?: para| pra)?(?: saber| ver)?(?: sobre| como esta)? | (?:o )?que (?:eu )?(?:digo|falo|respondo)$/g
-export const limpa = (t: string) => base(t).replace(/[^a-z0-9%]+/g, ' ').trim().replace(RECADO, ' ').trim()
+export const limpa = (t: string) => base(t).replace(/[^a-z0-9%]+/g, ' ').trim().replace(RECADO, ' ').trim().replace(VEJA, '').trim()
 export const palavras = (t: string) => limpa(t).split(' ').filter(Boolean)
 export const uteis = (t: string) => palavras(t).filter((w) => !VAZIAS.has(w) && w.length > 1 && !/^\d+$/.test(w))
 /** O jeito de falar de quem pergunta → as palavras que os dados usam. */
@@ -92,12 +97,16 @@ export function mostra(x: QuadroTimi, abrir: string, sobra: LinhaQuadro[] = [], 
 export function assuntoDe(dito: string, antes?: Assunto): { assunto: Assunto; claro: boolean; /** começou como pergunta: vale até com outra pergunta do Timi no ar */ pergunta: boolean } | null {
   const b = limpa(dito).replace(/^(?:(?:oi|ola|ei|opa|timi|bom dia|boa tarde|boa noite|por favor|entao) )+/, ''), qtd = b.split(' ').length
   if (!b || /^(?:cri|coloc|adicion|cadastr|mud|alter|apag|tir|mand|ped|pec|cobr|marc|agend|lembr|envi|avis)\w* /.test(b)) return null
-  const pergunta = PERGUNTA.test(b) || /\?\s*$/.test(dito), curta = qtd <= 5
+  const inteira = base(dito).replace(/[^a-z0-9%]+/g, ' ').trim(), veja = VEJA.test(inteira) && !TAREFA.test(inteira)
+  if (VEJA.test(inteira) && !veja && !PENTE.test(b) && !/\bdados publicos\b/.test(b)) return null
+  const pergunta = PERGUNTA.test(b) || veja || /^falo (?:o |a |os |as )?(?:maior|pior|principa)/.test(b) || /\?\s*$/.test(dito), curta = qtd <= 5
+  // disse "pente-fino" ou "dados públicos": é daqui, com qualquer jeito de falar. Pedido para outra pessoa o agente de regras já pegou antes
+  const disse = qtd <= 25 && !COMO_USA.test(b)
   if (doManual(dito)) return null
-  if (PENTE.test(b) && (pergunta || curta)) return { assunto: 'pente', claro: true, pergunta }
+  if (PENTE.test(b) && (pergunta || curta || disse)) return { assunto: 'pente', claro: true, pergunta }
   if (COMO_USA.test(b) || metasComigo(dito)) return null
   if (METAS.test(b) && (pergunta || curta) && !DO_APP.test(b.replace(/ n?o prazo\b| em dia\b/, ''))) return { assunto: 'metas', claro: true, pergunta }
-  if (DADOS.test(b) && (pergunta || curta)) return { assunto: 'dados', claro: true, pergunta }
+  if (DADOS.test(b) && (pergunta || curta || (disse && /\bdados? publicos?\b/.test(b)))) return { assunto: 'dados', claro: true, pergunta }
   if ((DO_APP.test(b) || doMeuTrabalho(b)) && !(pergunta && DADO_CERTO.test(b) && !MEU.test(b))) return null
   if (antes && qtd <= 7 && /^(?:e |quais|qual|quanto|quem|mais|so )/.test(b)) return { assunto: antes, claro: false, pergunta }
   return (pergunta || curta) && uteis(b).length ? { assunto: 'dados', claro: false, pergunta } : null
@@ -229,10 +238,16 @@ export function responderPente(dito: string, d: PenteLido, agora = Date.now(), f
   type I = PenteLido['itens'][number]
   const quem = (i: I) => i.fornecedor || i.fornecedores?.[0]?.nome || '', linha = (i: I): LinhaQuadro => ({ nome: corta(frase(i.origem === 'pagamentos' && i.fornecedor ? i.fornecedor : i.objeto), 70), valor: reais(i.valor), detalhe: `${i.flags.slice(0, 2).map((f) => f.nome).join('; ') || 'Sem alerta'}. ${corta(frase(i.sec_nome), 50)}`, tom: i.nivel === 'grave' ? 'ruim' : i.nivel === 'atencao' ? 'atencao' : 'neutro' })
   const nivel = { grave: 0, atencao: 1, ok: 2 }, pioresDe = (l: I[]) => [...l].sort((a, z) => nivel[a.nivel] - nivel[z.nivel] || z.risco - a.risco || z.valor - a.valor), fim = `É indício para conferir, não é prova. ${quando}`
-  const absurdos = d.filtro?.absurdos ?? [], curva = d.curva?.itens ?? []
-  if (/\babsurdos?\b/.test(b)) return absurdos.length ? mostra({ grande: absurdos.length.toLocaleString('pt-BR'), tom: 'ruim', titulo: absurdos.length === 1 ? 'gasto absurdo' : 'gastos absurdos', linhas: [...absurdos].sort((a, z) => (z.valor ?? 0) - (a.valor ?? 0)).slice(0, 4).map((a) => ({ nome: corta(frase(a.titulo), 70), valor: a.valor ? reais(a.valor) : '', detalhe: `${ponto(corta(a.detalhe, 120))} ${corta(frase(a.orgao), 50)}`, tom: 'ruim' })), rodape: fim }, abrir) : { texto: `Nenhum gasto absurdo nesta leitura. ${quando}`, abrir }
-  if (/\bfora da curva\b/.test(b)) return curva.length ? mostra({ grande: curva.length.toLocaleString('pt-BR'), tom: curva.some((c) => c.nivel === 'grave') ? 'ruim' : 'atencao', titulo: curva.length === 1 ? 'caso fora da curva' : 'casos fora da curva', linhas: [...curva].sort((a, z) => Number(z.nivel === 'grave') - Number(a.nivel === 'grave') || z.valor - a.valor).slice(0, 4).map((c) => ({ nome: corta(frase(c.nome), 70), valor: reais(c.valor), detalhe: `${ponto(corta(c.explica, 120))} ${corta(frase(c.orgao), 50)}`, tom: c.nivel === 'grave' ? 'ruim' : 'atencao' })), rodape: fim }, abrir) : { texto: `Nada fora da curva nesta leitura. ${quando}`, abrir }
-  const chave = uteis(b).filter((p) => !/^(?:pente|fino|graves?|contratos?|compras?|pagamentos?|pagas?|pagos?|contratad[oa]s?|suspeit\w*|estranh\w*|irregular\w*|errad\w*|alertas?|atencao|olho|indicios?|empresas?|fornecedor(?:es)?|secretarias?|problemas?|fortes?|maior(?:es)?|principa\w+|licitac\w+|orgaos?|dinheiro|novidades?|novos?|nov[ao])$/.test(p))
+  const chave = uteis(b).filter((p) => !/^(?:pente|fino|graves?|contratos?|compras?|pagamentos?|pagas?|pagos?|contratad[oa]s?|suspeit\w*|estranh\w*|irregular\w*|errad\w*|alertas?|atencao|olho|indicios?|empresas?|fornecedor(?:es)?|secretarias?|problemas?|fortes?|maior(?:es)?|principa\w+|licitac\w+|orgaos?|dinheiro|novidades?|novos?|nov[ao]|absurdos?|fora|curva)$/.test(p))
+  // "o maior absurdo na saúde": só os daquele órgão ou assunto
+  const doPedido = <T extends { orgao: string }>(l: T[], nome: (x: T) => string) => l.filter((x) => { const t = palavras(`${x.orgao} ${nome(x)}`); return chave.every((p) => casa(t, p)) }), sobre = chave.length ? ` sobre "${chave.map((p) => palavraDita(dito, p)).join(' ')}"` : ''
+  const todosAbsurdos = d.filtro?.absurdos ?? [], absurdos = doPedido(todosAbsurdos, (x) => x.titulo), curva = doPedido(d.curva?.itens ?? [], (x) => x.nome), soUm = /\b(?:maior|pior|principal) (?:gasto )?absurdo\b/.test(b)
+  if (soUm && absurdos.length) {
+    const a = [...absurdos].sort((x, z) => (z.valor ?? 0) - (x.valor ?? 0))[0]
+    return mostra({ ...(a.valor ? { grande: reais(a.valor) } : {}), tom: 'ruim', titulo: corta(frase(a.titulo), 90), apoio: `${ponto(corta(a.detalhe, 160))} ${corta(frase(a.orgao), 60)}`, linhas: [], rodape: fim }, abrir)
+  }
+  if (/\babsurdos?\b/.test(b)) return absurdos.length ? mostra({ grande: absurdos.length.toLocaleString('pt-BR'), tom: 'ruim', titulo: absurdos.length === 1 ? 'gasto absurdo' : 'gastos absurdos', linhas: [...absurdos].sort((a, z) => (z.valor ?? 0) - (a.valor ?? 0)).slice(0, 4).map((a) => ({ nome: corta(frase(a.titulo), 70), valor: a.valor ? reais(a.valor) : '', detalhe: `${ponto(corta(a.detalhe, 120))} ${corta(frase(a.orgao), 50)}`, tom: 'ruim' })), rodape: fim }, abrir) : { texto: `Nenhum gasto absurdo${sobre} nesta leitura. ${quando}`, abrir }
+  if (/\bfora da curva\b/.test(b)) return curva.length ? mostra({ grande: curva.length.toLocaleString('pt-BR'), tom: curva.some((c) => c.nivel === 'grave') ? 'ruim' : 'atencao', titulo: curva.length === 1 ? 'caso fora da curva' : 'casos fora da curva', linhas: [...curva].sort((a, z) => Number(z.nivel === 'grave') - Number(a.nivel === 'grave') || z.valor - a.valor).slice(0, 4).map((c) => ({ nome: corta(frase(c.nome), 70), valor: reais(c.valor), detalhe: `${ponto(corta(c.explica, 120))} ${corta(frase(c.orgao), 50)}`, tom: c.nivel === 'grave' ? 'ruim' : 'atencao' })), rodape: fim }, abrir) : { texto: `Nada fora da curva${sobre} nesta leitura. ${quando}`, abrir }
   if (chave.length) {
     const sec = d.resumo.secretarias.filter((s) => chave.every((p) => casa(palavras(`${s.nome} ${s.sec}`), p)))
     if (sec.length) {
@@ -248,5 +263,5 @@ export function responderPente(dito: string, d: PenteLido, agora = Date.now(), f
   const r = d.resumo, din = d.dinheiro
   if (din && /\bquanto\b.*\b(?:pag\w+|contratad\w+|gast\w+|dinheiro)\b/.test(b)) return mostra({ grande: reais(din.pago.valor), titulo: `pagos a ${n(din.pago.empresas, 'empresa', 'empresas')}`, apoio: `Contratado: ${reais(din.contratado.valor)}`, linhas: [], rodape: quando }, abrir)
   const piores = pioresDe(d.itens).filter((i) => i.nivel !== 'ok').slice(0, 3)
-  return mostra({ grande: r.graves ? r.graves.toLocaleString('pt-BR') : undefined, tom: 'ruim', titulo: r.graves ? `${r.graves === 1 ? 'caso grave' : 'casos graves'}, somando ${reais(r.valor_graves)}` : 'Nenhum caso grave', apoio: `${r.atencao.toLocaleString('pt-BR')} de olho, em ${n(r.compras, 'compra', 'compras')}${absurdos.length ? `. ${n(absurdos.length, 'gasto absurdo', 'gastos absurdos')}` : ''}`, linhas: piores.map(linha), rodape: fim }, abrir)
+  return mostra({ grande: r.graves ? r.graves.toLocaleString('pt-BR') : undefined, tom: 'ruim', titulo: r.graves ? `${r.graves === 1 ? 'caso grave' : 'casos graves'}, somando ${reais(r.valor_graves)}` : 'Nenhum caso grave', apoio: `${r.atencao.toLocaleString('pt-BR')} de olho, em ${n(r.compras, 'compra', 'compras')}${todosAbsurdos.length ? `. ${n(todosAbsurdos.length, 'gasto absurdo', 'gastos absurdos')}` : ''}`, linhas: piores.map(linha), rodape: fim }, abrir)
 }

@@ -33,7 +33,7 @@ const cheio = (tipo) => {
   d.sipia_conselho_tutelar ??= structuredClone(exemplos.municipio.sipia_conselho_tutelar); d.saude_bairros ??= structuredClone(exemplos.municipio.saude_bairros); d.ouvidoria_falabr ??= structuredClone(exemplos.municipio.ouvidoria_falabr)
   return d
 }
-const monta = (tipo, area = null) => {
+export const monta = (tipo, area = null) => {
   const bruto = cheio(tipo), leituras = {}, lidas = []
   for (const q of Object.keys(LEITURAS)) { let l = null; try { l = montar(q, bruto, {}) } catch { /* sem exemplo */ } if (l) leituras[q] = { ...l, coletado_em: COLETA } }
   return { bruto, lidas, dados: { fontes: PAGINAS.filter((f) => !area || AREA[area].includes(f.id)), leituras: leiturasDe(leituras, area), resumo: [] }, area, estado: tipo === 'estado', ler: async (f) => { lidas.push(f); return f.split('/').reduce((o, k) => o?.[k], bruto) } }
@@ -50,6 +50,9 @@ export const CASOS = [
   ['quantos guardas municipais?', /811/, 'guarda'], ['como está a obesidade?', /26,8%/, 'vigitel'], ['quantas praias impróprias?', /\d/, 'praias'], ['quantas pessoas moram em favela?', /158\.700/, 'favelas'], ['qual a nota no IDSC?', /44,1/, 'idsc'], ['quanto temos de crédito rural?', /24,5 mi/, 'credito'], ['quantos aposentados na previdência?', /5\.544/, 'previdencia'],
   ['quanto foi a exportação?', /US\$ 291 mi/, 'exportacoes'], ['quantas empresas ativas?', /118\.400/, 'empresascnpj'], ['qual a perda de água?', /48,7%/, 'aguaesgoto'], ['quantas denúncias no disque 100?', /1\.931/, 'disque100'], ['quantos projetos na Lei Rouanet?', /\d/, 'rouanet'], ['quanto recebemos de royalties?', /29,5 mi/, 'royalties'], ['quantos bens tombados em Maceió?', /2/, 'patrimonio'],
   ['quantas horas ficamos sem luz?', /18,3/, 'energia'], ['quantos pescadores registrados?', /2\.410/, 'pesca'], ['quem é o prestador de água?', /./, 'aguaesgoto'], ['quanto a prefeitura arrecadou de ISS?', /690 mi/, 'arrecadacao'], ['qual a dívida ativa?', /3,91 bi/, 'dividaativa'], ['quantos agentes comunitários?', /\d/], ['quantos focos de queimada?', /41/, 'queimadas'],
+  // fotos do dono, 28/12 15h41: pedir para ver é perguntar
+  ['Veja em dados públicos a quantidade de passageiros aeroporto de Maceió', /2\.310\.000/, 'aeroporto'], ['Timi, veja quantos passageiros teve o aeroporto de Maceió esse ano', /2\.310\.000/, 'aeroporto'], ['me passa o número de passageiros do aeroporto', /2\.310\.000/, 'aeroporto'], ['quantidade de passageiros aeroporto', /2\.310\.000/, 'aeroporto'],
+  ['pesquise nos dados públicos quantos presos temos', /5\.972/, 'presidios'], ['procura nos dados públicos a população', /995\.134/, 'ibge'], ['veja o desemprego', /8,4%/, 'desemprego'], ['me traga os dados de emendas', /28,9 mi/, 'emendas'],
   ['quantos contratos vencem em 60 dias?', /87/, 'compras'], ['quais as pendências do CAUC?', /FGTS/, 'cauc'], ['quais obras paralisadas?', /Creche|7/, 'obras'], ['qual a população de Maceió?', /995\.134/, 'ibge'],
   // secretaria: das páginas que somam a cidade, só a linha da área dela
   ['quais contratos da secretaria de saúde?', /insulina|41 mi/i, 'compras', 'saude'], ['qual o contrato da reforma de escolas?', null, null, 'saude'],

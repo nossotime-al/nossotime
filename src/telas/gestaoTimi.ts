@@ -2,6 +2,7 @@ import { get, ref, type Unsubscribe } from 'firebase/database'
 import { assuntoDe, EXPLICA_PENTE, leiturasDe, perguntaOQueEPente, responderMetas, responderPente, type Assunto, type PenteLido, type RespostaGestao, type Resto } from '../lib/agente/dados'
 import { comLugar, deQueCidade, responderCidade, type Cidade } from '../lib/agente/cidades'
 import { mostrarResto, paginaInteira, pedeOResto, responderQualquerDado, type Pedido } from '../lib/agente/detalhes'
+import { PAGINAS_DO_TIMI } from '../lib/agente/fontesDaPagina'
 import { montarArvore, semObjetivo, SEM_OBJETIVO } from '../lib/arvore'
 import { escutarItemFora } from '../lib/dados'
 import { meuNumero } from '../lib/donoDoAssunto'
@@ -71,11 +72,14 @@ async function lerMetas({ area, topo }: GestaoTimi, itens: Item[]): Promise<Leit
   return [...com, ...publicas].map((o) => lerMeta(o.p, o.ps, numeros, metas))
 }
 
+/** Os nomes do que o app tem, sem nenhum número: o apoio lê para saber o que dá para procurar. */
+export const oQueTem = (g: GestaoTimi) => fontesDados(g.area).map((f) => `${f.nome}${PAGINAS_DO_TIMI[f.id] ? ` (${PAGINAS_DO_TIMI[f.id].diz})` : ''}`).join('; ')
 /** A última resposta de dado público ainda tem linhas para mostrar: a conversa põe o botão "Ver mais". */
 export const temResto = () => Boolean(resto)
 
-/** null = a pergunta não é sobre a gestão: o agente de regras responde. `semOutra` = o agente de regras não entendeu a frase: vale procurar em todos os dados. */
-export async function responderGestao(dito: string, g: GestaoTimi, itens: Item[], antes?: Assunto, semOutra = false): Promise<FalaGestao | null> {
+/** null = a pergunta não é sobre a gestão: o agente de regras responde. `insiste` = o apoio pediu para procurar ou só disse onde fica: procura em todos os dados, com qualquer jeito de falar. `semOutra` = o agente de regras não entendeu a frase: vale procurar em todos os dados. */
+export async function responderGestao(dito: string, g: GestaoTimi, itens: Item[], antes?: Assunto, semOutra = false, insiste = false): Promise<FalaGestao | null> {
+  const qual = (t: string, x?: Assunto) => assuntoDe(t, x) ?? (insiste ? { assunto: 'dados' as const, claro: false, pergunta: true } : null)
   const pedidoCidade = async (c: Cidade, uf: string, claro: boolean, fundo: boolean): Promise<Pedido> => { const raiz = `${municipios(uf)}/${c.codigo}`; return { dados: { ...await lerDados(g.area, raiz), lugar: { tipo: 'municipio', nome: c.nome } }, area: g.area, claro, fundo, estado: false, ler: (f) => lerFonte(f, raiz) } }
   const pedido = async (claro: boolean, fundo: boolean) => { const [dados, tipo, nome] = await Promise.all([lerDados(g.area), lerFonte('lugar/tipo'), lerFonte('lugar/nome')]); return { dados: { ...dados, lugar: { tipo: String(tipo ?? ''), nome: String(nome ?? '') } }, area: g.area, claro, fundo, estado: tipo === 'estado', ler: lerFonte } }
   if (antes === 'dados' && pedeOResto(dito)) {
@@ -88,14 +92,14 @@ export async function responderGestao(dito: string, g: GestaoTimi, itens: Item[]
   if (await lerFonte('lugar/tipo') === 'estado') {
     const uf = String(await lerFonte('lugar/codigo') ?? ''), q = deQueCidade(dito, await lerLista(uf), antes === 'dados' ? { cidade: naCidade, pergunta: perguntada } : {}, String(await lerFonte('lugar/nome') ?? ''))
     if (q) {
-      const { cidade: c, pergunta, repete } = q, b = assuntoDe(pergunta, antes === 'dados' ? antes : undefined)
+      const { cidade: c, pergunta, repete } = q, b = qual(pergunta, antes === 'dados' ? antes : undefined)
       if (b?.assunto === 'dados') {
         const fundo = (semOutra || repete) && b.pergunta, x = await responderCidade(dito, pergunta, c, await pedidoCidade(c, uf, b.claro, fundo), await pedido(b.claro, fundo))
         if (x) { naCidade = x.dela ? { codigo: c.codigo, nome: c.nome } : undefined; perguntada = pergunta; ultima = ''; resto = x.r.resto; return { assunto: 'dados', ...x.r } }
       }
     }
   }
-  const a = assuntoDe(dito, antes); if (!a) return null
+  const a = qual(dito, antes); if (!a) return null
   if (a.assunto === 'pente') {
     const d = await abrirPenteComSenha(g.inst, g.org)
     return d ? { assunto: 'pente', reservado: true, ...responderPente(dito, d as PenteLido, Date.now(), frase) } : { assunto: 'pente', texto: 'Sem a senha, o pente-fino continua fechado.', abrir: '' }

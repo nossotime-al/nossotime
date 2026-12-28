@@ -12,6 +12,15 @@ import type { Entendido } from './regras'
 /** De onde veio a última fala do Timi: do apoio, e se terminou perguntando. '' = das regras. */
 export type Vinha = '' | 'resposta' | 'pergunta'
 export const vinhaDe = (texto: string): Vinha => (/\?\s*$/.test(texto) ? 'pergunta' : 'resposta')
+/** O apoio mandou a pessoa procurar na tela: ele não enxerga os números. Quem tem é o Timi, que procura em todos os dados antes de mostrar essa
+ *  resposta (dono 28/12 15h41: "mesmo com Gemini, estão errando"). A recusa vale: ele só recusa depois de ler a lista do que o app tem. */
+export const SEM_O_DADO = 'Não achei esse dado entre os que o Nosso Time lê para você. Me diga o nome dele de outro jeito.'
+export const desviou = (texto: string): boolean => !/^eu so respondo sobre o nosso time/.test(base(texto)) && /\b(?:dados publicos|pente.?fino)\b/.test(base(texto)) && /\b(?:menu|acess\w+|toque|abra|abrir|tela|consult\w+|pagina|opcao)\b/.test(base(texto))
+/** O que procurar quando o apoio não respondeu: primeiro a pergunta como ele entendeu, depois como a pessoa disse. */
+export const buscasDoApoio = (procurar: string | undefined, resposta: string, dito: string): string[] => {
+  const p = (procurar ?? '').trim(), certa = !p ? '' : `${/\bpente.?fino\b|\bmetas?\b|\bdados publicos\b/.test(base(p)) ? '' : 'dados públicos: '}${p.replace(/\?*\s*$/, '?')}`
+  return certa || desviou(resposta) ? [certa, dito].filter(Boolean) : []
+}
 const ERRADA = /\b(?:(?:ta|esta|foi|e|isso) (?:tudo )?errad[oa]|nao (?:e|foi|era) (?:isso|assim)|resposta errada|errou|voce se enganou|nao esta (?:certo|correto)|incorret[oa])\b/
 /** "Está errado": o que ele tinha aprendido sai da memória e ele responde de novo. */
 export const dizQueErrou = (dito: string) => ERRADA.test(base(dito)) && dito.length < 80

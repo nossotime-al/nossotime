@@ -28,4 +28,6 @@ export const notificacoes = await import(new URL('../src/lib/notificacoes.ts', i
 export const dadosApp = await import(new URL('../src/lib/dados.ts', import.meta.url))
 export const apoio = await import(new URL('../src/lib/agente/apoio.ts', import.meta.url))
 export const cidades = await import(new URL('../src/lib/agente/cidades.ts', import.meta.url))
+export const timi = await import(new URL('../src/lib/timi.ts', import.meta.url))
+export const ajuda = await import(new URL('../src/lib/ajuda.ts', import.meta.url))
 h.deregister()

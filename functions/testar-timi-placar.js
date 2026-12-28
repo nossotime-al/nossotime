@@ -24,7 +24,7 @@ const { comandoVoz } = require('./comandoVoz')
 
   // do servidor: o Gemini responde, depois ele lembra; o de fora é separado
   let resposta = 'Empenho é a reserva do dinheiro no orçamento para um gasto.'
-  const comLimite = async (_, partes) => ({ texto: /Responda só com a palavra NAO/.test(JSON.stringify(partes)) ? resposta : JSON.stringify({ formato: 'resposta', resposta: 'Da vida da pessoa.', itens: [], abrir: '' }) })
+  const comLimite = async (_, partes) => ({ texto: /Responda só com a palavra NAO/.test(JSON.stringify(partes)) ? resposta : JSON.stringify({ formato: 'resposta', resposta: resposta === 'FORA.' ? 'FORA' : 'Da vida da pessoa.', itens: [], abrir: '' }) })
   const perguntar = (texto, mais = {}) => comandoVoz({ u: { uid: 's1' }, inst: 'maceio', org: 'o1', comLimite, corpo: { pessoas: [], timi: { cargo: 'Compras', ajuda: '', itens: [] }, agente: true, texto, ...mais } })
   await perguntar('O que é empenho?'); await perguntar('Timi, o que é empenho')
   assert.ok(dia().gemini === 1 && dia().lembrou === 1, 'não separou o que o Gemini respondeu do que ele já sabia')

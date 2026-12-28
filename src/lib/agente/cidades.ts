@@ -71,6 +71,11 @@ export async function responderCidade(dito: string, pergunta: string, cidade: Ci
   const citada = dito === pergunta ? null : await responderQualquerDado(dito, { ...doEstado, claro: false })
   if (achou(citada) && temNome([citada.quadro!.titulo, ...citada.quadro!.linhas.map((l) => l.nome)].join(' '), cidade.nome)) return { r: citada, dela: false }
   const e = await responderQualquerDado(pergunta, doEstado), estado = doEstado.dados.lugar?.nome || 'estado'
+  // o aeroporto do estado tem cidade: "passageiros do aeroporto de Maceió" é este número mesmo (dono 28/12 15h41, foto)
+  if (achou(e) && e.abrir === 'dados:aeroporto') {
+    const onde = String(await doEstado.ler('aeroporto/principal/nome') ?? '')
+    if (onde) return { r: comLugar(e, onde, limpa(onde) === limpa(cidade.nome) ? '' : `Não tenho dado de aeroporto em ${cidade.nome}. Este é o de ${onde}.`), dela: false }
+  }
   if (achou(e)) return { r: comLugar(e, estado, `Ainda não tenho este número separado para ${cidade.nome}. Este é o do estado.`), dela: false }
   return r || e ? { r: { texto: `Ainda não tenho este dado de ${cidade.nome}. Me pergunte outro assunto dessa cidade.`, abrir: '' }, dela: false } : null
 }
