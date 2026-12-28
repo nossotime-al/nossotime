@@ -1079,6 +1079,8 @@ export const escreverProxima = (item: string, org?: string) => chamarIA<{ titulo
 /** A análise do time sobre a meta, ou a resposta a uma pergunta do chefe (functions/analise-meta.js). Não grava: quem grava é src/lib/analiseDados.ts. */
 export const escreverAnalise = (pid: string, contas: object | null) => chamarIA<TextoAnalise>({ tipo: 'analise_meta', id: pid, contas })
 export const perguntarDaMeta = (pid: string, contas: object | null, pergunta: string) => chamarIA<{ resposta: string }>({ tipo: 'analise_meta', id: pid, contas, pergunta })
+/** O rascunho da palavra de abertura do livro da gestão (functions/livro-gestao.js). Não grava: o chefe lê, muda e guarda. */
+export const escreverPalavra = (periodo: string, metas: { org: string; id: string; fase?: string }[]) => chamarIA<{ palavra: string }>({ tipo: 'livro_gestao', periodo, metas })
 async function chamarIA<T>(corpo: Record<string, unknown>): Promise<T> {
   const token = await auth.currentUser?.getIdToken()
   if (!token) throw new Error('Entre de novo no app.')

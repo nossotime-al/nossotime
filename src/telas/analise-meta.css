@@ -36,3 +36,7 @@
 @keyframes anm-abre { from { opacity: 0 } }
 @media (max-width: 700px) { .anm-apres footer .ep-bt { flex: 1 1 auto } .anm-apres footer .ep-bt.cheio { flex: 1 1 auto } }
 @media (prefers-reduced-motion: reduce) { .anm-estrada .via, .anm-apres { animation: none } }
+/* o livro da gestão (dono 27/12 22h51): a mesma moldura da apresentação */
+.lv .anm-palco canvas { border-radius: 4px; cursor: pointer; filter: drop-shadow(0 18px 34px color-mix(in srgb, black 45%, transparent)); transition: transform .62s ease-in-out } .lv .so-capa.so-capa { transform: translateX(-25%) } .lv .so-contra.so-contra { transform: translateX(25%) } @media (prefers-reduced-motion: reduce) { .lv .anm-palco canvas { transition: none } } .lv-muda { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-left: auto } .lv-muda .ep-link { display: inline-flex; align-items: center; gap: 4px }
+.lv-ficha { margin: 0; padding: 0; list-style: none } .lv-ficha li { padding: 9px 0; border-top: 1px solid var(--linha); font-size: 15px; line-height: 1.4 } .lv-metas { max-height: min(46vh, 420px); overflow-y: auto } .lv-metas span { display: grid; gap: 2px; text-align: left } .lv-metas small { color: var(--suave); font-size: 13.5px; font-weight: 500 }
+.hq-livro { display: inline-flex; align-items: center; gap: 8px }

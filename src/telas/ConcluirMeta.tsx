@@ -15,8 +15,7 @@ import {
   anexosDaMeta, escolherFotos, fasesDe, metaSugerida, motivoDeConcluir, NOME_RES, novaFase, numeroDaMeta, pareceDocumento, quandoTerminou, resultadoSugerido, textoSugerido, tracado,
   type Conclusao, type FotoMeta, type Resultado,
 } from '../lib/conclusao'
-import { lerAnalise, porLinha, VAZIA } from '../lib/analiseMeta'
-import { previsaoDaConclusao } from '../lib/slidesDaMeta'
+import { dadosDaConcluida } from '../lib/slidesDaMeta'
 import { relerHistorico } from '../lib/historico'
 import { pedirGuardado } from '../lib/usarArquivo'
 import { ApresMeta } from './ApresMeta'
@@ -237,8 +236,8 @@ export function MetaConcluida({ p, org, fase, chefe, sair, voltou }: { p: Plano;
   const c = (fase ? p.fases?.[fase] : p.conclusao)!, [janela, setJanela] = useState<'texto' | 'fotos' | null>(null), [erro, setErro] = useState('')
   const gravar = async (motivo: string, f: () => Promise<unknown>, depois?: () => void) => { if (!(await pedirSenha(motivo))) return; setErro(''); try { await f(); relerHistorico(); depois?.() } catch { setErro('Não deu para guardar agora. Tente de novo.') } }
   const mudar = (v: Partial<Conclusao>) => void gravar(`Mudar como a meta “${curto(p.objetivo)}” terminou`, () => mudarConclusao(p.id, { ...c, ...v }, org, fase))
-  const [apresenta, setApresenta] = useState(false), an = lerAnalise(fase ? p.fases?.[fase]?.analise : p.analise)
-  if (apresenta) return <ApresMeta pid={p.id} org={org} fase={fase} muda={chefe} voltar={() => setApresenta(false)} rotuloVoltar="Voltar à meta" d={{ titulo: curto(p.objetivo), curto: p.meta?.nome ?? curto(p.objetivo), v: previsaoDaConclusao(c), texto: an ?? { ...VAZIA, deu: porLinha(c.texto.replace(/\. /g, '.\n')) }, quem: Object.values(c.projetos ?? {}).map((x) => (x.quem ? `${x.t}: ${x.quem}` : x.t)), antes: c.antes, depois: c.depois, fotos: Object.values(c.fotos ?? {}), concluida: true, mudou: fase ? p.fases?.[fase]?.apresentacao : p.apresentacao }} />
+  const [apresenta, setApresenta] = useState(false)
+  if (apresenta) return <ApresMeta pid={p.id} org={org} fase={fase} muda={chefe} voltar={() => setApresenta(false)} rotuloVoltar="Voltar à meta" d={dadosDaConcluida(p, fase)} />
   return <>
     <Cena titulo={`${fase ? `Fase ${p.fases![fase].n}: ` : ''}${curto(p.objetivo)}.`} apoio={`${NOME_RES[c.res]} em ${dia(c.quando)}. Quem concluiu: ${c.quem}.`} c={c} voltar="Voltar ao histórico" sair={sair}>
       {erro && <p className="erro" role="alert">{erro}</p>}

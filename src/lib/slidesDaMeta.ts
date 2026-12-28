@@ -3,9 +3,10 @@
  * gigante e a estrada). Daqui saem as telas, iguais para passar na hora, para o PDF e para o vídeo. O chefe muda qualquer texto.
  * Contas puras; quem desenha é src/lib/desenhoDaMeta.ts.
  */
-import { diferenca, fraseDaPrevisao, mesesDe, type Entrega, type Previsao, type TextoAnalise } from './analiseMeta'
+import { diferenca, fraseDaPrevisao, lerAnalise, mesesDe, porLinha, VAZIA, type Entrega, type Previsao, type TextoAnalise } from './analiseMeta'
 import { mostrar } from './metaCentral'
 import type { Conclusao, FotoMeta } from './conclusao'
+import type { Plano } from './plano'
 
 export type TelaMeta = { k: string; a: string; b: string } & (
   | { tipo: 'capa'; cima: string; n: number; antes: string; depois: string; casas: number; v: Previsao | null }
@@ -26,7 +27,7 @@ const mesAno = (t: number) => new Date(t).toLocaleDateString('pt-BR', { month: '
 const minuscula = (t: string) => (/^[A-ZÀ-Ý]{2}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1))
 
 /** O número gigante: quanto já mudou; sem mudança ou andando para trás, o número de hoje. */
-function capaDe(d: DadosDaMeta): Extract<TelaMeta, { tipo: 'capa' }> {
+export function capaDe(d: DadosDaMeta): Extract<TelaMeta, { tipo: 'capa' }> {
   const v = d.v, cima = `${d.curto}, ${new Date(v?.agora ?? Date.now()).getFullYear()}`, base = { tipo: 'capa' as const, k: 'capa', cima, v }
   if (!v) return { ...base, n: 0, antes: '', depois: '', casas: 0, a: d.titulo, b: '' }
   const andou = v.hoje - v.base, certo = andou !== 0 && andou < 0 === v.alvo < v.base, tempo = `em ${meses(mesesDe(v.desde, v.agora))}`, real = v.u === 'R$' ? 'R$ ' : ''
@@ -64,7 +65,13 @@ export function previsaoDaConclusao(c: Conclusao): Previsao | null {
   if (!n && !ps.length) return null
   const hoje = n ? n.fim : Math.round(ps.reduce((s, p) => s + p.feito, 0) / ps.length), base = n?.base ?? 0, alvo = n?.meta ?? 100, falta = Math.max(0, alvo < base ? hoje - alvo : alvo - hoje)
   const meio = n ? Object.values(c.pontos ?? {}).filter((p) => p.em > c.desde && p.em < c.quando).sort((a, b) => a.em - b.em).slice(-5) : []
-  return { u: n?.u ?? '%', casas: n?.casas ?? 0, pontos: [{ em: c.desde, v: base }, ...meio, { em: Math.max(c.quando, c.desde + 1), v: hoje }], base, hoje, alvo, desde: c.desde, prazo: c.prazo, agora: c.quando, fim: null, falta, e: falta ? 'venceu' : 'chegou', obra: !n }
+  return { u: n?.u ?? '%', casas: n?.casas ?? 0, pontos: [{ em: c.desde, v: base }, ...meio, { em: Math.max(c.quando, c.desde + 1), v: hoje }], base, hoje, alvo, desde: c.desde, prazo: c.prazo, agora: c.quando, fim: null, falta, e: falta ? 'venceu' : 'chegou', obra: !n, acabou: true }
+}
+/** Os dados da meta concluída, ou de uma fase que passou, do jeito que a apresentação e o livro pedem. */
+export function dadosDaConcluida(p: Plano, fase?: string): DadosDaMeta {
+  const c = (fase ? p.fases?.[fase] : p.conclusao)!, titulo = p.objetivo.replace(/\.$/, ''), an = lerAnalise(fase ? p.fases?.[fase]?.analise : p.analise)
+  return { titulo, curto: p.meta?.nome ?? titulo, v: previsaoDaConclusao(c), texto: an ?? { ...VAZIA, deu: porLinha(c.texto.replace(/\. /g, '.\n')) }, quem: Object.values(c.projetos ?? {}).map((x) => (x.quem ? `${x.t}: ${x.quem}` : x.t)),
+    antes: c.antes, depois: c.depois, fotos: Object.values(c.fotos ?? {}), concluida: true, mudou: fase ? p.fases?.[fase]?.apresentacao : p.apresentacao }
 }
 /** Quantos segundos cada tela fica no vídeo. */
 export const segundos = (s: TelaMeta) => (s.tipo === 'capa' ? 6 : s.tipo === 'estrada' ? 8 : s.tipo === 'lista' ? 3 + 1.6 * s.itens.length : s.tipo === 'antes' ? 6 : s.tipo === 'foto' ? 4 : 4.5)

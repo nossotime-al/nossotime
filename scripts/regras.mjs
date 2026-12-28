@@ -304,6 +304,18 @@ const nossoTime = {
             fases: { $f: { '.validate': e(chefeConclui, `newData.hasChildren(['n', 'res', 'quando', 'em', 'por', 'texto'])`, `newData.child('quando').isNumber()`, `newData.child('texto').val().length <= 1500`) } },
           },
         },
+        // dono 27/12 22h51: o livro da gestão. O chefe guarda o nome e a frase da capa, a palavra de abertura e as metas que entram
+        livros: {
+          '.read': ou(nucleo, veTudo, doGabinete, gabInst),
+          $k: {
+            '.write': chefeConclui,
+            '.validate': e(`newData.hasChildren(['em', 'por'])`, `newData.child('por').val() === auth.uid`),
+            em: { '.validate': 'newData.isNumber()' }, por: { '.validate': 'newData.isString()' },
+            ...Object.fromEntries([['lugar', 80], ['frase', 60], ['palavra', 2400]].map(([k, n]) => [k, { '.validate': `newData.isString() && newData.val().length <= ${n}` }])),
+            escolha: { $m: { '.validate': 'newData.isBoolean()' } },
+            $outro: { '.validate': false },
+          },
+        },
         // dono 27/12: o período de cada chefe na pasta, para o histórico do ciclo dele. Só o Time ADM grava.
         ciclos: {
           '.read': ou(nucleo, veTudo, doGabinete, gabInst),

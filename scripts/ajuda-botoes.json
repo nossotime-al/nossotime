@@ -1480,5 +1480,14 @@
   "Tela cheia": "isento:não é botão principal",
   "Parar": "isento:não é botão principal",
   "Voltar ao texto de antes": "isento:não é botão principal"
+ },
+ "src/telas/LivroGestao.tsx": {
+  "‹ Voltar ao histórico": "isento:voltar",
+  "aria:Página anterior": "isento:passa a página",
+  "aria:Próxima página": "isento:passa a página",
+  "Parar": "isento:não é botão principal",
+  "Páginas de dentro": "grupo:g8-livro-grafica",
+  "Capa": "grupo:g8-livro-grafica",
+  ",": "isento:item de lista"
  }
 }

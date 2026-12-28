@@ -15,9 +15,10 @@ export type Cores = Record<keyof typeof CORES, string> & { fonte: string }
 /** "color(srgb 0.1 0.2 0.3 / 0.5)" vira rgba: nem todo aparelho aceita a forma nova no desenho. */
 const emRgb = (t: string) => { const m = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/.exec(t); return m ? `rgba(${m.slice(1, 4).map((x) => Math.round(Math.max(0, Math.min(1, Number(x))) * 255)).join(', ')}, ${m[4] ?? 1})` : t }
 /** Lê as cores do app de hoje (layout e cores escolhidos), já resolvidas para o desenho. */
-export function coresDaTela(): Cores {
+export const coresDaTela = (): Cores => resolverCores(CORES)
+export function resolverCores<K extends string>(l: Record<K, string>): Record<K, string> & { fonte: string } {
   const el = document.createElement('i'); el.style.display = 'none'; document.body.append(el)
-  const c = Object.fromEntries(Object.entries(CORES).map(([k, v]) => { el.style.color = ''; el.style.color = v; return [k, emRgb(getComputedStyle(el).color)] })) as Cores
+  const c = Object.fromEntries(Object.entries<string>(l).map(([k, v]) => { el.style.color = ''; el.style.color = v; return [k, emRgb(getComputedStyle(el).color)] })) as Record<K, string> & { fonte: string }
   c.fonte = getComputedStyle(document.body).fontFamily || 'sans-serif'
   el.parentNode?.removeChild(el)
   return c
@@ -26,34 +27,37 @@ export type Fotos = Map<string, HTMLImageElement>
 /** Abre as fotos das telas. A que não abrir fica de fora. */
 export async function abrirFotos(telas: TelaMeta[]): Promise<Fotos> {
   const urls = [...new Set(telas.flatMap((s) => (s.tipo === 'antes' ? [s.antes.url, s.depois.url] : s.tipo === 'foto' ? [s.foto.url] : [])))], m: Fotos = new Map()
-  await Promise.all(urls.map(async (u) => {
-    try {
-      const im = new Image(); im.crossOrigin = 'anonymous'; im.src = u
-      await Promise.race([im.decode(), new Promise((_, nao) => setTimeout(() => nao(new Error('demorou')), 15000))])
-      // foto que o aparelho não deixa copiar estragaria o PDF e o vídeo inteiros
-      const p = document.createElement('canvas'); p.width = p.height = 1; const g = p.getContext('2d')!; g.drawImage(im, 0, 0, 1, 1); g.getImageData(0, 0, 1, 1)
-      m.set(u, im)
-    } catch { /* fica de fora */ }
-  }))
+  await Promise.all(urls.map(async (u) => { const im = await abrirFoto(u); if (im) m.set(u, im) }))
   return m
+}
+/** Uma foto pronta para desenhar. null = não abriu, ou o aparelho não deixa copiar (estragaria o PDF e o vídeo inteiros). */
+export async function abrirFoto(u: string): Promise<HTMLImageElement | null> {
+  try {
+    const im = new Image(); im.crossOrigin = 'anonymous'; im.src = u
+    await Promise.race([im.decode(), new Promise((_, nao) => setTimeout(() => nao(new Error('demorou')), 15000))])
+    const p = document.createElement('canvas'); p.width = p.height = 1; const g = p.getContext('2d')!; g.drawImage(im, 0, 0, 1, 1); g.getImageData(0, 0, 1, 1)
+    return im
+  } catch { return null }
 }
 /** Tela de foto só entra quando a foto abriu. */
 export const comFoto = (l: TelaMeta[], f: Fotos) => l.filter((s) => (s.tipo === 'antes' ? f.has(s.antes.url) && f.has(s.depois.url) : s.tipo === 'foto' ? f.has(s.foto.url) : true))
 
-type G = CanvasRenderingContext2D
-type Folha = { g: G; W: number; H: number; pe: boolean; c: Cores; m: number }
+export type G = CanvasRenderingContext2D
+/** O que as letras precisam: o desenho e a fonte do app. */
+export type Mao = { g: G; c: { fonte: string } }
+export type Folha = { g: G; W: number; H: number; pe: boolean; c: Cores; m: number }
 const limite = (v: number) => Math.max(0, Math.min(1, v))
 /** 0 a 1 entre `de` e `de + dura`, saindo depressa e chegando devagar. */
 const vai = (t: number, de: number, dura: number) => 1 - Math.pow(1 - limite((t - de) / dura), 3)
-const fonte = (f: Folha, tam: number, peso = 700) => { f.g.font = `${peso} ${tam}px ${f.c.fonte}`; f.g.letterSpacing = `${(-tam * (tam > 90 ? 0.05 : tam > 30 ? 0.028 : 0.005)).toFixed(2)}px` }
+export const fonte = (f: Mao, tam: number, peso = 700) => { f.g.font = `${peso} ${tam}px ${f.c.fonte}`; f.g.letterSpacing = `${(-tam * (tam > 90 ? 0.05 : tam > 30 ? 0.028 : 0.005)).toFixed(2)}px` }
 
-function quebrar(f: Folha, texto: string, larg: number): string[] {
+export function quebrar(f: Mao, texto: string, larg: number): string[] {
   const out: string[] = []; let l = ''
   for (const p of texto.split(/\s+/).filter(Boolean)) { const n = l ? `${l} ${p}` : p; if (l && f.g.measureText(n).width > larg) { out.push(l); l = p } else l = n }
   return l ? [...out, l] : out
 }
 /** Escreve sem cortar: a letra diminui até caber nas linhas que pode ocupar. Devolve onde terminou. */
-function bloco(f: Folha, texto: string, x: number, y: number, larg: number, tam: number, max: number, cor: string, peso = 700, alt = 1.14): number {
+export function bloco(f: Mao, texto: string, x: number, y: number, larg: number, tam: number, max: number, cor: string, peso = 700, alt = 1.14): number {
   if (!texto) return y
   let l: string[] = [], s = tam
   for (; s > 14; s *= 0.94) { fonte(f, s, peso); l = quebrar(f, texto, larg); if (l.length <= max && l.every((q) => f.g.measureText(q).width <= larg + 1)) break }
@@ -80,7 +84,7 @@ function ate(p: [number, number][], fr: number): [number, number][] {
 }
 const COR: Record<string, keyof Cores> = { inicio: 'texto', hoje: 'texto', sub: 'suave', fim: 'ouro', falta: 'alerta', meta: 'ok' }
 /** A estrada do número, até a previsão. `so` = só a faixa, para a abertura. */
-function estrada(f: Folha, v: Previsao, cx: { x0: number; x1: number; y0: number; y1: number }, t: number, so = false) {
+export function estrada(f: Folha, v: Previsao, cx: { x0: number; x1: number; y0: number; y1: number }, t: number, so = false) {
   const { g, c, W, H } = f, z = f.pe ? 0.92 : 1, tr = tracar(v, cx), anda = vai(t, 0.3, 2.2), l = ate(tr.pontos, anda), chega = v.e === 'chega' || v.e === 'chegou'
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round'
   if (!so) { g.save(); g.globalAlpha *= vai(t, 0, 0.8); g.strokeStyle = c.ok; g.lineWidth = 4 * z; g.setLineDash([4 * z, 12 * z]); caminho(g, [[cx.x0 - 8, tr.yAlvo], [Math.min(W - f.m, cx.x1 + 90 * z), tr.yAlvo]]); g.stroke(); g.restore() }

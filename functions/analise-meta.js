@@ -99,4 +99,4 @@ async function analisarMeta({ u, inst, org, corpo, comLimite, lerJson, agora = D
   if (!pronta) throw erro('A análise veio incompleta. Tente de novo.', 502)
   return pronta
 }
-module.exports = { analisarMeta, limparAnalise, limparContas, montarPrompt, montarPergunta, contarProjeto }
+module.exports = { podeAnalisar, analisarMeta, limparAnalise, limparContas, montarPrompt, montarPergunta, contarProjeto }
