@@ -426,12 +426,14 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
       const falta = ajustarFicha(disse, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), undefined, { resto: true })
       if (falta) { reabre({ ...aberta, campos: aberta.campos.map((c) => ({ ...c, valor: falta.v[c.k] ?? c.valor })) }, falta.pergunta ?? 'Confira:'); return }
     }
-    const aoApoio = (molde?: string) => comEspera(aoTimi({ texto: disse, audio: undefined, seguida: Boolean(seguida), errada: seguida && dizQueErrou(disse) ? apoio.current.pergunta : undefined, molde }), comArquivo ? 60000 : 30000)
-    // dono 29/12: alguém já ensinou este jeito de pedir? As regras montam, sem gasto. Se não der, vai ao apoio
+    // dono 29/12: alguém já ensinou este jeito de pedir? As regras montam, sem gasto. O molde vai junto do pedido ao apoio, uma vez só
     const solta = !comArquivo && !seguida && !aberta && !reserva
-    let doApoio = entendeu || treino ? null : await aoApoio(solta ? moldeDe(disse, com) || undefined : undefined), usado: JeitoNovo | undefined
-    if (doApoio?.formato === 'jeito') { const x = usarJeito(disse, doApoio.jeitos, com); if (x) { entendeu = x.r; usado = x.jeito; doApoio = null; conta('sozinho') } else doApoio = await aoApoio() }
-    if (doApoio?.formato === 'jeito') doApoio = null
+    let molde = !entendeu && !treino && solta ? moldeDe(disse, com) || undefined : undefined, usado: JeitoNovo | undefined, sabido: Awaited<ReturnType<typeof aoTimi>> | null = null
+    if (molde) {
+      sabido = await comEspera(aoTimi({ texto: disse, audio: undefined, molde }), 30000)
+      if (sabido?.formato === 'jeito') { const x = usarJeito(disse, sabido.jeitos, com); sabido = null; molde = undefined; if (x) { entendeu = x.r; usado = x.jeito; conta('sozinho') } }
+    }
+    const doApoio = entendeu || treino ? null : molde ? sabido : await comEspera(aoTimi({ texto: disse, audio: undefined, seguida: Boolean(seguida), errada: seguida && dizQueErrou(disse) ? apoio.current.pergunta : undefined }), comArquivo ? 60000 : 30000)
     // dono 28/12 15h43: "o Gemini tem que intervir e ver se o dado não está no Nosso Time". Ele entende a pergunta; quem lê o número é o app
     if (doApoio?.formato === 'resposta' && timi!.gestao && !comArquivo) {
       let achou: FalaGestao | null = null
@@ -493,16 +495,15 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     })
   }
   const acaba = (texto: string, itens?: string[]) => { setFicha(null); setArquivos([]); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto, itens, feito: true }]); setConversa((c) => `${c}\nFeito: ${texto}`.slice(-3500)) }
-  async function concluir(fi: Ficha, v: Record<string, string>) { const r = await fi.fazer(v, arquivos), { novo, v: era } = jeito.current; jeito.current = { v: '' }
-    // só aprende o que foi confirmado sem trocar a pessoa nem o dia: trocou, não era bem aquilo
-    if (novo && era === quemQual(fi, v)) void ensinarJeito(novo)
-    acaba(r.diz, r.itens) }
+  async function concluir(fi: Ficha, v: Record<string, string>) { const r = await fi.fazer(v, arquivos); acaba(r.diz, r.itens) }
+  /** Confirmado: guarda o jeito novo, só se a pessoa e o dia ficaram como ele entendeu. Trocou, não era bem aquilo. */
+  const aprende = (fi: Ficha, v: Record<string, string>) => { const { novo, v: era } = jeito.current; jeito.current = { v: '' }; if (novo && era === quemQual(fi, v)) void ensinarJeito(novo) }
   /** A pessoa tocou no botão do formulário: só aqui algo é feito. Excluir pede a senha de 6 dígitos, como na tela. */
   function confirmar(v: Record<string, string>) {
     const fi = ficha; if (!fi || enviando.current) return
     if (treino) { setTreino(false); acaba('Pronto, foi um treino e ninguém recebeu nada. No dia a dia é igual: você pede, confere e toca em Enviar.'); return }
     enviando.current = true
-    void executar(async () => { try { if (fi.campos.some((c) => /^(?:texto|longo)$/.test(c.tipo) && temOfensa(v[c.k] ?? ''))) throw new Error('Vamos manter o respeito por aqui. Troque a palavra ofensiva para enviar.'); if (fi.senha && !(await pedirSenha(fi.senha))) return; await concluir(fi, v) } finally { enviando.current = false } })
+    void executar(async () => { try { if (fi.campos.some((c) => /^(?:texto|longo)$/.test(c.tipo) && temOfensa(v[c.k] ?? ''))) throw new Error('Vamos manter o respeito por aqui. Troque a palavra ofensiva para enviar.'); if (fi.senha && !(await pedirSenha(fi.senha))) return; await concluir(fi, v); aprende(fi, v) } finally { enviando.current = false } })
   }
   function receber(j: ComandoMontado) {
     setR(j); setFormato('simples'); /* dono 27/12: monitoramento virou meta; pela voz só sai comando ou tarefa */ setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
