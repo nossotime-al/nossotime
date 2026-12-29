@@ -3729,6 +3729,16 @@ EXTRATO DE ATA DE REUNIÃO do conselho de cultura`)
   forado = false
   for (let i = 0; i < 20 && !guardado().fim; i++) await an.lerAntigos(db, (await falta())[0], opA)
   ok(guardado().fim && guardado().dia >= x.DESDE && guardado().puladas[0].vezes === 3 && (await falta()).length === 1, 'chega a 2020, tenta de novo a que não abriu e conclui')
+  // 29/12: a rodada do pente-fino ficou com 3 minutos e só relia 7 edições; esta relê as de dez/2025 para cá no tempo que sobra
+  const edsP = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [52000 + i, { dia: '2026-12-01', extratos: [] }]))
+  bd['pentefino_cache/al/diario/edicoes'] = edsP
+  db.ref = ((ref) => (c) => ({ ...ref(c), update: async (v) => { bd[c] = { ...bd[c], ...v } } }))(db.ref)
+  const comP = (await falta()).find((i) => i.pasta === 'al')
+  ok(comP && !comP.antigos && comP.pendentes.length === 12, 'antigos concluídos, mas com edição para reler: continua ligando')
+  const antesP = JSON.stringify(guardado()), rp = await an.lerDiario(db, comP, { ...opA, lerTexto: async () => texto })
+  ok(rp.releitura.relidas === 12 && bd['pentefino_cache/al/diario/edicoes/52000'].txt && bd['pentefino_cache/al/diario/edicoes/52000'].conferir.length === 1 && JSON.stringify(guardado()) === antesP, 'relê com o leitor novo, grava na edição e não mexe no ponto dos antigos')
+  bd['pentefino_cache/al/diario/edicoes'] = Object.fromEntries(Object.entries(edsP).slice(0, an.POUCAS))
+  ok(!(await falta()).some((i) => i.pasta === 'al'), 'poucas edições ficam para a rodada do pente-fino')
 })
 
 teste('pente-fino: portal do cliente que não abre avisa o dono na hora (dono 22/12: "está fechando para a coleta")', async () => {
