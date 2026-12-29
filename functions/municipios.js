@@ -23,7 +23,7 @@ const coleta = require('./coleta')
 const DIA = 864e5
 /** Sem número por município na fonte, ou de um lugar só: o Governo continua vendo o do estado. */
 const SEM_CIDADE = ['pente_fino', 'comparacao', 'dengue_bairros', 'sesau_samu_violencia', 'saude_bairros', 'bairros_estrutura', 'bairros_populacao', 'sipia_conselho_tutelar', 'sinase_adolescentes',
-  'boletins_sesau', 'despesa_estado', 'programas_abertos', 'energia_aneel', 'conab_agro', 'anuario_fbsp', 'ips_brasil', 'tempo_abertura', 'vigitel', 'farmacia_popular', 'sancoes_cgu', 'aeroporto',
+  'boletins_sesau', 'despesa_estado', 'programas_abertos', 'energia_aneel', 'conab_agro', 'anuario_fbsp', 'ips_brasil', 'vigitel', 'farmacia_popular', 'sancoes_cgu', 'aeroporto',
   'desemprego_pnad', 'seca_monitor', 'lei_seca', 'balneabilidade', 'ivs_idhm', 'seguranca_alimentar', 'chuva_defesa_civil']
 /** Arquivo grande demais para caber na carona (4,6 GB e mais de 1 GB): baixar de novo só para as cidades seria gasto novo. */
 const GRANDES_DEMAIS = ['sisvan', 'disque100']

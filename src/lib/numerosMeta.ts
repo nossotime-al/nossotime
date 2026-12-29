@@ -71,7 +71,6 @@ export const NUMEROS_META: NumeroMeta[] = [
   // Economia
   { id: 'emprego_saldo', areas: trab, grupo: 'Economia', fonte: 'Caged', painel: 'emprego', nome: 'Vagas com carteira criadas em 12 meses', curto: 'Vagas criadas', u: 'un', coisa: ['vaga', 'vagas'], casas: 0, sentido: 'subir', no: 'emprego_caged/meses', conta: saldo12 },
   { id: 'desemprego', areas: trab, grupo: 'Economia', fonte: 'IBGE', painel: 'desemprego', nome: 'Desemprego do trimestre', curto: 'Desemprego', u: '%', casas: 1, sentido: 'descer', no: 'desemprego_pnad/taxa' },
-  { id: 'abrir_empresa', areas: trab, grupo: 'Economia', fonte: 'Redesim', painel: 'abertura', nome: 'Tempo para abrir uma empresa', curto: 'Abrir empresa', u: 'un', coisa: ['hora', 'horas'], casas: 0, sentido: 'descer', no: ['tempo_abertura/cidade/total_h', 'tempo_abertura/estado/total_h'] },
   { id: 'empresas_ativas', areas: trab, grupo: 'Economia', fonte: 'Receita Federal', painel: 'empresascnpj', nome: 'Empresas ativas', curto: 'Empresas ativas', u: 'un', coisa: ['empresa', 'empresas'], casas: 0, sentido: 'subir', no: 'empresas_cnpj/ativas' },
   { id: 'turismo_cadastrados', areas: trab, grupo: 'Economia', fonte: 'Cadastur', painel: 'turismo', nome: 'Hotéis, agências e guias no Cadastur', curto: 'Cadastur', u: 'un', coisa: ['cadastro', 'cadastros'], casas: 0, sentido: 'subir', no: 'cadastur/total' },
   // Contas

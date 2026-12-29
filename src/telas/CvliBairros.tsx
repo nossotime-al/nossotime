@@ -112,7 +112,7 @@ const ENVIO_CVLI: Envio = {
   pedir: 'Baixou o boletim mensal de CVLI no site da SSP? Envie o PDF aqui e o robô lê sozinho.',
   baixar: '1. Baixar o boletim no site da SSP', errado: 'Envie o PDF do boletim mensal de CVLI.',
 }
-/** 20/12: o mesmo botão serve para outro boletim que só sai atrás de trava (ex.: Mapa de Empresas, TempoAbertura.tsx). */
+/** 20/12: o mesmo botão serve para outro boletim que só sai atrás de trava. */
 export function EnviarBoletim({ siteFora, envio = ENVIO_CVLI }: { siteFora: boolean; envio?: Envio }) {
   const [msg, setMsg] = useState('')
   const [indo, setIndo] = useState(false)
