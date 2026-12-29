@@ -10,7 +10,8 @@
  * 01/12/2025. Cada dia lido fica guardado só com o que interessa (súmulas e extratos de contratos e aditivos, e fiscais
  * nomeados), então nunca é baixado de novo. Maceió publica "SÚMULA" (não "EXTRATO"); lerEdicao lê os dois.
  */
-const { textoDoPdf, lerEdicao } = require('./pente-fino-diario')
+const { textoDoPdf, lerEdicao, VERSAO_LEITOR } = require('./pente-fino-diario')
+const { idDaUrl } = require('./diario-textos')
 
 const SITE = 'https://www.diariomunicipal.com.br'
 const DIARIOS = {
@@ -63,12 +64,43 @@ async function edicoesDoDia(entidade, dia, sessao, buscar) {
   return out
 }
 
+/** Tudo o que os dias guardados têm; cada extrato leva o número e o arquivo da edição: "Ver na fonte" abre o PDF de onde veio. */
+function juntar(dias) {
+  const eds = Object.entries(dias).flatMap(([dia, x]) => Object.values(x.edicoes || {}).map((e) => ({ dia, e })))
+  const de = (k) => eds.flatMap(({ dia, e }) => Object.values(e[k] || {}).map((s) => ({ ...s, edicao: e.numero, dia, link: e.url })))
+  return { extratos: de('extratos'), conferir: de('conferir'), fiscais: eds.flatMap(({ e }) => Object.values(e.fiscais || {})), ultima: eds.reduce((m, { dia }) => (dia > m ? dia : m), '') }
+}
+const baixarPdf = (buscar) => async (url) => {
+  const r = await buscar(url, { signal: AbortSignal.timeout(60e3), headers: UA })
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  return Buffer.from(await r.arrayBuffer())
+}
+/** O que o serviço de fundo relê no Diário do Município, do mais novo para o mais velho. */
+function pendentesDoSigpub(dias, { pegar, gravar }) {
+  return Object.keys(dias).sort().reverse().flatMap((dia) => Object.entries(dias[dia].edicoes || {}).filter(([, e]) => !e.txt || e.v !== VERSAO_LEITOR)
+    .map(([k, e]) => ({ id: idDaUrl(dia, e.url), tem_texto: Boolean(e.txt), pegar: () => pegar(e.url), gravar: (l) => gravar(dia, k, { numero: e.numero, url: e.url, extra: Boolean(e.extra), ...l }) })))
+}
+/** Um dia de antes de dez/2025 por vez, para trás até `desde`. */
+function antigosDoSigpub(entidade, desde, buscar) {
+  let sessao = null
+  return async (est) => {
+    const dia = new Date(Date.parse(est.dia || INICIO) - DIA_MS).toISOString().slice(0, 10)
+    if (dia < desde) return null
+    try {
+      sessao ||= await abrirSessao(entidade, buscar)
+      const achadas = []
+      for (const e of await edicoesDoDia(entidade, dia, sessao, buscar)) achadas.push({ id: idDaUrl(dia, e.url), buf: await baixarPdf(buscar)(e.url) })
+      return { achadas, estado: { dia } }
+    } catch (e) { sessao = null; throw e }
+  }
+}
+
 /**
  * Lê o diário em partes. cache = { dias: { 'AAAA-MM-DD': { edicoes: [{ numero, url, extratos, fiscais }] } | { vazio: true } } }.
  * Nunca lança: devolve { ok, erro } para o vigia, como o Diário do Estado. O formato da volta é o do Diário do Estado
  * (extratos, fiscais, total, lidas), para contratosDoDiario e vigiaDiario servirem aos dois.
  */
-async function coletarSigpub(entidade, { buscar = fetch, cache = {}, agora = Date.now(), ate = Infinity, baixar, _texto, salvar, pausa = 500 } = {}) {
+async function coletarSigpub(entidade, { buscar = fetch, cache = {}, agora = Date.now(), ate = Infinity, baixar, _texto, salvar, pausa = 500, guardarTexto, so_cache = false } = {}) {
   const info = DIARIOS[entidade] || { nome: `Diário Oficial (${entidade})`, curto: 'Diário Oficial' }
   const lerTexto = _texto || textoDoPdf
   const tentado_em = Date.now()
@@ -86,6 +118,14 @@ async function coletarSigpub(entidade, { buscar = fetch, cache = {}, agora = Dat
   let falhas = 0
   const motivos = new Map()
   let parcial = false
+  // já procurou hoje, ou o site não abriu: vale a leitura guardada (antes, site fora do ar tirava os contratos do Diário da rodada)
+  const temCache = Object.keys(dias).length > 0
+  const doCache = (aviso) => {
+    const j = juntar(dias)
+    console.log(`[pente_fino] ${info.nome}: ${aviso || 'já procurou edição nova hoje'}; vale a leitura guardada (edição mais nova de ${j.ultima || 'data não lida'}), ${j.extratos.length} súmulas e extratos, ${j.conferir.length} para conferir`)
+    return { ...base, ok: true, so_cache: true, visto_em: cache.visto_em || 0, ...(aviso ? { aviso } : {}), dias, total: todos.length, lidas: todos.filter((d) => dias[d]).length, lidas_agora: 0, parcial: false, ...j }
+  }
+  if (so_cache && temCache) return doCache('')
   try {
     const sessao = await abrirSessao(entidade, buscar)
     for (const dia of todos) {
@@ -102,7 +142,8 @@ async function coletarSigpub(entidade, { buscar = fetch, cache = {}, agora = Dat
           if (ja) { lidas.push(ja); continue }
           const tx = await lerTexto(await pegar(e.url))
           const r = lerEdicao(tx)
-          lidas.push({ numero: e.numero, url: e.url, extra: e.extra, extratos: r.extratos, fiscais: r.fiscais })
+          lidas.push({ numero: e.numero, url: e.url, extra: e.extra, extratos: r.extratos, fiscais: r.fiscais, conferir: r.conferir, v: VERSAO_LEITOR })
+          if (guardarTexto) { try { await guardarTexto(idDaUrl(dia, e.url), tx); lidas[lidas.length - 1].txt = true } catch { /* o serviço de fundo guarda depois */ } }
           edicoesAgora++
           await espera(pausa)
         }
@@ -118,15 +159,14 @@ async function coletarSigpub(entidade, { buscar = fetch, cache = {}, agora = Dat
     if (!lidosAgora && falhas && !Object.keys(dias).length) throw new Error([...motivos.keys()][0] || 'nenhum dia abriu')
     for (const dia of Object.keys(dias)) if (dia < INICIO || dia > hoje) delete dias[dia]
     const lidos = todos.filter((d) => dias[d]).length
-    // cada extrato leva o número e o arquivo da edição: "Ver na fonte" abre o PDF do diário de onde veio
-    const extratos = Object.entries(dias).flatMap(([dia, x]) => (x.edicoes || []).flatMap((e) => (e.extratos || []).map((s) => ({ ...s, edicao: e.numero, dia, link: e.url }))))
-    const fiscais = Object.values(dias).flatMap((x) => (x.edicoes || []).flatMap((e) => e.fiscais || []))
+    const { extratos, fiscais, conferir, ultima } = juntar(dias)
     const nEd = Object.values(dias).reduce((t, x) => t + (x.edicoes || []).length, 0)
-    console.log(`[pente_fino] ${info.nome}: ${lidos} de ${todos.length} dias lidos (${lidosAgora} nesta rodada, ${edicoesAgora} edições baixadas), ${nEd} edições guardadas, ${extratos.length} súmulas e extratos, ${fiscais.length} fiscais nomeados${falhas ? `, ${falhas} falhas (${[...motivos].slice(0, 3).map(([m, n]) => `${n}x ${m}`).join('; ')})` : ''}${parcial ? ', parcial' : ''}`)
-    return { ...base, ok: true, dias, total: todos.length, lidas: lidos, lidas_agora: lidosAgora, parcial, extratos, fiscais }
+    console.log(`[pente_fino] ${info.nome}: ${lidos} de ${todos.length} dias lidos (${lidosAgora} nesta rodada, ${edicoesAgora} edições baixadas), ${nEd} edições guardadas, ${extratos.length} súmulas e extratos, ${fiscais.length} fiscais nomeados, ${conferir.length} para conferir, a edição mais nova de ${ultima || 'data não lida'}${falhas ? `, ${falhas} falhas (${[...motivos].slice(0, 3).map(([m, n]) => `${n}x ${m}`).join('; ')})` : ''}${parcial ? ', parcial' : ''}`)
+    return { ...base, ok: true, dias, total: todos.length, lidas: lidos, lidas_agora: lidosAgora, parcial, extratos, fiscais, conferir, ultima, visto_em: parcial ? 0 : tentado_em }
   } catch (e) {
+    if (temCache) return doCache(`o site não abriu nesta rodada (${curto((e && e.message) || e, 60)})`)
     return { ...base, ok: false, erro: `O ${info.nome} não respondeu (${curto((e && e.message) || e, 80)}).`, dias, lidas_agora: 0 }
   }
 }
 
-module.exports = { SITE, DIARIOS, ENTIDADE, INICIO, diasDoHistorico, abrirSessao, edicoesDoDia, coletarSigpub }
+module.exports = { baixarPdf, pendentesDoSigpub, antigosDoSigpub, SITE, DIARIOS, ENTIDADE, INICIO, diasDoHistorico, abrirSessao, edicoesDoDia, coletarSigpub }

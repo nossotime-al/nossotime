@@ -3638,6 +3638,75 @@ SÚMULA DO CONTRATO Nº 12/2026 firmado entre o Município de Maceió e a empres
   ok(/noPortal\.has/.test(src), 'contrato que já está no portal não entra de novo pelo Diário')
 })
 
+teste('Diários: uma procura por dia, texto guardado, nada pulado e releitura de fundo (dono 29/12)', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const d = require('./pente-fino-diario'), g = require('./pente-fino-sigpub'), x = require('./diario-textos'), tc = require('./pente-fino-tce')
+  // nada some: sem empresa vai para conferir; título fora do padrão também; o que tem empresa entra
+  const l = d.lerEdicao(`EXTRATO DO CONTRATO Nº 9/2026 CONTRATANTE: SESAU OBJETO: compra de luvas VALOR: R$ 90.000,00
+EXTRATO CONTRATUAL Nº 77/2026 OBJETO: reforma de escola VALOR: R$ 10,00
+EXTRATO DO CONTRATO Nº 8/2026 CONTRATANTE: SEDUC CONTRATADO(A): ESCOLA NOVA LTDA OBJETO: cadeiras VALOR: R$ 5,00
+EXTRATO DO CONTRATO Nº 7/2026 que celebram o Estado de Alagoas e BOA OBRA CONSTRUÇÕES LTDA, valor R$ 7,00
+EXTRATO DE ATA DE REUNIÃO do conselho de cultura`)
+  ok(l.extratos.length === 2 && l.extratos.some((e) => e.contratada === 'ESCOLA NOVA LTDA') && l.extratos.some((e) => /BOA OBRA CONSTRUÇÕES LTDA/.test(e.contratada)), 'CONTRATADO(A) e nome da empresa sem rótulo são lidos')
+  ok(l.conferir.length === 2 && l.conferir.some((c) => c.numero === '9/2026' && /luvas/.test(c.trecho)) && l.conferir.some((c) => /reforma/.test(c.trecho)), 'o que não entendeu vai para conferir com o texto (ata de reunião não)')
+  // uma vez por dia
+  const seis = Date.parse('2026-12-29T09:10:00Z')
+  ok(x.jaViuHoje({ visto_em: seis }, seis + 14 * 3600e3) && !x.jaViuHoje({ visto_em: seis }, seis + 24 * 3600e3) && !x.jaViuHoje({ visto_em: 0 }, seis) && !x.jaViuHoje({}, seis), 'às 13h e às 20h já viu; no dia seguinte procura de novo; se falhou, tenta de novo')
+  const texto = 'Maceió - segunda-feira, 21 de dezembro de 2026\nEXTRATO DO CONTRATO Nº 1/2026 CONTRATADA: X LTDA VALOR: R$ 1,00\nEXTRATO DO CONTRATO Nº 2/2026 OBJETO: sem empresa'
+  let idas = 0
+  const site = async (url) => { idas++; const e = Number(url.split('/').pop()) <= 52097; return { ok: e, status: e ? 200 : 404, headers: { get: () => 'application/pdf' }, body: { cancel: async () => {} } } }
+  const guardados = new Map()
+  const op = { buscar: site, baixar: async () => ({ texto }), _texto: (b) => b.texto, pausa: 0, agora: seis }
+  const c0 = { mais_nova: 52095, mais_velha_janela: 52095, janela_conferida: true, historico: '2025-12-01' }
+  const r1 = await d.coletarDiario({ ...op, cache: c0, guardarTexto: async (id, t) => { guardados.set(id, t) } })
+  ok(r1.ok && r1.visto_em > 0 && r1.lidas_agora === 3 && guardados.size === 3 && r1.edicoes[52097].txt && r1.ultima === '2026-12-21', 'edição nova: lê, guarda o texto e sabe a data da mais nova')
+  ok(r1.conferir.length === 3 && r1.conferir[0].link.includes('/viewPdf/'), 'cada publicação para conferir leva o link da edição')
+  idas = 0
+  const r2 = await d.coletarDiario({ ...op, cache: r1, so_cache: true })
+  ok(idas === 0 && r2.ok && r2.so_cache && r2.extratos.length === 3, 'na mesma data não vai ao site, e os contratos lidos continuam na rodada')
+  const fora = await d.coletarDiario({ ...op, buscar: async () => { throw new Error('ECONNRESET') }, cache: { ...r1, visto_em: 5 } })
+  ok(fora.ok && /não abriu/.test(fora.aviso) && fora.extratos.length === 3 && !(fora.visto_em > 5), 'site fora do ar avisa, não perde os contratos e tenta na próxima rodada')
+  const gfora = await g.coletarSigpub('maceio', { buscar: async () => { throw new Error('ECONNRESET') }, cache: { dias: { '2026-12-21': { edicoes: [{ numero: '1', url: 'u', extratos: [{ contratada: 'X' }] }] } } }, pausa: 0 })
+  ok(gfora.ok && gfora.aviso && gfora.extratos.length === 1, 'Maceió também não perde os contratos com o site fora do ar')
+  let idasTce = 0
+  const rt = await tc.coletarTce({ tipo: 'estado', nome: 'Alagoas' }, { buscar: async () => { idasTce++; throw new Error('x') }, cache: { mais_nova: 10300, mais_velha: 10299, visto_em: 9, edicoes: { 10300: { v: 2 } } }, so_cache: true })
+  ok(idasTce === 0 && rt.ok && rt.visto_em === 9, 'TCE: idem, sem ir ao site')
+  const v1 = d.vigiaDiario(r1, null), v2 = d.vigiaDiario({ ...r2, visto_em: r1.visto_em }, v1)
+  ok(v1.conferir.total === 3 && v2.lido_em === r1.visto_em && v2.leitura.rodadas.length === v1.leitura.rodadas.length, 'a tela mostra quantas conferir e a hora da leitura de verdade')
+  const { recortar } = require('./pente-fino')
+  const pf = { itens: [], diario: v1 }
+  ok(!recortar(pf, 'saude', 'Saúde').diario.conferir && recortar(pf, null).diario.conferir.total === 3, 'secretário não recebe a lista da prefeitura inteira; o chefe recebe')
+  // balde de mentira, com o gzip de verdade
+  const disco = new Map()
+  const balde = { file: (n) => ({ save: async (b) => { disco.set(n, b) }, download: async () => { if (!disco.has(n)) throw Object.assign(new Error('no'), { code: 404 }); return [disco.get(n)] } }) }
+  const arq = x.arquivoNoBalde('al', balde)
+  await arq.gravar(1, 'ação'); ok(await arq.ler(1) === 'ação' && await arq.ler(2) === null && disco.has('diario-textos/al/1.txt.gz'), 'guarda compactado e lê de volta')
+  // releitura: a 1ª vez baixa e guarda; versão nova do leitor relê do guardado, sem baixar
+  let baixou = 0
+  const eds = { 52097: { dia: '2026-12-21', extratos: [] }, 52096: { vazio: true }, 52095: { dia: '2026-12-21' } }
+  const fundo = (extra = {}) => x.relerDeFundo({ nome: 'teste', arquivo: arq, versao: d.VERSAO_LEITOR, lerEdicao: d.lerEdicao, lerTexto: (b) => b.texto, pausa: 0, _mem: () => 1,
+    pendentes: d.pendentesDoDiario(eds, { pegar: async () => { baixou++; return { texto } }, gravar: async (id, e) => { eds[id] = e } }), ...extra })
+  const f1 = await fundo()
+  ok(f1.relidas === 2 && baixou === 2 && eds[52097].txt && eds[52097].dia === '2026-12-21' && eds[52097].conferir.length === 1, 'as já lidas são relidas uma vez, com o texto guardado e a data mantida')
+  eds[52097].v = 1
+  const f2 = await fundo()
+  ok(f2.relidas === 1 && baixou === 2 && eds[52097].v === d.VERSAO_LEITOR, 'leitor melhorou: relê pelo texto guardado, sem baixar de novo')
+  // antes de dez/2025: para trás até 2020, só arquivo; para quando o site não tem mais
+  let est = null
+  const f3 = await fundo({ antigos: d.antigosDoDiario(51173, d.diaEsperado(51170), async (id) => { if (id === 51172) throw new Error('HTTP 404'); return { texto } }), salvarEstado: async (e) => { est = e } })
+  ok(f3.antigas >= 2 && est.antigos.fim && est.antigos.n === f3.antigas && est.antigos.dia === d.diaEsperado(51170) && disco.has('diario-textos/al/51171.txt.gz') && !eds[51171], 'edições antigas vão só para o arquivo, não para a Mesa')
+  const f4 = await fundo({ antigos: async (e) => ({ achadas: [], estado: { id: (e.id || 9999) - 1 } }), salvarEstado: async (e) => { est = e } })
+  ok(f4.antigas === 0 && est.antigos.sem_mais && est.antigos.vazias === x.VAZIAS_MAX, 'site sem edição antiga: para sozinho')
+  // custo zero: para com a rodada, com a memória cheia e perto do limite grátis
+  let voltas = 0
+  const f5 = await fundo({ antigos: async (e) => ({ achadas: [{ id: ++voltas, buf: { texto } }], estado: { id: 1 } }), parar: () => voltas >= 2 })
+  const f6 = await fundo({ antigos: async () => ({ achadas: [{ id: 5, buf: { texto } }], estado: {} }), estado: { bytes: x.LIMITE_BYTES } })
+  const f7 = await fundo({ antigos: async () => ({ achadas: [{ id: 5, buf: { texto } }], estado: {} }), _mem: () => 5000 })
+  ok(f5.antigas === 2 && f6.antigas === 0 && f7.antigas === 0 && x.LIMITE_BYTES < 5e9, 'para com a rodada, com a memória cheia e antes dos 5 GB grátis')
+  const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(/finally \{\s*fundo\.parar = true/.test(src) && (src.match(/so_cache: textos\.jaViuHoje\(/g) || []).length === 3, 'o serviço de fundo para junto com a rodada, e os 3 diários procuram uma vez por dia')
+})
+
 teste('pente-fino: portal do cliente que não abre avisa o dono na hora (dono 22/12: "está fechando para a coleta")', async () => {
   const ok = (c, m) => assert.ok(c, m)
   const { problemasDaRodada } = require('./pente-fino-conferir')

@@ -103,7 +103,7 @@ function lerEdicaoTce(texto, lugar) {
 }
 
 /** Lê o Diário do TCE em partes. Nunca lança: devolve { ok, erro } para o vigia. */
-async function coletarTce(lugar, { buscar = fetch, cache = {}, ate = Infinity, baixar, _texto, salvar, pausa = 600 } = {}) {
+async function coletarTce(lugar, { buscar = fetch, cache = {}, ate = Infinity, baixar, _texto, salvar, pausa = 600, so_cache = false } = {}) {
   const lerTexto = _texto || textoDoPdf
   const tentado_em = Date.now()
   const base = { nome: 'Diário Oficial do Tribunal de Contas de Alagoas', fonte_nome: 'TCE-AL', link: LINK, tentado_em, unidade: 'edições' }
@@ -113,15 +113,17 @@ async function coletarTce(lugar, { buscar = fetch, cache = {}, ate = Infinity, b
     return Buffer.from(await r.arrayBuffer())
   })
   const edicoes = { ...(cache.edicoes || {}) }
-  let lidasAgora = 0, falhas = 0, parcial = false
+  let lidasAgora = 0, falhas = 0, parcial = false, semTempo = false
   const motivos = new Map()
   try {
-    const nova = await maisNova(Math.max(Number(cache.mais_nova) || 0, SEMENTE), buscar)
-    if (nova === SEMENTE && !(await existe(SEMENTE, buscar))) throw new Error('o Diário do TCE não abriu')
+    // dono 29/12: procura edição nova uma vez por dia; nas outras rodadas vale o que está guardado
+    const guardada = so_cache && Number(cache.mais_nova) > 0 && Object.keys(edicoes).length > 0
+    const nova = guardada ? Number(cache.mais_nova) : await maisNova(Math.max(Number(cache.mais_nova) || 0, SEMENTE), buscar)
+    if (!guardada && nova === SEMENTE && !(await existe(SEMENTE, buscar))) throw new Error('o Diário do TCE não abriu')
     let velha = Number(cache.mais_velha) || 0
-    for (let id = nova; id >= (velha || SEMENTE); id--) {
+    for (let id = nova; !guardada && id >= (velha || SEMENTE); id--) {
       if (edicoes[id] && (edicoes[id].v === VERSAO || edicoes[id].vazio || edicoes[id].antiga)) continue
-      if (Date.now() > ate) { parcial = true; break }
+      if (Date.now() > ate) { parcial = true; semTempo = true; break }
       try {
         const tx = await lerTexto(await pegar(id))
         const dia = dataDaEdicao(tx) || ''
@@ -142,7 +144,8 @@ async function coletarTce(lugar, { buscar = fetch, cache = {}, ate = Infinity, b
     const lidas = Object.keys(edicoes).filter((id) => Number(id) >= de && Number(id) <= nova).length
     const decisoes = Object.entries(edicoes).flatMap(([id, e]) => (e.decisoes || []).filter((d) => e.v === VERSAO || d.nome !== 'TCE julgou irregular').map((d) => ({ ...d, edicao: Number(id), dia: e.dia || '', link: `${BASE}/viewPdf/${id}` })))
     console.log(`[pente_fino] TCE-AL (${lugar.nome}): edições ${de} a ${nova}, ${lidas} de ${total} lidas (${lidasAgora} nesta rodada), ${decisoes.length} decisões sobre o cliente${falhas ? `, ${falhas} falhas (${[...motivos].slice(0, 2).map(([m, n]) => `${n}x ${m}`).join('; ')})` : ''}${parcial ? ', parcial' : ''}`)
-    return { ...base, ok: true, mais_nova: nova, mais_velha: velha, edicoes, total, lidas, lidas_agora: lidasAgora, parcial, decisoes, extratos: decisoes, fiscais: [] }
+    // uma edição que o site do TCE nunca abre não faz procurar de novo no mesmo dia; falta de tempo, sim
+    return { ...base, ok: true, ...(guardada ? { so_cache: true } : {}), visto_em: guardada ? cache.visto_em || 0 : semTempo || falhas >= 5 ? 0 : tentado_em, mais_nova: nova, mais_velha: velha, edicoes, total, lidas, lidas_agora: lidasAgora, parcial, decisoes, extratos: decisoes, fiscais: [] }
   } catch (e) {
     console.log(`[pente_fino] TCE-AL (${lugar.nome}): não abriu (${curto((e && e.message) || e, 120)})`)
     return { ...base, ok: false, erro: `O Diário do TCE-AL não abriu para a coleta (${curto((e && e.message) || e, 80)}).`, edicoes, lidas_agora: 0 }
