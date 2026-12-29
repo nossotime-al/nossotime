@@ -1,0 +1,32 @@
+name: Treino do Timi (todo dia)
+# Dono 29/12: "independente se eu tiver crédito aqui ou não, você vai rodar o treino". Roda sozinho, sem o Claude: 50 frases novas, a nota do Timi
+# sozinho e com o Gemini (aparece no Time ADM) e os jeitos de pedir que ele acertou. Gasta centavos por dia da conta do Gemini do dono.
+# As erradas ficam no registro da rodada, nas linhas ERRADA. Repositório público: não gasta minutos pagos.
+on:
+  schedule:
+    - cron: '10 8 * * *' # 5h10 em Maceió
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: timi-treino
+jobs:
+  treinar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund # as regras do Timi saem do código do app
+      - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
+        working-directory: functions
+      - run: node functions/timi-treino-guardar.js usadas /tmp/usadas.json
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+      - run: node --no-warnings functions/timi-treino-robo.js /tmp/usadas.json /tmp/resultado.json
+        env:
+          GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
+      - run: node functions/timi-treino-guardar.js guardar /tmp/resultado.json
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
