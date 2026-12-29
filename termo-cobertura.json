@@ -632,6 +632,7 @@
         "functions/passe.js": "revisado",
         "functions/patrimonio-iphan.js": "revisado",
         "functions/diario-textos.js": "revisado",
+        "functions/diarios-antigos.js": "revisado",
         "functions/pente-fino-comparar.js": "revisado",
         "functions/pente-fino-conferir-rodar.js": "revisado",
         "functions/pente-fino-conferir.js": "revisado",

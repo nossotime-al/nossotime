@@ -86,6 +86,7 @@ function antigosDoSigpub(entidade, desde, buscar) {
   return async (est) => {
     const dia = new Date(Date.parse(est.dia || INICIO) - DIA_MS).toISOString().slice(0, 10)
     if (dia < desde) return null
+    if (est.pular) return { achadas: [], estado: { dia } }
     try {
       sessao ||= await abrirSessao(entidade, buscar)
       const achadas = []

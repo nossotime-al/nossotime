@@ -38,6 +38,10 @@ pente_fino() { disparar pente-fino-sp southamerica-east1; [ $? = 44 ] && dispara
 # job pequeno (o mesmo do pente-fino, poucos minutos)
 tempo() { local v='[{"name":"FONTES","value":"chuva_defesa_civil"}]'; disparar pente-fino-sp southamerica-east1 "$v"; [ $? = 44 ] && disparar coleta-dados-sp southamerica-east1 "$v"; }
 
+# 29/12 (dono: "Deixe ele fazendo finais de semana tbm até concluir tudo, somente esse que vai ler de 2020 pra cá";
+# depois, no cartão: "Todo dia, até terminar", com o feriado; e "terminar tudo dia 5 de janeiro"): às 8h e às 16h, só os diários antigos, até 6 meses por vez. Quando concluir, diarios-antigos.js para de pedir e nada mais liga.
+antigos() { (cd functions && node diarios-antigos.js --falta) | tee /tmp/antigos.txt; grep -q '^DISPARAR$' /tmp/antigos.txt && disparar pente-fino-sp southamerica-east1 '[{"name":"FONTES","value":"diarios_antigos"}]'; }
+
 mkdir -p /w && cd /w
 # 19/12: repositórios privados; o código vem do balde do Google (gcp/partida.sh já baixou em /c)
 cp -r /c/functions /c/gcp . 2>/dev/null || { baixar codigo/nossotime.tgz codigo.tgz && tar xzf codigo.tgz functions gcp; } || { echo "não achou o código no balde (codigo/nossotime.tgz)"; exit 1; }
@@ -81,6 +85,7 @@ if [ "$MODO" = auto ]; then
 [ "$HORA" = 04 ] && disparar varredura-google us-central1
 [ "$HORA" = 12 ] && disparar varredura-google us-central1 '[{"name":"ROBO_INVERTER","value":"1"}]'
 [ "$HORA" = 20 ] && disparar varredura-google us-central1
+case "$HORA" in 08|16) antigos;; esac
 # 28/12 (dono: "só funciona de segunda a sexta quando não há feriado"): coleta e pente-fino não rodam no fim de semana nem em
 # feriado (functions/dia-de-coleta.js). Se a conta do dia falhar, roda como antes.
 DIA_COLETA=$( (cd functions && node dia-de-coleta.js) || echo SIM)

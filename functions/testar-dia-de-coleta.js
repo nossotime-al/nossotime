@@ -66,7 +66,18 @@ for (const h of ['07', '13', '20']) assert.doesNotMatch(rodar('console.log("NAO 
 // a exceção do dono: o tempo roda todo dia às 6h, sozinho, no job pequeno; se ele não existir, no da coleta, só com essa fonte
 assert.deepStrictEqual(rodar('console.log("NAO feriado: Natal")', '06').match(/LIGOU.*/g), ['LIGOU pente-fino-sp chuva_defesa_civil'])
 assert.deepStrictEqual(rodar('console.log("NAO feriado: Natal")', '06', true).match(/LIGOU.*/g), ['LIGOU coleta-dados-sp chuva_defesa_civil'])
-assert.ok(require('./coleta').FONTES.some((f) => f.id === 'chuva_defesa_civil' && !f.intervaloDias), 'a fonte do tempo existe e não espera dias')
+// 29/12 (dono: "finais de semana tbm até concluir tudo, somente esse que vai ler de 2020 pra cá"; "Todo dia, até terminar"; "terminar tudo dia 5 de janeiro"): às 8h e às 16h, só os diários antigos, e só enquanto falta
+const diarios = rotina.match(/^antigos\(\) \{.*\}$/m)[0], linha = rotina.match(/^case "\$HORA" in 08\|16\) antigos;; esac$/m)
+assert.ok(linha && linha.index < ini && linha.index > rotina.indexOf('if [ "$MODO" = auto ]'), 'os diários antigos rodam todo dia, fora do pedaço que olha o dia')
+const lerAntigos = (hora, resposta) => {
+  fs.writeFileSync(path.join(pasta, 'functions/diarios-antigos.js'), `console.log("${resposta}")`)
+  const sh = `HORA=${hora}; disparar() { echo "LIGOU $1 $(echo "$3" | grep -o 'diarios_[a-z]*')"; }; ${diarios}\n${linha[0]}`
+  return (execFileSync('bash', ['-c', `${sh.replaceAll('/tmp/', `${pasta}/`)}\ntrue`], { cwd: pasta, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).match(/LIGOU.*/g) || []).join()
+}
+for (const h of ['08', '16']) assert.strictEqual(lerAntigos(h, 'DISPARAR'), 'LIGOU pente-fino-sp diarios_antigos')
+assert.strictEqual(lerAntigos('08', 'concluídos') + lerAntigos('13', 'DISPARAR'), '', 'concluiu: não liga mais; e só às 8h e às 16h')
+assert.ok(/= "diarios_antigos" \]; then node diarios-antigos\.js; exit/.test(ler('functions/coleta-sp.sh')), 'o job só lê os antigos, sem a coleta e sem o pente-fino')
+assert.ok(require('./coleta').FONTES.some((f) => f.id === 'chuva_defesa_civil' &&!f.intervaloDias), 'a fonte do tempo existe e não espera dias')
 assert.match(ler('functions/coleta-rodar.js'), /const soRobo = !instPedida && [^\n]*FONTES\.some/, 'fonte pedida sem cliente roda sozinha, sem a coleta inteira')
 assert.match(rodar('console.log("SIM")', '06'), /LIGOU coleta-dados-sp/); assert.match(rodar('console.log("SIM")', '13'), /LIGOU pente-fino/)
 assert.match(rodar('throw new Error("quebrou")', '06'), /LIGOU coleta-dados-sp/, 'se a conta do dia quebrar, a coleta roda')
