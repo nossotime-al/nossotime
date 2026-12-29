@@ -13,7 +13,7 @@ import { ESTILOS_FONE, escolherEstiloFone, lerEstiloFone, type EstiloFone } from
 import { fimDia, inicioDia } from './ferias'
 import { MODELOS_AVISO, guardarModeloAviso, lerModeloAviso, type ModeloAviso } from './fixados'
 import { ORG } from './firebase'
-import { apagaProjeto, atrasado, cartao, fechaOComando, hojeOuAtrasado, doCampo, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, fechado, NIVEIS, paraCampo, podeIniciarChat, podeMarcar, acimaDe, quando, soAcompanha, temResponsavel, type Formato, type Item, type Membro, type Nivel } from './modelo'
+import { apagaProjeto, atrasado, cartao, cobreiDesde, fechaOComando, hojeOuAtrasado, doCampo, ehNucleo, ehResponsavel, encerraProjeto, etapasQueFaltam, fechado, NIVEIS, paraCampo, podeIniciarChat, podeMarcar, acimaDe, quando, soAcompanha, temResponsavel, type Formato, type Item, type Membro, type Nivel } from './modelo'
 import { contaEtapas } from './etapas'
 import { etapasDoTexto, lerPedidas } from './pedirEtapas'
 import { reverPrimeiroUso } from './primeiroUso'
@@ -197,8 +197,17 @@ function montarFicha(a: AcaoTimi, c: ComQuemAge): Ficha | string {
   return 'Isso eu ainda não faço por aqui. Diga de outro jeito ou use o botão da tela.'
 }
 
+/** O aviso "vence hoje" que a pessoa já respondeu cobrando (dono 29/12): o cartão sai da conversa e não conta como sem resposta.
+ *  Se ela mesma tem o que fazer nele, ou há um pedido esperando a decisão dela, o cartão fica. */
+export function avisoCobrado(n: { id?: string; item?: string; prazo?: boolean }, v: Pick<VidaTimi, 'eu' | 'itens'>, veTudo: boolean, adm: boolean): boolean {
+  const i = n.prazo && n.item ? v.itens.find((x) => x.id === n.item) : undefined
+  if (!i || fechado(i) || i.pedido_prazo || i.pedido_etapas || cobrancasPendentes([i], v.eu.id).length || !impede('concluir', i, direitos(i, v.eu, veTudo, adm), v.eu, veTudo)) return false
+  const doDia = Date.parse(`${/\d{4}-\d{2}-\d{2}$/.exec(n.id ?? '')?.[0]}T12:00:00-03:00`)
+  return cobreiDesde(i, v.eu.id, doDia || Date.now())
+}
+
 /** Do aviso que chegou, o que dá para responder ali mesmo (dono 26/12 23h39: "alguém me marcou... na conversa você pode responder"). No máximo dois botões. */
-export function respostasDoAviso(n: { item?: string; reuniao?: string; /** "o prazo vence hoje" */ prazo?: boolean }, v: Pick<VidaTimi, 'eu' | 'itens' | 'reunioes'>, veTudo: boolean, adm: boolean): { nome: string; acao: AcaoTimi }[] {
+export function respostasDoAviso(n: { /** o de prazo leva o dia: prazo-<cartão>-2026-12-29 */ id?: string; item?: string; reuniao?: string; /** "o prazo vence hoje" */ prazo?: boolean }, v: Pick<VidaTimi, 'eu' | 'itens' | 'reunioes'>, veTudo: boolean, adm: boolean): { nome: string; acao: AcaoTimi }[] {
   const eu = v.eu, faz = (nome: string, acao: string, id: string) => ({ nome, acao: { formato: 'acao' as const, transcricao: '', resposta: '', acao, itens: [id], pessoas: [], titulo: '', descricao: '', prazo: 0, nivel: 'normal' as const, local: '', valor: '' } })
   const r = n.reuniao ? v.reunioes.find((x) => x.id === n.reuniao) : undefined
   if (r) return r.status === 'encerrada' || r.participantes?.[eu.id]?.status !== 'convidado' ? [] : cartao(r) === 'vermelho' ? [faz('Dar ciência', 'reuniao_aceitar', r.id)] : [faz('Aceitar', 'reuniao_aceitar', r.id), faz('Recusar', 'reuniao_recusar', r.id)]
@@ -210,6 +219,7 @@ export function respostasDoAviso(n: { item?: string; reuniao?: string; /** "o pr
   if (pode('aprovar_prazo')) return [faz('Aprovar prazo', 'aprovar_prazo', i.id), faz('Negar', 'negar_prazo', i.id)]
   if (pode('aprovar_etapas')) return [faz('Aprovar', 'aprovar_etapas', i.id), faz('Negar', 'negar_etapas', i.id)]
   // dono 27/12: no aviso de prazo, o que fecha de verdade (como a tela) e o pedido de mais prazo; meta e Plano só avisam
+  if (avisoCobrado(n, v, veTudo, adm)) return []
   if (n.prazo && d.aberto) return [...(!pode('concluir') && pode('cobrar') ? [faz('Cobrar', 'cobrar', i.id)] : []), ...(pode('concluir') ? [faz(d.fecha ? (i.formato === 'simples' ? 'Fechar agora' : 'Concluir agora') : 'Concluir minha parte', 'concluir', i.id)] : []), ...(pode('prazo') && !d.podeGerir ? [faz('Pedir mais prazo', 'prazo', i.id)] : []), ...(pode('comentar') ? [faz('Comentar', 'comentar', i.id)] : [])]
   return [...(pode('ciencia') ? [faz('Dar ciência', 'ciencia', i.id)] : []), ...(d.aberto && pode('comentar') ? [faz('Responder', 'comentar', i.id)] : [])]
 }
