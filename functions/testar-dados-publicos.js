@@ -1938,7 +1938,11 @@ teste('Tudo dentro do Brasil: botão, WhatsApp, reserva e qualquer fonte nova co
     // 22/12: portal-amostra.js só roda dentro do job de São Paulo (coleta-sp.sh com AMOSTRA_PORTAL=1; fora dele, sai)
     'portal-amostra',
     // 28/12: robô dos municípios, de carona na coleta de São Paulo (coleta-rodar.js abre; sozinho, sai: conferido logo abaixo)
-    'municipios', 'municipios-carona'])
+    'municipios', 'municipios-carona',
+    // 29/12: diarios-antigos.js só lê dentro dos jobs de São Paulo, pelo nome do job (conferido logo abaixo)
+    'diarios-antigos'])
+  assert.match(ler('functions/diarios-antigos.js'), /const EM_SAO_PAULO = \['pente-fino-sp', 'coleta-dados-sp'\]/)
+  assert.match(ler('functions/diarios-antigos.js'), /if \(!falta && !EM_SAO_PAULO\.includes\(process\.env\.CLOUD_RUN_JOB\)\) \{[^\n]*process\.exit\(1\)/, 'os diários antigos seriam lidos fora do Brasil')
   assert.match(ler('functions/municipios-carona.js'), /if \(!process\.env\.CLOUD_RUN_JOB \|\| !process\.send\) \{[^\n]*process\.exit\(1\)/, 'o robô dos municípios roda fora do Brasil')
   for (const n of arquivos) {
     const txt = ler(`functions/${n}`)
@@ -3705,7 +3709,7 @@ EXTRATO DE ATA DE REUNIÃO do conselho de cultura`)
   ok(f5.antigas === 2 && f6.antigas === 0 && f7.antigas === 0 && x.LIMITE_BYTES < 5e9, 'para com a rodada, com a memória cheia e antes dos 5 GB grátis')
   const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
   ok(/finally \{\s*fundo\.parar = true/.test(src) && (src.match(/so_cache: textos\.jaViuHoje\(/g) || []).length === 3, 'o serviço de fundo para junto com a rodada, e os 3 diários procuram uma vez por dia')
-  // só os antigos (sábado e domingo): 6 meses por vez, continua de onde parou, a edição que não abre fica anotada e não trava
+  // só os antigos (todo dia às 8h, até concluir): 6 meses por vez, continua de onde parou, a edição que não abre fica anotada e não trava
   const an = require('./diarios-antigos')
   const bd = { 'pentefino_cache/al/diario/mais_velha_janela': 51173, 'pentefino/al/lugar/nome': 'Alagoas', 'pentefino/mcz/lugar/nome': 'Maceió', 'pentefino_cache/fim/diario_textos': { antigos: { fim: true } }, 'pentefino_cache/fim/diario/mais_velha_janela': 9 }
   const db = { ref: (c) => ({ get: async () => ({ val: () => bd[c] ?? null }), set: async (v) => { bd[c] = JSON.parse(JSON.stringify(v)) } }) }

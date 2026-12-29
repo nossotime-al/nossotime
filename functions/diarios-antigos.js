@@ -1,10 +1,10 @@
 /*
  * Só os Diários Oficiais antigos, de 2020 a nov/2025 (dono 29/12: "Deixe ele fazendo finais de semana tbm até concluir tudo,
- * somente esse que vai ler de 2020 pra cá"; "Ler 6 meses por dia tá bom").
+ * somente esse que vai ler de 2020 pra cá"; "Ler 6 meses por dia tá bom"; no cartão das 17h46: "Todo dia, até terminar", com o feriado de 1º/1).
  *
- * Nos dias úteis eles andam de carona na rodada do pente-fino (diario-textos.js). No sábado e no domingo, às 8h, a rotina do
+ * Todo dia, às 8h, até concluir, a rotina do
  * Google (gcp/rotina.sh) liga o job pequeno de São Paulo só com esta parte: guarda o texto de até 6 meses de cada diário e
- * para. Não roda o pente-fino, não mexe na Mesa e não manda alerta. Concluiu, a rotina não liga mais.
+ * para. Nos dias úteis eles andam também de carona na rodada do pente-fino (diario-textos.js). Não roda o pente-fino, não mexe na Mesa e não manda alerta. Concluiu, a rotina não liga mais.
  *
  * node diarios-antigos.js          lê (só no job de São Paulo)
  * node diarios-antigos.js --falta  escreve DISPARAR se ainda falta algum
@@ -13,6 +13,7 @@ const textos = require('./diario-textos')
 const diario = require('./pente-fino-diario')
 const sigpub = require('./pente-fino-sigpub')
 const PRAZO_MS = 75 * 60e3 // o job para em 90 minutos
+const EM_SAO_PAULO = ['pente-fino-sp', 'coleta-dados-sp']
 const DIAS_POR_VEZ = 183
 const MEM_MB = 2200 // aqui não roda a análise do pente-fino; o job tem 3 GiB
 const slug = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
@@ -45,7 +46,7 @@ module.exports = { DIAS_POR_VEZ, PRAZO_MS, oQueFalta, lerAntigos }
 if (require.main === module) {
   const falta = process.argv.includes('--falta')
   // a leitura só roda dentro do Brasil (job de São Paulo); --falta só olha o banco
-  if (!falta && !process.env.CLOUD_RUN_JOB) { console.log('Os diários antigos só são lidos no Google de São Paulo.'); process.exit(1) }
+  if (!falta && !EM_SAO_PAULO.includes(process.env.CLOUD_RUN_JOB)) { console.log('Os diários antigos só são lidos no Google de São Paulo.'); process.exit(1) }
   const admin = require('firebase-admin')
   const URL_BANCO = 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com'
   admin.initializeApp({ credential: admin.credential.applicationDefault(), projectId: 'timeoperacao-eb6d2', databaseURL: URL_BANCO })

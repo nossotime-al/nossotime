@@ -38,8 +38,8 @@ pente_fino() { disparar pente-fino-sp southamerica-east1; [ $? = 44 ] && dispara
 # job pequeno (o mesmo do pente-fino, poucos minutos)
 tempo() { local v='[{"name":"FONTES","value":"chuva_defesa_civil"}]'; disparar pente-fino-sp southamerica-east1 "$v"; [ $? = 44 ] && disparar coleta-dados-sp southamerica-east1 "$v"; }
 
-# 29/12 (dono: "Deixe ele fazendo finais de semana tbm até concluir tudo, somente esse que vai ler de 2020 pra cá"): sábado e
-# domingo às 8h, só os diários antigos, até 6 meses por dia. Quando concluir, diarios-antigos.js para de pedir e nada mais liga.
+# 29/12 (dono: "Deixe ele fazendo finais de semana tbm até concluir tudo, somente esse que vai ler de 2020 pra cá";
+# depois, no cartão: "Todo dia, até terminar", com o feriado): às 8h, só os diários antigos, até 6 meses por dia. Quando concluir, diarios-antigos.js para de pedir e nada mais liga.
 antigos() { (cd functions && node diarios-antigos.js --falta) | tee /tmp/antigos.txt; grep -q '^DISPARAR$' /tmp/antigos.txt && disparar pente-fino-sp southamerica-east1 '[{"name":"FONTES","value":"diarios_antigos"}]'; }
 
 mkdir -p /w && cd /w
@@ -85,13 +85,13 @@ if [ "$MODO" = auto ]; then
 [ "$HORA" = 04 ] && disparar varredura-google us-central1
 [ "$HORA" = 12 ] && disparar varredura-google us-central1 '[{"name":"ROBO_INVERTER","value":"1"}]'
 [ "$HORA" = 20 ] && disparar varredura-google us-central1
+[ "$HORA" = 08 ] && antigos
 # 28/12 (dono: "só funciona de segunda a sexta quando não há feriado"): coleta e pente-fino não rodam no fim de semana nem em
 # feriado (functions/dia-de-coleta.js). Se a conta do dia falhar, roda como antes.
 DIA_COLETA=$( (cd functions && node dia-de-coleta.js) || echo SIM)
 if [ "${DIA_COLETA%% *}" = NAO ]; then
   echo "sem coleta e sem pente-fino hoje (${DIA_COLETA#NAO }); às 6h roda só o tempo"
   [ "$HORA" = 06 ] && tempo
-  [ "$HORA" = 08 ] && [ "${DIA_COLETA#NAO }" = "fim de semana" ] && antigos
 else
 [ "$HORA" = 06 ] && disparar coleta-dados-sp southamerica-east1
 # 22/12 (dono: "A coleta das 6h rodou certinho hoje?"): o horário do GitHub pulou as rodadas do pente-fino (6h, 13h e 20h).
