@@ -56,6 +56,8 @@ jobs:
         run: node scripts/trava-prazo-cabe.mjs
       - name: Trava da barra de baixo do celular, com o Chat (dono 28/12)
         run: node scripts/trava-chat-na-barra.mjs
+      - name: Trava do nome único no Atualizar e ao abrir o app (dono 29/12)
+        run: node scripts/trava-um-nome-so.mjs
       - name: Trava da barra de baixo e do Timi no lugar, depois do teclado e da troca de tela (dono 28/12)
         run: node scripts/trava-barra-no-lugar.mjs
       - name: Trava do campo de escrever do Timi, nenhum balão por cima dele na tela grande (dono 28/12)

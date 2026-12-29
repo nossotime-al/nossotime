@@ -1,0 +1,4 @@
+/* o app abrindo (dono 29/12): o mesmo nome do fim do Atualizar, já parado, para não aparecer um segundo nome */
+.aa-abrindo, .aa-abrindo * { animation-delay: -9s !important }
+.carregando .aa-abrindo img { width: 100%; opacity: 1 }
+#root:not(:empty) ~ #abertura { display: none }
