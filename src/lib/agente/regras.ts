@@ -1,3 +1,4 @@
+import { emDuvida } from './duvida'
 import { assuntoAnotado, sobreAnotacoes, textoParaAnotar } from './anotar'
 import { falaDeSenha, respostaDaSenha } from './senha'
 import type { Campo } from '../acoesTimi'
@@ -28,7 +29,7 @@ export type Contexto = {
   /** cartões de que se falou por último ("cobra esse") */ ultimos: string[]; pendente?: Pendente; /** a última pergunta que ficou no ar, mesmo se depois se falou de outra coisa */ anterior?: Pendente; /** o que cabe nos avisos que ele acabou de contar: "aceito" responde o convite que está logo acima */ aviso?: AcaoTimi[]; /** a frase é resposta a uma pergunta do Timi: o que não for data nem lugar é nome */ respondendo?: boolean; /** há um formulário esperando o toque */ comFicha?: boolean; /** a ação do formulário aberto */ daFicha?: AcaoTimi; agora?: number; /** o que o Timi disse por último, para não repetir */ ultimaFala?: string
   /** a IA da Meta está desligada: em vez de passar adiante, abre o formulário com o que entendeu e pede o que falta */ sozinho?: boolean
 }
-export type Entendido = { j: ComandoMontado | RespostaTimi | AcaoTimi; pendente?: Pendente; /** frase do Timi antes do formulário */ antes?: string; /** foi xingamento ou coisa sem sentido: só conversa, e o formulário aberto continua */ calma?: boolean; /** só diz onde fica: antes, o apoio tenta explicar (apoio.ts) */ fraco?: boolean; /** resposta decorada (memoria.ts): também não mexe no formulário aberto */ sei?: boolean; /** o que a pessoa só acompanha: vai em outra fala, logo depois (dono 28/12) */ acompanhar?: { texto: string; itens: string[] }; /** xingou este colega: a tela registra (src/lib/respeito.ts) */ contra?: Gente }
+export type Entendido = { j: ComandoMontado | RespostaTimi | AcaoTimi; pendente?: Pendente; /** frase do Timi antes do formulário */ antes?: string; /** foi xingamento ou coisa sem sentido: só conversa, e o formulário aberto continua */ calma?: boolean; /** só diz onde fica: antes, o apoio tenta explicar (apoio.ts) */ fraco?: boolean; /** pode ter entendido outra coisa: o apoio responde, e isto fica de reserva (duvida.ts) */ duvida?: boolean; /** resposta decorada (memoria.ts): também não mexe no formulário aberto */ sei?: boolean; /** o que a pessoa só acompanha: vai em outra fala, logo depois (dono 28/12) */ acompanhar?: { texto: string; itens: string[] }; /** xingou este colega: a tela registra (src/lib/respeito.ts) */ contra?: Gente }
 
 const diz = (resposta: string, itens: string[] = [], abrir = '', pendente?: Pendente): Entendido => ({ j: { formato: 'resposta', transcricao: '', resposta, itens: itens.slice(0, 20), abrir }, pendente })
 const acao = (a: string, mais: Partial<AcaoTimi> = {}): AcaoTimi => ({ formato: 'acao', transcricao: '', resposta: 'Confira antes de confirmar:', acao: a, itens: [], pessoas: [], titulo: '', descricao: '', prazo: 0, nivel: 'normal', local: '', valor: '', ...mais })
@@ -67,7 +68,10 @@ function decorada(dito: string, c: Contexto, ninguem = false): Entendido | null 
  * Depois de uma pergunta do Timi, a fala seguinte é primeiro a resposta dela (dono 27/12 1h51). Ele guarda a pergunta junto do pedido,
  * e quando não entende a resposta pergunta de novo, sem jogar fora o que já sabia.
  */
-export function entender(dito: string, c0: Contexto): Entendido | null {
+export function entender(dito: string, c: Contexto): Entendido | null {
+  const r = entende(dito, c); return r && emDuvida(r, dito, c) ? { ...r, duvida: true } : r
+}
+function entende(dito: string, c0: Contexto): Entendido | null {
   if (pedeSocorro(dito)) return { ...diz(SOCORRO), calma: true }
   // senha escrita ou pedido para guardar: não guarda, não repete e não vira nada (fotos do dono, 27/12 23h22)
   const senha = falaDeSenha(dito, c0.ultimaFala); if (senha) return { ...diz(respostaDaSenha(senha)), calma: true }
