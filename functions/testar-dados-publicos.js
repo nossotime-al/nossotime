@@ -3705,6 +3705,25 @@ EXTRATO DE ATA DE REUNIÃO do conselho de cultura`)
   ok(f5.antigas === 2 && f6.antigas === 0 && f7.antigas === 0 && x.LIMITE_BYTES < 5e9, 'para com a rodada, com a memória cheia e antes dos 5 GB grátis')
   const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
   ok(/finally \{\s*fundo\.parar = true/.test(src) && (src.match(/so_cache: textos\.jaViuHoje\(/g) || []).length === 3, 'o serviço de fundo para junto com a rodada, e os 3 diários procuram uma vez por dia')
+  // só os antigos (sábado e domingo): 6 meses por vez, continua de onde parou, a edição que não abre fica anotada e não trava
+  const an = require('./diarios-antigos')
+  const bd = { 'pentefino_cache/al/diario/mais_velha_janela': 51173, 'pentefino/al/lugar/nome': 'Alagoas', 'pentefino/mcz/lugar/nome': 'Maceió', 'pentefino_cache/fim/diario_textos': { antigos: { fim: true } }, 'pentefino_cache/fim/diario/mais_velha_janela': 9 }
+  const db = { ref: (c) => ({ get: async () => ({ val: () => bd[c] ?? null }), set: async (v) => { bd[c] = JSON.parse(JSON.stringify(v)) } }) }
+  let forado = false
+  const siteA = async (u) => { if (forado || u.endsWith('/51100')) throw new Error('HTTP 500'); return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(1) } }
+  const falta = () => an.oQueFalta(db, ['al', 'mcz', 'fim'], siteA)
+  const nomes = new Set(), opA = { arquivo: { gravar: async (i) => { nomes.add(i); return 10 } }, lerTexto: async () => 'x', pausa: 0, _mem: () => 1 }
+  const an1 = await falta()
+  ok(an1.map((i) => i.pasta).join() === 'al,maceio', 'lê Alagoas e Maceió, e não volta no que já concluiu')
+  const guardado = () => bd['pentefino_cache/al/diario_textos'].antigos
+  await an.lerAntigos(db, an1[0], opA)
+  const meio = JSON.stringify(guardado())
+  ok(guardado().dia <= '2025-06-02' && guardado().dia > '2025-05-25' && nomes.has(51099) && !nomes.has(51100) && guardado().puladas.length === 1, '6 meses por vez, e a que não abriu fica anotada')
+  forado = true; await an.lerAntigos(db, (await falta())[0], opA)
+  ok(JSON.stringify(guardado()) === meio, 'site fora do ar não perde o lugar nem pula edição')
+  forado = false
+  for (let i = 0; i < 20 && !guardado().fim; i++) await an.lerAntigos(db, (await falta())[0], opA)
+  ok(guardado().fim && guardado().dia >= x.DESDE && guardado().puladas[0].vezes === 3 && (await falta()).length === 1, 'chega a 2020, tenta de novo a que não abriu e conclui')
 })
 
 teste('pente-fino: portal do cliente que não abre avisa o dono na hora (dono 22/12: "está fechando para a coleta")', async () => {

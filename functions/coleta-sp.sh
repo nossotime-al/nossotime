@@ -30,6 +30,8 @@ set +e
 # 22/12 (dono: "colete uma quantidade pequena de amostra só pra ver se funciona"): AMOSTRA_PORTAL=1 só testa o portal
 # do Estado (1 mês de pagamentos e 1 página de contratos), não grava nada no banco e não roda a coleta
 if [ "${AMOSTRA_PORTAL:-}" = "1" ]; then node portal-amostra.js; exit $?; fi
+# 29/12 (dono: "Deixe ele fazendo finais de semana tbm até concluir tudo, somente esse que vai ler de 2020 pra cá")
+if [ "${FONTES:-}" = "diarios_antigos" ]; then node diarios-antigos.js; exit $?; fi
 node coleta-rodar.js "${INST:-}"; COD=$?
 set -e
 # código 1 = a própria coleta já avisou e tirou a marca; outro código = o Node morreu (memória etc.)

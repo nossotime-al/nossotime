@@ -11,6 +11,7 @@
  *  1) edição já lida que ainda não tem o texto guardado ou foi lida por uma versão antiga do leitor (VERSAO_LEITOR):
  *     usa o texto guardado; se não há, baixa uma vez, guarda e lê de novo. Melhorou o leitor? Some 1 na versão e tudo é relido;
  *  2) depois, as edições de antes de dez/2025, até 2020, só para o arquivo: não entram na Mesa nem viram alerta.
+ *     No sábado e no domingo só esta parte roda, até concluir (diarios-antigos.js).
  */
 const zlib = require('zlib')
 const crypto = require('crypto')
@@ -73,21 +74,43 @@ async function relerDeFundo({ nome, arquivo, versao, lerEdicao, lerTexto, penden
     }
     // edição que não abre não segura o arquivo das antigas; volta na próxima rodada
     const terminou = relidas + falhas >= pendentes.length
-    while (antigos && terminou && !e.antigos.fim && e.bytes < LIMITE_BYTES && deve()) {
+    // a que falha 3 vezes não trava as outras: fica anotada em puladas e é tentada de novo no fim. Três seguidas assim é o
+    // site fora do ar: volta para onde estava e continua na próxima vez, sem anotar nada
+    const guardarAchadas = async (r) => { for (const a of r.achadas) { await guardar(a.id, await lerTexto(a.buf)); antigas++ } }
+    let bom = limpo(e.antigos), naMesma = 0, puladasSeguidas = 0
+    while (antigos && terminou && !e.antigos.acabou && !e.antigos.fim && e.bytes < LIMITE_BYTES && deve()) {
       try {
         const r = await antigos(e.antigos) // { achadas: [{ id, buf }], estado } ou null quando acabou
-        if (!r) { e.antigos.fim = true; break }
-        for (const a of r.achadas) { await guardar(a.id, await lerTexto(a.buf)); antigas++ }
+        if (!r) { e.antigos.acabou = true; break }
+        await guardarAchadas(r)
         const vazias = r.achadas.length ? 0 : (Number(e.antigos.vazias) || 0) + 1
         e.antigos = { ...e.antigos, ...r.estado, vazias, n: (Number(e.antigos.n) || 0) + r.achadas.length }
-        if (vazias >= VAZIAS_MAX) { e.antigos.fim = true; e.antigos.sem_mais = true }
+        if (vazias >= VAZIAS_MAX) { e.antigos.acabou = true; e.antigos.sem_mais = true }
+        bom = limpo(e.antigos); naMesma = 0; puladasSeguidas = 0
         await salvarEstado(limpo(e))
-      } catch { falhas++ }
+      } catch {
+        if (++naMesma >= 3) {
+          naMesma = 0
+          if (++puladasSeguidas >= 3) { e.antigos = bom; motivo = 'o site não abriu'; break }
+          const r = await antigos({ ...e.antigos, pular: true })
+          e.antigos = { ...e.antigos, ...(r ? r.estado : {}), puladas: [...(e.antigos.puladas || []), { id: e.antigos.id || 0, dia: e.antigos.dia || '', vezes: 0 }] }
+        }
+      }
       await espera(pausa)
+    }
+    if (antigos && e.antigos.acabou && !e.antigos.fim) {
+      const ficam = []
+      for (const p of e.antigos.puladas || []) {
+        if (p.vezes >= 3 || !deve()) { ficam.push(p); continue }
+        try { const r = await antigos({ id: p.id, dia: p.dia }); if (r) { await guardarAchadas(r); e.antigos.n = (Number(e.antigos.n) || 0) + r.achadas.length } } catch { ficam.push({ ...p, vezes: p.vezes + 1 }) }
+        await espera(pausa)
+      }
+      e.antigos.puladas = ficam
+      if (ficam.every((p) => p.vezes >= 3)) e.antigos.fim = true
     }
     await salvarEstado(limpo(e))
   } catch (x) { motivo = String((x && x.message) || x).slice(0, 100) }
-  console.log(`[pente_fino] ${nome}, textos: ${relidas} de ${pendentes.length} edições relidas (${baixadas} baixadas), ${antigas} de antes de dez/2025, ${e.textos} textos guardados em ${Math.round(e.bytes / 1e6)} MB${e.antigos.dia ? `, arquivo até ${e.antigos.dia}` : ''}${falhas ? `, ${falhas} falhas` : ''}${motivo ? `, parou: ${motivo}` : ''}`)
+  console.log(`[pente_fino] ${nome}, textos: ${relidas} de ${pendentes.length} edições relidas (${baixadas} baixadas), ${antigas} de antes de dez/2025, ${e.textos} textos guardados em ${Math.round(e.bytes / 1e6)} MB${e.antigos.dia ? `, arquivo até ${e.antigos.dia}` : ''}${e.antigos.fim ? ' (concluído)' : ''}${(e.antigos.puladas || []).length ? `, ${e.antigos.puladas.length} antigas não abriram` : ''}${falhas ? `, ${falhas} falhas` : ''}${motivo ? `, parou: ${motivo}` : ''}`)
   return { relidas, baixadas, antigas, falhas, estado: e }
 }
 

@@ -404,6 +404,8 @@ async function coletarPenteFino(lugar, ctx) {
     if (fundo.tarefa) { let t; await Promise.race([fundo.tarefa, new Promise((ok) => { t = setTimeout(ok, 15e3) })]); clearTimeout(t) }
   }
 }
+/** Até onde foi o arquivo dos textos: fica fora do cache do diário, que a rodada regrava inteiro. */
+const estadoDosTextos = async (db, inst) => (await db.ref(`pentefino_cache/${inst}/diario_textos`).get()).val() || {}
 async function rodadaDoPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora = Date.now() }, fundo) {
   const ate = Date.now() + prazoMs
   // 22/12 (filtro forte): só as partes do cache que a rodada usa aqui; os itens por dia, as listas e o Diário são lidos por quem usa
@@ -420,7 +422,7 @@ async function rodadaDoPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agor
   let dio = null
   if (lugar.tipo === 'estado' && String(lugar.codigo).slice(0, 2) === '27') {
     const cacheD = (await db.ref(`pentefino_cache/${inst}/diario`).get()).val() || {}
-    const guardarDiario = (x) => db.ref(`pentefino_cache/${inst}/diario`).set(JSON.parse(JSON.stringify({ mais_nova: x.mais_nova, mais_velha_janela: x.mais_velha_janela, janela_conferida: Boolean(x.janela_conferida), historico: x.historico || null, edicoes: x.edicoes, visto_em: x.visto_em || 0, textos: cacheD.textos || null })))
+    const guardarDiario = (x) => db.ref(`pentefino_cache/${inst}/diario`).set(JSON.parse(JSON.stringify({ mais_nova: x.mais_nova, mais_velha_janela: x.mais_velha_janela, janela_conferida: Boolean(x.janela_conferida), historico: x.historico || null, edicoes: x.edicoes, visto_em: x.visto_em || 0 })))
     const arquivo = textos.arquivoNoBalde('al')
     // até 20 minutos por rodada, guardando a cada 10 edições
     // 22/12: até 12 minutos, para sobrar tempo às compras e ao portal (com 18, o portal ficou sem tempo)
@@ -430,7 +432,7 @@ async function rodadaDoPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agor
       const no = db.ref(`pentefino_cache/${inst}/diario`), pegar = diario.baixarEdicao(buscar)
       fundo.tarefa = textos.relerDeFundo({ nome: dio.nome, arquivo, versao: diario.VERSAO_LEITOR, lerEdicao: diario.lerEdicao, lerTexto: diario.textoDoPdf, parar: () => fundo.parar || Date.now() > ate,
         pendentes: diario.pendentesDoDiario(dio.edicoes, { pegar, gravar: (id, l) => no.child(`edicoes/${id}`).set(JSON.parse(JSON.stringify(l))) }),
-        antigos: diario.antigosDoDiario(dio.mais_velha_janela, textos.DESDE, pegar), estado: cacheD.textos || {}, salvarEstado: (e) => no.child('textos').set(e) })
+        antigos: diario.antigosDoDiario(dio.mais_velha_janela, textos.DESDE, pegar), estado: await estadoDosTextos(db, inst), salvarEstado: (e) => db.ref(`pentefino_cache/${inst}/diario_textos`).set(e) })
     }
   }
   // 0b) Diário Oficial do Município (dono 22/12: "Pode, nessa ordem", primeiro o Diário de Maceió): súmulas e extratos
@@ -438,7 +440,7 @@ async function rodadaDoPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agor
   const entidade = lugar.tipo !== 'estado' ? sigpub.ENTIDADE[String(lugar.codigo)] : null
   if (entidade) {
     const cacheM = (await db.ref(`pentefino_cache/${inst}/diario_municipio`).get()).val() || {}
-    const guardarDom = (x) => db.ref(`pentefino_cache/${inst}/diario_municipio`).set(JSON.parse(JSON.stringify({ dias: x.dias, visto_em: x.visto_em || 0, textos: cacheM.textos || null })))
+    const guardarDom = (x) => db.ref(`pentefino_cache/${inst}/diario_municipio`).set(JSON.parse(JSON.stringify({ dias: x.dias, visto_em: x.visto_em || 0 })))
     const arquivo = textos.arquivoNoBalde(entidade)
     dio = await sigpub.coletarSigpub(entidade, { buscar, cache: cacheM, agora, ate: Math.min(ate, Date.now() + 10 * 60e3), salvar: guardarDom, guardarTexto: arquivo.gravar, so_cache: textos.jaViuHoje(cacheM, agora) })
     if (dio.ok && !dio.so_cache) await guardarDom(dio)
@@ -446,7 +448,7 @@ async function rodadaDoPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agor
       const no = db.ref(`pentefino_cache/${inst}/diario_municipio`)
       fundo.tarefa = textos.relerDeFundo({ nome: dio.nome, arquivo, versao: diario.VERSAO_LEITOR, lerEdicao: diario.lerEdicao, lerTexto: diario.textoDoPdf, parar: () => fundo.parar || Date.now() > ate,
         pendentes: sigpub.pendentesDoSigpub(dio.dias, { pegar: sigpub.baixarPdf(buscar), gravar: (dia, k, l) => no.child(`dias/${dia}/edicoes/${k}`).set(JSON.parse(JSON.stringify(l))) }),
-        antigos: sigpub.antigosDoSigpub(entidade, textos.DESDE, buscar), estado: cacheM.textos || {}, salvarEstado: (e) => no.child('textos').set(e) })
+        antigos: sigpub.antigosDoSigpub(entidade, textos.DESDE, buscar), estado: await estadoDosTextos(db, inst), salvarEstado: (e) => db.ref(`pentefino_cache/${inst}/diario_textos`).set(e) })
     }
   }
   // 0c) Diário do Tribunal de Contas de Alagoas (dono 22/12: "Só o 1"): decisões sobre o cliente, até 5 minutos por rodada

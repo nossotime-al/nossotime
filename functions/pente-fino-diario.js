@@ -290,6 +290,7 @@ function antigosDoDiario(velha, desde, pegar) {
     const id = (Number(est.id) || velha) - 1
     if (id < 1 || diaEsperado(id) < desde) return null
     const estado = { id, dia: diaEsperado(id) }
+    if (est.pular) return { achadas: [], estado }
     try { return { achadas: [{ id, buf: await pegar(id) }], estado } } catch (e) { if (/HTTP 404/.test(String(e && e.message))) return { achadas: [], estado }; throw e }
   }
 }
