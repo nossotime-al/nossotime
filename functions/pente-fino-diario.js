@@ -79,10 +79,12 @@ function dataDaEdicao(texto) {
 
 /** Rótulos que encerram um campo do extrato (lista fechada: nome de empresa em maiúsculas não corta o campo). */
 const ROTULOS = 'LOCADORA|LOCADOR|LOCATÁRIA|LOCATÁRIO|LOCATARIA|LOCATARIO|CONVENENTE|CONCEDENTE|DETENTORA|FORNECEDORA|INTERVENIENTE|PERÍODO|PERIODO|CONTRATANTE|CONTRATADA|CONTRATADO|EMPRESA CONTRATADA|FORNECEDOR|OBJETO|VALOR GLOBAL|VALOR TOTAL|VALOR|VIGÊNCIA|VIGENCIA|PRAZO|FISCAL DO CONTRATO|GESTOR E FISCAL|GESTOR/FISCAL|FISCAL|GESTOR|DATA DA ASSINATURA|DATA|FUNDAMENTO LEGAL|FUNDAMENTAÇÃO|DOTAÇÃO ORÇAMENTÁRIA|DOTAÇÃO|PROCESSO|SIGNATÁRIOS|ASSINATURA|ÓRGÃO|ORGAO|FONTE|PROGRAMA DE TRABALHO|ELEMENTO DE DESPESA'
+/** Versão do leitor: subiu, todas as edições guardadas são relidas pelo texto guardado (diario-textos.js). */
+const VERSAO_LEITOR = 2
 /** Campo "RÓTULO: valor" dentro de um bloco, até o próximo rótulo conhecido. */
 function campo(bloco, rotulos) {
   for (const r of rotulos) {
-    const m = bloco.match(new RegExp(`(?:^|\\s)${r}\\s*[:\\-–]\\s*([\\s\\S]{2,600}?)(?=\\s(?:${ROTULOS})\\s*[:\\-–]|$)`, 'i'))
+    const m = bloco.match(new RegExp(`(?:^|\\s)${r}(?:\\s?\\((?:[AOS]|AS|OS|ES)\\))?\\s*[:\\-–]\\s*([\\s\\S]{2,600}?)(?=\\s(?:${ROTULOS})(?:\\s?\\((?:[AOS]|AS|OS|ES)\\))?\\s*[:\\-–]|$)`, 'i'))
     if (m) return curto(m[1], 400)
   }
   return ''
@@ -90,11 +92,13 @@ function campo(bloco, rotulos) {
 
 /**
  * Extratos de contrato e de aditivo, e portarias que nomeiam fiscal, de uma edição.
- * Devolve { extratos: [{ tipo, numero, contratante, contratada, cnpj, objeto, valor, vigencia, fiscal }], fiscais: [{ contrato, nome }] }.
+ * Devolve { extratos: [{ tipo, numero, contratante, contratada, cnpj, objeto, valor, vigencia, fiscal }], fiscais: [{ contrato, nome }],
+ * conferir: [{ numero, motivo, trecho }] }. Dono 29/12 ("Não gostei dessa notícia que ele pula quando não entende"): publicação
+ * de contrato que o leitor não entende vai para conferir, com o começo do texto. Nunca some.
  */
 function lerEdicao(texto) {
   const t = String(texto || '').replace(/\r/g, '')
-  const extratos = []
+  const extratos = [], conferir = []
   // Maceió (Diário do Município, 22/12) publica "SÚMULA" no lugar de "EXTRATO", e também termos de fomento, convênios e atas
   const re = /(?:EXTRATO|S[ÚU]MULA)\s+(?:DO|DE|DA)\s+(CONTRATO|TERMO\s+ADITIVO|[0-9ºª]+\s*TERMO\s+ADITIVO|ADITIVO|TERMO\s+DE\s+FOMENTO|CONV[ÊE]NIO|ATA\s+DE\s+REGISTRO)/gi
   const inicios = []
@@ -106,7 +110,9 @@ function lerEdicao(texto) {
     // sem rótulo (súmula em texto corrido): "... e a empresa FULANO LTDA"
     const contratada = campo(bloco, ['CONTRATADA', 'CONTRATADO', 'EMPRESA CONTRATADA', 'FORNECEDORA', 'FORNECEDOR', 'DETENTORA', 'LOCADORA', 'LOCADOR', 'CONVENENTE'])
       || ((bloco.match(/\bempresa\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&.,\-' ]{3,140}?\b(?:LTDA|EIRELI|S\.?\/?A|ME|EPP))\b/) || [])[1] || '')
-    if (!contratada) continue
+      // 29/12: sem rótulo e sem "a empresa": o nome com LTDA, EIRELI, ME ou EPP (órgão público não tem; S/A fica de fora porque há estatal)
+      || ((bloco.match(/(?:^|[\s,;:])([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&.\-' ]{3,100}?\s(?:LTDA|EIRELI|EPP)\b)/) || [])[1] || '')
+    if (!contratada) { conferir.push({ numero: num.replace(/\s+/g, ''), motivo: 'não achei o nome da empresa', trecho: curto(bloco, 300) }); continue }
     const cnpj = ((bloco.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/) || [])[0] || '').replace(/\D/g, '')
     const valorTxt = campo(bloco, ['VALOR GLOBAL', 'VALOR TOTAL', 'VALOR'])
     extratos.push({
@@ -117,11 +123,19 @@ function lerEdicao(texto) {
       fiscal: curto(campo(bloco, ['FISCAL DO CONTRATO', 'FISCAL', 'GESTOR E FISCAL', 'GESTOR/FISCAL']).split(/,?\s*(?:matr|cpf)/i)[0], 100),
     })
   }
+  // título de extrato ou súmula fora do padrão acima (ex.: "EXTRATO CONTRATUAL", "EXTRATO DE DISPENSA"): também vai para conferir
+  const outros = /(?:EXTRATO|S[ÚU]MULA)\b[^\n]{0,80}/g
+  for (let m; (m = outros.exec(t));) {
+    if (inicios.some((x) => x.i === m.index)) continue
+    const trecho = curto(t.slice(m.index, m.index + 600), 300)
+    if (!/CONTRAT|ADITIVO|DISPENSA|INEXIGIBILIDADE|CONV[ÊE]NIO|FOMENTO|REGISTRO DE PRE[ÇC]O|LOCA[ÇC][ÃA]O|FORNECIMENTO/i.test(trecho) || !/R\$|CNPJ|OBJETO|N[º°]\s*\d/i.test(trecho)) continue
+    conferir.push({ numero: '', motivo: 'título fora do padrão', trecho })
+  }
   // portarias: "... designar FULANO DE TAL, matrícula ..., para atuar como fiscal do Contrato nº 12/2026"
   const fiscais = []
   const rf = /designa[r]?\s*(?:o\s+servidor|a\s+servidora|os\s+servidores)?\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ' ]{5,80}?)[, ]+(?:matr[ií]cula|cpf|ocupante|para)[\s\S]{0,300}?fiscal[\s\S]{0,80}?contrato\s*(?:n[º°o.]*\s*)?(\d{1,6}\s*\/\s*20\d\d)/gi
   for (let m; (m = rf.exec(t));) fiscais.push({ contrato: m[2].replace(/\s+/g, ''), nome: curto(m[1], 100) })
-  return { extratos, fiscais }
+  return { extratos, fiscais, conferir }
 }
 
 /**
@@ -130,7 +144,13 @@ function lerEdicao(texto) {
  */
 /** Memória usada pela coleta (MB). A coleta de São Paulo tem 8 GB; o Diário para antes de 5,5 GB e continua amanhã. */
 const memoriaMb = () => Math.round(process.memoryUsage().rss / 1048576)
-async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), ate = Infinity, baixar, _texto, salvar, memMax = 5500, _mem = memoriaMb, pausa429 = 30e3, pausa = 800 } = {}) {
+/** Tudo o que as edições guardadas têm; cada extrato leva o número da edição: "Ver na fonte" abre a edição do Diário de onde veio (dono 22/12). */
+function juntar(edicoes) {
+  const de = (k) => Object.entries(edicoes).flatMap(([id, e]) => Object.values(e[k] || {}).map((x) => ({ ...x, edicao: Number(id), dia: e.dia || '' })))
+  return { extratos: de('extratos'), conferir: de('conferir').map((x) => ({ ...x, link: `${BASE}/viewPdf/${x.edicao}` })), fiscais: Object.values(edicoes).flatMap((e) => Object.values(e.fiscais || {})) }
+}
+const ultimoDia = (edicoes) => Object.values(edicoes).reduce((m, e) => (e.dia > m ? e.dia : m), '')
+async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), ate = Infinity, baixar, _texto, salvar, memMax = 5500, _mem = memoriaMb, pausa429 = 30e3, pausa = 800, guardarTexto, so_cache = false } = {}) {
   const lerTexto = _texto || textoDoPdf
   const tentado_em = Date.now()
   const base = { nome: 'Diário Oficial do Estado de Alagoas', link: LINK, tentado_em }
@@ -147,8 +167,20 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
   const motivos = new Map()
   let msBaixar = 0
   let parcial = false
+  // leitura guardada, sem ir ao site: já procurou hoje (so_cache) ou o site não abriu. Os contratos já lidos continuam valendo.
+  const doCache = (aviso) => {
+    const nova = Number(cache.mais_nova), velha = Number(cache.mais_velha_janela)
+    const { extratos, fiscais, conferir } = juntar(edicoes)
+    console.log(`[pente_fino] Diário Oficial de AL: ${aviso || 'já procurou edição nova hoje'}; vale a leitura guardada (edições ${velha} a ${nova}, a mais nova de ${ultimoDia(edicoes) || 'data não lida'}), ${extratos.length} extratos, ${conferir.length} para conferir`)
+    return { ...base, ok: true, so_cache: true, visto_em: cache.visto_em || 0, ...(aviso ? { aviso } : {}), mais_nova: nova, mais_velha_janela: velha, janela_conferida: Boolean(cache.janela_conferida), historico: cache.historico || null, edicoes, total: Math.max(1, nova - velha + 1), lidas: Object.keys(edicoes).filter((id) => Number(id) >= velha && Number(id) <= nova).length, lidas_agora: 0, parcial: false, extratos, fiscais, conferir, ultima: ultimoDia(edicoes) }
+  }
+  const temCache = Number(cache.mais_nova) > 0 && Number(cache.mais_velha_janela) > 0 && Object.keys(edicoes).length > 0
+  if (so_cache && temCache) return doCache('')
   try {
-    const nova = await maisNova(Math.max(Number(cache.mais_nova) || 0, SEMENTE), buscar)
+    const conhecida = Math.max(Number(cache.mais_nova) || 0, SEMENTE)
+    const nova = await maisNova(conhecida, buscar)
+    // 29/12: site fora do ar parecia "nenhuma edição nova"; agora confere se a última conhecida ainda abre
+    if (nova === conhecida && temCache && !(await existe(conhecida, buscar))) return doCache('o site do Diário não abriu nesta rodada')
     // janela de 12 meses: começa do ponto já conhecido; senão, estima (2 edições por dia útil) e confere a data
     // janela de 12 meses: começa do ponto já conhecido; senão, estima pelo ritmo do Diário (~2,4 edições por dia:
     // 51503 = 17/04/2026 e 52097 = 21/12/2026, conferidos) sem baixar nada; a data de cada edição lida acerta o fim
@@ -176,7 +208,8 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
         const dia = dataDaEdicao(tx)
         if (dia && dia < limite && dataConfere(id, dia)) { velha = id + 1; break }
         const r = lerEdicao(tx)
-        edicoes[id] = { dia: dia && dataConfere(id, dia) ? dia : '', extratos: r.extratos, fiscais: r.fiscais }
+        edicoes[id] = { dia: dia && dataConfere(id, dia) ? dia : '', extratos: r.extratos, fiscais: r.fiscais, conferir: r.conferir, v: VERSAO_LEITOR }
+        if (guardarTexto) { try { await guardarTexto(id, tx); edicoes[id].txt = true } catch { /* o serviço de fundo guarda depois */ } }
         lidasAgora++
         // guarda o que já leu a cada 10 edições: se a coleta cair no meio, amanhã não começa do zero (21/12: 0 edições)
         if (salvar && lidasAgora % 10 === 0) {
@@ -194,12 +227,11 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
     for (const [id, e] of Object.entries(edicoes)) if (Number(id) < velha || (e.dia && e.dia < limite && dataConfere(Number(id), e.dia))) delete edicoes[id]
     const total = Math.max(1, nova - velha + 1)
     const lidas = Object.keys(edicoes).filter((id) => Number(id) >= velha && Number(id) <= nova).length
-    // cada extrato leva o número da edição: "Ver na fonte" abre a edição do Diário de onde veio (dono 22/12)
-    const extratos = Object.entries(edicoes).flatMap(([id, e]) => (e.extratos || []).map((x) => ({ ...x, edicao: Number(id), dia: e.dia || '' })))
-    const fiscais = Object.values(edicoes).flatMap((e) => e.fiscais || [])
-    console.log(`[pente_fino] Diário Oficial de AL: edições ${velha} a ${nova}, ${lidas} de ${total} lidas (${lidasAgora} nesta rodada), ${extratos.length} extratos, ${fiscais.length} fiscais nomeados${lidasAgora ? `, ${Math.round(msBaixar / lidasAgora / 1000)} s por edição para baixar` : ''}${falhas ? `, ${falhas} falhas (${[...motivos].slice(0, 3).map(([m, n]) => `${n}x ${m}`).join('; ')})` : ''}${parcial ? ', parcial' : ''}`)
-    return { ...base, ok: true, mais_nova: nova, mais_velha_janela: velha, janela_conferida: true, historico: limite, edicoes, total, lidas, lidas_agora: lidasAgora, parcial, extratos, fiscais }
+    const { extratos, fiscais, conferir } = juntar(edicoes)
+    console.log(`[pente_fino] Diário Oficial de AL: edições ${velha} a ${nova}, ${lidas} de ${total} lidas (${lidasAgora} nesta rodada), ${extratos.length} extratos, ${fiscais.length} fiscais nomeados, ${conferir.length} para conferir, a mais nova de ${ultimoDia(edicoes) || 'data não lida'}${lidasAgora ? `, ${Math.round(msBaixar / lidasAgora / 1000)} s por edição para baixar` : ''}${falhas ? `, ${falhas} falhas (${[...motivos].slice(0, 3).map(([m, n]) => `${n}x ${m}`).join('; ')})` : ''}${parcial ? ', parcial' : ''}`)
+    return { ...base, ok: true, mais_nova: nova, mais_velha_janela: velha, janela_conferida: true, historico: limite, edicoes, total, lidas, lidas_agora: lidasAgora, parcial, extratos, fiscais, conferir, ultima: ultimoDia(edicoes), visto_em: parcial ? 0 : tentado_em }
   } catch (e) {
+    if (temCache) return doCache(`o site do Diário não abriu nesta rodada (${curto((e && e.message) || e, 60)})`)
     return { ...base, ok: false, erro: `O Diário Oficial não respondeu (${curto((e && e.message) || e, 80)}).`, edicoes, lidas_agora: 0 }
   }
 }
@@ -232,14 +264,40 @@ function contratosDoDiario(d) {
 function vigiaDiario(d, antes) {
   if (!d) return null
   if (!d.ok) return { nome: d.nome, fonte_nome: d.fonte_nome || 'Diário Oficial do Estado', link: d.link, ok: false, tentado_em: d.tentado_em, erro: d.erro, fechado_desde: (antes && antes.fechado_desde) || d.tentado_em, lido_em: antes && antes.lido_em }
-  const rodadas = [...((antes && antes.leitura && antes.leitura.rodadas) || []), { dia: d.tentado_em, edicoes: d.lidas_agora }].slice(-15)
+  // rodada que só usou a leitura guardada não conta como leitura nova; a hora é a da última vez que abriu o site
+  const anteriores = Object.values((antes && antes.leitura && antes.leitura.rodadas) || {}).map((r) => ({ dia: r.dia, edicoes: r.edicoes ?? r.meses ?? 0 }))
+  const rodadas = (d.so_cache ? anteriores : [...anteriores, { dia: d.tentado_em, edicoes: d.lidas_agora }]).slice(-15)
+  const lido_em = d.so_cache ? d.visto_em || (antes && antes.lido_em) || d.tentado_em : d.tentado_em
+  const conferir = [...(d.conferir || [])].sort((a, b) => String(b.dia).localeCompare(String(a.dia)))
   const ritmo = rodadas.slice(-5).map((r) => r.edicoes).filter((n) => n > 0)
   const porDia = ritmo.length ? ritmo.reduce((a, b) => a + b, 0) / ritmo.length : 0
   const faltam = Math.max(0, d.total - d.lidas)
   return {
-    nome: d.nome, fonte_nome: d.fonte_nome || 'Diário Oficial do Estado', link: d.link, ok: true, tentado_em: d.tentado_em, lido_em: d.tentado_em, contratos: d.extratos.length, fiscais: d.fiscais.length, parcial: d.parcial,
+    nome: d.nome, fonte_nome: d.fonte_nome || 'Diário Oficial do Estado', link: d.link, ok: true, tentado_em: d.tentado_em, lido_em, ...(d.ultima ? { ultima: d.ultima } : {}), ...(d.aviso ? { aviso: d.aviso } : {}),
+    ...(conferir.length ? { conferir: { total: conferir.length, itens: conferir.slice(0, 200).map(({ dia, link, trecho, motivo }) => ({ dia, link, trecho, motivo })) } } : {}), contratos: d.extratos.length, fiscais: d.fiscais.length, parcial: d.parcial,
     leitura: { unidade: d.unidade || 'edições', total: d.total, lidos: d.lidas, pct: Math.round((d.lidas / d.total) * 100), pct_dia: Math.round((porDia / d.total) * 100), rodadas: rodadas.map((r) => ({ dia: r.dia, meses: r.edicoes })), dias_para_terminar: faltam <= 0 ? 0 : porDia > 0 ? Math.ceil(faltam / porDia) : null },
   }
 }
 
-module.exports = { BASE, textoDoPdf, idDoDia, diaEsperado, dataConfere, coletarDiario, lerEdicao, dataDaEdicao, contratosDoDiario, vigiaDiario, maisNova, LINK }
+/** O que o serviço de fundo relê no Diário do Estado: edições sem texto guardado ou lidas por versão antiga, da mais nova para a mais velha. */
+function pendentesDoDiario(edicoes, { pegar, gravar }) {
+  return Object.keys(edicoes).filter((id) => !edicoes[id].vazio && (!edicoes[id].txt || edicoes[id].v !== VERSAO_LEITOR)).map(Number).sort((a, b) => b - a)
+    .map((id) => ({ id, tem_texto: Boolean(edicoes[id].txt), pegar: () => pegar(id), gravar: (l) => gravar(id, { dia: edicoes[id].dia || '', ...l }) }))
+}
+/** Uma edição de antes da janela por vez, para trás até `desde` (a data é a estimada pela numeração). */
+function antigosDoDiario(velha, desde, pegar) {
+  return async (est) => {
+    const id = (Number(est.id) || velha) - 1
+    if (id < 1 || diaEsperado(id) < desde) return null
+    const estado = { id, dia: diaEsperado(id) }
+    try { return { achadas: [{ id, buf: await pegar(id) }], estado } } catch (e) { if (/HTTP 404/.test(String(e && e.message))) return { achadas: [], estado }; throw e }
+  }
+}
+/** Baixa uma edição (PDF). */
+const baixarEdicao = (buscar) => async (id) => {
+  const r = await buscar(`${BASE}/downloadPdf/${id}`, { signal: AbortSignal.timeout(60e3), headers: { 'User-Agent': 'Mozilla/5.0 (painel de gestao)' } })
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  return Buffer.from(await r.arrayBuffer())
+}
+
+module.exports = { VERSAO_LEITOR, pendentesDoDiario, antigosDoDiario, baixarEdicao, ultimoDia, BASE, textoDoPdf, idDoDia, diaEsperado, dataConfere, coletarDiario, lerEdicao, dataDaEdicao, contratosDoDiario, vigiaDiario, maisNova, LINK }

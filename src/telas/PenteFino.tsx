@@ -83,7 +83,9 @@ type Absurdo = { id?: string; regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' 
   pe?: 'previsto' | 'contratado' | 'pago'; quantidade?: number; unitario?: number; normal_q?: number; normal_u?: number; previsto?: number; contratado?: number; pago?: number; pagos_meses?: [string, number][]; quem_pagou?: [string, number][]; vencedor?: string; link?: string; dia?: string
   // peso do gasto no órgão (dono 22/12): os sinais somados e as empresas que mais receberam
   sinais?: number; motivos?: string[]; empresas?: [string, number][] }
-type Vigia = { nome: string; link: string; ok: boolean; tentado_em: number; lido_em?: number; contratos?: number; meses_pagos?: number; erro?: string; fechado_desde?: number; aviso?: string; parcial?: boolean; leitura?: Leitura }
+type Vigia = { nome: string; link: string; ok: boolean; tentado_em: number; lido_em?: number; contratos?: number; meses_pagos?: number; erro?: string; fechado_desde?: number; aviso?: string; parcial?: boolean; leitura?: Leitura; ultima?: string; conferir?: { total: number; itens: ParaConferir[] } }
+/** Publicação de contrato no Diário que o leitor não entendeu (dono 29/12): aparece com o link, nunca some. */
+type ParaConferir = { dia?: string; link?: string; trecho: string; motivo?: string }
 /** Contratado e pago separados (dono 23/12, modelo A da capa): o mesmo dinheiro nunca é somado duas vezes. */
 export type Dinheiro = { contratado: { n: number; valor: number; novos: number; novos_valor: number; fora?: number }; pago: { n: number; valor: number; empresas: number; orgaos: number } }
 export type PenteFinoDados = {
@@ -163,7 +165,7 @@ export function normalizar(j: unknown): PenteFinoDados {
   const r = (d.resumo && typeof d.resumo === 'object' ? d.resumo : {}) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
   const pe = (r.pode_esperar && typeof r.pode_esperar === 'object' ? r.pode_esperar : {}) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
   const fl = (d.filtro && typeof d.filtro === 'object' ? d.filtro : {}) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
-  const leit = (v: any) => (v && v.leitura ? { ...v, leitura: { ...v.leitura, rodadas: lista(v.leitura.rodadas) } } : v) // eslint-disable-line @typescript-eslint/no-explicit-any
+  const leit = (v: any) => (v && v.leitura ? { ...v, leitura: { ...v.leitura, rodadas: lista(v.leitura.rodadas) }, ...(v.conferir ? { conferir: { total: Number(v.conferir.total) || 0, itens: lista(v.conferir.itens) } } : {}) } : v) // eslint-disable-line @typescript-eslint/no-explicit-any
   return {
     ...d,
     itens: lista<any>(d.itens).map((i) => ({ ...i, flags: lista(i?.flags), daria: lista(i?.daria), fornecedores: lista(i?.fornecedores), orgaos: lista(i?.orgaos), objeto: String(i?.objeto ?? ''), sec_nome: String(i?.sec_nome ?? '') })), // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -1502,7 +1504,7 @@ function Salvos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void })
 
 /* ---------- Como funciona (o garimpo) ---------- */
 const COMO_FUNCIONA = [
-  ['Várias vezes por dia', 'Um robô só do pente-fino lê tudo de novo às 6h, 13h e 20h dos dias úteis e logo depois de cada leitura nova do portal (no Estado, a cada 2 horas com o computador do robô ligado). As compras já lidas ficam guardadas; ele busca só o que é novo.'],
+  ['Várias vezes por dia', 'Um robô só do pente-fino lê tudo de novo às 6h, 13h e 20h dos dias úteis e logo depois de cada leitura nova do portal (no Estado, a cada 2 horas com o computador do robô ligado). As compras já lidas ficam guardadas; ele busca só o que é novo. Edição nova do Diário Oficial é procurada uma vez por dia.'],
   ['Compras e contratos', 'Portal Nacional de Contratações Públicas: todas as modalidades desde dezembro de 2025, itens comprados e quem venceu.'],
   ['Portal do próprio cliente', 'Contratos, fiscal de cada contrato e pagamentos por empresa no portal da transparência de cada um (estado do estado, prefeitura da prefeitura). Contrato assinado antes de dezembro de 2025 também entra, quando o período escolhido é "Tudo".'],
   ['Empresas punidas', 'Cadastros da CGU (CEIS e CNEP) do dia, conferidos para cada empresa que recebeu.'],
@@ -1513,6 +1515,15 @@ const COMO_FUNCIONA = [
   ['Pagamento atrasado', 'Quando a empresa fica meses sem receber e recebe tudo junto, o atraso é descontado antes de virar alerta.'],
   ['Cadastro da empresa', 'Data de abertura, capital, situação e sócios em comum, pela base pública do CNPJ.'],
 ]
+function ListaConferir({ c }: { c: { total: number; itens: ParaConferir[] } }) {
+  return (
+    <details className="pf-conferir">
+      <summary>{num(c.total)} {c.total === 1 ? 'publicação do Diário para conferir' : 'publicações do Diário para conferir'}</summary>
+      <p className="pf-sub">O robô achou a publicação, mas não entendeu tudo. Ela não entra na Mesa até ser lida.{c.total > c.itens.length ? ` Aqui estão as ${num(c.itens.length)} mais novas.` : ''}</p>
+      {c.itens.map((x, k) => <div key={k} className="pf-row"><span className="pf-row-n">{x.dia ? x.dia.split('-').reverse().join('/') : 'Sem data'}{x.motivo ? ` · ${x.motivo}` : ''}</span>{x.link && <a className="pf-row-v" href={x.link} target="_blank" rel="noopener noreferrer">Abrir o Diário</a>}<span className="pf-sub">{x.trecho}</span></div>)}
+    </details>
+  )
+}
 function Fontes({ d }: { d: PenteFinoDados }) {
   const v = d.portal
   const dio = d.diario
@@ -1529,8 +1540,9 @@ function Fontes({ d }: { d: PenteFinoDados }) {
           <span className="pf-sub">{v.ok ? `${num(v.contratos ?? 0)} contratos e ${v.meses_pagos ?? 0} meses de pagamentos lidos em ${quando(v.lido_em)}${v.parcial ? ' · o resto entra na próxima rodada' : ''}${v.aviso ? ` · ${v.aviso}` : ''}` : `${v.erro} Tentando nos dias úteis desde ${quando(v.fechado_desde)}${v.lido_em ? `; última leitura em ${quando(v.lido_em)}` : ''}.`}</span></div>}
         {v?.ok && v.leitura && <LeituraEmPartes l={v.leitura} />}
         {dio && <div className="pf-vig"><span className={'pf-chip ' + (dio.ok ? 'ok' : 'grave')}>{dio.ok ? 'Abriu' : 'Fechado'}</span><b><a href={dio.link} target="_blank" rel="noopener noreferrer">{dio.nome}</a></b>
-          <span className="pf-sub">{dio.ok ? `${num(dio.contratos ?? 0)} extratos de contratos lidos em ${quando(dio.lido_em)}${dio.parcial ? ' · o resto entra na próxima rodada' : ''}` : `${dio.erro} Tentando nos dias úteis desde ${quando(dio.fechado_desde)}.`}</span></div>}
+          <span className="pf-sub">{dio.ok ? `${num(dio.contratos ?? 0)} extratos de contratos lidos em ${quando(dio.lido_em)}${dio.ultima ? ` · edição mais nova: ${dio.ultima.split('-').reverse().join('/')}` : ''}${dio.parcial ? ' · o resto entra na próxima rodada' : ''}${dio.aviso ? ` · ${dio.aviso}` : ''}` : `${dio.erro} Tentando nos dias úteis desde ${quando(dio.fechado_desde)}.`}</span></div>}
         {dio?.ok && dio.leitura && <LeituraEmPartes l={dio.leitura} />}
+        {dio?.ok && !!dio.conferir?.total && <ListaConferir c={dio.conferir} />}
         {d.tce && <div className="pf-vig"><span className={'pf-chip ' + (d.tce.ok ? 'ok' : 'grave')}>{d.tce.ok ? 'Abriu' : 'Fechado'}</span><b><a href={d.tce.link} target="_blank" rel="noopener noreferrer">{d.tce.nome}</a></b>
           <span className="pf-sub">{d.tce.ok ? `${num(d.tce.contratos ?? 0)} decisões sobre o cliente lidas em ${quando(d.tce.lido_em)}${d.tce.parcial ? ' · o resto entra na próxima rodada' : ''}` : `${d.tce.erro} Tentando nos dias úteis desde ${quando(d.tce.fechado_desde)}.`}</span></div>}
         {d.tce?.ok && d.tce.leitura && <LeituraEmPartes l={d.tce.leitura} />}
