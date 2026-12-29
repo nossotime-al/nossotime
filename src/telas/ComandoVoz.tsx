@@ -31,7 +31,7 @@ import { buscasDoApoio, desviou, dizQueErrou, SEM_O_DADO, passaAVez, pedeConceit
 import { ehPergunta } from '../lib/agente/agenda'
 import { contaNoPlacar } from '../lib/placarTimi'
 import { TEMAS } from '../lib/banco'
-import { fichaDaAcao, fichaDeCriar, podeFazer, esperaResposta, respostasDoAviso, textoDasConfiguracoes, type ComQuemAge, type Ficha } from '../lib/acoesTimi'
+import { fichaDaAcao, fichaDeCriar, podeFazer, esperaResposta, avisoCobrado, respostasDoAviso, textoDasConfiguracoes, type ComQuemAge, type Ficha } from '../lib/acoesTimi'
 import { useMeuPainel } from '../lib/meuPainel'
 import { ConversaTimi } from './fone/Timi'
 import { ClipeDuasEscolhas } from './EscolhaAnexo'
@@ -323,14 +323,17 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
   }
 
   const quemAge = (v: VidaTimi): ComQuemAge => ({ eu: v.eu, vida: v, veTudo: ehChefe(v.eu.tipo) || Boolean(v.eu.dono || v.eu.visita), adm: Boolean(v.eu.adm || v.eu.dono), possiveis, acima, nomeTipo, arquivos, celular: timi!.celular, ir: timi!.ir, criar: timi!.criar })
-  const respostasDe = (n: { item?: string; reuniao?: string; prazo?: boolean }) => respostasDoAviso(n, timi!, ehChefe(timi!.eu.tipo) || Boolean(timi!.eu.dono || timi!.eu.visita), Boolean(timi!.eu.adm || timi!.eu.dono))
+  const tudoVe = () => ehChefe(timi!.eu.tipo) || Boolean(timi!.eu.dono || timi!.eu.visita), souAdm = () => Boolean(timi!.eu.adm || timi!.eu.dono)
+  const respostasDe = (n: { id?: string; item?: string; reuniao?: string; prazo?: boolean }) => respostasDoAviso(n, timi!, tudoVe(), souAdm())
+  /** dono 29/12: cobrou, o cartão de cobrar sai da conversa na hora (o "Cobrança enviada" fica) */
+  const semCobrados = (l: Fala[]) => l.filter((f) => !f.aviso || !avisoCobrado(f.aviso, timi!, tudoVe(), souAdm()))
   // dono 26/12 23h39: "fulano marcou você aqui". Chegou aviso, ele conta na conversa, com o cartão e a resposta embaixo. Três por vez; o resto segue no sino
   const contados = useRef(new Set<string>())
   useEffect(() => {
     if (!timi || treino || ocupado || ficha || !historico.pronto) return
     // entra o que ainda não foi lido e também o que ela já viu no sino mas não respondeu (dono 27/12: "você não pode perder ela")
     const espera = (n: Notificacao) => !n.prazo && n.em > Date.now() - 30 * 864e5 && esperaResposta(respostasDe(n))
-    const novos = timi.avisos.filter((n) => !contados.current.has(n.id) && !falas.some((f) => f.aviso?.id === n.id) && (!n.lido || espera(n))).slice(0, 3).reverse()
+    const novos = timi.avisos.filter((n) => !contados.current.has(n.id) && !falas.some((f) => f.aviso?.id === n.id) && (!n.lido || espera(n)) && !avisoCobrado(n, timi, tudoVe(), souAdm())).slice(0, 3).reverse()
     if (!novos.length) return
     for (const n of novos) { contados.current.add(n.id); if (!n.lido) void marcarNotifLida(timi.eu.id, n) }
     const alvo = (n: Notificacao) => n.item || n.reuniao
@@ -541,7 +544,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
   )
 
   if (passo === 'falar' && timi) {
-    return <ConversaTimi arquivos={arquivos} mudarArquivos={mudarDoFormulario} chat={timi.chat} gestao={Boolean(timi.gestao)} escrito={escrito} explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} verMais={gestao.current === 'dados' && temResto() ? () => mandarAoTimi('mostra o resto') : undefined} pensa={ocupado} grava={gravando} segundos={segundos}
+    return <ConversaTimi arquivos={arquivos} mudarArquivos={mudarDoFormulario} chat={timi.chat} gestao={Boolean(timi.gestao)} escrito={escrito} explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : semCobrados(falas)} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} verMais={gestao.current === 'dados' && temResto() ? () => mandarAoTimi('mostra o resto') : undefined} pensa={ocupado} grava={gravando} segundos={segundos}
       ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDe(f.aviso) : [])} responder={responderAviso} apagar={apagarFala} confirmar={confirmar} desistir={() => { setFicha(null); setArquivos([]); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]); esquece() }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
       extras={<>
         <label><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>

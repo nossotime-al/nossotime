@@ -6,7 +6,7 @@
 import { humorDoAviso, type Humor } from './humor'
 import { extenso, maiuscula } from './inicio'
 import { lerPedidas } from './pedirEtapas'
-import { atrasado, cobrado, dia, encerraProjeto, fechado, responsaveisDe, type Item, type Membro, type Reuniao } from './modelo'
+import { atrasado, cobrado, cobreiDesde, dia, encerraProjeto, fechado, responsaveisDe, type Item, type Membro, type Reuniao } from './modelo'
 import type { Notificacao } from './notificacoes'
 import { minhasReunioes, papelNo } from './timi'
 import type { Fazer, PodeAqui } from './fazerAqui'
@@ -62,7 +62,8 @@ function naDemanda(s: Situacao, agora: number): FalaDoTimi | null {
   if (fechado(i) || !i.prazo || !['recebeu', 'mandou'].includes(papel)) return null
   if (!minha && i.pedido_etapas) { const l = lerPedidas(i.pedido_etapas); return { id: `pede-etapas-${i.id}-${i.pedido_etapas.em}`, titulo: `${primeiro(i.pedido_etapas.nome)} pede para fazer em ${extenso(l.length, 'f')} etapas.`, texto: `Começa por "${l[0]?.texto}". Leia a lista e aprove ou negue aqui no cartão.`, humor: 'neutro', botoes: [] } }
   if (!minha && i.pedido_prazo) return { id: `pede-prazo-${i.id}-${i.pedido_prazo.em}`, titulo: `${primeiro(i.pedido_prazo.nome)} pede mais prazo.`, texto: 'Falta a sua resposta: aprove ou negue aqui no cartão.', humor: 'neutro', botoes: [] }
-  const cobra = !minha && nomes.length > 0 && encerraProjeto(i, s.eu), c = cobrado(i), falta = quem && !Object.keys(i.ciencias ?? {}).some((u) => responsaveisDe(i)[u])
+  // já cobrou hoje: não oferece cobrar de novo no mesmo dia (dono 29/12)
+  const cobra = !minha && nomes.length > 0 && encerraProjeto(i, s.eu) && !cobreiDesde(i, s.eu.id, agora), c = cobrado(i), falta = quem && !Object.keys(i.ciencias ?? {}).some((u) => responsaveisDe(i)[u])
   if (atrasado(i, agora)) {
     const t = quantoAtrasou(i, agora)
     if (minha) return { id: `atraso-${i.id}-${dia(agora)}`, titulo: `Isto está com você, ${t} atrasado.`, texto: `${primeiro(i.criador_nome)} está esperando. Se não der para entregar agora, peça mais prazo e diga o motivo.`, humor: 'ruim', botoes: [{ nome: 'O que eu faço?', pergunta: `Me ajude com "${i.titulo}"` }] }

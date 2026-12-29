@@ -305,6 +305,15 @@ export function cobrado(i: Pick<Item, 'status' | 'cobrancas' | 'registros' | 'ul
   const ultima = Math.max(i.ultima_cobranca ?? 0, ...cs.map((c) => c.em ?? 0), ...rs.map((r) => r.em ?? 0))
   return { n: Math.max(1, n), ultima }
 }
+/**
+ * Dono 29/12: "quando você manda a cobrança aquele cartão não sai e ainda fica como se tivesse ainda pra cobrar" (cobrado 8 vezes).
+ * Esta pessoa já cobrou este cartão no dia `desde` (Maceió) ou depois? Então o aviso daquele dia já foi atendido: sai da conversa do Timi, do
+ * "sem resposta" e do número do sino. Conta só a cobrança dela; a de outro dia, antes do aviso, não vale. Trava: scripts/testar-fechar-timi.mjs.
+ */
+export function cobreiDesde(i: Pick<Item, 'cobrancas' | 'registros'>, uid: string, desde = Date.now()): boolean {
+  const d = (n: number) => new Date(n).toLocaleDateString('en-CA', { timeZone: 'America/Maceio' }), dia0 = d(desde)
+  return Object.values(i.cobrancas ?? {}).some((c) => c.uid === uid && d(c.em) >= dia0) || Object.values(i.registros ?? {}).some((r) => r.tipo === 'cobranca' && r.uid === uid && d(r.em) >= dia0)
+}
 /** B2-07 (dono): monitoramento (de obra ou não) mandado por chefe entra para o time como comando: "Comando · Monitoramento". */
 export const rotuloItem = (i: Pick<Item, 'formato' | 'tipo'>) =>
   i.tipo === 'comando' && i.formato !== 'simples' ? `Comando · ${i.formato === 'obra' ? 'Obra' : 'Monitoramento'}` : nomeFormato(i)
