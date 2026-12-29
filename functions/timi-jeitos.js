@@ -29,10 +29,11 @@ async function parecidos(inst, molde) {
   // o molde com mais palavras de verdade vem antes: é o mais certo
   return (await todos(inst)).filter((v) => serve(v.de)).sort((a, b) => b.de.replace(/\{.\}/g, '').length - a.de.replace(/\{.\}/g, '').length).slice(0, 5).map(({ de, faz }) => ({ de, faz }))
 }
-/** Guarda (ou tira) um jeito: só pessoa ativa do órgão. */
+/** Procura, guarda ou tira um jeito: só pessoa ativa do órgão. */
 async function mudar({ u, inst, org, corpo, agora = Date.now() }) {
   const m = (await admin.database().ref(`instituicoes/${inst}/orgaos/${org}/membros/${u.uid}`).get()).val()
   if (!m || m.ativo !== true) throw Object.assign(new Error('Sem acesso a este órgão.'), { codigo: 403 })
+  if (typeof corpo?.molde === 'string') return { jeitos: await parecidos(inst, corpo.molde) }
   const v = { de: corpo?.de, faz: corpo?.faz }; if (!valido(v)) return { ok: false }
   const l = nodo(inst).child(chave(v.de))
   if (corpo.tirar === true) { await l.set(null); return { ok: true } }

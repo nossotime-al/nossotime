@@ -16,7 +16,7 @@ const possiveis = [...membros.slice(1), p('edu', 'Helena Costa', { tipo: 'secret
 const item = (id, titulo, prazo, criador, com, mais = {}) => ({ id, titulo, prazo, criador, criador_nome: membros.find((m) => m.id === criador).nome, criador_assinatura: '', criado_em: AGORA - 9 * D, tipo: 'comando', formato: 'simples', nivel: 'normal', status: 'aberto', responsavel: com, responsavel_nome: membros.find((m) => m.id === com).nome, participantes: { [com]: { nome: membros.find((m) => m.id === com).nome, papel: 'destino', em: 0, adicionado_por: criador } }, ...mais })
 const itens = [
   item('mutirao', 'Mutirão de limpeza', AGORA - 2 * D, 'eu', 'carlos'), item('vacina', 'Levantar o estoque de vacinas', AGORA + 3 * D, 'eu', 'ana', { nivel: 'urgente' }),
-  item('telhado', 'Consertar o telhado da escola', AGORA - D, 'eu', 'marcos', { pedido_prazo: { uid: 'marcos', nome: 'Marcos', para: AGORA + 5 * D, em: AGORA, texto: 'chuva' } }), item('creche', 'Reforma da creche Ana Maria', AGORA + 20 * D, 'eu', 'carlos', { formato: 'monitoramento' }),
+  item('telhado', 'Consertar o telhado da escola', AGORA - D, 'eu', 'marcos', { pedido_prazo: { uid: 'marcos', nome: 'Marcos', para: AGORA + 5 * D, de: AGORA - D, em: AGORA, motivo: 'chuva' } }), item('creche', 'Reforma da creche Ana Maria', AGORA + 20 * D, 'eu', 'carlos', { formato: 'monitoramento' }),
   item('oficio', 'Responder ao ofício do Ministério Público', AGORA + 4 * H, 'ana', 'eu'), item('frota', 'Revisar a frota', AGORA + 6 * D, 'rita', 'eu', { ciencias: { eu: { nome: 'Paulo', em: 1 } } }),
   item('cadeiras', 'Comprar cadeiras', AGORA - 3 * D, 'eu', 'rita', { status: 'resolvido', fechamento: { uid: 'rita', nome: 'Rita Alves', em: AGORA - 2 * D, texto: 'Entregues 40 cadeiras' } }),
 ]

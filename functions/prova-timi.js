@@ -19,7 +19,7 @@ banco.set('instituicoes/exemplo/orgaos/o1/membros/eu', { ativo: true, tipo: 'sec
   // o dia da prova é o dos cartões inventados
   const De = Date, passou = De.now(); global.Date = class extends De { constructor(...a) { super(...(a.length ? a : [AGORA + De.now() - passou])) } static now() { return AGORA + De.now() - passou } }
   const { comLimite } = require('./ia'), { comandoVoz } = require('./comandoVoz')
-  const vida = timi.contextoTimi(base.vida, '', AGORA); vida.dados = Object.entries(paginasDoTimi.PAGINAS_DO_TIMI).map(([k, x]) => `${k} (${x.diz})`).join('; ')
+  const vida = timi.contextoTimi(base.vida, '', AGORA); if (!/pediu mais prazo.*motivo: chuva/.test(JSON.stringify(vida))) throw new Error('o motivo do pedido de prazo não chega ao apoio'); vida.dados = Object.entries(paginasDoTimi.PAGINAS_DO_TIMI).map(([k, x]) => `${k} (${x.diz})`).join('; ')
   const pessoas = base.possiveis.map((m) => ({ id: m.id, nome: m.nome, cargo: m.tipo === 'setor' ? 'Servidor(a) do setor' : m.tipo, setor: m.setor_nome, secretaria: m.org_nome, usuario: m.usuario }))
   const frases = require('node:fs').readFileSync(__dirname + '/prova-timi.txt', 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
   const mostra = (r) => (r.formato === 'resposta' ? `resposta${r.procurar ? ` PROCURAR ${r.procurar}` : ''}: ${r.resposta}` : `${r.acao || r.formato} titulo=${r.titulo} pessoas=${r.pessoas} itens=${r.itens ?? ''} prazo=${r.prazo ? new De(r.prazo - 3 * 36e5).toISOString().slice(0, 16) : ''} nivel=${r.nivel ?? ''} valor=${r.valor ?? ''} texto=${r.descricao}${r.pergunta ? ` PERGUNTA ${r.pergunta}` : ''}`).replace(/\s+/g, ' ').slice(0, 420)

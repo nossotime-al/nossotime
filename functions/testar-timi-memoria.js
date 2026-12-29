@@ -44,16 +44,16 @@ const guardadas = () => [...banco.entries()].filter(([k]) => k.startsWith('insti
   assert.strictEqual(guardadas().length, 0, 'a resposta errada continuou na memória')
 
   // dono 29/12: aprende pedidos. Só quem é do órgão ensina, o molde não leva nome nem número, e o que foi aprendido não gasta de novo
-  const jeitos = require('./timi-jeitos'), ensinar = (corpo, uid = 's1') => jeitos.mudar({ u: { uid }, inst: 'maceio', org: 'o1', corpo }), gas = { de: 'mete um gas n@ {c}', faz: 'cobrar' }; limpa = 'NAO.'
+  const jeitos = require('./timi-jeitos'), ensinar = (corpo, uid = 's1') => jeitos.mudar({ u: { uid }, inst: 'maceio', org: 'o1', corpo }), gas = { de: 'mete um gas n@ {c}', faz: 'cobrar' }
   await assert.rejects(ensinar(gas, 'estranho'), 'quem não é do órgão ensinou o Timi')
   for (const ruim of [{ ...gas, faz: 'excluir' }, { ...gas, faz: 'constructor' }, { ...gas, de: 'liga 99999 {c}' }, { ...gas, de: 'Mete n@ {c}' }, { ...gas, de: 'mete (a+)+ {c}' }]) assert.strictEqual((await ensinar(ruim)).ok, false, `guardou ${JSON.stringify(ruim)}`)
   assert.ok((await ensinar(gas)).ok && !/s1/.test(JSON.stringify([...banco].filter(([k]) => k.includes('timi_jeitos')))), 'não guardou o jeito, ou guardou quem pediu')
-  r = await perguntar({ texto: 'mete um gás na vacina', molde: 'mete um gas na vacina' })
-  assert.ok(r.formato === 'jeito' && r.jeitos.length === 1 && r.jeitos[0].faz === 'cobrar' && !pedidos.length, 'gastou com um pedido que já sabia')
-  assert.ok((await perguntar({ texto: 'mete um gás na vacina' })).formato !== 'jeito' && pedidos.length, 'sem o molde tem de ir ao Gemini')
-  assert.notStrictEqual((await perguntar({ texto: 'mete um gás na vacina', molde: 'mete um gas na vacina' }, 'arapiraca')).formato, 'jeito', 'o jeito de um cliente apareceu em outro')
+  const buscar = async (uid = 's1', inst = 'maceio') => (await jeitos.mudar({ u: { uid }, inst, org: 'o1', corpo: { molde: 'mete um gas na vacina' } })).jeitos
+  assert.deepStrictEqual(await buscar(), [gas], 'não achou o pedido que já sabia')
+  await assert.rejects(buscar('estranho'), 'quem não é do órgão leu os jeitos')
+  assert.deepStrictEqual(await jeitos.parecidos('arapiraca', 'mete um gas na vacina'), [], 'o jeito de um cliente apareceu em outro')
   assert.ok(/Jeito novo de pedir: Cobrar/.test(JSON.stringify(jeitos.paraODono({ a: gas }))), 'o dono não vê o que ele aprendeu a fazer')
-  await ensinar({ ...gas, tirar: true }); assert.notStrictEqual((await perguntar({ texto: 'mete um gás na vacina', molde: 'mete um gas na vacina' })).formato, 'jeito', 'o que saiu errado continuou guardado'); limpa = RESPOSTA
+  await ensinar({ ...gas, tirar: true }); assert.deepStrictEqual(await buscar(), [], 'o que saiu errado continuou guardado')
   // a continuação de uma conversa depende dela: responde e não guarda
   r = await perguntar({ texto: geral, seguida: true })
   assert.ok(r.resposta === 'Resposta da vida da pessoa.' && guardadas().length === 0, 'guardou a continuação de uma conversa')

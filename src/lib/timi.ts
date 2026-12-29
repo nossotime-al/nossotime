@@ -77,7 +77,7 @@ export function resumoDaVida(v: VidaTimi, agora = Date.now()): string {
 function maisDoItem(i: Item, papel: string) {
   const r = Object.values(i.registros ?? {}).sort((a, b) => b.em - a.em)[0], c = cobrado(i), f = i.fechamento
   return [
-    `enviado em ${quando(i.criado_em)}`, i.formato !== 'simples' ? andamento(i) : '', i.iniciado_nome ? `começou: ${i.iniciado_nome}` : '', c ? `cobrado ${c.n} vez(es)` : '', i.pedido_prazo ? 'pediu mais prazo' : '',
+    `enviado em ${quando(i.criado_em)}`, i.formato !== 'simples' ? andamento(i) : '', i.iniciado_nome ? `começou: ${i.iniciado_nome}` : '', c ? `cobrado ${c.n} vez(es)` : '', i.pedido_prazo ? `${i.pedido_prazo.nome} pediu mais prazo, para ${quando(i.pedido_prazo.para)}${i.pedido_prazo.motivo ? `, motivo: ${curto(i.pedido_prazo.motivo, 110)}` : ', sem dizer o motivo'}` : '',
     r?.texto ? `último registro em ${quando(r.em)}, ${r.nome}: ${curto(r.texto, 110)}` : '', f ? `fechado em ${quando(f.em)} por ${f.nome}: ${curto(f.texto, 110)}` : '',
     papel !== 'da equipe' && i.descricao ? `pedido: ${curto(i.descricao, 160)}` : '',
   ].filter(Boolean).join('. ')

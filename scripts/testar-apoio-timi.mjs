@@ -39,7 +39,7 @@ export function conferirApoio() {
   const tela = readFileSync(new URL('../src/telas/ComandoVoz.tsx', import.meta.url), 'utf8')
   if (!/t\.dados = oQueTem\(/.test(tela) || !/buscasDoApoio\(doApoio\.procurar/.test(tela)) falhas.push('o apoio não recebe a lista do que o app tem, ou o app não procura o que ele pediu')
   // dono 29/12: o jeito novo só entra depois de a pessoa confirmar, e sai se ela desistir
-  if (!/await fi\.fazer\(v, arquivos\)[\s\S]{0,400}ensinarJeito\(novo\)/.test(tela) || !/ensinarJeito\(jeito\.current\.usado, true\)/.test(tela)) falhas.push('o Timi aprende um pedido sem a pessoa confirmar, ou não esquece o que saiu errado')
+  if (!(/await fi\.fazer\(v, arquivos\); acaba\(r\.diz, r\.itens\); aprende\(fi, v\)/.test(tela) && tela.split('ensinarJeito(novo)').length === 2) || !/ensinarJeito\(jeito\.current\.usado, true\)/.test(tela)) falhas.push('o Timi aprende um pedido sem a pessoa confirmar, ou não esquece o que saiu errado')
   // a cópia do app que o apoio lê: inteira, com toda função, todo botão e toda página de dados (dono 28/12 15h46: "cada atualização uma cópia vai pra ele")
   const { lerTimi, MAX_AJUDA, MAX_DADOS } = createRequire(import.meta.url)('../functions/timi.js'), tudo = timi.tudoDoApp({ eu: { tipo: 'secretario' } }), chega = lerTimi({ ajuda: tudo }).ajuda
   for (const f of MANUAL) if (!chega.includes(`${f.nome}: `)) falhas.push(`o apoio não recebe a função "${f.nome}"`)

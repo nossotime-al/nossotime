@@ -13,7 +13,7 @@
  */
 import { cobreSenha, falaDeSenha, respostaDaSenha } from '../lib/agente/senha'
 import { useEffect, useRef, useState } from 'react'
-import { ensinarJeito, montarComandoVoz, pedirAoTimi, type AcaoTimi, type ComandoMontado, type ParaOAgente } from '../lib/dados'
+import { ensinarJeito, jeitosParecidos, montarComandoVoz, pedirAoTimi, type AcaoTimi, type ComandoMontado, type ParaOAgente } from '../lib/dados'
 import { chegouPergunta, chegouTreino, contextoTimi, fecharReservadas, guardarConversa, lerConversa, ultimosDitos, type Fala, type VidaTimi } from '../lib/timi'
 import { registrarOfensa } from '../lib/respeito'
 import { vidaAgora, type BaseTimi } from '../lib/vidaTimi'
@@ -426,14 +426,11 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
       const falta = ajustarFicha(disse, aberta.campos, Object.fromEntries(aberta.campos.map((c) => [c.k, c.valor])), undefined, { resto: true })
       if (falta) { reabre({ ...aberta, campos: aberta.campos.map((c) => ({ ...c, valor: falta.v[c.k] ?? c.valor })) }, falta.pergunta ?? 'Confira:'); return }
     }
-    // dono 29/12: alguém já ensinou este jeito de pedir? As regras montam, sem gasto. O molde vai junto do pedido ao apoio, uma vez só
-    const solta = !comArquivo && !seguida && !aberta && !reserva
-    let molde = !entendeu && !treino && solta ? moldeDe(disse, com) || undefined : undefined, usado: JeitoNovo | undefined, sabido: Awaited<ReturnType<typeof aoTimi>> | null = null
-    if (molde) {
-      sabido = await comEspera(aoTimi({ texto: disse, audio: undefined, molde }), 30000)
-      if (sabido?.formato === 'jeito') { const x = usarJeito(disse, sabido.jeitos, com); sabido = null; molde = undefined; if (x) { entendeu = x.r; usado = x.jeito; conta('sozinho') } }
-    }
-    const doApoio = entendeu || treino ? null : molde ? sabido : await comEspera(aoTimi({ texto: disse, audio: undefined, seguida: Boolean(seguida), errada: seguida && dizQueErrou(disse) ? apoio.current.pergunta : undefined }), comArquivo ? 60000 : 30000)
+    // dono 29/12: alguém já ensinou este jeito de pedir? As regras montam, sem gasto. Se não der, segue para o apoio
+    const solta = !entendeu && !treino && !comArquivo && !seguida && !aberta && !reserva, molde = solta ? moldeDe(disse, com) : '', sabidos = molde ? await comEspera(jeitosParecidos(molde), 5000) : null
+    const sabe = sabidos?.length ? usarJeito(disse, sabidos, com) : null
+    if (sabe) { entendeu = sabe.r; conta('sozinho') }
+    const doApoio = entendeu || treino ? null : await comEspera(aoTimi({ texto: disse, audio: undefined, seguida: Boolean(seguida), errada: seguida && dizQueErrou(disse) ? apoio.current.pergunta : undefined }), comArquivo ? 60000 : 30000)
     // dono 28/12 15h43: "o Gemini tem que intervir e ver se o dado não está no Nosso Time". Ele entende a pergunta; quem lê o número é o app
     if (doApoio?.formato === 'resposta' && timi!.gestao && !comArquivo) {
       let achou: FalaGestao | null = null
@@ -452,7 +449,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
       reabre(aberta, 'Não entendi essa parte. O formulário continua aqui: toque na linha que quer mudar.'); return }
     deixar(aberta || undefined)
     const j = entendeu ? entendeu.j : (doApoio as Exclude<typeof doApoio, ParaOAgente | null>)
-    const ensina = (f: Ficha) => { jeito.current = { usado, novo: solta && !entendeu && !ABA_ESPELHO && j.formato !== 'resposta' ? jeitoDe(disse, j, com) ?? undefined : undefined, v: quemQual(f, Object.fromEntries(f.campos.map((x) => [x.k, x.valor]))) }; setFicha(f) }
+    const ensina = (f: Ficha) => { jeito.current = { usado: sabe?.jeito, novo: solta && !entendeu && !ABA_ESPELHO && j.formato !== 'resposta' ? jeitoDe(disse, j, com) ?? undefined : undefined, v: quemQual(f, Object.fromEntries(f.campos.map((x) => [x.k, x.valor]))) } }
     const falou = entendeu ? '' : j.formato === 'resposta' ? j.resposta : 'pergunta' in j ? j.pergunta : ''
     apoio.current = falou ? { vinha: vinhaDe(falou), pergunta: seguida && dizQueErrou(disse) ? apoio.current.pergunta : disse } : { vinha: '', pergunta: '' }
     setPendente(entendeu?.pendente)
@@ -476,11 +473,13 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     if (j.formato === 'acao') {
       const fi = fichaDaAcao(j, age)
       if (typeof fi === 'string') { responde({ texto: fi, itens: j.itens }, fi); return }
-      ensina(fi); responde({ texto: entendeu?.antes ?? j.resposta, montou: true }, `preparei "${fi.nome}: ${fi.titulo}" para a pessoa conferir`)
+      ensina(fi)
+      setFicha(fi); responde({ texto: entendeu?.antes ?? j.resposta, montou: true }, `preparei "${fi.nome}: ${fi.titulo}" para a pessoa conferir`)
       return
     }
     if (j.pergunta) { responde({ texto: j.pergunta }, j.pergunta); return }
     ensina(fichaDeCriar(j, age))
+    setFicha(fichaDeCriar(j, age))
     if (j.formato === 'anotacao') { responde({ texto: entendeu?.antes ?? 'Vou guardar assim:', montou: true }, `preparei a anotação "${j.descricao || j.titulo}" para a pessoa guardar`); return }
     responde({ texto: entendeu?.antes ?? 'Montei para você conferir:', montou: true }, `montei ${j.formato} "${j.titulo}", prazo ${quando(j.prazo)}, para ${possiveis.filter((m) => j.pessoas.includes(m.id)).map((m) => m.nome).join(', ') || 'ninguém ainda'}. ${j.descricao}`)
   }
@@ -495,7 +494,9 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     })
   }
   const acaba = (texto: string, itens?: string[]) => { setFicha(null); setArquivos([]); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto, itens, feito: true }]); setConversa((c) => `${c}\nFeito: ${texto}`.slice(-3500)) }
-  async function concluir(fi: Ficha, v: Record<string, string>) { const r = await fi.fazer(v, arquivos); acaba(r.diz, r.itens) }
+  async function concluir(fi: Ficha, v: Record<string, string>) { const r = await fi.fazer(v, arquivos); acaba(r.diz, r.itens); aprende(fi, v) }
+  /** Desistiu do que veio de um jeito guardado: foi entendido errado, e ele sai da memória. */
+  const esquece = () => { if (jeito.current.usado) void ensinarJeito(jeito.current.usado, true); jeito.current = { v: '' } }
   /** Confirmado: guarda o jeito novo, só se a pessoa e o dia ficaram como ele entendeu. Trocou, não era bem aquilo. */
   const aprende = (fi: Ficha, v: Record<string, string>) => { const { novo, v: era } = jeito.current; jeito.current = { v: '' }; if (novo && era === quemQual(fi, v)) void ensinarJeito(novo) }
   /** A pessoa tocou no botão do formulário: só aqui algo é feito. Excluir pede a senha de 6 dígitos, como na tela. */
@@ -503,7 +504,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
     const fi = ficha; if (!fi || enviando.current) return
     if (treino) { setTreino(false); acaba('Pronto, foi um treino e ninguém recebeu nada. No dia a dia é igual: você pede, confere e toca em Enviar.'); return }
     enviando.current = true
-    void executar(async () => { try { if (fi.campos.some((c) => /^(?:texto|longo)$/.test(c.tipo) && temOfensa(v[c.k] ?? ''))) throw new Error('Vamos manter o respeito por aqui. Troque a palavra ofensiva para enviar.'); if (fi.senha && !(await pedirSenha(fi.senha))) return; await concluir(fi, v); aprende(fi, v) } finally { enviando.current = false } })
+    void executar(async () => { try { if (fi.campos.some((c) => /^(?:texto|longo)$/.test(c.tipo) && temOfensa(v[c.k] ?? ''))) throw new Error('Vamos manter o respeito por aqui. Troque a palavra ofensiva para enviar.'); if (fi.senha && !(await pedirSenha(fi.senha))) return; await concluir(fi, v) } finally { enviando.current = false } })
   }
   function receber(j: ComandoMontado) {
     setR(j); setFormato('simples'); /* dono 27/12: monitoramento virou meta; pela voz só sai comando ou tarefa */ setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
@@ -541,7 +542,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
 
   if (passo === 'falar' && timi) {
     return <ConversaTimi arquivos={arquivos} mudarArquivos={mudarDoFormulario} chat={timi.chat} gestao={Boolean(timi.gestao)} escrito={escrito} explica={explica} tipo={timi.eu.tipo} falas={treino ? falas.filter((f) => f.treino) : falas} abrindo={!historico.pronto} antigas={historico.mais && !treino ? () => setHistorico((h) => ({ ...h, quantas: h.quantas + POR_VEZ })) : undefined} itens={[...timi.itens, ...(vida?.itens ?? []).filter((x) => !timi.itens.some((i) => i.id === x.id))]} reunioes={timi.reunioes} ir={timi.ir} formulario={escrever ?? voltar} texto={texto} setTexto={setTexto} mandar={pronto} verMais={gestao.current === 'dados' && temResto() ? () => mandarAoTimi('mostra o resto') : undefined} pensa={ocupado} grava={gravando} segundos={segundos}
-      ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDe(f.aviso) : [])} responder={responderAviso} apagar={apagarFala} confirmar={confirmar} desistir={() => { if (jeito.current.usado) void ensinarJeito(jeito.current.usado, true); jeito.current = { v: '' }; setFicha(null); setArquivos([]); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]) }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
+      ficha={ficha ?? undefined} respostas={(f) => (f.aviso ? respostasDe(f.aviso) : [])} responder={responderAviso} apagar={apagarFala} confirmar={confirmar} desistir={() => { setFicha(null); setArquivos([]); setFalas((l) => [...l.filter((f) => !f.montou), { de: 'timi', texto: 'Tudo bem, não fiz nada.' }]); esquece() }} online={online} treino={treino} miniaturas={miniaturas} avisos={<><Mensagens />{audio && !gravando && !ocupado && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado.<button type="button" onClick={pronto}>Tentar de novo</button><button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}</>}
       extras={<>
         <label><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
         <ClipeDuasEscolhas rotulo="Arquivo" anexar={anexar} /></>}
