@@ -28,7 +28,7 @@ export const dizQueErrou = (dito: string) => ERRADA.test(base(dito)) && dito.len
 export function passaAVez(r: Entendido, dito: string, vinha: Vinha): boolean {
   if (r.calma) return false
   if (vinha && dizQueErrou(dito)) return true
-  if (r.fraco) return true
+  if (r.fraco || r.duvida) return true
   if (!vinha || r.sei || r.j.formato === 'acao' || ehPergunta(dito)) return false
   // depois de uma pergunta do apoio, "com a Ana, às 15h" é a resposta dela, e não uma reunião nova; depois de uma resposta, só a fala solta continua nela
   return vinha === 'pergunta' || r.j.formato === 'resposta'

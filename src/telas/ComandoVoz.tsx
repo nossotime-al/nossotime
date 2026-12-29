@@ -430,7 +430,7 @@ export function ComandoVoz({ escrever, nucleo, nomeTipo, possiveis, acima = [], 
       if (falta) { reabre({ ...aberta, campos: aberta.campos.map((c) => ({ ...c, valor: falta.v[c.k] ?? c.valor })) }, falta.pergunta ?? 'Confira:'); return }
     }
     // dono 29/12: alguém já ensinou este jeito de pedir? As regras montam, sem gasto. Se não der, segue para o apoio
-    const solta = !entendeu && !treino && !comArquivo && !seguida && !aberta && !reserva, molde = solta ? moldeDe(disse, com) : '', sabidos = molde ? await comEspera(jeitosParecidos(molde), 5000) : null
+    const solta = !entendeu && !treino && !comArquivo && !seguida && !aberta && (!reserva || Boolean(reserva.duvida)), molde = solta ? moldeDe(disse, com) : '', sabidos = molde ? await comEspera(jeitosParecidos(molde), 5000) : null
     const sabe = sabidos?.length ? usarJeito(disse, sabidos, com) : null
     if (sabe) { entendeu = sabe.r; conta('sozinho') }
     const doApoio = entendeu || treino ? null : await comEspera(aoTimi({ texto: disse, audio: undefined, seguida: Boolean(seguida), errada: seguida && dizQueErrou(disse) ? apoio.current.pergunta : undefined }), comArquivo ? 60000 : 30000)
