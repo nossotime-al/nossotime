@@ -685,14 +685,6 @@
    ]
   },
   {
-   "id": "abertura",
-   "nome": "Tempo para abrir empresa",
-   "assunto": "Economia e população",
-   "areas": [
-    "trabalho"
-   ]
-  },
-  {
    "id": "exportacoes",
    "nome": "Exportações e importações",
    "assunto": "Economia e população",

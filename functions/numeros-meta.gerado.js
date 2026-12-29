@@ -439,20 +439,6 @@ const NUMEROS_META = [
 		no: "desemprego_pnad/taxa"
 	},
 	{
-		id: "abrir_empresa",
-		areas: trab,
-		grupo: "Economia",
-		fonte: "Redesim",
-		painel: "abertura",
-		nome: "Tempo para abrir uma empresa",
-		curto: "Abrir empresa",
-		u: "un",
-		coisa: ["hora", "horas"],
-		casas: 0,
-		sentido: "descer",
-		no: ["tempo_abertura/cidade/total_h", "tempo_abertura/estado/total_h"]
-	},
-	{
 		id: "empresas_ativas",
 		areas: trab,
 		grupo: "Economia",

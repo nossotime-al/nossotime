@@ -87,7 +87,6 @@ import { PainelIvs, statusIvs, type IvsDados } from './Ivs'
 import { PainelFome, statusFome, type FomeDados } from './Fome'
 import { PainelIps, statusIps, type IpsDados } from './IpsBrasil'
 import { PainelEmpresasCnpj, statusEmpresasCnpj, type EmpresasCnpjDados } from './EmpresasCnpj'
-import { PainelTempoAbertura, statusTempoAbertura, type TempoAberturaDados } from './TempoAbertura'
 import { PainelIdsc, statusIdsc, type IdscDados } from './Idsc'
 import { PainelDespesaEstado, statusDespesaEstado, type DespesaEstadoDados } from './DespesaEstado'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
@@ -301,7 +300,6 @@ const FONTES = [
   { id: 'empresas', nome: 'Empresas e salário médio', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   // Mapa da gestão (dono 20/12): empresas abertas, fechadas e MEI pela base mensal do CNPJ da Receita
   { id: 'empresascnpj', nome: 'Empresas abertas, fechadas e MEI', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
-  { id: 'abertura', nome: 'Tempo para abrir empresa', icone: 'relogio', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'exportacoes', nome: 'Exportações e importações', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'aeroporto', nome: 'Aeroporto: passageiros e voos', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   // Mapa da gestão (21/12): internet fixa (Anatel)
@@ -487,7 +485,6 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const fome = useNo<FomeDados>(`${base}/seguranca_alimentar`)
   const ips = useNo<IpsDados>(`${base}/ips_brasil`)
   const empCnpj = useNo<EmpresasCnpjDados>(`${base}/empresas_cnpj`)
-  const abertura = useNo<TempoAberturaDados>(`${base}/tempo_abertura`)
   const idsc = useNo<IdscDados>(`${base}/idsc`)
   const prop = useNo<PropostasDados>(`${base}/propostas_convenio`)
   const prev = useNo<PrevidenciaDados>(`${base}/previdencia_isp`)
@@ -618,7 +615,6 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     if (id === 'fome') return statusFome(fome)
     if (id === 'ips') return statusIps(ips)
     if (id === 'empresascnpj') return statusEmpresasCnpj(empCnpj)
-    if (id === 'abertura') return statusTempoAbertura(abertura)
     if (id === 'idsc') return statusIdsc(idsc)
     if (id === 'propostas') return statusPropostas(prop)
     if (id === 'previdencia') return statusPrevidencia(prev)
@@ -887,7 +883,6 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       {atual === 'fome' && <PainelFome d={fome} />}
       {atual === 'ips' && <PainelIps d={ips} />}
       {atual === 'empresascnpj' && <PainelEmpresasCnpj d={empCnpj} />}
-      {atual === 'abertura' && <PainelTempoAbertura d={abertura} />}
       {atual === 'idsc' && <PainelIdsc d={idsc} />}
       {atual === 'propostas' && <PainelPropostas d={prop} />}
       {atual === 'previdencia' && <PainelPrevidencia d={prev} />}
