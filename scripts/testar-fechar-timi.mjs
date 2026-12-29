@@ -44,6 +44,31 @@ confere('quem só acompanha não fecha', !fechaOComando(item('ac', { responsavel
 for (const quem of [ageC, { ...ageC, veTudo: true, adm: true }]) { const x = ficha('concluir', 'md', quem); confere(`Timi: quem mandou não fecha${quem.veTudo ? ' (nem sendo chefe ou ADM)' : ''}`, typeof x === 'string' && /quem fecha é quem recebeu o comando; você pode cobrar ou comentar/.test(x), x) }
 const nomesC = (n) => acoes.respostasDoAviso(n, vidaC, false, false).map((r) => `${r.nome}:${r.acao.acao}`).join()
 confere('aviso de prazo para quem mandou: Cobrar e Comentar, sem Fechar', nomesC({ item: 'md', prazo: true }) === 'Cobrar:cobrar,Comentar:comentar', nomesC({ item: 'md', prazo: true }))
+// dono 29/12: "quando você manda a cobrança aquele cartão não sai e ainda fica como se tivesse ainda pra cobrar... cobrado 8 vezes". TRAVA: cobrou, saiu
+{
+  const { notificacoes: N } = await import('./agente-carregar.mjs')
+  const hojeE = new Date(AGORA).toLocaleDateString('en-CA', { timeZone: 'America/Maceio' }), ontemE = new Date(AGORA - D).toLocaleDateString('en-CA', { timeZone: 'America/Maceio' }), amanhaE = new Date(AGORA + D).toLocaleDateString('en-CA', { timeZone: 'America/Maceio' })
+  const cob = (uid, em) => ({ cobrancas: { c1: { uid, nome: uid, texto: 'Cadê?', em, n: 1, para: { jp: eu.nome } } } })
+  const ve = (i, id, quem = chefe, tudo = false) => { const v = { ...vidaC, eu: quem, itens: [i] }, n = { id, item: i.id, prazo: true }, r = acoes.respostasDoAviso(n, v, tudo, false); return { sai: acoes.avisoCobrado(n, v, tudo, false), espera: acoes.esperaResposta(r), nomes: r.map((x) => x.nome).join() } }
+  const idDe = (e) => `prazo-md-${e}`, ok = (nome, x, sai) => confere(nome, x.sai === sai && x.espera === !sai && /Cobrar/.test(x.nomes) === !sai, x)
+  ok('ainda não cobrou: o cartão fica com Cobrar', ve(mandado, idDe(hojeE)), false)
+  ok('cobrou hoje: o cartão sai, sem Cobrar e fora do "sem resposta"', ve({ ...mandado, ...cob('gab', AGORA) }, idDe(hojeE)), true)
+  ok('cobrou hoje, sendo chefe que vê tudo: sai também', ve({ ...mandado, ...cob('gab', AGORA) }, idDe(hojeE), chefe, true), true)
+  ok('cartão de ontem, cobrado hoje: sai', ve({ ...mandado, prazo: AGORA - D, ...cob('gab', AGORA) }, idDe(ontemE)), true)
+  ok('cobrou num dia antes do aviso: o cartão novo aparece', ve({ ...mandado, ...cob('gab', AGORA) }, idDe(amanhaE)), false)
+  ok('quem cobrou foi outra pessoa: o cartão continua para esta', ve({ ...mandado, ...cob('outro', AGORA) }, idDe(hojeE)), false)
+  const antiga = { ...mandado, registros: { r1: { uid: 'gab', nome: 'Gabi', em: AGORA, tipo: 'cobranca', texto: 'Cadê?' } } }
+  ok('cobrança que só está no histórico também vale', ve(antiga, idDe(hojeE)), true)
+  const pediu = ve({ ...mandado, ...cob('gab', AGORA), pedido_prazo: { uid: 'jp', nome: eu.nome, para: AGORA + 3 * D, em: AGORA } }, idDe(hojeE))
+  confere('cobrou e a pessoa pediu mais prazo: o cartão volta, para decidir', !pediu.sai && /Aprovar prazo/.test(pediu.nomes), pediu)
+  const recebeu = ve({ ...mandado, ...cob('gab', AGORA) }, idDe(hojeE), eu)
+  confere('para quem foi cobrado o cartão fica, com Responder', !recebeu.sai && recebeu.nomes === 'Responder', recebeu)
+  const sino = (i) => N.prazosDeHoje([{ ...i, prazo: AGORA }], 'gab')[0]?.lido
+  confere('sino e número: cobrou hoje, conta como lido; sem cobrar, não', sino({ ...mandado, ...cob('gab', AGORA) }) === true && sino(mandado) === false && N.prazosDeHoje([{ ...mandado, prazo: AGORA, ...cob('gab', AGORA) }], 'jp')[0]?.lido === false)
+  const cvC = ler('src/telas/ComandoVoz.tsx')
+  confere('a conversa do Timi tira o cartão já cobrado e não conta de novo', /: semCobrados\(falas\)\}/.test(cvC) && /semCobrados = [^\n]*!avisoCobrado\(f\.aviso/.test(cvC) && /const novos = [^\n]*!avisoCobrado\(n, timi/.test(cvC))
+  confere('o balão do Timi não oferece cobrar de novo no mesmo dia', /const cobra = [^\n]*!cobreiDesde\(i, s\.eu\.id, agora\)/.test(ler('src/lib/assessorTimi.ts')))
+}
 confere('na tela do comando: quem fecha segue fechaOComando, e o banco tem a mesma regra', /i\.formato === 'simples' \? fechaOComando\(i, eu\.id\)/.test(ler('src/telas/ItemTela.tsx')) && /i\.formato === 'simples' \? fechaOComando\(i, eu\.id\)/.test(ler('src/lib/acoesTimi.ts')) && /Nem chefe nem ADM fecham o comando de outra pessoa/.test(ler('scripts/regras.mjs')) && /testar-regras-responsavel\.mjs/.test(ler('.github/workflows/central-robos.yml')))
 // o anexo escolhido no formulário vai junto ao fechar, e a tela mostra o campo
 const at = ler('src/lib/acoesTimi.ts'), cv = ler('src/telas/ComandoVoz.tsx'), tm = ler('src/telas/fone/Timi.tsx')

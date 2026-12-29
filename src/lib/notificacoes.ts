@@ -1,7 +1,7 @@
 import { onValue, update, type Unsubscribe } from 'firebase/database'
 import { no } from './firebase'
 import { emEspelho } from './espelho'
-import { fechado, type Item } from './modelo'
+import { cobreiDesde, fechado, quemFaz, type Item } from './modelo'
 import type { Aviso } from './dados'
 
 /*
@@ -83,7 +83,7 @@ export function prazosDeHoje(itens: Item[], uid: string): Notificacao[] {
     && (i.criador === uid || Boolean(i.participantes?.[uid]) || i.responsavel === uid || Boolean(i.responsaveis?.[uid])))
     .map((i) => {
       const id = `prazo-${i.id}-${hoje}`
-      return { id, titulo: i.titulo, texto: '', item: i.id, em: new Date(`${hoje}T08:00:00-03:00`).getTime(), urgente: i.nivel === 'urgente', lido: lidos.includes(id),
+      return { id, titulo: i.titulo, texto: '', item: i.id, em: new Date(`${hoje}T08:00:00-03:00`).getTime(), urgente: i.nivel === 'urgente', lido: lidos.includes(id) || (cobreiDesde(i, uid) && !quemFaz(i).some(([id]) => id === uid)), // já cobrou hoje: nada pendente (dono 29/12)
         tipo: 'prazo' as const, prazo: true, frase: `O prazo ${i.tipo === 'comando' ? 'do comando' : 'da tarefa'} ${i.titulo} vence hoje` }
     })
 }
