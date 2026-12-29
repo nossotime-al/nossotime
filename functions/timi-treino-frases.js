@@ -43,7 +43,7 @@ function sortear(acaso = Math.random) {
 /** O pedido ao Gemini: só o jeito de falar. */
 const pedido = (l, usadas) => [
   'Você escreve frases para treinar um assistente de um app de trabalho de prefeitura. Para cada situação numerada, escreva UMA frase que um servidor ou secretário de Alagoas falaria ou digitaria no celular para o assistente, que se chama Timi.',
-  'Fale como gente: informal, com gíria, abreviação ou jeito do Nordeste em boa parte delas, e cada frase de um jeito diferente. Fuja do jeito óbvio e do verbo que está na situação. No máximo 16 palavras.',
+  'Fale como gente: informal, com gíria, abreviação ou jeito do Nordeste em boa parte delas, e cada frase de um jeito diferente. Só uma em cada cinco chama o Timi pelo nome. Fuja do jeito óbvio e do verbo que está na situação. No máximo 16 palavras.',
   'A frase tem de dizer tudo o que a situação diz: a pessoa pelo primeiro nome, a coisa, o dia e a hora, quando houver. Não acrescente dia, pessoa nem pedido que não está nela. Use números em algarismos.',
   'Sem palavrão pesado, sem ofensa a raça, religião, corpo, deficiência ou sexo, sem emoji.',
   usadas.length ? `NÃO repita nem imite estas, que já foram usadas:\n${usadas.join('\n')}` : '',
