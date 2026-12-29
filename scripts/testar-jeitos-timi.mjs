@@ -16,6 +16,7 @@ const APRENDE = [
   ['convoca a Ana numa missão: contar as vacinas até sexta', cria('simples', 'Contar as vacinas', ['ana'], Date.parse('2027-01-01T18:00:00-03:00')), 'convoca {p} numa missao {t}', 'convoca o Marcos numa missão: pintar o muro até quarta', { formato: 'simples', pessoas: ['marcos'], titulo: 'Pintar o muro', prazo: H(30) }],
   ['larga o mutirão nas costas do Marcos', acao('passar', ['mutirao'], { pessoas: ['marcos'] }), 'larga {c} nas costas d@ {p}', 'larga a frota nas costas da Ana', { acao: 'passar', itens: ['frota'], pessoas: ['ana'] }],
   ['dá um chacoalhão no Carlos por causa do mutirão', acao('cobrar', ['mutirao'], { pessoas: ['carlos'] }), 'da um chacoalhao n@ {p} por causa d@ {c}', 'dá um chacoalhão na Ana por causa da vacina', { acao: 'cobrar', itens: ['vacina'] }],
+  ['Timi, cancela de vez aquela reforma da creche.', acao('encerrar', ['creche']), 'cancela de vez aquela {c}', 'cancela de vez aquela reforma da creche', { acao: 'encerrar', itens: ['creche'] }],
   ['pode me esperar lá no orçamento', acao('reuniao_aceitar', ['orcam']), 'pode me esperar la n@ {c}', 'pode me esperar lá no orçamento', { acao: 'reuniao_aceitar', itens: ['orcam'] }],
 ]
 const NAO = [

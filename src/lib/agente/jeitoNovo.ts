@@ -25,7 +25,8 @@ const chaveDo = (j: Pronto) => (j.formato === 'acao' ? j.acao : j.formato)
 
 /** A frase sem pontuação, sem as pessoas e sem o dia. */
 function limpar(dito: string, c: Contexto) {
-  const t = dito.normalize('NFC').replace(/[,.;:!?"“”]+(?=\s|$)|["“”]/g, ' ').replace(/\s+/g, ' ').trim(), d = lerData(t, c.agora ?? Date.now(), 18, true), p = lerPessoas(t, gente(c), d.trechos)
+  // "Timi, ..." é só chamar: com ou sem o nome dele é o mesmo jeito
+  const t = dito.normalize('NFC').replace(/[,.;:!?"“”]+(?=\s|$)|["“”]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:(?:oi|ei|ô|ow) )?timi /i, '').replace(/ timi$/i, ''), d = lerData(t, c.agora ?? Date.now(), 18, true), p = lerPessoas(t, gente(c), d.trechos)
   if (d.confuso || p.duvida || p.achadas.length > 1) return null
   const quem = p.achadas[0], corta = (l: Trecho[]) => l.map(([a, b]) => t.slice(a, b)).join(' ')
   // o nome vira {p} no lugar dele; o dia sai, com o "até" que veio junto
@@ -66,7 +67,7 @@ export function jeitoDe(dito: string, j: Pronto, c: Contexto): JeitoNovo | null 
   let s = x.s
   if (CRIA.includes(faz) || faz === 'mensagem') {
     const assunto = faz === 'mensagem' ? (j as AcaoTimi).descricao : j.titulo, k = onde(s, assunto, true)
-    if (k) s = `${s.slice(0, k[0])}{t}${s.slice(k[1])}`; else if (faz !== 'reuniao') return null
+    if (k) s = `${s.slice(0, k[0])}{t}${s.slice(k[1])}`; else if (faz !== 'reuniao' || / (?:sobre|acerca|falar|tratar|ver) /i.test(s)) return null // o assunto ficou na frase: valeria só para ele
   } else {
     const alvo = j.formato === 'acao' && j.itens.length === 1 ? c.vida.itens.find((i) => i.id === j.itens[0])?.titulo ?? c.vida.reunioes.find((i) => i.id === j.itens[0])?.assunto : undefined, k = alvo && onde(s, alvo, false); if (!k) return null
     s = `${s.slice(0, k[0])}{c}${s.slice(k[1])}`

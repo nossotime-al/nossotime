@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       quem:
-        description: Quem responde (gemini = o que o Timi não sabe, dono 28/12; prova = as frases do treino com as regras e o Gemini juntos, dono 29/12)
+        description: Quem responde (gemini = o que o Timi não sabe, dono 28/12; prova = as frases do treino com as regras e o Gemini juntos, dono 29/12; treino = a rodada do robô de todo dia, sem guardar nada)
         type: choice
-        options: [meta, gemini, prova]
+        options: [meta, gemini, prova, treino]
         default: meta
       modelo:
         description: Modelo da Meta
@@ -33,6 +33,10 @@ jobs:
           GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
       - if: inputs.quem == 'prova'
         run: node --no-warnings functions/prova-timi.js
+        env:
+          GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
+      - if: inputs.quem == 'treino'
+        run: node --no-warnings functions/timi-treino-robo.js '' /tmp/resultado.json
         env:
           GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
       - if: inputs.quem == 'meta'

@@ -10,6 +10,7 @@
 const admin = { database: () => require('firebase-admin').database() }
 const { FORA, REGRA } = require('./timi-memoria')
 const { paraODono } = require('./timi-jeitos')
+const { rodadaOk } = require('./timi-treino-guardar')
 const TIPOS = ['sozinho', 'lembrou', 'gemini', 'nao', 'fora']
 const DO_APP = ['sozinho', 'nao'] // o resto quem conta é o servidor
 const DIAS = 90
@@ -39,6 +40,8 @@ async function memoriaDoTimi({ insts, agora = Date.now() }) {
       .map((v) => ({ pergunta: String(v.dita || v.pergunta || ''), resposta: v.resposta, em: Number(v.em) || 0 })).concat(paraODono(je.val())).sort((x, y) => y.em - x.em)
     clientes[inst] = { dias: Object.fromEntries(Object.entries(p.val() || {}).filter(([d]) => d >= desde)), aprendeu }
   }))
-  return { clientes, treino: require('./timi-treino.json').rodadas }
+  // as provas feitas à mão e as do robô de todo dia (timi-treino-robo.js), em ordem
+  const doRobo = Object.values((await admin.database().ref('timi_treino/rodadas').get().catch(() => null))?.val() || {}).filter(rodadaOk)
+  return { clientes, treino: [...require('./timi-treino.json').rodadas, ...doRobo].sort((x, y) => Date.parse(x.em) - Date.parse(y.em)) }
 }
 module.exports = { contar, contarDoApp, memoriaDoTimi, TIPOS, diaDe }

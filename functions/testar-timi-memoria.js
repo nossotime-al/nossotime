@@ -54,6 +54,12 @@ const guardadas = () => [...banco.entries()].filter(([k]) => k.startsWith('insti
   assert.deepStrictEqual(await jeitos.parecidos('arapiraca', 'mete um gas na vacina'), [], 'o jeito de um cliente apareceu em outro')
   assert.ok(/Jeito novo de pedir: Cobrar/.test(JSON.stringify(jeitos.paraODono({ a: gas }))), 'o dono não vê o que ele aprendeu a fazer')
   await ensinar({ ...gas, tirar: true }); assert.deepStrictEqual(await buscar(), [], 'o que saiu errado continuou guardado')
+  // dono 29/12 10h54: o robô do treino ensina a todos, e o cliente que desistir de um jeito tira só para ele
+  await require('./testar-timi-treino')(ref)
+  const arrocho = { de: 'da um arrocho n@ {c}', faz: 'cobrar' }, acha = (inst) => jeitos.parecidos(inst, 'da um arrocho no mutirao')
+  assert.deepStrictEqual([await acha('maceio'), await acha('arapiraca')], [[arrocho], [arrocho]], 'o que o treino ensinou não chegou aos clientes')
+  await ensinar({ ...arrocho, tirar: true }); assert.deepStrictEqual([await acha('maceio'), await acha('arapiraca')], [[], [arrocho]], 'desistir em um cliente mexeu no outro, ou não tirou')
+  assert.strictEqual((await require('./timi-placar').memoriaDoTimi({ insts: ['maceio'] })).treino.at(-1).juntos[0], 38, 'a nota do robô não chega ao Time ADM')
   // a continuação de uma conversa depende dela: responde e não guarda
   r = await perguntar({ texto: geral, seguida: true })
   assert.ok(r.resposta === 'Resposta da vida da pessoa.' && guardadas().length === 0, 'guardou a continuação de uma conversa')
