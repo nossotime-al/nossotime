@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { ajuda, apoio, entender, MANUAL, paginasDoTimi, timi } from './agente-carregar.mjs'
 import { base } from './testar-agente.mjs'
+import { conferirJeitos } from './testar-jeitos-timi.mjs'
 
 const todos = (quem, vinha, ...l) => l.map((f) => [f, quem, vinha])
 /** [frase, quem responde, a última fala do Timi veio do apoio?] */
@@ -28,7 +29,7 @@ const BUSCAS = [
   ['', 'Eu só respondo sobre o Nosso Time: os dados que aparecem aqui e como usar o app. Para consultar dados públicos, acesse o menu.', 'capital da França', ''], ['', 'Você tem 2 comandos.', 'meus comandos', ''],
 ]
 export function conferirApoio() {
-  const falhas = []
+  const falhas = conferirJeitos()
   for (const [f, quem, vinha] of CASOS) {
     const r = entender(f, { ...base }), x = !r || apoio.passaAVez(r, f, vinha) ? 'apoio' : 'regras'
     if (x !== quem) falhas.push(`"${f}" (${vinha || 'solta'}) foi para ${x}: ${JSON.stringify(r?.j.resposta ?? r?.j.formato)}`)
@@ -37,6 +38,8 @@ export function conferirApoio() {
   for (const [procurar, resposta, dito, espera] of BUSCAS) { const l = apoio.buscasDoApoio(procurar, resposta, dito); if (l.join('|') !== espera) falhas.push(`busca do apoio: "${dito}" → ${l.join('|')}`) }
   const tela = readFileSync(new URL('../src/telas/ComandoVoz.tsx', import.meta.url), 'utf8')
   if (!/t\.dados = oQueTem\(/.test(tela) || !/buscasDoApoio\(doApoio\.procurar/.test(tela)) falhas.push('o apoio não recebe a lista do que o app tem, ou o app não procura o que ele pediu')
+  // dono 29/12: o jeito novo só entra depois de a pessoa confirmar, e sai se ela desistir
+  if (!/await fi\.fazer\(v, arquivos\)[\s\S]{0,400}ensinarJeito\(novo\)/.test(tela) || !/ensinarJeito\(jeito\.current\.usado, true\)/.test(tela)) falhas.push('o Timi aprende um pedido sem a pessoa confirmar, ou não esquece o que saiu errado')
   // a cópia do app que o apoio lê: inteira, com toda função, todo botão e toda página de dados (dono 28/12 15h46: "cada atualização uma cópia vai pra ele")
   const { lerTimi, MAX_AJUDA, MAX_DADOS } = createRequire(import.meta.url)('../functions/timi.js'), tudo = timi.tudoDoApp({ eu: { tipo: 'secretario' } }), chega = lerTimi({ ajuda: tudo }).ajuda
   for (const f of MANUAL) if (!chega.includes(`${f.nome}: `)) falhas.push(`o apoio não recebe a função "${f.nome}"`)

@@ -13,6 +13,7 @@
 const { memoriaDoApp, lerTimi, regrasTimi, respostaTimi, acaoTimi, ACOES } = require('./timi')
 const memoria = require('./timi-memoria')
 const placar = require('./timi-placar')
+const jeitos = require('./timi-jeitos')
 const admin = { database: () => require('firebase-admin').database() } // carrega só quando usa (as travas testam sem o banco)
 
 const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
@@ -60,7 +61,7 @@ async function ehDoOrgao(u, inst, org) {
 async function comandoVoz(p) {
   const r = await montar(p), { corpo, inst } = p
   // o placar do Timi (dono 28/12): quem respondeu. Foto e documento não são pergunta que ele pudesse saber; a transcrição também não conta
-  if (corpo.agente === true && corpo.timi && r.formato !== 'ouvi' && !corpo.fotos?.length && !corpo.documentos?.length) await placar.contar(inst, { [r.resposta === memoria.FORA ? 'fora' : r.lembrou ? 'lembrou' : 'gemini']: 1 })
+  if (corpo.agente === true && corpo.timi && r.formato !== 'ouvi' && r.formato !== 'jeito' && !corpo.fotos?.length && !corpo.documentos?.length) await placar.contar(inst, { [r.resposta === memoria.FORA ? 'fora' : r.lembrou ? 'lembrou' : 'gemini']: 1 })
   return r
 }
 async function montar({ u, inst, org, corpo, comLimite }) {
@@ -86,6 +87,9 @@ async function montar({ u, inst, org, corpo, comLimite }) {
     }
     if (corpo.errada) await memoria.esquecer(inst, txt(corpo.errada, 3000))
     if (texto && !fotos.length && !docs.length && corpo.seguida !== true) {
+      // dono 29/12: pedido que alguém já ensinou não gasta de novo. O app monta com as regras; se não der, volta aqui sem o molde
+      const sabidos = corpo.molde ? await jeitos.parecidos(inst, corpo.molde) : []
+      if (sabidos.length) return { transcricao: '', formato: 'jeito', jeitos: sabidos }
       const responde = (resposta) => ({ transcricao: '', formato: 'resposta', resposta, itens: [], abrir: '' })
       const titulos = [...timi.itens.map((i) => i.titulo), ...timi.reunioes.map((r) => r.linha.split(' | ')[0])], gente = (Array.isArray(corpo.pessoas) ? corpo.pessoas : []).slice(0, 800).map((p) => txt(p?.nome, 80))
       if (memoria.serveParaTodos(texto, { gente, titulos })) {

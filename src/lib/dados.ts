@@ -1161,8 +1161,10 @@ export type AcaoTimi = { formato: 'acao'; transcricao: string; resposta: string;
 type CorpoVoz = { antes?: string; texto: string; audio?: { mime: string; b64: string }; fotos: { mime: string; b64: string }[]; documentos: { mime: 'application/pdf'; b64: string; nome: string }[]; pessoas: { id: string; nome: string; cargo: string; setor?: string; secretaria?: string; usuario?: string }[]; pode_obra: boolean; nome_tipo: string }
 export const montarComandoVoz = (corpo: CorpoVoz) => chamarIA<ComandoMontado>({ tipo: 'comando_voz', ...corpo })
 /** Dono 27/12: o agente de regras (src/lib/agente) é o titular. O servidor escreve a fala ("ouvi") e atende o que ele não soube (dono 28/12): primeiro o que o Timi já aprendeu, depois o Gemini (ou a Meta, se ligada no Time ADM). */
-export type ParaOAgente = { formato: 'ouvi' | 'desligado'; transcricao: string }
-export const pedirAoTimi = (corpo: CorpoVoz & { timi: PedidoTimi; /** continua a resposta anterior do apoio: não vale para a memória */ seguida?: boolean; /** a pergunta cuja resposta estava errada: sai da memória */ errada?: string }) => chamarIA<ComandoMontado | RespostaTimi | AcaoTimi | ParaOAgente>({ tipo: 'comando_voz', agente: true, ...corpo })
+export type ParaOAgente = { formato: 'ouvi' | 'desligado'; transcricao: string } | { formato: 'jeito'; transcricao: string; jeitos: { de: string; faz: string }[] }
+export const pedirAoTimi = (corpo: CorpoVoz & { timi: PedidoTimi; /** continua a resposta anterior do apoio: não vale para a memória */ seguida?: boolean; /** a pergunta cuja resposta estava errada: sai da memória */ errada?: string; /** a frase sem nomes, para achar um pedido já aprendido (jeitoNovo.ts) */ molde?: string }) => chamarIA<ComandoMontado | RespostaTimi | AcaoTimi | ParaOAgente>({ tipo: 'comando_voz', agente: true, ...corpo })
+/** Guarda um jeito novo de pedir, ou tira o que foi entendido errado. Falhar aqui nunca atrapalha a pessoa. */
+export const ensinarJeito = (jeito: { de: string; faz: string }, tirar = false) => chamarIA<{ ok: boolean }>({ tipo: 'timi_jeito', ...jeito, tirar }).catch(() => undefined)
 /** O placar do Timi (dono 28/12): quantas perguntas ele resolveu sozinho e quantas ficaram sem resposta. Só números (src/lib/placarTimi.ts). */
 export const contarNoPlacar = (somas: { sozinho: number; nao: number }) => chamarIA<{ ok: boolean }>({ tipo: 'timi_conta', somas })
 /** Dono 25/12: a ata falada. O Nosso Time ouve e devolve o resumo e as decisões; quem faz a ata confere e muda antes de mandar. */

@@ -562,7 +562,7 @@ function acharAlvos(dito: string, l: Item[], c: Contexto): Item[] {
   const deles = l.filter((i) => ids.some((id) => estaCom(i, id)))
   return palavras(resto).length ? peloAssunto(deles, resto, (i) => i.titulo) : deles
 }
-const gente = (c: Contexto): Gente[] => { const v = new Map<string, Gente>(); for (const m of [...c.possiveis, ...c.vida.membros.filter((x) => x.ativo)]) if (m.id !== c.vida.eu.id && !v.has(m.id)) v.set(m.id, m); return [...v.values()] }
+export const gente = (c: Contexto): Gente[] => { const v = new Map<string, Gente>(); for (const m of [...c.possiveis, ...c.vida.membros.filter((x) => x.ativo)]) if (m.id !== c.vida.eu.id && !v.has(m.id)) v.set(m.id, m); return [...v.values()] }
 const porPrazo = (a: Item, b: Item) => a.prazo - b.prazo
 
 /** O cartão da ação. resto = a frase sem o verbo e sem o recado. */
