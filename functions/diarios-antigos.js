@@ -4,7 +4,7 @@
  *
  * Todo dia, às 8h, até concluir, a rotina do
  * Google (gcp/rotina.sh) liga o job pequeno de São Paulo só com esta parte: guarda o texto de até 6 meses de cada diário e
- * para. Nos dias úteis eles andam também de carona na rodada do pente-fino (diario-textos.js). Não roda o pente-fino, não mexe na Mesa e não manda alerta. Concluiu, a rotina não liga mais.
+ * para. É uma rodada separada (dono: "Coloque uma rodada só pra ele fazer isso diferente daquela da 6"): as das 6h, 13h e 20h não leem os antigos. Não roda o pente-fino, não mexe na Mesa e não manda alerta. Concluiu, a rotina não liga mais.
  *
  * node diarios-antigos.js          lê (só no job de São Paulo)
  * node diarios-antigos.js --falta  escreve DISPARAR se ainda falta algum

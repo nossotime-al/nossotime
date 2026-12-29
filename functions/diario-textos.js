@@ -10,8 +10,8 @@
  * Quando a rodada acaba, ele para e continua na próxima. Não cria robô, despertador nem job.
  *  1) edição já lida que ainda não tem o texto guardado ou foi lida por uma versão antiga do leitor (VERSAO_LEITOR):
  *     usa o texto guardado; se não há, baixa uma vez, guarda e lê de novo. Melhorou o leitor? Some 1 na versão e tudo é relido;
- *  2) depois, as edições de antes de dez/2025, até 2020, só para o arquivo: não entram na Mesa nem viram alerta.
- *     Esta parte também roda sozinha, todo dia às 8h, até concluir (diarios-antigos.js).
+ *  2) as edições de antes de dez/2025, até 2020, só para o arquivo (não entram na Mesa nem viram alerta), têm rodada própria,
+ *     todo dia às 8h, até concluir: diarios-antigos.js.
  */
 const zlib = require('zlib')
 const crypto = require('crypto')

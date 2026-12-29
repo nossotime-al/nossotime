@@ -3709,6 +3709,7 @@ EXTRATO DE ATA DE REUNIÃO do conselho de cultura`)
   ok(f5.antigas === 2 && f6.antigas === 0 && f7.antigas === 0 && x.LIMITE_BYTES < 5e9, 'para com a rodada, com a memória cheia e antes dos 5 GB grátis')
   const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
   ok(/finally \{\s*fundo\.parar = true/.test(src) && (src.match(/so_cache: textos\.jaViuHoje\(/g) || []).length === 3, 'o serviço de fundo para junto com a rodada, e os 3 diários procuram uma vez por dia')
+  ok(!/antigosDo(?:Diario|Sigpub)/.test(src) && (src.match(/diario_textos`\)\.update\(\{ bytes/g) || []).length === 2, 'os antigos têm rodada separada: a das 6h, 13h e 20h não lê nem apaga o ponto deles')
   // só os antigos (todo dia às 8h, até concluir): 6 meses por vez, continua de onde parou, a edição que não abre fica anotada e não trava
   const an = require('./diarios-antigos')
   const bd = { 'pentefino_cache/al/diario/mais_velha_janela': 51173, 'pentefino/al/lugar/nome': 'Alagoas', 'pentefino/mcz/lugar/nome': 'Maceió', 'pentefino_cache/fim/diario_textos': { antigos: { fim: true } }, 'pentefino_cache/fim/diario/mais_velha_janela': 9 }

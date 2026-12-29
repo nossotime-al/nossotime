@@ -432,7 +432,7 @@ async function rodadaDoPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agor
       const no = db.ref(`pentefino_cache/${inst}/diario`), pegar = diario.baixarEdicao(buscar)
       fundo.tarefa = textos.relerDeFundo({ nome: dio.nome, arquivo, versao: diario.VERSAO_LEITOR, lerEdicao: diario.lerEdicao, lerTexto: diario.textoDoPdf, parar: () => fundo.parar || Date.now() > ate,
         pendentes: diario.pendentesDoDiario(dio.edicoes, { pegar, gravar: (id, l) => no.child(`edicoes/${id}`).set(JSON.parse(JSON.stringify(l))) }),
-        antigos: diario.antigosDoDiario(dio.mais_velha_janela, textos.DESDE, pegar), estado: await estadoDosTextos(db, inst), salvarEstado: (e) => db.ref(`pentefino_cache/${inst}/diario_textos`).set(e) })
+        estado: await estadoDosTextos(db, inst), salvarEstado: (e) => db.ref(`pentefino_cache/${inst}/diario_textos`).update({ bytes: e.bytes, textos: e.textos }) })
     }
   }
   // 0b) Diário Oficial do Município (dono 22/12: "Pode, nessa ordem", primeiro o Diário de Maceió): súmulas e extratos
@@ -448,7 +448,7 @@ async function rodadaDoPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agor
       const no = db.ref(`pentefino_cache/${inst}/diario_municipio`)
       fundo.tarefa = textos.relerDeFundo({ nome: dio.nome, arquivo, versao: diario.VERSAO_LEITOR, lerEdicao: diario.lerEdicao, lerTexto: diario.textoDoPdf, parar: () => fundo.parar || Date.now() > ate,
         pendentes: sigpub.pendentesDoSigpub(dio.dias, { pegar: sigpub.baixarPdf(buscar), gravar: (dia, k, l) => no.child(`dias/${dia}/edicoes/${k}`).set(JSON.parse(JSON.stringify(l))) }),
-        antigos: sigpub.antigosDoSigpub(entidade, textos.DESDE, buscar), estado: await estadoDosTextos(db, inst), salvarEstado: (e) => db.ref(`pentefino_cache/${inst}/diario_textos`).set(e) })
+        estado: await estadoDosTextos(db, inst), salvarEstado: (e) => db.ref(`pentefino_cache/${inst}/diario_textos`).update({ bytes: e.bytes, textos: e.textos }) })
     }
   }
   // 0c) Diário do Tribunal de Contas de Alagoas (dono 22/12: "Só o 1"): decisões sobre o cliente, até 5 minutos por rodada
