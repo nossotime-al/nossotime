@@ -73,14 +73,13 @@ import { vaiSair, vaiVoltar } from './lib/paginaDado'
 import { useDispositivo } from './lib/bloqueio'
 import { telaDeCelular, useLayoutInicio, useLayoutPaginas } from './lib/layoutInicio'
 import { Sala } from './telas/Sala'
-import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
 import { aplicarMarcaDoCliente, nomeDaMarca } from './lib/marcaApp'
 import { registrarPush, pushNesteAparelho } from './lib/push'
 import { useAceiteDoTermo } from './termo/ligar'
 import { lerLateral } from './lib/lateral'
 import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
-import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
+import { Abrindo, AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
 import { abrirComPasse } from './lib/passe'
 import { definirPasta } from './lib/donoDoAssunto'
 import { marcaVisitaAdm, useEspelho } from './lib/espelho'
@@ -199,13 +198,13 @@ export default function App() {
   const aceitouTermo = useAceiteDoTermo(user && eu?.ativo ? user.uid : undefined)
   const rotaMuse = useHash() === '#muse'
   if (location.hash === '#tv') return <LoginTV orgaoNome={ORG} />
-  if (user === undefined || (user && eu === undefined)) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
+  if (user === undefined || (user && eu === undefined)) return <Abrindo />
   if (!user || !eu || !eu.ativo) return <main className="publico"><AvisoVersao /><Entrada sessao={Boolean(user)} temPerfil={Boolean(eu)} ativo={Boolean(eu?.ativo)} aoMudar={() => setVersao((v) => v + 1)} /></main>
   // dono 26/12: autorizar ou desligar o Muse da Meta (página própria, depois do login)
   if (rotaMuse) return <LigarMuse sair={() => ir('#painel')} />
-  if (!layoutPronto) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
-  if (!aceitouTermo) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
-  if (esferaDe !== INST + '/' + ORG) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
+  if (!layoutPronto) return <Abrindo />
+  if (!aceitouTermo) return <Abrindo />
+  if (esferaDe !== INST + '/' + ORG) return <Abrindo />
   return <Logado key={INST + '/' + ORG} eu={eu} orgaos={orgaos} trocar={(o) => { usarOrgao(o.inst, o.org); setVersao((v) => v + 1) }} />
 }
 

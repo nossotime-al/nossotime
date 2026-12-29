@@ -41,6 +41,8 @@ jobs:
         run: node scripts/trava-prazo-cabe.mjs
       - name: Trava da barra de baixo do celular, com o Chat (dono 28/12)
         run: node scripts/trava-chat-na-barra.mjs
+      - name: Trava do nome único no Atualizar e ao abrir o app (dono 29/12)
+        run: node scripts/trava-um-nome-so.mjs
       - name: Trava do "?" nos botões principais (dono 27/12)
         run: node scripts/trava-ajuda.mjs
       - name: Robô dos comandos que se repetem, num banco de teste (sugestão 3, 14/12)
