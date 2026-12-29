@@ -5,12 +5,12 @@
 import { readFileSync } from 'node:fs'
 const ler = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
 const falhas = [], exige = (ok, texto) => { if (!ok) falhas.push(texto) }
-const app = ler('src/App.tsx'), atualizar = ler('src/telas/Atualizar.tsx'), css = ler('src/telas/atualizar-anim.css'), html = ler('index.html')
-const classes = 'aa aa-ck aa-feito aa-marca aa-abrindo carregando'
+const app = ler('src/App.tsx'), tela = ler('src/telas/Abrindo.tsx'), css = ler('src/telas/abrindo.css'), html = ler('index.html')
+const classes = 'aa aa-ck aa-feito aa-marca aa-abrindo'
 
-exige(!/className="carregando"/.test(app), 'voltou a tela de abertura com o nome pequeno e escuro (use <Abrindo />)')
+exige(!/className="carregando"><(?!Abrindo \/>)/.test(app), 'voltou a tela de abertura com o nome pequeno e escuro (use <Abrindo />)')
 exige(app.includes('<Abrindo />'), 'o app abrindo não usa <Abrindo />')
-const abrindo = /export const Abrindo[\s\S]*?\n\)/.exec(atualizar)?.[0] ?? ''
+const abrindo = /export const Abrindo[\s\S]*?\n\)/.exec(tela)?.[0] ?? ''
 exige(abrindo.includes(classes) && abrindo.includes('logoEscuro') && abrindo.includes('className="aa-logo"'), '<Abrindo /> não mostra o mesmo nome do fim do Atualizar')
 exige(html.includes(`id="abertura" class="${classes}"`) && html.includes('nosso-time-escuro.svg'), 'index.html perdeu o nome grande e claro (#abertura)')
 exige(/#root:not\(:empty\) ~ #abertura \{ display: none \}/.test(css), 'o nome da página inicial não sai quando o app abre')

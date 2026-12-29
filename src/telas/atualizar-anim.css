@@ -128,11 +128,6 @@ body[data-atu="lendo"] #root, body[data-atu="feito"] #root, body[data-atu="marca
 @keyframes aa-linha { from { transform: scaleX(0); opacity: 0 } }
 .aa-mc .aa-logo .aa-linha { color: #FFC857 } .aa-au .aa-logo .aa-linha { color: #2563EB } .aa-ck .aa-logo .aa-linha { color: #38DCFF }
 
-/* o app abrindo (dono 29/12): o mesmo nome do fim do Atualizar, já parado, para não aparecer um segundo nome */
-.aa-abrindo, .aa-abrindo * { animation-delay: -9s !important }
-.aa-abrindo.carregando img { width: 100%; opacity: 1 }
-#root:not(:empty) ~ #abertura { display: none }
-
 @media (prefers-reduced-motion: reduce) {
   .aa-logo img, .aa-logo .aa-linha { animation: none !important }
   .aa *, .aa, body[data-atu] #root { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important }
