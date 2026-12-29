@@ -56,9 +56,8 @@ const palavra = (p: number) => p >= 100 ? 'Tudo em dia' : p >= 70 ? 'Painel' : p
 export const NOME_INTEIRO = 4.4
 
 /** As cores são as do app, inclusive quando a pessoa escolheu outra. */
-function corDoApp(nome: string, reserva: Cor): Cor {
-  const s = document.createElement('i'); s.style.cssText = `display:none;color:var(${nome})`; document.body.appendChild(s)
-  const c = getComputedStyle(s).color; s.remove()
+function corDoApp(tela: HTMLElement, nome: string, reserva: Cor): Cor {
+  tela.style.color = `var(${nome})`; const c = getComputedStyle(tela).color
   const q = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); if (!q || !c) return reserva
   q.fillStyle = c; q.fillRect(0, 0, 1, 1); const d = q.getImageData(0, 0, 1, 1).data
   return d[3] ? [d[0], d[1], d[2]] : reserva
@@ -80,7 +79,7 @@ export function pintor(tela: HTMLCanvasElement, cena: Cena): (t: number) => void
   const W = fone ? 786 : vw / vh >= 1.2 ? 900 * vw / vh : 1080
   tela.width = Math.round(vw * dpr); tela.height = Math.round(vh * dpr)
   const esc = tela.width / W, u = W / vw, H = vh * u
-  const AZ = corDoApp('--acento', [91, 184, 245]), OU = corDoApp('--ouro', [231, 184, 75])
+  const AZ = corDoApp(tela, '--acento', [91, 184, 245]), OU = corDoApp(tela, '--ouro', [231, 184, 75])
   // o nome, na mesma conta do .aa-logo: 76% da largura (até 300 px), 16 px de espaço e a linha de 64 x 4 px
   const NW = Math.min(300, vw * .76) * u, NH = NW * 82.6 / 461.6, NX = (W - NW) / 2, NY = H / 2 - (NH + 20 * u) / 2, LY = NY + NH + 18 * u
   const papel = document.createElement('canvas'); papel.width = tela.width; papel.height = Math.ceil((NH + 120) * esc)
