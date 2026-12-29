@@ -58,7 +58,7 @@ export const MEMORIA: Record<string, Fato[]> = {
     ['O que você não faz?', 'Não envio nada sem o seu toque, não leio as suas conversas do Chat e não invento número.'],
     ['Você é uma pessoa ou um robô?', 'Sou um assessor automático do app. Para falar com gente, use o Chat ou o Suporte, no menu do alto.', { ou: ['Você é um robô?', 'Você é uma pessoa de verdade?'] }],
     ['Você envia alguma coisa sozinho?', 'Não. Eu monto, você confere, e só sai quando você toca em Enviar.', { ou: ['Você manda alguma coisa sem eu ver?'] }],
-    ['Você aprende com o que eu falo?', 'Aprendo. Quando não sei o que é um termo do Nosso Time, eu procuro a resposta e guardo para a próxima vez. Jeito novo de pedir eu também guardo, depois que você confirma. Se eu errar, diga "está errado" que eu apago e respondo de novo.'],
+    ['Você aprende com o que eu falo?', 'Aprendo. O termo que eu não sei, procuro e guardo. O jeito novo de pedir, guardo depois que você confirma. Se eu errar, diga "está errado" que eu apago e respondo de novo.'],
     ['Você entende áudio?', 'Entendo. Toque no microfone, fale o pedido inteiro e confira o que eu escrevi.', { ou: ['Posso falar em vez de escrever?', 'Dá para mandar áudio para você?'] }],
     ['Você lê foto ou documento?', 'Leio. Mande a foto ou o PDF e diga o que quer. Se for um pedido, eu monto e você confere.', { ou: ['Você lê PDF?'] }],
     ['Quem vê a minha conversa com você?', 'Só você. Nem o chefe nem o ADM veem.', { ou: ['A nossa conversa é privada?', 'Alguém lê o que eu escrevo para você?'] }],
