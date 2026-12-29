@@ -284,6 +284,7 @@
       "lista": {
         "src/telas/Abertos.tsx": "revisado",
         "src/telas/Abrindo.tsx": "revisado",
+        "src/telas/CenaAtualizar.tsx": "revisado",
         "src/telas/AcidentesPrf.tsx": "revisado",
         "src/telas/AcompanhoTelao.tsx": "revisado",
         "src/telas/Adm.tsx": "revisado",

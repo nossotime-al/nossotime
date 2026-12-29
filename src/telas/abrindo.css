@@ -2,3 +2,5 @@
 .aa-abrindo, .aa-abrindo * { animation-delay: -9s !important }
 .carregando .aa-abrindo img { width: 100%; opacity: 1 }
 #root:not(:empty) ~ #abertura { display: none }
+/* as animações novas do Atualizar */
+.aa-cena canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }

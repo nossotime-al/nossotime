@@ -3,6 +3,8 @@ import { Ajuda } from './Ajuda'
 import { Icone } from '../icones'
 import { createPortal } from 'react-dom'
 import './atualizar-anim.css'
+import { CenaAtualizar } from './CenaAtualizar'
+import { cenaDaVez, cenaPronta, prepararCena, type Cena as CenaNova } from '../lib/cenasAtualizar'
 import logoClaro from '../assets/nosso-time.svg'
 import logoEscuro from '../assets/nosso-time-escuro.svg'
 
@@ -211,6 +213,9 @@ export function AnimacaoAtualizar({ fase }: { fase: Fase }) {
   )
 }
 
+/** Quem pede menos movimento no aparelho continua com a de sempre, parada. */
+const comMovimento = () => !matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /**
  * Mostra a animação do tema. Enquanto ela roda, confere se saiu versão nova: com versão nova (ou pelo aviso de
  * versão nova, sempre = true), limpa o que ficou guardado e recarrega com a camada ainda na tela; sem versão nova,
@@ -218,8 +223,14 @@ export function AnimacaoAtualizar({ fase }: { fase: Fase }) {
  */
 export function useAtualizarComNumeros(sempre = false) {
   const [fase, setFase] = useState<Fase | ''>('')
+  // dono 29/12: são 4 animações, uma diferente a cada vez, na tela pequena e na grande
+  const [cena, setCena] = useState<CenaNova | 'antes'>('antes')
+  useEffect(() => { if (!fase && comMovimento()) prepararCena() }, [fase])
   const iniciar = () => {
     if (fase) return
+    const vez = comMovimento() ? cenaDaVez() : 'antes'
+    // figura que ainda não chegou (internet fraca): vai a de sempre, sem espera
+    setCena(vez !== 'antes' && !cenaPronta(vez) ? 'antes' : vez)
     setFase('lendo')
     const conferida = sempre ? Promise.resolve(true) : versaoPublicada().then((v) => Boolean(v && v !== __VERSAO__)).catch(() => false)
     void navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {})
@@ -237,7 +248,7 @@ export function useAtualizarComNumeros(sempre = false) {
     }, LENDO)
   }
   // elemento (não um componente novo a cada desenho), para a animação não recomeçar quando muda a fase
-  return { ativo: Boolean(fase), iniciar, tela: fase ? <AnimacaoAtualizar fase={fase} /> : null }
+  return { ativo: Boolean(fase), iniciar, tela: !fase ? null : cena === 'antes' ? <AnimacaoAtualizar fase={fase} /> : <CenaAtualizar cena={cena} fase={fase} /> }
 }
 
 export function BotaoAtualizar({ className = '' }: { className?: string }) {

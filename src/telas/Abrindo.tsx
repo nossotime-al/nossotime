@@ -8,7 +8,7 @@ import './atualizar-anim.css'
 import './abrindo.css'
 
 export const Abrindo = () => (
-  <div className="aa aa-ck aa-feito aa-marca aa-abrindo" role="status">
+  <div className="aa aa-ck aa-marca aa-abrindo" role="status">
     <i className="aa-fundo" /><div className="aa-logo"><img src={logoEscuro} alt="Nosso Time" /><i className="aa-linha" /></div>
   </div>
 )
