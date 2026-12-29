@@ -1,7 +1,7 @@
 {
   "app": "nossotime",
-  "termo_versao": "1.16",
-  "termo_hash": "a72ae503a546633ae9e86c9de3db2c8ea4d12aefd8cfba325e97d537d2677653",
+  "termo_versao": "1.17",
+  "termo_hash": "937f43702eaa0eda6598e9596c3e8c7fa2b21eabe3812e6273e789ed3cc7ca67",
   "pastas": [
     "src",
     "functions",
@@ -665,6 +665,7 @@
         "functions/producao-agro.js": "revisado",
         "functions/programas-abertos.js": "revisado",
         "functions/propostas-convenio.js": "revisado",
+        "functions/prova-timi.js": "revisado",
         "functions/proxima-etapa.js": "analise",
         "functions/publicar-regras.js": "revisado",
         "functions/queimadas.js": "revisado",
@@ -742,6 +743,7 @@
         "functions/testar-timi-gemini.js": "revisado",
         "functions/testar-timi-memoria.js": "revisado",
         "functions/testar-timi-placar.js": "revisado",
+        "functions/timi-jeitos.js": "dados",
         "functions/timi-memoria.js": "dados",
         "functions/timi-placar.js": "dados",
         "functions/timi.js": "revisado",

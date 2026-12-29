@@ -10,7 +10,7 @@ const admin = { database: () => require('firebase-admin').database() }
 /** O que se aprende a pedir, com o nome que o dono lê no Time ADM. Igual ao FAZ do app (a trava confere). */
 const FAZ = {
   simples: 'Mandar comando ou tarefa', reuniao: 'Marcar reunião', lembrete: 'Criar lembrete', cobrar: 'Cobrar', concluir: 'Concluir', encerrar: 'Encerrar', reabrir: 'Reabrir', ciencia: 'Dar ciência',
-  aprovar_prazo: 'Aprovar mais prazo', negar_prazo: 'Negar mais prazo', prazo: 'Mudar o prazo', passar: 'Passar para outra pessoa', apoio: 'Pedir apoio', comentar: 'Comentar', mensagem: 'Mandar mensagem',
+  aprovar_prazo: 'Aprovar mais prazo', negar_prazo: 'Negar mais prazo', prazo: 'Mudar o prazo', passar: 'Passar para outra pessoa', apoio: 'Pedir apoio', reuniao_aceitar: 'Aceitar reunião', reuniao_recusar: 'Recusar reunião', reuniao_cancelar: 'Cancelar reunião', comentar: 'Comentar', mensagem: 'Mandar mensagem',
 }
 const MAXIMO = 1000
 const chave = (de) => createHash('sha256').update(de).digest('hex').slice(0, 32)

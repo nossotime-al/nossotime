@@ -15,12 +15,14 @@ const APRENDE = [
   ['bora botar ponto final na frota', acao('concluir', ['frota']), 'bora botar ponto final n@ {c}', 'bora botar ponto final no ofício', { acao: 'concluir', itens: ['oficio'] }],
   ['convoca a Ana numa missão: contar as vacinas até sexta', cria('simples', 'Contar as vacinas', ['ana'], Date.parse('2027-01-01T18:00:00-03:00')), 'convoca {p} numa missao {t}', 'convoca o Marcos numa missão: pintar o muro até quarta', { formato: 'simples', pessoas: ['marcos'], titulo: 'Pintar o muro', prazo: H(30) }],
   ['larga o mutirão nas costas do Marcos', acao('passar', ['mutirao'], { pessoas: ['marcos'] }), 'larga {c} nas costas d@ {p}', 'larga a frota nas costas da Ana', { acao: 'passar', itens: ['frota'], pessoas: ['ana'] }],
+  ['dá um chacoalhão no Carlos por causa do mutirão', acao('cobrar', ['mutirao'], { pessoas: ['carlos'] }), 'da um chacoalhao n@ {p} por causa d@ {c}', 'dá um chacoalhão na Ana por causa da vacina', { acao: 'cobrar', itens: ['vacina'] }],
+  ['pode me esperar lá no orçamento', acao('reuniao_aceitar', ['orcam']), 'pode me esperar la n@ {c}', 'pode me esperar lá no orçamento', { acao: 'reuniao_aceitar', itens: ['orcam'] }],
 ]
 const NAO = [
   ['mete um gás no Zé do trator do mutirão', acao('cobrar', ['mutirao']), 'nome fora da lista'],
   ['mete um gás 82999998888 no mutirão', acao('cobrar', ['mutirao']), 'número'],
   ['seu burro, mete um gás no mutirão', acao('cobrar', ['mutirao']), 'ofensa'],
-  ['cobra o mutirão da Rita', acao('cobrar', ['mutirao'], { pessoas: [] }), 'pessoa que não estava no pedido'],
+  ['larga o mutirão nas costas do Marcos', acao('passar', ['mutirao'], { pessoas: ['ana'] }), 'pessoa diferente da que foi dita'],
   ['mete um gás na turma', acao('cobrar', ['mutirao']), 'o cartão não está na frase'],
   ['mutirão', acao('cobrar', ['mutirao']), 'sem palavra de pedir'],
   ['convoca a Ana numa missão: contar as vacinas até sexta', cria('simples', 'Contar as vacinas', ['ana'], H(28)), 'dia diferente do que a pessoa disse'],

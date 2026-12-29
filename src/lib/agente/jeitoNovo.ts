@@ -16,9 +16,10 @@ const FAZ: Record<string, (x: Partes) => string> = {
   simples: (x) => `${x.p}, ${x.t} ${x.d}`, reuniao: (x) => `marca uma reunião com ${x.p} ${x.d}${x.t ? ` sobre ${x.t}` : ''}`, lembrete: (x) => `me lembra de ${x.t} ${x.d}`,
   cobrar: (x) => `cobra ${x.c}`, concluir: (x) => `conclui ${x.c}`, encerrar: (x) => `encerra ${x.c}`, reabrir: (x) => `reabre ${x.c}`, ciencia: (x) => `dá ciência em ${x.c}`,
   aprovar_prazo: (x) => `aprova o prazo de ${x.c}`, negar_prazo: (x) => `nega o prazo de ${x.c}`, prazo: (x) => `muda o prazo de ${x.c} para ${x.d}`, passar: (x) => `passa ${x.c} para ${x.p}`,
-  apoio: (x) => `pede apoio a ${x.p} em ${x.c}`, comentar: (x) => `comenta em ${x.c} que ${x.t}`, mensagem: (x) => `manda mensagem para ${x.p}: ${x.t}`,
+  apoio: (x) => `pede apoio a ${x.p} em ${x.c}`, reuniao_aceitar: (x) => `confirma a reunião de ${x.c}`, reuniao_recusar: (x) => `recusa a reunião de ${x.c}`, reuniao_cancelar: (x) => `cancela a reunião de ${x.c}`,
+  comentar: (x) => `comenta em ${x.c} que ${x.t}`, mensagem: (x) => `manda mensagem para ${x.p}: ${x.t}`,
 }
-const CRIA = ['simples', 'reuniao', 'lembrete']
+const CRIA = ['simples', 'reuniao', 'lembrete'], /** onde a pessoa dita muda o pedido; nos outros ela só foi citada */ COM_PESSOA = [...CRIA, 'passar', 'apoio', 'mensagem']
 type Pronto = ComandoMontado | AcaoTimi
 const chaveDo = (j: Pronto) => (j.formato === 'acao' ? j.acao : j.formato)
 
@@ -61,20 +62,20 @@ const nada = (t: string) => base(t).replace(/[^a-z0-9]+/g, ' ').trim()
 /** O molde do que a pessoa acabou de confirmar, ou null se não dá para aprender com segurança. */
 export function jeitoDe(dito: string, j: Pronto, c: Contexto): JeitoNovo | null {
   const faz = chaveDo(j); if (!Object.hasOwn(FAZ, faz) || semOfensa(dito).ofendeu) return null
-  const x = limpar(dito, c); if (!x || !iguais(j.pessoas, x.id ? [x.id] : [])) return null
+  const x = limpar(dito, c); if (!x || (COM_PESSOA.includes(faz) && !iguais(j.pessoas, x.id ? [x.id] : []))) return null
   let s = x.s
   if (CRIA.includes(faz) || faz === 'mensagem') {
     const assunto = faz === 'mensagem' ? (j as AcaoTimi).descricao : j.titulo, k = onde(s, assunto, true)
     if (k) s = `${s.slice(0, k[0])}{t}${s.slice(k[1])}`; else if (faz !== 'reuniao') return null
   } else {
-    const alvo = j.formato === 'acao' && j.itens.length === 1 ? c.vida.itens.find((i) => i.id === j.itens[0]) : undefined, k = alvo && onde(s, alvo.titulo, false); if (!k) return null
+    const alvo = j.formato === 'acao' && j.itens.length === 1 ? c.vida.itens.find((i) => i.id === j.itens[0])?.titulo ?? c.vida.reunioes.find((i) => i.id === j.itens[0])?.assunto : undefined, k = alvo && onde(s, alvo, false); if (!k) return null
     s = `${s.slice(0, k[0])}{c}${s.slice(k[1])}`
     if (faz === 'comentar') { const q = onde(s, (j as AcaoTimi).descricao, true); if (!q) return null; s = `${s.slice(0, q[0])}{t}${s.slice(q[1])}` }
   }
   const novo = { de: moldar(s), faz }; if (!serve(novo.de, s, c)) return null
   const r = usarJeito(dito, [novo], c)?.r.j as Pronto | undefined
   // a prova: com o molde, as regras fazem o mesmo que a pessoa confirmou
-  if (!r || chaveDo(r) !== faz || !iguais(r.pessoas, j.pessoas) || (r.formato === 'acao' && j.formato === 'acao' && !iguais(r.itens, j.itens))) return null
+  if (!r || chaveDo(r) !== faz || (COM_PESSOA.includes(faz) && !iguais(r.pessoas, j.pessoas)) || (r.formato === 'acao' && j.formato === 'acao' && !iguais(r.itens, j.itens))) return null
   if (x.temData && Math.abs((r.prazo || 0) - (j.prazo || 0)) > 60e3 && faz !== 'lembrete') return null
   return CRIA.includes(faz) && faz !== 'reuniao' && !nada(r.titulo).startsWith(nada(j.titulo)) ? null : novo
 }
