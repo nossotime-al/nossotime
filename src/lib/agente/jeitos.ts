@@ -18,9 +18,32 @@ const NIVEL: Record<string, string> = { alta: 'urgente', urgente: 'urgente', max
 /** "separando", "enviasse", "tampa": a forma que o assunto usa, "separar", "enviar", "tampar". */
 const inf = (v: string) => v.replace(/ndo$/i, 'r').replace(/sse[m]?$/i, 'r').replace(/a$/i, 'ar')
 const PEDIR = '(?:ped|solicit|quero|precis|gostaria|queria)'
+const QUANTOS = '(?:\\d{1,2}|uma?|dois|duas|tres|quatro|cinco|seis|sete|oito|dez|quinze) (?:dias?|semanas?)'
 const VERBO = /^(?:[a-z]{2,}(?:ar|er|ir)|que|para|pra)\b/
+/** Valem antes até do pedido de tarefa, que leria o pedaço errado como assunto (rodada de 29/12). */
+export const ANTES: Jeito[] = [
+  [/^((?:o |a )?[a-z]+ ficou de .+?),? (?:e )?cobr\w* (?:isso|ele|ela|dele|dela)(?: (.+))?$/, (g) => `${g(1)} ${g(2)}`],
+  [/^(?:tem que|tem de|temos que|precisa|precisamos|e preciso|falta) ([a-z]{2,}(?:ar|er|ir) .+?),? (?:e )?(?:bot|poe|ponh|coloc|mand|cham|deix)\w* (?:o |a )?([a-z]+) (?:nisso|nessa|para isso|pra isso|para fazer|pra fazer|cuidar disso|com isso)[.!]?$/, (g) => `${g(2)}, ${g(1)}`],
+  [/^(?:abr|cri|faz|fac|mont|nov)\w* (?:um |uma )?(?:novo |nova )?(?:comando|tarefa)\s*[:,]? (?:para |pra |de )?(.+?),? (?:o |a )?responsavel:? (?:e |vai ser )?(?:o |a )?([a-z]+)(?:[, ]+(.+))?$/, (g, m) => `${g(2)}, ${g(1)}${m[3] ? `, ${g(3)}` : ''}`],
+  [/^(?:eu )?(?:quero|queria|preciso|vou|gostaria de) (?:bater (?:um )?papo|ter uma conversa|trocar (?:uma )?ideia|sentar|me reunir|me encontrar) com (.+)$/, (g, m) => (/\d|\b(?:hoje|amanha|segunda|terca|quarta|quinta|sexta|sabado)\b/.test(m[1]) ? `marca uma reunião com ${g(1)}` : null)],
+]
 /** Valem antes das regras: a frase seria entendida como outra coisa. */
 export const PRIMEIRO: Jeito[] = [
+  // rodada de 29/12
+  [/^((?:hoje|amanha|depois de amanha|segunda|terca|quarta|quinta|sexta|sabado|domingo|dia \d{1,2})\b.{0,20}?) (?:eu )?(?:tenho que|tenho de|preciso|vou) ([a-z]{2,}(?:ar|er|ir|or)\b.*?),? (?:e )?(?:me |nao me deixa )(?:lembr|avis|esquec)\w*[.!]?$/, (g) => `me lembra de ${g(2)} ${g(1)}`],
+  [new RegExp(`^(?:liber|da|dar|de|solt|concede|conced)\\w* mais (${QUANTOS}) (?:para |pra |pro |ao )(?:o |a )?[a-z]+ n[oa]s? (.+)$`), (g) => `dá mais ${g(1)} para ${g(2)}`],
+  [/^(?:da|de|dar) (?:um |uma )?(?:toque|alo|grito|ligada|lembrada|empurrao|sacode) (?:em|n[oa]) (?:o |a )?[a-z]+ (?:sobre|por causa d[oea]s?|pel[oa]s?|por conta d[oea]s?|n[oa]s?) (?:o |a |os |as )?(.+)$/, (g) => `cobra ${g(1)}`],
+  [/^(?:eu )?(?:to|tou|estou) dentro (?:da|na) (reuniao .+?)(?:,? (?:pode )?confirm\w*)?[.!]?$/, (g) => `confirma a ${g(1)}`],
+  [/^(?:o |a |os |as )?(.+?) ja (?:foi|era|saiu|passou|resolveu|andou),? (?:e )?pode (?:encerr|fech|conclu|finaliz|dar baixa|baix)\w*[.!]?$/, (g) => `conclui ${g(1)}`],
+  [/^(?:eu )?nao (?:quero|preciso) mais (?:d?[oa]s? )?(.+?),? (?:pode )?(?:encerr|cancel|arquiv)\w*[.!]?$/, (g, m) => `${/reuniao/.test(m[1]) ? 'cancela a' : 'encerra'} ${g(1)}`],
+  [/^(?:o |a |os |as )?(.+?) agora (?:e|eh|fica|vai ser|vai ficar) com (?:o |a )?([a-z]+)(?:,.*)?[.!]?$/, (g) => `passa ${g(1)} para ${g(2)}`],
+  [/^((?:desmarc|cancel)\w* .*reuniao.*?),? e (?:avis|diz|fal)\w* (?:a |o |para |pra )?(?:(?:o|a|os|as) )?(?:povo|todos|todo mundo|pessoal|equipe|galera|gente|time|turma|participantes)[.!]?$/, (g) => g(1)],
+  [/^(?:esta|ta) (?:tudo )?(?:certo|bem|ok|tranquilo|andando|em dia|indo bem|em ordem) (?:com |n)([oa]s?) (.+?)[\s?!.]*$/, (g) => `como está ${g(1)} ${g(2)}?`],
+  [/^(?:eu )?tenho reuniao com quem (.+?)[\s?!.]*$/, (g) => `quais reuniões eu tenho ${g(1)}?`],
+  [/^(?:qual |quais )?(?:foi |foram |e )?(?:a |as |o )?ultim[oa]s? (?:novidade|noticia|atualizacao|movimentacao|registro|passo)s? d([oa]s?) (.+?)[\s?!.]*$/, (g) => `como está ${g(1)} ${g(2)}?`],
+  [/^((?:o |a )?[a-z]+) pediu (?:mais )?prazo (?:por ?que|pra que|para que|qual o motivo)[\s?!.]*$/, (g) => `por que ${g(1)} pediu prazo?`],
+  [/^(?:da|vai dar|sera que da) tempo (?:de |para |pra )(?:terminar|fazer|entregar|concluir|acabar|fechar|resolver) (?:o |a |os |as )?(.+?)(?: (?:ate|antes) .+?)?[\s?!.]*$/, (g) => `qual o prazo de ${g(1)}?`],
+  [new RegExp(`^(?:me )?(?:da|de|arrum\\w*|consegue|preciso de|quero) mais (${QUANTOS}) (?:n|para |pra )(?:ele|ela|isso|esse|essa)[.!]?$`), (g) => `pede mais ${g(1)}`],
   // rodada de 28/12 6h
   [/^(?:sent|conver?s|fal)\w* comigo (.+?) (?:para|pra) (?:falar|conversar|tratar|discutir) (?:de|d[oa]s?|sobre) (.+)$/, (g) => `marca uma reunião com ${g(1)} sobre ${g(2)}`],
   [/^(?:bot|coloc|poe|ponh|anot)\w* na (?:minha )?agenda\s*[:,]?\s*(?:uma )?(reuniao .+)$/, (g) => `marca uma ${g(1)}`],
@@ -45,7 +68,7 @@ export const PRIMEIRO: Jeito[] = [
   [/^(?:o |a |os |as )?(.+?) (?:ja )?(?:foi|foram|esta|ta|estao|ficou) (?:tudo )?(?:feit|pront|concluid|resolvid|terminad|finalizad)[oa]s?,? (?:e )?(?:ja )?(?:pode )?(?:encerr|fech|conclu|finaliz|dar baixa|baix)\w*[.!]?$/, (g) => `conclui ${g(1)}`],
   [/^(?:o |a |os |as )?(.+?) (?:ja )?(?:terminou|acabou),? (?:e )?(?:pode )(?:encerr|fech|conclu|finaliz|dar baixa|baix)\w*[.!]?$/, (g) => `conclui ${g(1)}`],
   [/^(?:da|de|dar) (?:uma |um )?(?:apertada|prensa|cutucada|chamada|pressao|pressionada|aperto|cutucao|puxao de orelha) (?:em|n[oa]) (?:o |a )?([a-z]+) (?:sobre|por causa d[oea]s?|pel[oa]s?|por conta d[oea]s?|n[oa]s?) (?:o |a |os |as )?(.+)$/, (g) => `cobra ${g(2)}`],
-  [/^(?:tir|troc|remov)\w* (?:o |a )?[a-z]+ d([oa]s?) (.+?),? e (?:bot|coloc|poe|deix|pass|ponh)\w* (?:para |pra |pro )?(?:o |a )?([a-z]+)(?: no lugar)?[.!]?$/, (g) => `passa ${g(1)} ${g(2)} para ${g(3)}`],
+  [/^(?:tir|troc|remov)\w* (?:o |a )?[a-z]+ d([oa]s?) (.+?),? e (?:bot|coloc|poe|deix|pass|ponh)\w* (?:para |pra |pro )?(?:o |a )?([a-z]+)(?: no lugar)?[.!]?$/, (g, m) => (/reuniao/.test(m[2]) ? null : `passa ${g(1)} ${g(2)} para ${g(3)}`)],
   [/^(aceit|aprov|autoriz|liber|neg|recus)\w* o (?:novo |mais )?prazo (?:novo |maior )?que (?:o |a )?([a-z]+(?: [a-z]+)?) pediu[.!]?$/, (g, m) => `${/^(?:neg|recus)/.test(m[1]) ? 'nega' : 'aprova'} o prazo do ${g(2)}`],
   [/^(?:eu )?ja (?:li|vi|recebi) (?:o |a |os |as )(.+)$/, (g) => (/^\p{Lu}/u.test(g(1)) || /\b(?:hoje|ontem|anteontem|mensagem|recado)\b|\?/.test(base(g(1))) ? null : `dá ciência no ${g(1)}`)],
   [/^(?:devolv|recus|rejeit)\w* (?:o |a |os |as )?(.+?)(?:,| porque| pois)? (?:que )?(?:isso )?(nao (?:e|eh) (?:comigo|meu|minha|da minha area|do meu setor).*|nao me cabe.*)$/, (g, m) => (/reuniao|prazo/.test(m[1]) ? null : `encerra ${g(1)} porque ${g(2)}`)],
