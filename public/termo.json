@@ -1,6 +1,6 @@
 {
-  "versao": "1.16",
-  "data": "2026-12-28",
+  "versao": "1.17",
+  "data": "2026-12-29",
   "empresa": {
     "nome": "Nosso Time",
     "cnpj": "",
@@ -152,7 +152,7 @@
         "- **Localização**: o ponto do mapa ao concluir a etapa de uma obra (Nosso Time); a chegada à unidade e o ponto de cada foto da vistoria ou do chamado (Time em Campo). A foto leva desenhados a data, a hora, o endereço e a localização.",
         "- **Vistorias**: fotos com os rostos borrados no aparelho, falas transcritas, notas, nome do vistoriador e, se houver, nome e assinatura do responsável pela unidade. Na notificação sanitária, o CNPJ e os dados do estabelecimento.",
         "- **Conversas**: mensagens do chat, conversa com o Timi, conversa com o suporte e a foto de tela que você mandar ao suporte.",
-        "- **Memória do Timi**: as perguntas gerais que ele aprendeu a responder (por exemplo, o que é empenho) e as respostas, sem prazo para acabar, para todos os que usam o Nosso Time no mesmo cliente. A resposta sai quando alguém diz ao Timi que está errada. Não guarda quem perguntou. O dono da plataforma vê estas perguntas e respostas.",
+        "- **Memória do Timi**: as perguntas gerais que ele aprendeu a responder (por exemplo, o que é empenho) e as respostas, sem prazo para acabar, para todos os que usam o Nosso Time no mesmo cliente. A resposta sai quando alguém diz ao Timi que está errada. Também aprende jeitos novos de pedir, depois que a pessoa confirma o pedido: guarda só o jeito de falar (por exemplo, \"mete um gás em\" quer dizer cobrar), sem o nome da pessoa, do cartão, o assunto e o dia. Não guarda quem perguntou nem quem pediu. O dono da plataforma vê o que ele aprendeu.",
         "- **Placar do Timi**: por dia e por cliente, quantas perguntas ele respondeu sozinho, quantas precisaram da análise automática e quantas ficaram sem resposta. É só a quantidade, sem a pergunta e sem quem fez. O dono da plataforma vê os últimos 90 dias.",
         "- **Minhas anotações**: o que você pede para o Timi guardar ou muda em Minhas anotações, com o dia e a hora, e se você fixou.",
         "- **Uso**: quem está online e quando foi visto por último, o aparelho cadastrado para receber notificações, avisos recebidos e gasto das análises automáticas por pessoa.",

@@ -9,6 +9,7 @@
  */
 const admin = { database: () => require('firebase-admin').database() }
 const { FORA, REGRA } = require('./timi-memoria')
+const { paraODono } = require('./timi-jeitos')
 const TIPOS = ['sozinho', 'lembrou', 'gemini', 'nao', 'fora']
 const DO_APP = ['sozinho', 'nao'] // o resto quem conta é o servidor
 const DIAS = 90
@@ -33,9 +34,9 @@ async function memoriaDoTimi({ insts, agora = Date.now() }) {
   const desde = diaDe(agora - DIAS * 864e5), clientes = {}
   await Promise.all([...new Set((Array.isArray(insts) ? insts : []).filter(idOk))].slice(0, 60).map(async (inst) => {
     const base = admin.database().ref(`instituicoes_extensoes/${inst}`)
-    const [p, a] = await Promise.all([base.child('timi_placar').get(), base.child('timi_aprendeu').get()])
+    const [p, a, je] = await Promise.all([base.child('timi_placar').get(), base.child('timi_aprendeu').get(), base.child('timi_jeitos').get()])
     const aprendeu = Object.values(a.val() || {}).filter((v) => v && v.regra === REGRA && typeof v.resposta === 'string' && v.resposta !== FORA)
-      .map((v) => ({ pergunta: String(v.dita || v.pergunta || ''), resposta: v.resposta, em: Number(v.em) || 0 })).sort((x, y) => y.em - x.em)
+      .map((v) => ({ pergunta: String(v.dita || v.pergunta || ''), resposta: v.resposta, em: Number(v.em) || 0 })).concat(paraODono(je.val())).sort((x, y) => y.em - x.em)
     clientes[inst] = { dias: Object.fromEntries(Object.entries(p.val() || {}).filter(([d]) => d >= desde)), aprendeu }
   }))
   return { clientes, treino: require('./timi-treino.json').rodadas }

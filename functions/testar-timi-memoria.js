@@ -5,7 +5,8 @@
 const assert = require('assert')
 const Module = require('module')
 const banco = new Map()
-const ref = (p) => ({ get: async () => ({ val: () => banco.get(p) ?? null, exists: () => banco.has(p) }), set: async (v) => { if (v === null) banco.delete(p); else banco.set(p, v) } })
+const filhos = (p) => { const l = [...banco.entries()].filter(([k]) => k.startsWith(p + '/')).map(([k, v]) => [k.slice(p.length + 1), v]); return l.length ? Object.fromEntries(l) : null }
+const ref = (p) => ({ child: (c) => ref(`${p}/${c}`), get: async () => ({ val: () => banco.get(p) ?? filhos(p), exists: () => banco.has(p) }), set: async (v) => { if (v === null) banco.delete(p); else banco.set(p, v) } })
 const carregar = Module._load
 Module._load = function (pedido, ...resto) { return pedido === 'firebase-admin' ? { database: () => ({ ref }) } : carregar.call(this, pedido, ...resto) }
 const { comandoVoz } = require('./comandoVoz')
@@ -42,6 +43,17 @@ const guardadas = () => [...banco.entries()].filter(([k]) => k.startsWith('insti
   await perguntar({ texto: 'está errado', seguida: true, errada: geral })
   assert.strictEqual(guardadas().length, 0, 'a resposta errada continuou na memória')
 
+  // dono 29/12: aprende pedidos. Só quem é do órgão ensina, o molde não leva nome nem número, e o que foi aprendido não gasta de novo
+  const jeitos = require('./timi-jeitos'), ensinar = (corpo, uid = 's1') => jeitos.mudar({ u: { uid }, inst: 'maceio', org: 'o1', corpo }), gas = { de: 'mete um gas n@ {c}', faz: 'cobrar' }
+  await assert.rejects(ensinar(gas, 'estranho'), 'quem não é do órgão ensinou o Timi')
+  for (const ruim of [{ ...gas, faz: 'excluir' }, { ...gas, faz: 'constructor' }, { ...gas, de: 'liga 99999 {c}' }, { ...gas, de: 'Mete n@ {c}' }, { ...gas, de: 'mete (a+)+ {c}' }]) assert.strictEqual((await ensinar(ruim)).ok, false, `guardou ${JSON.stringify(ruim)}`)
+  assert.ok((await ensinar(gas)).ok && !/s1/.test(JSON.stringify([...banco].filter(([k]) => k.includes('timi_jeitos')))), 'não guardou o jeito, ou guardou quem pediu')
+  const buscar = async (uid = 's1', inst = 'maceio') => (await jeitos.mudar({ u: { uid }, inst, org: 'o1', corpo: { molde: 'mete um gas na vacina' } })).jeitos
+  assert.deepStrictEqual(await buscar(), [gas], 'não achou o pedido que já sabia')
+  await assert.rejects(buscar('estranho'), 'quem não é do órgão leu os jeitos')
+  assert.deepStrictEqual(await jeitos.parecidos('arapiraca', 'mete um gas na vacina'), [], 'o jeito de um cliente apareceu em outro')
+  assert.ok(/Jeito novo de pedir: Cobrar/.test(JSON.stringify(jeitos.paraODono({ a: gas }))), 'o dono não vê o que ele aprendeu a fazer')
+  await ensinar({ ...gas, tirar: true }); assert.deepStrictEqual(await buscar(), [], 'o que saiu errado continuou guardado')
   // a continuação de uma conversa depende dela: responde e não guarda
   r = await perguntar({ texto: geral, seguida: true })
   assert.ok(r.resposta === 'Resposta da vida da pessoa.' && guardadas().length === 0, 'guardou a continuação de uma conversa')

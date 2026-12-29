@@ -41,7 +41,7 @@ const { comandoVoz } = require('./comandoVoz')
   const c = r.clientes.maceio
   assert.ok(c.aprendeu.length === 1 && c.aprendeu[0].pergunta === 'O que é empenho?' && !c.aprendeu.some((x) => x.resposta === memo.FORA || x.resposta === 'Paris.'), 'a lista do que ele aprendeu está errada')
   assert.ok(!c.dias['2020-01-01'] && c.dias[hoje].sozinho === 3, 'os dias do placar vieram errados')
-  assert.ok(r.treino.length >= 3 && r.treino.every((t) => ['criar', 'agir', 'perguntar', 'conversar', 'ofensa'].every((k) => t[k]?.length === 2 && t[k][0] <= t[k][1]) && Date.parse(t.em)), 'rodada de prova incompleta em timi-treino.json')
+  assert.ok(r.treino.length >= 3 && r.treino.every((t) => ['criar', 'agir', 'perguntar', 'conversar', 'ofensa'].every((k) => t[k]?.length === 2 && t[k][0] <= t[k][1]) && Date.parse(t.em) && (!t.juntos || (t.juntos[0] <= t.juntos[1] && t.juntos[1] === ['criar', 'agir', 'perguntar', 'conversar', 'ofensa'].reduce((n, k) => n + t[k][1], 0)))), 'rodada de prova incompleta em timi-treino.json')
   const ia = require('node:fs').readFileSync(__dirname + '/ia.js', 'utf8')
   assert.ok(/tipo === 'timi_memoria'\) \{\s*if \(!\(u\.email === DONO && u\.email_verified\)\) return res\.status\(403\)/.test(ia), 'a memória do Timi ficou aberta para quem não é o dono')
   console.log('ok   Placar do Timi: conta certo, sem pergunta nem pessoa, e só o dono lê')
