@@ -2,7 +2,7 @@
  * Só os Diários Oficiais antigos, de 2020 a nov/2025 (dono 29/12: "Deixe ele fazendo finais de semana tbm até concluir tudo,
  * somente esse que vai ler de 2020 pra cá"; "Ler 6 meses por dia tá bom"; no cartão das 17h46: "Todo dia, até terminar", com o feriado de 1º/1).
  *
- * Todo dia, às 8h, até concluir, a rotina do
+ * Todo dia, às 8h e às 16h (dono: "terminar tudo dia 5 de janeiro"), até concluir, a rotina do
  * Google (gcp/rotina.sh) liga o job pequeno de São Paulo só com esta parte: guarda o texto de até 6 meses de cada diário e
  * para. É uma rodada separada (dono: "Coloque uma rodada só pra ele fazer isso diferente daquela da 6"): as das 6h, 13h e 20h não leem os antigos. Não roda o pente-fino, não mexe na Mesa e não manda alerta. Concluiu, a rotina não liga mais.
  *
