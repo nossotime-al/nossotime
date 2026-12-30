@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       acao:
-        description: 'instalar | testar (varredura agora, sem avisar) | testar-rotina | ver | ligar | pausar | medir (uso do grátis) | cancelar (para as varreduras em andamento) | cancelar-coleta (para a coleta de São Paulo em andamento) | simular-limpeza | ligar-limpeza (cópias antigas das funções)'
+        description: 'instalar | testar (varredura agora, sem avisar) | testar-rotina | ver | ligar | pausar | medir (uso do grátis) | sondar-diarios (tipos da lista para conferir) | cancelar (para as varreduras em andamento) | cancelar-coleta (para a coleta de São Paulo em andamento) | simular-limpeza | ligar-limpeza (cópias antigas das funções)'
         default: 'ver'
       execucao:
         description: 'Ver o registro desta rodada (opcional)'
@@ -100,6 +100,10 @@ jobs:
       - name: Limpar as cópias antigas das funções
         if: inputs.acao == 'simular-limpeza' || inputs.acao == 'ligar-limpeza'
         run: bash gcp/limpar-imagens.sh ${{ inputs.acao == 'ligar-limpeza' && 'ligar' || 'simular' }}
+      - name: Sondar a lista "para conferir" dos Diários (só leitura)
+        if: inputs.acao == 'sondar-diarios'
+        env: { FIREBASE_CONTA: '${{ secrets.FIREBASE_CONTA }}' }
+        run: cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null && node sondar-diarios.js
       - name: Medir o uso do grátis do Google (últimos 30 dias)
         if: inputs.acao == 'medir'
         run: |
@@ -141,7 +145,7 @@ jobs:
           echo "== imagens guardadas (Artifact Registry) =="
           gcloud artifacts repositories list --format='value(name,location,sizeBytes)' 2>/dev/null || true
       - name: Ver
-        if: always()
+        if: always() && inputs.acao != 'sondar-diarios'
         run: |
           gcloud config set project "$PROJETO" -q
           echo "== agenda =="; gcloud scheduler jobs describe robo-google --location="$REGIAO" --format='value(state,schedule,timeZone,lastAttemptTime)' 2>/dev/null || echo "sem agenda"
