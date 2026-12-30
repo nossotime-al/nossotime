@@ -615,7 +615,8 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [], 
   const grupos = new Map()
   for (const c of validos) {
     const ano = anoDoContrato(c), ob = objetoChave(c.objeto), kc = chaveCredor(c.credor)
-    if (!ano || !ob || !kc || !(c.valor > 0) || c.valor >= limiteDe(Number(ano), c.objeto)) continue
+    // ata não é compra, e a merenda da agricultura familiar que cada conselho escolar compra sai por chamada pública (30/12)
+    if (c.nao_picada || !ano || !ob || !kc || !(c.valor > 0) || c.valor >= limiteDe(Number(ano), c.objeto)) continue
     const k = `${nucleoOrgao(c.orgao) || sem(c.orgao)}|${kc}|${ob}|${ano}`
     const l = grupos.get(k) || []; l.push(c); grupos.set(k, l)
   }

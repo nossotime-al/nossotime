@@ -8,22 +8,33 @@ const { arquivoNoBalde } = require('./diario-textos')
 const limpa = (w) => (/\d/.test(w) ? '9' : w)
 const { lerEdicao, contratosDoDiario } = require('./pente-fino-diario')
 ;(async () => {
-  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_CONTA)) })
+  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_CONTA)), databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
   const balde = admin.storage().bucket('timeoperacao-eb6d2-robo')
   await Promise.all(['al', 'maceio'].map(async (d) => {
     const [fs] = await balde.getFiles({ prefix: `diario-textos/${d}/` })
     // só dez/2025 para cá
     const ids = fs.map((f) => f.name.split('/').pop().replace('.txt.gz', '')).filter((id) => (d === 'al' ? Number(id) >= 51173 : id >= '2025-12-01')).sort()
     const ex = [], conf = []
-    for (let i = 0; i < ids.length; i += 12) await Promise.all(ids.slice(i, i + 12).map(async (id) => { const r = lerEdicao((await arquivoNoBalde(d, balde).ler(id)) || ''); ex.push(...r.extratos); conf.push(...r.conferir) }))
+    for (let i = 0; i < ids.length; i += 12) await Promise.all(ids.slice(i, i + 12).map(async (id) => { const r = lerEdicao((await arquivoNoBalde(d, balde).ler(id)) || '', 1500); ex.push(...r.extratos); conf.push(...r.conferir) }))
     const n = (f) => ex.filter(f).length, tipos = {}; for (const e of ex) tipos[e.tipo] = (tipos[e.tipo] || 0) + 1
     console.log(`== ${d}: ${ids.length} edições, ${ex.length} extratos ${JSON.stringify(tipos)}, ${conf.length} para conferir, ${contratosDoDiario({ ok: true, extratos: ex, fiscais: [] }).length} contratos`)
     console.log(`com número ${n((e) => e.numero)}, com CNPJ ${n((e) => e.cnpj)}, com valor ${n((e) => e.valor)}, com objeto ${n((e) => e.objeto)}; nome parece empresa ${n((e) => /LTDA|EIRELI|EPP|\bME\b|S\.?\/?A\b|ASSOCIA|INSTITUT|COOPERATIV|FUNDA/i.test(e.contratada))}; nome com mais de 90 letras ${n((e) => e.contratada.length > 90)}; nome de órgão ${n((e) => /MUNIC[ÍI]PIO|SECRETARIA|ESTADO DE/i.test(e.contratada))}`)
+    // os alertas de contrato que o pente-fino daria com a leitura guardada hoje e com esta
+    const { comprasDoPortal } = require('./pente-fino-portal')
+    const c = (await admin.database().ref(d === 'al' ? 'pentefino_cache/governo-de-alagoas/diario/edicoes' : 'pentefino_cache/prefeitura-maceio/diario_municipio/dias').get()).val() || {}
+    const antes = (d === 'al' ? Object.values(c) : Object.values(c).flatMap((x) => Object.values(x.edicoes || {}))).flatMap((e) => Object.values(e.extratos || {}))
+    for (const [q, l] of [['antes', antes], ['agora', ex]]) {
+      const cs = contratosDoDiario({ ok: true, extratos: l, fiscais: [] }), a = {}
+      const r = comprasDoPortal({ ok: true, contratos: cs, link: '', pagos: {} }, d === 'al' ? { tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' } : { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, {})
+      for (const x of r.compras) for (const f of x.extra) a[f.nome] = (a[f.nome] || 0) + 1
+      console.log(`alertas ${q}: ${cs.length} contratos, soma ${Math.round(cs.reduce((t, x) => t + x.valor, 0) / 1e6)} mi, maior ${Math.round(Math.max(0, ...cs.map((x) => x.valor)) / 1e6)} mi, ${Object.entries(a).map(([k, v]) => `${k}=${v}`).join(', ')}`)
+    }
     for (const [nome, l] of [['para conferir', conf.map((c) => `${c.motivo === 'título fora do padrão' ? 'T' : 'N'} ${c.trecho}`)], ['nome estranho', ex.filter((e) => e.contratada.length > 90 || /MUNIC[ÍI]PIO|SECRETARIA|ESTADO DE/i.test(e.contratada)).map((e) => e.contratada)]]) {
       const em = new Map(); for (const b of l) for (const w of new Set(b.split(' ').map(limpa))) em.set(w, (em.get(w) || 0) + 1)
       const m = new Map(); for (const b of l) { const k = b.split(' ').map(limpa).map((w) => (em.get(w) >= Math.max(5, l.length * 0.01) ? w : '_')).join(' ').replace(/(_ ){2,}/g, '_ '); const g = k.slice(0, 45); const x = m.get(g) || { n: 0, k }; x.n++; m.set(g, x) }
       console.log(`-- ${nome}: ${l.length}`)
-      for (const x of [...m.values()].sort((a, b) => b.n - a.n).slice(0, 28)) console.log(`${x.n} | ${x.k.slice(0, 260)}`)
+      let i = 0
+      for (const x of [...m.values()].sort((a, b) => b.n - a.n).slice(0, 28)) console.log(`${x.n} | ${x.k.slice(0, x.n > 15 && i++ < 6 ? 1100 : 220)}`)
     }
   }))
   process.exit(0)
