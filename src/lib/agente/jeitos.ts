@@ -30,7 +30,7 @@ export const ANTES: Jeito[] = [
   // rodada de 30/12
   [/^anot\w* (?:ai )?(?:uma? )?(?:nov[oa] )?(comando|tarefa|reuniao)(?: (?:ai|aqui|pra mim|para mim))?[.!]?$/, (g) => `cria ${/^c/i.test(g(1)) ? 'um' : 'uma'} ${g(1)}`],
   [/^(?:o |a |os |as )?(.+? d[aeo]s? .+?) (?:ja )?sai(?:u|ram)(?: (?:ja|mesmo|ou nao|do papel))?\s*\?$/, (g) => `${g(1)} já terminou?`],
-  [/^(liber|aprov|autoriz|aceit|neg|recus)\w* (?:para|pra) el[ea][.!]?$/, (g, m) => `${/^(?:neg|recus)/.test(m[1]) ? 'nega' : 'aprova'} o prazo`],
+  [/^(liber|aprov|autoriz|aceit|neg|recus)\w* (?:para|pra) el[ea][.!]?$/, (_, m) => `${/^(?:neg|recus)/.test(m[1]) ? 'nega' : 'aprova'} o prazo`],
   [/^(?:eu )?(?:quero|queria|preciso|vou|gostaria de|bora|vamos|vamo) (?:(?:nos |se )?reunir|bater (?:um )?papo|ter uma conversa|trocar (?:uma )?ideia|sentar|me reunir|me encontrar) com (.+)$/, (g, m) => (/\d|\b(?:hoje|amanha|segunda|terca|quarta|quinta|sexta|sabado)\b/.test(m[1]) ? `marca uma reunião com ${g(1)}` : null)],
 ]
 /** Valem antes das regras: a frase seria entendida como outra coisa. */
