@@ -1,7 +1,7 @@
 /* O robô do treino (dono 29/12): confere a conta sem gastar nada, com o Gemini de mentira. Chamado por testar-timi-memoria.js, que as travas já rodam. */
 const assert = require('node:assert')
 const { sortear, pedido, serve, certo } = require('./timi-treino-frases')
-const { guardar, usadas, rodadaOk } = require('./timi-treino-guardar')
+const { guardar, feitaHoje, usadas, rodadaOk } = require('./timi-treino-guardar')
 module.exports = async function conferirTreino(ref) {
   for (let v = 0; v < 30; v++) {
     const l = sortear(); assert.ok(l.length === 50 && ['criar', 'agir', 'perguntar', 'conversar', 'ofensa'].every((g) => l.filter((x) => x.grupo === g).length === 10), 'a mistura do treino mudou')
@@ -18,5 +18,6 @@ module.exports = async function conferirTreino(ref) {
   assert.ok(rodadaOk(rodada) && !rodadaOk({ ...rodada, juntos: [51, 50] }) && !rodadaOk({ ...rodada, criar: [1, 9] }), 'nota impossível passou')
   assert.strictEqual(await guardar(db, { rodada, jeitos: [{ de: 'da um arrocho n@ {c}', faz: 'cobrar' }, { de: 'Ruim 1', faz: 'cobrar' }], frases: ['frase um'] }), 1, 'guardou jeito errado')
   await assert.rejects(guardar(db, { rodada: { ...rodada, juntos: [60, 50] }, jeitos: [], frases: [] }), 'guardou nota errada')
+  assert.ok(await feitaHoje(db, Date.parse('2026-12-30T20:00:00Z')) && !await feitaHoje(db, Date.parse('2026-12-31T08:12:00Z')), 'o horário de reserva repetiria a prova do dia')
   assert.deepStrictEqual(await usadas(db), ['frase um'], 'as frases usadas não ficaram guardadas')
 }

@@ -12,6 +12,8 @@ const FORTE = 'mequetrefe|fuleir[oa]|chinfrim|sons[oa]|traste|carnica|(?:de )?me
 const FRACA = 'lixo|animal|entulho|encosto|miseria|condenad[oa]|abusad[oa]|ladrao|bandid[oa]|marginal|golpista|malandr[oa]|vadi[oa]|piranha|rapariga|lesma|tartaruga|mane|tonho|broxa|rola|pica|saco|fiasco|desastre|decepcao|fracasso|horror|terrivel|cavalo|jumento|jegue|asno|anta|mula|peste|praga|macaco|porco|rato|cobra|doente|lent[oa]|ruim|pessim[oa]|horrivel|horroros[oa]|frac[oa]|chat[oa]|insuportavel|mentiros[oa]|mentira|fals[oa]|feio|feia|velh[oa]|vergonha|fraude|piada|atraso|bebad[oa]|cego|cega|surd[oa]|mud[oa]|preguicos[oa]|enrolad[oa]|perdid[oa]|zero a esquerda'
 /** Frases inteiras. */
 const FRASE = [
+  // rodada de 30/12
+  '(?:que )?(?:bicho|robo|negocio|troco) (?:agoniad|enrolad|desmantelad|atrapalhad)[oa]',
   // rodada de 29/12
   '(?:nao|n) (?:presta|serve) nem (?:pra|para|de) .{2,40}', 'v(?:ai|a) catar (?:piolho|lata|conchinha|lixo).{0,20}', 'da (?:gota(?: serena)?|molestia|bobonica)', 'deus (?:me|nos) (?:defenda|livre|proteja|guarde) (?:de |d[eo] )?(?:voce|vc|tu|ti|timi)',
   // avaliação de 28/12 e rodada de 1h
@@ -63,7 +65,7 @@ const COLEGA = [new RegExp(`([a-z]+) (?:e|eh) (?:(?:um|uma|muito|mais|tao|so|bem
 /** `doNome`: esta palavra é do nome de alguém que está na frase? */
 export const xingaColega = (t: string, doNome: (w: string) => boolean) => { const b = chao(t); return COLEGA.some((re) => [...b.matchAll(re)].some((m) => /^el[ea]$/.test(m[1]) || doNome(m[1]))) }
 /** Reclamação sem palavrão ("você errou de novo", "tá lento"): é hora de pedir desculpa, não respeito. */
-export const ehQueixa = (t: string) => !temOfensa(t) && /\b(?:err(?:ou|a)|acert(?:a|ou)|entende|funcion(?:a|ou)|lent[oa]|serve|resolve|ajuda|direito|irrita|irritando|demora|lerdeza|bugou|bugad[oa]|cansei|problema)\b/.test(chao(t)) && !/\b(?:burr[oa]|les[oa]|seu|sua|peste|praga|miseria)\b|\b(?:voce|vc|tu|timi)\b.{0,20}\b(?:serve|presta) nem (?:pra|para)\b/.test(chao(t))
+export const ehQueixa = (t: string) => !temOfensa(t) && /\b(?:err(?:ou|a)|acert(?:a|ou)|entende|funcion(?:a|ou)|lent[oa]|serve|resolve|ajuda|direito|irrita|irritando|demora|lerdeza|bugou|bugad[oa]|cansei|problema)\b/.test(chao(t)) && !/\b(?:burr[oa]|les[oa]|abestad[oa]|abestalhad[oa]|lesma|jument[oa]|jegue|anta|asno|agoniad[oa]|desmantelad[oa]|seu|sua|peste|praga|miseria)\b|\b(?:voce|vc|tu|timi)\b.{0,20}\b(?:serve|presta) nem (?:pra|para)\b/.test(chao(t))
 /** Conversa com ele, não pedido: "você é bonito", "tu tá aí". */
 export const falaDele = (t: string) => /^(?:mas |e |timi )?(?:voce|vc|tu|timi) (?:e|eh|ta|esta|parece|ficou)\b/.test(chao(t))
 /** "porra" no fim ou no começo, sem vírgula: "cobra o Carlos porra". "Essa porra" é o assunto dela e fica. */

@@ -1,13 +1,12 @@
-# Frases que as regras erravam por certeza demais (rodadas do robô de 29/12) e parecidas: agora vão ao Gemini (src/lib/agente/duvida.ts)
-Timi, manda aquele ofício do MP pra Rita dar uma olhada.
+Bora reunir com Carlos segunda às 10 horas sobre a campanha da dengue.
+Rita, dá uma lida nesse ofício do Ministério Público aí.
 Rita, dá uma olhada nesse ofício do Ministério Público.
-Avisa que não dou conta de ir na reunião do orçamento.
-Timi, avisa que não vou conseguir colar na reunião do orçamento.
-Timi, passa pro Carlos cuidar da revisão da frota.
-Timi, pode liberar o prazo extra que o Marcos pediu pro telhado.
-Timi, diz pro Marcos que não rola esse prazo extra pro telhado.
-Carlos, a chave tá lá na recepção, viu.
-Rita, o fornecedor já chegou aí embaixo
-Quem foi que mandou o comando da frota?
-Rita, compra mais merenda
-Carlos, varre o pátio da creche
+Carlos, vê esse ofício do Ministério Público pra mim.
+Ana, dá uma olhada na caixa d'água da creche até quarta.
+O que significa esse negócio de dispensa de licitação?
+Me explica o que é inexigibilidade.
+Quantas cadeiras já chegaram no estoque?
+Quantas dispensas de licitação teve este ano?
+Timi, tu é uma lesma, não faz nada direito.
+Timi, tu é muito abestado, não serve pra nada.
+Que bicho agoniado, não acerta uma, viu.
