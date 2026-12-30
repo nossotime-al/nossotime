@@ -153,7 +153,7 @@ function lerEdicao(texto, tam = 300) {
     const tipo = tipoDoTitulo(m[1] || t.slice(m.index, m.index + 160))
     // "EXTRATO DA ATA ... Nº 5" seguido de "EXTRATO: Nº 5 PROCESSO: ..." é uma publicação só: fica o segundo, com o tipo do primeiro
     const ant = inicios[inicios.length - 1]
-    if (ant && m.index - ant.i < 160 && !/CONTRATAD|EMPRESA\s*:|PARTES|OBJETO|R\$/i.test(t.slice(ant.i, m.index))) { ant.e = m.index + m[0].length; continue }
+    if (ant && m.index - ant.i < 160 && !/CELEBRA|CONTRATAD|EMPRESA\s*:|PARTES|OBJETO|R\$/i.test(t.slice(ant.i, m.index))) { ant.e = m.index + m[0].length; continue }
     inicios.push({ i: m.index, e: m.index + m[0].length, tipo })
   }
   for (let k = 0; k < inicios.length; k++) {
