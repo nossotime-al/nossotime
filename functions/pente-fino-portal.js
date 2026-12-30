@@ -556,12 +556,15 @@ function sinaisDasDatas(x, lista, antigosDela, { agora, soDatas }) {
  * dinheiro mais de uma vez. O total é do governo ou da prefeitura; areas traz a parte de cada pasta (recortar() entrega só a dela).
  * Contrato de R$ 1 bi ou mais é erro de cadastro (como no resumo) e fica fora da soma, contado em "fora".
  */
-function dinheiroDoPortal(pt) {
+// prefeitura do interior que publica no Diário do Estado não é contrato do Governador (30/12: shows da Prefeitura de Murici)
+const deCidade = (c, lugar) => Boolean(lugar && lugar.tipo === 'estado' && c.fonte === 'diario' && /^\W*(?:o |a )?(?:prefeitura|municipio|camara municipal|fundo municipal|secretaria municipal)\b/.test(sem(c.orgao).toLowerCase()))
+function dinheiroDoPortal(pt, lugar) {
   const novo = () => ({ contratado: { n: 0, valor: 0, novos: 0, novos_valor: 0, fora: 0 }, pago: { n: 0, valor: 0, empresas: 0, orgaos: 0 } })
   const total = novo(), areas = {}
   const somar = (orgao, f) => { const p = pastaDoOrgao(orgao); f(total); f(areas[p.chave] ||= { ...novo(), nome: p.nome, area: p.area }) }
   for (const c of pt.contratos || []) {
-    if (FORA_DO_EXECUTIVO.test(sem(c.orgao))) continue
+    // ata de registro de preços é teto de compra futura, não é dinheiro contratado
+    if (c.ata || deCidade(c, lugar) || FORA_DO_EXECUTIVO.test(sem(c.orgao))) continue
     const v = Number(c.valor) || 0, recente = String(c.assinado || c.ini || '') >= INICIO_HISTORICO
     somar(c.orgao, ({ contratado: x }) => { x.n++; if (v >= 1e9) { x.fora++; return } x.valor += v; if (recente) { x.novos++; x.novos_valor += v } })
   }
@@ -607,9 +610,7 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [], 
   const contratosK = new Map() // chave do credor → contratos do portal e do Diário (para as datas)
   const semOrgao = new Set() // chave do credor com contrato de órgão desconhecido (PNCP ou portal sem órgão): não dá para comparar órgão
   const notaOrgao = (k, org) => { if (!k) return; if (!orgaoConhecido(org)) { semOrgao.add(k); return } const s = orgaosDe.get(k) || new Set(); s.add(String(org)); orgaosDe.set(k, s) }
-  // prefeitura do interior que publica no Diário do Estado não é contrato do Governador (30/12: shows da Prefeitura de Murici)
-  const deCidade = (c) => lugar && lugar.tipo === 'estado' && c.fonte === 'diario' && /^\W*(?:o |a )?(?:prefeitura|municipio|camara municipal|fundo municipal|secretaria municipal)\b/.test(sem(c.orgao).toLowerCase())
-  const validos = portal.contratos.filter((c) => !FORA_DO_EXECUTIVO.test(sem(c.orgao)) && !deCidade(c))
+  const validos = portal.contratos.filter((c) => !FORA_DO_EXECUTIVO.test(sem(c.orgao)) && !deCidade(c, lugar))
   // contratos parecidos da mesma empresa com o mesmo órgão no mesmo ano, cada um abaixo do limite, somando acima: compra picada
   // (dono 23/12: o grupo inteiro vira UM caso, com a soma; antes cada contrato virava um alerta)
   const picados = new Map() // cod → grupo
