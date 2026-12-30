@@ -105,13 +105,13 @@ const EMPRESARIAL = '(?:LTDA|EIRELI|EPP|S\\.?\\/?A|ME)\\b'
 const N1 = 'A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9'
 /** Limpa o nome: sem "A empresa", sem CNPJ, endereço nem "doravante". */
 function limparNome(x) {
-  const n = String(x || '').split(/,?\s*\(?(?:CNPJ|inscrit|com o CNPJ|com sede|sediad|estabelecid|pessoa jur|doravante|neste ato|representad|portador|CPF)/i)[0]
-    .replace(/^[\s:.\-–]+/, '').replace(/^(?:e\s+)?(?:a|o)\s+(?=(?:empresa|grupo|sr|organiza))/i, '').replace(/^(?:empresa|sr[ªa]?\.?|organiza[çc][ãa]o da sociedade civil)\s*:?\s+/i, '').replace(/[\s,;.\-–]+$/, '')
+  const n = String(x || '').split(/,?\s*\(?(?:CNPJ|inscrit|com o CNPJ|com sede|sediad|estabelecid|pessoa jur|doravante|neste ato|representad|portador|brasileir|credenciad[ao] para|CPF)/i)[0]
+    .replace(/^[\s:.\-–]+/, '').replace(/^(?:e\s+)?(?:a|o)\s+(?=(?:empresa|grupo|sr|senhor|organiza))/i, '').replace(/^(?:empresa|senhora?|sr[ªaº°]?\.?|organiza[çc][ãa]o da sociedade civil)\s*:?\s+/i, '').replace(/[\s,;.\-–]+$/, '')
   return n.length >= 3 && !PUBLICO.test(n) ? curto(n, 140) : ''
 }
 /** Nome da empresa (ou entidade) de uma publicação: pelo rótulo, pelo "e a empresa X" ou pelo fim de "DAS PARTES". */
 function nomeDaContratada(bloco) {
-  for (const r of ['CONTRATADA', 'CONTRATADO', 'EMPRESA CONTRATADA', 'FORNECEDORA', 'FORNECEDOR', 'FORNECEDOR\\/REGISTRADO', 'FORNECEDOR REGISTRADO', 'DETENTORA', 'LOCADORA', 'LOCADOR', 'EXECUTANTE', 'CREDENCIADA', 'CREDENCIADO', 'EMPRESA', 'ORGANIZAÇÃO DA SOCIEDADE CIVIL(?: \\(OSC\\))?', 'CONVENENTE']) {
+  for (const r of ['CONTRATADA', 'CONTRATADO', 'EMPRESA CONTRATADA', 'FORNECEDORA', 'FORNECEDOR', 'FORNECEDOR\\/REGISTRADO', 'FORNECEDOR REGISTRADO', 'DETENTORA', 'LOCADORA', 'LOCADOR', 'EXECUTANTE', 'CREDENCIADA', 'CREDENCIADO', 'EMPRESA', 'ORGANIZAÇÃO DA SOCIEDADE CIVIL(?: \\(OSC\\))?', 'OSC', 'CONVENENTE', 'PATROCINAD[AO]']) {
     const n = limparNome(campo(bloco, [r]))
     if (n) return n
     // o próximo rótulo não apareceu: vale o começo do campo
@@ -124,6 +124,8 @@ function nomeDaContratada(bloco) {
     // "..., CNPJ nº 1, e a FULANO, inscrita no CNPJ" e "CELEBRAM O ESTADO ..., E A FULANO LTDA, PARA"
     || tenta(new RegExp(`[\\s,](?:e|E)\\s+(?:[ao]|[AO])\\s+(?:empresa\\s+|EMPRESA\\s+)?([${N1}][^,;:]{3,140}?),?\\s*(?=\\(?(?:inscrit|CNPJ|com o CNPJ|doravante))`, 'g'))
     || tenta(new RegExp(`(?:^|[\\s,;:])([${N1}][${N1}&.\\-' ]{3,100}?\\s(?:LTDA|EIRELI|EPP)\\b)`, 'g'))
+    // sem LTDA nem CNPJ: "CELEBRAM O INSTITUTO X E A SRª FULANA PARA", "DAS PARTES: O MUNICÍPIO ... e o CONSÓRCIO Y DO OBJETO"
+    || tenta(new RegExp(`(?<=(?:PARTES|CELEBRA[MD]|celebra[md])[\\s\\S]{0,700}\\s)(?:e|E)\\s+(?:[ao]|[AO])\\s+([${N1}][^;:]{3,200}?)[\\s,.]*(?=\\(?(?:inscrit|CNPJ|portador|brasileir)|\\b(?:D[OA] OBJETO|DA FUNDAMENTA|OBJETO|PROCESSO|Processo|PARA|TENDO|VISANDO|COM VIST)\\b)`, 'g'))
 }
 /** Convênio entre governo e prefeitura: o outro lado é o município. */
 const municipioDoConvenio = (b) => curto((([...b.matchAll(/\bMUNIC[ÍI]PIO\s+D[EAO]\s+(?!MACEI)([A-ZÀ-Ú][A-Za-zÀ-ú' ]{2,40}?)(?=\s*(?:[-–,/.;:]|\d|Rua|Av|CNPJ|inscrit|PARA|OBJETO|O ESTADO|Processo))/gi)][0] || [])[0] || ''), 80)
