@@ -31,15 +31,16 @@ const { lerEdicao, contratosDoDiario } = require('./pente-fino-diario')
       if (q === 'agora') festas = r.compras.filter((x) => x.extra.some((f) => /Festa/.test(f.nome))).map((x) => `${x.sec_nome} | ${x.objeto}`)
       console.log(`alertas ${q}: ${cs.length} contratos, soma ${Math.round(cs.reduce((t, x) => t + x.valor, 0) / 1e6)} mi, maior ${Math.round(Math.max(0, ...cs.map((x) => x.valor)) / 1e6)} mi, ${Object.entries(a).map(([k, v]) => `${k}=${v}`).join(', ')}`)
     }
-    const forma = new Map(); for (const x of conf) { const p = x.trecho.search(/CONTRATAD[AO]|E A EMPRESA|e a empresa/); if (p < 0) continue; const k = x.trecho.slice(p, p + 90).replace(/(?<=.{11})[A-ZÀ-Ú]/g, 'A').replace(/(?<=.{11})[a-zà-ú]/g, 'a').replace(/\d/g, '9').replace(/(A+|a+)/g, (w) => w[0] + w.length); forma.set(k, (forma.get(k) || 0) + 1) }
-    console.log(`-- forma: ${[...forma.values()].reduce((a, b) => a + b, 0)}`); for (const [k, v] of [...forma].slice(0, 25)) console.log(`${v} | ${k}`)
-    for (const [nome, l] of [['festa', festas], ['para conferir', conf.map((c) => `${c.motivo === 'título fora do padrão' ? 'T' : 'N'} ${c.trecho}`)], ['nome estranho', ex.filter((e) => e.contratada.length > 90 || /MUNIC[ÍI]PIO|SECRETARIA|ESTADO DE/i.test(e.contratada)).map((e) => e.contratada)]]) {
-      const em = new Map(); for (const b of l) for (const w of new Set(b.split(' ').map(limpa))) em.set(w, (em.get(w) || 0) + 1)
-      const m = new Map(); for (const b of l) { const k = b.split(' ').map(limpa).map((w) => (em.get(w) >= Math.max(5, l.length * 0.01) ? w : '_')).join(' ').replace(/(_ ){2,}/g, '_ '); const g = k.slice(0, 45); const x = m.get(g) || { n: 0, k }; x.n++; m.set(g, x) }
-      console.log(`-- ${nome}: ${l.length}`)
-      let i = 0
-      for (const x of [...m.values()].sort((a, b) => b.n - a.n).slice(0, 28)) console.log(`${x.n} | ${x.k.slice(0, x.n > 15 && i++ < 3 ? 800 : 260)}`)
-    }
+    // publicação repetida (republicada por erro) somando duas vezes no mesmo contrato, e os grupos de compra picada
+    const vis = new Map(); let rep = 0, repV = 0
+    for (const e of ex) { if (!e.valor || !e.numero) continue; const k = `${e.numero}|${e.contratada}|${e.tipo}|${e.valor}`; if (vis.has(k)) { rep++; repV += e.valor } vis.set(k, 1) }
+    console.log(`repetidas: ${rep} publicações, ${Math.round(repV / 1e6)} mi`)
+    const cs = contratosDoDiario({ ok: true, extratos: ex, fiscais: [] }), porCod = new Map(cs.map((x) => [String(x.cod), x]))
+    const r2 = comprasDoPortal({ ok: true, contratos: cs, link: '', pagos: {} }, d === 'al' ? { tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' } : { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, {})
+    const pic = r2.compras.filter((x) => x.extra.some((f) => /picada/i.test(f.nome)))
+    const palavras = new Map(); for (const e of ex) for (const w of new Set(e.objeto.split(' '))) palavras.set(w, (palavras.get(w) || 0) + 1)
+    console.log(`-- picada: ${pic.length}, cod repetido ${cs.length - porCod.size}`)
+    for (const x of pic) { const g = [x.id.slice(7), ...(x.juntos || [])].map((c) => porCod.get(c)).filter(Boolean); console.log(`${g.length} | ${String(g[0].orgao).slice(0, 60)} | ${g.map((c) => `${c.numero || 's/n'}=${Math.round(c.valor)}@${(c.assinado || '').slice(5)}`).slice(0, 6).join(' ')} | ${g[0].objeto.split(' ').map((w) => (palavras.get(w) >= 8 ? w : '_')).join(' ').slice(0, 170)}`) }
   }))
   process.exit(0)
 })().catch((x) => { console.error(String(x.message || x).slice(0, 300)); process.exit(1) })
