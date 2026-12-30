@@ -78,9 +78,9 @@ function dataDaEdicao(texto) {
 }
 
 /** Rótulos que encerram um campo do extrato (lista fechada: nome de empresa em maiúsculas não corta o campo). */
-const ROTULOS = 'LOCADORA|LOCADOR|LOCATÁRIA|LOCATÁRIO|LOCATARIA|LOCATARIO|CONVENENTE|CONCEDENTE|DETENTORA|FORNECEDORA|INTERVENIENTE|PERÍODO|PERIODO|CONTRATANTE|CONTRATADA|CONTRATADO|EMPRESA CONTRATADA|FORNECEDOR|OBJETO|VALOR GLOBAL|VALOR TOTAL|VALOR|VIGÊNCIA|VIGENCIA|PRAZO|FISCAL DO CONTRATO|GESTOR E FISCAL|GESTOR/FISCAL|FISCAL|GESTOR|DATA DA ASSINATURA|DATA|FUNDAMENTO LEGAL|FUNDAMENTAÇÃO|DOTAÇÃO ORÇAMENTÁRIA|DOTAÇÃO|PROCESSO|SIGNATÁRIOS|ASSINATURA|ÓRGÃO|ORGAO|FONTE|PROGRAMA DE TRABALHO|ELEMENTO DE DESPESA'
+const ROTULOS = 'OBJETO DO CONTRATO|OBJETO DA ATA|VIGÊNCIA DO CONTRATO|VALOR DO CONTRATO|VALOR CONTRATADO|VALOR TOTAL DA ARP|VALIDADE DA ATA|DATA DA ASSINATURA|DATA DE ASSINATURA|SIGNATÁRIOS|DOTAÇÃO ORÇAMENTÁRIA|BASE LEGAL|ORGANIZAÇÃO DA SOCIEDADE CIVIL|PROCESSO ADMINISTRATIVO|LOCADORA|LOCADOR|LOCATÁRIA|LOCATÁRIO|LOCATARIA|LOCATARIO|CONVENENTE|CONCEDENTE|DETENTORA|FORNECEDORA|INTERVENIENTE|PERÍODO|PERIODO|CONTRATANTE|CONTRATADA|CONTRATADO|EMPRESA CONTRATADA|FORNECEDOR|OBJETO|VALOR GLOBAL|VALOR TOTAL|VALOR|VIGÊNCIA|VIGENCIA|PRAZO|FISCAL DO CONTRATO|GESTOR E FISCAL|GESTOR/FISCAL|FISCAL|GESTOR|DATA DA ASSINATURA|DATA|FUNDAMENTO LEGAL|FUNDAMENTAÇÃO|DOTAÇÃO ORÇAMENTÁRIA|DOTAÇÃO|PROCESSO|SIGNATÁRIOS|ASSINATURA|ÓRGÃO|ORGAO|FONTE|PROGRAMA DE TRABALHO|ELEMENTO DE DESPESA'
 /** Versão do leitor: subiu, todas as edições guardadas são relidas pelo texto guardado (diario-textos.js). */
-const VERSAO_LEITOR = 2
+const VERSAO_LEITOR = 3
 /** Campo "RÓTULO: valor" dentro de um bloco, até o próximo rótulo conhecido. */
 function campo(bloco, rotulos) {
   for (const r of rotulos) {
@@ -88,6 +88,49 @@ function campo(bloco, rotulos) {
     if (m) return curto(m[1], 400)
   }
   return ''
+}
+
+/**
+ * Títulos de publicação de contrato (30/12: medido nos textos guardados de dez/2025 a dez/2026). Além de "EXTRATO DO CONTRATO":
+ * "EXTRATO DO TERMO DE CONTRATO", "EXTRATO DO QUINTO TERMO ADITIVO", "SÚMULA DO 1º TERMO DE APOSTILAMENTO", "SÚMULA DO EXTRATO DO
+ * TERMO DO CONTRATO", "EXTRATO: Nº 1/2026 PROCESSO: ... ATA DE RP" (AMGESP) e "EXTRATO: Nº 1/2026 CONTRATANTE: ...".
+ */
+const DE = '(?:D[OAE]S?\\s+)?'
+const ORDINAL = '(?:(?:\\d{1,3}\\s*[ºª°oa.]?|(?:D[ÉE]CIMO|VIG[ÉE]SIMO)(?:[\\s-]+[A-ZÀ-Ú]+)?|PRIMEIRO|SEGUNDO|TERCEIRO|QUARTO|QUINTO|SEXTO|S[ÉE]TIMO|OITAVO|NONO)\\s*)?'
+const TITULO = new RegExp(`(?:EXTRATO|S[ÚU]MULA)\\s*(?::\\s*)?(?:EXTRATO\\s+)?${DE}(?:EXTRATO\\s+${DE})?(?:${ORDINAL}(CONTRATUAL|CONTRATO|TERMO\\s+ADITIVO|ADITIVO|(?:TERMO\\s+)?${DE}APOSTIL\\w+|TERMO\\s+${DE}CONTRATOS?|TERMO\\s+${DE}(?:FOMENTO|COLABORA[ÇC][ÃA]O|CONV[ÊE]NIO|CREDENCIAMENTO|LOCA[ÇC][ÃA]O|RESCIS[ÃA]O)|CONV[ÊE]NIO|RESCIS[ÃA]O|ATA\\s+DE\\s+REGISTRO)|N[º°o.]*\\s*[\\d.\\-/]+\\s*(?:-\\s*)?(?=PROCESSO|CONTRATANTE|${DE}CONTRATO))`, 'gi')
+const tipoDoTitulo = (x) => (/APOSTIL/i.test(x) ? 'apostila' : /RESCIS/i.test(x) ? 'rescisao' : /ADITIVO/i.test(x) ? 'aditivo' : /\bATA\s+DE\s+(?:REGISTRO|RP)\b/i.test(x) ? 'ata' : 'contrato')
+/** Quem assina pelo poder público não é a contratada. */
+const PUBLICO = /^(?:O\s+|A\s+)?(?:MUNIC[ÍI]PIO|ESTADO D|PREFEITURA|GOVERNO|SECRETARIA|AG[ÊE]NCIA D|FUNDO (?:MUNICIPAL|ESTADUAL)|ADMINISTRA[ÇC][ÃA]O P|UNI[ÃA]O\b)/i
+const EMPRESARIAL = '(?:LTDA|EIRELI|EPP|S\\.?\\/?A|ME)\\b'
+const N1 = 'A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9'
+/** Limpa o nome: sem "A empresa", sem CNPJ, endereço nem "doravante". */
+function limparNome(x) {
+  const n = String(x || '').split(/,?\s*\(?(?:CNPJ|inscrit|com o CNPJ|com sede|sediad|estabelecid|pessoa jur|doravante|neste ato|representad|portador|CPF)/i)[0]
+    .replace(/^[\s:.\-–]+/, '').replace(/^(?:e\s+)?(?:a|o)\s+(?=(?:empresa|grupo|sr|organiza))/i, '').replace(/^(?:empresa|sr[ªa]?\.?|organiza[çc][ãa]o da sociedade civil)\s*:?\s+/i, '').replace(/[\s,;.\-–]+$/, '')
+  return n.length >= 3 && !PUBLICO.test(n) ? curto(n, 140) : ''
+}
+/** Nome da empresa (ou entidade) de uma publicação: pelo rótulo, pelo "e a empresa X" ou pelo fim de "DAS PARTES". */
+function nomeDaContratada(bloco) {
+  for (const r of ['CONTRATADA', 'CONTRATADO', 'EMPRESA CONTRATADA', 'FORNECEDORA', 'FORNECEDOR', 'FORNECEDOR\\/REGISTRADO', 'FORNECEDOR REGISTRADO', 'DETENTORA', 'LOCADORA', 'LOCADOR', 'ORGANIZAÇÃO DA SOCIEDADE CIVIL(?: \\(OSC\\))?', 'CONVENENTE']) {
+    const n = limparNome(campo(bloco, [r]))
+    if (n) return n
+    // o próximo rótulo não apareceu: vale o começo do campo
+    const m = bloco.match(new RegExp(`(?:^|\\s)${r}(?:\\s?\\((?:[AOS]|AS|OS|ES)\\))?\\s*:\\s*([\\s\\S]{5,300})`))
+    const c = m && /inscrit|CNPJ|com sede|pessoa jur|doravante|representad/i.test(m[1]) ? limparNome(m[1]) : ''
+    if (c) return c
+  }
+  const tenta = (re) => { for (const m of bloco.matchAll(re)) { const n = limparNome(m[1].split(/\s+E\s+[AO]\s+(?:EMPRESA\s+)?/).pop()); if (n) return n } return '' }
+  return tenta(new RegExp(`\\b(?:empresa|EMPRESA|Empresa)\\s+([${N1}][${N1}&.,\\-' ]{3,140}?\\b${EMPRESARIAL})`, 'g'))
+    // "..., CNPJ nº 1, e a FULANO, inscrita no CNPJ" e "CELEBRAM O ESTADO ..., E A FULANO LTDA, PARA"
+    || tenta(new RegExp(`[\\s,](?:e|E)\\s+(?:[ao]|[AO])\\s+(?:empresa\\s+|EMPRESA\\s+)?([${N1}][^,;:]{3,140}?),?\\s*(?=\\(?(?:inscrit|CNPJ|com o CNPJ|doravante))`, 'g'))
+    || tenta(new RegExp(`(?:^|[\\s,;:])([${N1}][${N1}&.\\-' ]{3,100}?\\s(?:LTDA|EIRELI|EPP)\\b)`, 'g'))
+}
+/** CNPJ da contratada: o que vem depois do nome dela; sem isso, o último do texto só se houver um. */
+function cnpjDe(bloco, nome) {
+  const CNPJ = /\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/g
+  const todos = [...bloco.matchAll(CNPJ)].map((m) => ({ i: m.index, n: m[0].replace(/\D/g, '') }))
+  for (let i = bloco.indexOf(nome); i >= 0; i = bloco.indexOf(nome, i + 1)) { const p = todos.find((c) => c.i > i && c.i - i < nome.length + 120); if (p) return p.n }
+  return todos.length === 1 ? todos[0].n : ''
 }
 
 /**
@@ -99,34 +142,36 @@ function campo(bloco, rotulos) {
 function lerEdicao(texto) {
   const t = String(texto || '').replace(/\r/g, '')
   const extratos = [], conferir = []
-  // Maceió (Diário do Município, 22/12) publica "SÚMULA" no lugar de "EXTRATO", e também termos de fomento, convênios e atas
-  const re = /(?:EXTRATO|S[ÚU]MULA)\s+(?:DO|DE|DA)\s+(CONTRATO|TERMO\s+ADITIVO|[0-9ºª]+\s*TERMO\s+ADITIVO|ADITIVO|TERMO\s+DE\s+FOMENTO|CONV[ÊE]NIO|ATA\s+DE\s+REGISTRO)/gi
   const inicios = []
-  for (let m; (m = re.exec(t));) inicios.push({ i: m.index, tipo: /ADITIVO/i.test(m[1]) ? 'aditivo' : 'contrato' })
+  for (let m; (m = TITULO.exec(t));) {
+    const tipo = tipoDoTitulo(m[1] || t.slice(m.index, m.index + 160))
+    // "EXTRATO DA ATA ... Nº 5" seguido de "EXTRATO: Nº 5 PROCESSO: ..." é uma publicação só: fica o segundo, com o tipo do primeiro
+    const ant = inicios[inicios.length - 1]
+    if (ant && m.index - ant.i < 160 && !/CONTRATAD|EMPRESA\s*:|PARTES|OBJETO|R\$/i.test(t.slice(ant.i, m.index))) { ant.i2 = m.index; continue }
+    inicios.push({ i: m.index, tipo })
+  }
   for (let k = 0; k < inicios.length; k++) {
     const fim = Math.min(k + 1 < inicios.length ? inicios[k + 1].i : t.length, inicios[k].i + 3000)
-    const bloco = t.slice(inicios[k].i, fim).replace(/\s+/g, ' ')
-    const num = (bloco.match(/(?:CONTRATO|ADITIVO)\s*(?:N[º°o.]*\s*)?([\d]{1,6}\s*\/\s*20\d\d)/i) || [])[1] || ''
-    // sem rótulo (súmula em texto corrido): "... e a empresa FULANO LTDA"
-    const contratada = campo(bloco, ['CONTRATADA', 'CONTRATADO', 'EMPRESA CONTRATADA', 'FORNECEDORA', 'FORNECEDOR', 'DETENTORA', 'LOCADORA', 'LOCADOR', 'CONVENENTE'])
-      || ((bloco.match(/\bempresa\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&.,\-' ]{3,140}?\b(?:LTDA|EIRELI|S\.?\/?A|ME|EPP))\b/) || [])[1] || '')
-      // 29/12: sem rótulo e sem "a empresa": o nome com LTDA, EIRELI, ME ou EPP (órgão público não tem; S/A fica de fora porque há estatal)
-      || ((bloco.match(/(?:^|[\s,;:])([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&.\-' ]{3,100}?\s(?:LTDA|EIRELI|EPP)\b)/) || [])[1] || '')
+    const bloco = t.slice(inicios[k].i, fim).replace(/\s+/g, ' '), { tipo } = inicios[k]
+    const num = (bloco.match(/(?:CONTRATO|ADITIVO)(?:(?!PROCESSO)[^0-9]){0,40}?([\d]{1,6}\s*\/\s*20\d\d)/i) || bloco.slice(0, 260).match(/N[º°o.]*\s*:?\s*([\d]{1,6}\s*\/\s*20\d\d)/i) || [])[1] || ''
+    const contratada = nomeDaContratada(bloco)
     if (!contratada) { conferir.push({ numero: num.replace(/\s+/g, ''), motivo: 'não achei o nome da empresa', trecho: curto(bloco, 300) }); continue }
-    const cnpj = ((bloco.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/) || [])[0] || '').replace(/\D/g, '')
-    const valorTxt = campo(bloco, ['VALOR GLOBAL', 'VALOR TOTAL', 'VALOR'])
+    const cnpj = cnpjDe(bloco, contratada)
+    const valorTxt = campo(bloco, ['VALOR GLOBAL', 'VALOR TOTAL(?: DA ARP| DO CONTRATO)?', 'VALOR CONTRATADO', 'VALOR(?: DO CONTRATO)?', 'PREÇO'])
     extratos.push({
-      tipo: inicios[k].tipo, numero: num.replace(/\s+/g, ''),
-      contratante: campo(bloco, ['CONTRATANTE', 'LOCATÁRIA', 'LOCATÁRIO', 'LOCATARIA', 'LOCATARIO', 'CONCEDENTE', 'ÓRGÃO', 'ORGAO']),
-      contratada: curto(contratada.split(/,?\s*(?:CNPJ|inscrit)/i)[0], 140), cnpj,
-      objeto: campo(bloco, ['OBJETO']), valor: reaisNum(valorTxt || bloco), vigencia: campo(bloco, ['VIGÊNCIA', 'VIGENCIA', 'PRAZO', 'PERÍODO', 'PERIODO']),
+      tipo, numero: num.replace(/\s+/g, ''),
+      contratante: campo(bloco, ['CONTRATANTE', 'LOCATÁRIA', 'LOCATÁRIO', 'LOCATARIA', 'LOCATARIO', 'CONCEDENTE', 'ÓRGÃO GERENCIADOR', 'ADMINISTRAÇÃO PÚBLICA(?: ESTADUAL)?', 'ÓRGÃO', 'ORGAO']) || (bloco.match(/PARTES\s*:?\s*O?\s*(MUNIC[ÍI]PIO[\s\S]{5,260}?)(?=,? inscrit|,? e (?:a|o)s? )/i) || [])[1] || '',
+      contratada, cnpj,
+      objeto: (tipo === 'ata' ? 'Ata de registro de preços: ' : '') + campo(bloco, ['OBJETO DA ATA', 'OBJETO DO CONTRATO', 'OBJETO']),
+      // apostila e rescisão citam o valor de antes e o de depois: não somam ao contrato
+      valor: tipo === 'apostila' || tipo === 'rescisao' ? 0 : reaisNum(valorTxt || bloco), vigencia: campo(bloco, ['VIGÊNCIA(?: DO CONTRATO)?', 'VIGENCIA', 'VALIDADE DA ATA', 'PRAZO', 'PERÍODO', 'PERIODO']),
       fiscal: curto(campo(bloco, ['FISCAL DO CONTRATO', 'FISCAL', 'GESTOR E FISCAL', 'GESTOR/FISCAL']).split(/,?\s*(?:matr|cpf)/i)[0], 100),
     })
   }
   // título de extrato ou súmula fora do padrão acima (ex.: "EXTRATO CONTRATUAL", "EXTRATO DE DISPENSA"): também vai para conferir
   const outros = /(?:EXTRATO|S[ÚU]MULA)\b[^\n]{0,80}/g
   for (let m; (m = outros.exec(t));) {
-    if (inicios.some((x) => x.i === m.index)) continue
+    if (inicios.some((x) => x.i === m.index || x.i2 === m.index)) continue
     const trecho = curto(t.slice(m.index, m.index + 600), 300)
     if (!/CONTRAT|ADITIVO|DISPENSA|INEXIGIBILIDADE|CONV[ÊE]NIO|FOMENTO|REGISTRO DE PRE[ÇC]O|LOCA[ÇC][ÃA]O|FORNECIMENTO/i.test(trecho) || !/R\$|CNPJ|OBJETO|N[º°]\s*\d/i.test(trecho)) continue
     conferir.push({ numero: '', motivo: 'título fora do padrão', trecho })

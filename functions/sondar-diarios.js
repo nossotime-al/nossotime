@@ -5,32 +5,25 @@
  */
 const admin = require('firebase-admin')
 const { arquivoNoBalde } = require('./diario-textos')
-const GRUPOS = {
-  al: [/^EXTRATO DE CONTRATO N/i, /^EXTRATO\s*:?\s*N\S*\s*\S+\s*PROCESSO/i, /^EXTRATO DO TERMO DE CONTRATO/i, /^EXTRATO DO \S+ TERMO ADITIVO/i, /^EXTRATO\s*:\s*N\S*\s*\S+\s*CONTRATANTE/i, /^EXTRATO DO TERMO DE FOMENTO/i, /^EXTRATO DA ATA DE REG/i, /^EXTRATO DO \S+ TERMO DE APOST/i],
-  maceio: [/^S[ÚU]MULA DO \S+ TERMO ADITIVO/i, /^S[ÚU]MULA DO TERMO DO CONTRATO/i, /^S[ÚU]MULA (?:DO )?(?:\S+ )?TERMO DE APOST/i, /^S[ÚU]MULA DO TERMO DE FOMENTO/i, /^S[ÚU]MULA DO EXTRATO/i],
-}
 const limpa = (w) => (/\d/.test(w) ? '9' : w)
+const { lerEdicao, contratosDoDiario } = require('./pente-fino-diario')
 ;(async () => {
-  const conta = JSON.parse(process.env.FIREBASE_CONTA)
-  admin.initializeApp({ credential: admin.credential.cert(conta) })
+  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_CONTA)) })
   const balde = admin.storage().bucket('timeoperacao-eb6d2-robo')
-  await Promise.all(Object.keys(GRUPOS).map(async (d) => {
+  await Promise.all(['al', 'maceio'].map(async (d) => {
     const [fs] = await balde.getFiles({ prefix: `diario-textos/${d}/` })
-    const ids = fs.map((f) => f.name.split('/').pop().replace('.txt.gz', '')).sort().reverse().slice(0, 260).filter((_, i) => i % 2 === 0)
-    const blocos = []
-    for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map(async (id) => {
-      const t = (await arquivoNoBalde(d, balde).ler(id)) || ''
-      const ini = [...t.matchAll(/(?:EXTRATO|S[ÚU]MULA)\b[^\n]{0,80}/g)].map((m) => m.index)
-      ini.forEach((a, k) => blocos.push(t.slice(a, Math.min(ini[k + 1] || t.length, a + 1800)).replace(/\s+/g, ' ')))
-    }))
-    for (const g of GRUPOS[d]) {
-      const l = blocos.filter((b) => g.test(b) && b.length > 200)
-      const em = new Map()
-      for (const b of l) for (const w of new Set(b.split(' ').map(limpa))) em.set(w, (em.get(w) || 0) + 1)
-      const min = Math.max(8, l.length * 0.08)
-      console.log(`== ${d} ${g}: ${l.length}`)
-      if (l.length < 12) continue
-      for (const p of [0.2, 0.5, 0.8]) console.log(`> ${l[Math.floor(l.length * p)].split(' ').map(limpa).map((w) => (em.get(w) >= min ? w : '_')).join(' ').replace(/(_ ){2,}/g, '_ ').slice(0, 1300)}`)
+    // só dez/2025 para cá
+    const ids = fs.map((f) => f.name.split('/').pop().replace('.txt.gz', '')).filter((id) => (d === 'al' ? Number(id) >= 51173 : id >= '2025-12-01')).sort()
+    const ex = [], conf = []
+    for (let i = 0; i < ids.length; i += 12) await Promise.all(ids.slice(i, i + 12).map(async (id) => { const r = lerEdicao((await arquivoNoBalde(d, balde).ler(id)) || ''); ex.push(...r.extratos); conf.push(...r.conferir) }))
+    const n = (f) => ex.filter(f).length, tipos = {}; for (const e of ex) tipos[e.tipo] = (tipos[e.tipo] || 0) + 1
+    console.log(`== ${d}: ${ids.length} edições, ${ex.length} extratos ${JSON.stringify(tipos)}, ${conf.length} para conferir, ${contratosDoDiario({ ok: true, extratos: ex, fiscais: [] }).length} contratos`)
+    console.log(`com número ${n((e) => e.numero)}, com CNPJ ${n((e) => e.cnpj)}, com valor ${n((e) => e.valor)}, com objeto ${n((e) => e.objeto)}; nome parece empresa ${n((e) => /LTDA|EIRELI|EPP|\bME\b|S\.?\/?A\b|ASSOCIA|INSTITUT|COOPERATIV|FUNDA/i.test(e.contratada))}; nome com mais de 90 letras ${n((e) => e.contratada.length > 90)}; nome de órgão ${n((e) => /MUNIC[ÍI]PIO|SECRETARIA|ESTADO DE/i.test(e.contratada))}`)
+    for (const [nome, l] of [['para conferir', conf.map((c) => `${c.motivo === 'título fora do padrão' ? 'T' : 'N'} ${c.trecho}`)], ['nome estranho', ex.filter((e) => e.contratada.length > 90 || /MUNIC[ÍI]PIO|SECRETARIA|ESTADO DE/i.test(e.contratada)).map((e) => e.contratada)]]) {
+      const em = new Map(); for (const b of l) for (const w of new Set(b.split(' ').map(limpa))) em.set(w, (em.get(w) || 0) + 1)
+      const m = new Map(); for (const b of l) { const k = b.split(' ').map(limpa).map((w) => (em.get(w) >= Math.max(5, l.length * 0.01) ? w : '_')).join(' ').replace(/(_ ){2,}/g, '_ '); const g = k.slice(0, 45); const x = m.get(g) || { n: 0, k }; x.n++; m.set(g, x) }
+      console.log(`-- ${nome}: ${l.length}`)
+      for (const x of [...m.values()].sort((a, b) => b.n - a.n).slice(0, 28)) console.log(`${x.n} | ${x.k.slice(0, 260)}`)
     }
   }))
   process.exit(0)
