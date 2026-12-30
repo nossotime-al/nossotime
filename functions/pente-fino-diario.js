@@ -295,12 +295,18 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
 function contratosDoDiario(d) {
   if (!d || !d.ok) return []
   const fiscal = new Map(d.fiscais.map((f) => [f.contrato, f.nome]))
-  const porChave = new Map()
+  const porChave = new Map(), vistos = new Set()
   for (const e of d.extratos) {
-    const k = `${e.numero}|${sem(e.contratada).toLowerCase()}`
+    // cada conselho escolar tem o seu contrato nº 1 com a mesma cooperativa: são contratos diferentes
+    const orgao = sem(e.contratante).toLowerCase().replace(/[^a-z0-9]/g, '')
+    const escola = /(?:conselho|caixa)escolar/.test(orgao) ? `-${orgao.replace(/^.*?(?:conselho|caixa)escolar/, '').slice(0, 24)}` : ''
+    const k = `${e.numero}|${sem(e.contratada).toLowerCase()}${escola}`
     // o Diário do Município (SIGPub) manda o arquivo da edição em e.link; o do Estado abre pelo número da edição
-    const c = porChave.get(k) || { fonte: 'diario', ...(e.tipo === 'ata' ? { ata: true } : {}), ...(e.tipo === 'ata' || /CONSELHO ESCOLAR|AGRICULTURA FAMILIAR|CAIXA ESCOLAR/i.test(`${e.contratante} ${e.objeto}`) ? { nao_picada: true } : {}), link: e.link || (e.edicao ? `${BASE}/viewPdf/${e.edicao}` : LINK), cod: `doe-${e.numero || porChave.size}-${sem(e.contratada).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16)}`, numero: e.numero, ano: (e.numero.split('/')[1] || ''), credor: e.contratada + (e.cnpj ? `, CNPJ ${e.cnpj}` : ''), objeto: e.objeto, ini: '', fim: '', assinado: e.dia || '', valor: 0, orgao: e.contratante || 'Outros órgãos', fiscal: '', fiscal_desconhecido: true, fonte: 'diario' }
-    c.valor += e.valor || 0
+    const c = porChave.get(k) || { fonte: 'diario', ...(e.tipo === 'ata' ? { ata: true } : {}), ...(e.tipo === 'ata' || /CONSELHO ESCOLAR|AGRICULTURA FAMILIAR|CAIXA ESCOLAR/i.test(`${e.contratante} ${e.objeto}`) ? { nao_picada: true } : {}), link: e.link || (e.edicao ? `${BASE}/viewPdf/${e.edicao}` : LINK), cod: `doe-${e.numero || porChave.size}-${sem(e.contratada).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16)}${escola}`, numero: e.numero, ano: (e.numero.split('/')[1] || ''), credor: e.contratada + (e.cnpj ? `, CNPJ ${e.cnpj}` : ''), objeto: e.objeto, ini: '', fim: '', assinado: e.dia || '', valor: 0, orgao: e.contratante || 'Outros órgãos', fiscal: '', fiscal_desconhecido: true, fonte: 'diario' }
+    // o mesmo contrato publicado de novo (republicado por incorreção) soma uma vez só; aditivo de mesmo valor continua somando
+    const igual = `${k}|${orgao.slice(0, 40)}|${e.valor}`
+    if (!(e.numero && e.valor && /^(?:contrato|ata)$/.test(e.tipo) && vistos.has(igual))) c.valor += e.valor || 0
+    if (/^(?:contrato|ata)$/.test(e.tipo)) vistos.add(igual)
     // dia da publicação: o filtro de período da Mesa usa (sem ele o extrato aparecia em qualquer período)
     if (e.dia && (!c.assinado || e.dia < c.assinado)) c.assinado = e.dia
     if (!c.objeto && e.objeto) c.objeto = e.objeto

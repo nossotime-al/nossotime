@@ -3669,6 +3669,13 @@ teste('Diários: o leitor 3 entende os títulos de verdade e não inventa public
   ok(lista([{ ...merenda(5), contratante: 'Prefeitura Municipal de Murici; CNPJ 1' }], al).length === 0, 'contrato de prefeitura do interior fica fora do Estado')
   const cs = d.contratosDoDiario({ ok: true, fiscais: [], extratos: [merenda(6), { ...merenda(7), tipo: 'ata', valor: 9e6 }, { ...merenda(8), contratante: 'Prefeitura Municipal de Murici' }] })
   ok(pt.dinheiroDoPortal({ contratos: cs, pagos: {} }, al).contratado.valor === 60000, 'ata e prefeitura do interior não somam no contratado da capa')
+  // republicado por incorreção soma uma vez; aditivo soma; o contrato nº 1 de cada conselho escolar é um contrato
+  const cont = (x) => d.contratosDoDiario({ ok: true, fiscais: [], extratos: x })
+  const obra = { ...merenda(9), contratante: 'SEINFRA', objeto: 'obra', valor: 100 }
+  const o = cont([obra, obra, { ...obra, tipo: 'aditivo', valor: 25 }, { ...obra, tipo: 'aditivo', valor: 25 }])
+  ok(o.length === 1 && o[0].valor === 150, 'contrato republicado não soma em dobro, aditivo soma')
+  const esc = cont([merenda(1), { ...merenda(1), contratante: 'CONSELHO ESCOLAR B' }])
+  ok(esc.length === 2 && new Set(esc.map((c) => c.cod)).size === 2, 'conselhos escolares diferentes não se misturam')
 })
 
 teste('Diários: uma procura por dia, texto guardado, nada pulado e releitura de fundo (dono 29/12)', async () => {
