@@ -607,7 +607,9 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [], 
   const contratosK = new Map() // chave do credor → contratos do portal e do Diário (para as datas)
   const semOrgao = new Set() // chave do credor com contrato de órgão desconhecido (PNCP ou portal sem órgão): não dá para comparar órgão
   const notaOrgao = (k, org) => { if (!k) return; if (!orgaoConhecido(org)) { semOrgao.add(k); return } const s = orgaosDe.get(k) || new Set(); s.add(String(org)); orgaosDe.set(k, s) }
-  const validos = portal.contratos.filter((c) => !FORA_DO_EXECUTIVO.test(sem(c.orgao)))
+  // prefeitura do interior que publica no Diário do Estado não é contrato do Governador (30/12: shows da Prefeitura de Murici)
+  const deCidade = (c) => lugar && lugar.tipo === 'estado' && c.fonte === 'diario' && /^\W*(?:o |a )?(?:prefeitura|municipio|camara municipal|fundo municipal|secretaria municipal)\b/.test(sem(c.orgao).toLowerCase())
+  const validos = portal.contratos.filter((c) => !FORA_DO_EXECUTIVO.test(sem(c.orgao)) && !deCidade(c))
   // contratos parecidos da mesma empresa com o mesmo órgão no mesmo ano, cada um abaixo do limite, somando acima: compra picada
   // (dono 23/12: o grupo inteiro vira UM caso, com a soma; antes cada contrato virava um alerta)
   const picados = new Map() // cod → grupo

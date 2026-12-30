@@ -96,11 +96,11 @@ function campo(bloco, rotulos) {
  * TERMO DO CONTRATO", "EXTRATO: Nº 1/2026 PROCESSO: ... ATA DE RP" (AMGESP) e "EXTRATO: Nº 1/2026 CONTRATANTE: ...".
  */
 const DE = '(?:(?:D[OAE]S?|AO)\\s+)?'
-const ORDINAL = '(?:(?:\\d\\S{0,14}(?:\\s+\\(?[A-ZÀ-Ú]{4,20}\\)?)?|(?:D[ÉE]CIMO|VIG[ÉE]SIMO)(?:[\\s-]+[A-ZÀ-Ú]+)?|PRIMEIRO|SEGUNDO|TERCEIRO|QUARTO|QUINTO|SEXTO|S[ÉE]TIMO|OITAVO|NONO)\\s*)?'
-const TITULO = new RegExp(`(?:EXTRATO|S[ÚU]MULA)\\s*(?::\\s*)?(?:EXTRATO\\s+)?${DE}(?:EXTRATO\\s+${DE})?(?:${ORDINAL}(CONTRATUAL|CONTRATO|TERMO\\s+ADITIVO|ADITIVO|(?:TERMO\\s+)?${DE}APOSTIL\\w+|TERMO\\s+${DE}CONTRATOS?|TERMO\\s+${DE}(?:FOMENTO|COLABORA[ÇC][ÃA]O|CONV[ÊE]NIO|CREDENCIAMENTO|LOCA[ÇC][ÃA]O|RESCIS[ÃA]O)|CONV[ÊE]NIO|RESCIS[ÃA]O|ATA\\s+DE\\s+REGISTRO)|N[º°o.]*\\s*[\\d.\\-/]+\\s*(?:-\\s*)?(?=PROCESSO|CONTRATANTE|${DE}CONTRATO))`, 'gi')
+const ORDINAL = '(?:(?:\\d\\S{0,14}(?:\\s+\\(?[A-ZÀ-Ú]{4,20}\\)?)?|(?:CENT[ÉE]SIMO|D[ÉE]CIMO|[A-Z]{3,9}G[ÉE]SIMO)(?:[\\s-]+[A-ZÀ-Ú]+[ºª]?){0,2}?|PRIMEIRO|SEGUNDO|TERCEIRO|QUARTO|QUINTO|SEXTO|S[ÉE]TIMO|OITAVO|NONO)\\s*)?'
+const TITULO = new RegExp(`(?:EXTRATO|S[ÚU]MULA)\\s*(?::\\s*)?(?:EXTRATO\\s+)?${DE}(?:EXTRATO\\s+${DE})?(?:${ORDINAL}(CONTRATUAL|CONTRATO|TERMO\\s+ADITIVO|ADITIVO|(?:TERMO\\s+)?${DE}APOSTIL\\w+|TERMO\\s+${DE}CONTRATOS?|TERMO\\s+${DE}(?:FOMENTO|COLABORA[ÇC][ÃA]O|CONV[ÊE]NIO|CREDENCIAMENTO|LOCA[ÇC][ÃA]O|RESCIS[ÃA]O)|CONV[ÊE]NIO|RESCIS[ÃA]O|ATA\\s+DE\\s+REGISTRO)|N[º°o.]*\\s*\\d\\S*\\s*(?:-\\s*)?(?=PROCESSO|CONTRATANTE|${DE}CONTRATO))`, 'gi')
 const tipoDoTitulo = (x) => (/APOSTIL/i.test(x) ? 'apostila' : /RESCIS/i.test(x) ? 'rescisao' : /ADITIVO/i.test(x) ? 'aditivo' : /\bATA\s+DE\s+(?:REGISTRO|RP)\b/i.test(x) ? 'ata' : 'contrato')
 /** Quem assina pelo poder público não é a contratada. */
-const PUBLICO = /^(?:O\s+|A\s+)?(?:MUNIC[ÍI]PIO|ESTADO D|PREFEITURA|GOVERNO|SECRETARIA|AG[ÊE]NCIA D|FUNDO (?:MUNICIPAL|ESTADUAL)|ADMINISTRA[ÇC][ÃA]O P|UNI[ÃA]O\b)/i
+const PUBLICO = /^(?:O\s+|A\s+)?(?:MUNIC[ÍI]PIO|ESTADO D|PREFEITURA|GOVERNO|SECRETARIA|AG[ÊE]NCIA D|FUNDO (?:MUNICIPAL|ESTADUAL)|ADMINISTRA[ÇC][ÃA]O P|UNI[ÃA]O(?:\s+FEDERAL|\s*[,(]|$))/i
 const EMPRESARIAL = '(?:LTDA|EIRELI|EPP|S\\.?\\/?A|ME)\\b'
 const N1 = 'A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9'
 /** Limpa o nome: sem "A empresa", sem CNPJ, endereço nem "doravante". */
@@ -125,7 +125,7 @@ function nomeDaContratada(bloco) {
     || tenta(new RegExp(`[\\s,](?:e|E)\\s+(?:[ao]|[AO])\\s+(?:empresa\\s+|EMPRESA\\s+)?([${N1}][^,;:]{3,140}?),?\\s*(?=\\(?(?:inscrit|CNPJ|com o CNPJ|doravante))`, 'g'))
     || tenta(new RegExp(`(?:^|[\\s,;:])([${N1}][${N1}&.\\-' ]{3,100}?\\s(?:LTDA|EIRELI|EPP)\\b)`, 'g'))
     // sem LTDA nem CNPJ: "CELEBRAM O INSTITUTO X E A SRª FULANA PARA", "DAS PARTES: O MUNICÍPIO ... e o CONSÓRCIO Y DO OBJETO"
-    || tenta(new RegExp(`(?<=(?:PARTES|CELEBRA[MD]|celebra[md])[\\s\\S]{0,700}\\s)(?:e|E)\\s+(?:[ao]|[AO])\\s+([${N1}][^;:]{3,200}?)[\\s,.]*(?=\\(?(?:inscrit|CNPJ|portador|brasileir)|\\b(?:D[OA] OBJETO|DA FUNDAMENTA|OBJETO|PROCESSO|Processo|PARA|TENDO|VISANDO|COM VIST)\\b)`, 'g'))
+    || tenta(new RegExp(`(?<=(?:PARTES|CELEBRA[MD]|celebra[md])[\\s\\S]{0,700}\\s)(?:e|E)\\s+(?:[ao]|[AO])\\s+([${N1}][^;:]{3,200}?)[\\s,.]*(?=\\(?(?:inscrit|CNPJ|portador|brasileir)|\\b(?:D[OA] OBJETO|DA FUNDAMENTA|OBJETO|PROCESSO|Processo|PARA|TENDO|VISANDO|COM VIST)\\b|\\s*$)`, 'g'))
 }
 /** Convênio entre governo e prefeitura: o outro lado é o município. */
 const municipioDoConvenio = (b) => curto((([...b.matchAll(/\bMUNIC[ÍI]PIO\s+D[EAO]\s+(?!MACEI)([A-ZÀ-Ú][A-Za-zÀ-ú' ]{2,40}?)(?=\s*(?:[-–,/.;:]|\d|Rua|Av|CNPJ|inscrit|PARA|OBJETO|O ESTADO|Processo))/gi)][0] || [])[0] || ''), 80)
@@ -149,7 +149,7 @@ function lerEdicao(texto, tam = 300) {
   const inicios = []
   for (let m; (m = TITULO.exec(t));) {
     // no meio da frase ("publicação do extrato contratual no Diário Oficial") não é título
-    if (m[0][0] === 'e' || /\b(?:do|o|deste|presente|d[oe] presente)\s+$/.test(t.slice(Math.max(0, m.index - 14), m.index)) || /^\s*n[oa]\s+(?:D[OI]|Di[áa]rio|Portal|imprensa)/.test(t.slice(m.index + m[0].length, m.index + m[0].length + 20))) continue
+    if (m[0][0] === 'e' || !/^(?:EXTRATO|S[ÚU]MULA)/.test(m[0]) && /\b(?:do|o|deste|presente|d[oe] presente)\s+$/.test(t.slice(Math.max(0, m.index - 14), m.index)) || /^\s*n[oa]\s+(?:D[OI]|Di[áa]rio|Portal|imprensa)/.test(t.slice(m.index + m[0].length, m.index + m[0].length + 20))) continue
     const tipo = tipoDoTitulo(m[1] || t.slice(m.index, m.index + 160))
     // "EXTRATO DA ATA ... Nº 5" seguido de "EXTRATO: Nº 5 PROCESSO: ..." é uma publicação só: fica o segundo, com o tipo do primeiro
     const ant = inicios[inicios.length - 1]
