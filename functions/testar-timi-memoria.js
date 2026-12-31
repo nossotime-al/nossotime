@@ -83,6 +83,9 @@ const guardadas = () => [...banco.entries()].filter(([k]) => k.startsWith('insti
   completa = { resposta: 'FORA' }
   for (const gasto of [2, 0]) { r = await perguntar({ texto: 'Qual a capital da França?' }); assert.ok(r.resposta === memo.FORA && pedidos.length === gasto, 'respondeu pergunta de fora do Nosso Time') }
   assert.ok(/SÓ O NOSSO TIME/.test(require('./timi').regrasTimi({ itens: [], reunioes: [], lembretes: [], anotacoes: [] }, true)) && require('./timi').respostaTimi({ resposta: 'FORA' }, { itens: [], reunioes: [] }).resposta === memo.FORA, 'a conversa com o contexto da pessoa aceita pergunta de fora')
+  // explicou o termo e ainda mandou procurar: vale a explicação; número continua indo para a busca (treino de 30/12)
+  { const x = (procurar, resposta) => require('./timi').respostaTimi({ resposta, procurar }, { itens: [], reunioes: [], dados: 'x' }).procurar, ex = 'É quando a lei permite contratar sem fazer a licitação comum.'
+    assert.ok(!x('o que é dispensa de licitação?', ex) && x('o que é dispensa de licitação?', '') && x('quantas dispensas de licitação este ano?', ex), 'trocou a explicação do termo por busca de dado') }
   // o que foi aprendido antes desta regra não vale mais
   { const [k1, v1] = guardadas()[0]; banco.set(k1, { ...v1, regra: undefined, resposta: 'Paris.' }); r = await perguntar({ texto: 'Qual a capital da França?' }); assert.strictEqual(r.resposta, memo.FORA, 'usou resposta aprendida antes do limite') }
 

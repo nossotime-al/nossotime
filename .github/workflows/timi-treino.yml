@@ -5,6 +5,9 @@ name: Treino do Timi (todo dia)
 on:
   schedule:
     - cron: '10 8 * * *' # 5h10 em Maceió
+    # em 30/12 o GitHub atrasou o das 5h10. Os de reserva só fazem a prova se a do dia ainda não foi guardada
+    - cron: '40 11 * * *' # 8h40
+    - cron: '40 16 * * *' # 13h40
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,15 +21,23 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm ci --no-audit --no-fund # as regras do Timi saem do código do app
       - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
         working-directory: functions
-      - run: node functions/timi-treino-guardar.js usadas /tmp/usadas.json
+      - id: hoje
+        run: r=$(node functions/timi-treino-guardar.js hoje) && echo "feita=$r" | tee -a "$GITHUB_OUTPUT"
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
-      - run: node --no-warnings functions/timi-treino-robo.js /tmp/usadas.json /tmp/resultado.json
+      - if: steps.hoje.outputs.feita == 'nao'
+        run: npm ci --no-audit --no-fund # as regras do Timi saem do código do app
+      - if: steps.hoje.outputs.feita == 'nao'
+        run: node functions/timi-treino-guardar.js usadas /tmp/usadas.json
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+      - if: steps.hoje.outputs.feita == 'nao'
+        run: node --no-warnings functions/timi-treino-robo.js /tmp/usadas.json /tmp/resultado.json
         env:
           GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
-      - run: node functions/timi-treino-guardar.js guardar /tmp/resultado.json
+      - if: steps.hoje.outputs.feita == 'nao'
+        run: node functions/timi-treino-guardar.js guardar /tmp/resultado.json
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}

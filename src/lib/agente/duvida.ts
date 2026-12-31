@@ -27,6 +27,9 @@ export function emDuvida(r: Entendido, dito: string, c: Contexto): boolean {
     return [...c.vida.itens.filter((i) => !fechado(i)).map((i) => i.titulo), ...c.vida.reunioes.filter((x) => x.status === 'agendada').map((x) => x.assunto)].some((t) => dele(t).some((w) => suas.has(w)))
   }
   if (j.formato !== 'resposta' || j.abrir || /^Isso eu ainda não/.test(j.resposta) || r.pendente || /\b(?:monitor\w+|obras?)\b/.test(b)) return false
+  // "quantas cadeiras já chegaram?": ele ia dizer com quem está o cartão, sem o número
+  const qt = /\bquant[oa]s ([a-z]{4,})/.exec(b)
+  if (qt && j.itens.length === 1 && !/^(?:dias?|horas?|semanas?|comandos?|tarefas?|cartoes|cartao|reuni\w+|lembretes?|pessoas|mensagens|vezes|atrasad\w+)$/.test(qt[1]) && !/^\d/.test(j.resposta)) return true
   // "Carlos, a chave tá na recepção": é recado, e ele ia contar os cartões do Carlos
   if (!ehPergunta(dito) && !/\?\s*$/.test(dito)) return !CONSULTA.test(b) && suas.size > 2 && lerPessoas(dito, gente(c)).achadas.length === 1
   // perguntou quem, e a resposta não tem ninguém

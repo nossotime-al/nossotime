@@ -1,13 +1,7 @@
-# Frases que as regras erravam por certeza demais (rodadas do robô de 29/12) e parecidas: agora vão ao Gemini (src/lib/agente/duvida.ts)
-Timi, manda aquele ofício do MP pra Rita dar uma olhada.
-Rita, dá uma olhada nesse ofício do Ministério Público.
-Avisa que não dou conta de ir na reunião do orçamento.
-Timi, avisa que não vou conseguir colar na reunião do orçamento.
-Timi, passa pro Carlos cuidar da revisão da frota.
-Timi, pode liberar o prazo extra que o Marcos pediu pro telhado.
-Timi, diz pro Marcos que não rola esse prazo extra pro telhado.
-Carlos, a chave tá lá na recepção, viu.
-Rita, o fornecedor já chegou aí embaixo
-Quem foi que mandou o comando da frota?
-Rita, compra mais merenda
-Carlos, varre o pátio da creche
+Timi, muda o prazo das vacinas, tipo, pro dia 8 de janeiro, sabe como é.
+Marcos, por que mais prazo no telhado? pressa.
+Timi, tu é muito lerdo, não entende nada.
+Timi, tu é muito lerdo, não acerta uma.
+a Ana respondeu alguma coisa?
+cobra os dois
+a da merenda é que horas?

@@ -17,7 +17,7 @@ const CASOS = [
   ...todos('regras', '', 'O que está atrasado?', 'Qual a minha agenda amanhã?', 'O que está com o Carlos?', 'Cobra o Carlos do mutirão', 'Ana, levantar o estoque até sexta', 'Marca uma reunião com a Rita amanhã às 10h sobre a merenda', 'Como peço mais prazo?', 'Quem é você?', 'hummm', 'seu burro', 'Que horas são?'),
   // na dúvida passa a vez (dono 29/12 11h12): fala de um cartão que já existe, é recado, ou a resposta não diz quem
   ...todos('apoio', '', 'Timi, manda aquele ofício do MP pra Rita dar uma olhada.', 'Avisa que não dou conta de ir na reunião do orçamento.', 'Timi, passa pro Carlos cuidar da revisão da frota.', 'Timi, pode liberar o prazo extra que o Marcos pediu pro telhado.',
-    'Timi, diz pro Marcos que não rola esse prazo extra pro telhado.', 'Carlos, a chave tá lá na recepção, viu.', 'Quem foi que mandou o comando da frota?'),
+    'Timi, diz pro Marcos que não rola esse prazo extra pro telhado.', 'Carlos, a chave tá lá na recepção, viu.', 'Quem foi que mandou o comando da frota?', 'Quantas cadeiras já chegaram no estoque?'), ...todos('regras', '', 'quantos dias faltam para as vacinas?'),
   ...todos('regras', '', 'manda o Carlos resolver o mutirão do Benedito Bentes amanhã', 'cria um comando para o Carlos limpar a creche', 'fala com a Rita que a merenda chegou', 'o Carlos já concluiu o mutirão?', 'Quem fechou a compra das cadeiras?', 'me lembra da frota'),
   // continua a conversa do apoio
   ...todos('apoio', 'pergunta', 'sim', 'Carlos', 'com a Ana, às 15h'), ...todos('apoio', 'resposta', 'explica melhor', 'está errado'),

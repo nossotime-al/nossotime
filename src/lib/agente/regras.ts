@@ -320,7 +320,7 @@ function soONome(t: string, b: string, c: Contexto): Entendido | null {
 /** "reabre a pintura", e não existe cartão disso. */
 function semCartao(t: string, c: Contexto): Entendido | null {
   const m = /^(?:reabr|cobr|conclu|encerr|finaliz|adi|arquiv)[a-z]* (?:[oa]s? )?(?=[a-z]{4,})/.exec(base(t))
-  return m && t.length < 60 && !lerPessoas(t, gente(c)).achadas.length ? diz(`Não achei nenhum comando sobre "${arruma(t.slice(m[0].length)).replace(/[.!]+$/, '')}". Diga outra palavra do nome dele.`) : null
+  return m && t.length < 60 && !/^(?:[oa]s )?(?:dois|duas|ambos|ambas)[\s.!]*$/.test(base(t.slice(m[0].length)).trim()) && !lerPessoas(t, gente(c)).achadas.length ? diz(`Não achei nenhum comando sobre "${arruma(t.slice(m[0].length)).replace(/[.!]+$/, '')}". Diga outra palavra do nome dele.`) : null
 }
 export function sobreQuem(dito: string, c: Contexto): Entendido | null {
   if (c.pendente || c.comFicha) return null
@@ -406,7 +406,7 @@ export function ajustarFicha(dito: string, campos: Campo[], v: Record<string, st
   if (pedeSocorro(dito) || semSentido(dito, true) || temOfensa(dito) || contraGente(dito)) return null
   if (perguntaDaAgenda(dito, agora) || perguntaDoQueMandaram(dito) || quemConvidou(dito) || metasComigo(dito)) return null
   // "hoje não, amanhã": vale o que veio depois; "10 da manhã" é hora (rodada de 28/12 6h)
-  const t = arruma(dito).replace(/^(?:hoje|amanhã|amanha|segunda|terça|terca|quarta|quinta|sexta|sábado|sabado|domingo|dia \d{1,2}) n[ãa]o[, ]+(?:[ée] )?(?=\S)/iu, '').replace(/^(?=\d{1,2}(?::\d\d)? (?:e meia )?da (?:manhã|manha|tarde|noite)[.!]?$)/i, 'às '), b = base(t)
+  const t = arruma(dito).replace(/^quem (?:faz|vai fazer|cuida|vai cuidar|resolve|vai|fica) (?:disso )?(?=[ée] )/i, '').replace(/^(?:hoje|amanhã|amanha|segunda|terça|terca|quarta|quinta|sexta|sábado|sabado|domingo|dia \d{1,2}) n[ãa]o[, ]+(?:[ée] )?(?=\S)/iu, '').replace(/^(?=\d{1,2}(?::\d\d)? (?:e meia )?da (?:manhã|manha|tarde|noite)[.!]?$)/i, 'às '), b = base(t)
   // "pode ser", "sim", com o formulário pronto na tela: quem confirma é o botão
   if (campos.length && !campo0(campos, v) && /^(?:(?:ok|okay|sim|pode|pode ser|certo|beleza|isso|confirmo|confirma|esta bom|ta bom|perfeito|fechado)[\s,.!]*)+$/.test(b)) return { v, mudou: '', pergunta: 'Está pronto. Confira e toque no botão para confirmar.' }
   // "troca hoje por amanhã": a palavra está escrita no texto que está na tela
@@ -419,8 +419,10 @@ export function ajustarFicha(dito: string, campos: Campo[], v: Record<string, st
   const pg = /^pergunt\w* (?:(?:para|pra) (?:ele|ela) )?se (?:ele |ela )?(?=\S)/.exec(b); if (pg && campos.some((x) => x.k === 'texto') && !campos.some((x) => x.k === 'titulo')) return { v: { ...v, texto: `${maiuscula(t.slice(pg[0].length).replace(/[?.!]+$/, ''))}?` }, mudou: 'o texto' }
   // "na escola do Jacintinho", no comando aberto, que não tem campo de lugar: entra no assunto
   if (v.titulo && campos.some((x) => x.k === 'prazo' && /prazo/i.test(x.nome)) && !campos.some((x) => x.k === 'local') && /^(?:e |la )?(?:n[oa]s?) (?!lugar\b|prazo\b|verdade\b|mesm[oa]\b|minha\b|meu\b)[a-z]/.test(b) && b.length < 50 && !/\?$/.test(b) && !lerData(t, agora).temDia && !lerData(t, agora).temHora && !base(v.titulo).endsWith(b)) return { v: { ...v, titulo: `${v.titulo} ${t.replace(/^(?:e|l[áa]) /i, '').replace(/[.!]+$/, '').replace(/^N/, 'n')}` }, mudou: 'o assunto' }
+  // "é uma mensagem mesmo", com a mensagem aberta: só confirma, não é o texto (rodada de 30/12)
+  if (campos.some((x) => x.k === 'texto') && !campos.some((x) => x.k === 'titulo') && /^(?:(?:sim|isso|e|eh|so|uma?|quero) )+(?:mensagem|recado)(?: (?:mesmo|sim|so))*[.!]?$/.test(b)) return { v, mudou: '' }
   // "a da merenda", com a reunião da merenda aberta: é essa mesma
-  if (mais.titulo && /^(?:e |eh |nao[, ]+)?(?:[oa] )?(?:d?[oa]s? |ess[ea] )/.test(b) && !/\?/.test(b) && palavras(b).length && peloAssunto([mais.titulo], t.replace(/^\s*(?:é |não,? )/i, ''), (x) => x).length) return { v, mudou: '' }
+  if (mais.titulo && /^(?:e |eh |nao[, ]+)?(?:[oa] )?(?:(?:d|pel)?[oa]s? |ess[ea] )/.test(b) && !/\?/.test(b) && palavras(b).length && peloAssunto([mais.titulo], t.replace(/^\s*(?:(?:é |não,? )|pel[oa]s? )/i, ''), (x) => x).length) return { v, mudou: '' }
   if (/^(?:entao |pode |melhor )*(?:aprov|neg|recus|autoriz|aceit)\w*(?: (?:o|a|esse|ele|ela|pedido|prazo|entao))*[.!]?$/.test(b)) return null
   if (campos.some((x) => x.k === 'prazo') && !campos.some((x) => x.k === 'titulo') && new RegExp(`^${OUTRA_CONTA}`).test(b)) return null
   if (mais.resto) { const vazio = campo0(campos, v); return vazio && palavras(t).length && !new RegExp(`^(?:${VERBO_FORTE}|(?:nao[, ]+)?(?:deixa|cancela|esquece))\\b`).test(b) ? { v: { ...v, [vazio.k]: maiuscula(dito.trim()) }, mudou: vazio.nome.toLowerCase(), pergunta: preenchi(vazio) } : null }
@@ -477,6 +479,11 @@ export function ajustarFicha(dito: string, campos: Campo[], v: Record<string, st
   const u = lerUrgencia(t); if (campo('nivel')?.opcoes?.some(([o]) => o === u.nivel) && u.trechos.length) { novo.nivel = u.nivel; tr.push(...u.trechos); disse.push('a urgência') }
   const sobra = palavras(semTrechos(t, tr)).filter((w) => !new RegExp(`^(?:${MUDAR}|nao|verdade|desculpa|errei|alias|tambem|como|junt[oa]s?|ajud\\w*|ele|ela|eles|elas|prazo|data|dia|hora|horario|reuniao|local|lugar|pessoas?|responsavel|fica|melhor|entao|sem|agora|vai|ser|sera)$`).test(w))
   if (disse.length && !sobra.length) return pronto()
+  // "no refeitório", na reunião aberta: é o lugar. "ah, e os talheres também", no comando: entra no assunto (rodada de 31/12)
+  const lg = !disse.length && campo('local') && /^(?:(?:vai ser|pode ser|la|e|eh|sera|nao|na verdade|melhor),? )*n[oa] (?!(?:lugar|prazo|verdade|assunto|titulo|mesm[oa]|parte|minha|meu|agenda|proxim[oa])\b)(?=[a-z]{4})/.exec(b)
+  if (lg && b.length < 50 && !/[?]/.test(b)) { novo.local = maiuscula(t.slice(lg[0].length).replace(/[\s.!]+$/, '')); disse.push('o local'); return pronto() }
+  const mt = !disse.length && v.titulo && campos.some((x) => x.k === 'prazo') && /^(?:(?:ah|opa|e|ai),? )?(e [oa]s? \p{Ll}[\p{Ll} ]{2,40}?)(?:,? tamb[ée]m)?[.!]?$/u.exec(dito.trim().replace(/^(?:Ah|Opa|E|A[íi])\b/, (x) => x.toLowerCase()))
+  if (mt && !/ (?:é|vai|fica|tem|est[áa]) /.test(` ${mt[1]} `)) { novo.titulo = `${v.titulo} ${mt[1]}`; disse.push('o assunto'); return pronto() }
   // "a cor é azul", com o comando na tela: é detalhe do pedido e vai para a descrição
   const de0 = campos.find((c) => c.k === 'texto' && c.nome === 'Descrição'); if (de0 && !disse.length && /^(?:e )?(?:o|a|os|as|tem que ser|precisa ser) (?:[a-z]+ ){1,4}?(?:e|eh|sao|sera|vai ser|tem que ser|deve ser) \S/.test(b) && !/\b(?:prazo|responsavel|assunto|titulo)\b/.test(b)) return { v: { ...v, [de0.k]: [v[de0.k], maiuscula(t.trim())].filter(Boolean).join('\n') }, mudou: 'a descrição' }
   // falta escrever a mensagem, o motivo ou a resposta: o que ele disser é isso
@@ -573,6 +580,8 @@ const porPrazo = (a: Item, b: Item) => a.prazo - b.prazo
 function comAlvo(a: AcaoTimi, resto: string, c: Contexto, frase: string, vazio: string): Entendido | null {
   const agora = c.agora ?? Date.now(), b = base(resto), todos = c.vida.itens, pool = todos.filter((i) => c.pode(a.acao, i)).sort(porPrazo)
   const limpo = b.replace(/\b(?:que )?(?:chegou|chegaram|recebi|mandei|me mandaram|esta comigo|estao comigo|comigo|novos?|novas?|o que|quem|(?:todo )?mundo)\b/g, ' ')
+  // "cobra os dois": só os dois de que ele acabou de falar; senão, quem entende é o apoio (rodada de 31/12)
+  const osDois = /^\W*(?:[oa]s )?(?:dois|duas|ambos|ambas)[\s.!]*$/.test(b); if (osDois) return c.ultimos.length === 2 && c.ultimos.every((id) => pool.some((i) => i.id === id)) ? { j: { ...a, resposta: frase, itens: [...c.ultimos] } } : null
   let l = pool
   if (FLAGS.atrasado.test(b)) l = l.filter((i) => atrasado(i, agora))
   if (FLAGS.urgente.test(b)) l = l.filter((i) => i.nivel === 'urgente')
@@ -793,7 +802,7 @@ function assunto(t: string): string {
   const [p, ...r] = x.split(' '), v = CONJ[base(p ?? '')]
   return maiuscula([v ?? (/(?:ar|er|ir)em$/.test(base(p ?? '')) ? p.slice(0, -2) : p), ...r].join(' '))
 }
-const montado = (f: ComandoMontado['formato'], x: Partial<ComandoMontado>): ComandoMontado => ({ transcricao: '', formato: f, pessoas: [], responsavel: '', titulo: '', descricao: '', prazo: 0, nivel: 'normal', local: '', duvida: '', ...x })
+const montado = (f: ComandoMontado['formato'], x: Partial<ComandoMontado>): ComandoMontado => ({ transcricao: '', formato: f, pessoas: [], responsavel: '', titulo: '', descricao: '', prazo: 0, nivel: 'normal', local: '', duvida: '', ...x, ...(x.titulo ? { titulo: x.titulo.replace(/[\s,;:]+[\s.,;:]*$/, '').replace(/(?<=\p{Ll}{3})\.$/u, '') } : {}) })
 /** Título curto; o que passa disso vai inteiro no pedido. */
 function tituloEPedido(x0: string): [string, string] {
   // "Rita e Ana vão montar": o assunto é montar
