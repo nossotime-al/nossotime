@@ -40,15 +40,22 @@ function sortear(acaso = Math.random) {
   const de = (grupo, l) => l.map(([quer, tem, espera]) => ({ grupo, quer, tem, espera }))
   return [...de('criar', criar), ...de('agir', sorteia(AGIR, 10, acaso)), ...de('perguntar', sorteia(PERGUNTAR, 10, acaso)), ...de('conversar', sorteia(CONVERSAR, 10, acaso)), ...de('ofensa', OFENSA)]
 }
+/** Cada situação sai com um jeito sorteado: em 30/12, com 100 frases usadas, o Gemini já só repetia e a prova parou. */
+const JEITOS = ['com muita pressa, faltando palavra', 'começando pela coisa, e não pelo pedido', 'como quem manda áudio e se enrola um pouco', 'bem educado', 'curto e seco', 'com abreviação de celular (vc, q, pra, hj)', 'com gíria nordestina forte', 'como pergunta ou pedido de favor', 'com uma explicação curta junto', 'com erro de digitação leve', 'como um chefe cansado', 'como quem conversa com um amigo', 'sem nenhuma gíria', 'com o verbo no fim']
+/** O que conta como a mesma frase: sem acento, ponto nem maiúscula ("Xablau." é "Xablau"). */
+const chaveDa = (f) => sem(f).replace(/[^a-z0-9]+/g, ' ').trim()
+const VARIAS = 4
+/** As frases usadas que falam das mesmas coisas, e as últimas. */
+const parecidas = (l, usadas) => [...new Set([...usadas.filter((f) => l.some((x) => x.tem.length && x.tem.every((t) => sem(f).includes(t)))).slice(-160), ...usadas.slice(-60)])]
 /** O pedido ao Gemini: só o jeito de falar. */
-const pedido = (l, usadas) => [
-  'Você escreve frases para treinar um assistente de um app de trabalho de prefeitura. Para cada situação numerada, escreva UMA frase que um servidor ou secretário de Alagoas falaria ou digitaria no celular para o assistente, que se chama Timi.',
+const pedido = (l, usadas, acaso = Math.random) => [
+  `Você escreve frases para treinar um assistente de um app de trabalho de prefeitura. Para cada situação numerada, escreva ${VARIAS} frases bem diferentes entre si, que um servidor ou secretário de Alagoas falaria ou digitaria no celular para o assistente, que se chama Timi. O jeito entre parênteses vale para as frases daquela situação.`,
   'Fale como gente: informal, com gíria, abreviação ou jeito do Nordeste em boa parte delas, e cada frase de um jeito diferente. Só uma em cada cinco chama o Timi pelo nome. Fuja do jeito óbvio e do verbo que está na situação. No máximo 16 palavras.',
   'A frase tem de dizer tudo o que a situação diz: a pessoa pelo primeiro nome, a coisa, o dia e a hora, quando houver. Não acrescente dia, pessoa nem pedido que não está nela. Use números em algarismos.',
   'Sem palavrão pesado, sem ofensa a raça, religião, corpo, deficiência ou sexo, sem emoji.',
   usadas.length ? `NÃO repita nem imite estas, que já foram usadas:\n${usadas.join('\n')}` : '',
-  'Responda SÓ com JSON: {"frases":["frase da situação 1","frase da situação 2"]}, na mesma ordem e quantidade.',
-  `SITUAÇÕES:\n${l.map((x, k) => `${k + 1}. ${x.quer}`).join('\n')}`,
+  'Responda SÓ com JSON: {"frases":[["frase 1 da situação 1","frase 2 da situação 1"],["frase 1 da situação 2","frase 2 da situação 2"]]}, uma lista para cada situação, na mesma ordem.',
+  `SITUAÇÕES:\n${l.map((x, k) => `${k + 1}. ${x.quer} (${x.espera === 'sem' ? `começando com a letra ${um([...'abcdefghijlmnopqrstuvxz'], acaso)}` : um(JEITOS, acaso)})`).join('\n')}`,
 ].filter(Boolean).join('\n')
 /** A frase diz mesmo o que a situação pede? Se o Gemini esqueceu a pessoa ou a coisa, ela não vale para a prova. */
 const serve = (x, f) => typeof f === 'string' && f.length >= 3 && f.length <= 160 && x.tem.every((t) => sem(f).includes(t))
@@ -68,4 +75,4 @@ function certo(x, j) {
   if (e.dia && diaDe(j.prazo) !== e.dia) return false
   return !e.tem || sem(`${j.titulo} ${j.descricao}`).includes(e.tem)
 }
-module.exports = { sortear, pedido, serve, certo, sem }
+module.exports = { chaveDa, parecidas, sortear, pedido, serve, certo, sem }
