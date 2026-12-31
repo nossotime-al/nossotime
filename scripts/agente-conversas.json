@@ -3729,6 +3729,85 @@
   ],
   "quantos dias faltam para as vacinas?": [
    "Prazo: 29/12/2026, 10:00, faltam 3 dias. [vacina]"
+  ],
+  "o que tem de reunião essa semana?|a da merenda é que horas?|avisa todo mundo que eu vou atrasar": [
+   "Você não tem reunião esta semana.",
+   "28/12 às 09:00, Merenda escolar. [merenda]",
+   "Para todos de uma vez, use os Avisos, no"
+  ],
+  "manda o Marcos trocar o cadeado do portão|bota urgente|e a Rita vai junto": [
+   "Comando | Novo comando | titulo=Trocar o cadeado do portão; pessoas=marcos; responsavel=marcos; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Trocar o cadeado do portão; pessoas=marcos; responsavel=marcos; prazo=2026-12-28T18:00; nivel=urgente",
+   "Comando | Novo comando | titulo=Trocar o cadeado do portão; pessoas=marcos,rita; responsavel=marcos; prazo=2026-12-28T18:00; nivel=urgente"
+  ],
+  "bom dia|o que vence primeiro?|dá mais dois dias pra ele": [
+   "Bom dia, Paulo. 1 vence hoje. [oficio,telhado,mutirao]",
+   "Responder ao ofício do Ministério Públic [oficio]",
+   "Novo prazo | Responder ao ofício do Ministério Público | prazo=2026-12-28T14:00"
+  ],
+  "quero mandar um recado|pra Ana|o motorista já saiu": [
+   "Para quem, e o que eu digo?",
+   "Mensagem | Mensagem no chat | pessoa=ana",
+   "Mensagem | Mensagem no chat | pessoa=ana; texto=O motorista já saiu"
+  ],
+  "reunião com o Carlos|sexta às 3 da tarde|no refeitório": [
+   "Para que dia e hora?",
+   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2027-01-01T15:00; modo=presencial",
+   "Reunião | Nova reunião | titulo=Reunião com Carlos; pessoas=carlos; prazo=2027-01-01T15:00; local=Refeitório; modo=presencial"
+  ],
+  "como tá o telhado?|quem tá cuidando?|passa pro Carlos então": [
+   "Está com Marcos Dias. [telhado]",
+   "Está com Marcos Dias. Prazo: 25/12/2026, [telhado]",
+   "Passar para outra pessoa | Consertar o telhado da escola | pessoa=carlos"
+  ],
+  "lembrete|buscar o bolo|amanhã de tarde": [
+   "Lembrar de quê, e em que dia?",
+   "Lembrete | Novo lembrete | titulo=Buscar o bolo; dia=2026-12-26; nivel=normal",
+   "Lembrete | Novo lembrete | titulo=Buscar o bolo, às 15:00; dia=2026-12-27; nivel=normal"
+  ],
+  "cria uma tarefa pra Rita|contar os pratos|ah, e os talheres também": [
+   "O que Rita precisa fazer, e até quando?",
+   "Comando | Novo comando | titulo=Contar os pratos; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Contar os pratos e os talheres; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "fala pro Marcos que a tinta acabou|não, pro Carlos|manda": [
+   "Mensagem | Mensagem no chat | pessoa=marcos; texto=A tinta acabou",
+   "Mensagem | Mensagem no chat | pessoa=carlos; texto=A tinta acabou",
+   "Mensagem | Mensagem no chat | pessoa=carlos; texto=A tinta acabou"
+  ],
+  "Timi, muda o prazo das vacinas, tipo, pro dia 8 de janeiro, sabe como é.": [
+   "Novo prazo | Levantar o estoque de vacinas | prazo=2027-01-08T18:00"
+  ],
+  "Timi, tu é muito lerdo, não entende nada.": [
+   "Vamos manter o respeito por aqui. Como p"
+  ],
+  "Timi, tu é muito lerdo, não acerta uma.": [
+   "Vamos manter o respeito por aqui. Como p"
+  ],
+  "Agendar reunião com Rita sobre transporte escolar, dia 5 de janeiro às 10 horas.": [
+   "Reunião | Nova reunião | titulo=Transporte escolar; pessoas=rita; prazo=2027-01-05T10:00; modo=presencial"
+  ],
+  "o que está atrasado?|cobra os dois": [
+   "2 atrasados que você mandou. [mutirao,telhado]",
+   "Cobrança | 2 cartões | texto=Preciso da posição deste comando hoje."
+  ],
+  "marca reunião com a Ana amanhã às 10h|na escola nova|na verdade no refeitório": [
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T10:00; modo=presencial",
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T10:00; local=Escola nova; modo=presencial",
+   "Reunião | Nova reunião | titulo=Reunião com Ana; pessoas=ana; prazo=2026-12-27T10:00; local=Refeitório; modo=presencial"
+  ],
+  "manda a Ana comprar o café|e o açúcar também|e o Carlos também": [
+   "Comando | Novo comando | titulo=Comprar o café; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Comprar o café e o açúcar; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Comprar o café e o açúcar; pessoas=ana,carlos; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "manda a Ana comprar o café|e a Zilda também": [
+   "Comando | Novo comando | titulo=Comprar o café; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Comprar o café; pessoas=ana; responsavel=ana; prazo=2026-12-28T18:00; nivel=normal"
+  ],
+  "manda a Rita lavar os panos|a cor é azul": [
+   "Comando | Novo comando | titulo=Lavar os panos; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal",
+   "Comando | Novo comando | titulo=Lavar os panos; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal; texto=A cor é azul"
   ]
  },
  "servidor": {

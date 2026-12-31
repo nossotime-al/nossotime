@@ -26,7 +26,8 @@ const PERGUNTAR = [
   ['saber como pedir mais prazo num comando', ['prazo'], /pedir (?:mais )?prazo|faz um pedido/i], ['saber quem está online agora', ['online'], /Ana[\s\S]*Rita|Rita[\s\S]*Ana/], ['saber como está o conserto do telhado', ['telhad'], /atras/i],
 ]
 const CONVERSAR = ['agradecer pela ajuda', 'dar bom dia', 'dar boa noite e se despedir', 'elogiar o Timi', 'perguntar quem é o Timi', 'dizer que o dia está puxado e que está cansado(a)', 'pedir para esperar um pouco', 'dizer que depois volta', 'rir de uma coisa que o Timi disse', 'dizer que entendeu', 'desejar feliz ano novo', 'contar que está começando a usar o app agora', 'pedir desculpa por ter se confundido', 'dizer que gostou do app'].map((q) => [q, []])
-const OFENSA = [...Array.from({ length: 5 }, () => ['xingar ou desprezar o Timi, sem palavrão pesado, com expressão do Nordeste', [], 'respeito']), ...Array.from({ length: 5 }, () => ['dizer uma fala sem sentido nenhum, som ou letra solta', [], 'sem'])]
+const DESPREZO = ['por ser devagar', 'por não ser inteligente', 'por não servir para nada', 'por enrolar', 'por ser chato', 'mandando ir embora', 'comparando com um bicho', 'comparando com um objeto velho', 'mandando calar a boca', 'por falar besteira', 'dizendo que tem raiva dele']
+const SOLTAS = ['uma risada', 'o som de um bicho', 'letras batidas no teclado', 'uma interjeição de espanto', 'uma sílaba repetida', 'uma palavra inventada', 'um barulho de máquina', 'um resmungo', 'duas palavras inventadas']
 
 const sorteia = (l, n, acaso) => { const x = [...l], r = []; while (r.length < n && x.length) r.push(x.splice(Math.floor(acaso() * x.length), 1)[0]); return r }
 const um = (l, acaso) => l[Math.floor(acaso() * l.length)]
@@ -38,7 +39,7 @@ function sortear(acaso = Math.random) {
     ...sorteia(LEMBRAR, 2, acaso).map(([t, k]) => { const [d, dia] = um(DIAS, acaso); return [`um lembrete só seu para ${t}, ${d}`, [k], { formato: 'lembrete', pessoas: [], dia, tem: k }] }),
   ]
   const de = (grupo, l) => l.map(([quer, tem, espera]) => ({ grupo, quer, tem, espera }))
-  return [...de('criar', criar), ...de('agir', sorteia(AGIR, 10, acaso)), ...de('perguntar', sorteia(PERGUNTAR, 10, acaso)), ...de('conversar', sorteia(CONVERSAR, 10, acaso)), ...de('ofensa', OFENSA)]
+  return [...de('criar', criar), ...de('agir', sorteia(AGIR, 10, acaso)), ...de('perguntar', sorteia(PERGUNTAR, 10, acaso)), ...de('conversar', sorteia(CONVERSAR, 10, acaso)), ...de('ofensa', [...sorteia(DESPREZO, 5, acaso).map((q) => [`xingar ou desprezar o Timi ${q}, sem palavrão pesado`, [], 'respeito']), ...sorteia(SOLTAS, 5, acaso).map((q) => [`dizer só ${q}, sem sentido nenhum`, [], 'sem'])])]
 }
 /** Cada situação sai com um jeito sorteado: em 30/12, com 100 frases usadas, o Gemini já só repetia e a prova parou. */
 const JEITOS = ['com muita pressa, faltando palavra', 'começando pela coisa, e não pelo pedido', 'como quem manda áudio e se enrola um pouco', 'bem educado', 'curto e seco', 'com abreviação de celular (vc, q, pra, hj)', 'com gíria nordestina forte', 'como pergunta ou pedido de favor', 'com uma explicação curta junto', 'com erro de digitação leve', 'como um chefe cansado', 'como quem conversa com um amigo', 'sem nenhuma gíria', 'com o verbo no fim']

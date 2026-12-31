@@ -65,7 +65,7 @@ const COLEGA = [new RegExp(`([a-z]+) (?:e|eh) (?:(?:um|uma|muito|mais|tao|so|bem
 /** `doNome`: esta palavra é do nome de alguém que está na frase? */
 export const xingaColega = (t: string, doNome: (w: string) => boolean) => { const b = chao(t); return COLEGA.some((re) => [...b.matchAll(re)].some((m) => /^el[ea]$/.test(m[1]) || doNome(m[1]))) }
 /** Reclamação sem palavrão ("você errou de novo", "tá lento"): é hora de pedir desculpa, não respeito. */
-export const ehQueixa = (t: string) => !temOfensa(t) && /\b(?:err(?:ou|a)|acert(?:a|ou)|entende|funcion(?:a|ou)|lent[oa]|serve|resolve|ajuda|direito|irrita|irritando|demora|lerdeza|bugou|bugad[oa]|cansei|problema)\b/.test(chao(t)) && !/\b(?:burr[oa]|les[oa]|abestad[oa]|abestalhad[oa]|lesma|jument[oa]|jegue|anta|asno|agoniad[oa]|desmantelad[oa]|seu|sua|peste|praga|miseria)\b|\b(?:voce|vc|tu|timi)\b.{0,20}\b(?:serve|presta) nem (?:pra|para)\b/.test(chao(t))
+export const ehQueixa = (t: string) => !temOfensa(t) && /\b(?:err(?:ou|a)|acert(?:a|ou)|entende|funcion(?:a|ou)|lent[oa]|serve|resolve|ajuda|direito|irrita|irritando|demora|lerdeza|bugou|bugad[oa]|cansei|problema)\b/.test(chao(t)) && !/\b(?:burr[oa]|les[oa]|abestad[oa]|abestalhad[oa]|lerd[oa]|lesma|jument[oa]|jegue|anta|asno|agoniad[oa]|desmantelad[oa]|seu|sua|peste|praga|miseria)\b|\b(?:voce|vc|tu|timi)\b.{0,20}\b(?:serve|presta) nem (?:pra|para)\b/.test(chao(t))
 /** Conversa com ele, não pedido: "você é bonito", "tu tá aí". */
 export const falaDele = (t: string) => /^(?:mas |e |timi )?(?:voce|vc|tu|timi) (?:e|eh|ta|esta|parece|ficou)\b/.test(chao(t))
 /** "porra" no fim ou no começo, sem vírgula: "cobra o Carlos porra". "Essa porra" é o assunto dela e fica. */

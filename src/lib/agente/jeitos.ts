@@ -13,6 +13,8 @@ export const semAbreviar = (t: string) => t.replace(/(^|[\s,])(q|n|vc|vcs|hj|amh
   .replace(/^((?:marc|agend|cri|faz|anot|cobr|mand|p[õo]e|bot)\p{L}*) a[íi](?=\s)/iu, '$1').replace(/(reuni[ãa]o) (?:de|com) (?:\d+|uma|duas|meia) (?:horas?|minutos?|min)(?=\s)/i, '$1').replace(/\b(n[oa]) (?:meu|minha|nosso|nossa) (?=gabinete|sala|secretaria)/gi, '$1 ')
   // "Ana, por favor, mande a lista": a gentileza não entra no assunto
   .replace(/(?<=\S)[\s,]+(?:por (?:favor|gentileza)|se (?:puder|poss[ií]vel)|quando (?:puder|der))(?=$|[\s,.!?])/gi, '').replace(/^,\s*/, '')
+  // "o prazo das vacinas, tipo, pro dia 8, sabe como é": enchimento de quem fala (rodada de 31/12)
+  .replace(/,\s*(?:tipo(?: assim)?|sabe(?: como [ée])?|entendeu|oxente|oxe|macho)(?:,(?=\s)|(?=[\s.!]*$))/gi, '')
   // "cobra ele então", "até sexta, viu", "até segunda, faz favor": o fim da fala também não (rodada de 30/12)
   .replace(/(?:[\s,]+ent[ãa]o|,\s*(?:viu|visse|t[áa] certo|faz favor))(?=[\s.!]*$)/i, '')
 
@@ -27,6 +29,8 @@ export const ANTES: Jeito[] = [
   [/^((?:o |a )?[a-z]+ ficou de .+?),? (?:e )?cobr\w* (?:isso|ele|ela|dele|dela)(?: (.+))?$/, (g) => `${g(1)} ${g(2)}`],
   [/^(?:tem que|tem de|temos que|precisa|precisamos|e preciso|falta) ([a-z]{2,}(?:ar|er|ir) .+?),? (?:e )?(?:bot|poe|ponh|coloc|mand|cham|deix)\w* (?:o |a )?([a-z]+) (?:nisso|nessa|para isso|pra isso|para fazer|pra fazer|cuidar disso|com isso)[.!]?$/, (g) => `${g(2)}, ${g(1)}`],
   [/^(?:abr|cri|faz|fac|mont|nov)\w* (?:um |uma )?(?:novo |nova )?(?:comando|tarefa)\s*[:,]? (?:para |pra |de )?(.+?),? (?:o |a )?responsavel:? (?:e |vai ser )?(?:o |a )?([a-z]+)(?:[, ]+(.+))?$/, (g, m) => `${g(2)}, ${g(1)}${m[3] ? `, ${g(3)}` : ''}`],
+  // rodada de 31/12
+  [/^(?:e )?(?:a|o) ((?:reuniao )?d[aoe]s? .+?) (?:e|eh|vai ser|comeca|ficou|ta marcada|esta marcada) (?:(?:a|as|pra|para) )?que horas\s*\??$/, (g) => `que horas é a reunião ${g(1).replace(/^reuni[ãa]o /i, '')}?`],
   // rodada de 30/12
   [/^anot\w* (?:ai )?(?:uma? )?(?:nov[oa] )?(comando|tarefa|reuniao)(?: (?:ai|aqui|pra mim|para mim))?[.!]?$/, (g) => `cria ${/^c/i.test(g(1)) ? 'um' : 'uma'} ${g(1)}`],
   [/^(?:o |a |os |as )?(.+? d[aeo]s? .+?) (?:ja )?sai(?:u|ram)(?: (?:ja|mesmo|ou nao|do papel))?\s*\?$/, (g) => `${g(1)} já terminou?`],
