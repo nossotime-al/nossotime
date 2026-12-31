@@ -3642,6 +3642,42 @@ SÚMULA DO CONTRATO Nº 12/2026 firmado entre o Município de Maceió e a empres
   ok(/noPortal\.has/.test(src), 'contrato que já está no portal não entra de novo pelo Diário')
 })
 
+teste('Diários: o leitor 3 entende os títulos de verdade e não inventa publicação (30/12)', () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const d = require('./pente-fino-diario'), pt = require('./pente-fino-portal')
+  const um = (x) => { const r = d.lerEdicao(x); assert.equal(r.extratos.length + r.conferir.length, 1, x.slice(0, 80)); return r.extratos[0] || { contratada: '' } }
+  const casos = [
+    ['SÚMULA DO 02º (SEGUNDO) TERMO ADITIVO AO TERMO DO CONTRATO DE Nº. 12/2025 DAS PARTES: O MUNICÍPIO DE MACEIÓ/SEMINFRA e o CONSÓRCIO SOL, inscrito no CNPJ/MF sob o nº. 1 DO OBJETO: prazo', 'aditivo', 'CONSÓRCIO SOL'],
+    ['SÚMULA DO TERMO DE APOSTILAMENTO AO CONTRATO DE Nº. 8/2025 ADMINISTRAÇÃO PÚBLICA: O MUNICÍPIO DE MACEIÓ, inscrito no CNPJ OSC: INSTITUTO LUA, credenciada para serviços VALOR: R$ 9,00', 'apostila', 'INSTITUTO LUA'],
+    ['EXTRATO DO CENTÉSIMO TRIGÉSIMO QUINTO TERMO DE APOSTILAMENTO DO CONTRATO Nº 5/2020 CONTRATADA: UNIÃO PRODUÇÕES LTDA, inscrito no CNPJ', 'apostila', 'UNIÃO PRODUÇÕES LTDA'],
+    ['EXTRATO DO CONTRATO Nº. 9/2026 QUE ENTRE SI CELEBRAM O INSTITUTO ZUMBI DOS PALMARES - IZP E A SRª ANA LUA PARA PRESTAÇÃO DE SERVIÇO', 'contrato', 'ANA LUA'],
+    ['torna público o EXTRATO DE CONTRATO Nº 7/2026 CONTRATANTE: O ESTADO CONTRATADA: LUA LTDA OBJETO: cadeiras', 'contrato', 'LUA LTDA'],
+    ['EXTRATO Nº 12/2026-CPL DO CONTRATO Nº 8/2026 CONTRATADA: SOL LTDA OBJETO: mesas', 'contrato', 'SOL LTDA'],
+    ['EXTRATO DO CONVÊNIO Nº 3/2026 CELEBRADO ENTRE O ESTADO DE ALAGOAS E O MUNICÍPIO DE PILAR, OBJETO: praça', 'contrato', 'MUNICÍPIO DE PILAR'],
+  ]
+  for (const [x, tipo, nome] of casos) { const e = um(x); ok(e.contratada === nome && e.tipo === tipo, `${nome} (${tipo}): veio ${e.contratada} (${e.tipo})`) }
+  ok(um(casos[1][0]).valor === 0, 'apostila não soma valor ao contrato')
+  // a frase do prazo cortava o contrato em dois e criava 1.850 publicações falsas
+  const f = d.lerEdicao('EXTRATO DO CONTRATO Nº 1/2026 CONTRATADA: SOL LTDA OBJETO: luvas VIGÊNCIA: 12 meses da publicação do extrato contratual no Diário Oficial do Estado. VALOR GLOBAL: R$ 50,00')
+  ok(f.extratos.length === 1 && f.extratos[0].valor === 50 && !f.conferir.length, 'frase no meio do contrato não é título')
+  // conselhos escolares e atas não viram compra picada; prefeitura do interior não entra no Estado
+  const merenda = (n) => ({ tipo: 'contrato', numero: `${n}/2026`, contratante: 'CONSELHO ESCOLAR A', contratada: 'COOPERATIVA SOL', cnpj: '11222333000144', objeto: 'gêneros da agricultura familiar', valor: 60000, dia: '2026-03-01' })
+  const lista = (l, lugar) => pt.comprasDoPortal({ ok: true, link: '', pagos: {}, contratos: d.contratosDoDiario({ ok: true, fiscais: [], extratos: l }) }, lugar, {}).compras
+  const al = { tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }
+  const r = lista([1, 2, 3, 4].map(merenda), al)
+  ok(r.length === 4 && !r.some((c) => c.extra.some((x) => x.nome === pt.COMPRA_PICADA)), 'merenda de conselho escolar não é compra picada')
+  ok(lista([{ ...merenda(5), contratante: 'Prefeitura Municipal de Murici; CNPJ 1' }], al).length === 0, 'contrato de prefeitura do interior fica fora do Estado')
+  const cs = d.contratosDoDiario({ ok: true, fiscais: [], extratos: [merenda(6), { ...merenda(7), tipo: 'ata', valor: 9e6 }, { ...merenda(8), contratante: 'Prefeitura Municipal de Murici' }] })
+  ok(pt.dinheiroDoPortal({ contratos: cs, pagos: {} }, al).contratado.valor === 60000, 'ata e prefeitura do interior não somam no contratado da capa')
+  // republicado por incorreção soma uma vez; aditivo soma; o contrato nº 1 de cada conselho escolar é um contrato
+  const cont = (x) => d.contratosDoDiario({ ok: true, fiscais: [], extratos: x })
+  const obra = { ...merenda(9), contratante: 'SEINFRA', objeto: 'obra', valor: 100 }
+  const o = cont([obra, obra, { ...obra, tipo: 'aditivo', valor: 25 }, { ...obra, tipo: 'aditivo', valor: 25 }])
+  ok(o.length === 1 && o[0].valor === 150, 'contrato republicado não soma em dobro, aditivo soma')
+  const esc = cont([merenda(1), { ...merenda(1), contratante: 'CONSELHO ESCOLAR B' }])
+  ok(esc.length === 2 && new Set(esc.map((c) => c.cod)).size === 2, 'conselhos escolares diferentes não se misturam')
+})
+
 teste('Diários: uma procura por dia, texto guardado, nada pulado e releitura de fundo (dono 29/12)', async () => {
   const ok = (c, m) => assert.ok(c, m)
   const d = require('./pente-fino-diario'), g = require('./pente-fino-sigpub'), x = require('./diario-textos'), tc = require('./pente-fino-tce')

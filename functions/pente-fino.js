@@ -615,7 +615,7 @@ async function rodadaDoPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agor
   { const vistos = new Set(); for (const l of [filtro && filtro.absurdos, filtro && filtro.curva, filtro && filtro.mesa, curva && curva.itens, semRegra && semRegra.itens]) if (l) filtroMod.codigosUnicos(l, vistos) }
   const pf = {
     lugar: { tipo: lugar.tipo, nome: lugar.nome, uf: lugar.uf },
-    resumo: resumir(itens, lugar), dinheiro: portal.dinheiroDoPortal(ptUso), itens: guardar, gastos, portal: vigia, diario: vigiaDio, tce: tceL ? diario.vigiaDiario(tceL, (await db.ref(`pentefino/${inst}/tce`).get()).val()) : null,
+    resumo: resumir(itens, lugar), dinheiro: portal.dinheiroDoPortal(ptUso, lugar), itens: guardar, gastos, portal: vigia, diario: vigiaDio, tce: tceL ? diario.vigiaDiario(tceL, (await db.ref(`pentefino/${inst}/tce`).get()).val()) : null,
     regua: REGUA.map(({ id, nome, valor, fonte, nota }) => ({ id, nome, valor, fonte, nota })),
     fonte: `Portal Nacional de Contratações Públicas (PNCP), CGU (CEIS e CNEP), Tesouro Nacional (Siconfi)${vigia ? ' e ' + vigia.nome : ''}`,
     periodo: 'desde dezembro de 2025', inicio: portal.INICIO_HISTORICO, coletado_em: Date.now(),

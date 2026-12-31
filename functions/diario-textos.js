@@ -54,6 +54,8 @@ const jaViuHoje = (cache, agora = Date.now()) => Boolean(cache && cache.visto_em
 async function relerDeFundo({ nome, arquivo, versao, lerEdicao, lerTexto, pendentes, antigos, estado = {}, salvarEstado = async () => {}, parar = () => false, pausa = 800, memMax = MEM_MAX, _mem = memoriaMb }) {
   const e = { bytes: Number(estado.bytes) || 0, textos: Number(estado.textos) || 0, antigos: { ...(estado.antigos || {}) } }
   let relidas = 0, baixadas = 0, falhas = 0, antigas = 0, motivo = ''
+  const erros = [] // as que não abriram, com o motivo do site
+  const anotar = (id, x) => { falhas++; if (erros.length < 5) erros.push(`${id}: ${String((x && x.message) || x).slice(0, 80)}`) }
   const deve = () => { if (parar()) return false; if (_mem() > memMax) { motivo = 'memória'; return false } if (falhas >= 5) { motivo = 'o site falhou 5 vezes'; return false } return true }
   const guardar = async (id, tx) => {
     if (e.bytes >= LIMITE_BYTES) { motivo = 'limite do espaço grátis'; return false }
@@ -70,7 +72,7 @@ async function relerDeFundo({ nome, arquivo, versao, lerEdicao, lerTexto, penden
         await p.gravar({ ...lerEdicao(tx), v: versao, ...(guardado ? { txt: true } : {}) })
         relidas++
         if (relidas % 10 === 0) await salvarEstado(limpo(e))
-      } catch { falhas++ }
+      } catch (x) { anotar(p.id, x) }
     }
     // edição que não abre não segura o arquivo das antigas; volta na próxima rodada
     const terminou = relidas + falhas >= pendentes.length
@@ -110,7 +112,7 @@ async function relerDeFundo({ nome, arquivo, versao, lerEdicao, lerTexto, penden
     }
     await salvarEstado(limpo(e))
   } catch (x) { motivo = String((x && x.message) || x).slice(0, 100) }
-  console.log(`[pente_fino] ${nome}, textos: ${relidas} de ${pendentes.length} edições relidas (${baixadas} baixadas), ${antigas} de antes de dez/2025, ${e.textos} textos guardados em ${Math.round(e.bytes / 1e6)} MB${e.antigos.dia ? `, arquivo até ${e.antigos.dia}` : ''}${e.antigos.fim ? ' (concluído)' : ''}${(e.antigos.puladas || []).length ? `, ${e.antigos.puladas.length} antigas não abriram` : ''}${falhas ? `, ${falhas} falhas` : ''}${motivo ? `, parou: ${motivo}` : ''}`)
+  console.log(`[pente_fino] ${nome}, textos: ${relidas} de ${pendentes.length} edições relidas (${baixadas} baixadas), ${antigas} de antes de dez/2025, ${e.textos} textos guardados em ${Math.round(e.bytes / 1e6)} MB${e.antigos.dia ? `, arquivo até ${e.antigos.dia}` : ''}${e.antigos.fim ? ' (concluído)' : ''}${(e.antigos.puladas || []).length ? `, ${e.antigos.puladas.length} antigas não abriram` : ''}${falhas ? `, ${falhas} falhas (${erros.join('; ')})` : ''}${motivo ? `, parou: ${motivo}` : ''}`)
   return { relidas, baixadas, antigas, falhas, estado: e }
 }
 
