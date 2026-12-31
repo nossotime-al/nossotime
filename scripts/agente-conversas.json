@@ -3808,6 +3808,15 @@
   "manda a Rita lavar os panos|a cor é azul": [
    "Comando | Novo comando | titulo=Lavar os panos; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal",
    "Comando | Novo comando | titulo=Lavar os panos; pessoas=rita; responsavel=rita; prazo=2026-12-28T18:00; nivel=normal; texto=A cor é azul"
+  ],
+  "Rita, pfv revise a folha de ponto até dia 5 de janeiro, ta bom?": [
+   "Comando | Novo comando | titulo=Revisar a folha de ponto; pessoas=rita; responsavel=rita; prazo=2027-01-05T18:00; nivel=normal"
+  ],
+  "Marcos, bora reunir dia 5 de janeiro às 10 horas sobre o transporte, visse?": [
+   "Reunião | Nova reunião | titulo=Transporte; pessoas=marcos; prazo=2027-01-05T10:00; modo=presencial"
+  ],
+  "Como é que eu faço pra sumir com essa mensagem que mandei, oxe?": [
+   "1. Abra, toque em Mais opções e em Exclu"
   ]
  },
  "servidor": {

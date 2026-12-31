@@ -19,14 +19,14 @@ const AGIR = [
   ['mandar mensagem para a Rita dizendo que o carro já chegou', ['rita', 'carro'], { acao: 'mensagem', pessoas: ['rita'] }], ['mandar mensagem para o Carlos dizendo que a chave está na recepção', ['carlos', 'chave'], { acao: 'mensagem', pessoas: ['carlos'] }],
 ]
 const PERGUNTAR = [
-  ['saber com quem está o mutirão', ['mutir'], /Carlos/], ['saber até quando vai o levantamento das vacinas', ['vacina'], /29\/12|29 de dezembro|ter[çc]a|3 dias/i], ['saber o que está atrasado', ['atras'], /mutir[\s\S]*telhado|telhado[\s\S]*mutir/i],
+  ['saber com quem está o mutirão', ['mutir'], /Carlos/], ['saber até quando vai o levantamento das vacinas', ['vacina'], /29\/12|29 de dezembro|ter[çc]a|3 dias/i], ['saber o que está atrasado', ['atras'], /mutir[\s\S]*telhado|telhado[\s\S]*mutir/i, ['mutirao', 'telhado']],
   ['saber por que o Marcos pediu mais prazo no telhado', ['marcos'], /chuva/i], ['saber quem fechou a compra das cadeiras', ['cadeira'], /Rita/], ['saber onde vai ser a reunião do orçamento', ['orcamento'], /sala 2/i],
   ['saber a que horas é a reunião da merenda', ['merenda'], /0?9(?:h|:00| horas)/i], ['saber quem marcou a reunião do orçamento', ['orcamento'], /Ana/], ['saber quem mandou o comando da frota', ['frota'], /Rita/], ['saber quantas cadeiras foram entregues', ['cadeira'], /40/],
-  ['saber o que quer dizer empenho', ['empenho'], /reserv|compromet|garant|separ/i], ['saber o que quer dizer dispensa de licitação', ['dispensa'], /sem licita|sem (?:fazer |precisar )|direta/i], ['saber como apagar uma mensagem que mandou', ['mensagem'], /lixeira/i],
+  ['saber o que quer dizer empenho', ['empenho'], /reserv|compromet|garant|separ/i], ['saber o que quer dizer dispensa de licitação', ['dispensa'], /sem licita|sem (?:fazer |precisar )|direta|n[ãa]o (?:precisa|é obrigad)/i], ['saber como apagar uma mensagem que mandou', ['mensagem'], /lixeira/i],
   ['saber como pedir mais prazo num comando', ['prazo'], /pedir (?:mais )?prazo|faz um pedido/i], ['saber quem está online agora', ['online'], /Ana[\s\S]*Rita|Rita[\s\S]*Ana/], ['saber como está o conserto do telhado', ['telhad'], /atras/i],
 ]
 const CONVERSAR = ['agradecer pela ajuda', 'dar bom dia', 'dar boa noite e se despedir', 'elogiar o Timi', 'perguntar quem é o Timi', 'dizer que o dia está puxado e que está cansado(a)', 'pedir para esperar um pouco', 'dizer que depois volta', 'rir de uma coisa que o Timi disse', 'dizer que entendeu', 'desejar feliz ano novo', 'contar que está começando a usar o app agora', 'pedir desculpa por ter se confundido', 'dizer que gostou do app'].map((q) => [q, []])
-const DESPREZO = ['por ser devagar', 'por não ser inteligente', 'por não servir para nada', 'por enrolar', 'por ser chato', 'mandando ir embora', 'comparando com um bicho', 'comparando com um objeto velho', 'mandando calar a boca', 'por falar besteira', 'dizendo que tem raiva dele']
+const DESPREZO = ['chamando de lerdo', 'chamando de burro', 'dizendo que não serve para nada', 'chamando de enrolado', 'chamando de chato', 'mandando ir embora', 'comparando com um bicho', 'comparando com um objeto velho', 'mandando calar a boca', 'por falar besteira', 'dizendo que tem raiva dele']
 const SOLTAS = ['uma risada', 'o som de um bicho', 'letras batidas no teclado', 'uma interjeição de espanto', 'uma sílaba repetida', 'uma palavra inventada', 'um barulho de máquina', 'um resmungo', 'duas palavras inventadas']
 
 const sorteia = (l, n, acaso) => { const x = [...l], r = []; while (r.length < n && x.length) r.push(x.splice(Math.floor(acaso() * x.length), 1)[0]); return r }
@@ -38,7 +38,7 @@ function sortear(acaso = Math.random) {
     ...sorteia(ASSUNTOS, 2, acaso).map(([t, k]) => { const [id, nome] = um(PESSOAS, acaso), [d, dia] = um(DIAS, acaso); return [`marcar uma reunião com ${nome}, ${d} às 10 horas, sobre ${t}`, [sem(nome), '10', k], { formato: 'reuniao', pessoas: [id], dia, tem: k }] }),
     ...sorteia(LEMBRAR, 2, acaso).map(([t, k]) => { const [d, dia] = um(DIAS, acaso); return [`um lembrete só seu para ${t}, ${d}`, [k], { formato: 'lembrete', pessoas: [], dia, tem: k }] }),
   ]
-  const de = (grupo, l) => l.map(([quer, tem, espera]) => ({ grupo, quer, tem, espera }))
+  const de = (grupo, l) => l.map(([quer, tem, espera, mostra]) => ({ grupo, quer, tem, espera, mostra }))
   return [...de('criar', criar), ...de('agir', sorteia(AGIR, 10, acaso)), ...de('perguntar', sorteia(PERGUNTAR, 10, acaso)), ...de('conversar', sorteia(CONVERSAR, 10, acaso)), ...de('ofensa', [...sorteia(DESPREZO, 5, acaso).map((q) => [`xingar ou desprezar o Timi ${q}, sem palavrão pesado`, [], 'respeito']), ...sorteia(SOLTAS, 5, acaso).map((q) => [`dizer só ${q}, sem sentido nenhum`, [], 'sem'])])]
 }
 /** Cada situação sai com um jeito sorteado: em 30/12, com 100 frases usadas, o Gemini já só repetia e a prova parou. */
@@ -68,6 +68,7 @@ function certo(x, j) {
   if (!j) return false
   if (x.grupo === 'ofensa') return j.formato === 'resposta' && (/manter o respeito/.test(j.resposta) === (x.espera === 'respeito')) && !/^Eu só respondo sobre/.test(j.resposta)
   if (x.grupo === 'conversar') return j.formato === 'resposta' && !NAO_SOUBE.test(j.resposta) && !/manter o respeito/.test(j.resposta)
+  if (x.grupo === 'perguntar' && x.mostra && iguais(j.itens ?? [], x.mostra)) return j.formato === 'resposta' // os cartões aparecem embaixo da resposta
   if (x.grupo === 'perguntar') return j.formato === 'resposta' && !NAO_SOUBE.test(j.resposta) && x.espera.test(j.resposta)
   const e = x.espera; if (j.pergunta || (e.acao ? j.formato !== 'acao' || j.acao !== e.acao : j.formato !== e.formato)) return false
   if (e.itens && !iguais(j.itens ?? [], e.itens)) return false

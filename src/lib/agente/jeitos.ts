@@ -7,7 +7,7 @@ import { base } from './ler'
 type Jeito = [RegExp, (g: (n: number) => string, m: RegExpExecArray) => string | null]
 
 /** Escrita de celular: "q", "vc", "hj", "p/". */
-export const semAbreviar = (t: string) => t.replace(/(^|[\s,])(q|n|vc|vcs|hj|amh|tb|tbm|pq|msg|qdo|qnd|qto|obg|blz|dps|cmg|ngm|td|tds)(?=$|[\s,.!?])/gi, (_, a: string, w: string) => a + ({ q: 'que', n: 'não', vc: 'você', vcs: 'vocês', hj: 'hoje', amh: 'amanhã', tb: 'também', tbm: 'também', pq: 'porque', msg: 'mensagem', qdo: 'quando', qnd: 'quando', qto: 'quanto', obg: 'obrigado', blz: 'beleza', dps: 'depois', cmg: 'comigo', ngm: 'ninguém', td: 'tudo', tds: 'todos' } as Record<string, string>)[w.toLowerCase()]).replace(/(^|\s)p\/\s*/gi, '$1para ').replace(/(^|\s)c\/\s*/gi, '$1com ')
+export const semAbreviar = (t: string) => t.replace(/(^|[\s,])(q|n|vc|vcs|hj|amh|tb|tbm|pq|msg|qdo|qnd|qto|obg|blz|dps|cmg|ngm|td|tds|pfv|pfvr)(?=$|[\s,.!?])/gi, (_, a: string, w: string) => a + ({ q: 'que', n: 'não', vc: 'você', vcs: 'vocês', hj: 'hoje', amh: 'amanhã', tb: 'também', tbm: 'também', pq: 'porque', msg: 'mensagem', qdo: 'quando', qnd: 'quando', qto: 'quanto', obg: 'obrigado', blz: 'beleza', dps: 'depois', cmg: 'comigo', ngm: 'ninguém', td: 'tudo', tds: 'todos', pfv: 'por favor', pfvr: 'por favor' } as Record<string, string>)[w.toLowerCase()]).replace(/(^|\s)p\/\s*/gi, '$1para ').replace(/(^|\s)c\/\s*/gi, '$1com ')
   .replace(/((?:ped|fal|mand|diz|pass)\p{L}*) p (?=\p{L})/giu, '$1 para ')
   // "marca aí", "reunião de 1 hora", "no meu gabinete": não mudam o pedido
   .replace(/^((?:marc|agend|cri|faz|anot|cobr|mand|p[õo]e|bot)\p{L}*) a[íi](?=\s)/iu, '$1').replace(/(reuni[ãa]o) (?:de|com) (?:\d+|uma|duas|meia) (?:horas?|minutos?|min)(?=\s)/i, '$1').replace(/\b(n[oa]) (?:meu|minha|nosso|nossa) (?=gabinete|sala|secretaria)/gi, '$1 ')
@@ -16,7 +16,7 @@ export const semAbreviar = (t: string) => t.replace(/(^|[\s,])(q|n|vc|vcs|hj|amh
   // "o prazo das vacinas, tipo, pro dia 8, sabe como é": enchimento de quem fala (rodada de 31/12)
   .replace(/,\s*(?:tipo(?: assim)?|sabe(?: como [ée])?|entendeu|oxente|oxe|macho)(?:,(?=\s)|(?=[\s.!]*$))/gi, '')
   // "cobra ele então", "até sexta, viu", "até segunda, faz favor": o fim da fala também não (rodada de 30/12)
-  .replace(/(?:[\s,]+ent[ãa]o|,\s*(?:viu|visse|t[áa] certo|faz favor))(?=[\s.!]*$)/i, '')
+  .replace(/(?:[\s,]+ent[ãa]o|,\s*(?:viu|visse|t[áa] (?:certo|bom)|faz favor)\s*\??)(?=[\s.!]*$)/i, '')
 
 const NIVEL: Record<string, string> = { alta: 'urgente', urgente: 'urgente', maxima: 'urgente', media: 'media', normal: 'normal', baixa: 'normal' }
 /** "separando", "enviasse", "tampa": a forma que o assunto usa, "separar", "enviar", "tampar". */
@@ -30,6 +30,8 @@ export const ANTES: Jeito[] = [
   [/^(?:tem que|tem de|temos que|precisa|precisamos|e preciso|falta) ([a-z]{2,}(?:ar|er|ir) .+?),? (?:e )?(?:bot|poe|ponh|coloc|mand|cham|deix)\w* (?:o |a )?([a-z]+) (?:nisso|nessa|para isso|pra isso|para fazer|pra fazer|cuidar disso|com isso)[.!]?$/, (g) => `${g(2)}, ${g(1)}`],
   [/^(?:abr|cri|faz|fac|mont|nov)\w* (?:um |uma )?(?:novo |nova )?(?:comando|tarefa)\s*[:,]? (?:para |pra |de )?(.+?),? (?:o |a )?responsavel:? (?:e |vai ser )?(?:o |a )?([a-z]+)(?:[, ]+(.+))?$/, (g, m) => `${g(2)}, ${g(1)}${m[3] ? `, ${g(3)}` : ''}`],
   // rodada de 31/12
+  [/^([a-z]+), (?:bora|vamos|vamo) (?:se |nos |a gente )?(?:reunir|sentar|conversar) (.+)$/, (g, m) => (/\d|\b(?:hoje|amanha|segunda|terca|quarta|quinta|sexta|sabado)\b/.test(m[2]) ? `marca uma reunião com ${g(1)} ${g(2)}` : null)],
+  [/^como (?:e que |que )?(?:eu |se |a gente )?(?:faco |faz )?(?:para |pra )?(?:sumir com|dar sumico em|dar fim em|tirar|desfazer) (?:ess[ae] |aquel[ae] |uma |a )?mensagem\b.*$/, () => 'como apago uma mensagem que enviei?'],
   [/^(?:e )?(?:a|o) ((?:reuniao )?d[aoe]s? .+?) (?:e|eh|vai ser|comeca|ficou|ta marcada|esta marcada) (?:(?:a|as|pra|para) )?que horas\s*\??$/, (g) => `que horas é a reunião ${g(1).replace(/^reuni[ãa]o /i, '')}?`],
   // rodada de 30/12
   [/^anot\w* (?:ai )?(?:uma? )?(?:nov[oa] )?(comando|tarefa|reuniao)(?: (?:ai|aqui|pra mim|para mim))?[.!]?$/, (g) => `cria ${/^c/i.test(g(1)) ? 'um' : 'uma'} ${g(1)}`],
